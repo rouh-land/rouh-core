@@ -138,6 +138,19 @@ def _task_in_play(chat: str, owner: tuple[str, str] | None) -> str:
     return str(task.id) if task is not None else ""
 
 
+def _folder_of_task(task_id: str) -> str:
+    """The workspace folder of a task, or "" when there is none to read."""
+    if not task_id:
+        return ""
+    try:
+        st = owning.store()
+        task = st.get_task(task_id) if st is not None else None
+    except Exception:
+        log.debug("the folder of task %s could not be read", task_id, exc_info=True)
+        return ""
+    return task.folder if task is not None else ""
+
+
 #: The presets that are the person's own work, and so begin with their rules.
 #: Not `improve_myself` or `delegate_task`: those change Rouh or this server.
 FOR_THE_PERSON = frozenset({"assistant_job", "one_start"})
@@ -539,8 +552,11 @@ async def start(*, brief: str, title: str = "", preset: str = "",
         from . import boxes as _boxes
 
         await asyncio.to_thread(_boxes.started, boxes["grant"], run_id)
+    # The task it is for, and the chat it was asked in: a job of the assistant's for
+    # one of Rouh's own tasks, or from the Robot chat, is a mutation (`runs.kind_of`).
+    task_folder = await asyncio.to_thread(_folder_of_task, in_play)
     kind = runs.kind_of(preset=preset, space=where["space"], policy=took,
-                        workspace=where["path"])
+                        workspace=where["path"], task_folder=task_folder, chat=chat or "")
     written = _write_it_down(run_id, brief=asked, title=said, policy=took,
                              where=where, agent=agent, chat=chat, owner=owner, kind=kind,
                              made_by=made_by, model=model)

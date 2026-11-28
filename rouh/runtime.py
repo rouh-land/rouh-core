@@ -2177,7 +2177,17 @@ class OneFeed:
             done = await asyncio.to_thread(runs.kinds_from_program, (got or {}).get("runs") or [])
         except Exception:
             log.debug("could not ask the program which space its runs were in", exc_info=True)
-            return
+            done = 0
+        # And the runs kept as everyday work that were work on Rouh: its own tasks, the
+        # Robot chat, a change to its code (Petar, 28 November 2026).
+        try:
+            moved = await asyncio.to_thread(runs.mutations_from_work)
+        except Exception:
+            log.exception("could not move Rouh's own runs to Mutations")
+            moved = 0
+        if moved:
+            log.info("moved %d runs of work on Rouh to Mutations", moved)
+        done += moved
         if done:
             log.info("gave %d older runs their half of Metabolism from the program's spaces", done)
             await _announce_tasks()

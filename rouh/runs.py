@@ -200,16 +200,66 @@ ROUH_SPACES = frozenset({"rouh", "jarvis"})
 _ROUH_PATH = re.compile(r"/(?:(?:rouh|jarvis)/app|spaces/jarvis)/?$")
 
 
+#: The titles of the workspace's top project that is Rouh itself: work filed
+#: under it - Rouh's own tasks, its robot body - is a mutation wherever it runs.
+ROUH_PROJECT_TITLES = frozenset({"rouh", "jarvis"})
+
+
+def rouh_folders(st: objects.ObjectStore | None = None) -> tuple[str, ...]:
+    """The workspace folders of Rouh's own top projects ("rouh/"), from the register.
+
+    Petar, 28 November 2026: "every day work is tasks for health for personal
+    stuff and for bigbongo company. this is purely working on rouh and robot
+    rouh and this is all mutation stuff." So a task filed under Rouh's own
+    project is Rouh's, and every run for it is a mutation.
+    """
+    st = st if st is not None else store()
+    found: list[str] = []
+    if st is not None:
+        try:
+            for p in st.list_projects(limit=1000):
+                if str(p.title or "").strip().lower() in ROUH_PROJECT_TITLES and p.folder:
+                    if st.owner_of("project", p.id) is None:
+                        found.append(p.folder.strip("/") + "/")
+        except Exception:
+            log.debug("Rouh's own projects could not be read", exc_info=True)
+    return tuple(found) or ("rouh/",)
+
+
+def is_rouhs_task(folder: str, folders: Iterable[str] | None = None) -> bool:
+    """Whether a task's folder is under Rouh's own project."""
+    folder = str(folder or "").strip("/")
+    if not folder:
+        return False
+    return any((folder + "/").startswith(f) for f in (folders or rouh_folders()))
+
+
+def is_robot_chat(chat: str) -> bool:
+    """Whether a conversation is a Robot chat, robot Rouh's own (`rouh/devices.py`)."""
+    from . import devices
+
+    return devices.is_robot_chat(chat)
+
+
 def kind_of(*, preset: str = "", space: str = "", policy: str = "",
-            workspace: str = "") -> str:
+            workspace: str = "", task_folder: str = "", chat: str = "") -> str:
     """Which half of Metabolism a run is on, from what it carries when it starts.
 
-    In this order: the tool that started it, the one program's space it is in,
-    its policy, and the path it works in. The workspace alone cannot say it any
-    more: since 22 September 2026 every run of the program works in Rouh's own
-    checkout, because the person's workspace is `workspace/` inside it.
+    In this order: the tool that started it, the task it is for and the chat it
+    was asked in, the one program's space it is in, its policy, and the path it
+    works in. The workspace alone cannot say it any more: since 22 September
+    2026 every run of the program works in Rouh's own checkout, because the
+    person's workspace is `workspace/` inside it. A task under Rouh's own
+    project, or a run asked for in the Robot chat, is work on Rouh even when it
+    was started as the assistant's job (Petar, 28 November 2026). A run that
+    changes Rouh's code is made a mutation when the change goes live as well
+    (`changed_rouh`), whatever it was started as.
     """
     if preset in MUTATING_PRESETS:
+        return MUTATION
+    if task_folder and is_rouhs_task(task_folder):
+        return MUTATION
+    if chat and is_robot_chat(chat):
         return MUTATION
     if preset == "assistant_job":
         return EVERYDAY
@@ -235,6 +285,128 @@ def kind_of_row(row: objects.Run) -> str:
 #: The runs already known to have a kind, so a feed that says the same run again
 #: twice a second does not ask the database twice a second.
 _kinded: set[str] = set()
+
+
+def changed_rouh(run_id: str) -> bool:
+    """A run whose change to Rouh's own code went live is a mutation, whatever it started as.
+
+    Called where a change of Rouh's code is taken (`codechanges.propose`), so a job
+    the assistant started for a task filed anywhere - the watch list is under
+    Personal - is counted where the person counts it. True if it was moved.
+    """
+    run_id = str(run_id or "").strip()
+    st = store()
+    if not run_id or st is None:
+        return False
+    try:
+        row = st.get_run(run_id)
+        if row is None or row.kind == MUTATION:
+            return False
+        st.update_run(run_id, kind=MUTATION)
+        _kinded.add(run_id)
+        return True
+    except Exception:
+        log.exception("could not make run %s a mutation", run_id)
+        return False
+
+
+def _landed_runs(code_dir) -> set[str]:
+    """The runs whose commits are in Rouh's own code, from the landings written down
+    (`landed.tsv`, which holds the workspace's landings too, so each commit is looked for)."""
+    import subprocess
+    from pathlib import Path
+
+    from .config import config
+
+    path = Path(getattr(config, "land_dir", "") or "/srv/rouh-land") / "landed.tsv"
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return set()
+    by_sha: dict[str, str] = {}
+    for line in lines:
+        bits = line.split("\t")
+        if len(bits) == 3 and bits[1] and bits[1] != "workspace-saves":
+            for sha in bits[2].split():
+                by_sha[sha] = bits[1]
+    if not by_sha or not code_dir:
+        return set()
+    try:
+        got = subprocess.run(["git", "-C", str(code_dir), "cat-file", "--batch-check"],
+                             input="\n".join(by_sha) + "\n", capture_output=True, text=True,
+                             timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    found = set()
+    for line in got.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == "commit" and parts[0] in by_sha:
+            found.add(by_sha[parts[0]])
+    return found
+
+
+def mutations_from_work(code_dir=None) -> int:
+    """Every run kept as everyday work that was work on Rouh, moved to Mutations.
+
+    For the runs started before 28 November 2026, when the assistant's jobs for
+    Rouh's own tasks, its robot body and its screens were all counted as
+    everyday work: a run asked for in a chat of a task under Rouh's project, or
+    in the Robot chat, and a run whose commits went into Rouh's own code. Run
+    once a start; it only ever moves a run to Mutations. How many were moved.
+    """
+    st = store()
+    if st is None:
+        return 0
+    from .models import objects as tables
+
+    every = {r.id for r in tables.Run.objects.filter(kind=EVERYDAY).only("id")}
+    if not every:
+        return 0
+    mine: set[str] = set()
+    # The chat each run was asked in (`came_from`), and that chat's task.
+    asked = dict(tables.Link.objects.filter(rel="from", src_type="run", dst_type="chat",
+                                            src_id__in=every).values_list("src_id", "dst_id"))
+    folders = rouh_folders(st)
+    tasks: dict[str, str] = {}
+    for run_id, chat in asked.items():
+        if is_robot_chat(chat):
+            mine.add(run_id)
+            continue
+        if chat not in tasks:
+            tasks[chat] = _task_folder_of_chat(chat)
+        if is_rouhs_task(tasks[chat], folders):
+            mine.add(run_id)
+    # And the task a run is filed under.
+    for run_id, owner_id in tables.Link.objects.filter(
+            rel=objects.OWNS, dst_type="run", src_type="task", dst_id__in=every).values_list("dst_id", "src_id"):
+        task = st.get_task(owner_id)
+        if task is not None and is_rouhs_task(task.folder, folders):
+            mine.add(run_id)
+    if code_dir is None:
+        try:
+            from . import codechanges
+
+            code_dir = codechanges.code_dir()
+        except Exception:
+            code_dir = None
+    mine |= _landed_runs(code_dir) & every
+    moved = 0
+    for run_id in sorted(mine):
+        if changed_rouh(run_id):
+            moved += 1
+    return moved
+
+
+def _task_folder_of_chat(chat: str) -> str:
+    """The folder of the task a chat is, or is a side chat of; "" for none."""
+    try:
+        from . import conversations, forks
+
+        task = conversations.task_of(chat) or forks.task_above(chat)
+    except Exception:
+        log.debug("which task chat %s is could not be read", chat, exc_info=True)
+        return ""
+    return task.folder if task is not None else ""
 
 
 def kind_if_unknown(run_id: str, kind: str) -> None:

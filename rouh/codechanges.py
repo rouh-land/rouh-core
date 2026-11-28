@@ -205,6 +205,13 @@ def _keep_landing(by: str, commits: list[str]) -> None:
             fh.write(f"{int(time.time())}\t{run}\t{' '.join(commits)}\n")
     except OSError:
         log.warning("which run a change came from could not be written down", exc_info=True)
+    # A run that changed Rouh's own code is a mutation, whatever it was started as.
+    try:
+        from . import runs
+
+        runs.changed_rouh(run)
+    except Exception:
+        log.warning("run %s could not be moved to Mutations", run, exc_info=True)
 
 
 #: This start of Rouh, written beside every proposal it is checking.
