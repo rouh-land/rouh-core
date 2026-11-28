@@ -142,3 +142,34 @@ class WatchEntry(models.Model):
     class Meta:
         db_table = "watch_entries"
         constraints = [models.UniqueConstraint(fields=["item", "wlist"], name="watch_entries_one")]
+
+
+class WatchAway(models.Model):
+    """A list somebody else's Rouh shares with this Rouh (step 202-10, the owner, 28 November 2026:
+    "shouldn't they get the shared list automatically in their rouh system?").
+
+    The list itself stays in the Rouh of the person who shared it, the one copy everybody changes
+    (`rouh/watch_link.py`); this row is how this Rouh finds it again: which connection of Rouh Link
+    holds it (`peer_label`), the share it is held under there (`token`), what it is called and who
+    keeps it, and the list as it was when last read (`snapshot`), shown read only while that Rouh
+    does not answer. One row a list, for this Rouh's organisation: Rouh Link speaks for the whole Rouh."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    #: The connection (`LinkPeer.label`) whose Rouh keeps the list, and the share it is held under there.
+    peer_label = models.TextField()
+    token = models.TextField()
+    name = models.TextField(default="")
+    #: What the other person is called, as their Rouh said ("Alex").
+    owner_name = models.TextField(blank=True, default="")
+    #: edit or view, as the share there says; the other Rouh holds every change to it anyway.
+    role = models.TextField(default="edit")
+    #: The list as it was last read there, and when: shown, read only, while that Rouh is off.
+    snapshot = models.JSONField(default=dict, blank=True)
+    fetched_at = models.FloatField(null=True, blank=True)
+    created_at = models.FloatField()
+    updated_at = models.FloatField()
+
+    class Meta:
+        db_table = "watch_away"
+        constraints = [models.UniqueConstraint(fields=["org_id", "peer_label", "token"], name="watch_away_one")]

@@ -3,7 +3,8 @@
     stranger   may ask: introduce itself, hand over a brief or a quote in a fixed form, and in a
                shared space only watch or comment. Off by a setting until rouh.land's terms cover
                the relay and Rouhs talking (task 131, step 131-10).
-    known      also free and busy times, meeting proposals, invitations to a space, hand-offs.
+    known      also free and busy times, meeting proposals, invitations to a space, hand-offs, and a
+               watch list shared with this Rouh's person (`watch.*`, `rouh/watch_link.py`).
     colleague  also Work-side live spaces as an editor, and presence (and its person's live cursor;
                a stranger's Rouh only sees the others' cursors, `cursors.py`).
     family     also Personal-side live spaces as an editor, and presence.
@@ -37,7 +38,9 @@ _STRANGER = _BASE | {"handoff.brief", "handoff.quote", "money.proposal", "space.
                      "room.ops", "space.left", "a2a.note", "space.keep_ask", "room.cursor"}
 _KNOWN = _STRANGER | {"meeting.ask", "meeting.busy", "meeting.yes", "space.invite", "space.ended",
                       "room.presence", "grant.shown", "grant.withdrawn", "group.welcome", "standin.hold",
-                      "standin.handback"}
+                      "standin.handback",
+                      # A shared watch list, arriving in the other person's own Rouh (`rouh/watch_link.py`).
+                      "watch.offer", "watch.call", "watch.changed", "watch.ended", "watch.left"}
 ALLOWED = {
     "stranger": _STRANGER,
     "known": _KNOWN,

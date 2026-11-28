@@ -32,6 +32,10 @@ JOBS = (
         "A stranger's Rouh hands over a brief, and a quote comes back, in fixed forms; a person reads "
         "each and decides. Off until its person turns strangers on.", "link_handoff",
         ("handoff.brief", "handoff.quote"), ("hand-off", "brief")),
+    Job("watch-list-together", "A watch list together",
+        "A watch list one person shares arrives by itself in the other's own Rouh, next to their own lists: "
+        "one list, kept in the Rouh that made it, each person's rating and notes their own.", "",
+        ("watch.offer", "watch.call", "watch.changed", "watch.ended", "watch.left"), ("watch list", "films")),
 )
 
 

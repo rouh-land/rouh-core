@@ -1386,6 +1386,13 @@ async def tell(who, number: int | None = None, opened: bool = False, chat: str =
         await runtime.push_person(who, msg)
     except Exception:  # noqa: BLE001 - a page that missed it reads the list when opened
         log.exception("the watch list could not be told to the person's tabs")
+    # Step 202-10: and every other person's own Rouh that holds the list, so a page open there reads it again.
+    try:
+        from . import watch_link
+
+        await watch_link.changed(who, number)
+    except Exception:  # noqa: BLE001 - live only: their page reads it when it opens
+        log.exception("the watch list could not be told to the Rouhs that hold it")
 
 
 def dump(who) -> str:
@@ -1551,13 +1558,22 @@ def _people(who, list_ids) -> dict:
     if not want:
         return out
     names = {l.id: (l.names or {}) for l in _lists(who).filter(id__in=list(want.values()))}
-    rows = PageGuest.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id), rel__in=list(want)) \
-        .order_by("created_at", "token")
+    rows = list(PageGuest.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id), rel__in=list(want))
+                .order_by("created_at", "token"))
+    # Step 202-10: a person whose own Rouh holds the list, by the name of their Rouh (`watch_link`).
+    from .models import LinkPeer
+
+    held = {r.via[5:] for r in rows if (r.via or "").startswith("rouh:")}
+    from .watch_link import rouh_name
+
+    rouhs = {p.label: rouh_name(p) for p in LinkPeer.objects.filter(org_id=str(who.org_id), label__in=held)} if held else {}
     for r in rows:
         lid = want[r.rel]
+        label = r.via[5:] if (r.via or "").startswith("rouh:") else ""
         out[lid].append({"token": r.token, "email": r.email, "name": names.get(lid, {}).get(r.email, ""),
                          "joined": bool(r.guest_id), "role": "edit" if r.role in ("edit", "decide") else "view",
-                         "mailed": bool(r.mailed_at), "mail_error": r.mail_error or ""})
+                         "mailed": bool(r.mailed_at), "mail_error": r.mail_error or "",
+                         "rouh": rouhs.get(label, label) if label else ""})
     return out
 
 
@@ -1788,7 +1804,17 @@ def people_for(who, query: str, limit: int = 8) -> dict:
             out.append({"id": c["id"], "name": c.get("name") or address, "email": address,
                         "label": str(e.get("label") or "")[:20], "organisation": c.get("organisation") or "",
                         "photo": face})
-    return {"people": out[:max(1, min(int(limit or 8), 12))], "contacts": True}
+    out = out[:max(1, min(int(limit or 8), 12))]
+    # Step 202-10: whose own Rouh is connected to this one, so the box can say a list goes straight into it.
+    try:
+        from . import watch_link
+
+        rouhs = watch_link.rouh_by_contact(who, {p["id"] for p in out})
+        for p in out:
+            p["rouh"] = rouhs.get(p["id"], "")
+    except Exception:  # noqa: BLE001 - the box works without it
+        log.exception("watch list: which contacts have a Rouh could not be read")
+    return {"people": out, "contacts": True}
 
 
 def find_list(who, list_id):

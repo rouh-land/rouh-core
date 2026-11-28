@@ -87,10 +87,18 @@ def _link(path: str) -> str:
 
 
 def _data(me) -> dict:
-    from rouh import landshare, watchlist
+    from rouh import landshare, watch_link, watchlist
 
     out = watchlist.listing_for(me, link=None if isinstance(me, watchlist.Member) else _link)
     out["can_share"] = "" if isinstance(me, watchlist.Member) else landshare.refusal(me.org_id)
+    if not isinstance(me, watchlist.Member):
+        # Step 202-10: the lists other people's Rouhs share with this one, beside the owner's own.
+        try:
+            out["away"] = watch_link.away_lists(str(me.org_id))
+            out["rouh_peers"] = watch_link.connected(str(me.org_id))
+        except Exception:  # noqa: BLE001 - the owner's own list still shows
+            log.exception("watch list: the lists shared from other Rouhs could not be read")
+            out["away"] = []
     return out
 
 
@@ -326,8 +334,9 @@ async def _owner(request):
 
 async def _share_with(request, me, list_id: int, body: dict) -> dict:
     """Share one list with one person by email: the one way any share is made (`guests.share_and_tell`),
-    with the letter only when `notify` says so."""
-    from rouh import sharing, watchlist
+    with the letter only when `notify` says so; or, when the person has a Rouh of their own connected to
+    this one, straight into it (`watch_link.offer`, step 202-10)."""
+    from rouh import sharing, watch_link, watchlist
     from rouh.web import guests
 
     email = sharing.clean_email(body.get("email"))
@@ -338,6 +347,18 @@ async def _share_with(request, me, list_id: int, body: dict) -> dict:
     row = await asyncio.to_thread(watchlist.find_list, me, list_id)
     role = "view" if body.get("role") == "view" else "edit"
     notify = body.get("notify", True) is not False
+    peer = await asyncio.to_thread(watch_link.rouh_for, me, email)
+    if peer is not None:
+        # Step 202-10: they have a Rouh of their own, connected to this one, so the list goes straight into
+        # it: no link to open, no letter, and no rouh.land sign-in needed.
+        share, _new = await asyncio.to_thread(guests._store().invite, me, watchlist.rel_of(row.id), row.name, email, role, "")
+        if body.get("name") is not None:
+            await asyncio.to_thread(watchlist.name_person, me, row.id, email, body.get("name"))
+        got = await watch_link.offer(me, share["token"], peer, await asyncio.to_thread(watchlist._owner_name, me),
+                                     " ".join(str(body.get("name") or "").split())[:80])
+        log.info("watch list: list %s was shared with a person's own Rouh (%s, %s)", row.id, role,
+                 "delivered" if got["delivered"] else "waiting" if got["rouh"] else "refused, so by the link")
+        return {"said": got["said"], "sent": False, "rouh": got["rouh"], "link": "" if got["rouh"] else _link(share["path"])}
     told = await guests.share_and_tell(me, guests._owner_name(request.user), watchlist.rel_of(row.id), row.name,
                                        email, role, notify=notify,
                                        message=guests.clean_message(body.get("message")))
@@ -361,6 +382,31 @@ async def people(request: HttpRequest):
     return answer(await asyncio.to_thread(watchlist.people_for, me, q), headers=NO_STORE)
 
 
+def _refusal_for(me, body: dict) -> str:
+    """Why this list cannot be shared with this person, or "": rouh.land is needed only by someone who
+    has no Rouh of their own connected to this one."""
+    from rouh import landshare, sharing, watch_link
+
+    why = landshare.refusal(me.org_id)
+    if why and watch_link.rouh_for(me, sharing.clean_email(body.get("email"))) is not None:
+        return ""
+    return why
+
+
+@only("GET")
+async def rouh_for(request: HttpRequest):
+    """GET /api/watch/rouh-for?email=: whether that person has a Rouh connected to this one, so a list
+    shared with them goes straight into it (step 202-10). Only the owner's own contacts are read."""
+    from rouh import sharing, watch_link
+
+    me = await _owner(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    email = sharing.clean_email(request.GET.get("email"))
+    peer = await asyncio.to_thread(watch_link.rouh_for, me, email) if email else None
+    return answer({"rouh": watch_link.peer_words(peer) if peer else None}, headers=NO_STORE)
+
+
 @only("POST")
 async def list_new(request: HttpRequest):
     from rouh import landshare, watchlist
@@ -371,7 +417,7 @@ async def list_new(request: HttpRequest):
     body = body_of(request)
     sharing_it = bool(str(body.get("email") or "").strip())
     if sharing_it:
-        why = await asyncio.to_thread(landshare.refusal, me.org_id)
+        why = await asyncio.to_thread(_refusal_for, me, body)
         if why:
             return refuse(why, 409)
     try:
@@ -394,7 +440,7 @@ async def list_new(request: HttpRequest):
 
 async def list_one(request: HttpRequest, list_id: int, act: str = ""):
     """POST /api/watch/lists/<id>[/invite|/uninvite|/stop]."""
-    from rouh import watchlist
+    from rouh import watch_link, watchlist
     from rouh.web import guests
 
     if request.method != "POST":
@@ -432,14 +478,31 @@ async def list_one(request: HttpRequest, list_id: int, act: str = ""):
             was = {"token": row.token, "email": row.email, "role": row.role, "guest_id": row.guest_id,
                    "created_at": row.created_at, "mailed_at": row.mailed_at, "name": here.get("name") or ""} \
                 if row else None
+            if row is not None and was is not None and (row.via or "").startswith(watch_link.VIA):
+                was["rouh"] = row.via[len(watch_link.VIA):]
             gone = await asyncio.to_thread(guests._store().remove, me, token)
+            if gone and was and was.get("rouh"):
+                await asyncio.to_thread(watch_link.ended, me, [(token, was["rouh"])], "You were taken off the list.")
             got = {"removed": bool(gone), "was": was}
         elif act == "putback":
             got = {"back": await asyncio.to_thread(_put_back, me, int(list_id), body.get("was"))}
+            label = str((body.get("was") or {}).get("rouh") or "") if isinstance(body.get("was"), dict) else ""
+            if got["back"] and label:
+                # Undo for a person whose Rouh held the list: it is offered to that Rouh again.
+                from rouh.models import LinkPeer
+
+                peer = await asyncio.to_thread(lambda: LinkPeer.objects.filter(org_id=str(me.org_id), label=label).first())
+                if watch_link.usable(peer):
+                    await watch_link.offer(me, str(body["was"].get("token") or ""), peer, await asyncio.to_thread(watchlist._owner_name, me),
+                                           str(body["was"].get("name") or ""))
         elif act == "stop":
+            held = await asyncio.to_thread(watch_link.rouh_members, me, [int(list_id)])
             got = {"gone": await asyncio.to_thread(watchlist.unshare_list, me, list_id)}
+            await asyncio.to_thread(watch_link.ended, me, held, "Sharing the list was stopped.")
         elif act == "delete":
+            held = await asyncio.to_thread(watch_link.rouh_members, me, [int(list_id)])
             got = {"moved": await asyncio.to_thread(watchlist.stop_list, me, list_id)}
+            await asyncio.to_thread(watch_link.ended, me, held, "The list was deleted.")
         else:
             return refuse("Not found.", 404)
     except watchlist.NotFound as exc:
@@ -503,6 +566,14 @@ async def shared(request: HttpRequest, token: str, rest: str = ""):
     if member is None:
         return refuse("This list is not shared with you any more.", 403 if request.user.is_authenticated else 401)
     request._watch_member = member
+    return await route(request, member, rest)
+
+
+async def route(request, member, rest: str):
+    """One route of a shared list, answered as that one list (`watchlist.Member`): for the person who
+    opens `/shared/<token>`, and for the other person's own Rouh's calls (`watch_link._call`, step 202-10)."""
+    request._watch_member = member
+    request._watch_token = member.token
     rest = rest.strip("/")
     # Asking JustWatch where a title streams changes nothing of the list, so a person who may only look may ask.
     if request.method == "POST" and rest != "leave" and not rest.endswith("/where") and not member.can_change:
@@ -511,6 +582,8 @@ async def shared(request: HttpRequest, token: str, rest: str = ""):
         return await listing(request)
     if rest == "search":
         return await search(request)
+    if rest == "tonight":
+        return await tonight(request)
     if rest == "new":
         return await add(request)
     if rest == "restore":
@@ -540,3 +613,41 @@ async def leave(request, member):
     await _told(member)
     log.info("watch list: a person left list %s", member.list_id)
     return answer({"ok": True, "left": bool(gone)}, headers=NO_STORE)
+
+
+# --- a list another person's Rouh shares with this one (step 202-10) --------------------------------
+
+
+async def away(request: HttpRequest, aid: int, rest: str = ""):
+    """Every route of a list another Rouh keeps, for this Rouh's own person: passed to that Rouh as one
+    signed call (`watch_link.call_away`) and answered with what it said, as `/shared/<token>/watch` would
+    be; `leave` takes it out of this Watch list and tells that Rouh."""
+    from django.http import HttpResponse
+
+    from rouh import watch_link
+
+    me = await _owner(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    rest = rest.strip("/")
+    if request.method not in ("GET", "HEAD", "POST"):
+        return refuse("Not allowed.", 405)
+    method = "POST" if request.method == "POST" else "GET"
+    if rest == "leave":
+        if method != "POST":
+            return refuse("Not allowed.", 405)
+        got = await watch_link.leave_away(str(me.org_id), aid)
+        await _told(me)
+        return answer(got, headers=NO_STORE)
+    if not watch_link._REST.match(rest):
+        return refuse("Not found.", 404)
+    query = {k: request.GET.get(k) for k in watch_link.QUERY_KEYS if request.GET.get(k) is not None}
+    got = await watch_link.call_away(str(me.org_id), aid, method, rest, query, body_of(request) if method == "POST" else None)
+    if "raw" in got:
+        response = HttpResponse(got["raw"], content_type=got["type"])
+        response["Cache-Control"] = "private, max-age=604800"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+    # A 410 (no longer shared) tells no page: the page that asked says so itself, and telling it would only
+    # have it ask again.
+    return answer(got["json"], status=got["status"], headers=NO_STORE)

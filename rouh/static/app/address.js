@@ -468,7 +468,8 @@ function addrReadPlace(path, query) {
   if (parts.length === 1 && '/' + parts[0] === ADDR_WATCH) {
     return { kind: '', id: '', chat: chat, watch: '' };
   }
-  if (parts.length === 2 && '/' + parts[0] === ADDR_WATCH && /^\d+$/.test(parts[1])) {
+  // A list another person's Rouh shares (step 202-10): /watch/a<list> and /watch/a<list>-<title>.
+  if (parts.length === 2 && '/' + parts[0] === ADDR_WATCH && /^(\d+|a\d+(-\d+)?)$/.test(parts[1])) {
     return { kind: '', id: '', chat: chat, watch: parts[1] };
   }
   // Live: /live or /link, /link/accept?link= with a link to bring, and a live space.

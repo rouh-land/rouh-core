@@ -797,6 +797,10 @@ urlpatterns = [
     path("api/watch/<int:number>/where", watchlist_web.where),
     path("api/watch/logo/<str:name>", watchlist_web.logo),
     path("api/watch/people", watchlist_web.people),
+    path("api/watch/rouh-for", watchlist_web.rouh_for),
+    # A list another person's Rouh shares with this one (`rouh/watch_link.py`, step 202-10).
+    path("api/watch/away/<int:aid>", watchlist_web.away),
+    path("api/watch/away/<int:aid>/<path:rest>", watchlist_web.away),
     path("api/watch/lists/new", watchlist_web.list_new),
     path("api/watch/lists/<int:list_id>", watchlist_web.list_one),
     path("api/watch/lists/<int:list_id>/<str:act>", watchlist_web.list_one),
@@ -1096,6 +1100,8 @@ urlpatterns = [
     # The watch list, and one title on it by its number.
     path(addressing.WATCH.lstrip("/"), views.index),
     re_path(r"^" + addressing.WATCH.lstrip("/") + r"/\d+$", views.index),
+    # A list another person's Rouh shares, and one title on it: /watch/a<list>, /watch/a<list>-<number> (step 202-10).
+    re_path(r"^" + addressing.WATCH.lstrip("/") + r"/a\d+(-\d+)?$", views.index),
     # One thought in focus, by its number.
     re_path(r"^" + addressing.THOUGHTS.lstrip("/") + r"/\d+$", views.index),
     path(addressing.OFFLINE.lstrip("/"), views.index),

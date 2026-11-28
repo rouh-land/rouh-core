@@ -612,3 +612,24 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
   /* The title page's top bar stays inside the page on a phone (it reached 6 px past it, step 202-06). */
   .wl-detail-bar { margin: 0; }
 }
+
+/* Step 202-10: a list another person's Rouh shares with this one. In the strip, after the person's own lists,
+   with who keeps it in a quieter weight, and New until it is opened; the line that says that Rouh is not answering;
+   and, in Share a list, the line that says the person has their own Rouh. */
+.wl-view [hidden] { display: none !important; }
+.wl-list-from { font-weight: 500; color: var(--dim); font-size: 13px; }
+.wl-list-b[aria-pressed="true"] .wl-list-from { color: var(--text); }
+.wl-list-newb { font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px;
+  border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+.wl-offline { flex: 1 1 100%; order: 3; display: flex; gap: 8px; align-items: baseline; color: var(--text); }
+.wl-offline::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--dim);
+  transform: translateY(1px); }
+.wl-rouh-line { display: flex; gap: 8px; align-items: flex-start; color: var(--text); padding: 10px 12px; border-radius: 10px;
+  background: var(--accent-soft); }
+.wl-rouh-line svg { flex: 0 0 auto; color: var(--accent); margin-top: 2px; }
+.wl-arrived { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 10px 12px 10px 14px; border-radius: 12px;
+  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); }
+.wl-arrived > svg { flex: 0 0 auto; color: var(--accent); }
+.wl-arrived-text { margin: 0; flex: 1 1 220px; font-size: 14px; line-height: 1.45; }
+.wl-arrived-b.ctl { min-height: 44px; color: var(--text); border-color: var(--accent); }
+.is-readonly .wl-notlooked .ctl { display: none; }

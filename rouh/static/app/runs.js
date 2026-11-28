@@ -19349,8 +19349,11 @@ window.addEventListener('rouh:link-notice', function (e) {
   var said = typeof m.said === 'string' && m.said.trim() ? m.said.trim() : '';
   if (!said) return;
   if (LIVE.open && !LIVE.space && window.RouhLive) window.RouhLive.shown('');
+  // Step 202-10: a line about a watch list another Rouh shared names its own place (`/watch/a<id>`).
+  var place = typeof m.open === 'string' && /^\/watch(\/a\d+)?$/.test(m.open) ? m.open : '';
   notify(said, { tone: 'info', kind: 'reminder',
-                 action: { label: 'Open Live', run: function () { liveOpen(''); } }, for: 15000 });
+                 action: place ? { label: 'Open Watch list', run: function () { goToAddress(place); } }
+                   : { label: 'Open Live', run: function () { liveOpen(''); } }, for: 15000 });
 });
 
 (function () {

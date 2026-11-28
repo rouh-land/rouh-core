@@ -1141,6 +1141,8 @@
     "rouh/migrations/0287_watch_again_tags.py",
     "rouh/migrations/0288_watched_switch.py",
     "rouh/migrations/0289_watch_entries.py",
+    "rouh/migrations/0290_watch_away.py",
+    "rouh/watch_link.py",
     "rouh/static/watchshared.js",
     "rouh/templates/rouh/watch_shared.html",
     "rouh/management/commands/watchlist.py",
@@ -1148,7 +1150,8 @@
     "rouh/static/watchlistpage.*",
     "designs/watch-list/**",
     "designs/watch-list-title/**",
-    "designs/watch-list-lists/**"
+    "designs/watch-list-lists/**",
+    "designs/watch-list-rouh/**"
    ]
   },
   "silos": {

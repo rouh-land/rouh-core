@@ -56,7 +56,10 @@
     // The Share a list / People sheet: null, or {mode: 'new' | 'people', id, said, link, busy, ...}.
     sheet: null,
     // The other person's page: Leave this list asked once; why the list is not theirs any more.
-    leaving: false, gone: '', poll: 0
+    leaving: false, gone: '', poll: 0,
+    // Step 202-10: a list another person's Rouh shares with this one, shown by its id here (0: the person's own),
+    // with the person's own lists kept aside (`home`) so the strip still shows them.
+    away: 0, home: null
   };
 
   function remembered() {
@@ -80,9 +83,21 @@
   function host() { return window.RouhWatchHost || {}; }
   // Where the list is read and written: the owner's /api/watch, or, for a person a shared list was
   // shared with, the routes under their own share (`/shared/<token>/watch`, `rouh/web/watchlist.py`).
-  function api(p) { return (host().api || '/api/watch') + (p || ''); }
-  function guest() { return !!host().guest; }
-  function href(n) { return host().href ? host().href(n) : '/watch/' + n; }
+  function api(p) { return W.away ? '/api/watch/away/' + W.away + (p || '') : (host().api || '/api/watch') + (p || ''); }
+  // A list another person keeps (a shared page, or, step 202-10, a list their Rouh shares with this one).
+  function guest() { return !!host().guest || !!W.away; }
+  function href(n) { return W.away ? '/watch/a' + W.away + '-' + n : host().href ? host().href(n) : '/watch/' + n; }
+  // The address this page is at: a title, or on a list another Rouh shares, that list and a title on it.
+  function addr(n) { return W.away ? 'a' + W.away + (n ? '-' + n : '') : String(n || ''); }
+  function focusAddr(n) { if (host().focus) { host().focus(addr(n)); } }
+  // The person's own lists and titles, whichever list is shown (step 202-10).
+  function own() { return (W.away ? W.home : W.data) || {}; }
+  function awayLists() { return own().away || []; }
+  function awayById(id) {
+    var a = awayLists();
+    for (var i = 0; i < a.length; i++) { if (String(a[i].id) === String(id)) { return a[i]; } }
+    return null;
+  }
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -181,7 +196,12 @@
       if (r.status === 401 && !guest()) { location.href = '/login'; throw new Error('Sign in first.'); }
       if ((r.status === 401 || r.status === 403 || r.status === 410) && guest()) {
         return r.json().catch(function () { return null; }).then(function (j) {
-          W.gone = (j && j.error) || 'This list is not shared with you any more.';
+          // The sentence said first stays (a list just left says so, not that it is no longer shared).
+          W.gone = W.gone || (j && j.error) || 'This list is not shared with you any more.';
+          // Step 202-10: a list another Rouh shared, gone: out of the strip too.
+          if (W.away && W.home && r.status === 410) {
+            W.home.away = awayLists().filter(function (x) { return String(x.id) !== String(W.away); });
+          }
           throw new Error(W.gone);
         });
       }
@@ -261,9 +281,28 @@
     return c;
   }
   function pickList(v) {
+    if (/^a\d+$/.test(v)) { openAway(parseInt(v.slice(1), 10)); return; }
+    if (W.away) { goHome(v); return; }
     W.list = v; W.skip = []; W.q = ''; W.kind = ''; W.where = ''; W.tag = '';
     if (!guest()) { remember(v); }
     draw();
+  }
+  // Step 202-10: a list another person's Rouh shares with this one, read from that Rouh through this one.
+  function openAway(id, n) {
+    if (!W.away) { W.home = W.data; }
+    W.away = id; W.data = null; W.gone = ''; W.leaving = false; W.sheet = null; W.adding = false;
+    W.skip = []; W.q = ''; W.kind = ''; W.where = ''; W.tag = '';
+    W.detail = n || 0; W.editing = false;
+    focusAddr(W.detail);
+    load();
+    if (!W.home) { ask('/api/watch').then(function (j) { W.home = j; draw(); }).catch(function () { /* the strip shows this list alone */ }); }
+  }
+  function goHome(v) {
+    W.away = 0; W.data = W.home; W.home = null; W.gone = ''; W.leaving = false; W.detail = 0;
+    W.list = v || remembered(); W.skip = []; W.q = ''; W.kind = ''; W.where = ''; W.tag = '';
+    remember(W.list);
+    focusAddr('');
+    if (W.data) { draw(); load(true); } else { load(); }
   }
   function find(n) {
     var all = items();
@@ -950,21 +989,26 @@
   // Step 202-05: one strip, always there for the owner: All lists, My list, each list, then New list.
   // It never wraps; it scrolls inside itself, with a fade at the edge that has more.
   function drawLists(into) {
-    if (guest()) { return; }
+    if (host().guest) { return; }
     var wrap = el('div', 'wl-strip');
     var row = el('div', 'wl-lists');
     row.setAttribute('role', 'group');
     row.setAttribute('aria-label', 'Which list');
-    var none = !lists().length;
-    var opts = none ? [] : [['all', 'All lists', items()]];
-    opts.push(['0', 'My list', items().filter(onMy)]);
-    lists().forEach(function (l) {
-      opts.push([String(l.id), l.name, items().filter(function (t) { return onList(t, String(l.id)); }), l]);
+    // The person's own lists, even while a list another Rouh shares is shown (step 202-10).
+    var mine = own(), myItems = mine.items || [], myLists = mine.lists || [], aways = awayLists();
+    var none = !myLists.length && !aways.length;
+    var opts = none ? [] : [['all', 'All lists', myItems]];
+    opts.push(['0', 'My list', myItems.filter(function (t) { return t.my_list !== false; })]);
+    myLists.forEach(function (l) {
+      opts.push([String(l.id), l.name, myItems.filter(function (t) { return onList(t, String(l.id)); }), l]);
     });
-    opts.forEach(function (o) {
+    // Step 202-10: lists shared in from another Rouh come right after My list, so a phone shows them.
+    var awayAt = none ? 1 : 2;
+    opts.forEach(function (o, n) {
+      if (n === awayAt) { aways.forEach(drawAway); }
       var c = countOf(o[2]);
       var b = button('wl-list-b', '', function () { pickList(o[0]); });
-      var on = none ? o[0] === '0' : W.list === o[0];
+      var on = !W.away && (none ? o[0] === '0' : W.list === o[0]);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (o[3] && o[3].people && o[3].people.length) {
         var sh = icon(I.people, 14);
@@ -976,6 +1020,24 @@
       b.setAttribute('aria-label', o[1] + ', ' + counted(c.all, 'title', 'titles') + (o[3] && o[3].people.length ? ', shared' : ''));
       row.appendChild(b);
     });
+    // Step 202-10: each list another person's Rouh shares with this one, after the person's own, named
+    // with who keeps it; New until it has been opened once.
+    if (opts.length <= awayAt) { aways.forEach(drawAway); }
+    function drawAway(a) {
+      var b = button('wl-list-b wl-list-away', '', function () { pickList('a' + a.id); });
+      b.setAttribute('aria-pressed', String(W.away) === String(a.id) ? 'true' : 'false');
+      var sh = icon(I.people, 14);
+      sh.setAttribute('aria-hidden', 'true');
+      b.appendChild(sh);
+      b.appendChild(el('span', 'wl-list-name', a.name));
+      b.appendChild(el('span', 'wl-list-from', a.owner_name));
+      var n = String(W.away) === String(a.id) && W.data ? items().length : a.titles;
+      if (a.new && String(W.away) !== String(a.id)) { b.appendChild(el('span', 'wl-list-newb', 'New')); }
+      else if (n != null) { b.appendChild(el('span', 'wl-tab-n', n)); }
+      b.setAttribute('aria-label', a.name + ', shared by ' + a.owner_name + ' from their Rouh' +
+        (a.new ? ', new' : n != null ? ', ' + counted(n, 'title', 'titles') : ''));
+      row.appendChild(b);
+    }
     var nl = button('wl-list-b wl-list-new', '', function () { openSheet('list'); });
     nl.id = 'wlNewList';
     nl.setAttribute('aria-haspopup', 'dialog');
@@ -985,7 +1047,7 @@
     wrap.appendChild(row);
     line.appendChild(wrap);
     line.appendChild(nl);
-    if (!none && W.list === 'all') {
+    if (!none && W.list === 'all' && !W.away) {
       // Every list at once: Share a list sits on this row, so no line of its own is needed.
       var sa = button('wl-list-b wl-list-new', '', function () { openSheet('new'); });
       sa.id = 'wlShareBtn';
@@ -1010,15 +1072,36 @@
     });
   }
 
+  // Step 202-10: a list another person's Rouh shared with this one and not opened yet, said once above the strip,
+  // so it is seen without scrolling the strip on a phone; one press opens it.
+  function drawArrived(into) {
+    if (host().guest || W.away) { return; }
+    awayLists().filter(function (a) { return a.new; }).slice(0, 2).forEach(function (a) {
+      var row = el('div', 'wl-arrived');
+      row.setAttribute('role', 'status');
+      row.appendChild(icon(I.people, 16));
+      var tx = el('p', 'wl-arrived-text');
+      tx.appendChild(el('strong', '', a.owner_name));
+      tx.appendChild(document.createTextNode(' shared the list '));
+      tx.appendChild(el('strong', '', a.name));
+      tx.appendChild(document.createTextNode(' with you from their Rouh.'));
+      row.appendChild(tx);
+      var b = button('ctl small wl-arrived-b', 'Open it', function () { pickList('a' + a.id); }, 'Open ' + a.name);
+      row.appendChild(b);
+      into.appendChild(row);
+    });
+  }
+
   // Who is on the list shown: you, and each person, joined or only invited.
   function drawPeople(into) {
     var l = guest() ? (lists()[0] || null) : shownList();
     var row = el('div', 'wl-people');
     if (!l) {
       // My list, or every list at once (step 202-05): who sees it, and Share a list from here.
-      if (guest() || !items().length || (W.list === 'all' && lists().length)) { return; }
+      var others = lists().length || awayLists().length;
+      if (guest() || !items().length || (W.list === 'all' && others)) { return; }
       var mine = el('p', 'wl-person wl-only');
-      var mineAll = W.list === 'all' && lists().length;
+      var mineAll = W.list === 'all' && others;
       mine.appendChild(el('span', 'wl-person-name', mineAll ? 'Every list at once' : 'Only you see My list'));
       row.appendChild(mine);
       if (!mineAll) { row.appendChild(pickButton('0')); }
@@ -1055,6 +1138,7 @@
     ul.setAttribute('aria-label', 'On this list');
     var all = [{ name: 'You', you: true, joined: true }];
     if (guest()) { all.push({ name: l.owner_name, joined: true, owner: true }); }
+    var aw = W.away ? awayById(W.away) : null;
     l.people.forEach(function (p) { if (!p.you) { all.push(p); } });
     var most = 4;
     all.slice(0, most).forEach(function (p) {
@@ -1062,13 +1146,19 @@
       li.appendChild(face(p.name || p.email));
       var label = p.name || p.email;
       li.appendChild(el('span', 'wl-person-name', label));
-      if (p.owner) { li.appendChild(el('span', 'wl-dim', 'shared it')); }
+      if (p.owner) { li.appendChild(el('span', 'wl-dim', aw ? 'keeps it in their Rouh' : 'shared it')); }
+      else if (p.rouh && !p.you) { li.appendChild(el('span', 'wl-dim', (p.joined ? 'in their Rouh, ' : 'sent to their Rouh, ') + p.rouh)); }
       else if (!p.joined) { li.appendChild(el('span', 'wl-dim', 'invited, not opened yet')); }
       ul.appendChild(li);
     });
     if (all.length > most) { ul.appendChild(el('li', 'wl-person wl-dim', '+' + (all.length - most) + ' more')); }
     row.appendChild(ul);
-    if (guest() && W.data && W.data.read_only) {
+    if (W.away && W.data && W.data.offline) {
+      // Step 202-10: the keeper's Rouh is off; the list as it was last read, and nothing can change until it answers.
+      var off = el('p', 'wl-hint wl-offline', W.data.offline);
+      off.setAttribute('role', 'status');
+      row.appendChild(off);
+    } else if (guest() && W.data && W.data.read_only) {
       row.appendChild(el('p', 'wl-hint wl-lookonly', 'You can look at this list; ' + (l.owner_name || 'its owner') + ' keeps it, so nothing here can be changed.'));
     }
     if (guest() && !W.leaving) {
@@ -1132,6 +1222,39 @@
         fs.appendChild(lab);
       });
     return fs;
+  }
+  // Step 202-10: whether the person typed has their own Rouh, connected to this one; then the list goes
+  // straight into it, with no link and no email, and the letter box steps aside.
+  function rouhLineEl() {
+    var p = el('p', 'wl-hint wl-rouh-line');
+    p.setAttribute('aria-live', 'polite');
+    p.hidden = true;
+    return p;
+  }
+  function rouhCheck(S, line, letter, go) {
+    var email = S.email.trim().toLowerCase();
+    var show = function () {
+      var r = S.rouh && S.rouhFor === email ? S.rouh : null;
+      line.textContent = '';
+      if (r) {
+        line.appendChild(icon(I.people, 14));
+        line.appendChild(document.createTextNode((S.name.trim() || 'They') + (S.name.trim() ? ' has' : ' have') + ' a Rouh of their own, ' + r.name +
+          ', connected to yours. The list goes straight into their Watch list: no link, no email.'));
+      }
+      line.hidden = !r;
+      if (letter) { letter.hidden = !!r; }
+      if (go && !S.busy) { go.textContent = r ? 'Share with their Rouh' : 'Make the invite'; }
+    };
+    clearTimeout(S.rouhT);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { S.rouh = null; S.rouhFor = ''; show(); return; }
+    show();
+    if (S.rouhFor === email) { return; }
+    S.rouhT = setTimeout(function () {
+      ask(api('/rouh-for?email=' + encodeURIComponent(email))).then(function (j) {
+        S.rouh = (j && j.rouh) || null; S.rouhFor = email;
+        if (W.sheet === S) { show(); }
+      }).catch(function () { S.rouh = null; S.rouhFor = email; });
+    }, 150);
   }
   function letterBox(S) {
     var lab = el('label', 'wl-check');
@@ -1267,7 +1390,8 @@
           var tx = el('span', 'wl-sheet-who');
           tx.appendChild(el('span', 'wl-person-name', p.fresh ? 'Invite ' + p.email : p.name));
           tx.appendChild(el('span', 'wl-dim', p.fresh ? 'Not in your contacts' :
-            p.email + (p.label ? ', ' + p.label : '') + (p.organisation ? ' · ' + p.organisation : '')));
+            p.email + (p.label ? ', ' + p.label : '') + (p.organisation ? ' · ' + p.organisation : '') +
+            (p.rouh ? ', has a Rouh' : '')));
           li.appendChild(tx);
           // mousedown, not click: the box keeps focus until the pick is made.
           li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(p); });
@@ -1336,7 +1460,8 @@
     var email = S.email.trim();
     if (!email) { S.said = whoMissing(S); S.link = ''; draw(); var f = $('wlSheetFirst'); if (f) { f.focus(); } return; }
     S.busy = true; draw();
-    var body = { email: email, name: S.name.trim(), role: S.role, notify: S.letter };
+    var toRouh = !!(S.rouh && S.rouhFor === email);
+    var body = { email: email, name: S.name.trim(), role: S.role, notify: S.letter && !toRouh };
     var url = id ? api('/lists/' + id + '/invite') : api('/lists/new');
     if (!id) {
       body.list_name = (S.listName || defaultName(S)).trim();
@@ -1346,7 +1471,7 @@
       W.data = j.data || W.data;
       S.busy = false; S.said = j.said; S.link = j.link || '';
       if (!id && j.list) { S.mode = 'people'; S.id = j.list.id; W.list = String(j.list.id); remember(W.list); }
-      S.email = ''; S.name = ''; S.who = ''; S.picked = null; S.letter = false;
+      S.email = ''; S.name = ''; S.who = ''; S.picked = null; S.letter = false; S.rouh = null; S.rouhFor = '';
       draw();
     }).catch(function (e) { S.busy = false; S.said = e.message; S.link = ''; draw(); });
   }
@@ -1401,7 +1526,8 @@
       return;
     }
 
-    if (W.data.can_share && (S.mode === 'new' || (l && !l.people.length))) {
+    // Step 202-10: with no rouh.land sharing here, a person whose own Rouh is connected to this one can still get a list.
+    if (W.data.can_share && !W.data.rouh_peers && (S.mode === 'new' || (l && !l.people.length))) {
       box.appendChild(el('p', 'wl-lede', W.data.can_share));
       if (l) { drawListTail(box, S, l); }
       back.appendChild(box); view.appendChild(back);
@@ -1409,19 +1535,27 @@
     }
 
     if (S.mode === 'new') {
-      box.appendChild(el('p', 'wl-hint', 'A list you keep with someone. They open it with a rouh.land sign-in, from the email or the link; nothing else of yours opens to them.'));
+      box.appendChild(el('p', 'wl-hint', W.data.can_share
+        ? 'A list you keep with someone whose own Rouh is connected to yours: it goes straight into their Watch list. Anyone else cannot get one from here yet: ' + W.data.can_share
+        : 'A list you keep with someone. If their own Rouh is connected to yours, it goes straight into their Watch list; anyone else opens it with a rouh.land sign-in, from the email or the link. Nothing else of yours opens to them.'));
       var form = el('form', 'wl-sheet-form');
-      form.appendChild(personBox(S, function () { nameHint(); }));
+      form.appendChild(personBox(S, function () { nameHint(); check(); }));
+      // Step 202-10: whether the person picked or typed has their own Rouh, connected to this one.
+      var rl = rouhLineEl();
+      form.appendChild(rl);
       var ln = textInput('wlListName', 'text', S.listName || defaultName(S), '', function (v) { S.listName = v; S.named = true; });
       form.appendChild(field('Name of the list', ln));
       function nameHint() { if (!S.named) { ln.value = defaultName(S); S.listName = ''; } }
       form.appendChild(roleChoice(S));
       var bb = bringBox(S);
       if (bb) { form.appendChild(bb); }
-      form.appendChild(letterBox(S));
+      var lb = letterBox(S);
+      form.appendChild(lb);
       var acts = el('div', 'wl-acts');
       var go = el('button', 'ctl wl-primary', S.busy ? 'Making the invite...' : 'Make the invite');
       go.type = 'submit'; go.disabled = S.busy;
+      var check = function () { rouhCheck(S, rl, lb, go); };
+      check();
       acts.appendChild(go);
       acts.appendChild(button('ctl small', 'Cancel', closeSheet));
       form.appendChild(acts);
@@ -1448,28 +1582,34 @@
       li.appendChild(face(p.name || p.email));
       var tx = el('span', 'wl-sheet-who');
       tx.appendChild(el('span', 'wl-person-name', p.name ? p.name : p.email));
-      var state = [p.name ? p.email : '', p.joined ? 'joined' : 'invited, not opened yet',
+      var state = [p.name ? p.email : '',
+                   p.rouh ? 'in their Rouh, ' + p.rouh + (p.joined ? '' : ', not opened yet') : p.joined ? 'joined' : 'invited, not opened yet',
                    p.role === 'view' ? 'can only look' : 'can add and tick'];
-      if (!p.joined && !p.mailed) { state.push(p.mail_error ? 'the email did not go: ' + p.mail_error.replace(/\.$/, '') : 'no email sent'); }
+      if (!p.joined && !p.mailed && !p.rouh) { state.push(p.mail_error ? 'the email did not go: ' + p.mail_error.replace(/\.$/, '') : 'no email sent'); }
       tx.appendChild(el('span', 'wl-dim', state.filter(Boolean).join(', ')));
       li.appendChild(tx);
       var pa = el('span', 'wl-acts');
-      if (!p.joined && p.link) { pa.appendChild(button('ctl small', 'Copy link', function () { copy(p.link); }, 'Copy the link for ' + (p.name || p.email))); }
+      if (!p.joined && p.link && !p.rouh) { pa.appendChild(button('ctl small', 'Copy link', function () { copy(p.link); }, 'Copy the link for ' + (p.name || p.email))); }
       pa.appendChild(button('ctl small wl-remove', 'Remove', function () { uninvite(l, p); }, 'Remove ' + (p.name || p.email) + ' from the list'));
       li.appendChild(pa);
       ppl.appendChild(li);
     });
     box.appendChild(ppl);
-    if (!l.people.length) { box.appendChild(el('p', 'wl-hint', 'Only you see this list. Invite someone to share it: they open it with a rouh.land sign-in, and nothing else of yours opens to them.')); }
+    if (!l.people.length) { box.appendChild(el('p', 'wl-hint', 'Only you see this list. Invite someone to share it: if their own Rouh is connected to yours it goes straight into it; anyone else opens it with a rouh.land sign-in. Nothing else of yours opens to them.')); }
 
     var form2 = el('form', 'wl-sheet-form wl-sheet-invite');
     form2.appendChild(el('h5', 'wl-h', l.people.length ? 'Invite someone' : 'Share it with someone'));
-    form2.appendChild(personBox(S, function () {}));
+    form2.appendChild(personBox(S, function () { check2(); }));
+    var rl2 = rouhLineEl();
+    form2.appendChild(rl2);
     form2.appendChild(roleChoice(S));
-    form2.appendChild(letterBox(S));
+    var lb2 = letterBox(S);
+    form2.appendChild(lb2);
     var a2 = el('div', 'wl-acts');
     var go2 = el('button', 'ctl wl-primary', S.busy ? 'Making the invite...' : 'Make the invite');
     go2.type = 'submit'; go2.disabled = S.busy;
+    var check2 = function () { rouhCheck(S, rl2, lb2, go2); };
+    check2();
     a2.appendChild(go2);
     form2.appendChild(a2);
     form2.addEventListener('submit', function (e) { e.preventDefault(); invite(S, l.id); });
@@ -1553,7 +1693,7 @@
       c.setAttribute('role', 'alert');
       c.appendChild(el('p', 'wl-said-text', del
         ? 'Delete ' + l.name + '? Its titles stay on your other lists, and any on no other list go back to My list, with your ratings and notes' + (l.people.length ? '. Nobody else can open it.' : '.')
-        : 'Stop sharing ' + l.name + '? Nobody else can open it from now on. The list and its titles stay, yours alone.'));
+        : 'Stop sharing ' + l.name + '? Nobody else can open it from now on' + (l.people.some(function (x) { return x.rouh; }) ? ', and it goes from the Watch list of anyone who has it in their own Rouh' : '') + '. The list and its titles stay, yours alone.'));
       var ca = el('div', 'wl-acts');
       ca.appendChild(button('ctl small wl-remove', del ? 'Yes, delete it' : 'Yes, stop sharing', function () {
         act(api('/lists/' + l.id + (del ? '/delete' : '/stop')), {}, function (j) {
@@ -1573,7 +1713,7 @@
   function uninvite(l, p) {
     act(api('/lists/' + l.id + '/uninvite'), { token: p.token }, function (j) {
       if (j.data) { W.data = j.data; }
-      toast((p.name || p.email) + ' is off ' + l.name + '. Their link stops working now.', function () {
+      toast((p.name || p.email) + ' is off ' + l.name + (p.rouh ? '. It goes from their Watch list now.' : '. Their link stops working now.'), function () {
         act(api('/lists/' + l.id + '/putback'), { was: j.was }, function (k) {
           if (k.data) { W.data = k.data; }
           toast((p.name || p.email) + ' is back on ' + l.name + ', with the same link.');
@@ -1595,7 +1735,11 @@
         (l ? l.owner_name : 'its owner') + ' invites you again. Your ratings and notes stay on it.'));
       var a = el('div', 'wl-acts');
       a.appendChild(button('ctl small wl-remove', 'Yes, leave', function () {
-        ask(api('/leave'), {}).then(function () { W.gone = 'You left ' + (l ? l.name : 'the list') + '.'; draw(); })
+        ask(api('/leave'), {}).then(function () {
+          W.gone = 'You left ' + (l ? l.name : 'the list') + '.' + (W.away ? ' It is gone from your Watch list, and ' + (l ? l.owner_name : 'its keeper') + "'s Rouh was told." : '');
+          if (W.away && W.home) { W.home.away = awayLists().filter(function (a) { return String(a.id) !== String(W.away); }); }
+          draw();
+        })
           .catch(function (e) { toast(e.message); });
       }));
       a.appendChild(button('ctl small', 'Stay', function () { W.leaving = false; draw(); }));
@@ -2105,6 +2249,11 @@
   // numbers on one line; a tap is the rating, the chosen number stays marked, and the same number again
   // clears it. On a shared list each other person's rating sits under it.
   function ratePad(t) {
+    // Step 202-10: nothing can change (Only look, or the keeper's Rouh not answering): one's own rating as words.
+    if (W.data && W.data.read_only) {
+      return el('p', 'wl-hint wl-mine-said', (t.my_rating ? 'Your rating: ' + t.my_rating + '/10.' : 'You have not rated it.') +
+        (W.data.offline ? ' ' + W.data.offline : ''));
+    }
     var nums = el('div', 'wl-pad-nums');
     nums.setAttribute('role', 'group');
     nums.setAttribute('aria-label', 'My rating for ' + t.title + ', 1 to 10');
@@ -2206,7 +2355,7 @@
     var body = $('watchBody');
     if (!W.detail && body) { W.listScroll = body.scrollTop; }
     W.detail = n; W.editing = false; W.tagDraft = ''; W.tagOpen = false; W.moreOpen = false; W.aboutOpen = false;
-    if (host().focus) { host().focus(String(n)); }
+    focusAddr(n);
     draw();
     // Step 202-05 (Vesela): on a phone the title takes the whole layer, so it opens at its top.
     if (body && narrowNow()) { body.scrollTop = 0; }
@@ -2216,7 +2365,7 @@
   function closeDetail(quiet) {
     var was = W.detail;
     W.detail = 0; W.editing = false;
-    if (host().focus) { host().focus(''); }
+    focusAddr('');
     draw();
     // Back on a phone goes to where the list was left, not the middle of it.
     var body = $('watchBody');
@@ -2742,10 +2891,19 @@
     if (W.detail) { main.setAttribute('aria-hidden', narrowNow() ? 'true' : 'false'); }
     if (W.gone) {
       var g = el('div', 'wl-empty wl-empty-first');
-      g.appendChild(el('p', 'wl-lede', W.gone));
-      var to = el('a', 'ctl small', 'Everything shared with you');
-      to.href = '/shared';
-      g.appendChild(to);
+      if (W.away) {
+        // Step 202-10: a list another Rouh shared is gone (left, taken off, or no longer shared): back to the person's own.
+        drawLists(main);
+        g.appendChild(el('p', 'wl-lede', W.gone));
+        var home = button('ctl small', 'Back to your lists', function () { goHome('all'); });
+        home.id = 'wlGoneHome';
+        g.appendChild(home);
+      } else {
+        g.appendChild(el('p', 'wl-lede', W.gone));
+        var to = el('a', 'ctl small', 'Everything shared with you');
+        to.href = '/shared';
+        g.appendChild(to);
+      }
       main.appendChild(g);
       page.appendChild(main);
       body.appendChild(page);
@@ -2782,6 +2940,7 @@
       }
       main.appendChild(top);
       drawLists(main);
+      drawArrived(main);
       drawPeople(main);
       if (W.adding) { drawAdd(main); }
       if (counts().all) {
@@ -2845,6 +3004,18 @@
   window.RouhWatch = {
     /** @param {string} [number] one title to open, from /watch/<number> */
     shown: function (number) {
+      var said = String(number || '');
+      var am = /^a(\d+)(?:-(\d+))?$/.exec(said);
+      if (am) {
+        // Step 202-10: /watch/a<list>[-<title>], a list another Rouh shares with this one.
+        var aid = parseInt(am[1], 10), an = parseInt(am[2] || '0', 10) || 0;
+        W.open = true;
+        if (W.away !== aid) { openAway(aid, an); return; }
+        if (an !== W.detail) { W.detail = an; W.editing = false; }
+        if (!W.data) { load(); } else { draw(); }
+        return;
+      }
+      if (W.away) { W.open = true; goHome(remembered()); }
       var n = parseInt(number || '0', 10) || 0;
       var first = !W.open;
       W.open = true;
@@ -2863,8 +3034,14 @@
       drawToast();
     },
     // The list changed, here or on another screen of theirs, or by voice: read it again.
-    moved: function () { if (W.open) { load(true); } },
-    viewing: function () { return W.detail ? String(W.detail) : ''; }
+    moved: function () {
+      if (!W.open) { return; }
+      // A list another Rouh shared that is gone stays said as gone; only the person's own lists are read again.
+      if (!(W.away && W.gone)) { load(true); }
+      // A list another Rouh shares, shown: the person's own lists (and the strip) read again too.
+      if (W.away) { ask('/api/watch').then(function (j) { W.home = j; draw(); }).catch(function () { /* next time */ }); }
+    },
+    viewing: function () { return addr(W.detail); }
   };
 
   var x = $('watchClose');

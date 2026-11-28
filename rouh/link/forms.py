@@ -196,6 +196,15 @@ FORMS: dict[str, dict] = {
     "money.proposal": {"proposal_id": ("id",), "amount": ("num", 0, 10**9),
                        "currency": ("enum", ("EUR", "USD", "GBP", "BGN")), "for": T(300)},
     "a2a.note": {"text": T(2000), "from_agent?": S(200)},
+    # A watch list one person shares with another's own Rouh (`rouh/watch_link.py`, step 202-10 of task 202).
+    "watch.offer": {"token": ("id",), "list_name": T(80), "owner_name?": T(80), "role?": ("enum", ("edit", "view")),
+                    "titles?": ("int", 0, 99999)},
+    "watch.call": {"token": ("id",), "method": ("enum", ("GET", "POST")), "rest": S(120),
+                   "query?": ("obj", {"q?": S(200), "minutes?": S(10), "kind?": S(20), "skip?": S(200)}),
+                   "body?": ("json", 60000)},
+    "watch.changed": {"token": ("id",)},
+    "watch.ended": {"token": ("id",), "why?": T(200)},
+    "watch.left": {"token": ("id",)},
 }
 
 

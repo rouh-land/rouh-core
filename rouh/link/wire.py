@@ -35,7 +35,8 @@ TIMEOUT = 12.0
 #: Kinds that may wait in the mailbox when the other Rouh is off.
 MAY_WAIT = {"meeting.ask", "meeting.busy", "space.invite", "space.ended", "space.left", "room.ops",
             "grant.shown", "grant.withdrawn", "group.welcome", "cut", "bye", "trust.told",
-            "standin.handback", "handoff.brief", "handoff.quote", "money.proposal", "hello"}
+            "standin.handback", "handoff.brief", "handoff.quote", "money.proposal", "hello",
+            "watch.offer", "watch.ended", "watch.left"}
 #: What a handler's answer is sent as, when its message came by the mailbox (no one waits for it).
 REPLY_AS = {"meeting.ask": "meeting.busy"}
 
@@ -72,6 +73,7 @@ def handles(kind: str):
 
 def _load_handlers() -> None:
     from . import cursors, grants, groups, handoff, meeting, pageout, peers, spaces, standin  # noqa: F401 - each registers its kinds
+    from rouh import watch_link  # noqa: F401 - a shared watch list's kinds (watch.*)
 
 
 # --- the network -----------------------------------------------------------------------------------
