@@ -1,4 +1,6 @@
-/* The watch list (`watchlistpage.js`), redesigned whole in step 202-05 (task 202).
+/* The watch list (`watchlistpage.js`), redesigned whole in step 202-05 (task 202); its title page
+   reworked in step 202-06 (the rating on one line, Watched and To watch as two switches, the tags row
+   with Add, Where to watch from JustWatch, About under the cast, one button group with More).
    The page answers "what do we put on tonight?" first: a sentence that counts the list, the lists
    strip, who sees the list, Tonight large, then the shelf (Up next, Watched, All; search; Filter).
    Rouh's own tokens, with a light set of its own; the posters carry the colour and the chrome stays
@@ -27,7 +29,7 @@
 .wl-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
 .wl-body { container: wl / inline-size; flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 160px; }
 .wl-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-.wl-page.has-detail { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); }
+.wl-page.has-detail { grid-template-columns: minmax(0, 1fr) minmax(380px, 480px); }
 .wl-main { display: grid; gap: 20px; min-width: 0; align-content: start; }
 .wl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -238,16 +240,24 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
 .wl-tag { font-size: 12px; line-height: 1.3; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line);
   color: var(--dim); overflow-wrap: anywhere; max-width: 100%; }
 .wl-tag.is-more { border-style: dashed; }
-.wl-tag.is-edit { display: inline-flex; align-items: center; gap: 2px; padding: 0 0 0 10px; font-size: 13px; color: var(--text); }
-.wl-tag-x { appearance: none; cursor: pointer; border: 0; background: none; color: var(--dim); width: 44px; height: 44px;
-  display: grid; place-items: center; border-radius: 6px; }
+/* On a title (step 202-06): the looked-up genres are filled pills; his own tags are outlined in the accent,
+   square-cornered, with a cross; Add is a dashed pill at the end of the row. */
+.wl-tagrow { display: grid; gap: 8px; margin: 2px 0; }
+.wl-tag.is-own { display: inline-flex; align-items: center; gap: 0; padding: 0 0 0 8px; font-size: 12px; color: var(--text);
+  border-color: var(--accent); background: var(--accent-soft); border-radius: 6px; min-height: 26px; }
+.wl-tag-x { appearance: none; cursor: pointer; border: 0; background: none; color: var(--dim); width: 32px; height: 26px;
+  display: grid; place-items: center; border-radius: 6px; position: relative; }
+.wl-tag-x::after { content: ""; position: absolute; inset: -9px -4px; }
 .wl-tag-x:hover { color: var(--bad); }
-.wl-tag-row { display: flex; gap: 8px; align-items: center; }
-.wl-tag-row .wl-in { flex: 1 1 auto; min-width: 0; }
-.wl-tagedit { gap: 8px; }
+.wl-tag-addli { display: inline-flex; }
+.wl-tag-add { appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 26px;
+  padding: 0 10px 0 6px; border-radius: 999px; border: 1px dashed var(--dim); background: none; color: var(--text);
+  font: inherit; font-size: 12px; font-weight: 650; position: relative; }
+.wl-tag-add::after { content: ""; position: absolute; inset: -9px -2px; }
+.wl-tag-add:hover { border-color: var(--accent); color: var(--accent); }
+.wl-tag-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.wl-tag-row .wl-in { flex: 1 1 140px; min-width: 0; min-height: 44px; }
 .wl-also { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; }
-.wl-history { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
-.wl-history svg { flex: 0 0 auto; margin-top: 3px; color: var(--dim); }
 .wl-match-have { font-size: 12px; font-weight: 650; color: var(--text); }
 .wl-match.is-have { border-style: dashed; }
 
@@ -284,31 +294,21 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
 .wl-detail-title:focus { outline: none; }
 .wl-detail-facts, .wl-detail-on { margin: 0; color: var(--dim); font-size: 13px; }
 .wl-detail-cast { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.45; }
-.wl-genres { list-style: none; margin: 2px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-.wl-genre { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line-soft); color: var(--dim); }
+.wl-genres { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: center; }
+.wl-genre { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line-soft); color: var(--dim);
+  min-height: 26px; display: inline-flex; align-items: center; border: 1px solid transparent; }
 .wl-detail-acts .ctl { flex: 0 1 auto; }
 .wl-sec { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line-soft); min-width: 0; }
-.wl-status-seg { justify-self: start; }
-.wl-mine { display: grid; gap: 16px; }
+.wl-mine { display: grid; gap: 12px; }
 .wl-rate { display: grid; gap: 8px; }
 .wl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; }
-/* The rating pad: the number large, then 1 to 10 to press, then Save. */
-.wl-pad { display: grid; gap: 10px; }
-.wl-pad-big { display: flex; align-items: baseline; gap: 4px; min-height: 52px; font-variant-numeric: tabular-nums; }
-.wl-pad-n { font-size: 44px; line-height: 1; font-weight: 750; letter-spacing: -0.02em; min-width: 1.2ch; }
-.wl-pad-of { font-size: 16px; font-weight: 650; color: var(--dim); }
-.wl-pad-said { margin-left: 12px; font-size: 13px; color: var(--dim); }
-.wl-pad-big.is-hover .wl-pad-n { color: var(--accent); }
-.wl-pad-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 360px; }
-.wl-num { appearance: none; cursor: pointer; min-height: 44px; min-width: 0; border-radius: 10px; border: 1px solid var(--line);
+/* The rating (step 202-06): 1 to 10 on one line, a tap is the rating, the chosen number filled. */
+.wl-pad-nums { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; max-width: 520px; }
+.wl-num { appearance: none; cursor: pointer; min-height: 44px; min-width: 0; padding: 0; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 700;
   font-variant-numeric: tabular-nums; transition: background-color .15s, border-color .15s; }
 .wl-num:hover { border-color: var(--accent); }
-.wl-num.below { background: var(--accent-soft); }
 .wl-num.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.wl-pad-acts .ctl:disabled { opacity: .5; }
-.wl-save-ready.ctl { font-weight: 650; }
-.wl-save-ready.wl-primary.ctl { color: var(--accent-ink); }
 .wl-raters { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
 .wl-rater { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .wl-rater-name { font-size: 13px; font-weight: 650; min-width: 44px; overflow-wrap: anywhere; }
@@ -317,7 +317,50 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
 .wl-out { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent);
   text-decoration: none; font-size: 14px; }
 .wl-out:hover { text-decoration: underline; }
-.wl-about { display: grid; gap: 8px; }
+.wl-about { display: grid; gap: 2px; justify-items: start; margin-top: 2px; }
+.wl-about-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); text-wrap: pretty; }
+.wl-about-text.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.wl-about .wl-inline { padding: 0; }
+
+/* The button group (step 202-06): the next press, two switches, Put first, Open, More. */
+.wl-switch.ctl { gap: 8px; }
+.wl-switch-mark { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 5px; border: 1.5px solid var(--dim);
+  display: grid; place-items: center; }
+.wl-switch.is-on.ctl { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.wl-switch.is-on .wl-switch-mark { background: var(--accent); border-color: var(--accent); }
+.wl-switch.is-on .wl-switch-mark svg { color: var(--accent-ink); }
+.wl-more-wrap { display: contents; }
+.wl-more-b[aria-expanded="true"].ctl { background: var(--panel-2); border-color: var(--dim); }
+.wl-more-menu { flex: 1 1 100%; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel-2); }
+.wl-menu-i { appearance: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; }
+.wl-menu-i svg { color: var(--dim); flex: 0 0 auto; }
+.wl-menu-i:hover { background: var(--panel); }
+.wl-menu-i.wl-remove { color: var(--bad); }
+.wl-menu-i.wl-remove svg { color: var(--bad); }
+.wl-menu-sel { padding: 4px 10px 8px; }
+
+/* Where to watch, from JustWatch (step 202-06): the US and Bulgaria side by side when there is room. */
+.wl-where-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px 16px; }
+.wl-where-col { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.wl-where-h { margin: 0; font-size: 13px; font-weight: 650; color: var(--text); }
+.wl-offers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.wl-offer { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px 4px 4px; border-radius: 10px;
+  color: var(--text); text-decoration: none; border: 1px solid transparent; }
+.wl-offer:hover { border-color: var(--line); background: var(--panel-2); }
+.wl-logo { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 8px; overflow: hidden; display: grid; place-items: center;
+  background: var(--line-soft); font-size: 12px; font-weight: 700; color: var(--dim); }
+.wl-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-offer-text { display: grid; gap: 1px; min-width: 0; }
+.wl-offer-name { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.wl-offer-how { font-size: 12px; color: var(--dim); }
+.wl-offer-bg { font-size: 12px; font-weight: 650; color: var(--text); }
+.wl-offer-bg::before { content: "BG"; display: inline-block; margin-right: 6px; padding: 0 4px; border: 1px solid var(--dim);
+  border-radius: 4px; font-size: 10px; line-height: 14px; }
+.wl-jw.wl-out { font-size: 13px; min-height: 36px; }
+.wl-where-src { margin: 0; }
+.wl-when { margin: 0; }
 .wl-about-text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text); max-width: 64ch; }
 
 .wl-seasons { display: grid; gap: 8px; }
@@ -399,7 +442,7 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
 
 /* Only look: the other person sees the list and changes nothing (the server refuses it too). */
 .is-readonly .wl-quick, .is-readonly .wl-quick-pair, .is-readonly .wl-tonight .wl-acts > button,
-.is-readonly .wl-detail .wl-acts > button, .is-readonly .wl-status-seg, .is-readonly .wl-mine,
+.is-readonly .wl-detail .wl-acts > button, .is-readonly .wl-mine,
 .is-readonly .wl-tail, .is-readonly .wl-season-acts { display: none; }
 .is-readonly .wl-ep { pointer-events: none; }
 
@@ -459,7 +502,9 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
   .wl-filters { padding: 12px; }
   .wl-detail-acts .ctl { flex: 1 1 auto; }
   .wl-detail-acts .wl-primary { flex: 1 1 100%; }
-  .wl-pad-nums { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: none; }
+  .wl-pad-nums { gap: 3px; max-width: none; }
+  .wl-num { font-size: 15px; border-radius: 7px; }
+  .wl-detail-acts .wl-switch { flex: 1 1 40%; }
   .wl-sheet-person { grid-template-columns: auto minmax(0, 1fr); }
   .wl-sheet-person > .wl-acts { grid-column: 2; }
 }
@@ -493,4 +538,18 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
   .wl-strip-line.has-lists { flex-wrap: wrap; }
   .wl-strip-line.has-lists .wl-strip { flex: 1 1 100%; }
   .wl-top .wl-findb:only-of-type { justify-self: start; }
+}
+.is-readonly .wl-rate > .wl-h, .is-readonly .wl-pad-nums { display: none; }
+
+/* Step 202-06, after critic round 1: on a phone the poster and the title side by side, then the tags, cast and
+   About full width; In Bulgaria first when the two countries stack. */
+.wl-try.ctl { justify-self: start; }
+@container wl (max-width: 560px) {
+  .wl-hero { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 6px 14px; align-items: start; }
+  .wl-hero > .wl-poster { grid-row: 1 / span 4; }
+  .wl-hero-info { display: contents; }
+  .wl-hero-info > * { grid-column: 1 / -1; }
+  .wl-hero-info > .wl-detail-title, .wl-hero-info > .wl-detail-facts { grid-column: 2; }
+  .wl-hero-info > .wl-tagrow { margin-top: 6px; }
+  .wl-where-col[data-country="BG"] { order: -1; }
 }

@@ -2355,16 +2355,19 @@ class ToolRegistry:
             "The person's watch list of films and shows, on its own page (Watch list, in Memory). Use it whenever "
             "they mention their watch list, a film or show to watch, what they are watching or have watched: "
             "add (\"add Severance to my watch list\": its details, poster, seasons and where it streams are "
-            "looked up by themselves; say who recommended it when they do), mark (status to_watch, watching or "
-            "watched), progress (the season and episode they have seen up to), rate (1 to 10; stars out of 5 "
-            "said by them are doubled) and note, again (watch again: a title they watched goes back to the top "
-            "of Up next, its history of watches kept; they rewatch things, so never refuse a watched title), "
+            "looked up by themselves; say who recommended it when they do), mark (two switches of their own: "
+            "`watched` true or false, whether they have seen it, and `up_next` true or false, whether it is on "
+            "Up next to watch; neither moves the other, so a watched title can stay on Up next to see again), "
+            "progress (the season and episode they have seen up to), rate (1 to 10; stars out of 5 "
+            "said by them are doubled) and note, again (watch again: first in Up next, episodes unticked; "
+            "they rewatch things, so never refuse a watched title; nothing counts how often it was watched), "
             "tag (free tags such as \"cosy\" or \"with the kids\", which cut across lists: `tags` to add, "
             "`untag` to take off; list takes `tag` to show only those), edit (any "
             "detail by hand, such as where it streams), next (to the top of Up next), remove, list, read (one "
             "title whole), tonight (\"what should I watch tonight\": the show they are in the middle of first, "
             "then Up next, within minutes when they say how long they have), and show (open the page, at one "
-            "title when named). A title is named by its words or its number (#3). Lists: besides My list they "
+            "title when named). Where it streams, rents and sells, in the US and in Bulgaria, comes from "
+            "JustWatch by itself (read says it). A title is named by its words or its number (#3). Lists: besides My list they "
             "can keep lists of their own (new_list, with `name`: \"make a list called With the kids\") and "
             "lists shared with another person; lists says which there are, who is on each, and the tags in use; "
             "`list` names one for add (\"add Dune to our list with Maria\"), list and tonight (\"what should "
@@ -2388,7 +2391,10 @@ class ToolRegistry:
                  "year": {"type": "integer", "description": "For add: the year, when they said which one."},
                  "kind": {"type": "string", "enum": ["film", "show", "miniseries", "documentary"],
                           "description": "For add and edit: when they said which."},
-                 "status": {"type": "string", "enum": ["to_watch", "watching", "watched"]},
+                 "status": {"type": "string", "enum": ["to_watch", "watching", "off", "watched"],
+                            "description": "Where it is in Up next; off is not on it. watched means watched: true."},
+                 "watched": {"type": "boolean", "description": "For mark and add: whether they have seen it."},
+                 "up_next": {"type": "boolean", "description": "For mark: whether it is on Up next to watch."},
                  "season": {"type": "integer"}, "episode": {"type": "integer",
                                                             "description": "For progress: seen up to this one."},
                  "my_rating": {"type": "integer", "minimum": 1, "maximum": 10,
@@ -2398,11 +2404,11 @@ class ToolRegistry:
                  "where": {"type": "string", "description": "Where it streams, such as Netflix."},
                  "minutes": {"type": "integer", "description": "For tonight: how long they have."},
                  "only": {"type": "string", "enum": ["film", "show"], "description": "For tonight."},
-                 "filter": {"type": "string", "enum": ["to_watch", "watching", "watched"],
+                 "filter": {"type": "string", "enum": ["up_next", "to_watch", "watching", "off", "watched"],
                             "description": "For list: only these."}},
              "required": ["action"]},
             self._watch_list,
-            brief="Watch list of films and shows: add, mark, episodes, rate 1-10, watch again, lists, tags, tonight",
+            brief="Watch list of films and shows: add, mark watched or up next, episodes, rate 1-10, watch again, lists, tags, tonight",
         )
         # A page as a printable PDF (night 11, gene page_pdf, `rouh/page_pdf.py`).
         self._own(
@@ -13361,14 +13367,14 @@ class ToolRegistry:
                 listed = await asyncio.to_thread(watchlist.for_model, who, str(args.get("filter") or ""), on,
                                                  str(args.get("tag") or ""))
                 c = await asyncio.to_thread(watchlist.counts, who)
-                head = (f"{c['to_watch']} to watch, {c['watching']} watching, {c['watched']} watched, in Up next's "
-                        "order:")
+                head = (f"{c['up_next']} on Up next ({c['watching']} of them part seen), {c['watched']} watched, "
+                        f"{c['all']} in all, in Up next's order:")
                 return head + "\n" + listed if listed else "The watch list is empty."
             if action == "tonight":
                 picks = await asyncio.to_thread(lambda: watchlist.tonight(
                     who, minutes=args.get("minutes"), kind=str(args.get("only") or ""), list_id=on))
                 if not picks:
-                    return ("Nothing on the watch list fits: everything is watched, or nothing is that short. Say so, "
+                    return ("Nothing on the watch list fits: Up next is empty, or nothing is that short. Say so, "
                             "and offer to add something.")
                 return ("Best first, each with why (say the first in a sentence, offer the next if they want "
                         "something else, and that the Watch list page has them):\n" +
@@ -13387,11 +13393,13 @@ class ToolRegistry:
                           if args.get(k) not in (None, "", [])}
                 if on:
                     fields["list"] = on
+                if args.get("watched") is True:
+                    args["status"] = "watched"
                 try:
                     there = await asyncio.to_thread(_one)
                     if watchlist._norm(there.title) == watchlist._norm(title):
-                        if there.status == "watched":
-                            return (f"{watchlist.line(watchlist.view(there))} is already on the watch list, watched. "
+                        if there.watched or there.status not in watchlist.UP_NEXT:
+                            return (f"{watchlist.line(watchlist.view(there))} is already on the watch list. "
                                     "If they want to see it again, use again (watch again) rather than adding it.")
                         return (f"{watchlist.line(watchlist.view(there))} is already on the watch list. Say so; "
                                 "change it only if they asked for something else.")
@@ -13414,31 +13422,47 @@ class ToolRegistry:
             n = item.number
             if action == "read":
                 v = watchlist.view(item)
+                if not v.get("where_at"):
+                    try:
+                        v = await asyncio.to_thread(watchlist.where_to_watch, who, n)
+                    except watchlist.Unreachable:
+                        pass
+                where = "; ".join(c["said"] + ": " + (", ".join(f"{o['service']} ({o['kind_said'].lower()}"
+                                                                 + (f" {o['price']}" if o["price"] else "") + ")"
+                                                                 for o in c["offers"]) or "nowhere known")
+                                  for c in v.get("where_to_watch") or [])
                 seasons = ", ".join(f"S{s['n']} {s['episodes']} episodes" + (f" ({s['year']})" if s.get("year") else "")
                                     for s in v["seasons"])
                 return "\n".join(x for x in [watchlist.line(v), seasons, ", ".join(v["genres"]),
                                              (f"Rated {v['rating']}/10 on {v['rating_from']}" if v.get("rating") else ""),
+                                             (f"Where to watch, from JustWatch: {where}" if where else ""),
                                              v["overview"][:800], (f"Notes: {v['notes']}" if v["notes"] else "")] if x)
             if action == "mark":
-                status = str(args.get("status") or "watched")
-                got = await asyncio.to_thread(lambda: watchlist.change(who, n, status=status))
-                if status == "watched" and got["kind"] in watchlist.SERIAL and got["seasons"]:
-                    last = got["seasons"][-1]
-                    got, _ = await asyncio.to_thread(watchlist.tick, who, n, last["n"], last["episodes"])
-                    got = await asyncio.to_thread(lambda: watchlist.change(who, n, status="watched"))
+                fields = {k: args.get(k) for k in ("watched", "up_next") if args.get(k) is not None}
+                status = str(args.get("status") or "")
+                if status == "watched":
+                    fields.setdefault("watched", True)
+                elif status:
+                    fields["status"] = status
+                if not fields:
+                    fields = {"watched": True}
+                got = await asyncio.to_thread(lambda: watchlist.change(who, n, **fields))
                 await watchlist.tell(who, n)
-                return f"Marked: {watchlist.line(got)}. Say so in a few words, and ask nothing."
+                tail = (" It is still on Up next; they can take it off by saying so (mark up_next false)."
+                        if fields.get("watched") and got["up_next"] and "up_next" not in fields else "")
+                return f"Marked: {watchlist.line(got)}.{tail} Say so in a few words, and ask nothing."
             if action == "progress":
                 if args.get("season") in (None, "") or args.get("episode") in (None, ""):
                     got, finished = await asyncio.to_thread(watchlist.step, who, n)
                 else:
                     got, finished = await asyncio.to_thread(watchlist.tick, who, n, args.get("season"), args.get("episode"))
                 await watchlist.tell(who, n)
-                return (f"{watchlist.line(got)}." + (" That was the last episode, so it is marked watched." if finished
+                return (f"{watchlist.line(got)}." + (" That was the last episode, so Watched is on now." if finished
                                                       else ""))
             if action in ("rate", "note", "edit"):
                 fields = {k: args.get(k) for k in ("my_rating", "notes", "recommended_by", "where", "kind", "year",
-                                                    "status", "tags") if args.get(k) not in (None, "", [])}
+                                                    "status", "tags", "watched", "up_next")
+                          if args.get(k) not in (None, "", [])}
                 if not fields:
                     return "Nothing to change was given."
                 got = await asyncio.to_thread(lambda: watchlist.change(who, n, **fields))
@@ -13457,10 +13481,7 @@ class ToolRegistry:
             if action == "again":
                 got = await asyncio.to_thread(watchlist.again, who, n)
                 await watchlist.tell(who, n)
-                times = got["times_watched"]
-                return (f"{got['title']} is back in Up next, first, to watch again"
-                        + (f" (watched {'once' if times == 1 else f'{times} times'} before)" if times else "")
-                        + ". Say so in a few words.")
+                return f"{got['title']} is first in Up next, to watch again. Say so in a few words."
             if action == "tag":
                 add_ = watchlist.clean_tags(args.get("tags") or [])
                 off = {t.lower() for t in watchlist.clean_tags(args.get("untag") or [])}

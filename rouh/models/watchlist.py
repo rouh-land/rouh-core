@@ -40,8 +40,12 @@ class WatchItem(models.Model):
     imdb_id = models.TextField(blank=True, default="")
     tvmaze_id = models.IntegerField(null=True, blank=True)
     wiki_url = models.TextField(blank=True, default="")
-    #: to_watch, watching or watched (`watchlist.STATUSES`).
+    #: Whether it is on Up next: to_watch, watching (a show part seen), or off (`watchlist.STATUSES`).
+    #: Until step 202-06 a third value, watched, took it off Up next; that is the `watched` switch now.
     status = models.TextField(default="to_watch")
+    #: Seen it: a switch of its own, on or off, whatever its place in Up next (step 202-06, the owner:
+    #: "watched should not be opposed to to watch ... a separate toggle on its own").
+    watched = models.BooleanField(default=False)
     #: For a show, how many episodes of each season are seen, from the first: {"1": 8, "2": 3}.
     seen = models.JSONField(default=dict, blank=True)
     #: The person's own rating, 1 to 10 (1 to 5 until step 202-04, doubled then), and their notes.
@@ -61,11 +65,14 @@ class WatchItem(models.Model):
     list_id = models.BigIntegerField(null=True, blank=True, db_index=True)
     #: Who added it: "" for the owner, else the email of the person the list is shared with.
     added_by = models.TextField(blank=True, default="")
-    #: Every time it was watched, oldest first, as times (step 202-04: "I rewatch stuff"). Watch again
-    #: puts a watched title back in Up next and keeps these.
+    #: Every time it was marked watched until step 202-06, oldest first, as times. Kept as it was, and
+    #: no longer added to or shown (the owner: "that should not count how many times I pressed the button").
     watches = models.JSONField(default=list, blank=True)
     #: The person's own free tags ("cosy", "with the kids"), which cut across lists (step 202-04).
     tags = models.JSONField(default=list, blank=True)
+    #: Where it streams, rents and sells, from JustWatch, per country (step 202-06, `watchlist.where_to_watch`):
+    #: {"at": time, "jw": its JustWatch id, "countries": {"US": {"path": "/us/movie/...", "offers": [...]}}}.
+    offers = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "watch_items"

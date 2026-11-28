@@ -17,14 +17,18 @@ could have." So it is a screen of its own, at `/watch` (`watchlistpage.js`), one
   Nothing about the person is sent: only the words of a title, or its IMDb number.
 - **The poster is kept here**, in the data directory, and served from Rouh's own address, so the
   page asks nothing of another site and a poster never breaks when its source moves.
-- **Three statuses**: to watch, watching, watched. Ticking an episode starts a show; ticking its last
-  episode marks it watched. Each title keeps the person's own rating (1 to 10, step 202-04), notes,
-  free tags and who recommended it, and its place in Up next.
-- **Rewatching** (step 202-04, the owner: "I rewatch stuff. so a movie that I have watched shouldn't be
-  automatically ruled out of watching in the future"): every time a title is marked watched is kept
-  (`watches`), and Watch again (`again`) puts it back in Up next, first, with its episodes unticked,
-  so Tonight offers it like any other. A watch taken back within `UNDO_WINDOW` (Undo, or a
-  mis-press) is not counted.
+- **Two switches** (step 202-06, the owner: "'watched' should not be opposed to 'to watch'. It can be
+  watched and still want to watch it"): whether it is on Up next (`status`: to watch, watching, or
+  off), and whether they have watched it (`watched`, on or off). Neither moves the other: a title can
+  be watched and on Up next to see again. Ticking an episode starts a show and puts it on Up next;
+  ticking its last episode turns Watched on. Each title keeps the person's own rating (1 to 10, step
+  202-04), notes, free tags and who recommended it, and its place in Up next.
+- **Rewatching** (step 202-04, "I rewatch stuff"): Watch again (`again`) puts a title first in Up next
+  with its episodes unticked. Nothing counts how often, or when, it was watched any more (step 202-06:
+  "this is not netflix where we know when it was watched"); the old dates stay in `watches`, unshown.
+- **Where to watch** comes from JustWatch (`where_to_watch`, step 202-06: "I am not going to ever fill
+  Where to watch myself"): each service that streams, rents or sells it, in the US and in Bulgaria,
+  with its logo, kept here like the posters.
 - **Tonight** is worked out in code, never by a model: the show they are in the middle of, with its
   next episode, first, then Up next in their order, each within the time they have (`tonight`).
 
@@ -50,8 +54,11 @@ log = logging.getLogger("rouh.watchlist")
 KINDS = {"film": "Film", "show": "Show", "miniseries": "Mini-series", "documentary": "Documentary"}
 #: Kinds that have seasons and episodes.
 SERIAL = {"show", "miniseries", "documentary"}
-#: The three statuses, in order, and what the page calls each.
-STATUSES = {"to_watch": "To watch", "watching": "Watching", "watched": "Watched"}
+#: Where a title is in Up next, and what the page calls each (step 202-06: watched is a switch of its own,
+#: `WatchItem.watched`, so "off" is simply not on Up next).
+STATUSES = {"to_watch": "To watch", "watching": "Watching", "off": "Not on Up next"}
+#: The statuses that are on Up next.
+UP_NEXT = ("to_watch", "watching")
 
 TITLE_MOST = 300
 TEXT_MOST = 4000
@@ -61,8 +68,6 @@ POSTER_MOST = 4_000_000
 RATING_MOST = 10
 TAGS_MOST = 12
 TAG_MOST = 30
-#: A watch taken back this soon after it was marked (Undo, a mis-press) leaves the history as it was.
-UNDO_WINDOW = 15 * 60
 
 #: Where the lookups go. One stand-in takes all of them in a test world.
 _BASE = os.environ.get("ROUH_WATCH_LOOKUP", "").rstrip("/")
@@ -70,6 +75,13 @@ IMDB = f"{_BASE}/imdb" if _BASE else "https://v3.sg.media-imdb.com"
 TVMAZE = f"{_BASE}/tvmaze" if _BASE else "https://api.tvmaze.com"
 WIKIDATA = f"{_BASE}/wikidata/sparql" if _BASE else "https://query.wikidata.org/sparql"
 WIKIPEDIA = f"{_BASE}/wikipedia" if _BASE else "https://en.wikipedia.org"
+JUSTWATCH = f"{_BASE}/justwatch/graphql" if _BASE else "https://apis.justwatch.com/graphql"
+JUSTWATCH_IMAGES = f"{_BASE}/justwatch/images" if _BASE else "https://images.justwatch.com"
+#: The countries Where to watch shows, in order, and what the page calls each (step 202-06: "where to
+#: watch", and "an adjacent section on the side maybe for where to watch in Bulgarian").
+WHERE = (("US", "In the US"), ("BG", "In Bulgaria"))
+#: How long what JustWatch said is kept before a title's page asks again.
+WHERE_FRESH = 24 * 3600
 TIMEOUT = 8.0
 AGENT = "Rouh watch list (https://github.com/rouh-land/rouh-core)"
 
@@ -251,13 +263,14 @@ def view(item) -> dict:
         "where": item.where, "where_url": item.where_url,
         "poster": (f"/api/watch/{item.number}/poster?v={int(item.updated_at)}" if item.poster else ""),
         "imdb_id": item.imdb_id, "status": item.status, "status_said": STATUSES.get(item.status, item.status),
+        "up_next": item.status in UP_NEXT, "watched": bool(item.watched),
         "seen": item.seen or {}, "episodes": episodes_total(item), "episodes_seen": episodes_seen(item),
         "next": nxt, "my_rating": item.my_rating, "notes": item.notes, "recommended_by": item.recommended_by,
         "rank": item.rank, "added_via": item.added_via, "added_at": item.added_at, "updated_at": item.updated_at,
         "started_at": item.started_at, "watched_at": item.watched_at, "looked_up": bool(item.looked_up_at),
         "links": links(item), "list": int(item.list_id or 0), "added_by": item.added_by or "",
-        "watches": [float(w) for w in (item.watches or [])], "times_watched": len(item.watches or []),
-        "tags": list(item.tags or []),
+        "tags": list(item.tags or []), "where_to_watch": where_view(item),
+        "where_at": float((item.offers or {}).get("at") or 0),
     }
 
 
@@ -265,9 +278,13 @@ def view(item) -> dict:
 
 
 def counts(who) -> dict:
+    """How many are to watch, watching, off Up next; on Up next; watched; and all of them."""
     out = {k: 0 for k in STATUSES}
-    for status in _mine(who).values_list("status", flat=True):
+    out["watched"] = 0
+    for status, watched in _mine(who).values_list("status", "watched"):
         out[status] = out.get(status, 0) + 1
+        out["watched"] += 1 if watched else 0
+    out["up_next"] = out["to_watch"] + out["watching"]
     out["all"] = sum(out[k] for k in STATUSES)
     return out
 
@@ -556,6 +573,206 @@ def _poster_folder(who) -> Path:
     return folder
 
 
+# --- where to watch, from JustWatch (step 202-06) ---------------------------------------------------
+#
+# The owner, 28 November 2026: "I am not going to ever fill Where to watch myself. that should be extracted
+# from justwatch.com and displayed logos and info on our page." JustWatch's own site reads a public GraphQL
+# address with no account and no key; this asks it the same, by the title's name, picks the match with the
+# same IMDb number (or the same name and year), and keeps each country's offers on the title (`offers`).
+# The services' logos are fetched once and kept in the data directory, so the page asks nothing of
+# another site. Nothing about the person is sent: only the words of a title.
+
+_JW_OFFER = ("monetizationType presentationType standardWebURL retailPrice(language: $language) "
+             "audioLanguages subtitleLanguages package { clearName technicalName icon(profile: S100, format: PNG) }")
+_JW_QUERY = (
+    "query RouhWhere($country: Country!, $language: Language!, $q: String!) { "
+    "popularTitles(country: $country, first: 6, filter: {searchQuery: $q}) { edges { node { id objectType "
+    "content(country: $country, language: $language) { title originalReleaseYear externalIds { imdbId } } } } } }")
+_JW_OFFERS = (
+    "query RouhOffers($id: ID!, $language: Language!" + "".join(f", ${c.lower()}: Country!" for c, _ in WHERE) + ") { "
+    "node(id: $id) { ... on MovieOrShow { "
+    + " ".join(f"{c.lower()}Path: content(country: ${c.lower()}, language: $language) {{ fullPath }} "
+               f"{c.lower()}: offers(country: ${c.lower()}, platform: WEB) {{ {_JW_OFFER} }}" for c, _ in WHERE)
+    + " } } }")
+#: JustWatch's kinds of offer, as the page says them, in the order shown.
+OFFER_KINDS = {"FLATRATE": ("stream", "Stream"), "FREE": ("free", "Free"), "ADS": ("ads", "Free with ads"),
+               "RENT": ("rent", "Rent"), "BUY": ("buy", "Buy")}
+_QUALITY = {"SD": 1, "HD": 2, "_4K": 3}
+_LOGO_NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,60}$")
+
+
+def _jw(query: str, variables: dict) -> dict:
+    import httpx
+
+    try:
+        r = httpx.post(JUSTWATCH, json={"query": query, "variables": variables}, timeout=TIMEOUT,
+                       headers={"User-Agent": AGENT, "Accept": "application/json"})
+    except httpx.HTTPError as exc:
+        raise Unreachable(f"JustWatch did not answer ({type(exc).__name__}).") from exc
+    if r.status_code >= 400:
+        raise Unreachable(f"JustWatch answered {r.status_code}.")
+    try:
+        got = r.json()
+    except ValueError as exc:
+        raise Unreachable("JustWatch did not answer in JSON.") from exc
+    if got.get("errors") and not got.get("data"):
+        raise Unreachable("JustWatch refused the question: " + str((got["errors"][0] or {}).get("message"))[:200])
+    return got.get("data") or {}
+
+
+def _jw_match(item) -> str:
+    """The JustWatch id of this title, or "" when JustWatch does not know it."""
+    want = _norm(item.title)
+    film = item.kind not in SERIAL
+    for country, _ in WHERE:
+        data = _jw(_JW_QUERY, {"country": country, "language": "en", "q": item.title[:120]})
+        nodes = [e.get("node") or {} for e in ((data.get("popularTitles") or {}).get("edges") or [])]
+        if item.imdb_id:
+            hit = next((n for n in nodes if ((n.get("content") or {}).get("externalIds") or {}).get("imdbId")
+                        == item.imdb_id), None)
+            if hit:
+                return str(hit["id"])
+        for n in nodes:
+            c = n.get("content") or {}
+            same_kind = (n.get("objectType") == "MOVIE") == film
+            year = _int(c.get("originalReleaseYear"))
+            if same_kind and _norm(c.get("title")) == want and (not item.year or not year or abs(year - item.year) <= 1):
+                return str(n["id"])
+    return ""
+
+
+def _offers_of(rows) -> list[dict]:
+    """JustWatch's offers in one country, one per service and kind: the cheapest price, the best
+    quality, and whether it has Bulgarian sound or subtitles. Discs are left out."""
+    out: dict = {}
+    for o in rows or []:
+        kind = OFFER_KINDS.get(o.get("monetizationType") or "")
+        pkg = o.get("package") or {}
+        name = str(pkg.get("clearName") or "").strip()
+        if not kind or not name or (o.get("presentationType") or "") not in _QUALITY:
+            continue
+        key = (name, kind[0])
+        tech = re.sub(r"[^a-z0-9_.-]", "", str(pkg.get("technicalName") or "").lower())[:60]
+        row = out.setdefault(key, {"service": name[:60], "logo": tech if _LOGO_NAME.match(tech or "") else "",
+                                   "icon": str(pkg.get("icon") or "")[:200], "kind": kind[0], "kind_said": kind[1],
+                                   "price": "", "_cents": None, "quality": "", "_q": 0, "url": "",
+                                   "bg_audio": False, "bg_subs": False})
+        q = _QUALITY[o["presentationType"]]
+        if q > row["_q"]:
+            row["_q"], row["quality"] = q, {1: "SD", 2: "HD", 3: "4K"}[q]
+        price = str(o.get("retailPrice") or "")[:20]
+        cents = None
+        m = re.search(r"\d+(?:[.,]\d+)?", price)
+        if m:
+            cents = float(m.group(0).replace(",", "."))
+        if price and (row["_cents"] is None or (cents is not None and cents < row["_cents"])):
+            row["price"], row["_cents"] = price, cents
+        url = str(o.get("standardWebURL") or "")
+        if not row["url"] and url.startswith("https://"):
+            row["url"] = url[:600]
+        row["bg_audio"] = row["bg_audio"] or "bg" in (o.get("audioLanguages") or [])
+        row["bg_subs"] = row["bg_subs"] or "bg" in (o.get("subtitleLanguages") or [])
+    order = [k[0] for k in OFFER_KINDS.values()]
+    rows = sorted(out.values(), key=lambda r: (order.index(r["kind"]), r["_cents"] or 0, r["service"].lower()))
+    for r in rows:
+        r.pop("_cents", None)
+        r.pop("_q", None)
+    return rows[:24]
+
+
+def _logo_dir() -> Path:
+    return _data_dir() / "watchlist" / "_logos"
+
+
+def logo_path(name: str) -> Path | None:
+    """A service's logo, kept here, by its JustWatch name ("netflix"), or None."""
+    name = str(name or "")
+    if not _LOGO_NAME.match(name):
+        return None
+    path = _logo_dir() / f"{name}.png"
+    return path if path.is_file() else None
+
+
+def _fetch_logos(rows) -> None:
+    """Every logo not kept yet, fetched once; one that cannot be had is left out (the page names the service)."""
+    want = {r["logo"]: r["icon"] for r in rows if r.get("logo") and r.get("icon")}
+    for name, icon in want.items():
+        if logo_path(name) is not None or not icon.startswith("/icon/"):
+            continue
+        try:
+            r = _http(JUSTWATCH_IMAGES + icon, accept="image/*", raw=True)
+        except Unreachable as exc:
+            log.info("a service's logo could not be fetched: %s", exc)
+            continue
+        if r is None or not r.content or len(r.content) > 400_000 or not r.content.startswith(b"\x89PNG"):
+            continue
+        try:
+            folder = _logo_dir()
+            if not folder.is_dir():
+                folder.mkdir(parents=True, exist_ok=True)
+                _hand_to_owner(folder.parent)
+                _hand_to_owner(folder)
+            (folder / f"{name}.png").write_bytes(r.content)
+            _hand_to_owner(folder / f"{name}.png")
+        except OSError as exc:
+            log.warning("a service's logo could not be saved: %s", exc)
+
+
+def where_view(item) -> list[dict]:
+    """Where to watch, as the page draws it: each country with its offers and JustWatch's page for it."""
+    kept = (item.offers or {}).get("countries") or {}
+    out = []
+    for country, said in WHERE:
+        c = kept.get(country)
+        if c is None:
+            continue
+        offers = []
+        for o in c.get("offers") or []:
+            o = {k: v for k, v in o.items() if k != "icon"}
+            o["logo_src"] = f"/api/watch/logo/{o['logo']}" if o.get("logo") and logo_path(o["logo"]) is not None else ""
+            o.pop("logo", None)
+            offers.append(o)
+        path = str(c.get("path") or "")
+        out.append({"country": country, "said": said, "offers": offers,
+                    "link": ("https://www.justwatch.com" + urllib.parse.quote(path, safe="/")) if path.startswith("/") else
+                            f"https://www.justwatch.com/{country.lower()}/search?q=" + urllib.parse.quote(item.title)})
+    return out
+
+
+def where_to_watch(who, number, force: bool = False) -> dict:
+    """Ask JustWatch where this title streams, rents and sells, in each country of `WHERE`, and keep it.
+    Asked again only when what is kept is older than `WHERE_FRESH`, or with `force`."""
+    item = _get(who, number)
+    kept = item.offers or {}
+    if not force and kept.get("at") and time.time() - float(kept["at"]) < WHERE_FRESH:
+        return view(item)
+    jw = kept.get("jw") or _jw_match(item)
+    countries: dict = {}
+    if jw:
+        data = _jw(_JW_OFFERS, {"id": jw, "language": "en", **{c.lower(): c for c, _ in WHERE}})
+        node = data.get("node") or {}
+        for country, _ in WHERE:
+            rows = _offers_of(node.get(country.lower()))
+            path = ((node.get(f"{country.lower()}Path") or {}).get("fullPath") or "")[:300]
+            countries[country] = {"path": path, "offers": rows}
+            _fetch_logos(rows)
+    else:
+        countries = {c: {"path": "", "offers": []} for c, _ in WHERE}
+    item.offers = {"at": time.time(), "jw": jw, "countries": countries}
+    item.save(update_fields=["offers"])
+    return view(item)
+
+
+def _where_quietly(who, item) -> None:
+    """Where to watch, asked while a title is added or looked up again; a JustWatch that does not answer
+    never stops either (the page asks again when the title is opened)."""
+    try:
+        where_to_watch(who, item.number, force=True)
+        item.refresh_from_db(fields=["offers"])
+    except Exception as exc:  # noqa: BLE001 - a nicety, never a failure
+        log.info("where to watch could not be looked up for title %s: %s", item.number, exc)
+
+
 # --- writing -------------------------------------------------------------------------------------
 
 
@@ -613,9 +830,11 @@ def _apply(item, fields: dict) -> None:
     if "seen" in fields and isinstance(fields["seen"], dict):
         item.seen = _clean_seen(fields["seen"], item.seasons or [])
     if "status" in fields and fields["status"]:
-        if fields["status"] == "watched" and item.kind in SERIAL and item.seasons and "seen" not in fields:
-            item.seen = {str(s["n"]): s["episodes"] for s in item.seasons if s.get("episodes")}
         _set_status(item, fields["status"])
+    if "up_next" in fields and fields["up_next"] is not None:
+        _set_status(item, "to_watch" if _yes(fields["up_next"]) else "off")
+    if "watched" in fields and fields["watched"] is not None:
+        _set_watched(item, _yes(fields["watched"]))
 
 
 def _rating(value) -> int | None:
@@ -644,35 +863,41 @@ def clean_tags(value) -> list[str]:
     return out
 
 
+def _yes(value) -> bool:
+    return bool(value) and str(value).strip().lower() not in ("false", "0", "no", "off")
+
+
 def _set_status(item, status: str) -> None:
+    """Where it is in Up next. "watched", as asked before step 202-06 (the voice tool, an old page), turns
+    the Watched switch on and leaves Up next as it is."""
+    if status == "watched":
+        _set_watched(item, True)
+        return
     if status not in STATUSES:
-        raise ValueError(f"A title is one of: {', '.join(STATUSES.values()).lower()}.")
-    now = time.time()
+        raise ValueError("A title is to watch, watching, or off Up next; watched is a switch of its own.")
     if status == item.status:
         return
-    was = item.status
     item.status = status
     if status == "watching" and not item.started_at:
-        item.started_at = now
-    if status == "watched":
-        item.watched_at = now
-        item.started_at = item.started_at or now
-        item.watches = [*(item.watches or []), now]
-    else:
-        if was == "watched" and item.watches and now - float(item.watches[-1]) < UNDO_WINDOW:
-            # Taken back straight away: that watch did not happen.
-            item.watches = list(item.watches[:-1])
-        if item.watched_at:
-            item.watched_at = None
+        item.started_at = time.time()
+
+
+def _set_watched(item, on: bool) -> None:
+    """The Watched switch: on or off, and nothing else. A show switched on has every episode ticked, as
+    seeing it all is what watched means; switched off, its ticks stay as they were."""
+    if on and item.kind in SERIAL and item.seasons and next_episode(item) is not None:
+        item.seen = {str(s["n"]): s["episodes"] for s in item.seasons if s.get("episodes")}
+        if item.status == "watching":
+            item.status = "to_watch"
+    item.watched = bool(on)
 
 
 def again(who, number) -> dict:
-    """Watch again: a watched title goes back to the top of Up next, its episodes unticked, its history kept."""
+    """Watch again: first in Up next, its episodes unticked. Watched stays on: they have seen it."""
     item = _get(who, number)
     item.status = "to_watch"
     item.seen = {}
     item.started_at = None
-    item.watched_at = None
     item.rank = _first_rank(who)
     item.updated_at = time.time()
     item.save()
@@ -751,6 +976,9 @@ def add(who, title: str = "", *, pick: dict | None = None, via: str = "page", st
                 item.title = str(fields.get("title") or found.get("title") or title)[:TITLE_MOST]
             item.poster_from = str(found.get("poster_from") or "")[:600]
             _set_status(item, status or "to_watch")
+            if status == "watched":
+                # Added as seen already: watched, and not on Up next unless they say so.
+                item.status = "off"
             try:
                 with transaction.atomic():
                     item.save()
@@ -764,6 +992,8 @@ def add(who, title: str = "", *, pick: dict | None = None, via: str = "page", st
         if name:
             item.poster = name
             item.save(update_fields=["poster"])
+    if item.looked_up_at:
+        _where_quietly(who, item)
     return view(item), said
 
 
@@ -790,8 +1020,8 @@ def change(who, number, **fields) -> dict:
 def tick(who, number, season, episode) -> tuple[dict, bool]:
     """Seen up to this episode of this season (0 for none of it): the seasons before it are seen whole.
 
-    Starts a show that was to watch, and marks it watched once its last episode is seen. Returns the
-    title and whether this marked it watched."""
+    Starts a show (on Up next, watching), and turns Watched on once its last episode is seen. Returns the
+    title and whether this turned Watched on."""
     item = _get(who, number)
     if item.kind not in SERIAL or not item.seasons:
         raise ValueError("Only a show with seasons has episodes to tick.")
@@ -815,13 +1045,15 @@ def tick(who, number, season, episode) -> tuple[dict, bool]:
     item.seen = {k: v for k, v in seen.items() if v}
     finished = False
     if next_episode(item) is None and episodes_total(item):
-        if item.status != "watched":
-            _set_status(item, "watched")
-            finished = True
-    elif item.seen and item.status == "to_watch":
+        # Every episode seen: Watched turns on. Up next is left to them (step 202-06).
+        finished = not item.watched
+        item.watched = True
+        if item.status == "watching":
+            item.status = "to_watch"
+    elif item.seen and item.status != "watching":
         _set_status(item, "watching")
-    elif item.status == "watched" and next_episode(item) is not None:
-        _set_status(item, "watching")
+    elif not item.seen and item.status == "watching":
+        _set_status(item, "to_watch")
     item.updated_at = time.time()
     item.save()
     return view(item), finished
@@ -877,7 +1109,7 @@ def refresh(who, number, pick: dict | None = None) -> tuple[dict, str]:
     found = details(pick)
     # A film's poster comes from its IMDb match, not from the sources asked again here: keep the one it was added with.
     poster_from = found.pop("poster_from", "") or item.poster_from or ""
-    keep = {"status", "seen", "my_rating", "notes", "recommended_by", "where", "where_url", "rank", "tags"}
+    keep = {"status", "seen", "my_rating", "notes", "recommended_by", "where", "where_url", "rank", "tags", "watched"}
     if item.where:
         found.pop("where", None)
         found.pop("where_url", None)
@@ -889,6 +1121,7 @@ def refresh(who, number, pick: dict | None = None) -> tuple[dict, str]:
         if name:
             item.poster, item.poster_from = name, poster_from
     item.save()
+    _where_quietly(who, item)
     return view(item), ""
 
 
@@ -904,6 +1137,9 @@ def delete(who, number) -> dict:
     was["_tvmaze_id"] = item.tvmaze_id
     was["_wiki_url"] = item.wiki_url
     was["_looked_up_at"] = item.looked_up_at
+    was["_watches"] = list(item.watches or [])
+    was["_offers"] = item.offers or {}
+    was["_watched_at"] = item.watched_at
     item.delete()
     return was
 
@@ -928,9 +1164,11 @@ def restore(who, was: dict) -> dict:
     item.wiki_url = str(was.get("_wiki_url") or "")[:600]
     item.seen = _clean_seen(was.get("seen") or {}, item.seasons)
     item.status = was.get("status") if was.get("status") in STATUSES else "to_watch"
-    item.started_at, item.watched_at = was.get("started_at"), was.get("watched_at")
+    item.watched = bool(was.get("watched"))
+    item.started_at, item.watched_at = was.get("started_at"), was.get("_watched_at")
     item.looked_up_at = was.get("_looked_up_at")
-    item.watches = [float(w) for w in (was.get("watches") or []) if isinstance(w, (int, float))]
+    item.watches = [float(w) for w in (was.get("_watches") or []) if isinstance(w, (int, float))]
+    item.offers = was.get("_offers") if isinstance(was.get("_offers"), dict) else {}
     item.tags = clean_tags(was.get("tags") or [])
     name = Path(str(was.get("_poster_file") or "")).name
     if name and (_poster_dir(who) / name).is_file():
@@ -958,7 +1196,7 @@ def tonight(who, minutes=None, kind: str = "", skip=None, most: int = 5, list_id
     minutes = _int(minutes, 1, 1000)
     skip = {int(s) for s in (skip or []) if str(s).isdigit()}
     rows = _in_list(_mine(who), list_id)
-    items = [i for i in rows.exclude(status="watched").order_by("rank", "number") if i.number not in skip]
+    items = [i for i in rows.filter(status__in=UP_NEXT).order_by("rank", "number") if i.number not in skip]
     if kind == "film":
         items = [i for i in items if i.kind == "film"]
     elif kind == "show":
@@ -981,8 +1219,8 @@ def tonight(who, minutes=None, kind: str = "", skip=None, most: int = 5, list_id
         why = "First in Up next." if place == 1 else f"Number {place} in Up next."
         if i.recommended_by:
             why += f" {i.recommended_by} recommended it."
-        if i.watches:
-            why += " A rewatch: seen " + ("once" if len(i.watches) == 1 else f"{len(i.watches)} times") + " before."
+        if i.watched:
+            why += " Watched before: this is to see it again."
         out.append({"item": view(i), "why": why})
     return out[:most]
 
@@ -994,7 +1232,7 @@ def line(v: dict) -> str:
     bits = [f"#{v['number']} {v['title']}"]
     if v.get("years"):
         bits.append(f"({v['years']})")
-    bits.append(f"- {v['kind_said'].lower()}, {v['status_said'].lower()}")
+    bits.append(f"- {v['kind_said'].lower()}, {v['status_said'].lower()}, {'watched' if v.get('watched') else 'not watched'}")
     if v.get("where"):
         bits.append(f"on {v['where']}")
     if v.get("episodes"):
@@ -1005,11 +1243,10 @@ def line(v: dict) -> str:
         bits.append(f"{v['runtime']} min" + (" an episode" if v["kind"] in SERIAL else ""))
     if v.get("my_rating"):
         bits.append(f"rated {v['my_rating']}/10")
-    if v.get("times_watched"):
-        n = v["times_watched"]
-        bits.append("watched once" if n == 1 else f"watched {n} times")
-        if v["status"] != "watched":
-            bits.append("(back in Up next to watch again)")
+    streams = [o["service"] for c in v.get("where_to_watch") or [] if c["country"] == "BG"
+               for o in c["offers"] if o["kind"] in ("stream", "free", "ads")]
+    if streams:
+        bits.append("streams in Bulgaria on " + ", ".join(dict.fromkeys(streams)))
     if v.get("tags"):
         bits.append("tags: " + ", ".join(v["tags"]))
     if v.get("recommended_by"):
@@ -1019,7 +1256,11 @@ def line(v: dict) -> str:
 
 def for_model(who, status: str = "", list_id=None, tag: str = "") -> str:
     rows = _in_list(_mine(who), list_id).order_by("rank", "number")
-    if status in STATUSES:
+    if status == "watched":
+        rows = rows.filter(watched=True)
+    elif status == "up_next":
+        rows = rows.filter(status__in=UP_NEXT)
+    elif status in STATUSES:
         rows = rows.filter(status=status)
     names = {l.id: l.name for l in _lists(who)} if not isinstance(who, Member) else {}
     want = _norm(tag)
@@ -1056,7 +1297,7 @@ def list_named(who, words) -> int | None:
 
 def lists_for_model(who) -> str:
     rows = lists_of(who)
-    mine = _owners(who).filter(list_id__isnull=True).exclude(status="watched").count()
+    mine = _owners(who).filter(list_id__isnull=True, status__in=UP_NEXT).count()
     head = f"My list: just them; {mine} left to watch"
     if not rows:
         return (head + ". There are no other lists: make one with new_list (\"a list called With the kids\"). A "
@@ -1065,7 +1306,7 @@ def lists_for_model(who) -> str:
     for l in rows:
         ppl = ", ".join((p["name"] or p["email"]) + ("" if p["joined"] else " (invited, not opened yet)")
                         for p in l["people"])
-        n = _owners(who).filter(list_id=l["id"]).exclude(status="watched").count()
+        n = _owners(who).filter(list_id=l["id"], status__in=UP_NEXT).count()
         out.append(f"{l['name']}: " + (f"shared with {ppl}" if ppl else "just them, not shared") +
                    f"; {n} left to watch")
     tags = all_tags(who)
@@ -1252,6 +1493,10 @@ def dress(who, views: list[dict], people: dict | None = None) -> list[dict]:
             v["my_rating"] = mine.my_rating if mine else None
             v["notes"] = mine.notes if mine else ""
             v["poster"] = v["poster"].replace("/api/watch/", f"/shared/{who.token}/watch/", 1) if v["poster"] else ""
+            for c in v.get("where_to_watch") or []:
+                for o in c["offers"]:
+                    if o.get("logo_src"):
+                        o["logo_src"] = o["logo_src"].replace("/api/watch/", f"/shared/{who.token}/watch/", 1)
         v["seen_before"] = bool(ms.get(me) and ms[me].seen_before)
         v["added_by_name"] = "" if added == (who.email if member else "") else (names.get(added, added) if added else owner)
         others = []

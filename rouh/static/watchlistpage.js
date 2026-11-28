@@ -34,7 +34,9 @@
     // Step 202-05: Kind, Where, Tag and Sort sit behind Filter, open or shut.
     filters: false,
     // The rating pad: the number pressed and not yet saved ({n: title, v: 1..10 or 0 to clear}), and the one hovered.
-    rateDraft: null, rateHover: 0, tagDraft: '',
+    tagDraft: '', tagOpen: false, moreOpen: false, aboutOpen: false,
+    // Where to watch (step 202-06): titles asked of JustWatch on this page, the one being asked, and why one failed.
+    whereAsked: {}, whereBusy: 0, whereErr: {},
     detail: 0, editing: false,
     adding: false, addQ: '', matches: [], look: 'idle', lookSeq: 0, lookTimer: 0, addBusy: '',
     minutes: '', skip: [],
@@ -54,14 +56,13 @@
     try { localStorage.setItem('rouh.watch.list', v); } catch (e) { /* a private window */ }
   }
 
-  var STATUS = [['to_watch', 'To watch'], ['watching', 'Watching'], ['watched', 'Watched']];
   var KIND = { film: 'Film', show: 'Show', miniseries: 'Mini-series', documentary: 'Documentary' };
   var SERIAL = { show: 1, miniseries: 1, documentary: 1 };
   var TIMES = [['', 'Any length'], ['30', '30 min'], ['60', '1 hour'], ['120', '2 hours']];
   var SORTS = {
     next: [['', 'My order'], ['added', 'Recently added'], ['year', 'Newest first'], ['short', 'Shortest first'],
            ['rating', 'Public rating']],
-    watched: [['', 'Recently watched'], ['mine', 'My rating'], ['year', 'Newest first'], ['title', 'A to Z']],
+    watched: [['', 'Recently changed'], ['mine', 'My rating'], ['year', 'Newest first'], ['title', 'A to Z']],
     all: [['', 'My order'], ['added', 'Recently added'], ['title', 'A to Z'], ['year', 'Newest first'],
           ['mine', 'My rating']]
   };
@@ -113,6 +114,9 @@
     filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     shuffle: '<path d="M4 7h3.5c4 0 5 10 9 10H20M17 4l3 3-3 3M4 17h3.5c1.4 0 2.4-1.2 3.3-2.8M13.2 9.8C14 8.2 15 7 16.5 7H20M17 14l3 3-3 3"/>',
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
+    edit: '<path d="M4.5 19.5l1-4L15.8 5.2a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8.5 18.5z"/>',
+    trash: '<path d="M5 7h14M10 7V4.8h4V7M7 7l1 12.5h8L17 7"/>',
     refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
     link: '<path d="M10 14l4-4M8.5 11.5l-2 2a3 3 0 0 0 4.2 4.2l2-2M15.5 12.5l2-2a3 3 0 0 0-4.2-4.2l-2 2"/>',
     people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M15.5 14.2c2.4-.3 4.4 1.2 5 4.3"/>'
@@ -148,10 +152,10 @@
   function norm(s) {
     return String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
   }
-  function times(n) { return n === 1 ? 'once' : n + ' times'; }
   function rated(r) { return r ? r + '/10' : ''; }
-  // Every watch, as dates: "12 Mar 2025, 28 Nov 2026".
-  function watchDays(t) { return (t.watches || []).map(day).join(', '); }
+  // Step 202-06: two switches of their own. On Up next (to watch, or watching a show), and watched.
+  function onNext(t) { return t.status === 'to_watch' || t.status === 'watching'; }
+  function seenIt(t) { return !!t.watched; }
 
   /* ---- reading and writing ---- */
 
@@ -221,8 +225,12 @@
     return items().filter(function (t) { return (t.list || 0) === id; });
   }
   function countOf(list) {
-    var c = { to_watch: 0, watching: 0, watched: 0, all: 0 };
-    list.forEach(function (t) { c[t.status] = (c[t.status] || 0) + 1; c.all += 1; });
+    var c = { to_watch: 0, watching: 0, off: 0, watched: 0, up_next: 0, all: 0 };
+    list.forEach(function (t) {
+      c[t.status] = (c[t.status] || 0) + 1; c.all += 1;
+      if (onNext(t)) { c.up_next += 1; }
+      if (seenIt(t)) { c.watched += 1; }
+    });
     return c;
   }
   function pickList(v) {
@@ -242,11 +250,7 @@
     if (i === all.length) { all.push(item); }
     recount();
   }
-  function recount() {
-    var c = { to_watch: 0, watching: 0, watched: 0, all: 0 };
-    items().forEach(function (t) { c[t.status] = (c[t.status] || 0) + 1; c.all += 1; });
-    W.data.counts = c;
-  }
+  function recount() { W.data.counts = countOf(items()); }
   function counts() { return countOf(inList()); }
 
   // Every write goes through here: the title it answers is put in place, and the page is drawn again.
@@ -259,9 +263,9 @@
     }).catch(function (e) { toast(e.message); draw(); });
   }
 
-  function toast(text, undo, rate) {
+  function toast(text, undo, rate, undoLabel) {
     clearTimeout(W.toastTimer);
-    W.toast = { text: text, undo: undo || null, rate: rate || null };
+    W.toast = { text: text, undo: undo || null, rate: rate || null, label: undoLabel || 'Undo' };
     W.toastTimer = setTimeout(function () { W.toast = null; drawToast(); }, rate ? 12000 : undo ? 8000 : 4500);
     drawToast();
   }
@@ -273,7 +277,7 @@
   function tonight() {
     var m = W.minutes ? parseInt(W.minutes, 10) : 0;
     var fits = function (t) { return !m || (t.runtime && t.runtime <= m); };
-    var left = inList().filter(function (t) { return t.status !== 'watched' && fits(t); });
+    var left = inList().filter(function (t) { return onNext(t) && fits(t); });
     var watching = left.filter(function (t) { return t.status === 'watching'; })
       .sort(function (a, b) { return b.updated_at - a.updated_at; });
     var next = left.filter(function (t) { return t.status === 'to_watch'; })
@@ -309,15 +313,15 @@
     var at = ahead.indexOf(t) + 1;
     var s = at === 1 ? 'It is first in Up next, your list to watch.' : 'It is number ' + at + ' in Up next, your list to watch.';
     if (t.recommended_by) { s += ' ' + t.recommended_by + ' recommended it.'; }
-    if (t.times_watched) { s += ' A rewatch: watched ' + times(t.times_watched) + ' before.'; }
+    if (seenIt(t)) { s += ' You have seen it: this is to see it again.'; }
     if (t.list) { var tg = together(t); if (tg) { s += ' ' + tg; } }
     return s;
   }
 
   function shown() {
     var list = inList().slice();
-    if (W.view === 'next') { list = list.filter(function (t) { return t.status !== 'watched'; }); }
-    if (W.view === 'watched') { list = list.filter(function (t) { return t.status === 'watched'; }); }
+    if (W.view === 'next') { list = list.filter(onNext); }
+    if (W.view === 'watched') { list = list.filter(seenIt); }
     if (W.kind === 'film') { list = list.filter(function (t) { return t.kind === 'film'; }); }
     if (W.kind === 'show') { list = list.filter(function (t) { return serial(t); }); }
     if (W.where) { list = list.filter(function (t) { return (t.where || '') === (W.where === '-' ? '' : W.where); }); }
@@ -330,13 +334,13 @@
       year: function (a, b) { return (b.year || 0) - (a.year || 0); },
       short: function (a, b) { return (a.runtime || 9999) - (b.runtime || 9999); },
       rating: function (a, b) { return (b.rating || 0) - (a.rating || 0); },
-      mine: function (a, b) { return (b.my_rating || 0) - (a.my_rating || 0) || (b.watched_at || 0) - (a.watched_at || 0); },
+      mine: function (a, b) { return (b.my_rating || 0) - (a.my_rating || 0) || b.updated_at - a.updated_at; },
       title: function (a, b) { return norm(a.title).localeCompare(norm(b.title)); }
     }[sort];
     if (by) { list.sort(by); }
-    else if (W.view === 'watched') { list.sort(function (a, b) { return (b.watched_at || 0) - (a.watched_at || 0); }); }
+    else if (W.view === 'watched') { list.sort(function (a, b) { return b.updated_at - a.updated_at; }); }
     else {
-      var rankOf = { watching: 0, to_watch: 1, watched: 2 };
+      var rankOf = { watching: 0, to_watch: 1, off: 2 };
       list.sort(function (a, b) {
         return (rankOf[a.status] - rankOf[b.status]) ||
           (a.status === 'watching' ? b.updated_at - a.updated_at : a.rank - b.rank) || a.number - b.number;
@@ -404,7 +408,7 @@
     fill.style.width = Math.round(100 * t.episodes_seen / t.episodes) + '%';
     bar.appendChild(fill);
     wrap.appendChild(bar);
-    var words = t.episodes_seen + ' of ' + t.episodes + ' episodes';
+    var words = t.episodes_seen + ' of ' + t.episodes + ' episodes seen';
     if (t.next && t.status === 'watching') { words = 'Next ' + epLabel(t.next) + ', ' + words; }
     wrap.appendChild(el('span', 'wl-progress-words', words));
     return wrap;
@@ -429,9 +433,9 @@
     return s;
   }
 
-  // The one press a card offers: the next episode seen, or a film watched.
+  // The one press a card offers: the next episode seen, a title on Up next watched, or one off it back on.
   function quick(t) {
-    if (t.status === 'watched') {
+    if (!onNext(t)) {
       var a = button('ctl small wl-quick wl-quick-again', '', function () { watchAgain(t); }, 'Watch ' + t.title + ' again');
       a.appendChild(icon(I.again, 14));
       a.appendChild(document.createTextNode('Watch again'));
@@ -442,7 +446,7 @@
       return button('ctl small wl-quick', 'Seen ' + epLabel(t.next), function () { stepOn(t); },
                     'Mark season ' + t.next.season + ', episode ' + t.next.episode + ' of ' + t.title + ' seen');
     }
-    return button('ctl small wl-quick', 'Mark watched', function () { markWatched(t); }, 'Mark ' + t.title + ' watched');
+    return button('ctl small wl-quick', 'Watched it', function () { doneWith(t); }, 'Mark ' + t.title + ' watched and take it off Up next');
   }
 
   function card(t) {
@@ -470,10 +474,10 @@
     var p = progress(t);
     if (p) { foot.appendChild(p); }
     var row = el('div', 'wl-card-row');
-    if (t.status === 'watched') {
+    if (!onNext(t)) {
       var said = el('span', 'wl-card-said');
       said.appendChild(score(t.my_rating) || el('span', 'wl-dim', 'Not rated'));
-      said.appendChild(el('span', 'wl-dim', t.times_watched > 1 ? 'watched ' + times(t.times_watched) : 'watched ' + day(t.watched_at)));
+      said.appendChild(el('span', 'wl-dim', seenIt(t) ? 'watched' : 'not on Up next'));
       row.appendChild(said);
       (t.others || []).forEach(function (o) {
         row.appendChild(el('span', 'wl-dim wl-their', o.name + ': ' + (o.rating ? rated(o.rating) : 'not rated')));
@@ -482,9 +486,9 @@
       row.appendChild(statusMark(t));
       var sc = score(t.my_rating);
       if (sc) { row.appendChild(sc); }
-      if (t.times_watched) {
-        var rw = el('span', 'wl-rewatch', 'Rewatch');
-        rw.title = 'Watched ' + times(t.times_watched) + ': ' + watchDays(t);
+      if (seenIt(t)) {
+        var rw = el('span', 'wl-rewatch', 'Watched');
+        rw.title = 'Watched, and on Up next to see again';
         row.appendChild(rw);
       }
     }
@@ -534,7 +538,7 @@
     sec.appendChild(head);
     var t = left[0];
     var longer = W.minutes ? inList().filter(function (x) {
-      return x.status !== 'watched' && (!x.runtime || x.runtime > parseInt(W.minutes, 10));
+      return onNext(x) && (!x.runtime || x.runtime > parseInt(W.minutes, 10));
     }).length : 0;
     if (longer && t) {
       var hid = el('p', 'wl-hint wl-hidden-note', counted(longer, 'title is', 'titles are') + ' left out: longer than ' + mins(parseInt(W.minutes, 10)) + ', or of a length not known.');
@@ -546,8 +550,8 @@
       var none = el('div', 'wl-tonight-none');
       var c = counts();
       none.appendChild(el('p', 'wl-lede', !c.all ? 'Add a title and Tonight picks from your list.'
-        : (c.to_watch + c.watching) ? 'Nothing left on your list is ' + mins(parseInt(W.minutes, 10)) + ' or shorter.'
-          : 'You have watched everything on your list.'));
+        : c.up_next ? 'Nothing left on your list is ' + mins(parseInt(W.minutes, 10)) + ' or shorter.'
+          : 'Up next is empty: nothing on your list is waiting to be watched.'));
       if (W.minutes) {
         none.appendChild(button('ctl small', 'Any length', function () { W.minutes = ''; draw(); }));
       } else if (c.all) {
@@ -586,18 +590,20 @@
       main.setAttribute('aria-label', 'Mark season ' + t.next.season + ', episode ' + t.next.episode + ' seen');
       acts.appendChild(main);
     } else {
-      var w = button(lead, '', function () { markWatched(t); });
+      var w = button(lead, '', function () { doneWith(t); });
       w.appendChild(icon(I.check));
       w.appendChild(document.createTextNode('Watched it'));
+      w.setAttribute('aria-label', 'Mark ' + t.title + ' watched and take it off Up next');
       acts.appendChild(w);
     }
-    if (t.where_url || t.links.where_find) {
+    var best = bestStream(t);
+    if (best || t.where_url || t.links.where_find) {
       var go = el('a', 'ctl wl-ghost');
-      go.href = t.where_url || t.links.where_find;
+      go.href = best ? best.url : t.where_url || t.links.where_find;
       go.target = '_blank';
       go.rel = 'noopener';
       go.appendChild(icon(I.play));
-      go.appendChild(document.createTextNode(t.where_url && t.where ? 'Open ' + t.where : 'Where to watch'));
+      go.appendChild(document.createTextNode(best ? 'Open ' + best.service : t.where_url && t.where ? 'Open ' + t.where : 'Where to watch'));
       acts.appendChild(go);
     }
     if (left.length > 1) {
@@ -623,7 +629,7 @@
         tx.appendChild(el('span', 'wl-then-title', x.title));
         var f = [];
         if (x.status === 'watching' && x.next) { f.push('next ' + epLabel(x.next)); }
-        if (x.times_watched && x.status !== 'watched') { f.push('a rewatch'); }
+        if (seenIt(x)) { f.push('seen before'); }
         if (x.runtime) { f.push(mins(x.runtime) + (serial(x) ? ' an episode' : '')); }
         if (x.where) { f.push(x.where); }
         tx.appendChild(el('span', 'wl-match-facts', f.join(', ') || (KIND[x.kind] || '')));
@@ -676,7 +682,7 @@
     var nav = el('div', 'wl-tabs');
     nav.setAttribute('role', 'tablist');
     nav.setAttribute('aria-label', 'Which titles');
-    [['next', 'Up next', c.to_watch + c.watching], ['watched', 'Watched', c.watched], ['all', 'All', c.all]]
+    [['next', 'Up next', c.up_next], ['watched', 'Watched', c.watched], ['all', 'All', c.all]]
       .forEach(function (v) {
         var b = button('wl-tab', '', function () { W.view = v[0]; W.sort = ''; draw(); });
         b.setAttribute('role', 'tab');
@@ -775,19 +781,19 @@
     grid.textContent = '';
     var list = shown();
     var filtered = W.q.trim() || W.kind || W.where || W.tag;
-    // Searching Up next: a title watched already is still there to watch again, so say it is in Watched.
+    // Searching Up next: a title off Up next is still there to watch again, so say where it is.
     var also = [];
     if (W.view === 'next' && (W.q.trim() || W.tag)) {
       var q = norm(W.q.trim());
       also = inList().filter(function (t) {
-        return t.status === 'watched' && (!q || matchesQ(t, q)) && (!W.tag || hasTag(t, W.tag));
+        return !onNext(t) && (!q || matchesQ(t, q)) && (!W.tag || hasTag(t, W.tag));
       });
     }
     function alsoNote() {
       if (!also.length) { return null; }
       var n = el('div', 'wl-also');
       n.appendChild(el('span', 'wl-hint', (also.length === 1 ? also[0].title + ' is' : counted(also.length, 'title', 'titles') + ' that match are') +
-        ' in Watched, ready to watch again.'));
+        ' not on Up next: in All, ready to watch again.'));
       n.appendChild(button('ctl small', also.length === 1 ? 'Show it' : 'Show them', function () { W.view = 'all'; W.sort = ''; draw(); }));
       return n;
     }
@@ -801,9 +807,9 @@
         var an = alsoNote();
         if (an) { empty.appendChild(an); }
       } else if (W.view === 'watched') {
-        empty.appendChild(el('p', 'wl-lede', 'Nothing finished yet. A film comes here when you mark it watched, a show when its last episode is seen.'));
+        empty.appendChild(el('p', 'wl-lede', 'Nothing watched yet. A title comes here when you turn Watched on, a show when its last episode is seen.'));
       } else {
-        empty.appendChild(el('p', 'wl-lede', counts().all ? 'Up next is empty: you have watched everything.'
+        empty.appendChild(el('p', 'wl-lede', counts().all ? 'Up next is empty: nothing is waiting to be watched.'
           : 'Nothing on your list yet.'));
         empty.appendChild(button('ctl small', 'Add a title', function () { startAdd(); }));
       }
@@ -1190,7 +1196,7 @@
 
   // Bring titles over from My list: for a new list, shared or not.
   function bringBox(S) {
-    var mine = items().filter(function (t) { return !t.list && t.status !== 'watched'; });
+    var mine = items().filter(function (t) { return !t.list && onNext(t); });
     if (!mine.length) { return null; }
     var fs = el('fieldset', 'wl-choice');
     fs.appendChild(el('legend', 'wl-field-label', 'Move titles here from My list (optional): a ticked title leaves My list and goes to this list'));
@@ -1457,7 +1463,7 @@
         var b = button('wl-match' + (have ? ' is-have' : ''), '', function () {
           if (!have) { addPick(x); return; }
           W.adding = false;
-          if (have.status === 'watched') { watchAgain(have); }
+          if (!onNext(have)) { watchAgain(have); }
           openDetail(have.number);
         });
         b.disabled = !!W.addBusy;
@@ -1468,10 +1474,10 @@
         if (x.cast) { tx.appendChild(el('span', 'wl-match-cast', x.cast)); }
         b.appendChild(tx);
         if (have) {
-          tx.appendChild(el('span', 'wl-match-have', 'On ' + listName(have.list) + ', ' + (have.status === 'watched'
-            ? 'watched ' + times(have.times_watched || 1) : have.status_said.toLowerCase())));
+          tx.appendChild(el('span', 'wl-match-have', 'On ' + listName(have.list) + ', ' +
+            [onNext(have) ? have.status_said.toLowerCase() : 'not on Up next', seenIt(have) ? 'watched' : ''].filter(Boolean).join(', ')));
         }
-        var go = have ? (have.status === 'watched' ? 'Watch again' : 'Open') : W.addBusy === x.key ? 'Adding...' : 'Add';
+        var go = have ? (!onNext(have) ? 'Watch again' : 'Open') : W.addBusy === x.key ? 'Adding...' : 'Add';
         b.appendChild(el('span', 'wl-match-go', go));
         b.setAttribute('aria-label', go + ' ' + x.title + (x.years || x.year ? ', ' + (x.years || x.year) : '') + ', ' + x.kind_said +
           (have ? ', already on ' + listName(have.list) : ''));
@@ -1490,39 +1496,51 @@
 
   /* ---- what a press does ---- */
 
+  // Step 202-06: the last episode turns Watched on; Up next is left as it is, with one press to take it off.
+  function finishedToast(item) {
+    if (onNext(item)) {
+      toast('Every episode seen: ' + item.title + ' is watched.', function () {
+        act(api('/') + item.number, { up_next: false }, function (j) { toast(j.item.title + ' is off Up next.'); });
+      }, item, 'Off Up next');
+    } else { toast('Every episode seen: ' + item.title + ' is watched.', null, item); }
+  }
   function stepOn(t) {
-    act(api('/') + t.number + '/tick', { step: true }, function (j) {
-      if (j.finished) {
-        toast('Last episode: ' + j.item.title + ' is watched.', function () {
-          act(api('/') + t.number, { status: 'watching' });
-        }, j.item);
-      }
-    });
+    act(api('/') + t.number + '/tick', { step: true }, function (j) { if (j.finished) { finishedToast(j.item); } });
   }
 
   function tickTo(t, season, episode) {
     act(api('/') + t.number + '/tick', { season: season, episode: episode }, function (j) {
-      if (j.finished) { toast('Every episode seen: ' + j.item.title + ' is watched.', null, j.item); }
+      if (j.finished) { finishedToast(j.item); }
     });
   }
 
-  function markWatched(t) {
-    var was = t.status, seen = t.seen || {};
-    act(api('/') + t.number, { status: 'watched' }, function (j) {
-      toast(j.item.title + ' is watched' + (j.item.times_watched > 1 ? ', ' + times(j.item.times_watched) + ' now' : '') + '.', function () {
-        act(api('/') + t.number, { status: was, seen: seen });
-      }, j.item);
+  // The Watched switch (step 202-06): on or off, and nothing else moves.
+  function setWatched(t, on) {
+    var was = { watched: seenIt(t), seen: t.seen || {}, status: t.status };
+    act(api('/') + t.number, { watched: on }, function (j) {
+      toast(on ? j.item.title + ' is watched.' : j.item.title + ' is not watched.', function () {
+        act(api('/') + t.number, was);
+      }, on && !j.item.my_rating ? j.item : null);
     });
   }
 
-  function setStatus(t, status) {
-    if (status === t.status) { return; }
-    if (status === 'watched') { markWatched(t); return; }
+  // The To watch switch: on Up next, or off it.
+  function setUpNext(t, on) {
     var was = t.status;
-    act(api('/') + t.number, { status: status }, function (j) {
-      toast(j.item.title + ': ' + j.item.status_said.toLowerCase() + '.', function () {
+    act(api('/') + t.number, { up_next: on }, function (j) {
+      toast(j.item.title + (on ? ' is on Up next.' : ' is off Up next.'), function () {
         act(api('/') + t.number, { status: was });
       });
+    });
+  }
+
+  // "Watched it" on Tonight and on a card: the one press after watching, which says what it does.
+  function doneWith(t) {
+    var was = { watched: seenIt(t), seen: t.seen || {}, status: t.status };
+    act(api('/') + t.number, { watched: true, up_next: false }, function (j) {
+      toast(j.item.title + ' is watched, and off Up next.', function () {
+        act(api('/') + t.number, was);
+      }, j.item.my_rating ? null : j.item);
     });
   }
 
@@ -1570,8 +1588,7 @@
   function watchAgain(t) {
     var was = { status: t.status, seen: t.seen || {} };
     act(api('/') + t.number + '/again', {}, function (j) {
-      W.view = W.view === 'watched' ? 'next' : W.view;
-      toast(j.item.title + ' is back in Up next, ready to watch again.', function () {
+      toast(j.item.title + ' is first in Up next, to watch again.', function () {
         act(api('/') + t.number, { status: was.status, seen: was.seen });
       });
     });
@@ -1586,117 +1603,107 @@
     return ul;
   }
 
-  // The rating: the ten numbers to press, the chosen one (or the one under the pointer) shown large,
-  // then Save. Nothing is saved until Save, so a slip of the finger on a phone costs nothing.
+  // The rating (step 202-06, the owner: "just tap and number get selected and that's a rating"): ten
+  // numbers on one line; a tap is the rating, the chosen number stays marked, and the same number again
+  // clears it. On a shared list each other person's rating sits under it.
   function ratePad(t) {
-    var D = W.rateDraft && W.rateDraft.n === t.number ? W.rateDraft : null;
-    var chosen = D ? D.v : (t.my_rating || 0);
-    var box = el('div', 'wl-pad');
-    var big = el('div', 'wl-pad-big');
-    big.setAttribute('aria-live', 'polite');
-    var bn = el('span', 'wl-pad-n');
-    var bo = el('span', 'wl-pad-of', '/10');
-    var bw = el('span', 'wl-pad-said');
-    big.appendChild(bn); big.appendChild(bo); big.appendChild(bw);
-    function show(v, hover) {
-      if (v === chosen) { hover = false; }
-      bn.textContent = v ? String(v) : '–';
-      bo.style.visibility = v ? 'visible' : 'hidden';
-      big.classList.toggle('is-hover', !!hover);
-      bw.textContent = hover ? 'press to choose ' + v
-        : D ? (D.v ? 'not saved yet: press Save' : 'rating to be cleared: press Save') : (t.my_rating ? 'saved' : 'not rated yet');
-    }
-    show(chosen, false);
-    box.appendChild(big);
     var nums = el('div', 'wl-pad-nums');
     nums.setAttribute('role', 'group');
     nums.setAttribute('aria-label', 'My rating for ' + t.title + ', 1 to 10');
+    var chosen = t.my_rating || 0;
     for (var i = 1; i <= 10; i++) {
       (function (i) {
-        var b = button('wl-num' + (i === chosen ? ' on' : '') + (i < chosen ? ' below' : ''), String(i), function () {
-          W.rateDraft = { n: t.number, v: i };
-          draw();
-          var again = document.querySelector('.wl-num.on');
-          if (again) { again.focus({ preventScroll: true }); }
+        var b = button('wl-num' + (i === chosen ? ' on' : ''), String(i), function () {
+          var v = i === chosen ? null : i;
+          var was = chosen || null;
+          act(api('/') + t.number, { my_rating: v }, function (j) {
+            toast(v ? 'You rated ' + j.item.title + ' ' + v + '/10.' : 'The rating of ' + j.item.title + ' is cleared.', function () {
+              act(api('/') + t.number, { my_rating: was });
+            });
+            var again = document.querySelector('#wlRate .wl-num' + (v ? '.on' : ''));
+            if (again) { again.focus({ preventScroll: true }); }
+          });
         });
         b.setAttribute('aria-pressed', i === chosen ? 'true' : 'false');
-        b.setAttribute('aria-label', i + ' out of 10');
-        b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { show(i, true); } });
-        b.addEventListener('pointerleave', function () { show(chosen, false); });
-        b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { show(i, true); } });
-        b.addEventListener('blur', function () { show(chosen, false); });
+        b.setAttribute('aria-label', i + ' out of 10' + (i === chosen ? ', your rating: press again to clear it' : ''));
         nums.appendChild(b);
       })(i);
     }
-    box.appendChild(nums);
-    var acts = el('div', 'wl-acts wl-pad-acts');
-    var changed = D && D.v !== (t.my_rating || 0);
-    var sv = button(changed ? 'ctl wl-primary wl-save-ready' : 'ctl', changed ? (D.v ? 'Save ' + D.v + '/10' : 'Save: no rating') : 'Save', function () {
-      var v = W.rateDraft.v;
-      act(api('/') + t.number, { my_rating: v || null }, function (j) {
-        W.rateDraft = null;
-        toast(v ? 'Saved: you rated ' + j.item.title + ' ' + v + '/10.' : 'The rating of ' + j.item.title + ' is cleared.');
-      });
-    });
-    sv.id = 'wlRateSave';
-    sv.disabled = !changed;
-    acts.appendChild(sv);
-    if (chosen) {
-      acts.appendChild(button('ctl small', 'Clear', function () { W.rateDraft = { n: t.number, v: 0 }; draw(); },
-        'Clear my rating'));
-    }
-    if (D) {
-      acts.appendChild(button('ctl small', 'Cancel', function () { W.rateDraft = null; draw(); }, 'Keep the rating as it was'));
-    }
-    box.appendChild(acts);
-    return box;
+    return nums;
   }
 
-  // Tags: free words of his own that cut across lists ("cosy", "with the kids"), filtered by on the list.
-  function tagEditor(t) {
-    var wrap = el('div', 'wl-field wl-tagedit');
-    wrap.appendChild(el('h4', 'wl-h', 'Tags'));
-    var have = t.tags || [];
-    var ul = el('ul', 'wl-tags');
-    ul.setAttribute('aria-label', 'Tags on ' + t.title);
-    have.forEach(function (x) {
-      var li = el('li', 'wl-tag is-edit');
-      li.appendChild(el('span', '', x));
-      var rm = button('wl-tag-x', '', function () {
-        save(t, { tags: have.filter(function (y) { return y !== x; }) }, 'Tag ' + x + ' taken off');
-      }, 'Take the tag ' + x + ' off');
-      rm.appendChild(icon(I.close, 12));
-      li.appendChild(rm);
+  // One row of tags under the title (step 202-06: "we already have tags above. That's where there should be
+  // add"): the looked-up genres, plain, which he cannot change, then his own, edged, each with a cross, then
+  // Add tag, which opens a box in place.
+  function tagRow(t) {
+    var wrap = el('div', 'wl-tagrow');
+    var ul = el('ul', 'wl-genres');
+    ul.setAttribute('aria-label', 'Genres and tags');
+    (t.genres || []).forEach(function (x) {
+      var li = el('li', 'wl-genre', x);
+      li.title = 'Genre, looked up';
       ul.appendChild(li);
     });
-    if (have.length) { wrap.appendChild(ul); }
-    var row = el('form', 'wl-tag-row');
-    var inp = el('input', 'wl-in');
-    inp.id = 'wlTagIn'; inp.type = 'text'; inp.autocomplete = 'off'; inp.value = W.tagDraft || '';
-    inp.placeholder = have.length ? 'Another tag' : 'For example: cosy';
-    if (!have.length) { wrap.appendChild(el('p', 'wl-hint', 'Tags are your own short words, like cosy or with the kids, to find titles by later.')); }
-    inp.setAttribute('aria-label', 'Add a tag');
-    var dl = el('datalist');
-    dl.id = 'wlTagList';
-    tagsOf(items()).forEach(function (x) {
-      if (!hasTag(t, x[0])) { var o = el('option'); o.value = x[0]; dl.appendChild(o); }
+    var have = t.tags || [];
+    var mayChange = !(W.data && W.data.read_only);
+    have.forEach(function (x) {
+      var li = el('li', 'wl-tag is-own');
+      li.appendChild(el('span', '', x));
+      if (mayChange) {
+        var rm = button('wl-tag-x', '', function () {
+          act(api('/') + t.number, { tags: have.filter(function (y) { return y !== x; }) }, function () {
+            toast('Tag ' + x + ' is off ' + t.title + '.', function () { act(api('/') + t.number, { tags: have }); });
+          });
+        }, 'Take the tag ' + x + ' off');
+        rm.appendChild(icon(I.close, 12));
+        li.appendChild(rm);
+      }
+      ul.appendChild(li);
     });
-    inp.setAttribute('list', 'wlTagList');
-    inp.addEventListener('input', function () { W.tagDraft = inp.value; });
-    row.appendChild(inp);
-    row.appendChild(dl);
-    var go = el('button', 'ctl', 'Add');
-    go.type = 'submit';
-    row.appendChild(go);
-    row.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var add = inp.value.split(/[,;]/).map(function (x) { return x.replace(/^#/, '').trim(); }).filter(Boolean)
-        .filter(function (x) { return !hasTag(t, x); });
-      if (!add.length) { inp.value = ''; W.tagDraft = ''; return; }
-      W.tagDraft = '';
-      save(t, { tags: have.concat(add) }, 'Tagged ' + add.join(', '));
-    });
-    wrap.appendChild(row);
+    if (mayChange && !W.tagOpen) {
+      var li2 = el('li', 'wl-tag-addli');
+      var add = button('wl-tag-add', '', function () {
+        W.tagOpen = true; draw();
+        var f = $('wlTagIn'); if (f) { f.focus(); }
+      }, 'Add a tag of your own');
+      add.appendChild(icon(I.plus, 14));
+      add.appendChild(document.createTextNode('Add tag'));
+      li2.appendChild(add);
+      ul.appendChild(li2);
+    }
+    wrap.appendChild(ul);
+    if (mayChange && W.tagOpen) {
+      var row = el('form', 'wl-tag-row');
+      var inp = el('input', 'wl-in');
+      inp.id = 'wlTagIn'; inp.type = 'text'; inp.autocomplete = 'off'; inp.value = W.tagDraft || '';
+      inp.placeholder = 'A tag of yours, like cosy';
+      inp.setAttribute('aria-label', 'A tag of yours');
+      var dl = el('datalist');
+      dl.id = 'wlTagList';
+      tagsOf(items()).forEach(function (x) {
+        if (!hasTag(t, x[0])) { var o = el('option'); o.value = x[0]; dl.appendChild(o); }
+      });
+      inp.setAttribute('list', 'wlTagList');
+      inp.addEventListener('input', function () { W.tagDraft = inp.value; });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') { W.tagOpen = false; W.tagDraft = ''; draw(); } });
+      row.appendChild(inp);
+      row.appendChild(dl);
+      var go = el('button', 'ctl small wl-tag-go', 'Add');
+      go.type = 'submit';
+      row.appendChild(go);
+      row.appendChild(button('ctl small', 'Done', function () { W.tagOpen = false; W.tagDraft = ''; draw(); }));
+      row.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var add = inp.value.split(/[,;]/).map(function (x) { return x.replace(/^#/, '').trim(); }).filter(Boolean)
+          .filter(function (x) { return !hasTag(t, x); });
+        W.tagDraft = '';
+        if (!add.length) { inp.value = ''; return; }
+        act(api('/') + t.number, { tags: have.concat(add) }, function () {
+          var f = $('wlTagIn'); if (f) { f.focus(); }
+        });
+      });
+      wrap.appendChild(row);
+    }
     return wrap;
   }
 
@@ -1705,7 +1712,7 @@
   function openDetail(n) {
     var body = $('watchBody');
     if (!W.detail && body) { W.listScroll = body.scrollTop; }
-    W.detail = n; W.editing = false; W.rateDraft = null; W.tagDraft = '';
+    W.detail = n; W.editing = false; W.tagDraft = ''; W.tagOpen = false; W.moreOpen = false; W.aboutOpen = false;
     if (host().focus) { host().focus(String(n)); }
     draw();
     // Step 202-05 (Vesela): on a phone the title takes the whole layer, so it opens at its top.
@@ -1855,9 +1862,176 @@
     return form;
   }
 
+  // Where to watch, from JustWatch (step 202-06): asked by Rouh when a title is opened and what is kept is a day
+  // old or was never asked; the page draws what came back, logos kept by Rouh.
+  function askWhere(t, force) {
+    if (!t.looked_up || W.whereBusy) { return; }
+    if (!force && (W.whereAsked[t.number] || (t.where_at && Date.now() / 1000 - t.where_at < 86400))) { return; }
+    W.whereAsked[t.number] = 1; W.whereBusy = t.number; delete W.whereErr[t.number];
+    ask(api('/') + t.number + '/where', force ? { force: true } : {}).then(function (j) {
+      W.whereBusy = 0;
+      if (j.item) { put(j.item); }
+      draw();
+    }).catch(function (e) {
+      W.whereBusy = 0; W.whereErr[t.number] = e.message || 'JustWatch could not be reached.';
+      draw();
+    });
+  }
+
+  function logoOf(o) {
+    var box = el('span', 'wl-logo');
+    box.setAttribute('aria-hidden', 'true');
+    if (o.logo_src) {
+      var img = el('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.addEventListener('error', function () { box.textContent = initials(o.service); box.classList.add('is-none'); });
+      img.src = o.logo_src;
+      box.appendChild(img);
+    } else { box.textContent = initials(o.service); box.classList.add('is-none'); }
+    return box;
+  }
+
+  function whereBlock(t) {
+    var sec = el('section', 'wl-where wl-sec');
+    sec.id = 'wlWhere';
+    sec.setAttribute('aria-labelledby', 'wlWhereH');
+    var head = el('div', 'wl-sec-head');
+    var h = el('h4', 'wl-h', 'Where to watch');
+    h.id = 'wlWhereH';
+    head.appendChild(h);
+    sec.appendChild(head);
+    var cs = t.where_to_watch || [];
+    var busy = W.whereBusy === t.number;
+    if (!t.looked_up) {
+      sec.appendChild(el('p', 'wl-hint', 'Look up its details first: then Rouh finds where it streams.'));
+      return sec;
+    }
+    if (!cs.length) {
+      var p = el('p', 'wl-hint', busy ? 'Asking JustWatch where it streams...' : W.whereErr[t.number]
+        ? 'JustWatch could not be reached, so where it streams is not known yet.' : 'Not asked yet.');
+      sec.appendChild(p);
+      if (!busy) { sec.appendChild(button('ctl wl-try', 'Try again', function () { askWhere(t, true); })); }
+      return sec;
+    }
+    var cols = el('div', 'wl-where-cols');
+    cs.forEach(function (c) {
+      var col = el('div', 'wl-where-col');
+      col.dataset.country = c.country;
+      col.setAttribute('role', 'group');
+      col.setAttribute('aria-label', c.said);
+      col.appendChild(el('h5', 'wl-where-h', c.said));
+      if (!c.offers.length) {
+        col.appendChild(el('p', 'wl-hint', 'Not streaming, for rent or for sale here, as far as JustWatch knows.'));
+      } else {
+        var ul = el('ul', 'wl-offers');
+        c.offers.forEach(function (o) {
+          var li = el('li');
+          var a = el('a', 'wl-offer');
+          a.href = o.url || c.link;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.appendChild(logoOf(o));
+          var tx = el('span', 'wl-offer-text');
+          tx.appendChild(el('span', 'wl-offer-name', o.service));
+          var how = [o.kind_said + (o.price ? ' ' + o.price : '')];
+          if (o.quality) { how.push(o.quality); }
+          tx.appendChild(el('span', 'wl-offer-how', how.join(', ')));
+          if (c.country === 'BG' && (o.bg_audio || o.bg_subs)) {
+            tx.appendChild(el('span', 'wl-offer-bg', o.bg_audio ? 'Bulgarian audio' + (o.bg_subs ? ' and subtitles' : '') : 'Bulgarian subtitles'));
+          }
+          a.appendChild(tx);
+          a.setAttribute('aria-label', o.service + ', ' + how.join(', ') + ', ' + c.said.toLowerCase() + ' (opens in a new tab)');
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        col.appendChild(ul);
+      }
+      var jw = el('a', 'wl-out wl-jw');
+      jw.href = c.link; jw.target = '_blank'; jw.rel = 'noopener';
+      jw.appendChild(icon(I.link, 14));
+      jw.appendChild(document.createTextNode('JustWatch, ' + c.said.replace(/^In /, '')));
+      col.appendChild(jw);
+      cols.appendChild(col);
+    });
+    sec.appendChild(cols);
+    var src = el('p', 'wl-dim wl-where-src', busy ? 'Asking JustWatch again...' : 'From JustWatch' + (t.where_at ? ', ' + day(t.where_at) : '') + '.');
+    sec.appendChild(src);
+    return sec;
+  }
+
+  // The first service that streams it, in Bulgaria first: the Open press of the button group.
+  function bestStream(t) {
+    var order = ['BG', 'US'];
+    for (var k = 0; k < order.length; k++) {
+      var c = (t.where_to_watch || []).filter(function (x) { return x.country === order[k]; })[0];
+      var o = c && c.offers.filter(function (x) { return x.kind === 'stream' || x.kind === 'free' || x.kind === 'ads'; })[0];
+      if (o && o.url) { return o; }
+    }
+    return null;
+  }
+
+  // More (step 202-06: "Move those buttons up ... and combine all buttons"): one menu in the button group.
+  function moreMenu(t) {
+    var wrap = el('div', 'wl-more-wrap');
+    var mb = button('ctl wl-ghost wl-more-b', '', function () { W.moreOpen = !W.moreOpen; draw(); var f = document.querySelector('#wlMoreMenu button, #wlMoreMenu select'); if (W.moreOpen && f) { f.focus(); } });
+    mb.id = 'wlMoreB';
+    mb.setAttribute('aria-expanded', W.moreOpen ? 'true' : 'false');
+    mb.setAttribute('aria-controls', 'wlMoreMenu');
+    mb.appendChild(icon(I.more));
+    mb.appendChild(document.createTextNode('More'));
+    wrap.appendChild(mb);
+    if (!W.moreOpen) { return wrap; }
+    var menu = el('div', 'wl-more-menu');
+    menu.id = 'wlMoreMenu';
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'More for ' + t.title);
+    menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { W.moreOpen = false; draw(); var b = $('wlMoreB'); if (b) { b.focus(); } } });
+    {
+      var ed = button('wl-menu-i', '', function () { W.moreOpen = false; W.editing = true; draw(); var f = document.querySelector('.wl-edit input'); if (f) { f.focus(); } });
+      ed.appendChild(icon(I.edit, 16));
+      ed.appendChild(document.createTextNode('Edit the details'));
+      menu.appendChild(ed);
+    }
+    var re = button('wl-menu-i', '', function () { W.moreOpen = false; refresh(t); });
+    re.appendChild(icon(I.refresh, 16));
+    re.appendChild(document.createTextNode('Look up its details again'));
+    re.title = 'Fills in the poster, length, seasons and where to watch again; your notes, rating and tags stay';
+    menu.appendChild(re);
+    if (lists().length && !guest()) {
+      var here = String(t.list || 0);
+      var opts = [['0', 'My list']].concat(lists().map(function (l) { return [String(l.id), l.name]; }))
+        .map(function (o) { return [o[0], o[1] + (o[0] === here ? ' (on it now)' : '')]; });
+      var sel = select('Move to another list', here, opts, function (v) { W.moreOpen = false; moveTo(t, parseInt(v, 10) || 0); });
+      sel.classList.add('wl-menu-sel');
+      menu.appendChild(sel);
+    }
+    if (t.can_remove !== false) {
+      var rm = button('wl-menu-i wl-remove', '', function () { W.moreOpen = false; remove(t); });
+      rm.appendChild(icon(I.trash, 16));
+      rm.appendChild(document.createTextNode('Remove from the list'));
+      menu.appendChild(rm);
+    }
+    wrap.appendChild(menu);
+    return wrap;
+  }
+
+  function toggle(label, on, run, hint) {
+    var b = button('ctl wl-switch' + (on ? ' is-on' : ''), '', run);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var mark = el('span', 'wl-switch-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    if (on) { mark.appendChild(icon(I.check, 14)); }
+    b.appendChild(mark);
+    b.appendChild(document.createTextNode(label));
+    b.title = hint;
+    return b;
+  }
+
   function drawDetail(into) {
     var t = find(W.detail);
     if (!t) { return; }
+    askWhere(t, false);
     var d = el('section', 'wl-detail');
     d.id = 'wlDetail';
     d.setAttribute('role', 'region');
@@ -1873,6 +2047,8 @@
     bar.appendChild(saved);
     d.appendChild(bar);
 
+    // The hero: the poster, and beside it what it is, its tags and what it is about (step 202-06: About "in
+    // the right column on top, under" the cast).
     var hero = el('div', 'wl-hero');
     hero.appendChild(poster(t, 'is-big'));
     var info = el('div', 'wl-hero-info');
@@ -1880,18 +2056,27 @@
     h.id = 'wlDetailTitle';
     h.tabIndex = -1;
     info.appendChild(h);
-    info.appendChild(el('p', 'wl-detail-facts', facts(t) + (t.runtime ? ', ' + mins(t.runtime) + (serial(t) ? ' an episode' : '') : '')));
-    var more = [];
-    if (serial(t) && t.seasons.length) { more.push(counted(t.seasons.length, 'season', 'seasons') + ', ' + counted(t.episodes, 'episode', 'episodes')); }
-    if (more.length) { info.appendChild(el('p', 'wl-detail-facts', more.join(', '))); }
-    if ((t.genres || []).length) {
-      var g = el('ul', 'wl-genres');
-      g.setAttribute('aria-label', 'Genres');
-      t.genres.forEach(function (x) { g.appendChild(el('li', 'wl-genre', x)); });
-      info.appendChild(g);
-    }
+    var f = [facts(t)];
+    if (t.runtime) { f.push(mins(t.runtime) + (serial(t) ? ' an episode' : '')); }
+    if (serial(t) && t.seasons.length) { f.push(counted(t.seasons.length, 'season', 'seasons') + ', ' + counted(t.episodes, 'episode', 'episodes')); }
+    info.appendChild(el('p', 'wl-detail-facts', f.join(', ')));
     if (t.rating) { info.appendChild(el('p', 'wl-detail-facts', t.rating.toFixed(1) + ' out of 10 on ' + (t.rating_from || 'the web'))); }
+    info.appendChild(tagRow(t));
     if (t.cast) { info.appendChild(el('p', 'wl-detail-cast', t.cast)); }
+    if (t.overview) {
+      var ov = el('div', 'wl-about');
+      var long = t.overview.length > 180;
+      var txt = el('p', 'wl-about-text' + (long && !W.aboutOpen ? ' is-clamped' : ''), t.overview);
+      txt.id = 'wlAbout';
+      ov.appendChild(txt);
+      if (long) {
+        var rm = button('wl-inline', W.aboutOpen ? 'Less' : 'Read more', function () { W.aboutOpen = !W.aboutOpen; draw(); });
+        rm.setAttribute('aria-expanded', W.aboutOpen ? 'true' : 'false');
+        rm.setAttribute('aria-controls', 'wlAbout');
+        ov.appendChild(rm);
+      }
+      info.appendChild(ov);
+    }
     if (lists().length && !guest()) { info.appendChild(el('p', 'wl-detail-on', 'On ' + listName(t.list))); }
     if (!t.looked_up) {
       var nl = el('div', 'wl-notlooked');
@@ -1905,81 +2090,64 @@
     hero.appendChild(info);
     d.appendChild(hero);
 
-    // Step 202-05: the one next press first, with where to watch beside it; then the history, the status,
-    // the episodes, my rating, tags and notes; links and about; Move to and the rest under More.
+    // One group of buttons (step 202-06): the next press, the two switches, Put first, Open, and More.
     var acts = el('div', 'wl-acts wl-detail-acts');
-    var lead = W.rateDraft && W.rateDraft.n === t.number ? 'ctl' : 'ctl wl-primary';
-    if (t.status !== 'watched') {
-      if (serial(t) && t.next) {
-        var main = button(lead, '', function () { stepOn(t); });
-        main.appendChild(icon(I.check));
-        main.appendChild(document.createTextNode('Seen ' + epWords(t.next)));
-        main.setAttribute('aria-label', 'Mark season ' + t.next.season + ', episode ' + t.next.episode + ' seen');
-        acts.appendChild(main);
-      } else {
-        var w = button(lead, '', function () { markWatched(t); });
-        w.appendChild(icon(I.check));
-        w.appendChild(document.createTextNode('Watched it'));
-        acts.appendChild(w);
-      }
-    } else {
-      var ag = button(lead, '', function () { watchAgain(t); });
+    acts.setAttribute('role', 'group');
+    acts.setAttribute('aria-label', 'What to do with ' + t.title);
+    if (serial(t) && t.next) {
+      var main = button('ctl wl-primary', '', function () { stepOn(t); });
+      main.appendChild(icon(I.check));
+      main.appendChild(document.createTextNode('Seen ' + epWords(t.next)));
+      main.setAttribute('aria-label', 'Mark season ' + t.next.season + ', episode ' + t.next.episode + ' seen');
+      acts.appendChild(main);
+    } else if (seenIt(t) && (!onNext(t) || (serial(t) && t.episodes))) {
+      // Watch again (step 202-04), one press: first in Up next, a show's episodes unticked.
+      var ag = button('ctl wl-primary', '', function () { watchAgain(t); });
       ag.appendChild(icon(I.again));
       ag.appendChild(document.createTextNode('Watch again'));
+      ag.title = 'Put it first in Up next' + (serial(t) ? ', every episode unticked' : '');
       acts.appendChild(ag);
     }
-    if (t.where_url || (t.links && t.links.where_find)) {
-      var go = el('a', 'ctl wl-ghost');
-      go.href = t.where_url || t.links.where_find;
-      go.target = '_blank';
-      go.rel = 'noopener';
-      go.appendChild(icon(I.play));
-      go.appendChild(document.createTextNode(t.where_url && t.where ? 'Open ' + t.where : 'Where to watch'));
-      acts.appendChild(go);
-    }
-    if (t.status !== 'watched') {
+    acts.appendChild(toggle('Watched', seenIt(t), function () { setWatched(t, !seenIt(t)); },
+      seenIt(t) ? 'Watched: press to turn it off' : 'Not watched: press when you have seen it'));
+    acts.appendChild(toggle('To watch', onNext(t), function () { setUpNext(t, !onNext(t)); },
+      onNext(t) ? 'On Up next: press to take it off' : 'Not on Up next: press to put it on'));
+    if (onNext(t)) {
       var front = button('ctl wl-ghost', '', function () {
         act(api('/') + t.number + '/front', {}, function (j) { toast(j.item.title + ' is first in Up next.'); });
       });
       front.appendChild(icon(I.up));
-      front.appendChild(document.createTextNode('Put first in Up next'));
+      front.appendChild(document.createTextNode('Put first'));
+      front.title = 'Put it first in Up next';
       acts.appendChild(front);
     }
+    var best = bestStream(t);
+    if (best || t.where_url) {
+      var go = el('a', 'ctl wl-ghost');
+      go.href = best ? best.url : t.where_url;
+      go.target = '_blank';
+      go.rel = 'noopener';
+      go.appendChild(icon(I.play));
+      go.appendChild(document.createTextNode('Open ' + (best ? best.service : t.where || 'it')));
+      acts.appendChild(go);
+    }
+    if (!(W.data && W.data.read_only)) { acts.appendChild(moreMenu(t)); }
     d.appendChild(acts);
-    // Every time it was watched (step 202-04): a rewatch is never kept out of Up next.
-    if (t.times_watched) {
-      var hist = el('p', 'wl-history');
-      hist.appendChild(icon(I.again, 14));
-      hist.appendChild(document.createTextNode('Watched ' + times(t.times_watched) + ': ' +
-        watchDays(t) + (t.status === 'watched' ? '.' : '. It is back in Up next to watch again.')));
-      d.appendChild(hist);
+    if (W.editing) { d.appendChild(editForm(t)); }
+    if (serial(t) && t.episodes) {
+      var p = progress(t, 'is-wide');
+      if (p) { d.appendChild(p); }
     }
 
-    // Status, and the progress through a show.
-    var sts = el('section', 'wl-sec');
-    sts.appendChild(el('h4', 'wl-h', isShared(t.list) ? 'Status, together' : 'Status'));
-    var st = el('div', 'wl-seg wl-status-seg');
-    st.setAttribute('role', 'group');
-    st.setAttribute('aria-label', isShared(t.list) ? 'Status, together' : 'Status');
-    STATUS.forEach(function (s) {
-      var b = button('wl-seg-b', s[1], function () { setStatus(t, s[0]); });
-      b.setAttribute('aria-pressed', t.status === s[0] ? 'true' : 'false');
-      st.appendChild(b);
-    });
-    sts.appendChild(st);
-    var p = progress(t, 'is-wide');
-    if (p) { sts.appendChild(p); }
-    d.appendChild(sts);
-    if (serial(t) && t.seasons.length) { d.appendChild(seasonsBlock(t)); }
-
-    // Their own: rating, tags, who told them, where, notes.
-    var mine = el('section', 'wl-mine');
-    mine.setAttribute('aria-label', 'Yours');
-    var rate = el('div', 'wl-rate wl-sec');
+    // My rating: ten numbers on one line, a tap is the rating.
+    var rate = el('section', 'wl-rate wl-sec');
     rate.id = 'wlRate';
-    var others = isShared(t.list) ? (t.others || []) : [];
-    rate.appendChild(el('h4', 'wl-h', 'My rating, out of 10'));
+    rate.setAttribute('aria-labelledby', 'wlRateH');
+    var rh = el('h4', 'wl-h', 'My rating');
+    rh.id = 'wlRateH';
+    rate.appendChild(rh);
     rate.appendChild(ratePad(t));
+    var others = isShared(t.list) ? (t.others || []) : [];
     if (others.length) {
       var ul = el('ul', 'wl-raters');
       ul.setAttribute('aria-label', 'Their ratings');
@@ -1993,11 +2161,12 @@
       });
       rate.appendChild(ul);
     }
-    mine.appendChild(rate);
-    var tsec = el('div', 'wl-sec');
-    tsec.appendChild(tagEditor(t));
-    mine.appendChild(tsec);
-    var notes = el('div', 'wl-sec wl-notes');
+    d.appendChild(rate);
+
+    d.appendChild(whereBlock(t));
+    if (serial(t) && t.seasons.length) { d.appendChild(seasonsBlock(t)); }
+
+    var notes = el('section', 'wl-sec wl-notes wl-mine');
     notes.appendChild(el('h4', 'wl-h', isShared(t.list) ? 'My notes' : 'Notes'));
     if (isShared(t.list)) {
       var sb = el('label', 'wl-check');
@@ -2008,63 +2177,24 @@
       sb.appendChild(el('span', '', 'I have seen it before, on my own'));
       notes.appendChild(sb);
     }
-    var two = el('div', 'wl-two');
-    two.appendChild(textField('Recommended by', t.recommended_by, { placeholder: 'Who told you about it' },
+    notes.appendChild(textField('Recommended by', t.recommended_by, { placeholder: 'Who told you about it' },
       function (v) { save(t, { recommended_by: v }); }));
-    two.appendChild(textField('Where to watch', t.where, { placeholder: 'Netflix, HBO Max, cinema...' },
-      function (v) { save(t, { where: v }); }));
-    notes.appendChild(two);
     notes.appendChild(textField(isShared(t.list) ? 'What I think' : 'Notes', t.notes, { area: true, placeholder: 'Anything to remember about it' },
       function (v) { save(t, { notes: v }); }));
-    mine.appendChild(notes);
-    d.appendChild(mine);
+    d.appendChild(notes);
 
     var lk = el('section', 'wl-sec');
     lk.appendChild(el('h4', 'wl-h', 'Links'));
     var outs = el('div', 'wl-outs');
-    if (t.where_url) { outs.appendChild(linkOut(t.where_url, 'Open on ' + (t.where || 'its service'))); }
-    outs.appendChild(linkOut(t.links.where_find, 'Where it streams in Bulgaria'));
     outs.appendChild(linkOut(t.links.trailer, 'Trailer'));
     if (t.links.imdb) { outs.appendChild(linkOut(t.links.imdb, 'IMDb')); }
     if (t.links.wiki) { outs.appendChild(linkOut(t.links.wiki, 'Wikipedia')); }
     lk.appendChild(outs);
     d.appendChild(lk);
 
-    if (t.overview) {
-      var ov = el('section', 'wl-about wl-sec');
-      ov.appendChild(el('h4', 'wl-h', 'About it'));
-      ov.appendChild(el('p', 'wl-about-text', t.overview));
-      d.appendChild(ov);
-    }
-
-    // More: which list it is on and Move to (the owner's), edit, look up again, remove.
-    var more = el('section', 'wl-sec wl-more');
-    more.appendChild(el('h4', 'wl-h', 'More'));
-    if (lists().length && !guest()) {
-      var onl = el('div', 'wl-onlist');
-      var here = String(t.list || 0);
-      var opts = [['0', 'My list']].concat(lists().map(function (l) { return [String(l.id), l.name]; }))
-        .map(function (o) { return [o[0], o[1] + (o[0] === here ? ' (on it now)' : '')]; });
-      onl.appendChild(select('Move to another list (it leaves this one)', here, opts, function (v) { moveTo(t, parseInt(v, 10) || 0); }));
-      more.appendChild(onl);
-    }
-    if (W.editing) { more.appendChild(editForm(t)); }
-    var tail = el('div', 'wl-tail');
-    if (!W.editing) {
-      tail.appendChild(button('ctl small', 'Edit the details', function () { W.editing = true; draw(); }));
-    }
-    var re = button('ctl small', '', function () { refresh(t); });
-    re.appendChild(icon(I.refresh, 14));
-    re.appendChild(document.createTextNode('Look up its details again'));
-    re.title = 'Fills in the poster, length, seasons and links again; your notes, rating and tags stay';
-    tail.appendChild(re);
-    if (t.can_remove !== false) { tail.appendChild(button('ctl small wl-remove', 'Remove from the list', function () { remove(t); })); }
-    more.appendChild(tail);
     var when = ['Added ' + day(t.added_at) + (isShared(t.list) ? ' by ' + (t.added_by_name || 'you') : '')];
     if (t.started_at) { when.push('started ' + day(t.started_at)); }
-    if (t.watched_at && t.times_watched < 2) { when.push('watched ' + day(t.watched_at)); }
-    more.appendChild(el('p', 'wl-dim wl-when', when.join(', ') + '.'));
-    d.appendChild(more);
+    d.appendChild(el('p', 'wl-dim wl-when', when.join(', ') + '.'));
     into.appendChild(d);
   }
 
@@ -2091,7 +2221,7 @@
     }
     if (W.toast.undo) {
       var undo = W.toast.undo;
-      t.appendChild(button('wl-toast-undo', 'Undo', function () { W.toast = null; drawToast(); undo(); }));
+      t.appendChild(button('wl-toast-undo', W.toast.label || 'Undo', function () { W.toast = null; drawToast(); undo(); }));
     }
     t.appendChild(button('wl-toast-x', '', function () { W.toast = null; drawToast(); }, 'Dismiss'));
     t.lastChild.appendChild(icon(I.close, 14));

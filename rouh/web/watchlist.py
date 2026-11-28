@@ -9,7 +9,10 @@
     POST /api/watch/<n>                  {fields}: change one
     POST /api/watch/<n>/tick             {"season", "episode"}, or {"step": true} for the next one
     POST /api/watch/<n>/front            Watch next: to the top of Up next
-    POST /api/watch/<n>/again            Watch again: a watched title back to the top of Up next, its history kept
+    POST /api/watch/<n>/again            Watch again: first in Up next, its episodes unticked
+    POST /api/watch/<n>/where            {"force"?}: where it streams, rents and sells, from JustWatch, when
+                                         what is kept is a day old (step 202-06)
+    GET  /api/watch/logo/<name>          a streaming service's logo, kept here
     POST /api/watch/<n>/move             {"before"}: just before another, or last
     POST /api/watch/<n>/refresh          {"pick"?}: its details looked up again
     POST /api/watch/<n>/delete           take it off; answers what it was, for Undo
@@ -90,7 +93,7 @@ def _data(me) -> dict:
 def _fields(body: dict) -> dict:
     keep = ("title", "kind", "year", "end_year", "runtime", "genres", "rating", "rating_from", "overview", "cast",
             "where", "where_url", "seasons", "seen", "status", "my_rating", "notes", "recommended_by", "list",
-            "seen_before", "tags")
+            "seen_before", "tags", "watched", "up_next")
     return {k: body[k] for k in keep if k in body}
 
 
@@ -256,6 +259,28 @@ async def refresh(request: HttpRequest, number: int):
         item, said = w.refresh(me, n, pick)
         return {"item": item, "said": said}
     return await _act(request, number, do)
+
+
+@only("POST")
+async def where(request: HttpRequest, number: int):
+    return await _act(request, number, lambda w, me, n, body: {"item": w.where_to_watch(me, n, bool(body.get("force")))})
+
+
+@only("GET")
+async def logo(request: HttpRequest, name: str):
+    """A service's logo (`watchlist.logo_path`): public pictures, the same for everybody who may see a list."""
+    from rouh import watchlist
+
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    path = await asyncio.to_thread(watchlist.logo_path, name)
+    if path is None:
+        return refuse("No such logo.", 404)
+    response = file_response(str(path), "image/png")
+    response["Cache-Control"] = "private, max-age=604800"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @only("POST")
@@ -439,7 +464,8 @@ async def member_of(request, token: str):
     return await asyncio.to_thread(find)
 
 
-_ITEM = re.compile(r"^(\d+)(?:/(tick|front|again|move|refresh|delete|poster))?$")
+_ITEM = re.compile(r"^(\d+)(?:/(tick|front|again|move|refresh|delete|poster|where))?$")
+_LOGO = re.compile(r"^logo/([a-z0-9][a-z0-9_.-]{0,60})$")
 
 
 async def shared(request: HttpRequest, token: str, rest: str = ""):
@@ -451,7 +477,8 @@ async def shared(request: HttpRequest, token: str, rest: str = ""):
         return refuse("This list is not shared with you any more.", 403 if request.user.is_authenticated else 401)
     request._watch_member = member
     rest = rest.strip("/")
-    if request.method == "POST" and rest != "leave" and not member.can_change:
+    # Asking JustWatch where a title streams changes nothing of the list, so a person who may only look may ask.
+    if request.method == "POST" and rest != "leave" and not rest.endswith("/where") and not member.can_change:
         return refuse("You can only look at this list: ask whoever shared it to let you add and tick.", 403)
     if rest == "":
         return await listing(request)
@@ -463,13 +490,16 @@ async def shared(request: HttpRequest, token: str, rest: str = ""):
         return await restore(request)
     if rest == "leave":
         return await leave(request, member)
+    if _LOGO.match(rest):
+        return await logo(request, _LOGO.match(rest).group(1))
     found = _ITEM.match(rest)
     if not found:
         return refuse("Not found.", 404)
     number, act = int(found.group(1)), found.group(2) or ""
     if act == "move":
         return refuse("Not found.", 404)
-    handler = {"": one, "tick": tick, "front": front, "again": again, "refresh": refresh, "delete": delete, "poster": poster}[act]
+    handler = {"": one, "tick": tick, "front": front, "again": again, "refresh": refresh, "delete": delete, "poster": poster,
+               "where": where}[act]
     return await handler(request, number)
 
 

@@ -1,7 +1,7 @@
 """A stand-in for the public sources the watch list looks titles up in (`rouh/watchlist.py`).
 
-IMDb's search suggestions, TVmaze, Wikidata's query service and Wikipedia's page summaries, all at
-once, with a few made-up titles, so a world can add a title by picking a match and watch its poster,
+IMDb's search suggestions, TVmaze, Wikidata's query service, Wikipedia's page summaries and
+JustWatch's GraphQL address with its services' logos (step 202-06), all at once, with a few made-up titles, so a world can add a title by picking a match and watch its poster,
 seasons and details arrive with nothing reaching the network. Point a world at it with
 ``ROUH_TEST_WATCH_LOOKUP=http://127.0.0.1:<port>`` (the harness hands it on as ``ROUH_WATCH_LOOKUP``).
 
@@ -36,12 +36,24 @@ TITLES = [
      "colour": (150, 40, 90)},
 ]
 
+#: Where each made-up title streams, rents and sells, per country, as JustWatch would say it.
+OFFERS = {
+    "tt9000001": {"US": [("FLATRATE", "Netflix", "netflix", None, [], [])],
+                  "BG": [("FLATRATE", "Netflix", "netflix", None, ["en"], ["bg", "en"]),
+                         ("BUY", "Apple TV Store", "itunes", "€14.99", ["en"], ["bg"])]},
+    "tt9000002": {"US": [("RENT", "Apple TV Store", "itunes", "$3.99", ["en"], ["en"]),
+                         ("BUY", "Apple TV Store", "itunes", "$9.99", ["en"], ["en"]),
+                         ("FREE", "Example Free", "examplefree", None, ["en"], [])],
+                  "BG": []},
+}
+#: The services' logos: a square of one colour each.
+LOGOS = {"netflix": (200, 20, 30), "itunes": (90, 90, 95), "examplefree": (30, 140, 90)}
+
 ASKED: list[str] = []
 
 
-def _png(rgb) -> bytes:
+def _png(rgb, w=120, h=180) -> bytes:
     """A small poster: 120 by 180, the title's colour with a lighter band."""
-    w, h = 120, 180
     rows = []
     for y in range(h):
         band = 60 <= y < 90
@@ -68,6 +80,38 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):  # noqa: N802 - the standard library's name: JustWatch's GraphQL address
+        ASKED.append("POST " + self.path)
+        size = int(self.headers.get("Content-Length") or 0)
+        try:
+            ask = json.loads(self.rfile.read(size) or b"{}")
+        except ValueError:
+            return self._json({"errors": [{"message": "not JSON"}]}, 400)
+        if urllib.parse.urlsplit(self.path).path != "/justwatch/graphql":
+            return self._json({"error": "not here"}, 404)
+        v = ask.get("variables") or {}
+        if "q" in v:
+            words = str(v["q"]).lower()
+            edges = [{"node": {"id": "tm" + t["id"][2:], "objectType": "MOVIE" if t["qid"] == "movie" else "SHOW",
+                               "content": {"title": t["l"], "originalReleaseYear": t["y"],
+                                           "externalIds": {"imdbId": t["id"]}}}}
+                     for t in TITLES if words in t["l"].lower() and t["id"] in OFFERS]
+            return self._json({"data": {"popularTitles": {"edges": edges}}})
+        tid = "tt" + str(v.get("id") or "")[2:]
+        t = next((t for t in TITLES if t["id"] == tid), None)
+        if t is None or tid not in OFFERS:
+            return self._json({"data": {"node": None}})
+        node = {}
+        for country, rows in OFFERS[tid].items():
+            c = country.lower()
+            node[c + "Path"] = {"fullPath": f"/{c}/title/{t['l'].lower().replace(' ', '-')}"}
+            node[c] = [{"monetizationType": kind, "presentationType": "HD", "retailPrice": price,
+                        "standardWebURL": f"https://example.test/{tech}/{tid}", "audioLanguages": audio,
+                        "subtitleLanguages": subs,
+                        "package": {"clearName": name, "technicalName": tech, "icon": f"/icon/1/s100/{tech}.png"}}
+                       for kind, name, tech, price, audio, subs in rows]
+        return self._json({"data": {"node": node}})
+
     def do_GET(self):  # noqa: N802 - the standard library's name
         url = urllib.parse.urlsplit(self.path)
         path, q = url.path, urllib.parse.parse_qs(url.query)
@@ -81,6 +125,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"d": [{"id": t["id"], "l": t["l"], "qid": t["qid"], "y": t["y"], "yr": t.get("yr"),
                                       "s": t["s"], "i": {"imageUrl": f"{base}/posters/{t['id']}._V1_.png"}}
                                      for t in hits], "q": words})
+        if path.startswith("/justwatch/images/icon/"):
+            tech = path.rsplit("/", 1)[-1].split(".")[0]
+            if tech not in LOGOS:
+                return self._json({"error": "none"}, 404)
+            body = _png(LOGOS[tech], 100, 100)
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return None
         if path.startswith("/posters/"):
             tid = path[len("/posters/"):].split(".")[0]
             t = next((t for t in TITLES if t["id"] == tid), None)
