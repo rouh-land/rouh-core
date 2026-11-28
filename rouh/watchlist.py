@@ -1611,6 +1611,59 @@ def name_person(who, list_id, email: str, name: str) -> None:
     row.save(update_fields=["names"])
 
 
+def people_for(who, query: str, limit: int = 8) -> dict:
+    """The person's own contacts (their iCloud cards, the ones on the iPhone) that a few typed words
+    or letters of an address find, for Share a list's person box (step 202-08): one row for each email
+    address, best first, each with the face Rouh keeps for the contact, or none. Cards with no email
+    are left out, since a list is shared by email. {"people": [...], "contacts": bool}, `contacts`
+    false when no card is kept at all, so the box says it takes an address only."""
+    from . import meeting_people
+    from .synapse import db
+    from .synapse.sources import contacts
+
+    text = " ".join(str(query or "").split())[:80]
+    user_id, org_id = str(who.user_id), str(who.org_id)
+    try:
+        have = contacts.count(user_id, org_id) > 0
+    except Exception:  # noqa: BLE001 - no contacts store here: the box takes an address only
+        log.exception("watch list: the contacts could not be counted")
+        return {"people": [], "contacts": False}
+    if not have or len(text) < 2:
+        return {"people": [], "contacts": have}
+    mine = str(getattr(who, "email", "") or "").strip().lower()
+    low = text.lower()
+    if "@" in low:
+        # Part of an address: the cards whose address holds it, a name search would find nothing.
+        cards = [c for c in contacts.search(user_id, org_id, low.split("@")[0], 40, most=40)
+                 if any(low in str(e.get("address") or "").lower() for e in c.get("emails") or [])]
+    else:
+        cards = contacts.search(user_id, org_id, text, 24, most=40)
+    cards = [c for c in cards if c.get("emails")]
+    metas = {}
+    if cards:
+        ds = contacts.master_of(user_id, org_id, make=False)
+        if ds is not None:
+            metas = {str(r["id"]): r.get("meta") or {} for r in db.rows(
+                "SELECT id, meta FROM synapse.item WHERE dataset_id = %s AND id = ANY(%s::uuid[])",
+                (ds["id"], [c["id"] for c in cards]))}
+    out, seen = [], set()
+    for c in cards:
+        try:
+            face = meeting_people.photo_url(c["id"], metas.get(c["id"]) or {})
+        except Exception:  # noqa: BLE001 - initials stand in
+            face = ""
+        for e in c.get("emails") or []:
+            address = str(e.get("address") or "").strip()
+            key = address.lower()
+            if not address or key in seen or key == mine or ("@" in low and low not in key):
+                continue
+            seen.add(key)
+            out.append({"id": c["id"], "name": c.get("name") or address, "email": address,
+                        "label": str(e.get("label") or "")[:20], "organisation": c.get("organisation") or "",
+                        "photo": face})
+    return {"people": out[:max(1, min(int(limit or 8), 12))], "contacts": True}
+
+
 def find_list(who, list_id):
     row = _lists(who).filter(id=_int(list_id, 1) or 0).first()
     if row is None:

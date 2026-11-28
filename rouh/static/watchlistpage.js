@@ -1047,7 +1047,8 @@
 
   function openSheet(mode, id) {
     W.sheet = { mode: mode, id: id || 0, said: '', link: '', busy: false, confirmStop: false,
-                email: '', name: '', listName: '', named: false, role: 'edit', letter: false, bring: {} };
+                email: '', name: '', listName: '', named: false, role: 'edit', letter: false, bring: {},
+                who: '', picked: null, closePeople: null };
     draw();
     var f = $('wlSheetFirst');
     if (f) { f.focus(); }
@@ -1128,9 +1129,170 @@
     } else { toast('Select the link and copy it.'); }
   }
 
+  // The person box (step 202-08): one box that searches his own contacts as he types (name, email,
+  // face, from his iCloud cards, `GET /api/watch/people`); a pick fills their email and name. An email
+  // nobody's card holds still works: "Invite <address>" sits under the matches, and a Name box opens.
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function avatar(p) {
+    if (!p.photo) { return face(p.name || p.email); }
+    var f = el('span', 'wl-face has-photo');
+    f.setAttribute('aria-hidden', 'true');
+    var img = el('img');
+    img.alt = ''; img.src = p.photo; img.loading = 'lazy';
+    img.addEventListener('error', function () { f.replaceWith(face(p.name || p.email)); });
+    f.appendChild(img);
+    return f;
+  }
+  function personBox(S, changed) {
+    var wrap = el('div', 'wl-who');
+    var timer = 0, asked = 0, rows = [], active = -1;
+    var known = W.peopleKnown;  // false once Rouh said no contacts are kept here
+
+    function pick(p) {
+      S.picked = p; S.email = p.email; S.name = p.name && p.name !== p.email ? p.name : ''; S.who = '';
+      S.said = ''; paint(); changed();
+      var c = $('wlWhoChange');
+      if (c) { c.focus(); }
+    }
+    function paint() {
+      wrap.textContent = '';
+      S.closePeople = null;
+      if (S.picked) {
+        wrap.appendChild(el('span', 'wl-field-label', 'Who'));
+        var card = el('div', 'wl-who-picked');
+        card.appendChild(avatar(S.picked));
+        var tx = el('span', 'wl-sheet-who');
+        tx.appendChild(el('span', 'wl-person-name', S.picked.name || S.picked.email));
+        tx.appendChild(el('span', 'wl-dim', S.picked.name && S.picked.name !== S.picked.email ? S.picked.email : 'not in your contacts'));
+        card.appendChild(tx);
+        var ch = button('ctl small', 'Change', function () {
+          S.who = S.picked.contact ? S.picked.name : S.picked.email;
+          S.picked = null; S.email = ''; S.name = ''; paint(); changed();
+          var i = $('wlSheetFirst');
+          if (i) { i.focus(); i.select(); search(i.value); }
+        }, 'Change who it is shared with');
+        ch.id = 'wlWhoChange';
+        card.appendChild(ch);
+        wrap.appendChild(card);
+        if (!S.picked.contact) {
+          wrap.appendChild(field('Their name (optional)', textInput('wlInvName', 'text', S.name, 'What you call them',
+            function (v) { S.name = v; changed(); })));
+        }
+        return;
+      }
+      var lab = el('label', 'wl-field-label', known === false ? 'Their email' : 'Who');
+      lab.htmlFor = 'wlSheetFirst';
+      wrap.appendChild(lab);
+      var inp = el('input', 'wl-in');
+      inp.id = 'wlSheetFirst'; inp.type = 'text'; inp.value = S.who; inp.autocomplete = 'off';
+      inp.setAttribute('autocapitalize', 'off'); inp.spellcheck = false;
+      inp.placeholder = known === false ? 'name@example.com' : 'A name from your contacts, or an email';
+      inp.setAttribute('role', 'combobox');
+      inp.setAttribute('aria-autocomplete', 'list');
+      inp.setAttribute('aria-expanded', 'false');
+      inp.setAttribute('aria-controls', 'wlWhoList');
+      wrap.appendChild(inp);
+      var list = el('ul', 'wl-who-list');
+      list.id = 'wlWhoList';
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-label', 'People from your contacts');
+      list.hidden = true;
+      wrap.appendChild(list);
+      var note = el('p', 'wl-hint wl-who-note');
+      note.setAttribute('aria-live', 'polite');
+      wrap.appendChild(note);
+
+      function show() {
+        list.textContent = '';
+        var typed = inp.value.trim();
+        var opts = rows.slice();
+        if (EMAIL.test(typed) && !opts.some(function (p) { return p.email.toLowerCase() === typed.toLowerCase(); })) {
+          opts.push({ email: typed, name: '', fresh: true });
+        }
+        opts.forEach(function (p, n) {
+          var li = el('li', 'wl-who-opt' + (n === active ? ' is-active' : '') + (p.fresh ? ' is-fresh' : ''));
+          li.id = 'wlWhoOpt' + n;
+          li.setAttribute('role', 'option');
+          li.setAttribute('aria-selected', n === active ? 'true' : 'false');
+          if (p.fresh) {
+            var plus = el('span', 'wl-face');
+            plus.setAttribute('aria-hidden', 'true');
+            plus.appendChild(icon(I.plus, 14));
+            li.appendChild(plus);
+          } else {
+            li.appendChild(avatar(p));
+          }
+          var tx = el('span', 'wl-sheet-who');
+          tx.appendChild(el('span', 'wl-person-name', p.fresh ? 'Invite ' + p.email : p.name));
+          tx.appendChild(el('span', 'wl-dim', p.fresh ? 'Not in your contacts' :
+            p.email + (p.label ? ', ' + p.label : '') + (p.organisation ? ' · ' + p.organisation : '')));
+          li.appendChild(tx);
+          // mousedown, not click: the box keeps focus until the pick is made.
+          li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(p); });
+          list.appendChild(li);
+        });
+        var open = opts.length > 0;
+        list.hidden = !open;
+        inp.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (active >= 0 && opts[active]) { inp.setAttribute('aria-activedescendant', 'wlWhoOpt' + active); }
+        else { inp.removeAttribute('aria-activedescendant'); }
+        var gone = typed.length >= 2 && !rows.length && known !== false;
+        note.textContent = gone && !EMAIL.test(typed) ? 'Nobody in your contacts matches "' + typed + '". Write their email to invite them.' :
+          known === false && !typed ? 'Your contacts are not connected to Rouh, so write their email.' : '';
+        note.hidden = !note.textContent;
+        S.closePeople = open ? function () { rows = []; active = -1; list.hidden = true; inp.setAttribute('aria-expanded', 'false'); S.closePeople = null; } : null;
+        wrap._opts = opts;
+      }
+      function choose(p) {
+        pick(p.fresh ? { email: p.email, name: '', photo: '', contact: false }
+                     : { email: p.email, name: p.name, photo: p.photo, contact: true, id: p.id });
+      }
+      function search(q) {
+        q = q.trim();
+        clearTimeout(timer);
+        if (q.length < 2 || known === false) { rows = []; active = -1; show(); return; }
+        timer = setTimeout(function () {
+          var n = ++asked;
+          ask(api('/people?q=' + encodeURIComponent(q))).then(function (j) {
+            if (n !== asked) { return; }
+            if (j.contacts === false) { known = W.peopleKnown = false; }
+            rows = j.people || []; active = rows.length ? 0 : (EMAIL.test(inp.value.trim()) ? 0 : -1);
+            show();
+          }).catch(function () { if (n === asked) { rows = []; active = EMAIL.test(inp.value.trim()) ? 0 : -1; show(); } });
+        }, 160);
+      }
+      inp.addEventListener('input', function () {
+        S.who = inp.value;
+        // Typed and not picked: an address counts as it is, so Make the invite still works.
+        S.email = EMAIL.test(inp.value.trim()) ? inp.value.trim() : ''; S.name = '';
+        active = EMAIL.test(inp.value.trim()) && !rows.length ? 0 : active;
+        changed();
+        show();
+        search(inp.value);
+      });
+      inp.addEventListener('keydown', function (e) {
+        var opts = wrap._opts || [];
+        if (e.key === 'ArrowDown' && opts.length) { e.preventDefault(); active = (active + 1) % opts.length; show(); }
+        else if (e.key === 'ArrowUp' && opts.length) { e.preventDefault(); active = (active - 1 + opts.length) % opts.length; show(); }
+        else if (e.key === 'Enter' && !list.hidden && opts[active]) { e.preventDefault(); choose(opts[active]); }
+      });
+      inp.addEventListener('blur', function () { setTimeout(function () { if (S.closePeople && document.activeElement !== inp) { S.closePeople(); } }, 120); });
+      inp.addEventListener('focus', function () { if (inp.value.trim().length >= 2) { search(inp.value); } });
+      show();
+    }
+    paint();
+    return wrap;
+  }
+  // Make the invite with nobody picked: say what is missing in words.
+  function whoMissing(S) {
+    if (S.email.trim()) { return ''; }
+    return S.who.trim() ? 'Pick ' + (W.peopleKnown === false ? 'an email address' : 'someone from your contacts, or write their whole email') + ' first.'
+                        : W.peopleKnown === false ? 'Write their email address first.' : 'Write a name from your contacts, or their email, first.';
+  }
+
   function invite(S, id) {
     var email = S.email.trim();
-    if (!email) { S.said = 'Write their email address first.'; S.link = ''; draw(); return; }
+    if (!email) { S.said = whoMissing(S); S.link = ''; draw(); var f = $('wlSheetFirst'); if (f) { f.focus(); } return; }
     S.busy = true; draw();
     var body = { email: email, name: S.name.trim(), role: S.role, notify: S.letter };
     var url = id ? api('/lists/' + id + '/invite') : api('/lists/new');
@@ -1142,7 +1304,7 @@
       W.data = j.data || W.data;
       S.busy = false; S.said = j.said; S.link = j.link || '';
       if (!id && j.list) { S.mode = 'people'; S.id = j.list.id; W.list = String(j.list.id); remember(W.list); }
-      S.email = ''; S.name = ''; S.letter = false;
+      S.email = ''; S.name = ''; S.who = ''; S.picked = null; S.letter = false;
       draw();
     }).catch(function (e) { S.busy = false; S.said = e.message; S.link = ''; draw(); });
   }
@@ -1190,9 +1352,7 @@
     if (S.mode === 'new') {
       box.appendChild(el('p', 'wl-hint', 'A list you keep with someone. They open it with a rouh.land sign-in, from the email or the link; nothing else of yours opens to them.'));
       var form = el('form', 'wl-sheet-form');
-      var em = textInput('wlSheetFirst', 'email', S.email, 'maria@example.com', function (v) { S.email = v; nameHint(); });
-      form.appendChild(field('Their email', em));
-      form.appendChild(field('Their name', textInput('wlInvName', 'text', S.name, 'What you call them', function (v) { S.name = v; nameHint(); })));
+      form.appendChild(personBox(S, function () { nameHint(); }));
       var ln = textInput('wlListName', 'text', S.listName || defaultName(S), '', function (v) { S.listName = v; S.named = true; });
       form.appendChild(field('Name of the list', ln));
       function nameHint() { if (!S.named) { ln.value = defaultName(S); S.listName = ''; } }
@@ -1245,10 +1405,7 @@
 
     var form2 = el('form', 'wl-sheet-form wl-sheet-invite');
     form2.appendChild(el('h5', 'wl-h', l.people.length ? 'Invite someone' : 'Share it with someone'));
-    var two = el('div', 'wl-edit-grid');
-    two.appendChild(field('Their email', textInput('wlSheetFirst', 'email', S.email, 'name@example.com', function (v) { S.email = v; })));
-    two.appendChild(field('Their name', textInput('wlInvName', 'text', S.name, 'What you call them', function (v) { S.name = v; })));
-    form2.appendChild(two);
+    form2.appendChild(personBox(S, function () {}));
     form2.appendChild(roleChoice(S));
     form2.appendChild(letterBox(S));
     var a2 = el('div', 'wl-acts');
@@ -2396,6 +2553,7 @@
   // Escape closes a title's page and the add box before the layer itself.
   document.addEventListener('keydown', function (e) {
     if (!W.open || e.key !== 'Escape') { return; }
+    if (W.sheet && W.sheet.closePeople) { e.preventDefault(); e.stopImmediatePropagation(); W.sheet.closePeople(); return; }
     if (W.sheet) { e.preventDefault(); e.stopImmediatePropagation(); closeSheet(); return; }
     if (W.detail) { e.preventDefault(); e.stopImmediatePropagation(); closeDetail(); return; }
     if (W.adding) { e.preventDefault(); e.stopImmediatePropagation(); stopAdd(); }

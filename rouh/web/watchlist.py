@@ -18,6 +18,7 @@
     POST /api/watch/<n>/delete           take it off; answers what it was, for Undo
     GET  /api/watch/<n>/poster           its poster, kept here
 
+    GET  /api/watch/people?q=            the owner's own contacts the words find, each email a row, for Share a list
     POST /api/watch/lists/new            {"list_name", "email"?, "name"?, "role", "notify", "titles"?}: a new list,
                                          shared with that person when an email is given, else the owner's alone
     POST /api/watch/lists/<id>           {"name"}: rename it
@@ -342,6 +343,19 @@ async def _share_with(request, me, list_id: int, body: dict) -> dict:
     log.info("watch list: list %s was shared with a person (%s), %s", row.id, role,
              "with no letter" if not notify else "and the letter went" if told.sent else "and the letter did not go")
     return {"said": guests.said_of(told, email), "sent": told.sent, "link": _link(told.share["path"])}
+
+
+@only("GET")
+async def people(request: HttpRequest):
+    """GET /api/watch/people?q=: the owner's own contacts the words find, for the person box of
+    Share a list (step 202-08). Never for the person a list is shared with."""
+    from rouh import watchlist
+
+    me = await _owner(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    q = str(request.GET.get("q") or "")[:80]
+    return answer(await asyncio.to_thread(watchlist.people_for, me, q), headers=NO_STORE)
 
 
 @only("POST")

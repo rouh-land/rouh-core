@@ -434,6 +434,23 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
   padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
 .wl-sheet-who { display: grid; gap: 2px; min-width: 0; }
 .wl-sheet-who .wl-dim { overflow-wrap: anywhere; }
+/* The person box of Share a list (step 202-08): his contacts as he types, a face, name and email a row. */
+.wl-who { position: relative; display: grid; gap: 6px; min-width: 0; }
+.wl-who-list { list-style: none; margin: 0; padding: 4px; display: grid; gap: 2px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); max-height: 304px; overflow: auto; }
+.wl-who-list[hidden] { display: none; }
+.wl-who-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
+  min-height: 52px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.wl-who-opt:hover { background: var(--panel-2); }
+.wl-who-opt.is-active { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.wl-who-opt.is-fresh .wl-face { color: var(--accent); border-style: dashed; }
+.wl-who-opt .wl-dim, .wl-who-picked .wl-dim { overflow-wrap: anywhere; }
+.wl-who-picked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  min-height: 56px; padding: 6px 6px 6px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.wl-face.has-photo { overflow: hidden; padding: 0; }
+.wl-face.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-who .wl-face { width: 36px; height: 36px; font-size: 13px; }
+.wl-who-note[hidden] { display: none; }
 .wl-sheet-invite { padding-top: 4px; }
 .wl-sheet-tail { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); justify-items: start; }
 .wl-sheet-tail .wl-field { width: 100%; }

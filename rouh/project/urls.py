@@ -796,6 +796,7 @@ urlpatterns = [
     path("api/watch/<int:number>/poster", watchlist_web.poster),
     path("api/watch/<int:number>/where", watchlist_web.where),
     path("api/watch/logo/<str:name>", watchlist_web.logo),
+    path("api/watch/people", watchlist_web.people),
     path("api/watch/lists/new", watchlist_web.list_new),
     path("api/watch/lists/<int:list_id>", watchlist_web.list_one),
     path("api/watch/lists/<int:list_id>/<str:act>", watchlist_web.list_one),
