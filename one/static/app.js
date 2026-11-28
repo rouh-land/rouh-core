@@ -988,7 +988,7 @@
 
   const SKIP = new Set(["tool.closed", "run.attached", "run.detached", "work.nothing-new",
                         "subagent.closed", "agent.session", "phone.sent", "run.adopted",
-                        "run.stop-requested", "agent.ended"]);
+                        "agent.ended"]);
 
   function describe(e) {
     const b = e.body || {};
@@ -1044,6 +1044,11 @@
       case "message.queued": return ["Queued for it", b.text, "person"];
       case "message.failed": return ["Not delivered", `${b.why || "It never reached the run."} ${b.text || ""}`.trim(), "bad"];
       case "work.unfinished": return ["Sent back", `It ended a turn with work uncommitted: ${b.why}. It was asked to finish it`, ""];
+      // Who asked it to stop, and why, in the asker's own words (one/runs.py, Runs.stop).
+      case "run.stop-requested": return ["Stop asked", stopWords(e, b), "person"];
+      // What it had committed, landed as it ended rather than kept off main.
+      case "work.swept": return ["Landing what it left", sweptWords(b)];
+      case "checkout.kept": return ["Checkout kept", `${b.why || "it still holds work"}, at ${b.cwd || "its folder"}`];
       case "run.ended": return ["Ended", endedWords(b), endedBadly(b) ? "bad" : ""];
       default: return [e.kind, ""];
     }
@@ -1068,8 +1073,28 @@
   function leftBehind(b) {
     if (b.dirty) return "it left changes that were never committed";
     if (b.unsaved) return `it left ${b.unsaved} commit${b.unsaved === 1 ? "" : "s"}`
-      + ` that never reached ${b.target || "main"}`;
+      + ` that never reached ${b.target || "main"}`
+      + (b.land_reason ? `: landing ${b.unsaved === 1 ? "it" : "them"} as it ended failed, because ${b.land_reason}` : "");
     return "";
+  }
+
+  function stopWords(e, b) {
+    // Entries from before 29 November 2026 name only the device that asked.
+    const who = b.from || deviceName(e.by);
+    const after = b.paused ? ", after its turn had ended, while it waited on something in the background"
+      : b.state === "idle" ? ", at its prompt after its turn" : "";
+    return `${who}${after}${b.why ? `: ${b.why}` : ""}`;
+  }
+
+  function sweptWords(b) {
+    const n = Number(b.unsaved || 0);
+    const commits = `${n} commit${n === 1 ? "" : "s"}`;
+    if (b.commits_only) {
+      return `${commits} it made${b.dirty ? "; what it left uncommitted stays in its checkout" : ""}`
+        + (b.why ? ` (${b.why})` : "");
+    }
+    return [n ? commits : "", b.dirty ? "what it left uncommitted" : ""].filter(Boolean).join(" and ")
+      + (b.why ? ` (${b.why})` : "");
   }
 
   function endedWords(b) {
@@ -1081,7 +1106,8 @@
     // It was asked to leave and would not, so the terminal was taken away.
     const pushed = b.forced === "SIGKILL" ? ", after it had to be killed"
       : b.forced ? ", after it would not leave when asked" : "";
-    if (b.how === "stopped") return "stopped by a person" + pushed;
+    // Who asked is on the "Stop asked" line above it: a person, or Rouh for them.
+    if (b.how === "stopped") return "stopped when asked" + pushed;
     if (b.how === "closed-idle") return "closed after sitting unwatched" + pushed;
     if (b.how === "closed-for-room") return "closed to make room: the program was near its memory limit" + pushed;
     if (b.how === "lost") return b.why || "its terminal was gone";

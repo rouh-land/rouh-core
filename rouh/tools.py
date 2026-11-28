@@ -3138,7 +3138,9 @@ class ToolRegistry:
                 "Stop a worker that is stuck or no longer wanted.",
                 {
                     "type": "object",
-                    "properties": {"id": {"type": "string"}},
+                    "properties": {"id": {"type": "string"},
+                                   "why": {"type": "string",
+                                           "description": "Why it is stopped, in a sentence."}},
                     "required": ["id"],
                 },
                 self._stop_task,
@@ -16939,7 +16941,9 @@ class ToolRegistry:
 
     async def _stop_task(self, args, emit):
         if self._is_one_run(args["id"]):
-            got, why = await self._one_ask("stop", run=args["id"])
+            got, why = await self._one_ask("stop", run=args["id"],
+                                           **{"from": self._stop_source("stop_task"),
+                                              "why": str(args.get("why") or "")[:400]})
             if got is None:
                 return why
             await emit({"type": "task", "id": args["id"], "status": "killed", "detail": "stopped"})
@@ -17073,8 +17077,12 @@ class ToolRegistry:
         )
         self._own(
             "one_stop",
-            "Stop a run of the one program.",
-            {"type": "object", "properties": {"run": run_id}, "required": ["run"]},
+            "Stop a run of the one program. A run whose turn has ended has its commits "
+            "landed on main as it stops; say why in why, which is kept on the run.",
+            {"type": "object", "properties": {
+                "run": run_id,
+                "why": {"type": "string", "description": "Why it is stopped, in a sentence."}},
+             "required": ["run"]},
             self._one_stop,
             brief=FAMILY["one_runs"],
         )
@@ -17286,8 +17294,17 @@ class ToolRegistry:
         if words:
             await asyncio.to_thread(his_word.keep, run_id, words)
 
+    def _stop_source(self, tool: str) -> str:
+        """Which of Rouh's tools asks the one program to stop a run, and in which chat."""
+        chat = ""
+        with contextlib.suppress(Exception):
+            chat = self.memory.answering_chat() or ""
+        return f"Rouh's {tool} tool" + (f", in chat {chat}" if chat else "")
+
     async def _one_stop(self, args, emit):
-        got, why = await self._one_ask("stop", run=str(args.get("run") or ""))
+        got, why = await self._one_ask("stop", run=str(args.get("run") or ""),
+                                       **{"from": self._stop_source("one_stop"),
+                                          "why": str(args.get("why") or "")[:400]})
         return why or "Stopping it."
 
     async def _one_answer(self, args, emit):

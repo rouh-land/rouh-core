@@ -47,7 +47,8 @@ from . import agents, billing, codex_signin, codexhome, drops, rules, sealed, su
 from .documents import DocumentsError
 from .hookbodies import CLOSING_TEXT
 from .terminals import read_exit, session_alive
-from .views import API_ERROR, ENDED, OVER_COST, OVER_MEMORY, delivered, ended_state, work_left
+from .views import (API_ERROR, ENDED, OVER_COST, OVER_MEMORY, between_turns, delivered,
+                    ended_state, work_left)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .program import Program
@@ -1043,7 +1044,8 @@ class Runs(_RunInteraction):
             "why": ("Codex did not send its SessionStart hook, so the program cannot tell "
                     "whether its rules are running. A run the program cannot decide for is "
                     "not left going.")})
-        await self.stop(run_id, by="the program")
+        await self.stop(run_id, by="the program", source="the program's Codex hook check",
+                        why="Codex did not send its SessionStart hook")
 
     async def _launch_shell(self, run: dict[str, Any]) -> None:
         run_id = run["id"]
@@ -1484,7 +1486,8 @@ class Runs(_RunInteraction):
             return
         self.stopped_why[run_id] = f"stopped: {why}"
         try:
-            await self.stop(run_id, by="program", how=API_ERROR)
+            await self.stop(run_id, by="program", how=API_ERROR,
+                            source="the program, after API errors", why=why)
         except RunError:
             pass
 
@@ -1542,7 +1545,8 @@ class Runs(_RunInteraction):
         return True
 
     async def _land(self, run: dict[str, Any], *, driving: bool,
-                    at_turn_end: bool = False) -> str | None:
+                    at_turn_end: bool = False, commits_only: bool = False,
+                    merge: bool = False, tell: bool = True) -> str | None:
         """Put the run's commits on main. A follow-up for Claude if it must fix a clash.
 
         ``at_turn_end`` is the Stop hook rather than the run's exit, and is the
@@ -1555,7 +1559,8 @@ class Runs(_RunInteraction):
                                           target=run.get("target"), flow=run.get("flow"),
                                           branch=run.get("branch"),
                                           title=run.get("title") or "",
-                                          base=run.get("base_sha") or "")
+                                          base=run.get("base_sha") or "",
+                                          commits_only=commits_only, merge=merge)
         except Exception as exc:
             result = {"landed": False, "reason": f"{type(exc).__name__}: {exc}"}
         if result.get("landed") and result.get("sha") and result.get("sha") == run.get("landed"):
@@ -1646,7 +1651,7 @@ class Runs(_RunInteraction):
             return handback
         self.list.append("work.not-landed", run=run_id, body={
             "reason": reason, "files": files, "sent_back": False, **about})
-        if not result.get("needs_person"):
+        if not result.get("needs_person") and tell:
             # A conflict the person has to decide reaches them through the
             # conflict card, out loud and on their phone (rouh/conflicts.py),
             # which carries both sides and the four choices. A second, plainer
@@ -1966,14 +1971,25 @@ class Runs(_RunInteraction):
 
     # -- stopping ------------------------------------------------------------------------
 
-    async def stop(self, run_id: str, *, by: str, how: str = "stopped") -> None:
+    async def stop(self, run_id: str, *, by: str, how: str = "stopped",
+                   why: str = "", source: str = "") -> None:
+        """Ask a run to end. ``by`` is the device or ``program``; ``source`` says which part of
+        it asked (a tool in which chat, the scheduler's idle sweep, a cost cap) and ``why`` in
+        its own words, both written on ``run.stop-requested``.
+
+        On 28 November 2026 run 60305efe was stopped by Rouh's device at 22:46:31 with nothing
+        on the list to say what in Rouh had asked or why: it was a chat turn's ``one_stop``,
+        found only in Rouh's log of model requests. Every stop now says where it came from.
+        """
         run = self._run(run_id)
         if run["state"] in ENDED:
             raise RunError("that run has already ended")
         # Durable: it stands until the run is started again, so a stop this
         # program does not live to finish is finished by the next one.
-        self.list.append("run.stop-requested", run=run_id, by=by,
-                         body={"how": how, "durable": True})
+        self.list.append("run.stop-requested", run=run_id, by=by, body={
+            "how": how, "durable": True, "from": (source or by)[:200],
+            **({"why": why[:400]} if why else {}),
+            "state": run["state"], **({"paused": True} if run.get("waiting_on") else {})})
         if run["state"] == "queued" and not self.launching(run_id):
             self.list.append("run.ended", run=run_id, by=by, body={"how": how, "code": None})
             self.p.scheduler.wake()
@@ -2188,7 +2204,8 @@ class Runs(_RunInteraction):
             self.list.append("run.archived", run=run_id, by=by, body={"on": bool(on)})
         if on and run["state"] not in ENDED:
             try:
-                await self.stop(run_id, by=by, how=how)
+                await self.stop(run_id, by=by, how=how, source=f"archived by {by}",
+                                why="it was put out of the list's way")
             except Exception as exc:
                 # The run goes off the list whatever its terminal did. A run
                 # that ended between reading it and stopping it, or a terminal
@@ -2516,9 +2533,20 @@ class Runs(_RunInteraction):
         await self._end(run, how=how, code=code, sig=sig, forced=forced)
 
     def _sweeps(self, run: dict[str, Any], died_badly: bool) -> bool:
-        """Whether a run's end lands what it left: an agent's, in a repository, between turns."""
-        return (run["kind"] == "agent" and not died_badly and bool(run.get("repo"))
-                and bool(self.s.space(run["space"]).repo) and delivered(run))
+        """Whether a run's end lands what it left: an agent's, in a repository, between turns.
+
+        Between turns includes a turn that ended paused, on a command or a helper it had
+        started in the background (`views.between_turns`): its report is written, and only
+        what it is waiting on is not. Until 29 November 2026 only a run at rest counted, so
+        run 60305efe, paused on a leftover background shell after its final report, was
+        stopped with its commit kept off main.
+        """
+        return (self._lands_at_end(run) and not died_badly and between_turns(run))
+
+    def _lands_at_end(self, run: dict[str, Any]) -> bool:
+        """An agent's run in a repository that saves its work to a branch."""
+        return (run["kind"] == "agent" and bool(run.get("repo")) and bool(run.get("cwd"))
+                and bool(self.s.space(run["space"]).repo))
 
     async def _end(self, run: dict[str, Any], *, how: str | None, code: Any, sig: Any,
                    forced: str | None, why: str | None = None) -> None:
@@ -2535,17 +2563,35 @@ class Runs(_RunInteraction):
         # because that is the whole question: "done" means committed and on
         # main, and a checkout that still holds work says it was not.
         leaves = await self.what_is_left(run)
-        if (leaves.get("unsaved") or leaves.get("dirty")) and self._sweeps(run, died_badly):
-            # Committed after its last landing, or left in its tree, by a run that
-            # had finished its turn: that is its work, and it is landed now, by the
-            # same landing, rather than reported as lost (docs/landing-architecture.md,
-            # step 3). A run that broke in the middle of a turn is never swept: half
-            # a change does not go to main unasked.
+        sweeps = self._sweeps(run, died_badly)
+        # Committed after its last landing, or left in its tree, by a run that had
+        # finished its turn: that is its work, and it is landed now, by the same
+        # landing, rather than reported as lost (docs/landing-architecture.md, step 3).
+        # Its uncommitted tree only when it was at rest: a run paused on something in
+        # the background, or one that broke in the middle of a turn, may have half a
+        # file written, and half a change does not go to main unasked.
+        #
+        # What it committed is landed whatever stopped it (Petar, 29 November 2026): a
+        # commit is work the run meant, and a run that ends with commits off main is
+        # reported unfinished only once landing them has been tried and has failed,
+        # saying why. No run is left to hand a collision back to, so a collision goes
+        # straight to Rouh's merge pass, which keeps both sides.
+        whole = sweeps and delivered(run)
+        commits = int(leaves.get("unsaved") or 0) > 0 and self._lands_at_end(run)
+        land_why = ""
+        if (whole and leaves.get("dirty")) or commits:
             self.list.append("work.swept", run=run_id, body={
-                "dirty": bool(leaves.get("dirty")), "unsaved": leaves.get("unsaved")})
-            await self._land(run, driving=False)
+                "dirty": bool(leaves.get("dirty")), "unsaved": leaves.get("unsaved"),
+                **({} if whole else {"commits_only": True}),
+                "why": ("its turn had ended" if whole else
+                        "its turn had ended, paused on " + ", ".join(run.get("waiting_on") or [])[:200]
+                        if sweeps else ("it was stopped in the middle of a turn" if how == "stopped"
+                                       else f"it ended ({how or 'exited'}) in the middle of a turn"))})
+            await self._land(run, driving=False, commits_only=not whole, merge=True, tell=False)
             leaves = await self.what_is_left(run)
-        if self._sweeps(run, died_badly):
+            if leaves.get("unsaved"):
+                land_why = str((self.views.runs.get(run_id) or {}).get("land_reason") or "")
+        if sweeps:
             # Its own checkout of Rouh's code, beside it, is landed by the same rule.
             await self._land_beside(run)
         left = work_left({**leaves, "target": run.get("target")})
@@ -2557,7 +2603,11 @@ class Runs(_RunInteraction):
             "ok": state == "done" or (state == "reaped" and not left),
             # Whether any of its work is really on main, and what is still not.
             "saved": bool(run.get("landed")), "target": run.get("target"), **leaves,
-            **({"forced": forced} if forced else {}), **({"why": why} if why else {})})
+            **({"forced": forced} if forced else {}), **({"why": why} if why else {}),
+            # Its commits were tried at its end and would not land: what the landing said.
+            **({"land_reason": land_why[:400]} if land_why else {})})
+        if left and leaves.get("unsaved") and land_why:
+            left = f"{left}: landing them was tried as it ended and failed, because {land_why[:300]}"
         if state == "reaped" and left:
             # Cleaned up on the clock with its work not on main: that work is
             # in its checkout, which is kept, and somebody has to know.

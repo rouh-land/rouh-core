@@ -100,6 +100,18 @@ def delivered(run: dict[str, Any]) -> bool:
     return int(run.get("turns") or 0) > 0 and run.get("state") in ("idle", "saving")
 
 
+def between_turns(run: dict[str, Any]) -> bool:
+    """The run's last turn ended: at rest (`delivered`), or paused on what it started.
+
+    A paused turn (``agent.stopped`` with ``paused``) has written its report and is waiting
+    only on a background command, a helper or a wake-up to prompt it again. A run in that
+    state that is stopped has finished a turn as surely as one at its prompt: what it
+    committed is its work.
+    """
+    return delivered(run) or (int(run.get("turns") or 0) > 0 and run.get("state") == "working"
+                              and bool(run.get("paused_at")))
+
+
 def work_left(body: dict[str, Any]) -> str:
     """What a run left behind that never reached its target branch, in words.
 

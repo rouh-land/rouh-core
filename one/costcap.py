@@ -216,7 +216,8 @@ class CostCap:
                          money(spent), money(cap))
                 runs.stopped_why[run["id"]] = stop_why(spent, cap)
                 try:
-                    await runs.stop(run["id"], by="program", how=OVER_COST)
+                    await runs.stop(run["id"], by="program", how=OVER_COST,
+                                    source="the cost cap")
                 except Exception:
                     runs.stopped_why.pop(run["id"], None)
                     log.exception("could not stop run %s at its cost cap", run["id"])

@@ -1156,6 +1156,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--base", default="")
     p.add_argument("--land-dir", default="")
     p.add_argument("--claude", default="")
+    # Straight to Rouh's merge pass on a collision: no run is left to hand it back to.
+    p.add_argument("--merge", action="store_true")
     p.set_defaults(fn=land)
 
     p = sub.add_parser("status")

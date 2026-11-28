@@ -64,7 +64,8 @@
 #
 # Three things are never a question for anybody, whichever rung is reached:
 #
-#   - Notes kept by adding to them, such as a shared.md (ROUH_UNION_PATHS).
+#   - Notes kept by adding to them, such as a shared.md or a task's own
+#     AGENTS.md in the workspace (ROUH_UNION_PATHS).
 #     Where they collide both sides are kept, one after the other, with git's
 #     union merge, before anything else is tried.
 #
@@ -255,8 +256,11 @@ GENERATED_PATHS="$(setting ROUH_GENERATED_PATHS _tasks.md)"
 #: Files that are notes kept by adding to them, where both sides are kept, one
 #: after the other, wherever they collide (git's union merge), because notes
 #: kept by adding to them lose nothing by keeping both. Space separated shell
-#: patterns.
-UNION_PATHS="$(setting ROUH_UNION_PATHS '*shared.md *shared-notes.md *quest-notebook.md *.log')"
+#: patterns. A task's or a step's AGENTS.md in the workspace (a folder named
+#: "<number>.<words>") is one since 29 November 2026: two jobs on one task each
+#: put a paragraph at the top of its "Where this stands", and Petar asked for a
+#: clash there to be settled by keeping both, as Rouh did by hand for run 60305efe.
+UNION_PATHS="$(setting ROUH_UNION_PATHS '*shared.md *shared-notes.md *quest-notebook.md *.log */[0-9]*.*/AGENTS.md')"
 
 # --------------------------------------------------------------------------
 # The deploy, which is the other half of landing

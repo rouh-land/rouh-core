@@ -1028,7 +1028,8 @@ def _heartbeat_job_hooks() -> None:
     async def stop(run_id: str):
         async def noop(_message) -> None:
             return None
-        return await tools._stop_task({"id": run_id}, noop)
+        return await tools._stop_task(
+            {"id": run_id, "why": "the heartbeat job's run hit its limit, cap or wait"}, noop)
 
     async def calendar(who) -> list:
         """The events of the next three hours, as the owner's calendar has them, or []."""
@@ -1228,7 +1229,8 @@ def _case_fix_hooks() -> None:
         cfg=config, crew=crew, one=one, emit=Hub.broadcast, **fields)
     case_fixes.hooks.say = lambda run_id, words: tools._reply_to_task(
         {"id": run_id, "answer": words}, Hub.broadcast)
-    case_fixes.hooks.stop = lambda run_id: tools._stop_task({"id": run_id}, Hub.broadcast)
+    case_fixes.hooks.stop = lambda run_id: tools._stop_task(
+        {"id": run_id, "why": "Stop was pressed on its case fix"}, Hub.broadcast)
     case_fixes.hooks.desk = lambda: mail_alerts.cases if mail_alerts is not None else None
 
 
@@ -7692,7 +7694,8 @@ class Session:
         if row.get("policy") == runs.ONE_POLICY:
             if row.get("going") and one is not None:
                 try:
-                    await one.ask("stop", run=run_id)
+                    await one.ask("stop", run=run_id, **{
+                        "from": "Rouh, forgetting the run", "why": "the run was forgotten"})
                 except Exception as exc:
                     log.warning("the one program would not stop %s: %s", run_id, exc)
             return

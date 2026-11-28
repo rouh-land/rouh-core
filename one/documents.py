@@ -348,8 +348,15 @@ class Documents:
 
     async def land(self, path: str, *, run_id: str, space: str, target: str | None = None,
                    flow: str | None = None, branch: str | None = None,
-                   title: str = "", base: str = "") -> dict[str, Any]:
+                   title: str = "", base: str = "", commits_only: bool = False,
+                   merge: bool = False) -> dict[str, Any]:
         """Save a run's work, through ``land.sh``, which is the only thing that pushes.
+
+        ``commits_only`` lands what the run committed and leaves what it did not in its
+        checkout, whatever the space does with leftovers: for a run that ended in the middle
+        of something, whose tree may be half written. ``merge`` sends a collision straight to
+        Rouh's merge pass, which keeps both sides' intents, because there is no run left to
+        hand it back to.
 
         ``title`` and ``base`` are the run's own, and both are for the ladder in
         ``land.sh``: the title is what the conflict record and the card call the
@@ -361,7 +368,9 @@ class Documents:
         sp = self._sp(space)
         # Only the assistant's notes are committed for the run; in a code
         # repository a change whose tests failed is left uncommitted on purpose.
-        extra = [] if sp.leftovers else ["--leave-uncommitted"]
+        extra = [] if sp.leftovers and not commits_only else ["--leave-uncommitted"]
+        if merge:
+            extra += ["--merge"]
         if flow == "branch" and branch:
             extra += ["--push-branch", branch]
         if title:

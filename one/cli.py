@@ -558,7 +558,7 @@ async def dispatch(conn: Connection, hello: dict, a: argparse.Namespace) -> int:
         print({"sent": "Sent.", "queued": "It is working; it gets this when its turn ends.",
                "carried on": "It had ended; it is carrying on with this."}.get(got["how"], got["how"]))
     elif a.cmd == "stop":
-        await conn.ask("stop", run=a.run)
+        await conn.ask("stop", run=a.run, **{"from": "one stop, from a terminal"})
         print("Stopping.")
     elif a.cmd == "questions":
         got = await conn.ask("questions")

@@ -500,7 +500,8 @@ class Scheduler:
             log.info("closing run %s: idle and unwatched, and it holds nothing "
                      "that is not on %s", run["id"], run.get("target") or "main")
             try:
-                await self.p.runs.stop(run["id"], by="program", how="closed-idle")
+                await self.p.runs.stop(run["id"], by="program", how="closed-idle",
+                                       source="the scheduler's idle sweep")
             except Exception:
                 log.exception("could not close idle run %s", run["id"])
 
@@ -566,7 +567,8 @@ class Scheduler:
             log.info("cleaning up run %s: nothing has happened in it for %s",
                      run["id"], hours(now - epoch(since)))
             try:
-                await runs.stop(run["id"], by="program", how=REAPED)
+                await runs.stop(run["id"], by="program", how=REAPED,
+                                source="the scheduler's run lifetime")
             except Exception:
                 log.exception("could not clean up run %s", run["id"])
 
@@ -756,7 +758,8 @@ class Scheduler:
                      "and it holds nothing that is not on %s",
                      run["id"], share * 100, run.get("target") or "main")
             try:
-                await self.p.runs.stop(run["id"], by="program", how="closed-for-room")
+                await self.p.runs.stop(run["id"], by="program", how="closed-for-room",
+                                       source="the scheduler, near the memory limit")
             except Exception:
                 log.exception("could not close run %s to make room", run["id"])
             return

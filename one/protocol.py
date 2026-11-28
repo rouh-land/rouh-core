@@ -437,7 +437,11 @@ class Client:
         return {"run": run_id}
 
     async def _do_stop(self, m):
-        await self.p.runs.stop(self._run_id(m), by=self.device_id)
+        # Who asked, in the asker's own words: which tool, in which chat, and why
+        # (`Runs.stop`). A device that says nothing is still named, by its id.
+        await self.p.runs.stop(self._run_id(m), by=self.device_id,
+                               source=str(m.get("from") or self.device_id)[:200],
+                               why=str(m.get("why") or "")[:400])
         return {}
 
     async def _do_archive(self, m):
