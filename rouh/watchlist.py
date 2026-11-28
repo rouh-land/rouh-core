@@ -261,7 +261,7 @@ def view(item) -> dict:
         "seasons": item.seasons or [], "runtime": item.runtime, "genres": item.genres or [],
         "rating": item.rating, "rating_from": item.rating_from, "overview": item.overview, "cast": item.cast,
         "where": item.where, "where_url": item.where_url,
-        "poster": (f"/api/watch/{item.number}/poster?v={int(item.updated_at)}" if item.poster else ""),
+        "poster": (f"/api/watch/{item.number}/poster?v={Path(item.poster).stem[:12]}" if item.poster else ""),
         "imdb_id": item.imdb_id, "status": item.status, "status_said": STATUSES.get(item.status, item.status),
         "up_next": item.status in UP_NEXT, "watched": bool(item.watched),
         "seen": item.seen or {}, "episodes": episodes_total(item), "episodes_seen": episodes_seen(item),

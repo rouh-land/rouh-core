@@ -41,6 +41,9 @@
     adding: false, addQ: '', matches: [], look: 'idle', lookSeq: 0, lookTimer: 0, addBusy: '',
     minutes: '', skip: [],
     toast: null, toastTimer: 0, saved: '',
+    // Step 202-07: a press on a title shows at once and is saved behind it; the newest press of each title
+    // (`pend`), and the poster pictures kept between drawings so a press never loads one again (`imgs`).
+    pend: {}, imgs: {}, drawN: 0,
     // Which list is shown: 'all', '0' for My list, or a shared list's id; kept in this browser.
     list: remembered(),
     // The Share a list / People sheet: null, or {mode: 'new' | 'people', id, said, link, busy, ...}.
@@ -263,6 +266,63 @@
     }).catch(function (e) { toast(e.message); draw(); });
   }
 
+  // A press that shows at once (step 202-07, the owner: "should be a quick ajax call that doesn't refresh
+  // page and image"): the title is changed here first and drawn, then the change is sent; Rouh's answer is
+  // put in place without anything moving, and only the newest press of a title counts. If it cannot be
+  // saved, the title goes back as it was and one short line says so.
+  function atOnce(t, url, body, local, failed, done) {
+    var n = t.number;
+    var before = find(n) || t;
+    var now = {};
+    Object.keys(before).forEach(function (k) { now[k] = before[k]; });
+    Object.keys(local || {}).forEach(function (k) { now[k] = local[k]; });
+    put(now);
+    draw();
+    var mine = (W.pend[n] || 0) + 1;
+    W.pend[n] = mine;
+    return ask(url, body).then(function (j) {
+      if (W.pend[n] !== mine) { return j; }
+      delete W.pend[n];
+      if (j.item) { put(j.item); }
+      draw();
+      if (done) { done(j); }
+      return j;
+    }).catch(function () {
+      if (W.pend[n] !== mine) { return null; }
+      delete W.pend[n];
+      put(before);
+      draw();
+      toast(failed || 'That was not saved, so it is back as it was. Try again in a moment.');
+      return null;
+    });
+  }
+
+  // What ticking up to an episode does to a show, worked out here the same way as `watchlist.tick`, so the
+  // episodes and the next press change the moment one is pressed.
+  function ticked(t, season, episode) {
+    var had = t.seen || {}, seen = {};
+    var top = 0;
+    (t.seasons || []).forEach(function (x) { if (x.n === season) { top = x.episodes || 999; } });
+    episode = Math.min(episode, top || 999);
+    (t.seasons || []).forEach(function (x) {
+      var k = String(x.n);
+      if (x.n < season) { if (x.episodes) { seen[k] = x.episodes; } }
+      else if (x.n === season) { if (episode) { seen[k] = episode; } }
+      else if (parseInt(had[k] || 0, 10) && episode >= top) { seen[k] = parseInt(had[k], 10); }
+    });
+    var count = 0, next = null;
+    (t.seasons || []).forEach(function (x) {
+      var got = parseInt(seen[String(x.n)] || 0, 10);
+      count += Math.min(got, x.episodes || got);
+      if (!next && x.episodes && got < x.episodes) { next = { season: x.n, episode: got + 1, name: x.name || '' }; }
+    });
+    var out = { seen: seen, episodes_seen: count, next: next };
+    if (!next && t.episodes) { out.watched = true; if (t.status === 'watching') { out.status = 'to_watch'; } }
+    else if (count && t.status !== 'watching') { out.status = 'watching'; }
+    else if (!count && t.status === 'watching') { out.status = 'to_watch'; }
+    return out;
+  }
+
   function toast(text, undo, rate, undoLabel) {
     clearTimeout(W.toastTimer);
     W.toast = { text: text, undo: undo || null, rate: rate || null, label: undoLabel || 'Undo' };
@@ -384,13 +444,22 @@
       box.appendChild(el('span', 'wl-sr', 'No poster'));
     };
     if (t.poster) {
-      var img = el('img');
-      img.alt = 'Poster of ' + t.title;
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.addEventListener('error', none);
-      img.src = t.poster;
-      box.appendChild(img);
+      // Step 202-07: the picture already loaded is moved into the new drawing rather than made again, so
+      // a press never blanks or loads a poster. One picture can be in one place at a time.
+      var key = (cls || '') + '|' + t.poster;
+      var img = W.imgs[key];
+      if (!img || img.dataset.drawn === String(W.drawN) || img.dataset.bad) {
+        img = el('img');
+        img.alt = 'Poster of ' + t.title;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('error', function () { img.dataset.bad = '1'; });
+        img.src = t.poster;
+        W.imgs[key] = img;
+      }
+      img.dataset.drawn = String(W.drawN);
+      img.onerror = none;
+      if (img.dataset.bad) { none(); } else { box.appendChild(img); }
     } else { none(); }
     return box;
   }
@@ -1505,33 +1574,29 @@
     } else { toast('Every episode seen: ' + item.title + ' is watched.', null, item); }
   }
   function stepOn(t) {
+    if (t.next) { tickTo(t, t.next.season, t.next.episode); return; }
     act(api('/') + t.number + '/tick', { step: true }, function (j) { if (j.finished) { finishedToast(j.item); } });
   }
 
+  // Every episode seen is the one message an episode press still gives: it offers Off Up next.
   function tickTo(t, season, episode) {
-    act(api('/') + t.number + '/tick', { season: season, episode: episode }, function (j) {
-      if (j.finished) { finishedToast(j.item); }
-    });
+    atOnce(t, api('/') + t.number + '/tick', { season: season, episode: episode }, ticked(t, season, episode),
+      'That episode was not saved, so it is back as it was. Try again in a moment.', function (j) {
+        if (j.finished) { finishedToast(j.item); }
+      });
   }
 
   // The Watched switch (step 202-06): on or off, and nothing else moves.
+  // Step 202-07: the switch is its own message, and pressing it again undoes it, so nothing pops up.
   function setWatched(t, on) {
-    var was = { watched: seenIt(t), seen: t.seen || {}, status: t.status };
-    act(api('/') + t.number, { watched: on }, function (j) {
-      toast(on ? j.item.title + ' is watched.' : j.item.title + ' is not watched.', function () {
-        act(api('/') + t.number, was);
-      }, on && !j.item.my_rating ? j.item : null);
-    });
+    atOnce(t, api('/') + t.number, { watched: on }, { watched: on },
+      'Watched was not saved, so it is back as it was. Try again in a moment.');
   }
 
   // The To watch switch: on Up next, or off it.
   function setUpNext(t, on) {
-    var was = t.status;
-    act(api('/') + t.number, { up_next: on }, function (j) {
-      toast(j.item.title + (on ? ' is on Up next.' : ' is off Up next.'), function () {
-        act(api('/') + t.number, { status: was });
-      });
-    });
+    atOnce(t, api('/') + t.number, { up_next: on }, { status: on ? (onNext(t) ? t.status : 'to_watch') : 'off', up_next: on },
+      'To watch was not saved, so it is back as it was. Try again in a moment.');
   }
 
   // "Watched it" on Tonight and on a card: the one press after watching, which says what it does.
@@ -1614,16 +1679,12 @@
     for (var i = 1; i <= 10; i++) {
       (function (i) {
         var b = button('wl-num' + (i === chosen ? ' on' : ''), String(i), function () {
+          // Step 202-07: no message after a rating; the number fills at once, and the same number clears it.
           var v = i === chosen ? null : i;
-          var was = chosen || null;
-          act(api('/') + t.number, { my_rating: v }, function (j) {
-            toast(v ? 'You rated ' + j.item.title + ' ' + v + '/10.' : 'The rating of ' + j.item.title + ' is cleared.', function () {
-              act(api('/') + t.number, { my_rating: was });
-            });
-            var again = document.querySelector('#wlRate .wl-num' + (v ? '.on' : ''));
-            if (again) { again.focus({ preventScroll: true }); }
-          });
+          atOnce(t, api('/') + t.number, { my_rating: v }, { my_rating: v },
+            'Your rating was not saved, so it is back as it was. Try again in a moment.');
         });
+        b.dataset.k = 'rate-' + i;
         b.setAttribute('aria-pressed', i === chosen ? 'true' : 'false');
         b.setAttribute('aria-label', i + ' out of 10' + (i === chosen ? ', your rating: press again to clear it' : ''));
         nums.appendChild(b);
@@ -1651,9 +1712,8 @@
       li.appendChild(el('span', '', x));
       if (mayChange) {
         var rm = button('wl-tag-x', '', function () {
-          act(api('/') + t.number, { tags: have.filter(function (y) { return y !== x; }) }, function () {
-            toast('Tag ' + x + ' is off ' + t.title + '.', function () { act(api('/') + t.number, { tags: have }); });
-          });
+          var less = have.filter(function (y) { return y !== x; });
+          atOnce(t, api('/') + t.number, { tags: less }, { tags: less }, 'The tag ' + x + ' could not be taken off, so it is back. Try again in a moment.');
         }, 'Take the tag ' + x + ' off');
         rm.appendChild(icon(I.close, 12));
         li.appendChild(rm);
@@ -1698,9 +1758,9 @@
           .filter(function (x) { return !hasTag(t, x); });
         W.tagDraft = '';
         if (!add.length) { inp.value = ''; return; }
-        act(api('/') + t.number, { tags: have.concat(add) }, function () {
-          var f = $('wlTagIn'); if (f) { f.focus(); }
-        });
+        inp.value = '';
+        atOnce(t, api('/') + t.number, { tags: have.concat(add) }, { tags: have.concat(add) },
+          'The tag was not added. Try again in a moment.');
       });
       wrap.appendChild(row);
     }
@@ -1795,6 +1855,7 @@
             var on = e <= seen;
             var b = button('wl-ep' + (on ? ' on' : '') + (t.next && t.next.season === s.n && t.next.episode === e ? ' is-next' : ''),
               String(e), function () { tickTo(t, s.n, on && e === seen ? e - 1 : e); });
+            b.dataset.k = 'ep-' + s.n + '-' + e;
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
             b.setAttribute('aria-label', 'Episode ' + e + (on ? ', seen' : ''));
             eps.appendChild(b);
@@ -2018,6 +2079,7 @@
 
   function toggle(label, on, run, hint) {
     var b = button('ctl wl-switch' + (on ? ' is-on' : ''), '', run);
+    b.dataset.k = 'switch-' + label;
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     var mark = el('span', 'wl-switch-mark');
     mark.setAttribute('aria-hidden', 'true');
@@ -2034,6 +2096,7 @@
     askWhere(t, false);
     var d = el('section', 'wl-detail');
     d.id = 'wlDetail';
+    d.dataset.n = String(t.number);
     d.setAttribute('role', 'region');
     d.setAttribute('aria-label', t.title);
     var bar = el('div', 'wl-detail-bar');
@@ -2233,8 +2296,12 @@
     var meta = $('watchMeta');
     if (!body) { return; }
     var keep = document.activeElement && document.activeElement.id;
+    var keyed = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
     var at = keep === 'wlSearch' || keep === 'wlAddQ' || keep === 'wlTagIn' ? document.activeElement.selectionStart : null;
     var scroll = body.scrollTop;
+    var oldD = $('wlDetail');
+    var dScroll = oldD && W.detail && oldD.dataset.n === String(W.detail) ? oldD.scrollTop : null;
+    W.drawN += 1;
     body.textContent = '';
     if (meta) { meta.textContent = ''; }
     var page = el('div', 'wl-page' + (W.detail ? ' has-detail' : '') + (W.data && W.data.read_only ? ' is-readonly' : ''));
@@ -2309,6 +2376,12 @@
     if (W.detail && W.data) { drawDetail(page); }
     body.appendChild(page);
     body.scrollTop = scroll;
+    var newD = $('wlDetail');
+    if (newD && dScroll != null) { newD.scrollTop = dScroll; }
+    if (keyed && !(keep && $(keep))) {
+      var kb = newD && newD.querySelector('[data-k="' + keyed + '"]');
+      if (kb) { kb.focus({ preventScroll: true }); }
+    }
     if (keep && $(keep) && keep !== 'wlDetailTitle') {
       var f = $(keep);
       f.focus({ preventScroll: true });
