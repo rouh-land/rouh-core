@@ -61,8 +61,13 @@ class WatchItem(models.Model):
     started_at = models.FloatField(null=True, blank=True)
     watched_at = models.FloatField(null=True, blank=True)
     looked_up_at = models.FloatField(null=True, blank=True)
-    #: The shared list it is on (`WatchList.id`), or None for the owner's own, My list (step 202-03).
+    #: The one list it was on until step 202-08 (`WatchList.id`, or None for My list). Kept as it was for
+    #: going back, and no longer read or written: a title is on any number of lists now (`on_my_list`,
+    #: `WatchEntry`).
     list_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    #: On My list, the owner's own (step 202-08, the owner: "I should be able to select the playlist"):
+    #: one tick among the lists, beside its rows on his other lists (`WatchEntry`).
+    on_my_list = models.BooleanField(default=True)
     #: Who added it: "" for the owner, else the email of the person the list is shared with.
     added_by = models.TextField(blank=True, default="")
     #: Every time it was marked watched until step 202-06, oldest first, as times. Kept as it was, and
@@ -118,3 +123,22 @@ class WatchMark(models.Model):
     class Meta:
         db_table = "watch_marks"
         constraints = [models.UniqueConstraint(fields=["item", "person"], name="watch_marks_one")]
+
+
+class WatchEntry(models.Model):
+    """A title on one of the owner's lists (step 202-08, 28 November 2026: "everywhere where there is a
+    movie shown ... I should have an add to list controller and I should be able to select the playlist.
+    and vice versa"). A title is on any number of lists, and on My list by `WatchItem.on_my_list`. Its
+    progress, Up next, and the owner's rating and notes are the title's, the same on every list; each
+    other person's own stays in `WatchMark`."""
+
+    id = models.BigAutoField(primary_key=True)
+    item = models.ForeignKey(WatchItem, on_delete=models.CASCADE, related_name="entries", db_column="item_id")
+    wlist = models.ForeignKey(WatchList, on_delete=models.CASCADE, related_name="entries", db_column="list_id")
+    #: Who put it on this list: "" for the owner, else the email of the person the list is shared with.
+    added_by = models.TextField(blank=True, default="")
+    added_at = models.FloatField()
+
+    class Meta:
+        db_table = "watch_entries"
+        constraints = [models.UniqueConstraint(fields=["item", "wlist"], name="watch_entries_one")]

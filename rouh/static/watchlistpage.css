@@ -570,3 +570,45 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
   .wl-hero-info > .wl-tagrow { margin-top: 6px; }
   .wl-where-col[data-country="BG"] { order: -1; }
 }
+
+/* Step 202-08: Add to list on every title, and each list's own Pick titles. Both are the sheet above. */
+.wl-card-acts { display: flex; align-items: center; gap: 6px; width: 100%; }
+.wl-card-acts .wl-quick.ctl.small { flex: 1 1 auto; width: auto; justify-content: center; min-height: 44px; }
+.wl-iconb { appearance: none; cursor: pointer; display: inline-grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px;
+  border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--dim); padding: 0; }
+.wl-iconb:hover { color: var(--text); border-color: var(--accent); background: var(--panel-2); }
+.wl-iconb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wl-pickrow:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wl-then-list li { display: flex; align-items: center; gap: 6px; }
+.wl-then-list li > .wl-then-item { flex: 1 1 auto; min-width: 0; }
+.wl-then-list li > .wl-iconb { width: 44px; height: 44px; border-color: transparent; }
+.wl-match-list li.has-lists { display: flex; align-items: center; gap: 6px; }
+.wl-match-list li.has-lists > .wl-match { flex: 1 1 auto; min-width: 0; }
+.wl-listb .wl-tab-n.is-zero { color: var(--dim); }
+.wl-detail-on.wl-inline { justify-self: start; text-align: left; min-height: 44px; padding: 0; font-size: 13px; }
+.wl-sheet.is-picker { gap: 12px; }
+.wl-pickrows { display: grid; gap: 2px; max-height: min(52vh, 440px); overflow: auto; overscroll-behavior: contain;
+  margin: 0 -8px; padding: 4px 8px; }
+.wl-pickrow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 8px; border-radius: 10px; cursor: pointer; }
+.wl-pickrow:hover { background: var(--panel-2); }
+.wl-pickrow.is-on { background: var(--accent-soft); }
+.wl-pickrow input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; margin: 0; }
+.wl-pickrow .wl-poster.is-thumb { width: 30px; flex-basis: 30px; }
+.wl-pickrow-text { display: grid; gap: 2px; min-width: 0; }
+.wl-pickrow-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.wl-newlist-row { display: flex; gap: 8px; align-items: center; padding-top: 4px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.wl-newlist-row .wl-in { flex: 1 1 auto; min-width: 0; }
+.wl-pick-bar:empty { display: none; }
+/* Pick titles sits right after who sees the list, near the strip, not pushed to the far edge (critic round 3). */
+.wl-people:has(.wl-pickb) { justify-content: flex-start; }
+.wl-pick-empty { padding: 16px 8px; }
+.wl-goes { margin-top: -4px; }
+.wl-goes-row { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.wl-goes-i span { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .wl-pickrows { max-height: 52vh; }
+  /* Rouh's round chat button sits at the top right of a phone: the sheet starts under it. */
+  .wl-sheet-back { padding-top: 60px; }
+  /* The title page's top bar stays inside the page on a phone (it reached 6 px past it, step 202-06). */
+  .wl-detail-bar { margin: 0; }
+}

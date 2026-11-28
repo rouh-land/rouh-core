@@ -127,7 +127,7 @@ def _owners(who):
 def _mine(who):
     rows = _owners(who)
     if isinstance(who, Member):
-        rows = rows.filter(list_id=who.list_id)
+        rows = rows.filter(entries__wlist_id=who.list_id)
     return rows
 
 
@@ -247,9 +247,18 @@ def links(item) -> dict:
     }
 
 
+def _entries_of(item) -> dict:
+    """{list id: who put it there} for the title's lists other than My list (step 202-08)."""
+    if item.pk is None:
+        return {}
+    return {int(e.wlist_id): e.added_by or "" for e in item.entries.all()}
+
+
 def view(item) -> dict:
     """A title as the page draws it."""
     nxt = next_episode(item)
+    entries = _entries_of(item)
+    ids = sorted(entries)
     years = ""
     if item.year:
         years = str(item.year)
@@ -268,7 +277,10 @@ def view(item) -> dict:
         "next": nxt, "my_rating": item.my_rating, "notes": item.notes, "recommended_by": item.recommended_by,
         "rank": item.rank, "added_via": item.added_via, "added_at": item.added_at, "updated_at": item.updated_at,
         "started_at": item.started_at, "watched_at": item.watched_at, "looked_up": bool(item.looked_up_at),
-        "links": links(item), "list": int(item.list_id or 0), "added_by": item.added_by or "",
+        "links": links(item), "added_by": item.added_by or "",
+        # Step 202-08: on any number of lists. `my_list` is My list's tick, `lists` the others; `list` is the
+        # first of them (0 when none), for what reads one list only.
+        "my_list": bool(item.on_my_list), "lists": ids, "list": ids[0] if ids else 0, "_entries": entries,
         "tags": list(item.tags or []), "where_to_watch": where_view(item),
         "where_at": float((item.offers or {}).get("at") or 0),
     }
@@ -291,7 +303,7 @@ def counts(who) -> dict:
 
 def listing(who) -> dict:
     """Every title of theirs, in Up next's order, and the counts."""
-    every = [view(i) for i in _mine(who).order_by("rank", "number")]
+    every = [view(i) for i in _mine(who).order_by("rank", "number").prefetch_related("entries")]
     return {"items": every, "counts": counts(who), "kinds": KINDS, "statuses": STATUSES}
 
 
@@ -938,7 +950,7 @@ def add(who, title: str = "", *, pick: dict | None = None, via: str = "page", st
     title = str(title or (pick or {}).get("title") or "").strip()
     if not title:
         raise ValueError("A title needs a name.")
-    on_list = _list_for(who, fields.pop("list", None))
+    my, ids = _targets(who, fields.pop("list", None), fields.pop("lists", None))
     said = ""
     found: dict = {}
     if pick is None and lookup:
@@ -967,7 +979,7 @@ def add(who, title: str = "", *, pick: dict | None = None, via: str = "page", st
         for _ in range(5):
             item = WatchItem(org_id=str(who.org_id), user_id=str(who.user_id), number=_next_number(who),
                              title=title[:TITLE_MOST], added_via=str(via or "page")[:20], added_at=now,
-                             updated_at=now, rank=_last_rank(who), list_id=on_list,
+                             updated_at=now, rank=_last_rank(who), on_my_list=my,
                              added_by=who.email if isinstance(who, Member) else "")
             _apply(item, {**{k: v for k, v in found.items() if k not in ("poster_from",)},
                           **{k: v for k, v in fields.items() if v not in (None, "")}})
@@ -982,6 +994,7 @@ def add(who, title: str = "", *, pick: dict | None = None, via: str = "page", st
             try:
                 with transaction.atomic():
                     item.save()
+                    _put_on(who, item, ids)
                 break
             except IntegrityError:
                 continue
@@ -1001,8 +1014,12 @@ def change(who, number, **fields) -> dict:
     """Change one title. A person's own (their rating, notes, whether they had seen it before) goes
     to their own mark on a shared list; the owner's rating and notes stay on the title as before."""
     item = _get(who, number)
-    if "list" in fields:
-        item.list_id = _list_for(who, fields.pop("list"), moving=True)
+    if "list" in fields or "lists" in fields:
+        if isinstance(who, Member):
+            raise ValueError("Only whoever made the list can put a title on other lists.")
+        my, ids = _targets(who, fields.pop("list", None), fields.pop("lists", None), moving=True)
+        item.on_my_list = my
+        _set_entries(who, item, ids)
     own = {k: fields.pop(k) for k in ("my_rating", "notes", "seen_before") if k in fields}
     if isinstance(who, Member):
         if own:
@@ -1128,9 +1145,18 @@ def refresh(who, number, pick: dict | None = None) -> tuple[dict, str]:
 def delete(who, number) -> dict:
     """Take a title off the list; what it was is given back, so it can be put back (`restore`).
     On a shared list, the person it is shared with takes off only what they added."""
+    from .models import WatchEntry
+
     item = _get(who, number)
-    if isinstance(who, Member) and item.added_by != who.email:
-        raise ValueError("Only the person who added it, or whoever made the list, can take it off.")
+    if isinstance(who, Member):
+        entry = WatchEntry.objects.filter(item=item, wlist_id=who.list_id).first()
+        if entry is None or entry.added_by != who.email:
+            raise ValueError("Only the person who added it, or whoever made the list, can take it off.")
+        if item.on_my_list or item.entries.exclude(wlist_id=who.list_id).exists():
+            # On other lists of the owner's too (step 202-08): it comes off this list only.
+            was = {"number": item.number, "title": item.title, "_entry_only": True, "added_at": entry.added_at}
+            entry.delete()
+            return was
     was = view(item)
     was["_poster_file"] = item.poster
     was["_poster_from"] = item.poster_from
@@ -1140,6 +1166,7 @@ def delete(who, number) -> dict:
     was["_watches"] = list(item.watches or [])
     was["_offers"] = item.offers or {}
     was["_watched_at"] = item.watched_at
+    was.pop("_entries", None)
     item.delete()
     return was
 
@@ -1150,6 +1177,15 @@ def restore(who, was: dict) -> dict:
 
     if not isinstance(was, dict) or not str(was.get("title") or "").strip():
         raise ValueError("Nothing to put back.")
+    if was.get("_entry_only") and isinstance(who, Member):
+        from .models import WatchEntry
+
+        item = _owners(who).filter(number=_int(was.get("number"), 1) or 0).first()
+        if item is None:
+            raise ValueError("It cannot be put back: it is not on the watch list any more.")
+        WatchEntry.objects.get_or_create(item=item, wlist_id=who.list_id,
+                                         defaults={"added_by": who.email, "added_at": float(was.get("added_at") or time.time())})
+        return view(item)
     number = _int(was.get("number"), 1)
     if number is None or _owners(who).filter(number=number).exists():
         number = _next_number(who)
@@ -1175,14 +1211,16 @@ def restore(who, was: dict) -> dict:
         item.poster = name
     item.poster_from = str(was.get("_poster_from") or "")[:600]
     if isinstance(who, Member):
-        item.list_id, item.added_by = who.list_id, who.email
+        item.on_my_list, item.added_by = False, who.email
+        ids = [who.list_id]
     else:
-        try:
-            item.list_id = _list_for(who, was.get("list"))
-        except ValueError:
-            item.list_id = None
-        item.added_by = str(was.get("added_by") or "")[:200] if item.list_id else ""
+        have = set(_lists(who).values_list("id", flat=True))
+        ids = [i for i in (_int(x, 1) for x in (was.get("lists") or ([was.get("list")] if was.get("list") else [])))
+               if i and i in have]
+        item.on_my_list = bool(was.get("my_list", not ids))
+        item.added_by = str(was.get("added_by") or "")[:200] if ids else ""
     item.save()
+    _put_on(who, item, ids, by=item.added_by)
     return view(item)
 
 
@@ -1265,15 +1303,19 @@ def for_model(who, status: str = "", list_id=None, tag: str = "") -> str:
     names = {l.id: l.name for l in _lists(who)} if not isinstance(who, Member) else {}
     want = _norm(tag)
     rows = [i for i in rows[:400] if not want or any(_norm(t) == want for t in (i.tags or []))]
-    return "\n".join(line(view(i)) + (f" [on the list {names[i.list_id]}]" if i.list_id in names else "")
-                     for i in rows[:200])
+    out = []
+    for i in rows[:200]:
+        v = view(i)
+        on = (["My list"] if v["my_list"] and names else []) + [names[x] for x in v["lists"] if x in names]
+        out.append(line(v) + (f" [on {', '.join(on)}]" if on and names else ""))
+    return "\n".join(out)
 
 
 def _in_list(rows, list_id):
     """None: every list; 0: My list; else one shared list."""
     if list_id is None:
         return rows
-    return rows.filter(list_id__isnull=True) if not list_id else rows.filter(list_id=int(list_id))
+    return rows.filter(on_my_list=True) if not list_id else rows.filter(entries__wlist_id=int(list_id)).distinct()
 
 
 def list_named(who, words) -> int | None:
@@ -1297,7 +1339,7 @@ def list_named(who, words) -> int | None:
 
 def lists_for_model(who) -> str:
     rows = lists_of(who)
-    mine = _owners(who).filter(list_id__isnull=True, status__in=UP_NEXT).count()
+    mine = _owners(who).filter(on_my_list=True, status__in=UP_NEXT).count()
     head = f"My list: just them; {mine} left to watch"
     if not rows:
         return (head + ". There are no other lists: make one with new_list (\"a list called With the kids\"). A "
@@ -1306,7 +1348,7 @@ def lists_for_model(who) -> str:
     for l in rows:
         ppl = ", ".join((p["name"] or p["email"]) + ("" if p["joined"] else " (invited, not opened yet)")
                         for p in l["people"])
-        n = _owners(who).filter(list_id=l["id"], status__in=UP_NEXT).count()
+        n = _owners(who).filter(entries__wlist_id=l["id"], status__in=UP_NEXT).count()
         out.append(f"{l['name']}: " + (f"shared with {ppl}" if ppl else "just them, not shared") +
                    f"; {n} left to watch")
     tags = all_tags(who)
@@ -1365,6 +1407,12 @@ def dump(who) -> str:
 # one that is the owner's alone ("With the kids"); inviting someone shares it, and Stop sharing takes
 # everybody off and keeps the list. A title is still on one list, because a list is who it is watched
 # with and carries that order and that progress; tags (`clean_tags`) are what cut across lists.
+#
+# Replaced (step 202-08, the owner: "I should have an add to list controller and I should be able to
+# select the playlist. and vice versa"): a title is on any number of lists. My list is a tick of its own
+# (`WatchItem.on_my_list`) and each other list a `WatchEntry`. A title stays one title: its progress, its
+# place in Up next and the owner's rating and notes are the same on every list it is on, and each other
+# person keeps their own rating and notes (`WatchMark`), seen on every shared list the title is on.
 
 PREFIX = "_watch/"
 NAME_MOST = 80
@@ -1403,6 +1451,72 @@ def _list_for(who, value, moving: bool = False) -> int | None:
     if not _lists(who).filter(id=lid).exists():
         raise ValueError("There is no such list.")
     return lid
+
+
+def _targets(who, one=None, many=None, moving: bool = False) -> tuple[bool, list[int]]:
+    """Which lists a title goes on: (on My list, the other lists' ids). `many` is every list it is to be
+    on (0 is My list); `one` the one list of before step 202-08 (0 or None: My list alone). With neither,
+    My list; for the person a list is shared with, always their list alone."""
+    if isinstance(who, Member):
+        if moving:
+            raise ValueError("Only whoever made the list can move a title to another list.")
+        return False, [who.list_id]
+    if many is not None:
+        if not isinstance(many, (list, tuple)):
+            raise ValueError("Give the lists as a list.")
+        want = [_int(x, 0) for x in many]
+        if any(x is None for x in want):
+            raise ValueError("There is no such list.")
+        ids = sorted({x for x in want if x})
+        have = set(_lists(who).filter(id__in=ids).values_list("id", flat=True))
+        if set(ids) - have:
+            raise ValueError("There is no such list.")
+        return 0 in want, ids
+    lid = _list_for(who, one, moving=False)
+    return (lid is None), ([lid] if lid else [])
+
+
+def _put_on(who, item, ids, by=None) -> None:
+    """Put a title on these lists of the owner's, as well as any it is on."""
+    from .models import WatchEntry
+
+    by = (who.email if isinstance(who, Member) else "") if by is None else by
+    now = time.time()
+    for lid in ids:
+        WatchEntry.objects.get_or_create(item=item, wlist_id=int(lid), defaults={"added_by": by, "added_at": now})
+
+
+def _set_entries(who, item, ids) -> None:
+    """Exactly these lists of the owner's, besides My list."""
+    item.entries.exclude(wlist_id__in=list(ids)).delete()
+    _put_on(who, item, ids, by="")
+
+
+def put_titles(who, list_id, add=(), remove=()) -> dict:
+    """Titles put on one list, or taken off it, from that list's own picker (step 202-08: "for every
+    playlist I should be able to select all the movies"); 0 is My list. Answers how many each way."""
+    from .models import WatchEntry
+
+    if isinstance(who, Member):
+        raise ValueError("Only whoever made the list can pick its titles.")
+    lid = _int(list_id, 0) or 0
+    if lid and not _lists(who).filter(id=lid).exists():
+        raise NotFound("There is no such list.")
+    on = [n for n in (_int(x, 1) for x in add or ()) if n]
+    off = [n for n in (_int(x, 1) for x in remove or ()) if n]
+    now = time.time()
+    rows_on = _owners(who).filter(number__in=on)
+    rows_off = _owners(who).filter(number__in=off)
+    if not lid:
+        a = rows_on.filter(on_my_list=False).update(on_my_list=True, updated_at=now)
+        r = rows_off.filter(on_my_list=True).update(on_my_list=False, updated_at=now)
+    else:
+        a = 0
+        for item in rows_on:
+            _, made = WatchEntry.objects.get_or_create(item=item, wlist_id=lid, defaults={"added_by": "", "added_at": now})
+            a += 1 if made else 0
+        r, _ = WatchEntry.objects.filter(item__in=list(rows_off), wlist_id=lid).delete()
+    return {"added": a, "removed": r}
 
 
 def _mark(item, person: str, own: dict) -> None:
@@ -1467,8 +1581,13 @@ def dress(who, views: list[dict], people: dict | None = None) -> list[dict]:
     on a shared list, everybody else's, named; who added it; whether they may take it off."""
     from .models import WatchMark
 
-    numbers = [v["number"] for v in views if v.get("list")]
-    lids = sorted({v["list"] for v in views if v.get("list")})
+    member = isinstance(who, Member)
+    if member:
+        # The person a list is shared with sees only that list: never which other lists of the owner's it is on.
+        for v in views:
+            v["lists"], v["list"], v["my_list"] = [who.list_id], who.list_id, False
+    numbers = [v["number"] for v in views if v.get("lists")]
+    lids = sorted({x for v in views for x in v.get("lists") or []})
     if people is None:
         people = _people(who, lids)
     marks: dict = {}
@@ -1476,7 +1595,6 @@ def dress(who, views: list[dict], people: dict | None = None) -> list[dict]:
         for m in WatchMark.objects.filter(item__org_id=str(who.org_id), item__user_id=str(who.user_id),
                                           item__number__in=numbers).select_related("item"):
             marks.setdefault(m.item.number, {})[m.person] = m
-    member = isinstance(who, Member)
     me = who.email if member else OWNER
     owner = _owner_name(who)
     # What the owner calls each person, kept on the list even after they leave it.
@@ -1486,8 +1604,16 @@ def dress(who, views: list[dict], people: dict | None = None) -> list[dict]:
         v = dict(v)
         ms = marks.get(v["number"], {})
         added = v.pop("added_by", "")
-        names = {**called.get(v.get("list"), {}),
-                 **{p["email"]: p["name"] or p["email"] for p in people.get(v.get("list"), [])}}
+        entries = v.pop("_entries", {}) or {}
+        on = v.get("lists") or []
+        ppl_all = {}
+        for lid in on:
+            for p in people.get(lid, []):
+                ppl_all.setdefault(p["email"], p)
+        names = {}
+        for lid in on:
+            names.update(called.get(lid, {}))
+        names.update({e: p["name"] or e for e, p in ppl_all.items()})
         if member:
             mine = ms.get(me)
             v["my_rating"] = mine.my_rating if mine else None
@@ -1500,20 +1626,20 @@ def dress(who, views: list[dict], people: dict | None = None) -> list[dict]:
         v["seen_before"] = bool(ms.get(me) and ms[me].seen_before)
         v["added_by_name"] = "" if added == (who.email if member else "") else (names.get(added, added) if added else owner)
         others = []
-        if v.get("list"):
+        if on:
             if member:
                 own = ms.get(OWNER)
                 # The owner's own rating and notes are on the title itself.
                 others.append({"name": owner, "rating": v.get("_owner_rating"), "note": v.get("_owner_notes") or "",
                                "seen_before": bool(own and own.seen_before)})
-            for p in people.get(v["list"], []):
+            for p in ppl_all.values():
                 if not p["joined"] or p["email"] == me:
                     continue
                 m = ms.get(p["email"])
                 others.append({"name": p["name"] or p["email"], "rating": m.my_rating if m else None,
                                "note": m.notes if m else "", "seen_before": bool(m and m.seen_before)})
         v["others"] = others
-        v["can_remove"] = (not member) or added == who.email
+        v["can_remove"] = (not member) or entries.get(who.list_id) == who.email
         out.append(v)
     return out
 
@@ -1521,7 +1647,7 @@ def dress(who, views: list[dict], people: dict | None = None) -> list[dict]:
 def listing_for(who, link=None) -> dict:
     """Everything the page draws, for the owner or for a person a list is shared with."""
     member = isinstance(who, Member)
-    rows = list(_mine(who).order_by("rank", "number"))
+    rows = list(_mine(who).order_by("rank", "number").prefetch_related("entries"))
     views = []
     for i in rows:
         v = view(i)
@@ -1580,7 +1706,8 @@ def new_list(who, name: str, titles=()) -> dict:
                                    created_at=now, updated_at=now)
     nums = [n for n in (_int(t, 1) for t in titles or ()) if n]
     if nums:
-        _owners(who).filter(number__in=nums, list_id__isnull=True).update(list_id=row.id, updated_at=now)
+        # Step 202-08: put on the new list too; nothing leaves the lists it was on.
+        put_titles(who, row.id, add=nums)
     return {"id": row.id, "name": row.name}
 
 
@@ -1695,7 +1822,10 @@ def stop_list(who, list_id) -> int:
     row = find_list(who, list_id)
     with transaction.atomic():
         PageGuest.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id), rel=rel_of(row.id)).delete()
-        moved = _owners(who).filter(list_id=row.id).update(list_id=None, updated_at=time.time())
+        # Titles on no other list come back to My list, so nothing is left on no list by it.
+        alone = [i.pk for i in _owners(who).filter(entries__wlist_id=row.id, on_my_list=False)
+                 if not i.entries.exclude(wlist_id=row.id).exists()]
+        moved = _owners(who).filter(pk__in=alone).update(on_my_list=True, updated_at=time.time())
         row.delete()
     return moved
 

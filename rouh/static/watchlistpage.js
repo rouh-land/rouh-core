@@ -21,6 +21,13 @@
    the numbers 1 to 10, the one chosen (or under the pointer) shown large,
    with Save and Clear.
 
+   Step 202-08 (the owner: "everywhere where there is a movie shown - thumbnail or full screen or
+   highlight - I should have an add to list controller and I should be able to select the playlist. and
+   vice versa. for every playlist I should be able to select all the movies"): a title is on any number
+   of lists. Add to list, on a card, Tonight, After that, the title page and Add a title, opens one sheet
+   of every list, each a tick that saves at once; Pick titles, on every list, opens one sheet of every
+   title, searched and ticked. No message after a tick, as in step 202-07.
+
    Every count on the page comes from the one list the server sent, so the
    headline, the tabs and Tonight always agree. The layer, its address and its
    row are app/runs.js's (`watchOpen`), handed over through
@@ -122,6 +129,7 @@
     trash: '<path d="M5 7h14M10 7V4.8h4V7M7 7l1 12.5h8L17 7"/>',
     refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
     link: '<path d="M10 14l4-4M8.5 11.5l-2 2a3 3 0 0 0 4.2 4.2l2-2M15.5 12.5l2-2a3 3 0 0 0-4.2-4.2l-2 2"/>',
+    listadd: '<path d="M4 6.5h11M4 11.5h11M4 16.5h7"/><path d="M18 13.5v7M14.5 17h7"/>',
     people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M15.5 14.2c2.4-.3 4.4 1.2 5 4.3"/>'
   };
 
@@ -221,11 +229,27 @@
     var l = listById(id);
     return l ? l.name : 'a shared list';
   }
+  // Step 202-08: a title is on any number of lists. My list is its own tick (`my_list`); `lists` the others.
+  function onMy(t) { return !guest() && t.my_list !== false; }
+  function idsOf(t) { return t.lists || (t.list ? [t.list] : []); }
+  function onList(t, key) { return key === '0' ? onMy(t) : idsOf(t).indexOf(parseInt(key, 10)) >= 0; }
+  // Every list a title is on, as keys ('0' for My list).
+  function keysOf(t) { return (onMy(t) ? ['0'] : []).concat(idsOf(t).map(String)); }
+  // "My list and Film night", or "no list".
+  function onWords(t) {
+    var n = keysOf(t).map(function (k) { return listName(k === '0' ? 0 : parseInt(k, 10)); });
+    return n.length ? names(n) : 'no list';
+  }
+  // The shared list a title is on, for who added it and the others' ratings: the guest's own, else the first shared one.
+  function sharedOf(t) {
+    if (guest()) { return t.list || 0; }
+    var ids = idsOf(t).filter(function (id) { return isShared(id); });
+    return ids[0] || 0;
+  }
   // The titles of the list shown: every count, Tonight and the shelf read these.
   function inList() {
-    if (W.list === 'all') { return items(); }
-    var id = W.list === '0' ? 0 : parseInt(W.list, 10);
-    return items().filter(function (t) { return (t.list || 0) === id; });
+    if (W.list === 'all' || guest()) { return items(); }
+    return items().filter(function (t) { return onList(t, W.list); });
   }
   function countOf(list) {
     var c = { to_watch: 0, watching: 0, off: 0, watched: 0, up_next: 0, all: 0 };
@@ -291,8 +315,7 @@
       if (W.pend[n] !== mine) { return null; }
       delete W.pend[n];
       put(before);
-      draw();
-      toast(failed || 'That was not saved, so it is back as it was. Try again in a moment.');
+      sayFailed(failed || 'That was not saved, so it is back as it was. Try again in a moment.');
       return null;
     });
   }
@@ -323,6 +346,14 @@
     return out;
   }
 
+  // Step 202-08: with a picker open, a save that failed is said in the picker, where the eye is, so no
+  // message covers its Done; otherwise in the one short line at the foot.
+  function sayFailed(text) {
+    if (W.sheet && (W.sheet.mode === 'title' || W.sheet.mode === 'pick')) { W.sheet.err = text; draw(); return; }
+    draw();
+    toast(text);
+  }
+
   function toast(text, undo, rate, undoLabel) {
     clearTimeout(W.toastTimer);
     W.toast = { text: text, undo: undo || null, rate: rate || null, label: undoLabel || 'Undo' };
@@ -351,10 +382,9 @@
   }
   // On a shared list: who added it, and who has seen it before, so two people can choose.
   function together(t) {
-    if (!t.list) { return ''; }
     var bits = [];
-    if (W.list === 'all' && !guest()) { bits.push('On ' + listName(t.list) + '.'); }
-    if (!isShared(t.list)) { return bits.join(' '); }
+    if (W.list === 'all' && !guest() && lists().length) { bits.push('On ' + onWords(t) + '.'); }
+    if (!sharedOf(t)) { return bits.join(' '); }
     bits.push((t.added_by_name || 'You') + ' added it.');
     var others = t.others || [];
     var seen = others.filter(function (o) { return o.seen_before; }).map(function (o) { return o.name; });
@@ -364,17 +394,17 @@
     return bits.join(' ');
   }
   function why(t, list) {
-    var we = isShared(t.list) ? ' together' : '';
+    var we = sharedOf(t) ? ' together' : '';
     if (t.status === 'watching') {
       // Step 202-05: the next episode is on the press and under the bar, so the sentence stays short.
-      return 'You are in the middle of it' + we + '.' + (W.list === 'all' && t.list && !guest() ? ' On ' + listName(t.list) + '.' : '');
+      return 'You are in the middle of it' + we + '.' + (W.list === 'all' && lists().length && !guest() ? ' On ' + onWords(t) + '.' : '');
     }
     var ahead = list.filter(function (x) { return x.status === 'to_watch'; });
     var at = ahead.indexOf(t) + 1;
     var s = at === 1 ? 'It is first in Up next, your list to watch.' : 'It is number ' + at + ' in Up next, your list to watch.';
     if (t.recommended_by) { s += ' ' + t.recommended_by + ' recommended it.'; }
     if (seenIt(t)) { s += ' You have seen it: this is to see it again.'; }
-    if (t.list) { var tg = together(t); if (tg) { s += ' ' + tg; } }
+    var tg = together(t); if (tg) { s += ' ' + tg; }
     return s;
   }
 
@@ -533,8 +563,8 @@
     text.appendChild(el('span', 'wl-card-title', t.title));
     text.appendChild(el('span', 'wl-card-facts', facts(t) + (t.runtime ? ', ' + mins(t.runtime) + (serial(t) ? ' an episode' : '') : '')));
     var who = [];
-    if (W.list === 'all' && !guest() && lists().length) { who.push(listName(t.list)); }
-    if (isShared(t.list)) { who.push('added by ' + (t.added_by_name || 'you')); }
+    if (W.list === 'all' && !guest() && lists().length) { who.push('On ' + onWords(t)); }
+    if (sharedOf(t)) { who.push('added by ' + (t.added_by_name || 'you')); }
     if (who.length) { text.appendChild(el('span', 'wl-card-who', who.join(', ').replace(/^./, function (x) { return x.toUpperCase(); }))); }
     open.appendChild(text);
     li.appendChild(open);
@@ -561,8 +591,12 @@
         row.appendChild(rw);
       }
     }
+    var ca = el('div', 'wl-card-acts');
     var q = quick(t);
-    if (q) { row.appendChild(q); }
+    if (q) { ca.appendChild(q); }
+    var lb = listButton(t, 'icon');
+    if (lb) { ca.appendChild(lb); }
+    row.appendChild(ca);
     foot.appendChild(row);
     li.appendChild(foot);
     return li;
@@ -572,7 +606,7 @@
     var c = counts();
     var l = shownList();
     if (!c.all) {
-      return l ? 'Nothing on ' + l.name + ' yet.' : W.list === '0' && items().length ? 'Nothing on My list: everything is on a shared list.'
+      return l ? 'Nothing on ' + l.name + ' yet.' : W.list === '0' && items().length ? 'Nothing on My list yet.'
         : 'Your watch list is empty.';
     }
     return (l ? l.name + ': ' : W.list === '0' && lists().length ? 'My list: ' : '') + counted0(c);
@@ -675,6 +709,8 @@
       go.appendChild(document.createTextNode(best ? 'Open ' + best.service : t.where_url && t.where ? 'Open ' + t.where : 'Where to watch'));
       acts.appendChild(go);
     }
+    var tl = listButton(t, 'ghost');
+    if (tl) { acts.appendChild(tl); }
     if (left.length > 1) {
       var other = button('ctl wl-ghost', '', function () { W.skip.push(t.number); draw(); });
       other.appendChild(icon(I.shuffle));
@@ -704,6 +740,8 @@
         tx.appendChild(el('span', 'wl-match-facts', f.join(', ') || (KIND[x.kind] || '')));
         a.appendChild(tx);
         li.appendChild(a);
+        var xl = listButton(x, 'icon');
+        if (xl) { li.appendChild(xl); }
         ul.appendChild(li);
       });
       then.appendChild(ul);
@@ -919,9 +957,9 @@
     row.setAttribute('aria-label', 'Which list');
     var none = !lists().length;
     var opts = none ? [] : [['all', 'All lists', items()]];
-    opts.push(['0', 'My list', items().filter(function (t) { return !t.list; })]);
+    opts.push(['0', 'My list', items().filter(onMy)]);
     lists().forEach(function (l) {
-      opts.push([String(l.id), l.name, items().filter(function (t) { return t.list === l.id; }), l]);
+      opts.push([String(l.id), l.name, items().filter(function (t) { return onList(t, String(l.id)); }), l]);
     });
     opts.forEach(function (o) {
       var c = countOf(o[2]);
@@ -983,6 +1021,7 @@
       var mineAll = W.list === 'all' && lists().length;
       mine.appendChild(el('span', 'wl-person-name', mineAll ? 'Every list at once' : 'Only you see My list'));
       row.appendChild(mine);
+      if (!mineAll) { row.appendChild(pickButton('0')); }
       var sa = button('ctl small wl-people-b', '', function () { openSheet('new'); });
       sa.id = 'wlShareBtn';
       sa.setAttribute('aria-haspopup', 'dialog');
@@ -999,6 +1038,7 @@
       only.appendChild(el('span', 'wl-dim', 'nobody else sees this list'));
       row.appendChild(only);
       var ra = el('div', 'wl-acts');
+      ra.appendChild(pickButton(String(l.id)));
       var shb = button('ctl small wl-people-b', '', function () { openSheet('people', l.id); });
       shb.setAttribute('aria-haspopup', 'dialog');
       shb.appendChild(icon(I.people, 14));
@@ -1035,6 +1075,7 @@
       row.appendChild(button('ctl small wl-people-b', 'Leave this list', function () { W.leaving = true; draw(); }));
     }
     if (!guest()) {
+      row.appendChild(pickButton(String(l.id)));
       var b = button('ctl small wl-people-b', 'People and invites', function () { openSheet('people', l.id); });
       b.setAttribute('aria-haspopup', 'dialog');
       row.appendChild(b);
@@ -1045,18 +1086,19 @@
 
   /* ---- the Share a list and People sheet (the owner's) ---- */
 
-  function openSheet(mode, id) {
-    W.sheet = { mode: mode, id: id || 0, said: '', link: '', busy: false, confirmStop: false,
+  function openSheet(mode, id, from) {
+    W.sheet = { mode: mode, id: id || 0, said: '', link: '', busy: false, confirmStop: false, q: '', from: from || null,
                 email: '', name: '', listName: '', named: false, role: 'edit', letter: false, bring: {},
                 who: '', picked: null, closePeople: null };
     draw();
-    var f = $('wlSheetFirst');
+    var f = $('wlSheetFirst') || document.querySelector('#wlSheet [data-first]');
     if (f) { f.focus(); }
   }
   function closeSheet() {
+    var from = W.sheet && W.sheet.from;
     W.sheet = null;
     draw();
-    var b = $('wlShareBtn') || $('wlNewList') || document.querySelector('.wl-people-b');
+    var b = (from && document.querySelector('[data-k="' + from + '"]')) || $('wlShareBtn') || $('wlNewList') || document.querySelector('.wl-people-b');
     if (b) { b.focus(); }
   }
 
@@ -1317,6 +1359,9 @@
   function drawSheet(view) {
     var S = W.sheet;
     var old = $('wlSheet');
+    var oldScroll = old ? old.scrollTop : 0;
+    var oldRows = $('wlPickRows');
+    var rowsScroll = oldRows ? oldRows.scrollTop : 0;
     if (old) { old.remove(); }
     if (!S || !W.data) { return; }
     var back = el('div', 'wl-sheet-back');
@@ -1328,13 +1373,27 @@
     box.setAttribute('aria-labelledby', 'wlSheetH');
     var top = el('div', 'wl-add-top');
     var l = S.mode === 'people' ? listById(S.id) : null;
-    var h = el('h4', 'wl-h', l ? l.name : S.mode === 'list' ? 'New list' : 'Share a list');
+    var tt = S.mode === 'title' ? find(S.id) : null;
+    if ((S.mode === 'title' && !tt) || (S.mode === 'pick' && S.id !== '0' && !listById(S.id))) { W.sheet = null; return; }
+    var h = el('h4', 'wl-h', l ? l.name : S.mode === 'list' ? 'New list' : S.mode === 'title' ? 'Lists for ' + tt.title
+      : S.mode === 'pick' ? 'Titles on ' + listName(S.id === '0' ? 0 : parseInt(S.id, 10)) : 'Share a list');
     h.id = 'wlSheetH';
     top.appendChild(h);
     var x = button('wl-toast-x', '', closeSheet, 'Close');
     x.appendChild(icon(I.close, 16));
     top.appendChild(x);
     box.appendChild(top);
+
+    if (S.mode === 'title' || S.mode === 'pick') {
+      box.classList.add('is-picker');
+      if (S.err) { var er = el('p', 'wl-error', S.err); er.setAttribute('role', 'alert'); box.appendChild(er); }
+      if (S.mode === 'title') { drawTitleLists(box, S, tt); } else { drawPickTitles(box, S); }
+      back.appendChild(box); view.appendChild(back);
+      back.scrollTop = oldScroll;
+      var nr = $('wlPickRows');
+      if (nr) { nr.scrollTop = rowsScroll; }
+      return;
+    }
 
     if (S.mode === 'list') {
       drawNewList(box, S);
@@ -1422,10 +1481,10 @@
 
   // Bring titles over from My list: for a new list, shared or not.
   function bringBox(S) {
-    var mine = items().filter(function (t) { return !t.list && onNext(t); });
+    var mine = items().filter(function (t) { return onMy(t) && onNext(t); });
     if (!mine.length) { return null; }
     var fs = el('fieldset', 'wl-choice');
-    fs.appendChild(el('legend', 'wl-field-label', 'Move titles here from My list (optional): a ticked title leaves My list and goes to this list'));
+    fs.appendChild(el('legend', 'wl-field-label', 'Put titles from My list on it too (optional): they stay on My list'));
     var ul = el('div', 'wl-bring');
     mine.forEach(function (t) {
       var lab = el('label', 'wl-check');
@@ -1493,7 +1552,7 @@
       var c = el('div', 'wl-confirm');
       c.setAttribute('role', 'alert');
       c.appendChild(el('p', 'wl-said-text', del
-        ? 'Delete ' + l.name + '? Its titles go back to My list, with your ratings and notes' + (l.people.length ? ', and nobody else can open it.' : '.')
+        ? 'Delete ' + l.name + '? Its titles stay on your other lists, and any on no other list go back to My list, with your ratings and notes' + (l.people.length ? '. Nobody else can open it.' : '.')
         : 'Stop sharing ' + l.name + '? Nobody else can open it from now on. The list and its titles stay, yours alone.'));
       var ca = el('div', 'wl-acts');
       ca.appendChild(button('ctl small wl-remove', del ? 'Yes, delete it' : 'Yes, stop sharing', function () {
@@ -1501,7 +1560,7 @@
           if (j.data) { W.data = j.data; }
           if (del) { W.list = '0'; remember('0'); W.sheet = null; }
           else { S.confirmStop = false; }
-          toast(del ? l.name + ' is deleted. Its titles are on My list.' : l.name + ' is not shared any more. It is yours alone now.');
+          toast(del ? l.name + ' is deleted. Its titles are still on the watch list.' : l.name + ' is not shared any more. It is yours alone now.');
         });
       }));
       ca.appendChild(button('ctl small', del ? 'Keep it' : 'Keep sharing', function () { S.confirmStop = false; draw(); }));
@@ -1549,6 +1608,8 @@
 
   function startAdd() {
     W.adding = true; W.addQ = ''; W.matches = []; W.look = 'idle';
+    // Step 202-08: where a new title goes, the list shown ticked (My list under All lists).
+    W.addTo = [W.list === 'all' ? '0' : W.list];
     draw();
     var f = $('wlAddQ');
     if (f) { f.focus(); }
@@ -1597,13 +1658,12 @@
     W.addBusy = m ? m.key : 'name';
     drawMatches();
     var body = m ? { pick: m, title: m.title } : { title: W.addQ.trim(), lookup: false };
-    var l = shownList();
-    if (l && !guest()) { body.list = l.id; }
+    if (!guest()) { body.lists = (W.addTo || ['0']).map(Number); }
     ask(api('/new'), body).then(function (j) {
       put(j.item);
       W.adding = false; W.addBusy = '';
       W.view = 'next';
-      toast('Added ' + j.item.title + ' to the end of Up next on ' + (j.item.list ? listName(j.item.list) : 'My list') + '. Here is its page.' + (j.said ? ' ' + j.said : ''));
+      toast('Added ' + j.item.title + ' to the end of Up next, on ' + onWords(j.item) + '. Here is its page.' + (j.said ? ' ' + j.said : ''));
       openDetail(j.item.number);
     }).catch(function (e) { W.addBusy = ''; toast(e.message); drawMatches(); });
   }
@@ -1612,7 +1672,7 @@
     var box = el('section', 'wl-add');
     box.setAttribute('aria-labelledby', 'wlAddH');
     var top = el('div', 'wl-add-top');
-    var h = el('h4', 'wl-h', shownList() || guest() ? 'Add a title to ' + (shownList() || lists()[0] || {}).name : 'Add a title');
+    var h = el('h4', 'wl-h', guest() ? 'Add a title to ' + (lists()[0] || {}).name : 'Add a title');
     h.id = 'wlAddH';
     top.appendChild(h);
     top.appendChild(button('ctl small', 'Cancel', stopAdd));
@@ -1638,6 +1698,7 @@
     });
     f.appendChild(q);
     box.appendChild(f);
+    if (!guest() && lists().length) { box.appendChild(goesOn()); }
     var m = el('div', 'wl-matches');
     m.id = 'wlMatches';
     m.setAttribute('aria-live', 'polite');
@@ -1700,14 +1761,18 @@
         if (x.cast) { tx.appendChild(el('span', 'wl-match-cast', x.cast)); }
         b.appendChild(tx);
         if (have) {
-          tx.appendChild(el('span', 'wl-match-have', 'On ' + listName(have.list) + ', ' +
+          tx.appendChild(el('span', 'wl-match-have', 'On ' + onWords(have) + ', ' +
             [onNext(have) ? have.status_said.toLowerCase() : 'not on Up next', seenIt(have) ? 'watched' : ''].filter(Boolean).join(', ')));
         }
         var go = have ? (!onNext(have) ? 'Watch again' : 'Open') : W.addBusy === x.key ? 'Adding...' : 'Add';
         b.appendChild(el('span', 'wl-match-go', go));
         b.setAttribute('aria-label', go + ' ' + x.title + (x.years || x.year ? ', ' + (x.years || x.year) : '') + ', ' + x.kind_said +
-          (have ? ', already on ' + listName(have.list) : ''));
+          (have ? ', already on ' + onWords(have) : ''));
         li.appendChild(b);
+        if (have) {
+          var hl = listButton(have, 'icon');
+          if (hl) { li.classList.add('has-lists'); li.appendChild(hl); }
+        }
         ul.appendChild(li);
       });
       m.appendChild(ul);
@@ -1780,19 +1845,230 @@
       W.data.items = items().filter(function (x) { return x.number !== t.number; });
       recount();
       closeDetail(true);
-      toast(t.title + ' is off ' + (t.list ? listName(t.list) : 'your watch list') + '.', function () {
+      toast(t.title + ' is off ' + (guest() ? listName(t.list) : 'your watch list') + '.', function () {
         ask(api('/restore'), { was: j.was }).then(function (r) { put(r.item); draw(); toast(r.item.title + ' is back.'); })
           .catch(function (e) { toast(e.message); });
       });
     }).catch(function (e) { toast(e.message); });
   }
 
-  function moveTo(t, id) {
-    var was = t.list || 0;
-    if (id === was) { return; }
-    act(api('/') + t.number, { list: id }, function (j) {
-      toast(j.item.title + ' is on ' + listName(id) + ' now.', function () { act(api('/') + t.number, { list: was }); });
+  /* ---- lists of a title, and titles of a list (step 202-08) ---- */
+
+  // Add to list: on a card and After that as an icon press ('icon'), on Tonight and the title page with its words.
+  function listButton(t, how) {
+    if (guest() || (W.data && W.data.read_only)) { return null; }
+    var n = keysOf(t).length;
+    var label = 'Add ' + t.title + ' to a list: on ' + onWords(t);
+    var b = button(how === 'icon' ? 'wl-iconb wl-listb' : how === 'main' ? 'ctl wl-ghost wl-listb' : 'ctl wl-ghost wl-listb', '',
+      function () { openSheet('title', t.number, b.dataset.k); }, label);
+    b.dataset.k = 'lists-' + how + '-' + t.number;
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.appendChild(icon(I.listadd, how === 'icon' ? 18 : 16));
+    if (how !== 'icon') {
+      b.appendChild(document.createTextNode(how === 'main' ? 'Lists' : 'Add to list'));
+      if (how === 'main') { b.appendChild(el('span', 'wl-tab-n' + (n ? '' : ' is-zero'), n)); }
+    }
+    return b;
+  }
+  function pickButton(key) {
+    var b = button('ctl small wl-people-b wl-pickb', '', function () { openSheet('pick', key, b.dataset.k); });
+    b.dataset.k = 'pick-' + key;
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.appendChild(icon(I.check, 14));
+    b.appendChild(document.createTextNode('Pick titles'));
+    return b;
+  }
+
+  // Every list one title is on, sent whole, so only the newest press counts (`atOnce`).
+  function setLists(t, keys) {
+    var ids = keys.filter(function (k) { return k !== '0'; }).map(Number).sort(function (a, b) { return a - b; });
+    if (W.sheet) { W.sheet.err = ''; }
+    atOnce(t, api('/') + t.number, { lists: keys.map(Number) }, { my_list: keys.indexOf('0') >= 0, lists: ids, list: ids[0] || 0 },
+      'The lists of ' + t.title + ' were not saved, so they are back as they were. Try again in a moment.');
+  }
+
+  function tickRow(id, on, name, sub, change, extra) {
+    var lab = el('label', 'wl-pickrow' + (on ? ' is-on' : ''));
+    var c = el('input');
+    c.type = 'checkbox'; c.id = id; c.checked = on;
+    c.addEventListener('change', function () { change(c.checked); });
+    lab.appendChild(c);
+    if (extra) { lab.appendChild(extra); }
+    var tx = el('span', 'wl-pickrow-text');
+    tx.appendChild(el('span', 'wl-pickrow-name', name));
+    if (sub) { tx.appendChild(el('span', 'wl-dim', sub)); }
+    lab.appendChild(tx);
+    return lab;
+  }
+
+  // The Add to list sheet: My list and every list, each a tick that saves at once; New list at its foot.
+  function drawTitleLists(box, S, t) {
+    var keys = keysOf(t);
+    box.appendChild(el('p', 'wl-hint', keys.length ? 'On ' + onWords(t) + '. Tick every list it belongs on.'
+      : 'On no list now: it shows only under All lists. Tick a list to put it on one.'));
+    var rows = el('div', 'wl-pickrows');
+    rows.setAttribute('role', 'group');
+    rows.setAttribute('aria-label', 'Lists for ' + t.title);
+    var opts = [['0', 'My list', 'only you']].concat(lists().map(function (l) {
+      var p = (l.people || []).map(function (x) { return x.name || x.email; });
+      return [String(l.id), l.name, p.length ? 'with ' + names(p) : 'only you'];
+    }));
+    opts.forEach(function (o, i) {
+      var n = items().filter(function (x) { return onList(x, o[0]); }).length;
+      rows.appendChild(tickRow('wlTl-' + o[0], keys.indexOf(o[0]) >= 0, o[1], o[2] + ', ' + counted(n, 'title', 'titles'), function (on) {
+        var now = keysOf(find(t.number) || t).filter(function (k) { return k !== o[0]; });
+        if (on) { now.push(o[0]); }
+        setLists(find(t.number) || t, now);
+      }));
+      if (!i) { rows.lastChild.querySelector('input').dataset.first = '1'; }
     });
+    box.appendChild(rows);
+    var form = el('form', 'wl-newlist-row');
+    var inp = textInput('wlTlNew', 'text', S.listName, 'New list, such as Weekend films', function (v) { S.listName = v; });
+    inp.setAttribute('aria-label', 'Name of a new list');
+    form.appendChild(inp);
+    var go = el('button', 'ctl small wl-tag-go', S.busy ? 'Making it...' : 'Make it');
+    go.type = 'submit'; go.disabled = S.busy;
+    form.appendChild(go);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = (S.listName || '').trim();
+      if (!name) { S.said = 'Give the new list a name first.'; draw(); return; }
+      S.busy = true; S.said = ''; draw();
+      ask(api('/lists/new'), { list_name: name, titles: [t.number] }).then(function (j) {
+        W.data = j.data || W.data;
+        S.busy = false; S.listName = '';
+        draw();
+        var nb = $('wlTl-' + j.list.id); if (nb) { nb.focus(); }
+      }).catch(function (e2) { S.busy = false; S.said = e2.message; draw(); });
+    });
+    box.appendChild(form);
+    if (S.said) { var sd = el('p', 'wl-error', S.said); sd.setAttribute('role', 'alert'); box.appendChild(sd); }
+    var acts = el('div', 'wl-acts');
+    acts.appendChild(button('ctl wl-primary', 'Done', closeSheet));
+    box.appendChild(acts);
+  }
+
+  // Titles put on one list or taken off it, saved in order behind the page (one press after another).
+  function pickInto(key, nums, on) {
+    if (W.sheet) { W.sheet.err = ''; }
+    var before = nums.map(function (n) { var x = find(n); var c = {}; Object.keys(x).forEach(function (k) { c[k] = x[k]; }); return c; });
+    nums.forEach(function (n) {
+      var x = find(n), c = {};
+      Object.keys(x).forEach(function (k) { c[k] = x[k]; });
+      if (key === '0') { c.my_list = on; }
+      else {
+        var id = parseInt(key, 10);
+        var ids = idsOf(x).filter(function (i) { return i !== id; });
+        if (on) { ids.push(id); }
+        ids.sort(function (a, b) { return a - b; });
+        c.lists = ids; c.list = ids[0] || 0;
+      }
+      put(c);
+    });
+    draw();
+    W.pickChain = (W.pickChain || Promise.resolve()).then(function () {
+      return ask(api('/lists/' + key + '/titles'), on ? { add: nums } : { remove: nums }).catch(function () {
+        before.forEach(put);
+        sayFailed(nums.length === 1 ? before[0].title + ' was not saved, so it is back as it was. Try again in a moment.'
+          : 'Those ' + nums.length + ' titles were not saved, so they are back as they were. Try again in a moment.');
+      });
+    });
+  }
+
+  // Pick titles: every title of his, searched, each a tick for this list; Tick all shown.
+  function drawPickTitles(box, S) {
+    var key = S.id;
+    var all = items().slice().sort(function (a, b) { return norm(a.title).localeCompare(norm(b.title)); });
+    var onIt = all.filter(function (x) { return onList(x, key); }).length;
+    var said = el('p', 'wl-hint', onIt + ' of ' + counted(all.length, 'title', 'titles') + ' on it. A tick saves at once.');
+    said.id = 'wlPickSaid';
+    box.appendChild(said);
+    var sw = el('label', 'wl-field wl-search');
+    sw.appendChild(el('span', 'wl-sr', 'Find a title'));
+    sw.appendChild(icon(I.search));
+    var si = el('input', 'wl-in');
+    si.type = 'search'; si.id = 'wlSheetFirst'; si.autocomplete = 'off';
+    si.placeholder = 'Find a title, a person, a tag';
+    si.value = S.q || '';
+    si.addEventListener('input', function () { S.q = si.value; drawPickRows(S); });
+    sw.appendChild(si);
+    box.appendChild(sw);
+    var bar = el('div', 'wl-acts wl-pick-bar');
+    bar.id = 'wlPickBar';
+    box.appendChild(bar);
+    var rows = el('div', 'wl-pickrows is-titles');
+    rows.id = 'wlPickRows';
+    rows.setAttribute('role', 'group');
+    rows.setAttribute('aria-label', 'Titles');
+    box.appendChild(rows);
+    var acts = el('div', 'wl-acts wl-pick-done');
+    acts.appendChild(button('ctl wl-primary', 'Done', closeSheet));
+    var add = button('ctl wl-ghost', '', function () { W.sheet = null; W.list = key; remember(key); startAdd(); });
+    add.appendChild(icon(I.plus, 16));
+    add.appendChild(document.createTextNode('Add a new title'));
+    acts.appendChild(add);
+    box.appendChild(acts);
+    drawPickRows(S, rows, bar);
+  }
+  function drawPickRows(S, rowsIn, barIn) {
+    var rows = rowsIn || $('wlPickRows'), bar = barIn || $('wlPickBar');
+    if (!rows || !bar) { return; }
+    var key = S.id;
+    var q = norm((S.q || '').trim());
+    var all = items().slice().sort(function (a, b) { return norm(a.title).localeCompare(norm(b.title)); });
+    var list = q ? all.filter(function (x) { return matchesQ(x, q); }) : all;
+    rows.textContent = '';
+    bar.textContent = '';
+    var off = list.filter(function (x) { return !onList(x, key); }).map(function (x) { return x.number; });
+    var on = list.filter(function (x) { return onList(x, key); }).map(function (x) { return x.number; });
+    if (list.length > 1 || (q && list.length)) {
+      var tb = button('ctl small', off.length ? 'Tick all shown (' + off.length + ' more)' : 'Untick all shown (' + on.length + ')', function () {
+        if (off.length) { pickInto(key, off, true); } else { pickInto(key, on, false); }
+      });
+      tb.dataset.k = 'pick-all';
+      bar.appendChild(tb);
+    }
+    if (!list.length) {
+      var e = el('div', 'wl-empty wl-pick-empty');
+      e.appendChild(el('p', 'wl-lede', all.length ? 'No title of yours matches "' + (S.q || '').trim() + '".' : 'No titles yet: add one first.'));
+      if (q) {
+        e.appendChild(button('ctl small', 'Clear the search', function () { S.q = ''; var f = $('wlSheetFirst'); if (f) { f.value = ''; f.focus(); } drawPickRows(S); }));
+      }
+      rows.appendChild(e);
+    }
+    list.forEach(function (x) {
+      var mark = poster(x, 'is-thumb');
+      var sub = [oneYear(x.years) || '', KIND[x.kind] || ''].filter(Boolean).join(', ');
+      rows.appendChild(tickRow('wlPt-' + x.number, onList(x, key), x.title, sub, function (now) { pickInto(key, [x.number], now); }, mark));
+    });
+    var said = $('wlPickSaid');
+    if (said) {
+      var n = all.filter(function (x) { return onList(x, key); }).length;
+      said.textContent = n + ' of ' + counted(all.length, 'title', 'titles') + ' on it. A tick saves at once.';
+    }
+  }
+
+  // Add a title: which lists it goes on, as ticks; the list shown is ticked already.
+  function goesOn() {
+    var fs = el('fieldset', 'wl-choice wl-goes');
+    fs.appendChild(el('legend', 'wl-field-label', 'Goes on'));
+    var row = el('div', 'wl-goes-row');
+    [['0', 'My list']].concat(lists().map(function (l) { return [String(l.id), l.name]; })).forEach(function (o) {
+      var lab = el('label', 'wl-check wl-goes-i');
+      var c = el('input');
+      c.type = 'checkbox'; c.id = 'wlGo-' + o[0];
+      c.checked = (W.addTo || []).indexOf(o[0]) >= 0;
+      c.addEventListener('change', function () {
+        W.addTo = (W.addTo || []).filter(function (k) { return k !== o[0]; });
+        if (c.checked) { W.addTo.push(o[0]); }
+      });
+      lab.appendChild(c);
+      lab.appendChild(el('span', '', o[1]));
+      row.appendChild(lab);
+    });
+    fs.appendChild(row);
+    return fs;
   }
 
   function refresh(t) {
@@ -2216,18 +2492,10 @@
     re.appendChild(document.createTextNode('Look up its details again'));
     re.title = 'Fills in the poster, length, seasons and where to watch again; your notes, rating and tags stay';
     menu.appendChild(re);
-    if (lists().length && !guest()) {
-      var here = String(t.list || 0);
-      var opts = [['0', 'My list']].concat(lists().map(function (l) { return [String(l.id), l.name]; }))
-        .map(function (o) { return [o[0], o[1] + (o[0] === here ? ' (on it now)' : '')]; });
-      var sel = select('Move to another list', here, opts, function (v) { W.moreOpen = false; moveTo(t, parseInt(v, 10) || 0); });
-      sel.classList.add('wl-menu-sel');
-      menu.appendChild(sel);
-    }
     if (t.can_remove !== false) {
       var rm = button('wl-menu-i wl-remove', '', function () { W.moreOpen = false; remove(t); });
       rm.appendChild(icon(I.trash, 16));
-      rm.appendChild(document.createTextNode('Remove from the list'));
+      rm.appendChild(document.createTextNode(guest() ? 'Take it off this list' : 'Remove from the watch list'));
       menu.appendChild(rm);
     }
     wrap.appendChild(menu);
@@ -2297,7 +2565,13 @@
       }
       info.appendChild(ov);
     }
-    if (lists().length && !guest()) { info.appendChild(el('p', 'wl-detail-on', 'On ' + listName(t.list))); }
+    if (!guest()) {
+      // Step 202-08: which lists it is on, a press that opens them.
+      var onl = button('wl-inline wl-detail-on', 'On ' + onWords(t), function () { openSheet('title', t.number, 'lists-main-' + t.number); },
+        'On ' + onWords(t) + ': change its lists');
+      onl.setAttribute('aria-haspopup', 'dialog');
+      info.appendChild(onl);
+    }
     if (!t.looked_up) {
       var nl = el('div', 'wl-notlooked');
       nl.appendChild(el('p', 'wl-hint', 'It has only its name so far.'));
@@ -2351,6 +2625,8 @@
       go.appendChild(document.createTextNode('Open ' + (best ? best.service : t.where || 'it')));
       acts.appendChild(go);
     }
+    var ml = listButton(t, 'main');
+    if (ml) { acts.appendChild(ml); }
     if (!(W.data && W.data.read_only)) { acts.appendChild(moreMenu(t)); }
     d.appendChild(acts);
     if (W.editing) { d.appendChild(editForm(t)); }
@@ -2367,7 +2643,7 @@
     rh.id = 'wlRateH';
     rate.appendChild(rh);
     rate.appendChild(ratePad(t));
-    var others = isShared(t.list) ? (t.others || []) : [];
+    var others = sharedOf(t) ? (t.others || []) : [];
     if (others.length) {
       var ul = el('ul', 'wl-raters');
       ul.setAttribute('aria-label', 'Their ratings');
@@ -2387,8 +2663,8 @@
     if (serial(t) && t.seasons.length) { d.appendChild(seasonsBlock(t)); }
 
     var notes = el('section', 'wl-sec wl-notes wl-mine');
-    notes.appendChild(el('h4', 'wl-h', isShared(t.list) ? 'My notes' : 'Notes'));
-    if (isShared(t.list)) {
+    notes.appendChild(el('h4', 'wl-h', sharedOf(t) ? 'My notes' : 'Notes'));
+    if (sharedOf(t)) {
       var sb = el('label', 'wl-check');
       var cb = el('input');
       cb.type = 'checkbox'; cb.checked = !!t.seen_before;
@@ -2399,7 +2675,7 @@
     }
     notes.appendChild(textField('Recommended by', t.recommended_by, { placeholder: 'Who told you about it' },
       function (v) { save(t, { recommended_by: v }); }));
-    notes.appendChild(textField(isShared(t.list) ? 'What I think' : 'Notes', t.notes, { area: true, placeholder: 'Anything to remember about it' },
+    notes.appendChild(textField(sharedOf(t) ? 'What I think' : 'Notes', t.notes, { area: true, placeholder: 'Anything to remember about it' },
       function (v) { save(t, { notes: v }); }));
     d.appendChild(notes);
 
@@ -2412,7 +2688,7 @@
     lk.appendChild(outs);
     d.appendChild(lk);
 
-    var when = ['Added ' + day(t.added_at) + (isShared(t.list) ? ' by ' + (t.added_by_name || 'you') : '')];
+    var when = ['Added ' + day(t.added_at) + (sharedOf(t) ? ' by ' + (t.added_by_name || 'you') : '')];
     if (t.started_at) { when.push('started ' + day(t.started_at)); }
     d.appendChild(el('p', 'wl-dim wl-when', when.join(', ') + '.'));
     into.appendChild(d);
@@ -2517,12 +2793,17 @@
         if (l) {
           empty.appendChild(el('p', 'wl-lede', guest()
             ? 'Nothing on this list yet, so Tonight has nothing to pick. Add the first title: ' + l.owner_name + ' sees it here too.'
-            : 'Nothing on ' + l.name + ' yet, so Tonight has nothing to pick. Add a title here, or open a title on My list and press Move to another list.'));
-          if (!guest() && items().some(function (t) { return !t.list; })) {
-            empty.appendChild(button('ctl small', 'Show My list', function () { pickList('0'); }));
+            : 'Nothing on ' + l.name + ' yet, so Tonight has nothing to pick. Pick titles you have, or add a new one.'));
+          if (!guest() && items().length) {
+            var pe = pickButton(String(l.id));
+            pe.className = 'ctl wl-primary wl-pickb';
+            empty.appendChild(pe);
           }
         } else if (W.list === '0' && items().length) {
-          empty.appendChild(el('p', 'wl-lede', 'Every title is on a shared list. Add one here to keep it to yourself.'));
+          empty.appendChild(el('p', 'wl-lede', 'Nothing is on My list: your titles are on your other lists.'));
+          var pm = pickButton('0');
+          pm.className = 'ctl wl-primary wl-pickb';
+          empty.appendChild(pm);
         } else {
           empty.appendChild(el('p', 'wl-lede', 'Keep the films and shows you want to watch here. Add one, or say to Rouh: "add Severance to my watch list".'));
         }
@@ -2532,11 +2813,14 @@
     page.appendChild(main);
     if (W.detail && W.data) { drawDetail(page); }
     body.appendChild(page);
+    // The sheet first, so a tick pressed in it keeps its focus (step 202-08).
+    drawSheet($('watchView'));
     body.scrollTop = scroll;
     var newD = $('wlDetail');
     if (newD && dScroll != null) { newD.scrollTop = dScroll; }
     if (keyed && !(keep && $(keep))) {
-      var kb = newD && newD.querySelector('[data-k="' + keyed + '"]');
+      var kb = (newD && newD.querySelector('[data-k="' + keyed + '"]')) || document.querySelector('#wlSheet [data-k="' + keyed + '"]') ||
+        document.querySelector('.wl-main [data-k="' + keyed + '"]');
       if (kb) { kb.focus({ preventScroll: true }); }
     }
     if (keep && $(keep) && keep !== 'wlDetailTitle') {
@@ -2545,7 +2829,6 @@
       if (at != null && f.setSelectionRange) { try { f.setSelectionRange(at, at); } catch (e) { /* a field without a caret */ } }
     }
     drawToast();
-    drawSheet($('watchView'));
   }
 
   function narrowNow() { var b = $('watchBody'); return !!b && b.clientWidth <= 1000; }

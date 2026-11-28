@@ -1,0 +1,8 @@
+# Critic loop (step 202-08)
+
+Prototype checked first (`record.py designs`), clean, before any screen file of Rouh's code changed: the page script and styles were written into a staged copy and built into the prototype with mock.js.
+
+- Round 1: 1 blocker. The "today" state did not match the owner's real shape (The Maze Runner watched and on To watch, rated 7; one title half watched). Fixed in mock.js. Quality points taken: a failed save inside a picker is said in the picker, naming the title, not in a line that covered Done on a phone; focus opens on the first tick, not Done; "Tick all shown" in the settled words. Not taken: Rename for a shared list (it is there, in People and invites, as "Name of the list"); Pick titles kept beside Share this list, where the list's own presses are.
+- Round 2: 1 blocker, carried over from 202-06: the title page's top bar reached 6 px past a 390 px phone (`.wl-detail-bar` negative margin). Fixed at the phone width. Quality and polish taken: the focus ring only for the keyboard (`:has(:focus-visible)`), its top no longer clipped, the After that press 44 px, "Tick all shown (N more)" counts only what it adds. Also from the real screen: on a phone the sheet starts under Rouh's round chat button, so its cross is not covered.
+
+- Round 3: 0 blockers, so the loop ends. Taken: Pick titles sits right after who sees the list on a desk, near the strip; a picker row's focus ring is the one accent, not the amber of Rouh's focus. Not taken: After that shows two titles on a phone with no word of a third (step 202-05's compact row, on purpose); real titles in the prototype (made-up names only, by the design standard).

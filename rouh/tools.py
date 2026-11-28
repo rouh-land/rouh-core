@@ -2371,16 +2371,16 @@ class ToolRegistry:
             "can keep lists of their own (new_list, with `name`: \"make a list called With the kids\") and "
             "lists shared with another person; lists says which there are, who is on each, and the tags in use; "
             "`list` names one for add (\"add Dune to our list with Maria\"), list and tonight (\"what should "
-            "Maria and I watch\"); move puts a title on a list (\"my list\" for their own). A title is on one "
-            "list. Inviting someone is done on the page (People and invites on a list), where they type the "
+            "Maria and I watch\"); a title can be on several lists: put puts it on one more list (\"my list\" "
+            "for their own), take_off takes it off one, and move puts it on that list alone. Inviting someone is done on the page (People and invites on a list), where they type the "
             "email; open it with show.",
             {"type": "object",
              "properties": {
                  "action": {"type": "string", "enum": ["add", "mark", "progress", "rate", "note", "edit", "next",
                                                        "remove", "list", "read", "tonight", "show", "lists",
-                                                       "move", "again", "tag", "new_list"]},
+                                                       "move", "again", "tag", "new_list", "put", "take_off"]},
                  "list": {"type": "string", "description": "A list by its name or a person on it, or "
-                                                           "\"my list\"; for add, list, tonight and move."},
+                                                           "\"my list\"; for add, list, tonight, move, put and take_off."},
                  "name": {"type": "string", "description": "For new_list: the new list's name."},
                  "tags": {"type": "array", "items": {"type": "string"},
                           "description": "For tag and add: tags to put on the title."},
@@ -13476,6 +13476,16 @@ class ToolRegistry:
                 got = await asyncio.to_thread(lambda: watchlist.change(who, n, list=on))
                 await watchlist.tell(who, n)
                 return f"{got['title']} is on {'My list' if not on else 'that list'} now. Say so in a few words."
+            if action in ("put", "take_off"):
+                if on is None:
+                    return "Which list? Name a list, or say my list."
+                adding = action == "put"
+                await asyncio.to_thread(lambda: watchlist.put_titles(who, on, add=[n] if adding else [],
+                                                                     remove=[] if adding else [n]))
+                await watchlist.tell(who, n)
+                where = "My list" if not on else "that list"
+                return (f"{item.title} is on {where} now, and still on any other list it was on." if adding else
+                        f"{item.title} is off {where}; it stays on the watch list and its other lists.") + " Say so in a few words."
             if action == "next":
                 got = await asyncio.to_thread(watchlist.to_front, who, n)
                 await watchlist.tell(who, n)

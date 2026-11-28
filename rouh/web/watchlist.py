@@ -25,7 +25,10 @@
     POST /api/watch/lists/<id>/invite    {"email", "name"?, "role", "notify"}: one more person
     POST /api/watch/lists/<id>/uninvite  {"token"}: take one person off; their link stops at once
     POST /api/watch/lists/<id>/stop      stop sharing: everybody off; the list stays, the owner's alone
-    POST /api/watch/lists/<id>/delete    delete the list: everybody off, its titles back on My list
+    POST /api/watch/lists/<id>/delete    delete the list: everybody off, its titles on no other list back on My list
+    POST /api/watch/lists/<id>/titles    {"add": [n], "remove": [n]}: titles put on this list or taken off it
+                                         (step 202-08); 0 is My list
+    POST /api/watch/<n>                  also takes {"lists": [ids]}: every list the title is on, 0 for My list
 
 Only the signed-in person's own titles, always asked for by their organisation and account
 together (`Tenancy.current`, via `who`).
@@ -94,7 +97,7 @@ def _data(me) -> dict:
 def _fields(body: dict) -> dict:
     keep = ("title", "kind", "year", "end_year", "runtime", "genres", "rating", "rating_from", "overview", "cast",
             "where", "where_url", "seasons", "seen", "status", "my_rating", "notes", "recommended_by", "list",
-            "seen_before", "tags", "watched", "up_next")
+            "seen_before", "tags", "watched", "up_next", "lists")
     return {k: body[k] for k in keep if k in body}
 
 
@@ -400,6 +403,16 @@ async def list_one(request: HttpRequest, list_id: int, act: str = ""):
     if me is None:
         return refuse("Sign in first.", 401)
     body = body_of(request)
+    if act == "titles":
+        # A list's own picker (step 202-08): quick, so it answers only the counts; the page has drawn it already.
+        try:
+            got = await asyncio.to_thread(watchlist.put_titles, me, list_id, body.get("add") or [], body.get("remove") or [])
+        except watchlist.NotFound as exc:
+            return refuse(str(exc), 404)
+        except ValueError as exc:
+            return refuse(str(exc), 400)
+        await _told(me)
+        return answer({"ok": True, **got}, headers=NO_STORE)
     try:
         if act == "":
             await asyncio.to_thread(watchlist.rename_list, me, list_id, body.get("name"))
