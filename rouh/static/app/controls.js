@@ -1091,8 +1091,13 @@ function panelsPaint(silent) {
     // conversation while there is not. After this has been drawn, and not
     // inside it: putting a card out is what may have asked for the canvas.
     if (wasCanvas !== noCanvas) window.setTimeout(cardsSettle, 0);
-    // The address names what is on the screen, and the canvas is or is not.
-    if (wasCanvas !== noCanvas) addrTouch();
+    // The address names what is on the screen, and either panel is or is not.
+    // The conversation too: beside a page it is the `?chat=` of the address
+    // (`addrNow`), and until 29 November 2026 only the canvas moving wrote it,
+    // so a chat brought back from its rail beside a page was on the screen and
+    // not in the address. A reload then opened the page's own chat instead,
+    // and the one the person had been in - a fork, in no list - was lost.
+    if (wasCanvas !== noCanvas || wasChat !== noChat) addrTouch();
   }
   panelsCtlPaint(now);
 }

@@ -18,7 +18,7 @@ import { drawTranscriptInto, drawWords, editTurn, hideTyping, endTurnOnScreen, p
 import { CARDS, cardsAdriftSay, cardWaysSay, frameLoad, projectSaidIt, resetCanvas,
   resetStreamCards, taskSaidIt, WORKSPACE_ROUTE } from 'app/cards.js';
 import { detachAsk, FIND, findAsk, findShow } from 'app/search.js';
-import { ADDR, addrIsTasksOwn, addrOf, addrTouch, FRESH, freshChatOpened } from 'app/address.js';
+import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatOpened } from 'app/address.js';
 import { boxBack, CANVAS_MIN, CHAT_W, chatIsWanted, chatRoom, panelsForChat, panelsHold, drawTyped, growInput, input, narrow,
   sendTyped, setPane, sidebarDone } from 'app/controls.js';
 import { attUploading, drawAttachments } from 'app/attachments.js';
@@ -842,6 +842,8 @@ function onChatSwitched(m) {
     var idBox = $('sessId');
     if (idBox) { idBox.textContent = chat.id; idBox.title = chat.id; }
   }
+  // The chat the page's arrival put aside, said with the way back (`addrLeftSaid`).
+  addrLeftSaid(chat);
   // The sound of the thread being left goes with it. It is that thread's
   // answer being spoken, the person has just opened another one, and a voice
   // that carried on would be talking over what they moved to look at. It

@@ -8021,6 +8021,10 @@ function canvasMessage(m) {
   if (m.page && m.stay) {
     ADDR.chatNamed = true;
     try { canvasLoad(pageUrl(m.page)); } finally { ADDR.chatNamed = false; }
+    // Beside it, on the screen: loading a task's page takes the window
+    // (`tasksHold`), which folded away the very chat Rouh then spoke in, and
+    // the address, naming only what was showing, dropped it (29 November 2026).
+    chatIsWanted();
     return;
   }
   if (m.page) return canvasLoad(pageUrl(m.page));

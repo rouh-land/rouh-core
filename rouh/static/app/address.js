@@ -139,7 +139,16 @@ var ADDR = {
   // conversation they are in (`addrPressed`). When it does, the bar takes
   // that conversation beside what they chose, and that is no step of theirs:
   // it replaces, or Back would land on the same page without it.
-  early: false
+  early: false,
+  // The chat this tab was in when a page opened at an address that named no
+  // chat beside it, and so was given its task's own (`addrOpen`): said once,
+  // with the way back to it, when the task's chat has replaced it
+  // (`addrLeftSaid`). Only as the page arrives, and only for a moment.
+  left: '',
+  leftPath: '',
+  leftAt: 0,
+  // That way back pressed on a phone: the chat's pane, not the page's.
+  paneChat: false
 };
 
 /* The tab's title on a page of Testing (called Trials until 22 November 2026): the page's own name when it said one, then where it is. */
@@ -887,6 +896,11 @@ function addrTitle() {
   var place = addrName();
   var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
   if (!chat) return place ? place + ' - Rouh' : 'Rouh';
+  // A chat folded away beside a page is not in the address (`addrNow`), so
+  // the tab does not name it either: a title saying "Its name | Page" over an
+  // address that brings back the page's own chat is how Back's list offered
+  // the lost chat and then opened another (29 November 2026).
+  if (place && !addrChatIsShowing() && addrOnCanvas()) return place + ' - Rouh';
   var general = chat.id === CHATS.general;
   var talk = general ? 'General Chat' : threadName(chat);   // Rouh Chat until 26 November 2026
   if (chat.task && !general) return talk + ' - Rouh';
@@ -1293,6 +1307,7 @@ function addrOpen(m) {
   ADDR.wanted = null;
   ADDR.asked = false;
   if (!m || !m.ok || !m.row) {
+    ADDR.paneChat = false;
     notify(m && m.why ? m.why : 'That is not there any more.', { tone: 'warning' });
     addrTouch();
     return;
@@ -1308,6 +1323,24 @@ function addrOpen(m) {
   // for a link inside a page (`canvasLoad`). A link opened in a new tab
   // from a page's own "source 1" lands on the source (`_rouh_address`).
   ADDR.hash = (want && want.hash) || '';
+  // A page arriving at an address with no chat beside it opens its task's own
+  // chat, and the one this tab was in goes. That is what the address says, and
+  // it is also exactly how a chat dropped from an address was lost on a reload
+  // with no way to know which it was (Petar, 29 November 2026): a fork is in no
+  // list. So which one it was is kept, and said once the task's has replaced it.
+  ADDR.left = '';
+  var was = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+  if (!ADDR.settled && !(want && want.chat) && was && was.id !== CHATS.general && !addrIsTasksOwn(was)) {
+    ADDR.left = was.id;
+    ADDR.leftPath = location.pathname;
+    ADDR.leftAt = Date.now();
+  }
+  // And an address with no chat beside a task's page names the task's own
+  // chat, so it is asked for even when this task's page was last opened beside
+  // another chat: that open marks the task asked (`pickThread`), to keep the
+  // named chat while the person reads on, and Back to the entry without it
+  // then kept the other chat and wrote it over that entry (29 November 2026).
+  if (!(want && want.chat) && !addrIsTasksOwn(was)) shared.THREAD_ASKED = '';
   try {
     // A conversation's own address opens it with the strip of forks the
     // address names around it, or with none (`addrRead`).
@@ -1322,6 +1355,38 @@ function addrOpen(m) {
   // takes the whole window when it is browsed on its own (`findGo`), and
   // this is not that: it is two panels, and both of them are in the link.
   if (want && want.chat) chatIsWanted();
+  if (ADDR.paneChat) { ADDR.paneChat = false; setPane('chat'); }
+}
+
+/* A chat is on the screen now. If it took the place of the chat this tab was
+   in as the page arrived (`ADDR.left`), say so, with a button that puts that
+   chat back beside the same page - the address `?chat=` would have said. */
+function addrLeftSaid(chat) {
+  var id = ADDR.left;
+  if (!id || !chat || !chat.id) return;
+  ADDR.left = '';
+  if (chat.id === id || Date.now() - ADDR.leftAt > 10000) return;
+  var row = chatById(id);
+  var name = row ? threadName(row) : '';
+  var path = ADDR.leftPath;
+  notify(name ? 'You were in “' + name + '”. This page opened its own chat.'
+    : 'You were in another chat. This page opened its own chat.', {
+    tone: 'info', for: 20000,
+    action: { label: 'Back to that chat', run: function () { addrReturn(path, id); } }
+  });
+}
+
+/* The page at `path`, with the chat `id` beside it, as if that address had
+   been followed: a step forward, so Back is the page with its own chat. */
+function addrReturn(path, id) {
+  var want = addrRead(path, '?chat=' + encodeURIComponent(id));
+  if (!want) return;
+  ADDR.wanted = want;
+  ADDR.asked = false;
+  // On a phone one pane shows, and the chat is what was asked for: once the
+  // page has been put back too, which would otherwise bring its pane forward.
+  ADDR.paneChat = narrow();
+  addrAsk();
 }
 
 /* A panel that was covering the canvas has closed. The address was held
@@ -1691,5 +1756,5 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrSocketGone,
+export { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
   addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };
