@@ -12,6 +12,10 @@ helps build Rouh faster. Each has its own switch:
   reading took ten seconds just looked empty for ten seconds. Now a reading of Rouh's own server
   that takes eight seconds or more is said once as a notice (what it was loading, how long it
   took), with Fix it, which opens Start a run on Rouh's code with the request and its timing.
+  Since 29 November 2026 the notice names the page, the call and where the time went (every
+  ``/api/`` answer carries a ``Server-Timing``, `rouh/reqtiming.py`), and Fix it is aimed by
+  `rouh/slow_reads.py`: at the shared code of every task or chat when the reading is one of
+  many, at the page's own reading when it is a one-off, one notice and one run a shared path.
 - **Whose screen is this** (`screen_owner`, you ask for it). The menu's Whose screen is this says
   which gene makes the screen you are on and the files it is made of, from the gene manifests and
   `rouh/genes/owners.json`, with Start a run on it, so a brief names the right files at once.
@@ -280,5 +284,38 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
     return True
 
 
+# --- request_slow --------------------------------------------------------------------------------
+
+
+def screen_name(path: str) -> str:
+    """The screen's name, from the gene that has its address, or "" when none has it."""
+    path = str(path or "/").split("?")[0]
+    if path in ("/", ""):
+        return "The main page"
+    for route, name in screens():
+        if path == route or path.startswith(route.rstrip("/") + "/"):
+            return name
+    first = path.strip("/").split("/")[0]
+    return {"chat": "A chat", "task": "A task's page", "project": "A project's page",
+            "run": "A run", "artifact": "A card"}.get(first, "")
+
+
+def slow(who, method: str, path: str, ms, status, *, timing: str = "", screen: str = "/",
+         later: str = "") -> dict | None:
+    """A slow reading, said exactly (`rouh/slow_reads.py`), or None where request_slow is off."""
+    from . import slow_reads, switches
+
+    if who is None or not switches.on("request_slow", _org(who)):
+        return None
+    try:
+        ms = float(ms or 0)
+        status = int(status or 0)
+    except (TypeError, ValueError):
+        ms, status = 0.0, 0
+    name = screen_name(screen)
+    return slow_reads.describe(method, path, ms, status, timing=timing, screen=screen,
+                               screen_name=name, later=later)
+
+
 __all__ = ["GENES", "drop", "drops", "drops_section", "for_code_run", "for_page", "on_for", "owner",
-           "screens", "used"]
+           "screen_name", "screens", "slow", "used"]

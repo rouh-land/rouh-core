@@ -245,13 +245,15 @@ POWER_OF = {"view": "read", "edit": "edit", "decide": "decide"}
 LEVEL_OF = {"read": "view", "edit": "edit", "decide": "decide"}
 
 
-def _kind_of(tree, root, ident: str, who) -> tuple[str, str]:
+def _kind_of(tree, root, ident: str, who, quests_=None) -> tuple[str, str]:
     """(kind, target) of the task a record is on: a quest by its record id, a step, a goal, or
-    a task."""
+    a task. `quests_` is `quests.all_of(who)` when the caller already read it."""
     from . import goals, quests
     from . import trusted as trust
 
-    q = next((q for q in quests.all_of(who) if getattr(q, "task_id", "") == ident), None)
+    if quests_ is None:
+        quests_ = quests.all_of(who)
+    q = next((q for q in quests_ if getattr(q, "task_id", "") == ident), None)
     if q is not None:
         return "quest", str(q.id)
     if tree.rows.get(tree.owner.get(ident, ""), {}).get("type") == "task":
@@ -287,11 +289,17 @@ def _grants_of(user_id, org_id, contact, tree=None) -> list[Grant]:
     folders = {(r.get("folder") or "").strip("/"): i for i, r in tree.rows.items()
                if r.get("type") == "task" and r.get("folder")}
     out = []
+    # The quests read once for all of a contact's records, not once a record (29 November 2026).
+    quests_ = None
     for p in found:
         ident = folders.get(taskshare.folder_of(p["rel"]).strip("/"), "")
         if not ident:
             continue
-        kind, target = _kind_of(tree, root, ident, who)
+        if quests_ is None:
+            from . import quests
+
+            quests_ = quests.all_of(who)
+        kind, target = _kind_of(tree, root, ident, who, quests_)
         number = 0
         if kind == "step":
             number = _top_number(ident)
@@ -1746,6 +1754,25 @@ def on_work_any(*, goal_id: str = "", quest_id: str = "") -> dict:
     return out
 
 
+def _goal_acts(user_id, org_id, goal_ids, *, most: int = 20) -> dict[str, list[dict]]:
+    """`acts(user_id, org_id, target_kind="goal", target=g, most=most)` for every goal at once,
+    by goal id: one query, and the work they were done in named once (`_with_work`, which reads
+    every grant), rather than both once a goal (29 November 2026)."""
+    m = _models()
+    q = (m.DelegateAct.objects.filter(user_id=str(user_id), org_id=str(org_id), target_kind="goal",
+                                      target__in=[str(g) for g in goal_ids])
+         .exclude(act__in=BOOKKEEPING).exclude(act__in=("grant", "extend", "revoke", "undo")))
+    by: dict[str, list[dict]] = {}
+    for a in q.order_by("-at", "-id"):
+        kept = by.setdefault(str(a.target), [])
+        if len(kept) < most:
+            kept.append(_act_dict(a))
+    every = [d for kept in by.values() for d in kept]
+    if every:
+        _with_work(user_id, org_id, every)
+    return by
+
+
 def on_work_many(goal_ids) -> dict[str, dict]:
     """`on_work_any` for many goals at once, by goal id: the goals listing asked it once a goal,
     two queries each even when nobody decides for anybody (29 November 2026). Here the acts'
@@ -1761,15 +1788,16 @@ def on_work_many(goal_ids) -> dict[str, dict]:
         by_goal.setdefault(target, set()).add((u, o))
     deciding = _deciding_owners()
     scopes_of: dict = {}
+    acts_of: dict = {}
     out = {}
     for goal_id in ids:
         names, done = [], []
         for u, o in sorted(by_goal.get(goal_id, set()) | deciding):
             if (u, o) not in scopes_of:
                 scopes_of[(u, o)] = deciders(u, o)
+                acts_of[(u, o)] = _goal_acts(u, o, ids, most=20)
             names += [s.contact.name for s in scopes_of[(u, o)] if s.covers_task(goal_id)]
-            done += sorted(acts(u, o, target_kind="goal", target=goal_id, most=20),
-                           key=lambda d: -d["at"])[:20]
+            done += sorted(acts_of[(u, o)].get(goal_id, []), key=lambda d: -d["at"])[:20]
         done.sort(key=lambda d: -d["at"])
         out[goal_id] = {"deciders": names, "acts": done}
     return out

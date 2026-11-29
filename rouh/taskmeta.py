@@ -17,6 +17,9 @@ The status and the summary are never put in here (`taskrecord.strip`).
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import copy
 import json
 import logging
 from pathlib import Path
@@ -114,9 +117,46 @@ def of(ident: str) -> dict | None:
     return st.task_meta(ident)
 
 
+#: Every foldered task's meta, by folder, for the length of a `read_once` (None outside one).
+_READ_NOW: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_taskmeta_now", default=None)
+
+
+@contextlib.contextmanager
+def read_once():
+    """Inside this, `read` answers from one read of every task's meta by its folder, rather than
+    two queries a call: the goals listing asked for the same few tasks' metas some 110 times
+    through who decides for each goal, and behind a chat turn each query waits for Python's lock
+    (29 November 2026). Only for work that writes no meta while it runs. A folder no row names
+    is read as before, by its `.object.json`."""
+    if _READ_NOW.get() is not None:
+        yield
+        return
+    found: dict | None = {}
+    try:
+        from .models import Task
+
+        for folder, meta in (Task.objects.exclude(folder="")
+                             .order_by("folder", "-created_at", "id").values_list("folder", "meta")):
+            if folder not in found:
+                found[folder] = meta if isinstance(meta, dict) else None
+    except Exception:  # noqa: BLE001 - one at a time still answers
+        log.exception("every task's meta could not be read at once")
+        found = None
+    token = _READ_NOW.set(found)
+    try:
+        yield
+    finally:
+        _READ_NOW.reset(token)
+
+
 def read(folder, root=None) -> dict | None:
     """The meta of the task in this folder, None when it has none or there is no task."""
     root = _root(root)
+    known = _READ_NOW.get()
+    if known is not None:
+        rel = _rel(folder, root)
+        if rel in known:
+            return copy.deepcopy(known[rel])
     ident = task_id(folder, root)
     return of(ident) if ident else None
 

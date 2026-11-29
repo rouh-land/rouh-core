@@ -39,6 +39,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import time
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "rouh.project.settings")
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
@@ -77,7 +78,7 @@ from django.conf import settings  # noqa: E402
 from django.core.asgi import get_asgi_application  # noqa: E402
 from django.urls import path, re_path  # noqa: E402
 
-from rouh import onebridge  # noqa: E402
+from rouh import onebridge, reqtiming  # noqa: E402
 from rouh.onebridge import Socket as OneSocket  # noqa: E402
 from rouh.web.consumers import NoSuchSocket, RouhSocket  # noqa: E402
 
@@ -153,6 +154,10 @@ async def _lifespan(receive, send) -> None:
 async def application(scope, receive, send):
     if scope["type"] == "lifespan":
         return await _lifespan(receive, send)
+    return await _timed(scope, receive, send)
+
+
+async def _answer(scope, receive, send):
     # A request the page marks as one nobody is waiting on - the offline copy
     # filling itself, a count for the navigation - does its work in the lane
     # kept for that, so it never holds a thread the conversation needs
@@ -165,9 +170,15 @@ async def application(scope, receive, send):
     if lane:
         from rouh import dbwork
 
+        asked = time.perf_counter()
         with dbwork.later(wait=lane == "1"):
+            reqtiming.lane_waited((time.perf_counter() - asked) * 1000)
             return await _routes(scope, receive, send)
     return await _routes(scope, receive, send)
+
+
+# Every answer to `/api/` says where its time went, for a slow screen's notice (`rouh/reqtiming.py`).
+_timed = reqtiming.wrap(_answer)
 
 
 def _later(scope) -> str:

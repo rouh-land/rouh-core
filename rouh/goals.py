@@ -2535,7 +2535,9 @@ def listing(who=None, *, delegates: bool = True) -> list[dict]:
     (`reminders._mine`). The goals themselves are the workspace's, like every
     task in it. `delegates` is as for `view`.
     """
-    with _metas_read_once(), _tree_read_once():
+    from . import taskmeta
+
+    with _metas_read_once(), _tree_read_once(), taskmeta.read_once():
         return _listing(who, delegates=delegates)
 
 

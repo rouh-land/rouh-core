@@ -19,7 +19,8 @@
  * - socket_drops: a drop of the connection to Rouh with no restart behind it is listed in What went
  *   wrong here, and sent, once it is back, for the next run's brief.
  * - request_slow: a reading of Rouh's server that takes `SLOW_MS` or more is said once as a notice
- *   with Fix it.
+ *   with Fix it: the server says which page, which call, where the time went and whether the fix is
+ *   for every one of a kind or this page only (`POST /api/build-quick/slow`, `rouh/slow_reads.py`).
  * - screen_owner: Whose screen is this (the menu's link presses `#screenOwnerBtn`): the genes that
  *   make the screen you are on, their files, and Start a run on it.
  * - brief_where: Start a run on Rouh's code carries a line of where you were into its brief.
@@ -27,7 +28,7 @@
 import { sbSet } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
-import { oneStartOpen } from 'app/runs.js';
+import { ONE, oneOpen, oneStartOpen } from 'app/runs.js';
 import { S } from 'app/socket.js';
 
 /** @type {{on: string[], code: string}} */
@@ -608,9 +609,9 @@ if (quickOn('socket_drops') && !FRAMED) {
 
 //: A reading that takes this long, or longer, is said.
 var SLOW_MS = 8000;
-var SLOW = { said: /** @type {string[]} */ ([]) };
+var SLOW = { said: /** @type {string[]} */ ([]), asking: /** @type {string[]} */ ([]) };
 
-/** The brief Fix it writes for a slow reading. @param {string} path @param {number} ms @param {number} status */
+/** The brief Fix it writes for a slow reading when the server could not say more. @param {string} path @param {number} ms @param {number} status */
 function slowBrief(path, ms, status) {
   return [
     'A reading of Rouh\'s own page was slow, and the screen said so:',
@@ -625,22 +626,72 @@ function slowBrief(path, ms, status) {
   ].join('\n');
 }
 
-/** Say a slow reading once a path, two a screen at most. @param {string} path @param {number} ms @param {number} status */
-function slowSay(path, ms, status) {
+/** What the server says of one slow reading (`rouh/slow_reads.py`).
+ * @typedef {{ target: string, scope: string, every: string, item: string, title: string, headline: string,
+ *   body: string, details: string, brief: string, call: { endpoint: string, method: string } }} SlowSaid */
+
+/** A run of Rouh's own code still going on the same fix: its brief's first line names the shared
+ * path (`slow reading: GET /api/transcript?chat={chat}`), whichever chat was slow. @param {string} title */
+function slowRunOn(title) {
+  var mark = (/\(slow reading: [^)]+\)/.exec(title) || [''])[0];
+  if (!mark || !ONE || !ONE.runs) return '';
+  var ended = { done: 1, unfinished: 1, failed: 1, lost: 1, refused: 1, reaped: 1 };
+  for (var id in ONE.runs) {
+    var r = ONE.runs[id];
+    if (r && !ended[r.state] && String(r.title || '').indexOf(mark) >= 0) return id;
+  }
+  return '';
+}
+
+/** Say a slow reading once for each code path it is slow in, two a screen at most: the page, the
+ * call, where the time went, and what Fix it will fix (every one of a kind, or this page only).
+ * @param {string} path @param {number} ms @param {number} status @param {string} timing @param {string} later */
+function slowSay(path, ms, status, timing, later) {
   var key = path.split('?')[0];
   seen('slow', 'GET ' + key + ' took ' + (ms / 1000).toFixed(1) + ' s', path);
-  if (SLOW.said.indexOf(key) >= 0 || SLOW.said.length >= 2 || !QUICK.code) return;
-  SLOW.said.push(key);
-  var details = slowBrief(path, ms, status);
-  notify('This screen was slow to load.', {
-    tone: 'warning', kind: 'request_slow',
-    body: 'Loading ' + whatFor(path) + ' took ' + Math.round(ms / 1000) + ' seconds. Fix it starts a run to make it quick.',
-    action: { label: 'Fix it', run: function () {
-      quickUsed('request_slow', 'opened', key + ' ' + Math.round(ms) + ' ms');
-      oneStartOpen({ brief: details, space: QUICK.code, agent: 'claude' });
-    } },
-    for: 15000
-  });
+  if (SLOW.said.length >= 2 || !QUICK.code || SLOW.asking.indexOf(key) >= 0) return;
+  SLOW.asking.push(key);
+  realFetch('/api/build-quick/slow', { method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ method: 'GET', path: path, ms: Math.round(ms), status: status, timing: timing,
+      screen: screenNow(), later: later }) })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; })
+    .then(function (/** @type {SlowSaid | null} */ got) {
+      // Several chats or tasks slow the same way are one notice: the target is the shared path.
+      var target = got && got.target ? got.target : 'page:' + key;
+      if (SLOW.said.indexOf(target) >= 0 || SLOW.said.length >= 2) return;
+      SLOW.said.push(target);
+      if (!got) {
+        notify('This screen was slow to load.', {
+          tone: 'warning', kind: 'request_slow',
+          body: 'GET ' + key + ' (' + whatFor(path) + ') took ' + (ms / 1000).toFixed(1) + ' s. Fix it starts a run to make it quick.',
+          action: { label: 'Fix it', run: function () {
+            quickUsed('request_slow', 'opened', key + ' ' + Math.round(ms) + ' ms');
+            oneStartOpen({ brief: slowBrief(path, ms, status), space: QUICK.code, agent: 'claude' });
+          } },
+          for: 15000
+        });
+        return;
+      }
+      var said = got;
+      var going = slowRunOn(said.title);
+      notify(said.headline, {
+        tone: 'warning', kind: 'request_slow',
+        body: going ? said.body.split('\n')[0] + '\nAlready being fixed' + (said.every ? ' for ' + said.every : '') + ' (run ' + going + ').'
+          : said.body,
+        details: said.details,
+        action: going ? { label: 'Open the run', run: function () { oneOpen(going); } }
+          : { label: 'Fix it', run: function () {
+            // Started meanwhile, here or on another device: that run, not a second one.
+            var now = slowRunOn(said.title);
+            if (now) { oneOpen(now); return; }
+            quickUsed('request_slow', 'opened', said.target + ' ' + Math.round(ms) + ' ms');
+            oneStartOpen({ brief: said.brief, space: QUICK.code, agent: 'claude' });
+          } },
+        for: 20000
+      });
+    });
 }
 
 /** The `X-Rouh-Later` a reading was asked with, or "". @param {any} input @param {any} init */
@@ -678,12 +729,13 @@ if (quickOn('request_slow') && !FRAMED) {
     var started = Date.now();
     var hiddenAt = document.visibilityState === 'hidden';
     var renewingAt = !!S.renewing;
+    var later = laterOf(input, init);
     return fetchBefore(input, init).then(function (r) {
       var ms = Date.now() - started;
       // Not while Rouh restarts, not a tab put away, not a machine asleep, and not a failure (request_broke's).
       if (ms >= SLOW_MS && ms < 10 * 60 * 1000 && r.status < 500 && !renewingAt && !S.renewing
           && !hiddenAt && document.visibilityState !== 'hidden') {
-        slowSay(at.pathname + at.search, ms, r.status);
+        slowSay(at.pathname + at.search, ms, r.status, r.headers.get('Server-Timing') || '', later);
       }
       return r;
     });

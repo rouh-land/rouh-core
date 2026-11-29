@@ -58,6 +58,8 @@ from django.db.backends.base.base import NO_DB_ALIAS
 from django.db.backends.postgresql import base
 from django.db.utils import OperationalError
 
+from rouh import reqtiming
+
 log = logging.getLogger("rouh.db")
 
 #: Connections the pool keeps for work that somebody is waiting on. Background
@@ -274,6 +276,8 @@ class DatabaseWrapper(base.DatabaseWrapper):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.execute_wrappers.append(_watch)
+        # A request's queries counted for its Server-Timing (`rouh/reqtiming.py`).
+        self.execute_wrappers.append(reqtiming.watch)
 
     @property
     def pool(self):

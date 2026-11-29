@@ -5,6 +5,8 @@
 dropped and came back, kept for a run's brief (`socket_drops`).
 ``GET /api/build-quick/owner?path=/models``: the genes that make that screen and their files
 (`screen_owner`).
+``POST /api/build-quick/slow``: a slow reading, said exactly, with what its Fix it will fix
+(`request_slow`, `rouh/slow_reads.py`).
 """
 from __future__ import annotations
 
@@ -55,4 +57,21 @@ async def owner(request: HttpRequest):
     return answer(found, headers={"Cache-Control": "no-store"})
 
 
-__all__ = ["drop", "owner", "used"]
+@only("POST")
+async def slow(request: HttpRequest):
+    """``POST /api/build-quick/slow`` ``{method, path, ms, status, timing, screen, later}``: a slow
+    reading, said exactly, with the scope and brief of its fix (`rouh/slow_reads.py`)."""
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("sign in", 401)
+    body = body_of(request)
+    said = await sync_to_async(build_quick.slow)(
+        me, str(body.get("method") or "GET"), str(body.get("path") or ""), body.get("ms") or 0,
+        body.get("status") or 0, timing=str(body.get("timing") or "")[:600],
+        screen=str(body.get("screen") or "/"), later=str(body.get("later") or ""))
+    if said is None:
+        return refuse("That is switched off.", 404)
+    return answer(said, headers={"Cache-Control": "no-store"})
+
+
+__all__ = ["drop", "owner", "slow", "used"]

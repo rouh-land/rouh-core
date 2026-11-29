@@ -991,7 +991,7 @@ var SAID = { next: -1, keep: 30 };
  * @param {string} words
  * @param {{ tone?: Tone, kind?: string, body?: string, lasting?: boolean, for?: number,
  *           action?: { label: string, run: () => void } | null,
- *           link?: { label: string, url: string } | null }} [how]
+ *           link?: { label: string, url: string } | null, details?: string }} [how]
  * @returns {{ id: number, remove: () => void }}
  */
 function notify(words, how) {
@@ -1022,6 +1022,8 @@ function notify(words, how) {
     at: Date.now() / 1000, phoned_at: null, tone: tone
   };
   if (how.action) n.run = how.action.run;
+  // Everything under its overview, shown once the card is opened (a slow screen's call and timings).
+  if (how.details) n.details = String(how.details);
   NT.local.unshift(n);
   // Only this tab's last few are kept: the oldest that have been read go first.
   var extra = NT.local.length - SAID.keep;

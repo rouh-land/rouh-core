@@ -688,6 +688,7 @@ urlpatterns = [
     path("api/build-quick", build_quick_web.used),
     path("api/build-quick/drop", build_quick_web.drop),
     path("api/build-quick/owner", build_quick_web.owner),
+    path("api/build-quick/slow", build_quick_web.slow),
     path("api/first-door", first_door_web.used),
     path("api/say-plainer", say_plainer_web.pressed),
     path("mail/sign-request/<str:key>", sign_request_web.open_it),

@@ -166,6 +166,9 @@ function renderMarkdown(src) {
         '</code></pre>' + CODE_COPY + '</div>');
       continue;
     }
+    // A rule between two parts (`---`), as a line rather than three dashes: a notice's overview
+    // over its details is written so (`notices.js`), and so is a model's answer now and then.
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line) && !para.length) { out.push('<hr>'); continue; }
     var h = /^(#{1,6})\s+(.*)$/.exec(line);
     if (h) { flushPara(); var lvl = Math.min(6, h[1].length + 2); out.push('<h' + lvl + '>' + mdInline(h[2]) + '</h' + lvl + '>'); continue; }
     /* A table, as a model writes one: a header row, a row of dashes under

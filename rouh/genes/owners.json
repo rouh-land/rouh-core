@@ -4789,7 +4789,7 @@
   },
   "n58-request-slow": {
    "name": "A slow screen says so, with Fix it",
-   "what": "A reading of Rouh's own server that takes eight seconds or more is said once as a notice, with what it was loading and how long it took, and Fix it, which opens Start a run on Rouh's code with the request and its timing.",
+   "what": "A reading of Rouh's own server that takes eight seconds or more is said once as a notice naming the page, the call and where its time went (from the answer's Server-Timing), with Fix it, which opens Start a run on Rouh's code aimed at the shared code of every task or chat when the reading is one of many, or at that page's own reading when it is a one-off; one notice and one run for each shared path.",
    "switch": "request_slow",
    "signals": {
     "events": {
@@ -4799,7 +4799,9 @@
    "files": [
     "rouh/build_quick.py",
     "rouh/web/build_quick.py",
-    "rouh/static/app/build_more.js"
+    "rouh/static/app/build_more.js",
+    "rouh/reqtiming.py",
+    "rouh/slow_reads.py"
    ]
   },
   "n58-screen-owner": {

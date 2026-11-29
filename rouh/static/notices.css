@@ -227,6 +227,7 @@
 /* Opened, every word, as the markdown it was written in: the paragraphs, lists and code a
    job closes with, in the card's own size rather than a page's. */
 .nt-card.open .nt-body.nt-md { white-space: normal; }
+.nt-md hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 .nt-md > :first-child { margin-top: 0; }
 .nt-md > :last-child { margin-bottom: 0; }
 .nt-md p, .nt-md ul, .nt-md ol, .nt-md pre, .nt-md blockquote { margin: 0 0 8px; }
