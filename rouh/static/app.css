@@ -5957,6 +5957,65 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   overflow-wrap: anywhere;
 }
 .stream-title[hidden] { display: none; }
+
+/* A chat's icon, the emoji its title starts with, at the head of the chat, in
+   the top line on a phone and on its row in the search box: a press opens the
+   emoji picker (`chatIconPick` in app/chats.js, `taskicon.js`). Drawn as the
+   emoji it is, with a quiet ground under the pointer and a ring for the keys;
+   at the head its press area is the 44 px a finger needs. */
+.chat-icon, .find-chat-icon {
+  display: inline-grid; place-items: center; vertical-align: middle;
+  margin: 0; padding: 0; border: 0; border-radius: 7px;
+  background: none; color: inherit; cursor: pointer;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--sans);
+  line-height: 1;
+}
+.chat-icon {
+  min-width: 30px; height: 30px; margin: -4px 2px -4px -4px; font-size: 17px;
+  position: relative;
+}
+.chat-icon::after { content: ""; position: absolute; inset: -7px; }
+.find-chat-icon { min-width: 24px; height: 22px; margin-right: 4px; font-size: 15px; }
+.chat-icon:hover, .find-chat-icon:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.chat-icon:focus-visible, .find-chat-icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* The emoji picker itself, the task browser's (`taskbrowser.css`, `.ticon-pick`)
+   in this page's own colours, opened over a chat. */
+.ticon-pick {
+  position: fixed; z-index: 1200; width: 352px; height: min(420px, calc(100vh - 16px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow); font-family: var(--sans); color: var(--text);
+}
+.ticon-pick.sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; height: 60vh; }
+.tip-top { display: flex; gap: 8px; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); }
+.tip-q {
+  flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; outline: none;
+}
+.tip-q:focus { border-color: var(--accent); }
+.tip-said { margin: 8px 12px 0; font-size: 12.5px; color: var(--warn); }
+.tip-said[hidden] { display: none; }
+.tip-list { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 8px 10px; overscroll-behavior: contain; }
+.tip-group {
+  position: sticky; top: 0; z-index: 1; background: var(--panel);
+  font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--dim); padding: 10px 4px 4px;
+}
+.tip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); }
+.tip-emoji, .tip-jump {
+  border: 0; background: none; cursor: pointer; padding: 0; line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--sans);
+}
+.tip-emoji { font-size: 22px; height: 40px; border-radius: 7px; }
+.tip-emoji:hover, .tip-emoji:focus-visible,
+.tip-jump:hover, .tip-jump:focus-visible { background: color-mix(in srgb, var(--text) 12%, transparent); outline: none; }
+.tip-emoji:focus-visible, .tip-jump:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+.tip-none { font-size: 12.5px; color: var(--dim); margin: 12px 4px; }
+.tip-bar { flex: none; display: flex; gap: 2px; padding: 4px 6px; border-top: 1px solid var(--line); }
+.tip-bar[hidden] { display: none; }
+.tip-jump { flex: 1 1 0; min-width: 0; font-size: 17px; height: 32px; border-radius: 6px; opacity: .8; }
+.tip-jump:hover, .tip-jump:focus-visible { opacity: 1; }
 /* What is still to come, above the oldest thing the page is holding. The rest
    of the history is asked for as the reader scrolls up to it. */
 .stream-older {

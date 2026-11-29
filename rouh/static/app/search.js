@@ -3,7 +3,7 @@
  * Imports app/chats.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { chatById, CHATS, chatShow } from 'app/chats.js';
+import { chatById, chatIconButton, chatIconParts, CHATS, chatShow } from 'app/chats.js';
 import { $, el, linkTo } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
 import { send } from 'app/socket.js';
@@ -502,7 +502,17 @@ function findRow(row, i, words) {
   node.appendChild(num);
 
   var name = el('span', 'find-name');
-  findMark(name, findTitle(row), words);
+  // A chat's emoji is its icon, and a press on it changes it (`chatIconPick`).
+  var iconOf = row.type === 'chat' && !row.branch ? chatById(row.id) : null;
+  var parts = iconOf ? chatIconParts(iconOf, findTitle(row)) : null;
+  if (parts) {
+    name.appendChild(chatIconButton(iconOf, parts, 'find-chat-icon'));
+    var named = el('span', 'find-chat-words');
+    findMark(named, parts.words, words);
+    name.appendChild(named);
+  } else {
+    findMark(name, findTitle(row), words);
+  }
   node.appendChild(name);
 
   // Found and still archived: opening it is fine, and the person should
@@ -1011,7 +1021,17 @@ function detachRow(row, i, words) {
   findMark(num, findLabel(row), words);
   node.appendChild(num);
   var name = el('span', 'find-name');
-  findMark(name, findTitle(row), words);
+  // A chat's emoji is its icon, and a press on it changes it (`chatIconPick`).
+  var iconOf = row.type === 'chat' && !row.branch ? chatById(row.id) : null;
+  var parts = iconOf ? chatIconParts(iconOf, findTitle(row)) : null;
+  if (parts) {
+    name.appendChild(chatIconButton(iconOf, parts, 'find-chat-icon'));
+    var named = el('span', 'find-chat-words');
+    findMark(named, parts.words, words);
+    name.appendChild(named);
+  } else {
+    findMark(name, findTitle(row), words);
+  }
   node.appendChild(name);
   var snip = el('span', 'find-snip');
   findMark(snip, row.snippet || '', words);

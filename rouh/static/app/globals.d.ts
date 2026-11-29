@@ -144,6 +144,11 @@ interface Window {
   webkitAudioContext?: typeof AudioContext;
   /** The canvas's page drawn again from the server (app/runs.js), for demo mode (app/demo.js). */
   rouhCanvasRedraw?: () => void;
+  /** The emoji picker (taskicon.js, a plain script), opened for a chat's icon (app/chats.js). */
+  RouhTaskIcon?: {
+    pick(anchor: Element, how: { label?: string; pick: (emoji: string, done: (error?: string) => void) => void }): void;
+    isOpenFor(anchor: Element): boolean;
+  };
 }
 
 /** The one three-dot menu (menu.js, a plain script loaded before app.js). */

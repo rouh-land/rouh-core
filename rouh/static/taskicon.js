@@ -11,7 +11,15 @@
    found by, the emoji in their groups with a bar to go to each, and Upload an image, which makes the picture 128 pixels square here before
    it goes up. What is picked goes up to Rouh as `rouh-page-task`, act `icon`,
    and Rouh writes it (`taskIconAct` in app.js). Every mark of that task on
-   the page shows the new icon the moment Rouh says it is kept. */
+   the page shows the new icon the moment Rouh says it is kept.
+
+   The same picker is Rouh's main page's too (`RouhTaskIcon.pick`), for a
+   chat's emoji. Petar, 29 November 2026: "every chat has an icon. I would
+   like to be able to click that emoji and pick a different one from a long
+   list with search. we already have a search for that." There it is opened
+   with what to do with the emoji picked, and no Upload: a chat's icon is the
+   emoji at the front of its title. The main page can fetch, so it reads the
+   list itself, from the address its script tag names (`data-emoji`). */
 (function () {
   'use strict';
 
@@ -26,6 +34,8 @@
      pin. and in osx I do." The page cannot fetch, so Rouh is asked for the list
      once, the first time the picker opens (`emojiList` in cards.js). */
   var EMOJI = null, asking = false;
+  var me = document.currentScript;
+  var EMOJI_AT = (me && me.getAttribute('data-emoji')) || '';
 
   /* The mark of each group in the bar along the bottom, which goes to it. */
   var MARKS = {
@@ -60,13 +70,23 @@
   function loadEmoji() {
     if (EMOJI || asking) { return; }
     asking = true;
-    send({ act: 'emoji' }, [], function (m) {
+    var got = function (m) {
       asking = false;
       if (!m.ok || !m.emoji) { say(m.error || 'The emoji could not be loaded.'); return; }
       ready(m.emoji);
       var q = pop && pop.querySelector('.tip-q');
       if (q) { show(q.value); }
-    });
+    };
+    if (EMOJI_AT && !reachable()) {
+      fetch(EMOJI_AT).then(function (r) {
+        if (!r.ok) { throw new Error(String(r.status)); }
+        return r.json();
+      }).then(function (data) { got({ ok: true, emoji: data }); }, function () {
+        got({ ok: false, error: 'The emoji could not be loaded. Close this and try again.' });
+      });
+      return;
+    }
+    send({ act: 'emoji' }, [], got);
   }
 
   /* How well one emoji answers what was typed, 0 for not at all. Every word
@@ -145,7 +165,9 @@
     jumps.hidden = !EMOJI || !!String(typed || '').trim();
   }
 
-  var pop = null, openFor = null;
+  /* What is open: the mark or button it was opened from, and, when it was
+     opened through `RouhTaskIcon.pick`, what to do with the emoji picked. */
+  var pop = null, openFor = null, openWith = null;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -211,6 +233,13 @@
 
   function pickEmoji(task, emoji) {
     say('');
+    if (openWith) {
+      openWith.pick(emoji, function (error) {
+        if (error) { say(error); return; }
+        close();
+      });
+      return;
+    }
     send({ act: 'icon', task: task, icon: emoji }, [], function (m) {
       if (!m.ok || !m.shown) { say(m.error || 'The icon was not changed.'); return; }
       kept(task, m.shown);
@@ -259,6 +288,7 @@
     pop = null;
     var back = openFor;
     openFor = null;
+    openWith = null;
     if (back && back.isConnected) { back.focus({ preventScroll: true }); }
   }
 
@@ -283,24 +313,32 @@
     pop.style.top = Math.max(8, top) + 'px';
   }
 
-  function open(anchor) {
-    var task = anchor.getAttribute('data-task');
-    if (!task) { return; }
+  function open(anchor, how) {
+    var task = how ? '' : anchor.getAttribute('data-task');
+    if (!task && !how) { return; }
     if (openFor === anchor) { close(); return; }
     close();
     openFor = anchor;
+    openWith = how || null;
     pop = document.createElement('div');
     pop.className = 'ticon-pick';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Icon of ' + (anchor.getAttribute('data-title') || 'this task'));
+    pop.setAttribute('aria-label', how ? how.label || 'Pick an emoji'
+      : 'Icon of ' + (anchor.getAttribute('data-title') || 'this task'));
     pop.innerHTML =
       '<div class="tip-top"><input type="search" class="tip-q" placeholder="Search or paste an emoji" ' +
       'aria-label="Search the emoji" autocomplete="off">' +
-      '<button type="button" class="tip-up">Upload an image</button>' +
-      '<input type="file" class="tip-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden></div>' +
+      (how ? '' : '<button type="button" class="tip-up">Upload an image</button>' +
+      '<input type="file" class="tip-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>') + '</div>' +
       '<p class="tip-said" role="status" hidden></p>' +
       '<div class="tip-list"></div><div class="tip-bar" hidden></div>';
-    document.body.appendChild(pop);
+    // Inside a modal dialog the picker has to be in it too, or the dialog's
+    // top layer draws over it and takes its presses.
+    var host = (anchor.closest && anchor.closest('dialog[open]')) || document.body;
+    host.appendChild(pop);
+    // Its keys are its own: Enter, the arrows and the rest never reach a
+    // list or a dialog it was opened over.
+    pop.addEventListener('keydown', function (e) { if (e.key !== 'Escape') { e.stopPropagation(); } });
     show('');
     place(anchor);
     loadEmoji();
@@ -321,8 +359,10 @@
         else if (first) { pickEmoji(task, first.getAttribute('data-emoji')); }
       }
     });
-    pop.querySelector('.tip-up').addEventListener('click', function () { file.click(); });
-    file.addEventListener('change', function () { upload(task, file.files && file.files[0]); });
+    if (file) {
+      pop.querySelector('.tip-up').addEventListener('click', function () { file.click(); });
+      file.addEventListener('change', function () { upload(task, file.files && file.files[0]); });
+    }
     list.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.tip-emoji');
       if (b) { pickEmoji(task, b.getAttribute('data-emoji')); }
@@ -332,12 +372,15 @@
 
   /* A press on a mark, caught before the link it sits in opens the task. */
   function pressed(e) {
-    if (!reachable()) { return; }
     var t = e.target;
-    if (pop && t.closest && !t.closest('.ticon-pick') && !t.closest('.ticon[data-task]')) {
-      close();
+    /* A press outside closes it and does nothing else: the press that only
+       meant "not this" never opens the row or the chat under it. */
+    if (pop && t.closest && !t.closest('.ticon-pick') && !(openWith ? openFor && openFor.contains(t)
+        : t.closest('.ticon[data-task]'))) {
+      if (e.type === 'click') { e.preventDefault(); e.stopPropagation(); close(); }
       return;
     }
+    if (!reachable()) { return; }
     var m = t.closest && t.closest('.ticon[data-task]');
     if (!m) { return; }
     e.preventDefault();
@@ -347,6 +390,7 @@
   document.addEventListener('click', pressed, true);
   document.addEventListener('mousedown', function (e) {
     var t = e.target;
+    if (!reachable()) { return; }
     if (t.closest && t.closest('.ticon[data-task]')) { e.stopPropagation(); }
   }, true);
   document.addEventListener('dragstart', function (e) {
@@ -355,6 +399,7 @@
   }, true);
   document.addEventListener('keydown', function (e) {
     if (pop && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (!reachable()) { return; }
     var m = e.target && e.target.closest && e.target.closest('.ticon[data-task]');
     if (m && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -366,6 +411,12 @@
 
   window.RouhTaskIcon = {
     mark: mark,
+    /* The picker, opened from `anchor` (pressed again, it closes) for
+       anything with an emoji: `how.pick(emoji, done)` keeps it and calls
+       `done()`, or `done(words)` to say why it could not; `how.label` names
+       the picker to a screen reader. */
+    pick: function (anchor, how) { open(anchor, how); },
+    isOpenFor: function (anchor) { return !!pop && openFor === anchor; },
     /* Told whenever a task's icon is kept: (task id, {icon, img}). */
     onKept: function (tell) { heard.push(tell); }
   };

@@ -5,7 +5,7 @@
  */
 import { askDelete, CANVAS, canvasChatsFollow, canvasOn, canvasTask, CLOCK, goalsViewing, goNow,
   openTaskThread, openUnder, ownerWords, projectById, projectParts, renderThreads, tasksFrame,
-  tasksViewing, taskUrl, taskWords, threadName } from 'app/runs.js';
+  startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName } from 'app/runs.js';
 import { shared } from 'app/shared.js';
 import { $, el, linkFresh, linkTo, now } from 'app/helpers.js';
 import { tabChatKeep } from 'app/settings.js';
@@ -516,9 +516,86 @@ function onNoteSent(m) {
 function showStreamTitle(name) {
   var box = $('streamTitle');
   if (!box) return;
-  box.textContent = name || '';
+  titleWithIcon(box, name, chatById(CHATS.active));
   box.hidden = !name;
 }
+
+/* A chat's icon, and the picker a press on it opens.
+
+   Petar, 29 November 2026: "every chat has an icon. I would like to be able
+   to click that emoji and pick a different one from a long list with search.
+   we already have a search for that." A chat's icon is the emoji its title
+   starts with (`rouh/chats.py`, `ensure_emoji`), so picking one renames the
+   chat to the new emoji and the same words, and the list of chats announced
+   back draws it everywhere the chat is named. The picker is the task icon's
+   (`taskicon.js`, `RouhTaskIcon.pick`): the same search over every emoji and
+   the words each is found by.
+
+   Only a chat named by its own title has one to change: General is called
+   General Chat, and a task's own chat is called by its task. */
+function chatIconParts(chat, name) {
+  if (!chat || chat.draft || chat.id === CHATS.general) return null;
+  var title = String(chat.title || '').trim();
+  if (!title || (name != null && name !== chat.title) || !startsWithEmoji(title)) return null;
+  var cut = title.search(/\s/);
+  if (cut < 0) return null;
+  return { emoji: title.slice(0, cut), words: title.slice(cut).trim() };
+}
+
+/* `name` into `box`, its emoji a button that changes it when it is the chat's
+   own icon, and plain words otherwise. */
+function titleWithIcon(box, name, chat) {
+  var parts = chatIconParts(chat, name);
+  box.textContent = '';
+  if (!parts) { box.textContent = name || ''; return; }
+  box.appendChild(chatIconButton(chat, parts, 'chat-icon'));
+  box.appendChild(document.createTextNode(' ' + parts.words));
+}
+
+function chatIconButton(chat, parts, cls) {
+  var b = el('button', cls, parts.emoji);
+  b.type = 'button';
+  b.setAttribute('data-chat', chat.id);
+  b.setAttribute('aria-label', 'Change the icon of ' + parts.words);
+  b.title = 'Change the icon';
+  b.setAttribute('aria-haspopup', 'dialog');
+  // Enter on it is its own press, never the search box's "open this row".
+  b.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+  });
+  return b;
+}
+
+function chatIconPick(button) {
+  var picker = window.RouhTaskIcon;
+  var chat = chatById(button.getAttribute('data-chat') || '');
+  var parts = chatIconParts(chat, null);
+  if (!picker || !chat || !parts) return;
+  picker.pick(button, {
+    label: 'Icon of ' + parts.words,
+    pick: function (emoji, done) {
+      emoji = String(emoji || '').replace(/\s+/g, '');
+      if (!emoji) { done('Pick an emoji.'); return; }
+      if (emoji === parts.emoji) { done(); return; }
+      if (!send({ type: 'rename_chat', id: chat.id, title: emoji + ' ' + parts.words })) {
+        done('Rouh is not connected just now. Try again in a moment.');
+        return;
+      }
+      done();
+    }
+  });
+}
+
+// One press anywhere on the page: the chat's head, the top line on a phone,
+// and its row in the search box all draw the same button.
+document.addEventListener('click', function (e) {
+  var t = /** @type {any} */ (e.target);
+  var b = t && t.closest ? t.closest('button[data-chat].chat-icon, button[data-chat].find-chat-icon') : null;
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  chatIconPick(b);
+}, true);
 
 /* The chat's title at the top of a phone's screen, and the line it is in.
 
@@ -543,7 +620,7 @@ var LINE_SLIVER = 6;
 function showCrumbTitle(name) {
   var title = $('crumbTitle');
   if (!title) return;
-  title.textContent = name || '';
+  titleWithIcon(title, name, chatById(CHATS.active));
   title.hidden = !name;
   // After the rest of the head is written, whose chips are in the line too.
   if (!LINE.frame) LINE.frame = requestAnimationFrame(function () {
@@ -2846,4 +2923,4 @@ $('deleteChatBtn').addEventListener('click', function () {
 export { applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, forkBehind, forkBtnPaint, forkTip,
   composerKey, forkComeNow, forkHold, forkKeptStale, forkPeeked, forkKeys, keysHintPaint, touchTyping, forkMarksDraw, forkPark, forkRefused, forkReplay,
   forkResume, FORKS, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
-  showCrumb, withSendKeys };
+  chatIconButton, chatIconParts, showCrumb, withSendKeys };
