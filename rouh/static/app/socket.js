@@ -29,7 +29,7 @@ import { applyChats, chatById, CHATS, forkHold, forkKeptStale, forkPark, forkRef
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
   findMsgReveal } from 'app/search.js';
 import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH } from 'app/address.js';
-import { earlyFlush, earlyLift, panelsForChat, setMic, setVoice, showDictation, voiceKeyed } from 'app/controls.js';
+import { boxLeave, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, showDictation, voiceKeyed } from 'app/controls.js';
 import { onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
 import { notify, noteBuild, noticesHeard } from 'app/notices.js';
@@ -891,6 +891,9 @@ function handleMessage(m) {
         FORKS.resumed = forkResume(m);
       }
       if (m.chat && m.chat.fork_of) FORKS.rows[m.chat.id] = m.chat;
+      // Anywhere else, the box goes with the chat being left, and the one
+      // arriving has only its own words in it (`boxLeave`).
+      if (!FORKS.within && !FORKS.same && m.chat && m.chat.id) boxLeave(S.sessionId || CHATS.active || '', m.chat.id);
       applyChats({ active_chat: m.chat && m.chat.id, forks: m.forks });
       earlyLift();
       onChatSwitched(m);

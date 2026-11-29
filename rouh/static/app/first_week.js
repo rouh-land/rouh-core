@@ -96,9 +96,12 @@ if (form && input) {
 var DRAFT = { chat: '', typed: false };
 var DRAFT_PRE = 'unsent.';
 
-/* The chat whose box this is, or '' while that is not certain. */
+/* The chat whose box this is, or '' while that is not certain. The chat this tab is showing is the
+   one its conversation was drawn for (`S.sessionId`); a list of chats coming in from the server can
+   name another for a moment (`applyChats`), and while the two differ nothing is kept or put back. */
 function draftChat() {
   if (!CHATS.active || S.switching || ADDR.front || ADDR.wanted) return '';
+  if (!S.sessionId || String(S.sessionId) !== String(CHATS.active)) return '';
   return String(CHATS.active);
 }
 
@@ -241,8 +244,46 @@ function draftBack(text) {
   if (chat && chat === DRAFT.chat && input.value.trim()) keep(DRAFT_PRE + chat, input.value);
 }
 
-/* The old code's keys, wherever an old tab has just written one. */
-function draftSweep() { keptKeys('draft.').forEach(function (k) { keep(k, null); }); }
+/* The old code's keys, wherever an old tab has just written one. And the same words kept under two
+   chats or more, which is how a leak looks and never how a person types: an old tab carrying one
+   chat's words into the next is the one way that happens, so none of those copies is put back. */
+function draftSweep() {
+  keptKeys('draft.').forEach(function (k) { keep(k, null); });
+  /** @type {Record<string, string[]>} */
+  var by = {};
+  keptKeys(DRAFT_PRE).forEach(function (k) {
+    var n = norm(kept(k) || '');
+    if (n) (by[n] = by[n] || []).push(k);
+  });
+  Object.keys(by).forEach(function (n) {
+    if (by[n].length < 2) return;
+    by[n].forEach(function (k) { keep(k, null); });
+    // And out of this box too, when it holds them and the person did not just type them here.
+    if (input && norm(input.value) === n && input.value !== BOX.typed) {
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
+/* Petar, 29 November 2026: the words of one chat were in another's box, in another tab, and every
+   copy the earlier code kept may be such a leftover. They are let go once, the first time this code
+   runs in this browser, so nothing he did not type in a chat comes back in it. */
+if (!kept('unsent-clean')) {
+  keptKeys(DRAFT_PRE).forEach(function (k) { keep(k, null); });
+  keep('unsent-clean', '2026-11-29');
+}
+
+/* The tab has left one chat for another (`boxLeave`, app/controls.js): the box's words were that
+   chat's, kept for it, and the box is the next chat's now. */
+/** @param {string} from @param {string} text */
+function draftLeave(from, text) {
+  if (from && from === DRAFT.chat) keep(DRAFT_PRE + from, text.trim() && !saidHas(text) ? text : null);
+  DRAFT.chat = '';
+  DRAFT.typed = false;
+  BOX.typed = '';
+  BOX.restored = '';
+}
 
 /* Said words in the box that the person did not put there go again, whatever put them back. */
 function draftGuard() {
@@ -275,8 +316,12 @@ if (input && weekOn('draft_kept')) {
     var d = /** @type {CustomEvent} */ (e).detail || {};
     draftBack(String(d.text || ''));
   });
+  document.addEventListener('rouh:box-leave', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    draftLeave(String(d.from || ''), String(d.text || ''));
+  });
   window.addEventListener('storage', function (e) {
-    if (e.key && e.key.indexOf(PREFIX + 'draft.') === 0) draftSweep();
+    if (e.key && (e.key.indexOf(PREFIX + 'draft.') === 0 || e.key.indexOf(PREFIX + DRAFT_PRE) === 0)) draftSweep();
   });
   // The chat is known a moment after the page opens, and changes when another is opened.
   window.setInterval(function () { draftSweep(); draftPut(); draftGuard(); }, 500);

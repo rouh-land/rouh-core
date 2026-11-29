@@ -2011,6 +2011,24 @@ function boxBack(text) {
   document.dispatchEvent(new CustomEvent('rouh:box-back', { detail: { text: text } }));
 }
 
+/* The box is the chat's own. Petar, 29 November 2026: a question typed in General was in the box
+   of task 122's chat the moment the task was opened in that tab, and once anything more was typed
+   there it was kept as that chat's too, so a second tab showed it in both. Leaving a chat for
+   another (outside a strip of forks, whose chats keep their own boxes, `forkPark`) takes its words
+   out of the box, kept for that chat in this tab only, and the chat arriving gets back only its
+   own words, or an empty box. app/first_week.js keeps them past a reload (`rouh:box-leave`).
+   @param {string} from @param {string} to */
+var BOX_OF = /** @type {Record<string, string>} */ (Object.create(null));
+function boxLeave(from, to) {
+  if (!input || !to || to === from) return;
+  var words = input.value;
+  if (from) { if (words.trim()) BOX_OF[from] = words; else delete BOX_OF[from]; }
+  var back = BOX_OF[to] || '';
+  delete BOX_OF[to];
+  document.dispatchEvent(new CustomEvent('rouh:box-leave', { detail: { from: from || '', to: to, text: words } }));
+  if (input.value !== back) { input.value = back; growInput(); }
+}
+
 function sendTyped(asFork) {
   asFork = asFork === true;
   // The box is asking for a picture rather than a reply.
@@ -2297,7 +2315,7 @@ if (window.ResizeObserver) {
   }).observe(transcriptEl(), { childList: true });
 }
 
-export { boxBack, boxSent, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { boxBack, boxLeave, boxSent, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };
