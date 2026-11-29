@@ -1487,6 +1487,18 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
         node["ms"] = int(max(0.0, ended - row.started_at) * 1000)
     if state == "waiting" and row.question:
         node["asking"] = row.question[:400]
+    if str(row.phase or "").strip().lower() == "queued" and row.ended_at is None:
+        # Waiting its turn, not working and not waiting on the person: the open orb lists it
+        # apart, with what it waits behind and since when (`rouh/one_queue.py`).
+        from . import one_queue
+
+        detail = row.detail or ""
+        at = detail.find("Queued - ")     # a run of Codex says who pays for it first
+        node["queued"] = True
+        node["queued_because"] = detail[at + len("Queued - "):] if at >= 0 else ""
+        behind = one_queue.behind_of(row.id)
+        if behind:
+            node["queued_behind"] = behind
     # What the orb's hover and card call it: the run's own name, and the task
     # or step it belongs to. A spike only; a branch's card reads its job's.
     if not row.parent_run_id:

@@ -398,11 +398,27 @@ class Scheduler:
             # machine's: it says it will touch files a run already working says
             # it will touch. That does not hold anything else back, because the
             # next run along may be nowhere near them.
-            clash = self.would_collide(run)
+            clash, behind = self.collision(run)
             if clash:
-                self._queue(run, clash)
+                self._queue(run, clash, behind)
                 continue
             asyncio.create_task(self.p.runs.launch(run["id"]))
+
+    def hold(self, run: dict) -> tuple[str, list[dict]] | None:
+        """Why a run just asked for will wait, and the runs it waits behind, or None.
+
+        What ``admit`` is about to decide, worked out without starting or writing
+        anything, so the answer to a start can say at once that the run is queued and
+        behind what (Petar, 29 November 2026: "tell me with a message if it is queued
+        and queued behind what (name and number of run)").
+        """
+        why = self.why_wait()
+        if why:
+            return why, []
+        clash, behind = self.collision(run)
+        if clash:
+            return clash, behind
+        return None
 
     def why_wait(self) -> str | None:
         """Why a run cannot start this instant, in the person's words, or None.
@@ -429,7 +445,11 @@ class Scheduler:
         return None
 
     def would_collide(self, run: dict) -> str | None:
-        """Why this run must wait for another one working on the same files, or None.
+        """Why this run must wait for another one working on the same files, or None."""
+        return self.collision(run)[0]
+
+    def collision(self, run: dict) -> tuple[str | None, list[dict]]:
+        """Why this run must wait for others working on the same files, and those runs.
 
         The cheap prevention off card 488. A job declares up front the files it
         expects to touch, and a job whose declaration overlaps one already
@@ -442,29 +462,44 @@ class Scheduler:
         space: two repositories cannot collide with each other. A run that
         declares nothing is not held back and holds nothing back, so this is
         worth nothing to a job that says nothing and free to everything else.
+
+        Every run in the way is named, by its title and its number, because "another
+        run" said nothing anybody could look up: on 29 November 2026 a run waited 26
+        minutes behind two others and nothing said which (task 122). The list is
+        ``[{"id", "title"}]``, oldest first.
         """
         mine = _paths(run.get("expects"))
         if not mine:
-            return None
-        for other in self.p.views.runs.values():
+            return None, []
+        shared: set[str] = set()
+        behind: list[dict] = []
+        for other in sorted(self.p.views.runs.values(), key=lambda r: str(r.get("requested_at") or "")):
             if other["id"] == run["id"] or other["kind"] != "agent":
                 continue
             if other["state"] not in BUSY and not self.p.runs.launching(other["id"]):
                 continue
             if (other.get("space") or "assistant") != (run.get("space") or "assistant"):
                 continue
-            shared = _overlap(mine, _paths(other.get("expects")))
-            if not shared:
+            both = _overlap(mine, _paths(other.get("expects")))
+            if not both:
                 continue
-            what = ", ".join(sorted(shared)[:3])
-            more = len(shared) - 3
-            return (f"another run is already working on {what}"
-                    + (f" and {more} more" if more > 0 else "")
-                    + f' ("{str(other.get("title") or other["id"])[:40]}"); '
-                    "it starts when that one finishes")
-        return None
+            shared |= both
+            behind.append({"id": other["id"], "title": str(other.get("title") or "")[:120]})
+        if not behind:
+            return None, []
+        what = ", ".join(sorted(shared)[:3])
+        more = len(shared) - 3
+        named = "; ".join(f'{b["id"]}, "{b["title"][:60] or "untitled"}"' for b in behind[:3])
+        if len(behind) > 3:
+            named += f" and {len(behind) - 3} more"
+        one = len(behind) == 1
+        return ((f"another run is already working on {what}" if one
+                 else f"{len(behind)} runs are already working on {what}")
+                + (f" and {more} more" if more > 0 else "")
+                + f" ({named}); it starts when "
+                + ("that one finishes" if one else "they finish")), behind
 
-    def _queue(self, run: dict, why: str) -> None:
+    def _queue(self, run: dict, why: str, behind: list[dict] | None = None) -> None:
         """Write the reason onto the run, once, and again whenever it changes.
 
         A run changes nothing by waiting for the same thing twice, so only a
@@ -473,7 +508,10 @@ class Scheduler:
         reason.
         """
         if run.get("queued_because") != why:
-            self.p.list.append("run.queued", run=run["id"], body={"why": why})
+            body: dict = {"why": why}
+            if behind:
+                body["behind"] = behind
+            self.p.list.append("run.queued", run=run["id"], body=body)
 
     async def close_idle(self) -> None:
         """Close runs of Claude Code that finished and have sat unwatched for a while.

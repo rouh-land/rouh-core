@@ -434,6 +434,15 @@ class Client:
             raise rules.Refused("no OpenAI API key has reached the program, so a run cannot be "
                                 "billed to it. Start it on the ChatGPT subscription instead.")
         run_id = self.p.runs.request(opts, by=self.device_id, surface=self.surface or "")
+        # Whether it waits its turn, and behind which runs, said in the answer itself so
+        # whoever started it can say so at once (Petar, 29 November 2026).
+        held = None
+        run = self.p.views.runs.get(run_id)
+        if run is not None and run.get("kind") == "agent":
+            with contextlib.suppress(Exception):
+                held = self.p.scheduler.hold(run)
+        if held:
+            return {"run": run_id, "queued": held[0], "behind": held[1]}
         return {"run": run_id}
 
     async def _do_stop(self, m):

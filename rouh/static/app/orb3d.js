@@ -775,7 +775,19 @@ function paintNames(mode) {
     mine.forEach(function (l) {
       var el = names.children[n] || names.appendChild(document.createElement('div'));
       n++;
-      if (el.textContent !== l.text) { el.textContent = l.text; el.dataset.w = ''; }
+      // The name, and the run's number under it (Petar, 29 November 2026: "show the run numbers
+      // under the labels if the labels are on"), in the small mono face the numbers use elsewhere.
+      if (el.dataset.said !== l.text + '\n' + l.id) {
+        el.dataset.said = l.text + '\n' + l.id;
+        el.textContent = '';
+        var nm = el.appendChild(document.createElement('span'));
+        nm.className = 'nm';
+        nm.textContent = l.text;
+        var no = el.appendChild(document.createElement('span'));
+        no.className = 'no';
+        no.textContent = 'run ' + l.id;
+        el.dataset.w = '';
+      }
       el.className = 'orb3d-name' + (right ? '' : ' left') + (l.waiting ? ' wait' : '');
       el.hidden = false;
       // Measured once per name, not every frame: the size only changes with the words.

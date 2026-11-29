@@ -807,6 +807,45 @@ button { font: inherit; color: inherit; }
    to stay beside the shape rather than under the sliders. */
 .orb-box.with-panel .orb-stats { right: calc(var(--orb-panel-w) + 14px); }
 
+/* ---------- the runs waiting their turn, on the open orb ----------
+   Petar, 29 November 2026: "on the orb screen list the queued ones". In the
+   bottom-left corner, the other footnote to the picture beside the numbers in
+   the bottom right: the same mono face, dim, no panel round it, an hourglass
+   for its shape. Never the red of NEEDS YOU: these are waiting their turn, not
+   working and not waiting on the person. Each row is a link to its run, and
+   only the rows take the pointer, so the shape round them can still be pointed
+   at. The models' cost view covers the orb, and this goes with it. */
+.orb-queue {
+  position: absolute; left: 14px; bottom: 11px; z-index: 2;
+  width: min(330px, calc(100% - 28px)); max-height: 42%; overflow-y: auto;
+  pointer-events: none;
+  font: 500 11px/1.4 var(--mono); letter-spacing: 0.02em; color: var(--orb-label, var(--dim));
+}
+.orb-queue[hidden], .orb-usage-view:not([hidden]) ~ .orb-queue { display: none; }
+.orb-queue .oq-h {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 2px;
+  font: 500 10px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--orb-dim);
+}
+.orb-queue .oq-h svg { width: 12px; height: 12px; flex: none; }
+.orb-queue .oq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.orb-queue .oq-run {
+  pointer-events: auto; display: grid; gap: 1px; min-height: 44px; box-sizing: border-box;
+  padding: 5px 8px; margin-left: -8px; border-radius: 3px;
+  color: inherit; text-decoration: none;
+}
+.orb-queue .oq-run:hover { background: var(--orb-surface); }
+.orb-queue .oq-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.orb-queue .oq-t {
+  font: 600 12px/1.35 var(--sans); color: var(--orb-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.orb-queue .oq-m { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.orb-queue .oq-no { color: var(--orb-no); }
+.orb-queue .oq-w { color: var(--orb-dim); }
+.orb-queue .oq-b { color: var(--orb-dim); overflow-wrap: anywhere; }
+.orb-queue .oq-b .oq-no { color: var(--orb-no); }
+.orb-box.with-panel .orb-queue { width: min(330px, calc(100% - var(--orb-panel-w) - 28px)); }
+
 /* ---------- the cog wheel, and the settings behind it ----------
    The design "Orb Editor", made in Claude Design: a column down the right of
    the orb opened over the whole screen, its groups separated by a hairline,
@@ -1421,10 +1460,17 @@ button { font: inherit; color: inherit; }
   position: absolute; left: 0; top: 0;
   width: max-content; max-width: min(15em, 38vw);
   font: 700 13px/1.25 var(--sans); color: #e6f6f8; letter-spacing: 0.005em;
-  text-wrap: balance; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   text-shadow: 0 0 5px rgba(0, 0, 0, 0.95), 0 1px 2px #000, 0 0 1px #000;
   padding: 2px 3px;
+}
+.orb3d-name .nm {
+  text-wrap: balance; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+/* The run's number under its name (29 November 2026), quieter than the name and in the numbers' face. */
+.orb3d-name .no {
+  display: block; margin-top: 1px;
+  font: 500 10.5px/1.3 var(--mono); letter-spacing: 0.03em; color: #9fb4c4;
 }
 .orb3d-name.left { text-align: right; }
 .orb3d-name.wait { color: var(--orb-wait); }
@@ -1475,6 +1521,9 @@ button { font: inherit; color: inherit; }
   /* The column takes the bottom of the screen here, so the numbers rise above
      it rather than stepping in from the right. */
   .orb-box.with-panel .orb-stats { right: 14px; bottom: calc(var(--orb-panel-h) + 11px); }
+  /* On a phone the numbers take the foot of the screen, so the queue sits over them. */
+  .orb-queue { bottom: 74px; max-height: 34%; }
+  .orb-box.with-panel .orb-queue { width: calc(100% - 28px); bottom: calc(var(--orb-panel-h) + 74px); }
 }
 
 /* ---------- level meter ---------- */
@@ -8679,6 +8728,8 @@ a.att-name:hover { text-decoration: underline; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
 }
 .orb-tip .tk { color: var(--orb-no); font-weight: 600; margin-top: 1px; }
+/* The run's number, under its name (29 November 2026). */
+.orb-tip .no { color: var(--orb-dim); margin-top: 1px; }
 .orb-tip .nw {
   margin-top: 6px; padding: 3px 5px; font-weight: 600;
   background: var(--orb-wait); color: var(--panel); overflow-wrap: anywhere;

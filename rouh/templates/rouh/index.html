@@ -5185,6 +5185,11 @@ with {% asset %}, which gives it its hashed address.
           </div>
         </div>
       </section>
+      {% comment %} The runs the one program has queued, waiting their turn, listed in the
+           bottom left of the open orb (Petar, 29 November 2026: "on the orb screen list the
+           queued ones"). Drawn by `orbQueuePaint` in app/orb.js from the tree, and only on the
+           orb opened over the whole screen. After the models' cost view, which hides it. {% endcomment %}
+      <section id="orbQueue" class="orb-queue" hidden aria-labelledby="orbQueueTitle"></section>
       <button id="orbCog" class="orb-cog" type="button" hidden
               aria-expanded="false" aria-controls="orbPanel"
               aria-label="Orb settings" title="Orb settings">

@@ -523,6 +523,8 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     run_id = ""
     took = ""
     note = ""
+    #: Filled when the program queued it: why, and the runs it waits behind.
+    held: dict = {}
     billed = "api" if billing == "api" and agent == "codex" else ""
     if agent == "codex" or billed or one_fields or _the_program_first(spec, where["policy"]):
         # Each engine its own pick on the Models page (`modeldefaults.USES`).
@@ -537,7 +539,7 @@ async def start(*, brief: str, title: str = "", preset: str = "",
         model = work.model
         run_id = await _ask_the_program(one, brief, said, where, agent, expects, work,
                                         billing=billed, extra=one_fields, task=in_play,
-                                        boxes=boxes)
+                                        boxes=boxes, held=held)
         if run_id:
             took, note = ONE, (spec.note_one if spec is not None else "")
         elif one_fields:
@@ -582,13 +584,27 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     # for it. The Start box has no preset and no model reading its answer.
     if spec is not None:
         note = " ".join(x for x in (note, reported_where(chat)) if x)
+    status = "starting"
+    queued: dict = {}
+    if held.get("why"):
+        # Not started: it waits its turn, and the answer says behind what, by number and
+        # name, so it is said at once (Petar, 29 November 2026, `rouh/one_queue.py`).
+        from . import one_queue
+
+        behind = [{"id": str(b.get("id") or ""), "title": str(b.get("title") or "")}
+                  for b in held.get("behind") or () if b.get("id")]
+        status = "queued"
+        queued = {"queued_because": held["why"],
+                  **({"queued_behind": behind} if behind else {})}
+        note = " ".join(x for x in (one_queue.held_words(said, run_id, held["why"], behind), note) if x)
     if emit is not None:
         await emit({"type": "task", "id": run_id, "status": "starting", "title": said,
-                    "detail": spec.detail if spec is not None else "started",
+                    "detail": (f"Queued - {held['why']}"[:160] if queued else
+                               spec.detail if spec is not None else "started"),
                     "mode": took, "kind": kind, "model": model, "agent": agent or "claude"})
-    return {"id": run_id, "status": "starting", "title": said, "mode": took,
+    return {"id": run_id, "status": status, "title": said, "mode": took,
             "model": model, "agent": agent or "claude",
-            "workspace": written["workspace"], "policy": took, "kind": kind,
+            "workspace": written["workspace"], "policy": took, "kind": kind, **queued,
             "note": note or "It is on the orb and on the Metabolism page."}
 
 
@@ -649,7 +665,7 @@ async def _ask_the_program(one: Any, brief: str, title: str, where: dict,
                            agent: str, expects: Sequence[str],
                            work: modeldefaults.Pair | None = None, *,
                            billing: str = "", extra: dict | None = None, task: str = "",
-                           boxes: dict | None = None) -> str:
+                           boxes: dict | None = None, held: dict | None = None) -> str:
     """The one program, or an empty string when it would not or could not take it.
 
     A run is told the model its tier on the Models page says (`work`, the use
@@ -698,6 +714,10 @@ async def _ask_the_program(one: Any, brief: str, title: str, where: dict,
                               f"key: {exc} Nothing was started.") from exc
         log.warning("the one program did not take the job (%s)", exc)
         return ""
+    if held is not None and (got or {}).get("queued"):
+        # It waits its turn, and the program said behind what (`Scheduler.hold`).
+        held["why"] = str(got["queued"])
+        held["behind"] = [b for b in (got.get("behind") or []) if isinstance(b, dict)]
     return str((got or {}).get("run") or "")
 
 

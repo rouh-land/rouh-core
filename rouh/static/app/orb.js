@@ -498,6 +498,14 @@ function clampTime(sec, fallback) {
 function applyTree(root) {
   if (!root || typeof root !== 'object') return;
   haveTree = true;
+  // A run waiting its turn is not working and not waiting on the person, so it is
+  // not drawn as a branch at all: the open orb lists it apart (`orbQueuePaint`).
+  var spikes = Array.isArray(root.children) ? root.children : [];
+  var waitingTurn = spikes.filter(function (c) { return c && c.queued; });
+  if (waitingTurn.length) {
+    root = Object.assign({}, root, { children: spikes.filter(function (c) { return !(c && c.queued); }) });
+  }
+  orbQueueSet(waitingTurn);
   // Which chat Rouh's own turn is answering in, and its task, while one runs.
   // Kept after the turn ends, so the line says it while it fades.
   if (root.self && typeof root.self === 'object') SELF.who = root.self;
@@ -799,6 +807,65 @@ function durationWords(seconds) {
   return m + 'm ' + Math.round(seconds - m * 60) + 's';
 }
 
+/* ---------- the runs waiting their turn, listed on the open orb ----------
+   Petar, 29 November 2026: "on the orb screen list the queued ones". A run the
+   one program has queued behind others working on the same files, or for room on
+   the machine, is in the tree marked `queued`, with why and behind which runs
+   (`runs._node`, `rouh/one_queue.py`). It is listed in the bottom left of the open
+   orb, calm and dim like the numbers in the other corner, never red: it is
+   waiting its turn, not working and not waiting on the person. Each row opens
+   the run. */
+var ORB_QUEUE = [];
+
+// A wait in whole minutes: "under a minute", "26 min", "1 h 05 min".
+function waitWords(ms) {
+  var m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'under a minute';
+  if (m < 60) return m + ' min';
+  var mm = m % 60;
+  return Math.floor(m / 60) + ' h ' + (mm < 10 ? '0' : '') + mm + ' min';
+}
+
+function orbQueueSet(nodes) {
+  var t = now();
+  ORB_QUEUE = nodes.map(function (n) {
+    return { id: String(n.id || ''), title: String(n.run_name || n.label || n.id || 'A run'),
+             why: String(n.queued_because || ''),
+             behind: Array.isArray(n.queued_behind) ? n.queued_behind : [],
+             since: clampTime(n.opened_at, t) };
+  }).sort(function (a, b) { return a.since - b.since; });
+  orbQueuePaint();
+}
+
+function orbQueuePaint() {
+  var box = $('orbQueue');
+  if (!box) return;
+  var show = ORBX.state === 'open' && ORB_QUEUE.length > 0;
+  box.hidden = !show;
+  if (!show) return;
+  var t = now(), n = ORB_QUEUE.length;
+  var rows = ORB_QUEUE.map(function (q) {
+    var behind = q.behind.map(function (b) {
+      return '<span class="oq-no">' + escapeHtml(String(b.id || '')) + '</span> ' +
+        escapeHtml(clipWords(String(b.title || ''), 48));
+    }).join('; ');
+    var why = behind ? 'behind ' + behind : escapeHtml(clipWords(q.why || 'waiting for room to start', 90));
+    return '<li><a class="oq-run" data-inapp href="' + escapeHtml(runHref(q.id)) + '"' +
+      ' title="Open run ' + escapeHtml(q.id) + '">' +
+      '<span class="oq-t">' + escapeHtml(clipWords(q.title, 70)) + '</span>' +
+      '<span class="oq-m"><span class="oq-no">run ' + escapeHtml(q.id) + '</span>' +
+      '<span class="oq-w">waiting ' + escapeHtml(waitWords(t - q.since)) + '</span></span>' +
+      '<span class="oq-b">' + why + '</span></a></li>';
+  }).join('');
+  box.innerHTML = '<h2 class="oq-h" id="orbQueueTitle"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" ' +
+    'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4 2h8M4 14h8M5 2c0 3 6 3 6 6s-6 3-6 6M11 2c0 3-6 3-6 6s6 3 6 6"/></svg>' +
+    (n === 1 ? '1 run waiting its turn' : n + ' runs waiting their turn') + '</h2><ul class="oq-list">' + rows + '</ul>';
+}
+
+// The minutes move on while nobody's tree changes.
+setInterval(function () { if (ORB_QUEUE.length && ORBX.state === 'open') orbQueuePaint(); }, 20000);
+
 // Who runs a background job, in the words the tip and the card use.
 var OWNER_WORDS = {
   assistant: 'your assistant',
@@ -904,7 +971,12 @@ function orbTipShow(node, clientX, clientY) {
   var who = node.kind === 'worker' ? raw : node.kind === 'self' ? SELF.who : null;
   if (node.kind === 'self' && who && who.run_name) name = who.run_name;
   var task = taskLineOf(who);
+  // And the run's number under its name (Petar, 29 November 2026: "on hover, also
+  // include the run number under the title"): the job's own id, which a run of the one
+  // program is known by everywhere else, for a tool call inside it too.
+  var number = !mine && job && job.id ? String(job.id) : '';
   var lines = '<div class="l' + (who ? ' one' : '') + '">' + escapeHtml(name) + '</div>' +
+    (number ? '<div class="no">run ' + escapeHtml(number) + '</div>' : '') +
     (task ? '<div class="tk">' + escapeHtml(task) + '</div>' : '');
   if (node.state === 'waiting' && !node.fade) {
     var rec = job && typeof taskRecs !== 'undefined' ? taskRecs[job.id] || {} : {};
@@ -1015,7 +1087,7 @@ function overOpenCanvas(target) {
   // inside the box and is not a button, so without this every slider on it
   // showed the label of a line behind it and every click on one opened that
   // line's card.
-  return !!target.closest('#orbBox') && !target.closest('button, #orbPanel');
+  return !!target.closest('#orbBox') && !target.closest('button, #orbPanel, #orbQueue');
 }
 
 function coreNode() {
@@ -2825,6 +2897,7 @@ function orbShow(next) {
   // orb is what shows.
   $('orbUsage').hidden = next !== 'open';
   if (next !== 'open') orbUsageShow(false);
+  orbQueuePaint();
   orbTipHide();
   box.style.cursor = '';
 }

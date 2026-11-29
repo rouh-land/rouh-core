@@ -412,6 +412,7 @@
     ".mcp.json",
     ".claude/settings.json",
     "rouh/one_client.py",
+    "rouh/one_queue.py",
     "rouh/one_jobs.py",
     "one/peers.py",
     "one/rundoor.py"

@@ -79,7 +79,7 @@ from .brain import Brain
 from . import memory as memory_mod
 from .memory import Memory
 from . import chats as chatnames
-from . import rouh_version, one_deploy, one_version
+from . import rouh_version, one_deploy, one_queue, one_version
 from .one_client import OneClient
 from .speech import Ears, LiveEars, SpeechError, Voice
 from .timekeeper import Timekeeper
@@ -2252,7 +2252,12 @@ class OneFeed:
         if full:
             cls.runs = {r["id"]: r for r in run_list if r.get("id")}
             for run in cls.runs.values():
+                one_queue.note_run(run)
                 runs.one_run(run)
+                # Queued already when Rouh came up: its chat was told by the Rouh before
+                # (or the wait is old news), so only its start is still to be said.
+                if run.get("state") == "queued" and run.get("queued_because"):
+                    cls.queue.see(run, now=time.time() + one_queue.SETTLE * 10)
             await _announce_tasks()
             if not cls.kinds_asked:
                 cls.kinds_asked = True
@@ -2270,6 +2275,10 @@ class OneFeed:
                 cls.turn_from[str(run["id"])] = time.time()
             cls.runs[run["id"]] = run
             RunSummaries.want(run["id"])
+            one_queue.note_run(run)
+            cls.tell_queue(cls.queue.see(run))
+            if run.get("state") == "queued" and run.get("queued_because"):
+                cls._spawn(cls._queue_later(str(run["id"])))
             # The register first, so the row the tab is told is read back out
             # of the one place the task list and check_tasks are answered from
             # and cannot say anything different from either of them.
@@ -2297,6 +2306,52 @@ class OneFeed:
 
     #: When each run's current turn began, for how long the turn took.
     turn_from: dict[str, float] = {}
+    #: Which queued runs' chats have been told so, and what (`rouh/one_queue.py`).
+    queue = one_queue.Watch()
+
+    @classmethod
+    async def _queue_later(cls, run_id: str) -> None:
+        """Tell a queued run's chat once it has waited `one_queue.SETTLE` seconds.
+
+        By then the start that asked for it has written down which chat it came from
+        (`runs.came_from`), which it does only after the program has answered.
+        """
+        await asyncio.sleep(one_queue.SETTLE + 0.5)
+        cls.tell_queue(cls.queue.due(run_id))
+
+    @classmethod
+    def tell_queue(cls, notes: list[tuple[str, str]]) -> None:
+        for run_id, text in notes:
+            cls._spawn(cls._say_in_its_chat(run_id, text))
+
+    @classmethod
+    def _spawn(cls, work) -> None:
+        """A small piece of the feed's work, kept so a stop cancels it, the finished ones let go."""
+        cls.tasks = [t for t in cls.tasks if not t.done()]
+        cls.tasks.append(asyncio.create_task(work))
+
+    @classmethod
+    async def _say_in_its_chat(cls, run_id: str, text: str) -> None:
+        """One note about a queued run, in the chat that started it, as one of Rouh's messages.
+
+        Kept like a finished job's notice (`Memory.add_notice`): drawn at once on every tab in
+        that chat, read back with it afterwards, never sent to the model. A run no conversation
+        started has nowhere to be told, and its row on the Runs list says it is queued.
+        """
+        try:
+            chat = await asyncio.to_thread(runs.report_chat, run_id)
+            if not chat:
+                return
+            row = await asyncio.to_thread(memory.add_notice, chat, text)
+        except Exception:
+            log.exception("could not tell run %s's chat about its place in the queue", run_id)
+            return
+        if row is None:
+            return
+        log.info("run %s: %s", run_id, text[:160])
+        with contextlib.suppress(Exception):
+            await Hub.broadcast({"type": "transcript_add", "role": "assistant", "text": text,
+                                 "ts": time.time(), "chat": chat, "id": row, "notice": True})
 
     @classmethod
     def starter(cls, run: dict) -> str:

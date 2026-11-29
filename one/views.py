@@ -369,6 +369,9 @@ class Views:
             # the run is prompted again (`Runs.end_stale_pause`).
             "stalled": "",
             "land_reason": None, "files": [], "restarts": 0, "carried": 0, "queued_because": None,
+            # The runs it is queued behind, ``[{"id", "title"}]``, while it waits for
+            # runs working on the same files (``scheduler.collision``).
+            "queued_behind": None,
             # What its branch was made from, which land.sh needs to tell a run
             # that committed nothing from one whose commits are already on main.
             "base_sha": None,
@@ -417,6 +420,8 @@ class Views:
         run = self._run(e)
         if run:
             run["queued_because"] = b.get("why")
+            run["queued_behind"] = [{"id": str(x.get("id") or ""), "title": str(x.get("title") or "")}
+                                    for x in (b.get("behind") or []) if isinstance(x, dict)] or None
             run["state"] = "queued"
 
     def _on_run_archived(self, e, b) -> None:
@@ -497,7 +502,7 @@ class Views:
                    target=b.get("target"), flow=b.get("flow"), own=b.get("own"),
                    base_sha=b.get("base_sha") or run.get("base_sha"),
                    session_id=b.get("session_id") or run.get("session_id"),
-                   queued_because=None, last_at=e["at"])
+                   queued_because=None, queued_behind=None, last_at=e["at"])
 
     def _on_run_credentials(self, e, b) -> None:
         run = self._run(e)
@@ -1008,6 +1013,8 @@ class Views:
             node["space"] = run.get("space")
             if run["state"] == "queued":
                 node["queued"] = True
+                node["queued_because"] = run.get("queued_because")
+                node["queued_behind"] = run.get("queued_behind")
             if run.get("driver"):
                 node["driver"] = run["driver"]
             if run.get("step") and not node.get("step"):
