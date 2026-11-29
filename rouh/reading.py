@@ -62,6 +62,7 @@ says in plain words what the chat is about.
 """
 from __future__ import annotations
 
+import copy
 import html
 import json
 import logging
@@ -395,12 +396,22 @@ class Item:
     elsewhere: bool = False
     #: What its row in the strip's panel says under its title, when the group's own words are not enough.
     words: str = ""
+    #: The tokens of its outline, worked out the first time they are asked for (`short`).
+    _short: int | None = field(default=None, repr=False, compare=False)
+
+    @property
+    def short(self) -> int:
+        """The tokens of its outline. Worked out once: one look at the panel asks it of each item several times,
+        and a task with every subtask on has hundreds of items read as outlines."""
+        if self._short is None:
+            self._short = tokens(outline(self.text))
+        return self._short
 
     @property
     def sent(self) -> int:
         """The tokens of what is sent of it: its outline when it is read as one, else all of it. A choice
         left out is sized as what it would send."""
-        return tokens(outline(self.text)) if self.how == "outline" and self.text else self.tokens
+        return self.short if self.how == "outline" and self.text else self.tokens
 
     def public(self) -> dict:
         return {"id": self.id, "kind": self.kind, "label": self.label, "owner": self.owner, "path": self.path,
@@ -421,11 +432,22 @@ def _label(task) -> str:
     return subtasknotes.label(task)
 
 
-def _record(task) -> str:
-    """A task's own record: number, name, status, summary and meta, from its row."""
+_RECORD_FIELDS = ("id", "status", "summary", "meta", "state")
+
+
+def _records(ids: list[str]) -> dict[str, dict]:
+    """The rows `_record` reads, for many tasks in one query: a task's subtasks are one query, not one each."""
     from .models.objects import Task
 
-    row = Task.objects.filter(id=task.id).values("status", "summary", "meta", "state").first() or {}
+    return {r["id"]: r for r in Task.objects.filter(id__in=ids).values(*_RECORD_FIELDS)} if ids else {}
+
+
+def _record(task, row: dict | None = None) -> str:
+    """A task's own record: number, name, status, summary and meta, from its row (read here unless given)."""
+    from .models.objects import Task
+
+    if row is None:
+        row = Task.objects.filter(id=task.id).values(*_RECORD_FIELDS).first() or {}
     lines = [f"Task {_label(task)}", f"Folder: {task.folder or '(none)'}",
              f"Status: {row.get('status') or row.get('state') or 'unknown'}"]
     if row.get("summary"):
@@ -444,27 +466,191 @@ OTHER_SUFFIXES = (".txt", ".csv", ".tsv", ".json", ".yml", ".yaml", ".toml", ".i
                   ".mjs", ".ts", ".css", ".sql", ".sh", ".log", ".tex", ".rst")
 
 
-def _files(folder: Path, suffixes) -> list[Path]:
-    """The files of these kinds in a task's own folder and its own subfolders that are not steps, by name."""
+#: Folders never read, wherever they are: scratch, pictures and libraries (a step's own folder is a subtask's).
+_NEVER = frozenset({"temp", "node_modules", "images"})
+
+#: How long one look at a task's folder is trusted, in seconds: the passes of one panel (notes, pages, other
+#: files, every subtask) share it, and the next panel looks again.
+_FRESH = 2.0
+
+
+@dataclass
+class _Scan:
+    """One look at a task's folder and every folder under it but the ones never read (`_NEVER`, hidden)."""
+
+    root: str
+    #: Every file found, by its whole path: (its size, when it changed), the key a file's size is kept by.
+    files: dict[str, tuple]
+    #: Each folder found that is a task's own, the top one or a step's, and its own files by name: those
+    #: not inside a step's folder below it.
+    homes: dict[str, list[Path]]
+    #: Every folder found, the top one included.
+    dirs: set[str]
+
+
+#: The latest look at each task's folder, by the folder: (when, what was found).
+_SCANS: dict[str, tuple[float, _Scan]] = {}
+
+
+def _find(folder: str) -> list[tuple[str, str, int, str]] | None:
+    """Everything under a folder but what is never read, as (kind "d", "f" or "l", its path from the folder, its
+    size, when it changed), in one call to `find`; None when `find` cannot be used here.
+
+    One call and not a walk in Python, because each call to the disk gives Python's one lock away: on 29
+    November 2026 the panel for task 122 (45 folders, 600 files) made about 1,250 of them, and while a chat
+    turn was running each one waited about 5 ms to get the lock back, which was the 11.4 s the screen
+    reported."""
+    import subprocess
+
+    never = []
+    for name in sorted(_NEVER) + [".*"]:
+        never += ["-name", name, "-o"]
+    cmd = ["find", folder, "-mindepth", "1", "(", "-type", "d", "(", *never[:-1], ")", "-prune", ")",
+           "-o", "-type", "d", "-printf", "d 0 0 %P\\0", "-o", "-printf", "%y %s %T@ %P\\0"]
+    try:
+        done = subprocess.run(cmd, capture_output=True, timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode not in (0, 1) or (done.returncode and not done.stdout):
+        return None
+    out = []
+    for row in done.stdout.split(b"\0"):
+        if not row:
+            continue
+        bits = row.decode("utf-8", "surrogateescape").split(" ", 3)
+        if len(bits) != 4:
+            return None
+        try:
+            out.append((bits[0], bits[3], int(bits[1]), bits[2]))
+        except ValueError:
+            return None
+    return out
+
+
+def _walked(folder: str) -> list[tuple[str, str, int, str]]:
+    """What `_find` says, from a walk in Python, for a machine without `find`."""
+    import os
+
+    out = []
+    for here, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not (d.startswith(".") or d in _NEVER)]
+        rel = os.path.relpath(here, folder)
+        rel = "" if rel == "." else rel + "/"
+        for d in dirs:
+            out.append(("d", rel + d, 0, "0"))
+        for name in files:
+            try:
+                st = os.lstat(os.path.join(here, name))
+            except OSError:
+                continue
+            import stat as stat_mod
+
+            kind = "l" if stat_mod.S_ISLNK(st.st_mode) else "f" if stat_mod.S_ISREG(st.st_mode) else "?"
+            out.append((kind, rel + name, st.st_size, str(st.st_mtime_ns)))
+    return out
+
+
+def _scan(folder: Path) -> _Scan | None:
+    """A look at a task's folder (`_Scan`), kept `_FRESH` seconds; None when there is no such folder."""
+    import os
+    import time
+
     from . import subtasknotes
 
+    key = str(folder)
+    held = _SCANS.get(key)
+    if held and time.monotonic() - held[0] < _FRESH:
+        return held[1]
+    if not os.path.isdir(key):
+        return None
+    found = _find(key)
+    if found is None:
+        found = _walked(key)
+    files: dict[str, tuple] = {}
+    homes: dict[str, list[Path]] = {key: []}
+    dirs = {key}
+    for kind, rel, size, changed in found:
+        parts = rel.split("/")
+        if kind == "d":
+            dirs.add(os.path.join(key, rel))
+            if subtasknotes.step_of_folder(parts[-1]):
+                homes.setdefault(os.path.join(key, rel), [])
+            continue
+        whole = os.path.join(key, rel)
+        if kind == "l":
+            # A link is a file when what it points at is one, and it is sized by that.
+            try:
+                st = os.stat(whole)
+            except OSError:
+                continue
+            import stat as stat_mod
+
+            if not stat_mod.S_ISREG(st.st_mode):
+                continue
+            size, changed = st.st_size, str(st.st_mtime_ns)
+        elif kind != "f":
+            continue
+        files[whole] = (size, changed)
+        # Its home is the nearest step folder above it, else the task's own.
+        home = key
+        for i in range(len(parts) - 1, 0, -1):
+            if subtasknotes.step_of_folder(parts[i - 1]):
+                home = os.path.join(key, *parts[:i])
+                break
+        homes.setdefault(home, []).append(Path(whole))
+    for got in homes.values():
+        got.sort()
+    scan = _Scan(root=key, files=files, homes=homes, dirs=dirs)
+    if len(_SCANS) > 200:
+        _SCANS.clear()
+    _SCANS[key] = (time.monotonic(), scan)
+    return scan
+
+
+def _fresh_scans() -> list[_Scan]:
+    import time
+
+    now = time.monotonic()
+    return [scan for at, scan in _SCANS.values() if now - at < _FRESH]
+
+
+def _look(folder: Path) -> tuple[_Scan, list[Path]] | None:
+    """(the look that covers this task's folder, the folder's own files by name), or None when there is no such
+    folder. A step's folder inside a task's just looked at is answered from that look."""
+    key = str(folder)
+    for scan in _fresh_scans():
+        if key != scan.root and key in scan.homes and key.startswith(scan.root + "/"):
+            return scan, scan.homes[key]
+    scan = _scan(folder)
+    return (scan, scan.homes[scan.root]) if scan is not None else None
+
+
+def _stat(path: Path) -> tuple | None:
+    """(size, when it changed) of a file, from a look just taken when there is one, else from the disk."""
+    key = str(path)
+    for scan in _fresh_scans():
+        if key in scan.files:
+            return scan.files[key]
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_size, str(st.st_mtime_ns)
+
+
+def _files(folder: Path, suffixes) -> list[Path]:
+    """The files of these kinds in a task's own folder and its own subfolders that are not steps, by name."""
     if isinstance(suffixes, str):
         suffixes = (suffixes,)
+    seen = _look(folder)
+    if seen is None:
+        return []
     out: list[Path] = []
-    if not folder.is_dir():
-        return out
-    for p in sorted(folder.rglob("*")):
-        if p.suffix.lower() not in suffixes or not p.is_file():
+    top = str(folder)
+    for p in seen[1]:
+        if p.suffix.lower() not in suffixes or p.name.startswith("."):
             continue
-        rel = p.relative_to(folder)
-        parts = rel.parts[:-1]
-        # A step's folder is a subtask's, read only when the subtask is; scratch and hidden folders never.
-        if any(subtasknotes.step_of_folder(x) or x.startswith(".") or x in ("temp", "node_modules", "images")
-               for x in parts):
-            continue
-        if p.name.upper() == "AGENTS.MD" and not parts:
-            continue
-        if p.name.startswith("."):
+        if p.name.upper() == "AGENTS.MD" and str(p.parent) == top:
             continue
         out.append(p)
         if len(out) >= MOST_FILES:
@@ -472,9 +658,15 @@ def _files(folder: Path, suffixes) -> list[Path]:
     return out
 
 
-def _read(path: Path) -> str:
+def _has(folder: Path, name: str) -> bool:
+    """Whether a task's folder has this file of its own, from the look at it."""
+    seen = _look(folder)
+    return seen is not None and str(folder / name) in seen[0].files
+
+
+def _read(path: Path, size: int | None = None) -> str:
     try:
-        if path.stat().st_size > READ_MOST:
+        if (path.stat().st_size if size is None else size) > READ_MOST:
             with path.open("r", encoding="utf-8", errors="replace") as f:
                 return f.read(READ_MOST)
         return path.read_text(encoding="utf-8", errors="replace")
@@ -490,18 +682,38 @@ _SIZED: dict[tuple, int] = {}
 def _sized(path: Path, page: bool = False) -> int:
     """How many tokens a file left out comes to: the same count as when it is read (a page's words, not its
     markup), kept until the file changes, so it is worked out once."""
-    try:
-        st = path.stat()
-    except OSError:
+    st = _stat(path)
+    if st is None:
         return 0
-    key = (str(path), st.st_size, st.st_mtime_ns)
+    key = (str(path), *st)
     got = _SIZED.get(key)
     if got is None:
-        raw = _read(path)
+        raw = _read(path, st[0])
         got = tokens(html_text(raw) if page else raw)
         if len(_SIZED) > 20_000:
             _SIZED.clear()
         _SIZED[key] = got
+    return got
+
+
+#: A file read whole, as its text and its tokens, by (path, its size, when it changed): read again only once it
+#: changes, so a panel looked at twice does not read and count every note and page twice.
+_TEXTS: dict[tuple, tuple[str, int]] = {}
+
+
+def _text_of(path: Path, page: bool) -> tuple[str, int]:
+    st = _stat(path)
+    if st is None:
+        return "", 0
+    key = (str(path), *st, page)
+    got = _TEXTS.get(key)
+    if got is None:
+        raw = _read(path, st[0])
+        text = html_text(raw) if page else raw
+        got = (text, tokens(text))
+        if len(_TEXTS) > 400:
+            _TEXTS.clear()
+        _TEXTS[key] = got
     return got
 
 
@@ -510,33 +722,33 @@ def _file(kind: str, p: Path, folder: Path, root: Path, owner: str, group: str, 
     it = Item(id=f"{kind}:{rel}", kind=kind, label=str(p.relative_to(folder)), owner=owner, path=rel,
               group=group, on=read)
     if read:
-        raw = _read(p)
-        it.text = html_text(raw) if kind == "html" else raw
-        it.tokens = tokens(it.text)
+        it.text, it.tokens = _text_of(p, kind == "html")
     else:
         it.tokens = _sized(p, page=kind == "html")
     return it
 
 
 def _task_items(task, owner: str, root: Path | None, *, main: bool, group: str, read: bool,
-                what: str = "all") -> list[Item]:
+                what: str = "all", row: dict | None = None) -> list[Item]:
     """A task's record, goal, AGENTS.md, notes and pages, as one choice brings them in: everything, or (of a
     step) its notes only or its pages only. Read when `read`, else only sized."""
     from . import goals, instructions
 
-    record = _record(task)
+    record = _record(task, row)
     items = [Item(id=f"task:{task.id}", kind="task", label=("The task's record" if main else f"Task {owner}"),
                   owner=owner, text=record if read else "", tokens=tokens(record), group=group, on=read)]
     folder = (root / task.folder) if (root and task.folder) else None
-    if folder is None or not folder.is_dir():
+    # Everything below is answered from one look at the folder (`_look`), never a call to the disk each.
+    if folder is None or _look(folder) is None:
         return items
     notes, pages = what in ("all", "md"), what in ("all", "html")
     goal = folder / goals.ABOUT_FILE
-    if what == "all" and goal.is_file():
+    if what == "all" and _has(folder, goals.ABOUT_FILE):
         items.append(_file("goal", goal, folder, root, owner, group, read))
         items[-1].label = "The goal"
-    agents = instructions.in_folder(folder)
-    if notes and agents.is_file():
+    # The folder's instruction file as `instructions.in_folder` finds it: AGENTS.md, else CLAUDE.md.
+    agents = next((folder / n for n in instructions.NAMES if _has(folder, n)), None)
+    if notes and agents is not None:
         items.append(_file("agents", agents, folder, root, owner, group, read))
         items[-1].label = agents.name
     if notes:
@@ -553,7 +765,7 @@ def _task_items(task, owner: str, root: Path | None, *, main: bool, group: str, 
 def _others(task, owner: str, root: Path | None, read: bool) -> list[Item]:
     """The task's other text files: data, scripts, lists, neither notes nor pages."""
     folder = (root / task.folder) if (root and task.folder) else None
-    if folder is None or not folder.is_dir():
+    if folder is None or _look(folder) is None:
         return []
     return [_file("other", p, folder, root, owner, "others", read) for p in _files(folder, OTHER_SUFFIXES)]
 
@@ -587,14 +799,16 @@ def _said(chat_id: str) -> str:
     return got
 
 
-def _histories(task, owner: str, *, group: str, read: bool, skip: str = "") -> list[Item]:
+def _histories(task, owner: str, *, group: str, read: bool, skip: str = "",
+               chats: list | None = None) -> list[Item]:
     """The words of the chats a task owns, but `skip`: the chat being read in already sends its own. Sized by
-    the words they would send, whether they are read or left out (`_said`)."""
+    the words they would send, whether they are read or left out (`_said`). `chats` is what the task owns,
+    when the caller asked for many tasks' at once (`children_of_each`)."""
     from . import conversations
 
     st = conversations.store()
     out = []
-    for _kind, chat_id in st.children_of("task", task.id, "chat"):
+    for _kind, chat_id in (st.children_of("task", task.id, "chat") if chats is None else chats):
         if skip and chat_id == skip:
             continue
         said = _said(chat_id)
@@ -630,12 +844,9 @@ def subtasks(task) -> list:
     from . import conversations
 
     st = conversations.store()
-    out = []
-    for _kind, sid in st.children_of("task", task.id, "task"):
-        sub = st.get_task(sid)
-        if sub is not None:
-            out.append(sub)
-    return out
+    ids = [sid for _kind, sid in st.children_of("task", task.id, "task")]
+    got = st.get_tasks(ids)
+    return [got[sid] for sid in ids if sid in got]
 
 
 def _step_parent(chat_id: str):
@@ -817,7 +1028,7 @@ def items(chat_id: str, s: dict | None = None) -> tuple[object, list[Item], list
     """(the task, every item this chat may read about what it is about with whether it does and how, the
     task's subtasks). What a choice leaves out is listed with its size and never read. The task is None for
     a chat that is no task's, whose only item can be a fork's carried conversation."""
-    from . import subtasknotes
+    from . import conversations, subtasknotes
 
     s = s or settings(chat_id)
     task = task_of(chat_id)
@@ -829,6 +1040,7 @@ def items(chat_id: str, s: dict | None = None) -> tuple[object, list[Item], list
         got += _task_items(task, number, root, main=True, group="task", read=bool(s["task"]))
         got += _others(task, number, root, read=bool(s["others"]))
         subs = subtasks(task)
+        rows = _records([sub.id for sub in subs])
         picked = set(s["picked"])
         steps_on = s["subtasks"] != "none"
         for sub in subs:
@@ -837,12 +1049,14 @@ def items(chat_id: str, s: dict | None = None) -> tuple[object, list[Item], list
             chosen = s["subtasks"] != "some" or sub.id in picked
             label = subtasknotes.step_number(sub) or str(sub.number or "")
             got += _task_items(sub, label, root, main=False, group="steps" if chosen else "steps_not_chosen",
-                               read=steps_on and chosen, what=s["steps_what"])
-        for sub in subs:
-            if s["subtasks"] == "some" and sub.id not in picked:
-                continue
+                               read=steps_on and chosen, what=s["steps_what"], row=rows.get(sub.id, {}))
+        shown = [sub for sub in subs if not (s["subtasks"] == "some" and sub.id not in picked)]
+        # Every subtask's chats in one query, not one each.
+        owned = conversations.store().children_of_each("task", [sub.id for sub in shown], "chat")
+        for sub in shown:
             label = subtasknotes.step_number(sub) or str(sub.number or "")
-            got += _histories(sub, label, group="step_histories", read=bool(s["step_histories"]))
+            got += _histories(sub, label, group="step_histories", read=bool(s["step_histories"]),
+                              chats=owned.get(sub.id, []))
         step, parent = _step_parent(chat_id)
         if parent is not None:
             background = subtasknotes.background(parent, step, root)
@@ -879,8 +1093,7 @@ def plan(got: list[Item]) -> int:
             break
         if it.kind == "task":
             continue
-        short = tokens(outline(it.text))
-        total -= it.tokens - short
+        total -= it.tokens - it.short
         it.how = "outline"
     return total
 
@@ -1211,12 +1424,13 @@ def rules_listing(chat_id: str, who=None, s: dict | None = None) -> list[dict]:
     return out
 
 
-def context_listing(chat_id: str, who=None, s: dict | None = None) -> list[dict]:
+def context_listing(chat_id: str, who=None, s: dict | None = None, line: str | None = None) -> list[dict]:
     """The live context a turn of this chat can be told, beside the rules: each with what it says now when
-    there is something to say, else what it holds."""
+    there is something to say, else what it holds. `line` is the strip's line when the caller has it, so the
+    task's material is not read a second time for it."""
     s = s or settings(chat_id, who)
     reads = _reads_of(s)
-    now = _context_now(chat_id, who)
+    now = _context_now(chat_id, who, line)
     out = []
     for key, title, src, what in CONTEXT:
         said = now.get(key, "")
@@ -1228,7 +1442,7 @@ def context_listing(chat_id: str, who=None, s: dict | None = None) -> list[dict]
     return out
 
 
-def _context_now(chat_id: str, who=None) -> dict:
+def _context_now(chat_id: str, who=None, line: str | None = None) -> dict:
     """What each piece of live context says for this chat now, where it can be read without a turn."""
     from . import brain
     from .tenancy import speaking
@@ -1253,7 +1467,8 @@ def _context_now(chat_id: str, who=None) -> dict:
         take("goals", lambda: brain._goals_block(chat_id))
         take("synapse", lambda: brain._synapse_block(chat_id))
         take("general-summary", lambda: brain._general_summary_block(chat_id))
-        take("task", lambda: "Read from the task's folder: " + strip(chat_id) if task_of(chat_id) else "")
+        take("task", lambda: "Read from the task's folder: " + (strip(chat_id) if line is None else line)
+             if task_of(chat_id) else "")
     return out
 
 
@@ -1799,6 +2014,11 @@ def _org_of(who) -> str:
     return str(getattr(who, "org_id", "") or "") if who is not None else ""
 
 
+#: What a logged request's instructions, tools and per-message context come to, by (its id, whether it is this
+#: chat's, the organisation): (its tool definitions, those three rows). Counted once: 60 ms of every panel.
+_FIXED: dict[tuple, tuple[list, dict]] = {}
+
+
 def sent_now(chat_id: str, got: list[Item], who=None, s: dict | None = None) -> dict:
     """Everything the next message of this chat sends, in tokens: Rouh's instructions, the tool list and the
     context added for each message as its last message sent them (this Rouh's latest message anywhere, for a
@@ -1810,16 +2030,27 @@ def sent_now(chat_id: str, got: list[Item], who=None, s: dict | None = None) -> 
 
     s = s or settings(chat_id, who)
     row, mine = _last_request(chat_id, _org_of(who))
-    defs, texts, msgs = _pieces(row) if row is not None else ([], [], [])
     org = str((row or {}).get("org_id") or "")
-    rows: dict[str, dict] = {}
-    rows["instructions"] = {"tokens": tokencount.instructions(texts[0]) if texts else 0,
-                            "parts": _instruction_parts(org, texts[0]) if texts else []}
-    loaded = sum(1 for d in defs if isinstance(d, dict) and not d.get("defer_loading"))
-    rows["tools"] = {"tokens": tokencount.tools(defs), "loaded": loaded, "named": len(defs) - loaded,
-                     "parts": _tool_parts(defs)}
-    context = _context_parts(org, texts, msgs) if (row is not None and mine) else []
-    rows["context"] = {"tokens": sum(p["tokens"] for p in context), "parts": context, "known": bool(mine)}
+    # What a logged request was sent never changes, so it is counted once (`_FIXED`).
+    fixed_key = (row.get("id"), bool(mine), org) if row is not None else None
+    held = _FIXED.get(fixed_key) if fixed_key else None
+    if held is None:
+        defs, texts, msgs = _pieces(row) if row is not None else ([], [], [])
+        fixed: dict[str, dict] = {}
+        fixed["instructions"] = {"tokens": tokencount.instructions(texts[0]) if texts else 0,
+                                 "parts": _instruction_parts(org, texts[0]) if texts else []}
+        loaded = sum(1 for d in defs if isinstance(d, dict) and not d.get("defer_loading"))
+        fixed["tools"] = {"tokens": tokencount.tools(defs), "loaded": loaded, "named": len(defs) - loaded,
+                          "parts": _tool_parts(defs)}
+        context = _context_parts(org, texts, msgs) if (row is not None and mine) else []
+        fixed["context"] = {"tokens": sum(p["tokens"] for p in context), "parts": context, "known": bool(mine)}
+        held = (defs, fixed)
+        if fixed_key:
+            if len(_FIXED) > 100:
+                _FIXED.clear()
+            _FIXED[fixed_key] = held
+    defs, fixed = held
+    rows: dict[str, dict] = {k: copy.deepcopy(v) for k, v in fixed.items()}
     own = _history(chat_id, defs)
     parts = own["parts"]
     rows["history"] = {"tokens": sum(p["tokens"] for p in parts.values()), "messages": own["messages"],
@@ -1894,7 +2125,7 @@ def view(chat_id: str, who=None) -> dict:
     # Everything this chat can be told, for the full list: the rules, each with the switch it follows, the
     # live context, and the one line for Synapse.
     out["rules"] = rules_listing(chat_id, who, s)
-    out["context"] = context_listing(chat_id, who, s)
+    out["context"] = context_listing(chat_id, who, s, told["summary"])
     out["synapse"] = {"text": SYNAPSE_LINE, "on": bool(s["memory"])}
     # Every tool on each side, with a few words each, for the two switches' tooltips (`rouh/toolsides.py`).
     out["tools"] = tool_sides()

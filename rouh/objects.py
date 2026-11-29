@@ -1137,6 +1137,13 @@ class ObjectStore:
         row = self._one("task", task_id)
         return _task(row) if row else None
 
+    def get_tasks(self, task_ids: Sequence[str]) -> dict[str, Task]:
+        """The tasks with these ids that there are, by id, in one query: `get_task` for many at once."""
+        ids = [str(i) for i in task_ids if i]
+        if not ids:
+            return {}
+        return {row["id"]: _task(row) for row in _vals(_TABLE["task"].objects.filter(id__in=ids))}
+
     def numbered_task(self, number: int) -> Task | None:
         """The task the person calls by this number, or None. The number is
         unique, so there is at most one."""
@@ -1957,6 +1964,21 @@ class ObjectStore:
             rows = rows.filter(dst_type=_kind(child_type, "a child's type"))
         return [(t, i) for t, i in
                 rows.order_by("created_at", "id").values_list("dst_type", "dst_id")]
+
+    def children_of_each(self, owner_type: str, owner_ids: Sequence[str],
+                         child_type: str | None = None) -> dict[str, list[tuple[str, str]]]:
+        """`children_of` for many owners of one type in one query: {owner id: [(type, id), ...] oldest
+        first}, with every owner asked about in it, empty when it owns nothing."""
+        _kind(owner_type, "an owner's type")
+        out: dict[str, list[tuple[str, str]]] = {str(i): [] for i in owner_ids if i}
+        if not out:
+            return out
+        rows = tables.Link.objects.filter(rel=OWNS, src_type=owner_type, src_id__in=list(out))
+        if child_type is not None:
+            rows = rows.filter(dst_type=_kind(child_type, "a child's type"))
+        for src, t, i in rows.order_by("created_at", "id").values_list("src_id", "dst_type", "dst_id"):
+            out[src].append((t, i))
+        return out
 
     def homes(self, keys: Iterable[tuple[str, str]]) -> dict[tuple[str, str], tuple[str, str]]:
         """The task or project each of these lives in, as (type, id), by (type, id).
