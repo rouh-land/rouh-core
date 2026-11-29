@@ -1746,6 +1746,35 @@ def on_work_any(*, goal_id: str = "", quest_id: str = "") -> dict:
     return out
 
 
+def on_work_many(goal_ids) -> dict[str, dict]:
+    """`on_work_any` for many goals at once, by goal id: the goals listing asked it once a goal,
+    two queries each even when nobody decides for anybody (29 November 2026). Here the acts'
+    owners are one query and the owners somebody decides for one more, and each owner's
+    deciders are read once for all the goals."""
+    ids = [str(g) for g in goal_ids if g]
+    if not ids:
+        return {}
+    m = _models()
+    by_goal: dict[str, set] = {g: set() for g in ids}
+    for target, u, o in (m.DelegateAct.objects.filter(target__in=ids)
+                         .values_list("target", "user_id", "org_id")):
+        by_goal.setdefault(target, set()).add((u, o))
+    deciding = _deciding_owners()
+    scopes_of: dict = {}
+    out = {}
+    for goal_id in ids:
+        names, done = [], []
+        for u, o in sorted(by_goal.get(goal_id, set()) | deciding):
+            if (u, o) not in scopes_of:
+                scopes_of[(u, o)] = deciders(u, o)
+            names += [s.contact.name for s in scopes_of[(u, o)] if s.covers_task(goal_id)]
+            done += sorted(acts(u, o, target_kind="goal", target=goal_id, most=20),
+                           key=lambda d: -d["at"])[:20]
+        done.sort(key=lambda d: -d["at"])
+        out[goal_id] = {"deciders": names, "acts": done}
+    return out
+
+
 def case_tools(who, contact) -> tuple[str, ...]:
     """The tools a case's turn adds for a contact with a grant: acting on it, and reading
     what it covers."""

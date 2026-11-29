@@ -594,13 +594,15 @@ def step_label(st: dict, one: dict) -> tuple[str, str]:
     return "ready", "Ready · waits for the quest's next check"
 
 
-def for_goal(who, v: dict) -> dict:
+def for_goal(who, v: dict, *, quests=None) -> dict:
     """The goal's view with its quest's state on it, and on each step that is the quest's
-    (`exec`), for the goal map. The goal unchanged when it is no quest's."""
-    from . import quests
+    (`exec`), for the goal map. The goal unchanged when it is no quest's. `quests` is every
+    quest of theirs, when the caller has read them already (`goals.listing`)."""
+    from . import quests as quest_rows
 
     try:
-        row = next((w for w in quests.all_of(who) if w.task_id == v["id"]), None)
+        row = next((w for w in (quests if quests is not None else quest_rows.all_of(who))
+                    if w.task_id == v["id"]), None)
         if row is None:
             return v
         st = state(who, row, v=v)

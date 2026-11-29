@@ -118,6 +118,7 @@ import contextvars
 import copy
 import json
 import logging
+import os
 import re
 import time
 from datetime import date
@@ -323,6 +324,9 @@ def _store():
 
 
 def _root() -> str:
+    known = _TREE_NOW.get()
+    if known is not None:
+        return known["root"]
     from . import owning
 
     return owning._workspace()
@@ -353,6 +357,114 @@ def _metas_read_once():
         yield
     finally:
         _METAS_NOW.reset(token)
+
+
+#: Every task row and who owns which, read once for the length of a `listing` (`_tree_read_once`).
+_TREE_NOW: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_goal_tree", default=None)
+
+
+@contextlib.contextmanager
+def _tree_read_once():
+    """Inside this, `_parts`, `_owner_of` and `_goal_tasks` answer from one read of every task
+    and one of every task a task owns, rather than three queries a step.
+
+    On 29 November 2026 GET /api/goals took 12.3 s on the live Rouh while a chat turn ran: ten
+    goals with 129 steps were 424 queries, a row, its parts and its owner for every step. Idle
+    that is a third of a second, but each query gives Python's one lock up and waits for it
+    again behind the turn, and 424 of those waits were the twelve seconds. A listing writes
+    nothing, so what it read at its start is what is there for the whole of it.
+
+    The disk is asked the same way, for the same reason: every call that waits on the disk
+    gives the lock up too, and the workspace's folder was looked for 684 times and every
+    step's folder listed twice, with a look at each file in it. Inside this the workspace is
+    looked for once and each step's folder listed once (`_files`)."""
+    if _TREE_NOW.get() is not None:
+        yield
+        return
+    from .models.objects import Link
+    from .objects import OWNS
+
+    st = _store()
+    root = _root()
+    found = None
+    if st is not None:
+        try:
+            rows = {t.id: t for t in st.list_tasks(limit=None)}
+            children: dict[str, list[str]] = {}
+            owner_of: dict[str, tuple[str, str]] = {}
+            # The task's own owner may be a project: only its kind and id are needed.
+            for src_type, src_id, dst_id in (
+                    Link.objects.filter(rel=OWNS, dst_type="task")
+                    .order_by("created_at", "id").values_list("src_type", "src_id", "dst_id")):
+                owner_of[dst_id] = (src_type, src_id)
+                if src_type == "task":
+                    children.setdefault(src_id, []).append(dst_id)
+            found = {"rows": rows, "children": children, "owner": owner_of, "root": root,
+                     "files": {}}
+        except Exception:  # noqa: BLE001 - one at a time still answers
+            log.exception("every task and its owner could not be read at once")
+            found = None
+    token = _TREE_NOW.set(found)
+    try:
+        yield
+    finally:
+        _TREE_NOW.reset(token)
+
+
+#: A step folder's file names (`_files`) by its path, with the folder's own (mtime, inode) when
+#: they were read: a name is only added, taken away or renamed by changing that mtime.
+_FOLDER_NAMES: dict[str, tuple[tuple[int, int], list[str]]] = {}
+_FOLDER_NAMES_MOST = 20000
+#: How old a folder's mtime must be, in nanoseconds, before its names are kept: one changed
+#: within the clock's own tick of being read could otherwise keep the same mtime.
+_SETTLED_NS = 2_000_000_000
+
+
+def _files(folder: Path) -> list[str] | None:
+    """The names of the files directly in a step's folder that are its work, not its
+    bookkeeping (`_KEEPING`) nor hidden, in no order; None when it cannot be read.
+
+    Listing a folder waits on the disk once for every name in it, and each wait gives
+    Python's one lock up and, behind a chat turn, waits for it again: 130 step folders were
+    2.5 of the 3.3 seconds a listing took behind a busy thread. So the names are kept, and a
+    folder whose mtime has not moved is one look rather than a listing. Inside a `listing`
+    (`_tree_read_once`) a folder is not even looked at twice."""
+    known = _TREE_NOW.get()
+    key = str(folder)
+    if known is not None and key in known["files"]:
+        return known["files"][key]
+    try:
+        st = os.stat(folder)
+        stamp = (st.st_mtime_ns, st.st_ino)
+        kept = _FOLDER_NAMES.get(key)
+        if kept is not None and kept[0] == stamp:
+            names = list(kept[1])
+        else:
+            # A directory entry says whether it is a file without a look at each one.
+            with os.scandir(folder) as entries:
+                names = [e.name for e in entries
+                         if not e.name.startswith(".") and e.name not in _KEEPING
+                         and e.is_file()]
+            if time.time_ns() - st.st_mtime_ns > _SETTLED_NS:
+                if len(_FOLDER_NAMES) >= _FOLDER_NAMES_MOST:
+                    _FOLDER_NAMES.clear()
+                _FOLDER_NAMES[key] = (stamp, list(names))
+            else:
+                _FOLDER_NAMES.pop(key, None)
+    except OSError:
+        names = None
+    if known is not None:
+        known["files"][key] = names
+    return names
+
+
+def _owner_of(task_id: str) -> tuple[str, str] | None:
+    """Who owns this task, as (type, id), or None: from `_tree_read_once` when inside it."""
+    known = _TREE_NOW.get()
+    if known is not None:
+        return known["owner"].get(task_id)
+    st = _store()
+    return st.owner_of("task", task_id) if st is not None else None
 
 
 def _meta(folder: Path) -> dict:
@@ -528,8 +640,9 @@ def _goal_tasks() -> list:
     if st is None or not root:
         return []
     found = []
+    known = _TREE_NOW.get()
     with _metas_read_once():
-        for task in st.list_tasks(limit=None):
+        for task in (known["rows"].values() if known is not None else st.list_tasks(limit=None)):
             if task.number is None or not task.folder:
                 continue
             if is_goal(_meta(Path(root) / task.folder)):
@@ -582,13 +695,13 @@ def goal_of_chat(chat_id: str):
 def _parts(task_id: str) -> list:
     """A step's or a goal's own steps, leaving out one archived: a step taken off the plan
     is archived, never deleted (`rouh/delegation.py`, the task browser's Archive)."""
-    st = _store()
-    out = []
-    for _kind, ident in st.children_of("task", task_id, "task"):
-        row = st.get_task(ident)
-        if row is not None and not getattr(row, "archived_at", None):
-            out.append(row)
-    return out
+    known = _TREE_NOW.get()
+    if known is not None:
+        rows = [known["rows"].get(i) for i in known["children"].get(task_id, ())]
+    else:
+        st = _store()
+        rows = [st.get_task(ident) for _kind, ident in st.children_of("task", task_id, "task")]
+    return [row for row in rows if row is not None and not getattr(row, "archived_at", None)]
 
 
 def _all_steps(goal) -> list[tuple[object, dict, int]]:
@@ -1676,12 +1789,10 @@ def result_of(step) -> str:
     folder = _folder(step)
     if folder is None:
         return ""
-    try:
-        names = sorted(p.name for p in folder.iterdir()
-                       if p.is_file() and not p.name.startswith(".")
-                       and p.name not in _KEEPING)
-    except OSError:
+    found = _files(folder)
+    if found is None:
         return ""
+    names = sorted(found)
     for want in ("index.html", steps.STEP_FILE):
         if want in names:
             return want
@@ -1947,11 +2058,13 @@ def _run_view(run: dict, places: dict, titles: dict, reminders_by_id: dict) -> d
     return {}
 
 
-def view(goal, *, reminders_by_id: dict | None = None, delegates: bool = True) -> dict:
+def view(goal, *, reminders_by_id: dict | None = None, delegates: bool = True,
+         delegates_of: dict | None = None) -> dict:
     """One goal as the page draws it and as `goals` tells Rouh.
 
     `delegates` False leaves out who decides for it (`_delegates`), the dearest part
-    by far, for a reader that never says it: the system prompt (`block`)."""
+    by far, for a reader that never says it: the system prompt (`block`). `delegates_of` is
+    that, already read for every goal of a listing (`delegation.on_work_many`)."""
     from . import pages
 
     folder = _folder(goal) or Path("/-")
@@ -2045,11 +2158,10 @@ def view(goal, *, reminders_by_id: dict | None = None, delegates: bool = True) -
 
     top: list[dict] = []
     by_id: dict[str, dict] = {}
-    st = _store()
     for row, m, depth in everything:
         v = step_view(row, m, depth)
         by_id[row.id] = v
-        owner = st.owner_of("task", row.id)
+        owner = _owner_of(row.id)
         if depth == 1 or not owner or owner[1] not in by_id:
             top.append(v)
         else:
@@ -2117,7 +2229,9 @@ def view(goal, *, reminders_by_id: dict | None = None, delegates: bool = True) -
                              done=done, count=len(flat)),
         "boundaries": [dict(b) for b in BOUNDARIES],
         # Who decides for it by the person's grant, and what they did (`rouh/delegation.py`).
-        "delegates": _delegates(goal.id) if delegates else {"deciders": [], "acts": []},
+        "delegates": ((delegates_of[goal.id] if delegates_of is not None
+                       and goal.id in delegates_of else _delegates(goal.id))
+                      if delegates else {"deciders": [], "acts": []}),
     }
 
 
@@ -2320,12 +2434,10 @@ def _prepared(step, result: str) -> dict:
     folder = _folder(step)
     if folder is None:
         return {"files": []}
-    try:
-        names = sorted((p.name for p in folder.iterdir()
-                        if p.is_file() and not p.name.startswith(".")
-                        and p.name not in _KEEPING), key=lambda n: (n != result, n.lower()))
-    except OSError:
+    found = _files(folder)
+    if found is None:
         return {"files": []}
+    names = sorted(found, key=lambda n: (n != result, n.lower()))
     files = []
     for name in names[:12]:
         page = name.lower().endswith((".html", ".htm"))
@@ -2343,7 +2455,7 @@ def explainer_href(step) -> str:
     if not getattr(step, "folder", ""):
         return ""
     folder = _folder(step)
-    if folder is not None and (folder / EXPLAINER).is_file():
+    if folder is not None and EXPLAINER in (_files(folder) or ()):
         return pages.url_for(f"{step.folder}/{EXPLAINER}")
     return objectindex.doc_url(step.folder, EXPLAINER_DOC)
 
@@ -2423,7 +2535,7 @@ def listing(who=None, *, delegates: bool = True) -> list[dict]:
     (`reminders._mine`). The goals themselves are the workspace's, like every
     task in it. `delegates` is as for `view`.
     """
-    with _metas_read_once():
+    with _metas_read_once(), _tree_read_once():
         return _listing(who, delegates=delegates)
 
 
@@ -2436,13 +2548,28 @@ def _listing(who, *, delegates: bool) -> list[dict]:
     by_id = {}
     if who is not None:
         by_id = {r.id: r for r in reminders.rows(who, include_done=False)}
-    views = [view(g, reminders_by_id=by_id, delegates=delegates) for g in goals]
+    delegates_of = None
+    if delegates:
+        from . import delegation
+
+        try:
+            delegates_of = delegation.on_work_many([g.id for g in goals])
+        except Exception:
+            log.exception("who decides for the goals could not be read at once")
+    views = [view(g, reminders_by_id=by_id, delegates=delegates, delegates_of=delegates_of)
+             for g in goals]
     if who is not None:
         # A goal that is also a quest says on its steps what the quest's beats will do
         # next, from the one calculation the quest's page draws too (`rouh/questcheck.py`).
-        from . import questcheck
+        # The quests are read once for every goal, not once a goal.
+        from . import questcheck, quests
 
-        views = [questcheck.for_goal(who, v) for v in views]
+        try:
+            theirs = quests.all_of(who)
+        except Exception:
+            log.exception("the quests could not be read")
+            theirs = None
+        views = [questcheck.for_goal(who, v, quests=theirs) for v in views]
     return views
 
 
