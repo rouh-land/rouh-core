@@ -734,6 +734,7 @@ urlpatterns = [
     path("api/reminders/save", clock.reminders_save),
     path("api/reminders/act", clock.reminders_act),
     path("api/reminders/read", clock.reminders_read),
+    path("api/clock", clock.clock_rows),
     path("api/goals", clock.goals_list),
     path("api/goals/save", clock.goals_save),
     path("api/goals/step", clock.goals_step),

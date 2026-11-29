@@ -1270,7 +1270,7 @@ def _goal_step_now(who, folder: str) -> dict | None:
             yield s
             yield from flat(s.get("parts"))
 
-    for goal in goals.listing(who):
+    for goal in goals.listing(who, delegates=False):
         for step in flat(goal.get("steps")):
             if step.get("folder") == folder:
                 return step

@@ -801,18 +801,25 @@ class Guests:
                 role=role, guest_id=guest_id, created_at=time.time(), via=via, **extra)
         return _person(row), True
 
-    def with_addresses(self, who, emails) -> list[dict]:
-        """What this person shared with any of these addresses, pages and tasks alike."""
+    def with_addresses(self, who, emails, *, tasks_only: bool = False) -> list[dict]:
+        """What this person shared with any of these addresses, pages and tasks alike.
+
+        `tasks_only` is the shares of tasks alone, which follow their own moves, so the
+        pages are not followed first (`_follow`): who decides for each goal asked that of
+        every contact, and paid for every shared page on disk (29 November 2026)."""
+        from . import taskshare
         from .models import PageGuest
 
         emails = sorted({clean_email(e) for e in emails or ()} - {""})
         if not emails:
             return []
-        _follow(force=False)
+        if not tasks_only:
+            _follow(force=False)
         with self._lock:
-            rows = list(PageGuest.objects
-                        .filter(user_id=who.user_id, org_id=who.org_id, email__in=emails)
-                        .order_by("created_at", "token")[:LIST_MAX])
+            q = PageGuest.objects.filter(user_id=who.user_id, org_id=who.org_id, email__in=emails)
+            if tasks_only:
+                q = q.filter(rel__startswith=taskshare.PREFIX)
+            rows = list(q.order_by("created_at", "token")[:LIST_MAX])
         return [_person(row) for row in rows]
 
     def remove(self, who, token: str) -> bool:

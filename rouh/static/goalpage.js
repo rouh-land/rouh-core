@@ -119,6 +119,12 @@
     toastTimer = setTimeout(function () { toastEl.hidden = true; }, 9000);
   }
 
+  // Rouh around the page is told a goal is on its canvas, so it reads the goals again when
+  // one changes; it reads them for no other task's page (`goalShown` in app/cards.js).
+  if (framed) {
+    try { window.parent.postMessage({ type: 'rouh-page-goalshown' }, '*'); } catch (err) {}
+  }
+
   var seq = 0, asked = {};
   window.addEventListener('message', function (e) {
     var m = e.data;

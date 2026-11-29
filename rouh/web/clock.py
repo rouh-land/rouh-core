@@ -12,6 +12,9 @@
     POST /api/reminders/read      {words}: a sentence read into when, a title and a
                                   description
                                   by Luna (`reminder_words.read`), saved nowhere
+    GET  /api/clock               what the sidebar's two rows say: the next reminder,
+                                  and how many goals there are (`timekeeper.summary`),
+                                  with no plan drawn
     GET  /api/goals               every goal, with its plan
     POST /api/goals/save          {name, about}: a new goal, and Rouh asking
                                   about it in its own chat
@@ -275,6 +278,20 @@ async def reminders_act(request: HttpRequest):
     except ValueError as exc:
         return refuse(str(exc), 400, **(await _reminders(me)))
     return answer({"ok": True, **(await _reminders(me))}, headers=NO_STORE)
+
+
+@only("GET")
+@their_clock
+async def clock_rows(request: HttpRequest):
+    """The sidebar's Clockwork and Goals rows, for a page that shows neither list: the next
+    reminder and the goals' count, never the goals' plans (29 November 2026)."""
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    keeper = _keeper()
+    if keeper is None:
+        return refuse("Clockwork is not running yet. Try again in a moment.", 503)
+    return answer(await asyncio.to_thread(keeper.summary, me), headers=NO_STORE)
 
 
 @only("GET")

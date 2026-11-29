@@ -67,8 +67,16 @@ ROOT = ""
 #: How often `follow` looks over every path when nobody forces it.
 FOLLOW_EVERY = 30.0
 
+#: How often a page looked for everywhere and not found is looked for again, unforced: each
+#: look reads the whole workspace's tree, two seconds on a big one, and a page whose folder
+#: was deleted is never found (`_lost`). A move Rouh makes forces a follow (`moved`).
+LOST_EVERY = 600.0
+
 _lock = threading.Lock()
 _last_follow = 0.0
+
+#: Paths looked for and not found, with when (`LOST_EVERY`).
+_lost: dict[str, float] = {}
 
 #: git's renames in each workspace, by the commit they were read at (`_trail`).
 _trails: dict[str, tuple[str, dict[str, str]]] = {}
@@ -404,8 +412,19 @@ def follow(root=None, *, force: bool = False) -> list[tuple[str, str]]:
         try:
             tree: dict | None = None
             trail: dict | None = None
-            for rel in sorted(_referenced()):
-                if (base / rel).is_file() and remember_or_same(rel, base):
+            from .models import PagePlace
+
+            rels = sorted(_referenced())
+            # Every path's place in one query, not one a path: 863 of them were 1.7 s of
+            # whatever reading came first in each half minute, the goals among them
+            # (29 November 2026).
+            places = {r["rel"]: r for r in PagePlace.objects.filter(rel__in=rels)
+                      .values("rel", "object_id", "sub")}
+            for rel in rels:
+                if (base / rel).is_file() and remember_or_same(rel, base, place=places.get(rel)):
+                    _lost.pop(rel, None)
+                    continue
+                if not force and now - _lost.get(rel, 0.0) < LOST_EVERY:
                     continue
                 if tree is None:
                     tree = _folders(base)
@@ -415,16 +434,23 @@ def follow(root=None, *, force: bool = False) -> list[tuple[str, str]]:
                 if new and new != rel:
                     _repoint(rel, new, base)
                     moved.append((rel, new))
+                    _lost.pop(rel, None)
+                else:
+                    _lost[rel] = now
         except Exception:  # noqa: BLE001 - a page that cannot be followed is only a 404
             log.exception("following moved pages stumbled")
     return moved
 
 
-def remember_or_same(rel: str, base: Path) -> bool:
-    """True when the page at `rel` is the one the path has always named."""
+def remember_or_same(rel: str, base: Path, *, place=False) -> bool:
+    """True when the page at `rel` is the one the path has always named.
+
+    `place` is its row as `follow` read it with every other (None when it has none);
+    left out, it is read here."""
     from .models import PagePlace
 
-    place = PagePlace.objects.filter(rel=rel).values("object_id", "sub").first()
+    if place is False:
+        place = PagePlace.objects.filter(rel=rel).values("object_id", "sub").first()
     if place is None:
         remember(rel, base)
         return True

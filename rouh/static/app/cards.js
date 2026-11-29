@@ -5042,6 +5042,17 @@ function taskGoalRevise(frame, m) {
     });
 }
 
+// The folder of the goal whose own page said it is on the canvas (`rouh-page-goalshown`,
+// `goalpage.js`): the one page besides Goals that draws the goals' plans.
+var GOAL_SHOWN = '';
+
+// Whether a goal's own page is on the canvas now, so the goals are worth reading for it.
+// Any other task's page has none, and is not a reason to read every goal.
+function goalShown() {
+  var frame = tasksFrame();
+  return !!GOAL_SHOWN && !!frame && tasksViewing() && goalMapFolder(frame) === GOAL_SHOWN;
+}
+
 // The goals as they now are, to a goal's page on the canvas, which draws
 // itself again if its goal is among them (`goalpage.js`).
 function goalMapTell(goals) {
@@ -5288,6 +5299,7 @@ window.addEventListener('message', function (e) {
              && m.type !== 'rouh-page-chat' && m.type !== 'rouh-page-upload'
              && m.type !== 'rouh-page-dismiss' && m.type !== 'rouh-page-goal'
              && m.type !== 'rouh-page-goalmap' && m.type !== 'rouh-page-goalrevise'
+             && m.type !== 'rouh-page-goalshown'
              && m.type !== 'rouh-page-view' && m.type !== 'rouh-askai'
              && m.type !== 'rouh-page-task' && m.type !== 'rouh-page-feedback'
              && m.type !== 'rouh-page-decision' && m.type !== 'rouh-page-height'
@@ -5383,6 +5395,10 @@ window.addEventListener('message', function (e) {
   }
   if (m.type === 'rouh-page-feedback') {
     gtFromPage(frame, m);
+    return;
+  }
+  if (m.type === 'rouh-page-goalshown') {
+    GOAL_SHOWN = goalMapFolder(frame);
     return;
   }
   if (m.type === 'rouh-page-goalmap') {
@@ -7408,7 +7424,7 @@ document.addEventListener('keydown', function (e) {
 export { ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
   cardsAdriftSay, cardsBackInPlace, cardsGoOut, cardsSettle, cardsUncover, CARDVIEW, cardViewClose,
   cardViewing, cardWaysSay, clearTheCards, clockOf, composeKept, composeSaid, contactNoteSaid,
-  contentOpen, drawnClose, drawnOpen, FILING, footnotes, frameLoad, goalMapTell, goToAddress,
+  contentOpen, drawnClose, drawnOpen, FILING, footnotes, frameLoad, goalMapTell, goalShown, goToAddress,
   inboxChanged, inboxLost, inboxSaid, layerOpen, LAYERS, loadOlderCards, mdCells, mdIsRule,
   notedConflicts, onConflictDone, openCardView, paintCovered, pickSaid, projectSaidIt,
   renderBlock, renderCard, renderMarkdown, resetCanvas, resetStreamCards, showConflictCard,

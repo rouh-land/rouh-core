@@ -2541,6 +2541,22 @@ def listing(who=None, *, delegates: bool = True) -> list[dict]:
         return _listing(who, delegates=delegates)
 
 
+def counts() -> dict:
+    """How many goals there are, and how many are not complete: what the sidebar's Goals row
+    says, read from the goal tasks and their rows alone, without drawing a single plan.
+
+    The row used to read the whole listing for its one number on every socket handshake and
+    every change anywhere (`timekeeper.summary`), with who decides for each goal (29 November
+    2026)."""
+    from . import taskmeta
+
+    with _metas_read_once(), _tree_read_once(), taskmeta.read_once():
+        found = _goal_tasks()
+        done = sum(1 for g in found
+                   if str(_meta(_folder(g) or Path("/-")).get("status") or "") == "done")
+    return {"count": len(found), "open": len(found) - done}
+
+
 def _listing(who, *, delegates: bool) -> list[dict]:
     from . import reminders
 

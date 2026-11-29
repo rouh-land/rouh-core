@@ -271,7 +271,8 @@ def _records(user_id, org_id, contact) -> list[dict]:
 
     if contact is None or not getattr(contact, "addresses", None):
         return []
-    return [p for p in sharing.Guests().with_addresses(_Who(user_id, org_id), contact.addresses)
+    return [p for p in sharing.Guests().with_addresses(_Who(user_id, org_id), contact.addresses,
+                                                     tasks_only=True)
             if taskshare.is_task(p["rel"]) and p.get("via") != task_access.TICK]
 
 

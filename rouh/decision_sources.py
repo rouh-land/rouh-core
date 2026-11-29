@@ -702,7 +702,8 @@ class GoalSource(Source):
         from . import goals
 
         try:
-            return goals.listing(who)
+            # Who decides for each goal is never said here, and was most of its time.
+            return goals.listing(who, delegates=False)
         except Exception:
             log.exception("decisions: the goals could not be read")
             return None

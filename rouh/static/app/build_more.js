@@ -649,6 +649,11 @@ function slowRunOn(title) {
 function slowSay(path, ms, status, timing, later) {
   var key = path.split('?')[0];
   seen('slow', 'GET ' + key + ' took ' + (ms / 1000).toFixed(1) + ' s', path);
+  // A reading for something not on the screen (`X-Rouh-Later: now`: the sidebar's rows, a
+  // list whose page is closed) kept nobody waiting: it is listed in What went wrong here and
+  // never said as a notice. "Your goals were slow" on a screen with no goals on it was this
+  // (29 November 2026).
+  if (later === 'now') return;
   if (SLOW.said.length >= 2 || !QUICK.code || SLOW.asking.indexOf(key) >= 0) return;
   SLOW.asking.push(key);
   realFetch('/api/build-quick/slow', { method: 'POST', credentials: 'same-origin',

@@ -145,12 +145,11 @@ class Timekeeper:
     def _summary(self, who) -> dict:
         live = [r for r in reminders.rows(who, include_done=False) if r.state == "on"]
         nxt = min(live, key=lambda r: r.next_at or 9e18) if live else None
-        views = goals.listing(who)
         return {
             "reminders": {"count": len(live),
                           "next": reminders.view(nxt) if nxt is not None else None},
-            "goals": {"count": len(views),
-                      "open": sum(1 for g in views if g["status"] != "done")},
+            # The count alone, never the plans (`goals.counts`).
+            "goals": goals.counts(),
             "telegram": bool(self.telegram and self.telegram.configured()),
         }
 

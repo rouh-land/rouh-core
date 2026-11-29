@@ -16,7 +16,7 @@ import { S, send } from 'app/socket.js';
 import { clockOfMs, orbExpand, orbPlace, orbWanted, ORBX } from 'app/orb.js';
 import { scrollDown } from 'app/transcript.js';
 import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, FILING,
-  footnotes, frameLoad, goalMapTell, goToAddress, layerOpen, mdCells, mdIsRule, renderBlock,
+  footnotes, frameLoad, goalMapTell, goalShown, goToAddress, layerOpen, mdCells, mdIsRule, renderBlock,
   renderMarkdown, showLayer, sourcesLast, standingDown, svgEl, taskPageFolder, WORKSPACE_ROUTE } from 'app/cards.js';
 import { chatById, chatMenuShow, CHATS, FORKS, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
 import { detachAsk } from 'app/search.js';
@@ -17337,10 +17337,19 @@ function goalsLoad() {
   });
 }
 
-// Both, for the sidebar's two rows: when the socket comes up.
+// The sidebar's two rows, when the socket comes up: the next reminder and the goals' count,
+// from `/api/clock`, which draws no plan. A list is read only where it is on the screen: its
+// page, or a goal's own page on the canvas. Every handshake used to read every goal whole, on
+// General, the Guide, a task and every other screen (29 November 2026).
 function clockLoad() {
-  remindersLoad();
-  goalsLoad();
+  clockGet('/api/clock', true).then(function (data) {
+    if (!data || !data.goals) return;
+    CLOCK.summary = data;
+    CLOCK.telegram = !!data.telegram;
+    clockRows();
+  }).catch(function () { /* the rows keep what they said */ });
+  if (remindersViewing()) remindersLoad();
+  if (goalsViewing() || goalShown()) goalsLoad();
 }
 
 function remindersTake(data) {
@@ -17375,7 +17384,8 @@ function clockHeard(m) {
   if (goalsViewing() && !CLOCK.gEditing && !CLOCK.busy) goalsLoad();
   // A goal's own page on the canvas draws itself again from what
   // comes back (`goalMapTell`): Rouh finished a step, another tab pressed.
-  else if (!goalsViewing() && tasksViewing() && CANVAS.at.indexOf(TASK_PREFIX) === 0) goalsLoad();
+  // Only a goal's: any other task's page has no goal on it to draw.
+  else if (!goalsViewing() && goalShown()) goalsLoad();
   else if (!goalsViewing()) CLOCK.goals = null;
 }
 
