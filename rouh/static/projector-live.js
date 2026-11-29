@@ -56,6 +56,10 @@
       // a new term" - so the old one is Standby, and Asleep means only the sleep mode.
       ['standby', 'Standby'], ['listening', 'Listening'], ['follow', 'Window'], ['thinking', 'Question sent'],
       ['speaking', 'Speaking'], ['stopped', 'Stopped'], ['sleeping', 'Asleep'], ['offline', 'Offline']] },
+    // Task 122, step 122-55 (Petar, 30 November 2026: "can we display. on the control page and the projector page if
+    // someone is looking at you ... say it "ON/OFF" on screen"): the robot's seeing part says whether a face looks
+    // straight at its camera, and whose. Neither lamp lit: not known (its seeing part is off, or the robot is out).
+    { id: 'look', name: 'Looking', how: 'one', lamps: [['on', 'ON'], ['off', 'OFF']] },
     { id: 'mic', name: 'Mic', how: 'each', lamps: [
       ['wake', 'Wake word'], ['question', 'Question'], ['deaf', 'Deaf'], ['wakeup', '"Wake up" only']] },
     { id: 'sound', name: 'Sound', how: 'one', meter: true, lamps: [
@@ -77,7 +81,7 @@
     var status = el('section', 'lv-status');
     status.setAttribute('aria-label', 'What the voice is doing now');
     var lamps = {};
-    var meterFill = null, meterTick = null, toolName = null, waitLeft = null, levelText = null;
+    var meterFill = null, meterTick = null, toolName = null, waitLeft = null, levelText = null, lookWho = null;
     GROUPS.forEach(function (g) {
       var row = el('div', 'lv-group lv-' + g.how);
       row.setAttribute('data-group', g.id);
@@ -97,6 +101,7 @@
         if (g.id === 'rouh' && l[0] === 'tool') { toolName = el('span', 'extra'); li.appendChild(toolName); }
         if (g.id === 'rouh' && l[0] === 'waiting') { waitLeft = el('span', 'extra'); li.appendChild(waitLeft); }
         if (g.id === 'robot' && l[0] === 'sleeping') li.appendChild(el('span', 'extra', 'say "Rouh, wake up"'));
+        if (g.id === 'look' && l[0] === 'on') { lookWho = el('span', 'extra'); li.appendChild(lookWho); }
         list.appendChild(li);
         lamps[g.id + '.' + l[0]] = { li: li, sr: state };
       });
@@ -516,6 +521,11 @@
         lit('robot.' + l[0], l[0] === mode);
         lamps['robot.' + l[0]].li.classList.toggle('stale', !wallLive && l[0] === lastMode);
       });
+      // Someone looking at the robot (122-55): ON with the name (or "someone"), OFF, or neither when not known.
+      var look = live && typeof r.looking === 'boolean' ? r.looking : null;
+      lit('look.on', look === true);
+      lit('look.off', look === false);
+      if (lookWho) lookWho.textContent = look === true ? (r.looking_who || 'someone') : '';
       // Asleep, the wake word is heard and ignored; only the word listener's "wake up" counts.
       lit('mic.wake', live && !!r.wake_ears && !r.sleeping);
       lit('mic.wakeup', live && !!r.sleeping);

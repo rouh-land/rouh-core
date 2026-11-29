@@ -16,7 +16,8 @@ So, per person, in this process's memory only (as `projector._seen` is):
   (`rouh/devices.py` ALLOWED_IN) whenever its mode changes and a few times a second while sound comes in: its mode
   (asleep, listening, follow, thinking, speaking, recording, stopped), whether it is asleep by request (`sleeping`,
   task 122 step 122-53: "Rouh, go to sleep"; its mode "asleep" is only the ordinary wait for its name, which the
-  wall calls Standby), which ears are on, whether the room is quiet,
+  wall calls Standby), whether someone is looking straight at its camera and who (`looking`, `looking_who`, task
+  122 step 122-55), which ears are on, whether the room is quiet,
   has sound, or has a voice in it (its own Silero speech model), the level, and the moments that matter (a wake word
   taken or dropped, a question ended, "Rouh heard no words").
 * **What Rouh does with it** (`rouh`): read off the robot's own socket as it goes past (`Session.send`, every
@@ -165,7 +166,10 @@ def came_in(device: dict | None, msg: dict) -> None:
 #: The robot's report: only these keys, each short, are kept.
 ROBOT_KEYS = ("mode", "for_s", "wake_ears", "question_ears", "deaf", "sound", "level", "noise", "line", "speech_line",
               "voice_p", "light",
-              "held", "playing", "chain", "window_s", "stt_ok", "version", "sleeping")
+              "held", "playing", "chain", "window_s", "stt_ok", "version", "sleeping",
+              # task 122, step 122-55: someone looking straight at the robot's camera (True, False, or None when
+              # its seeing part is off), and their names, from the robot's rouh-see
+              "looking", "looking_who")
 
 
 def _robot(live: _Live, msg: dict) -> None:
