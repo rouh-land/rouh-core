@@ -187,7 +187,7 @@ function showCrumb() {
   // And on a phone at the top of the screen, in the line with what it
   // belongs to (`crumbLineRest`). Not for the main chat, whose chip is
   // already its name.
-  showCrumbTitle(chat && chat.id === CHATS.general && !chat.fork_of
+  showCrumbTitle(chat && (chat.id === CHATS.general || isRobotChat(chat)) && !chat.fork_of
     && !(chat.owned_by && chat.owned_by.type === 'task') && !chat.folder_id ? '' : name);
   // A fork's glyph says what it is a fork of, and goes back there
   // (`rouh/forks.py`).
@@ -304,19 +304,30 @@ function showCrumb() {
   // so I know I am in that chat." So it has the same chip a task's chat has,
   // with the coral and its name in place of the task's mark.
   var main = !!chat && chat.id === CHATS.general && !forkOf && !ofTask && !project;
+  // The Robot chat has a fixed name and mark of its own the same way, a robot where General
+  // has its coral (Petar, 29 November 2026: "just like general rouh chat, the robot chat
+  // should have a title and an icon too"; `rouh/robotchat.py`).
+  var robot = !!chat && isRobotChat(chat) && !forkOf && !ofTask && !project;
   // A chat that belongs to General as a fork that started fresh (`forks.belong`): every chat is
   // General, a fork of it, or a task's (Petar, 15 November 2026), so it says so, with the way to
   // General in the chip the way up from a subtask uses.
   showGeneralHome(!!chat && !!chat.of_general && !forkOf && !ofTask && !project);
-  var show = !!(project || ofTask || main);
+  var show = !!(project || ofTask || main || robot);
   crumb.hidden = !show;
   linkFresh(crumb);
   // A task is drawn with a task's mark rather than the folder, which is a
   // project's: "a folder icon, which means this is a chat part of a
   // project" (Petar, 23 September 2026), and this is a task.
   crumb.classList.toggle('is-task', ofTask);
-  crumb.classList.toggle('is-main', main);
+  crumb.classList.toggle('is-main', main || robot);
   if (!show) return;
+  if (robot) {
+    $('crumbProjectEmoji').textContent = '🤖';
+    $('crumbProjectName').textContent = name;
+    crumb.title = 'This is ' + name + ', the chat of Rouh\'s robot body. Press to see the latest chats.';
+    crumb.setAttribute('aria-label', name + ', the chat of Rouh\'s robot body. Show the latest chats');
+    return;
+  }
   if (main) {
     $('crumbProjectEmoji').textContent = '🪸';
     $('crumbProjectName').textContent = name;
@@ -533,6 +544,12 @@ function showStreamTitle(name) {
 
    Only a chat named by its own title has one to change: General is called
    General Chat, and a task's own chat is called by its task. */
+/* The person's Robot chat, at its fixed id (`rouh/robotchat.py`, `PREFIX`). */
+/** @param {any} chat */
+function isRobotChat(chat) {
+  return !!chat && String(chat.id || '').indexOf('robot-') === 0;
+}
+
 function chatIconParts(chat, name) {
   if (!chat || chat.draft || chat.id === CHATS.general) return null;
   var title = String(chat.title || '').trim();
