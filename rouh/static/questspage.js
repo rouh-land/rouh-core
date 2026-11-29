@@ -206,9 +206,11 @@
   }
   function listLoad() {
     // Only a count in the navigation hangs on it until the page is opened, so it is asked in the
-    // lane kept for work nobody is waiting on (`rouh.dbwork.later`).
+    // lane kept for work that is not first, on its own threads and without waiting for a chat
+    // turn to end (`now`, `rouh.dbwork.later(wait=False)`): with `1` it waited the whole 30 s
+    // behind a long answer.
     return fetch('/api/quests', { credentials: 'same-origin', cache: 'no-store',
-                                  headers: W.open ? {} : { 'X-Rouh-Later': '1' } })
+                                  headers: W.open ? {} : { 'X-Rouh-Later': 'now' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !j.quests) return;

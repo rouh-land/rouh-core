@@ -97,7 +97,8 @@ def later(wait: bool = True):
     wait for each other instead, and Python's one lock is shared between
     their two threads and everything else, rather than everything else
     waiting for a thread at all. The page says which of its requests are
-    these, with the header `X-Rouh-Later: 1` (`rouh/project/asgi.py`).
+    these, with the header `X-Rouh-Later: 1` (`rouh/project/asgi.py`), and
+    `X-Rouh-Later: now` for `wait` False.
 
     `wait` False is for work a page being opened does want, only not first (the lists after
     its handshake): it goes to the lane without waiting for the person's own work to finish

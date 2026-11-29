@@ -643,6 +643,21 @@ function slowSay(path, ms, status) {
   });
 }
 
+/** The `X-Rouh-Later` a reading was asked with, or "". @param {any} input @param {any} init */
+function laterOf(input, init) {
+  try {
+    var h = (init && init.headers) || (typeof input === 'object' && input && input.headers) || null;
+    if (!h) return '';
+    if (typeof h.get === 'function') return h.get('X-Rouh-Later') || '';
+    if (Array.isArray(h)) {
+      var row = h.find(function (kv) { return String(kv[0]).toLowerCase() === 'x-rouh-later'; });
+      return row ? String(row[1]) : '';
+    }
+    for (var k in h) if (k.toLowerCase() === 'x-rouh-later') return String(h[k]);
+  } catch (err) { /* a header we cannot read is not one */ }
+  return '';
+}
+
 if (quickOn('request_slow') && !FRAMED) {
   var fetchBefore = window.fetch;
   window.fetch = function (input, init) {
@@ -657,6 +672,9 @@ if (quickOn('request_slow') && !FRAMED) {
     // Only Rouh's own readings: a change may take its time on purpose.
     if (at.origin !== location.origin || method !== 'GET' || at.pathname.indexOf('/api/') !== 0
         || at.pathname.indexOf('/api/build-') === 0) return fetchBefore(input, init);
+    // Nor one the page asked to wait behind the person's own work (`X-Rouh-Later: 1`, the
+    // offline copy and the sidebar's rows): its time is spent waiting on purpose.
+    if (laterOf(input, init) === '1') return fetchBefore(input, init);
     var started = Date.now();
     var hiddenAt = document.visibilityState === 'hidden';
     var renewingAt = !!S.renewing;

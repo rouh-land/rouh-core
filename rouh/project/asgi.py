@@ -157,16 +157,22 @@ async def application(scope, receive, send):
     # filling itself, a count for the navigation - does its work in the lane
     # kept for that, so it never holds a thread the conversation needs
     # (`rouh.dbwork.later`).
-    if scope["type"] == "http" and _later(scope):
+    # `X-Rouh-Later: now` is a small reading a screen shows, only not first (the quest count in
+    # the navigation): the lane's own threads, without waiting for the person's work to end
+    # (`dbwork.later(wait=False)`). On 29 November 2026 it was asked with `1`, waited the
+    # whole 30 s behind a chat turn, and the screen called it slow.
+    lane = _later(scope) if scope["type"] == "http" else ""
+    if lane:
         from rouh import dbwork
 
-        with dbwork.later():
+        with dbwork.later(wait=lane == "1"):
             return await _routes(scope, receive, send)
     return await _routes(scope, receive, send)
 
 
-def _later(scope) -> bool:
+def _later(scope) -> str:
+    """"1" for work nobody is waiting on, "now" for work wanted soon but not first, else ""."""
     for name, value in scope.get("headers") or ():
         if name == b"x-rouh-later":
-            return value == b"1"
-    return False
+            return value.decode("latin-1") if value in (b"1", b"now") else ""
+    return ""

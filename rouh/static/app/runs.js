@@ -17141,12 +17141,14 @@ function clockSummarise() {
 
 /* ---- reading and writing ---- */
 
-/** @param {string} path @param {boolean} [later] nobody is waiting on it: the sidebar's rows (`rouh.dbwork.later`) */
+/** @param {string} path @param {boolean} [later] not first: the sidebar's rows, on the lane's own threads
+ *  without waiting for a chat turn to end (`now`, `rouh.dbwork.later(wait=False)`); with `1` they
+ *  waited up to 30 s behind a long answer */
 function clockGet(path, later) {
   if (typeof fetch !== 'function') return Promise.resolve(null);
   /** @type {Record<string, string>} */
   var headers = { 'X-Time-Zone': browserZone() };
-  if (later) headers['X-Rouh-Later'] = '1';
+  if (later) headers['X-Rouh-Later'] = 'now';
   return fetch(path, { credentials: 'same-origin', headers: headers }).then(function (r) {
     if (r.status === 401) { location.href = '/login'; return null; }
     if (!r.ok) throw new Error(path + ' ' + r.status);
