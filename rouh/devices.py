@@ -75,7 +75,10 @@ HEARD = "[Heard by the robot]"
 
 #: What a device may send: the voice and nothing else. Binary frames are its microphone.
 ALLOWED_IN = frozenset({"hello", "ping", "set_mode", "speech_start", "speech_end", "interrupt",
-                        "dictation", "get_state", "heard"})
+                        "dictation", "get_state", "heard",
+                        # The robot's own report of what its voice is doing, for the projector's live view
+                        # (`rouh/walllive.py`, task 200, 200-09): kept in memory and drawn on the wall, nothing else.
+                        "robot_status"})
 #: What only an `echo` may send of those: what Alexa heard, already words.
 ECHO_ONLY_IN = frozenset({"heard"})
 #: The longest heard question an Echo may send: Alexa's own limit on one utterance is far below it.

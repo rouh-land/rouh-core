@@ -26,6 +26,9 @@
     <div class="said" id="said" hidden></div>
   </footer>
 </main>
+{% comment %}The live view of the voice (task 200, step 200-09; projector-live.js, `rouh/walllive.py`): the status top left,
+   the orb small top right, the chat of every turn. Shown instead of the resting wall when the person's setting says so.{% endcomment %}
+<main class="live-root" id="live" aria-label="The voice, live"></main>
 <div class="unpaired" id="unpaired" hidden>
   <h1>This projector is not set up, or it was turned off.</h1>
   <p id="pairHow" hidden>To show your Robot Chat here, open this address on your phone or computer and type the code:</p>
@@ -37,6 +40,7 @@
 <script type="importmap">{% importmap %}</script>
 <script type="module">import * as blocks from 'app/cardblocks.js'; window.RouhCardBlocks = blocks;</script>
 <script defer src="{% asset "projector-orb.js" %}"></script>
+<script defer src="{% asset "projector-live.js" %}"></script>
 <script defer src="{% asset "projector.js" %}"></script>
 </body>
 </html>

@@ -362,7 +362,7 @@
     upUntil = Math.max(upUntil, Date.now() + ms);
     if (orb) orb.corner(true);
     if (!document.body.classList.contains('up') && !upTimer) {
-      upTimer = setTimeout(function () { upTimer = 0; document.body.classList.add('up'); }, orb ? 350 : 0);
+      upTimer = setTimeout(function () { upTimer = 0; document.body.classList.add('up'); cardUp(); }, orb ? 350 : 0);
     }
     clearTimeout(downTimer);
     downTimer = setTimeout(maybeDown, Math.max(250, upUntil - Date.now()));
@@ -372,15 +372,53 @@
     if (left > 0) { downTimer = setTimeout(maybeDown, left); return; }
     clearTimeout(upTimer); upTimer = 0;
     document.body.classList.remove('up');
-    if (orb) orb.corner(false);
+    cardUp();
+    if (orb) orb.corner(!!view.live);
     // Once it has faded, the long card stops moving: nothing is drawn that nobody can see.
     downTimer = setTimeout(function () { if (!document.body.classList.contains('up')) stopMoving(); }, 1500);
+  }
+
+  // --- the two layouts: the resting wall, and the live view of the voice (task 200, step 200-09) -------------
+  //
+  // Petar, 29 November 2026, 10:02: "the orb should be small and in the top-right corner ... the status of what is
+  // going on, should be in the top left ... I want to see the chat going on ... lets have the ability/tools to ask
+  // rouh to show orb or hide orb on the projector." Which layout, and whether the orb is drawn, is the person's own
+  // setting (`projector.view_of`), changed by Rouh's `projector` tool; it comes with the feed and with the live view.
+  var view = { live: false, orb: true };
+  var liveView = null;
+  function liveSource(since) {
+    var headers = { Accept: 'application/json' };
+    if (key) headers.Authorization = 'Bearer ' + key;
+    return fetch('/api/projector/live?since=' + since, { headers: headers, credentials: key ? 'omit' : 'same-origin', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { if (d && d.view) useView(d.view); return d; });
+  }
+  // In the live view a card that is the news sits in the right column under the orb, as long as it would be up.
+  function cardUp() {
+    document.body.classList.toggle('card-up', !!view.live && document.body.classList.contains('up') && wall.classList.contains('with-card'));
+  }
+  function useView(v) {
+    if (!v || DEMO) return;
+    var live = !!v.live, shownOrb = v.orb !== false;
+    if (live !== !!view.live) {
+      document.body.classList.toggle('liveview', live);
+      if (live && !liveView && window.ProjectorLive) liveView = window.ProjectorLive.start($('live'), { source: liveSource });
+      if (!live && liveView) { liveView.stop(); liveView = null; $('live').textContent = ''; }
+      if (orb) { orb.top(live); orb.corner(live || document.body.classList.contains('up')); }
+    }
+    if (shownOrb !== (view.orb !== false)) {
+      document.body.classList.toggle('orb-off', !shownOrb);
+      if (orb) orb.hide(!shownOrb);
+    }
+    view = { live: live, orb: shownOrb };
+    cardUp();
   }
 
   function draw(d) {
     unpaired.hidden = true;
     document.body.classList.remove('unpaired-on');
     wall.hidden = false;
+    useView(d.view);
     if (orb && orb.settings) orb.settings(d.orb3d || null);
     if (orb && d.tree) orb.tree(d.tree, d.now);
     drawNeeds(d.tree);
@@ -409,6 +447,7 @@
     drawCaption(d);
     // The caption band takes the room its words need, so the stage may have grown or shrunk: fit again.
     if (stage.clientHeight !== before) fit();
+    cardUp();
     if (first && !d.answering) return;      // the wall starts on the orb, not on what was there before
     if ((newCard && d.card) || newWords || d.answering) {
       // Five minutes from now is always later than what was left, so something new starts the five minutes again.
@@ -427,6 +466,7 @@
     wall.classList.remove('lost');
   }
   function lost() {
+    if (liveView) liveView.lost(true);
     if (!lostSince) lostSince = new Date();
     statusEl.textContent = 'Reconnecting since ' + hhmm(lostSince);
     statusEl.hidden = false;

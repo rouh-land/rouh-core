@@ -117,7 +117,7 @@ log = logging.getLogger("rouh.gate")
 #: and that it is a display's, and answers a sign-in too, for Preview it here.
 #: An apps server's agent (`rouh/web/apps_hosting.py`, `deploy/apps-server/CONTRACT.md`), on the key the
 #: server was given when it joined; the view checks it, and answers nothing to a sign-in.
-TOKEN_PATHS = frozenset({"/api/task", "/api/projector/feed", "/api/projector/image",
+TOKEN_PATHS = frozenset({"/api/task", "/api/projector/feed", "/api/projector/live", "/api/projector/image",
                          "/api/projector/picture", "/api/apps/agent"})
 
 OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/setup/connect", "/setup/you", "/phone/in", "/login/forgot",

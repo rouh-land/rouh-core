@@ -66,7 +66,7 @@ from .google_audit import WriteLog
 from .google_oauth import GoogleAuth
 from .google_store import GoogleStore
 from .mailboxes import MailboxAuth, MailboxStore
-from . import dbwork, devices
+from . import dbwork, devices, walllive
 from . import gates
 from . import code_update
 from . import modelstandard, turntrace
@@ -5704,6 +5704,11 @@ class Session:
         """
         if self.closed:
             return
+        if self.device is not None:
+            # The wall's live view of the robot's voice (`rouh/walllive.py`, task 200, 200-09): everything Rouh
+            # sends the robot, before the device's filter drops what its voice does not need (a tool's line).
+            with contextlib.suppress(Exception):
+                walllive.went_out(self.device, message)
         if self.device is not None and message.get("type") == "assistant_done":
             self.said_aloud = (str(message.get("text") or ""), time.monotonic())
         with contextlib.suppress(Exception):
@@ -5730,6 +5735,9 @@ class Session:
         # than played (14 September 2026).
         if self.closed or not self.voice_replies:
             return
+        if self.device is not None:
+            with contextlib.suppress(Exception):
+                walllive.sound_out(self.device, len(chunk))
         with contextlib.suppress(Exception):
             await self.ws.send_bytes(chunk)
 
@@ -5841,9 +5849,12 @@ class Session:
             # nothing of it is kept as pending words. The device is told it is idle, so it listens again.
             log.info("device %s heard Rouh's own words back, dropped: %r",
                      (self.device or {}).get("name"), words[:120])
+            walllive.own_echo(self.device, words)
             await self.state("idle", share=False)
             return
         await self.cancel_turn(quiet=True)
+        if words and self.device is not None:
+            walllive.wait_over(self.device, answering=False)
         if words:
             self.pending.append(words)
         asked = " ".join(self.pending).strip()
@@ -5885,6 +5896,8 @@ class Session:
             return
         log.info("not finished (%s): waiting %.0fs on %r",
                  unfinished.mark, unfinished.wait, " ".join(self.pending)[:70])
+        if self.device is not None:
+            walllive.waiting_for_rest(self.device, unfinished.wait, str(unfinished.mark))
         self.waiting = asyncio.create_task(self._answer_anyway(unfinished.wait))
 
     async def _answer_anyway(self, wait: float) -> None:
@@ -5896,6 +5909,8 @@ class Session:
         if self.closed or not self.pending:
             return
         log.info("the wait ran out: answering %r", " ".join(self.pending)[:70])
+        if self.device is not None:
+            walllive.wait_over(self.device, answering=True)
         await self.ask("", now=True)
 
     def stop_waiting(self) -> None:
@@ -6106,6 +6121,12 @@ class Session:
         except json.JSONDecodeError:
             return
         kind = msg.get("type")
+        if self.device is not None:
+            # What the robot sends, for the wall's live view (`rouh/walllive.py`); its own report is only that.
+            with contextlib.suppress(Exception):
+                walllive.came_in(self.device, msg)
+            if kind == "robot_status":
+                return
         if self.device is not None and kind not in devices.ALLOWED_IN:
             # A device has its voice and nothing else (`rouh/devices.py`).
             return
@@ -7023,6 +7044,8 @@ class Session:
                 text = ""
 
             if not text:
+                if self.device is not None:
+                    walllive.no_words(self.device, len(pcm) / 32000)
                 # Nothing was said. Leave whatever is running alone, and only
                 # reset the light if nothing is running.
                 if not self.a_turn_is_running():

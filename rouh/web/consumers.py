@@ -166,6 +166,9 @@ class RouhSocket(AsyncWebsocketConsumer):
         session.demo_preview = wire.preview
         self.session = session
         runtime.Hub.sockets.add(session)
+        if device is not None:
+            # The robot's link, on the wall's live view (`rouh/walllive.py`).
+            runtime.walllive.linked(device, True)
         log.info("%s connected as %s (%d open)", f"device {device['name']}" if device else "tab",
                  me.name if me else "nobody", len(runtime.Hub.sockets))
 
@@ -238,6 +241,8 @@ class RouhSocket(AsyncWebsocketConsumer):
         # again on `hello` (`Turn`).
         session.closed = True
         session.stop_waiting()
+        if session.device is not None:
+            runtime.walllive.linked(session.device, False)
         if session.live is not None:
             with contextlib.suppress(Exception):
                 await session.live.close()

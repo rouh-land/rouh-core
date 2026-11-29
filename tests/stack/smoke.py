@@ -485,6 +485,22 @@ def projector_display(s: Stack) -> None:
         except urllib.error.HTTPError as e:
             return e.code
 
+    def live(key: str) -> tuple[int, dict]:
+        req = urllib.request.Request(s.url + "/api/projector/live?since=0&wait=0",
+                                     headers={"Authorization": "Bearer " + key} if key else {})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status, json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            return e.code, {}
+
+    # The live view of the voice (task 200, 200-09): on the display key it answers at once with what is on now and the
+    # layout; without one, refused.
+    code, got = live(key)
+    expect(code == 200 and isinstance(got.get("on"), dict) and isinstance(got.get("events"), list)
+           and isinstance(got.get("view"), dict), f"the live view does not answer on the display key: {code} {str(got)[:200]}")
+    expect(live("")[0] == 401, "the live view answers without a key")
+    expect(b'projector-live.js' in page and b'id="live"' in page, "the wall does not carry its live view")
     # A picture Rouh drew in the Robot chat, on the display key: one it does not have is not found; no key, refused.
     expect(picture(key) == 404, "the display key cannot ask for the Robot chat's pictures")
     expect(picture("") == 401, "the Robot chat's pictures answer without a key")

@@ -15,6 +15,7 @@
   --warn: #f2b45e;
   --needs: #ff3655;      /* the orb's own red for work waiting on the person */
   --needs-ink: #ff5c74;
+  --warn-ink: #1d1405;   /* letters on an amber lamp of the live view (200-09) */
   --u: min(1vw, 1.7778vh);
   /* Every letter on the wall, as one scale: .5 halves the big letters of 04:04 (Petar, 27 November 2026,
      09:48: "Can you make the text 50% smaller", task 200, step 200-05). */
@@ -264,3 +265,194 @@ body.up .needs, body.unpaired-on .needs { display: none; }
 .needs .ask { margin: 0; font-size: calc(var(--tx) * 3.6 * var(--u)); line-height: 1.25; color: var(--ink); text-wrap: pretty;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .needs .more { margin: 0; font-size: calc(var(--tx) * 2.2 * var(--u)); color: var(--dim); }
+
+/* The live view of the voice (projector-live.js; task 200, step 200-09): the status top left, the orb small top right
+   (projector-orb.js draws it there), the chat of every turn under them, newest at the bottom. Sized in --u like the
+   rest of the wall (a hundredth of a 16:9 frame's width: 12.8 px on the 1280x800 projector), smaller than the resting
+   wall's letters because there is more to read, and still read from the sofa. */
+.live-root { display: none; }
+body.liveview { --orb-box: min(21vh, 20vw); }
+body.liveview .live-root {
+  display: grid; position: relative; width: 100vw; height: 100vh; z-index: 1;
+  grid-template-columns: minmax(0, 1fr) var(--orb-box);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "status orb" "chat chat";
+  gap: calc(1.2 * var(--u)) calc(1.6 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(2.2 * var(--u)) calc(1.4 * var(--u));
+  --lv: calc(1.12 * var(--u));      /* the status's letters: 14 px on the wall */
+  --lc: calc(1.3 * var(--u));       /* the chat's letters: 17 px on the wall */
+  font-size: var(--lc);
+  line-height: 1.35;
+}
+/* While a card is the news, it sits in the right column under the orb and the chat makes room beside it. */
+/* Only the chat makes room: the status keeps its place and its width, so no lamp moves when a card comes (round 4). */
+body.liveview.card-up .lv-chat { margin-right: 36vw; }
+body.liveview .wall { display: none; }
+/* The orb hidden (Rouh's `projector` tool): its corner goes back to the status. */
+body.liveview.orb-off .live-root { grid-template-columns: minmax(0, 1fr); grid-template-areas: "status" "chat"; }
+/* With a card up and the orb hidden, the layout is the one with the orb: the card starts below the corner, never over
+   the status (round 3). */
+body.liveview.orb-off.card-up .live-root { grid-template-columns: minmax(0, 1fr) var(--orb-box); grid-template-areas: "status ." "chat chat"; }
+body.liveview.card-up .wall {
+  display: grid; position: absolute; z-index: 2; right: calc(2.2 * var(--u)); top: calc(var(--orb-box) + 3 * var(--u));
+  bottom: calc(1.4 * var(--u)); width: calc(36vw - 2.2 * var(--u)); height: auto; padding: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+body.liveview.card-up .wall > .top, body.liveview.card-up .wall > .caption { display: none; }
+body.liveview.card-up .wall > .stage { visibility: visible !important; opacity: 1; }
+body.liveview .needs { display: none; }
+
+/* --- the status ------------------------------------------------------------------------------------------- */
+.lv-status {
+  grid-area: status; display: grid; gap: calc(.55 * var(--u)); align-content: start;
+  font-size: var(--lv); min-width: 0;
+}
+.lv-group { display: grid; grid-template-columns: calc(5.4 * var(--u)) minmax(0, 1fr); align-items: center; gap: calc(.6 * var(--u)); min-width: 0; }
+.lv-body { display: flex; flex-wrap: wrap; align-items: center; gap: calc(.4 * var(--u)) calc(.8 * var(--u)); min-width: 0; }
+.lv-name { color: var(--dim); font-weight: 600; letter-spacing: .02em; }
+.lv-lamps { display: flex; flex-wrap: wrap; gap: calc(.4 * var(--u)); margin: 0; padding: 0; list-style: none; min-width: 0; }
+/* One-of groups sit as one joined strip, so it reads as "exactly one of these"; each-on-its-own groups as apart. */
+.lv-one .lv-lamps { gap: 0; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.lamp {
+  display: inline-flex; align-items: center; gap: calc(.4 * var(--u));
+  padding: calc(.22 * var(--u)) calc(.75 * var(--u)); border-radius: 999px;
+  border: 1px solid var(--line); color: var(--faint); white-space: nowrap;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.lv-one .lamp { border-color: transparent; }
+/* Off: a hollow ring and faint letters. On: a filled dot, bright letters on the accent. Shape and fill, not hue alone. */
+.lamp .mark {
+  width: calc(.8 * var(--u)); height: calc(.8 * var(--u)); border-radius: 50%;
+  border: 2px solid currentColor; flex: none; box-sizing: border-box;
+}
+.lamp.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+.lamp.on .mark { background: currentColor; }
+.lamp .extra { font-weight: 500; }
+/* Rouh out of reach: the robot's last mode, dashed, as not known now. */
+.lamp.stale { border: 1px dashed var(--dim); color: var(--ink); }
+.lamp .extra:empty { display: none; }
+/* Two states that are on and mean trouble for a question: amber, with a triangle instead of a dot. */
+.lv-group[data-group="rouh"] .lamp:nth-child(3).on, .lv-group[data-group="mic"] .lamp:nth-child(3).on,
+.lv-group[data-group="robot"] .lamp:nth-child(7).on, .lv-group[data-group="links"] .lamp:nth-child(3).on {
+  background: var(--warn); border-color: var(--warn); color: var(--warn-ink, #1d1405);
+}
+.lv-group[data-group="rouh"] .lamp:nth-child(3).on .mark, .lv-group[data-group="mic"] .lamp:nth-child(3).on .mark,
+.lv-group[data-group="robot"] .lamp:nth-child(7).on .mark, .lv-group[data-group="links"] .lamp:nth-child(3).on .mark {
+  border-radius: 0; border: 0; background: none;
+  border-left: calc(.34 * var(--u)) solid transparent; border-right: calc(.34 * var(--u)) solid transparent;
+  border-bottom: calc(.62 * var(--u)) solid currentColor; width: 0; height: 0;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.lv-meter {
+  flex: 0 1 calc(12 * var(--u)); height: calc(.7 * var(--u)); border-radius: 999px; background: var(--line);
+  overflow: hidden; min-width: calc(4 * var(--u));
+}
+.lv-meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--faint);
+  transition: transform .12s linear; }
+.lv-meter i.sound { background: var(--dim); }
+.lv-meter i.voice { background: var(--accent); }
+.lv-level { color: var(--faint); font-variant-numeric: tabular-nums; }
+
+.lv-warn {
+  margin: 0; display: flex; align-items: center; gap: calc(.5 * var(--u)); color: var(--warn); font-weight: 650;
+}
+.lv-warn::before, .lv-line.warn .tri {
+  content: ""; flex: none; width: 0; height: 0;
+  border-left: calc(.4 * var(--u)) solid transparent; border-right: calc(.4 * var(--u)) solid transparent;
+  border-bottom: calc(.72 * var(--u)) solid currentColor;
+}
+.lv-last { margin: 0; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+/* --- the chat --------------------------------------------------------------------------------------------- */
+.lv-chat {
+  grid-area: chat; overflow: hidden; min-height: 0; position: relative;
+  border-top: 1px solid var(--line); padding-top: calc(.8 * var(--u));
+}
+/* The oldest fade out at the top: the newest is always at the bottom. A thin band over the top only, not a mask over
+   the whole chat, which a Raspberry Pi 3 would paint again with every change (critic round 1). */
+.lv-chat::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(4 * var(--u)); z-index: 1; pointer-events: none;
+  background: linear-gradient(to bottom, var(--ground), transparent);
+}
+.lv-turns { list-style: none; margin: 0; padding: calc(3 * var(--u)) 0 2px; display: grid; gap: calc(.9 * var(--u)); }
+.lv-empty { margin: 0; position: absolute; left: 0; right: 0; bottom: calc(1 * var(--u)); color: var(--dim); text-align: center; }
+
+.lv-turn { display: grid; gap: calc(.5 * var(--u)); }
+.lv-turn .head { display: flex; align-items: center; gap: calc(.6 * var(--u)); color: var(--dim); font-size: var(--lv); flex-wrap: wrap; }
+.lv-turn time, .lv-line time { color: var(--faint); font-variant-numeric: tabular-nums; font-size: var(--lv); }
+.lv-turn .tag:empty { display: none; }
+.lv-turn .tag { border: 1px solid var(--line); border-radius: 999px; padding: 0 calc(.6 * var(--u)); }
+.lv-turn .times { margin: 0; color: var(--dim); font-size: var(--lv); font-variant-numeric: tabular-nums; }
+.lv-turn .times:empty { display: none; }
+
+/* The person's side: on the right, with the microphone's voice, sound or quiet. */
+.lv-turn .me {
+  justify-self: end; max-width: min(78%, 60em); display: grid; gap: calc(.3 * var(--u)); justify-items: end; text-align: right;
+  background: var(--stage); border: 1px solid var(--line); border-radius: calc(1 * var(--u));
+  padding: calc(.6 * var(--u)) calc(1 * var(--u));
+}
+.lv-turn .me.hearing { border-color: var(--accent); }
+.lv-turn .me.dropped { border-style: dashed; }
+.lv-turn .me.dropped .words { color: var(--dim); }
+.lv-turn .words { margin: 0; color: var(--ink); }
+.lv-turn .words:empty { display: none; }
+.lv-turn .words.partial { color: var(--dim); font-style: italic; }
+.mic-word { color: var(--ink); font-weight: 650; }
+.mic { display: inline-flex; align-items: flex-end; gap: 2px; height: calc(1.4 * var(--u)); color: var(--faint); }
+.mic svg { width: calc(1.3 * var(--u)); height: calc(1.3 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* Quiet: one low bar. Sound: two, middling, grey. Voice: three, tall, in the accent: count, height and colour. */
+.mic b { display: block; width: 4px; border-radius: 2px; background: currentColor; height: 25%; transition: height .12s linear; }
+.mic b:nth-of-type(2), .mic b:nth-of-type(3) { visibility: hidden; }
+.mic.sound { color: var(--dim); }
+.mic.sound b:nth-of-type(1) { height: 50%; } .mic.sound b:nth-of-type(2) { visibility: visible; height: 65%; }
+.mic.voice { color: var(--accent); }
+.mic.voice b { visibility: visible; }
+.mic.voice b:nth-of-type(1) { height: 60%; } .mic.voice b:nth-of-type(2) { height: 100%; } .mic.voice b:nth-of-type(3) { height: 80%; }
+.mic.done, .mic.off { color: var(--faint); }
+.mic.done b, .mic.off b { display: none; }
+.lv-turn .quiet-me { background: transparent; border-style: dotted; }
+
+/* Rouh's side: on the left, each step a row, then the words as they come. */
+.lv-turn .rouh { justify-self: start; max-width: min(86%, 66em); display: grid; gap: calc(.3 * var(--u)); }
+.lv-turn .rouh .who { color: var(--accent); font-weight: 700; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(.15 * var(--u)); font-size: var(--lv); color: var(--dim); }
+.step { display: flex; align-items: center; gap: calc(.5 * var(--u)); }
+.step .mark { width: calc(.55 * var(--u)); height: calc(.55 * var(--u)); border-radius: 50%; border: 2px solid currentColor; flex: none; box-sizing: border-box; }
+.step.now { color: var(--ink); }
+.step.now .mark { background: var(--accent); border-color: var(--accent); animation: lv-blink 1s steps(2, start) infinite; }
+.step.done .mark { background: currentColor; }
+.step.warn { color: var(--warn); }
+.step.warn .mark, .step.bad .mark {
+  border-radius: 0; border: 0; background: none; width: 0; height: 0;
+  border-left: calc(.3 * var(--u)) solid transparent; border-right: calc(.3 * var(--u)) solid transparent;
+  border-bottom: calc(.55 * var(--u)) solid currentColor;
+}
+.step.bad { color: var(--warn); }
+.step.robot.quiet .mark { border-radius: 2px; }
+.step time { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.step time:empty { display: none; }
+.answer { margin: 0; color: var(--ink); }
+.answer.coming::after { content: ""; display: inline-block; width: .5em; height: 1em; margin-left: .15em; vertical-align: -.12em; background: var(--accent); animation: lv-blink 1s steps(2, start) infinite; }
+
+/* The robot's own moments, between the turns: small, centred. */
+.lv-line { display: flex; justify-content: center; align-items: center; gap: calc(.6 * var(--u)); font-size: var(--lv); color: var(--dim); text-align: center; }
+.lv-line.warn { color: var(--warn); }
+@keyframes lv-blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .step.now .mark, .answer.coming::after { animation: none; } .lv-meter i, .mic b { transition: none; } }
+
+/* A phone or a narrow window (the person's own preview): one column, the orb above the status. */
+@media (max-width: 700px) {
+  body.liveview { --orb-box: 30vw; }
+  body.liveview .live-root, body.liveview.card-up .live-root,
+  body.liveview.orb-off .live-root, body.liveview.orb-off.card-up .live-root {
+    --u: 2.6vw;
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--orb-box) auto minmax(0, 1fr);
+    grid-template-areas: "orb" "status" "chat";
+  }
+  .lv-group { grid-template-columns: minmax(0, 1fr); gap: calc(.3 * var(--u)); }
+  body.liveview.card-up .lv-chat { margin-right: 0; }
+  body.liveview.orb-off .live-root, body.liveview.orb-off.card-up .live-root { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "status" "chat"; }
+  /* A card on a phone: under the status, over the chat's top half. */
+  body.liveview.card-up .wall { left: calc(2.2 * var(--u)); right: calc(2.2 * var(--u)); width: auto; top: auto; bottom: 1vh; height: 45vh; }
+}

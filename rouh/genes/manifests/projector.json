@@ -26,6 +26,6 @@
       "messages"
     ],
     "jobs": [],
-    "remove": "rouh/projector.py, rouh/web/projector.py and its routes (/projector, /projector/setup, /api/projector/*), its two entries in TOKEN_PATHS and OPEN_PATHS in rouh/web/gate.py, the templates projector.html and projector_setup.html, projector.js, projector.css, projectorsetup.js and projectorsetup.css, deploy/projector/, ON_THE_WALL in rouh/robotchat.py, the display kind in rouh/devices.py, its row and check in CONTAINERS.md and tests/stack/smoke.py, and this manifest. Turn off any projector first, on its setup page."
+    "remove": "rouh/projector.py, rouh/web/projector.py and its routes (/projector, /projector/setup, /api/projector/*), its two entries in TOKEN_PATHS and OPEN_PATHS in rouh/web/gate.py, the templates projector.html and projector_setup.html, projector.js, projector.css, projectorsetup.js and projectorsetup.css, deploy/projector/, ON_THE_WALL in rouh/robotchat.py, the display kind in rouh/devices.py, its row and check in CONTAINERS.md and tests/stack/smoke.py, the live view of the voice (rouh/walllive.py, projector-live.js, its taps in rouh/runtime.py and rouh/web/consumers.py, robot_status in ALLOWED_IN in rouh/devices.py, the projector tool in rouh/tools.py and rouh/toolsearch.py, settings.PROJECTOR, designs/projector-live/), and this manifest. Turn off any projector first, on its setup page."
   }
 }

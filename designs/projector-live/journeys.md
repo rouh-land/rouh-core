@@ -1,0 +1,11 @@
+# Journeys: the wall's live view (Petar's five points are the spine)
+
+Tier: full (a new layout of a screen: its structure changes). Each journey starts with Petar in the room, looking at the wall, the live view on.
+
+1. **"Does it hear my voice at all, or only sound, or nothing?"** (most frequent). He says something to the robot. Question: is the microphone getting a voice? Data: the robot's own speech model on each 80 ms of sound (quiet / sound / voice), the level against the room. Action: none, look. Target: 0 presses, on the wall within 0.5 s of speaking, in his own turn on the right (the microphone with its bars and the word Voice / Sound / Quiet), and in the status's Sound row.
+2. **"What exactly is going on right now?"** (most frequent). Question: asleep, listening, updating, executing, mic for the wake word or for a question, answering? Data: the robot's mode, its ears, Rouh's flags. Target: 0 presses, every state visible at once, top left, a 2 s glance; one-of groups light exactly one.
+3. **"Is it transcribing, and what came out?"** Data: Rouh's speech to text, words as they come and the final words, and how long they took. Target: 0 presses, words on the wall within 0.5 s of Rouh having them, the final words marked "heard" with "words back +0.3 s".
+4. **"Is it thinking, which tool is it running, is it answering in text and in voice?"** Data: Rouh's state, each tool call start and end, the answer's words as they come, its voice going out. Target: 0 presses, each step as a row under Rouh with its time, live; lamps Thinking / Running tool (with its name) / Writing / Voice out.
+5. **"Where did this question get lost?"** Data: the turn's steps and times; the robot's own moments (wake taken or dropped, question ended, went to sleep). Target: the cause readable within 5 s of it happening, without scrolling (e.g. "Robot took Rouh's idle as no words and went to sleep" in amber, and a status warning while it lasts).
+6. **"Follow several turns."** Target: the chat scrolls by itself, newest at the bottom, older ones fading off the top; 0 presses.
+7. **"Show / hide the orb; live view on / off."** He says it to Rouh (robot or chat). Target: one sentence, the wall changes within 2 s; the resting wall comes back as it was when the live view is off.

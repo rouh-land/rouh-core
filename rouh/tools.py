@@ -3557,6 +3557,25 @@ class ToolRegistry:
             brief="Philips Hue: lights, rooms, zones, colour, scenes, all off",
         )
 
+        # The projector's wall (`rouh/projector.py`, task 200, step 200-09). Petar, 29 November 2026: "lets have the
+        # ability/tools to ask rouh to show orb or hide orb on the projector", and the live view of the voice he
+        # debugs the robot with. Only the layout of his own wall: changed at once, said back in a few words.
+        self._own(
+            "projector",
+            "How ‹Owner›'s projector wall (the Raspberry Pi behind the projector, showing the Robot chat) is laid "
+            "out. Changes happen at once and need no confirmation; say back only what changed. show_orb / "
+            "hide_orb: the orb on the wall on or off. live_on: the live view of the voice (the status of every "
+            "part of the robot's voice and of Rouh top left, the orb small top right, the chat of every turn with "
+            "each step live); live_off: back to the resting wall (the orb, with cards and answers over it). "
+            "status: how it is laid out now. Use it when ‹he› says things like 'hide the orb on the projector', "
+            "'show the orb', 'debug view on the wall', 'turn the telemetry off'.",
+            {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["show_orb", "hide_orb", "live_on", "live_off", "status"]},
+            }, "required": ["action"]},
+            self._projector, area="home",
+            brief="The projector wall: show or hide the orb, the live view of the voice on or off",
+        )
+
         # A Dreame robot vacuum through the Dreamehome or Mi Home cloud (`rouh/dreame.py`). Petar, 17 October
         # 2026: "I have robot for cleaning, can we connect that too?" Low risk, like the lights:
         # done at once, with no confirmation, and only what changed said back.
@@ -17914,6 +17933,29 @@ class ToolRegistry:
         if who is None:
             return untrusted.ours("Whose lights? Nobody is signed in.")
         return untrusted.ours(await asyncio.to_thread(hue.run, who, dict(args or {})))
+
+    async def _projector(self, args, emit):
+        """The layout of the owner's projector wall (`projector.set_view`): what it is now."""
+        from . import projector
+
+        who = await self._whose_turn()
+        if who is None:
+            return untrusted.ours("Whose projector? Nobody is signed in.")
+        action = str((args or {}).get("action") or "status")
+        change = {"show_orb": {"orb": True}, "hide_orb": {"orb": False},
+                  "live_on": {"live": True}, "live_off": {"live": False}}.get(action)
+        if change is None:
+            now = await asyncio.to_thread(projector.view_of, str(who.user_id))
+        else:
+            now = await asyncio.to_thread(lambda: projector.set_view(str(who.user_id), **change))
+        state = await asyncio.to_thread(projector.state, str(who.user_id), str(who.org_id))
+        said = (("The live view of the voice" if now["live"] else "The resting wall") + ", orb "
+                + ("shown" if now["orb"] else "hidden") + ".")
+        if not state.get("set_up"):
+            said += " No projector is set up yet: it shows once one is paired at /projector/setup."
+        elif not state.get("showing"):
+            said += " The projector has not asked for its wall in the last two minutes: it may be off."
+        return untrusted.ours(("Now: " if change else "") + said)
 
     async def _vacuum(self, args, emit):
         """The owner's Dreame robot vacuum (`rouh/dreame.py`): what it said, or why it could not."""

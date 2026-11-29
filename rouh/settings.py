@@ -53,6 +53,9 @@ ORB = "orb"
 #: so the projector's wall draws with them too (task 200, step 200-05: "Whatever I see on the settings should be
 #: valid for the projector too"); before that they were only this browser's.
 ORB3D = "orb3d"
+#: How the projector's wall is laid out: `live` 1 for the live view of the voice, `orb` 0 to hide the orb
+#: (`rouh/projector.py`, view_of; task 200, step 200-09).
+PROJECTOR = "projector"
 
 #: The most numbers one setting may carry, and what a key inside it may be
 #: called. The orb has seventeen; the ceiling is here so that nothing a browser

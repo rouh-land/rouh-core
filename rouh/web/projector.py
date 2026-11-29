@@ -5,6 +5,8 @@
     GET  /api/projector/feed         the newest card, what was heard and said; a display key or a sign-in
     GET  /api/projector/image?src=   a picture on that card, fetched by Rouh, for the same two
     GET  /api/projector/picture?id=  a picture Rouh drew in the Robot chat, no bigger than the wall, the same two
+    GET  /api/projector/live?since=  the voice's live view (`rouh/walllive.py`): what is on now and every event
+                                     after `since`, held open up to 12 s until there is one; the same two
     GET  /projector/setup            the setup page, signed in
     GET  /api/projector/state        whether a projector is set up and when it was last seen, signed in
     POST /api/projector/setup-file   {origin}: a new key for the projector, ending the old one, in its setup
@@ -81,6 +83,57 @@ async def feed(request: HttpRequest):
         # key it keeps and show a pairing code. Anything else (a restart, a 502 on the way) keeps it (200-05).
         return refuse(NOT_SET_UP, 401, set_up=False, forget=True)
     got = await asyncio.to_thread(projector.feed, user_id)
+    return answer(got, headers=NO_STORE)
+
+
+#: A display key read lately, kept a short while: the live view asks several times a second, and each time
+#: the database would be asked whose key it is. A key turned off is refused within `KEY_FOR` seconds.
+KEY_FOR = 20.0
+_keys: dict[str, tuple[float, str]] = {}
+
+
+def _display_soon(request: HttpRequest) -> str | None:
+    import hashlib
+    import time
+
+    header = request.headers.get("authorization") or ""
+    if header[:7].lower() != "bearer ":
+        return _display(request)
+    mark = hashlib.sha256(header.encode()).hexdigest()
+    got = _keys.get(mark)
+    if got is not None and time.monotonic() - got[0] < KEY_FOR:
+        return got[1]
+    user_id = _display(request)
+    if user_id is None:
+        _keys.pop(mark, None)
+        return None
+    if len(_keys) > 64:
+        _keys.clear()
+    _keys[mark] = (time.monotonic(), user_id)
+    return user_id
+
+
+@only("GET")
+async def live(request: HttpRequest):
+    """The voice's live view for the wall (task 200, step 200-09): held open until something happens."""
+    from rouh import projector, walllive
+
+    try:
+        user_id = await asyncio.to_thread(_display_soon, request)
+    except Exception:  # noqa: BLE001 - the key could not be checked just now
+        return refuse("Rouh is busy for a moment; asking again.", 503, retry=True)
+    if user_id is None:
+        return refuse(NOT_SET_UP, 401, set_up=False)
+    try:
+        since = int(request.GET.get("since") or 0)
+    except ValueError:
+        since = 0
+    try:
+        most = float(request.GET.get("wait") or walllive.WAIT_S)
+    except ValueError:
+        most = walllive.WAIT_S
+    got = await walllive.wait(user_id, since, most)
+    got["view"] = await asyncio.to_thread(projector.view_of, user_id)
     return answer(got, headers=NO_STORE)
 
 

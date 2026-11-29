@@ -254,8 +254,68 @@ def feed(user_id: str) -> dict:
     # The person's own glass-orb settings, from the orb's cog on their screen, so the wall's orb draws with them
     # (task 200, 200-05). None when they never saved any: the wall uses the design's.
     out["orb3d"] = orb_settings(user_id)
+    # How the wall is laid out: the live view of the voice or the resting wall, the orb shown or not (200-09).
+    out["view"] = view_of(user_id)
     out["now"] = time.time()
     return out
+
+
+# --- how the wall is laid out: the voice's live view, and the orb shown or hidden (task 200, step 200-09) -----
+#
+# Petar, 29 November 2026, 10:02: "since we are in for a long-term debugging session ... the orb should be small and
+# in the top-right corner ... the status of what is going on, should be in the top left ... I want to see the chat
+# going on ... lets have the ability/tools to ask rouh to show orb or hide orb on the projector." So the wall has two
+# layouts: the resting wall of 200-04 to 200-07 (the orb, and news over it), and the live view (`live`: the status
+# of every part of the voice top left, the orb small top right, the chat of every turn with each of its steps). Kept
+# as the person's own setting (`settings.PROJECTOR`), read by the wall with its feed, and changed by Rouh's
+# `projector` tool when they say so ("show the orb", "hide the orb", "the debug view off").
+
+#: The layout when the person never chose one: the resting wall, with the orb.
+VIEW_DEFAULT = {"live": False, "orb": True}
+
+
+def _identity(user_id: str):
+    from types import SimpleNamespace
+
+    from .models import User
+
+    org_id = User.objects.filter(pk=user_id).values_list("org_id", flat=True).first()
+    return None if org_id is None else SimpleNamespace(user_id=user_id, org_id=org_id)
+
+
+def view_of(user_id: str) -> dict:
+    """{"live": bool, "orb": bool}: how this person's wall is laid out."""
+    from . import runtime, settings
+
+    try:
+        who = _identity(user_id)
+        got = runtime.user_settings.get(who, settings.PROJECTOR) if who is not None else None
+    except Exception:  # noqa: BLE001 - the wall as it was beats a blank one
+        log.warning("the projector's layout could not be read", exc_info=True)
+        got = None
+    out = dict(VIEW_DEFAULT)
+    if got:
+        if "live" in got:
+            out["live"] = bool(got["live"])
+        if "orb" in got:
+            out["orb"] = bool(got["orb"])
+    return out
+
+
+def set_view(user_id: str, live: bool | None = None, orb: bool | None = None) -> dict:
+    """Change this person's wall's layout; the wall takes it within a second or two. The layout now."""
+    from . import runtime, settings
+
+    who = _identity(user_id)
+    if who is None:
+        raise ValueError("Nobody is signed in.")
+    now = view_of(user_id)
+    if live is not None:
+        now["live"] = bool(live)
+    if orb is not None:
+        now["orb"] = bool(orb)
+    runtime.user_settings.put(who, settings.PROJECTOR, {"live": int(now["live"]), "orb": int(now["orb"])})
+    return now
 
 
 def orb_settings(user_id: str) -> dict | None:

@@ -115,6 +115,8 @@
     var REC = new Map();
     var tree = null, skew = 0, stamp = 0, frameNo = 0;
     var W = 0, H = 0, cornerT = 0, cornerOn = false, reserve = 0, reserveNow = 0;
+    // The live view of the voice (task 200, 200-09): the orb small, in the top right corner, and drawn or not.
+    var topDock = false, hidden = false, blanked = false;
     var growth = 0, lastT = 0, spin = 0.6, lastDraw = 0, frame = 0, checkedAt = 0, costs = [];
     var fpsCap = FPS, bad = 0, good = 0;
     var stats = { drawMs: 0, fps: 0, records: 0, frames: 0, cap: FPS, rules: false, waiting: 0 };
@@ -580,9 +582,10 @@
       reserveNow += (reserve - reserveNow) * Math.min(1, dt * 3.2);
       var room = Math.max(H * 0.3, H - reserveNow);
       var corner = Math.min(H * 0.26, W * 0.34);   // the corner's size: smaller on a tall, narrow screen
+      if (topDock) corner = Math.min(H * 0.21, W * 0.2);   // the live view's: small, top right (200-09)
       var span = Math.min(W * 0.62, room) * (1 - e) + corner * e;
       cam.cx = W / 2 * (1 - e) + (W - corner * 0.62) * e;
-      cam.cy = room / 2 * (1 - e) + (H - corner * 0.62) * e;
+      cam.cy = room / 2 * (1 - e) + (topDock ? corner * 0.62 : H - corner * 0.62) * e;
       var half = 19 * Math.PI / 180;
       var want = Math.min(3.1, Math.max(0.9, reach() / Math.tan(half) * 1.12));
       cam.d += (want - cam.d) * Math.min(1, dt * 2);
@@ -598,7 +601,12 @@
         var box = Math.min(H * 0.32, W * 0.4);
         g.save();
         g.beginPath();
-        g.rect((W - box) * e, 0, W, H);
+        if (topDock) {
+          box = Math.min(H * 0.26, W * 0.24);
+          g.rect((W - box) * e, 0, W, H - (H - box) * e);
+        } else {
+          g.rect((W - box) * e, 0, W, H);
+        }
         g.clip();
       }
       g.lineCap = 'round'; g.lineJoin = 'round';
@@ -654,6 +662,12 @@
     function loop(nowMs) {
       frame = requestAnimationFrame(loop);
       if (!RULES) return;
+      if (hidden) {
+        // Hidden (Rouh's `projector` tool, "hide the orb"): one black frame, then nothing drawn at all.
+        if (!blanked) { g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); blanked = true; }
+        return;
+      }
+      blanked = false;
       var cap = cornerOn && cornerT > 0.98 ? FPS_CORNER : fpsCap;
       if (nowMs - lastDraw < 1000 / cap - 2) return;
       var gap = nowMs - lastDraw;
@@ -692,6 +706,9 @@
       rules: useRules,
       settings: settings,
       corner: function (on) { cornerOn = !!on; },
+      // The live view's place, small in the top right corner (true), or the resting wall's (false).
+      top: function (on) { topDock = !!on; },
+      hide: function (on) { hidden = !!on; },
       reserve: function (px) { reserve = Math.max(0, +px || 0); },
       waiting: function () {
         var out = [];
