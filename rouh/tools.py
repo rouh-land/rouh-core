@@ -15926,9 +15926,10 @@ class ToolRegistry:
         # How much of it is public now, counting what earlier calls published
         # as well as this one: "task 6 is public" about one page of its eight
         # is how the other seven come to be assumed public too.
-        every = len(work["pages"])
+        # An explainer's parts are counted as the one page they make with its index.html.
+        every = len([page for page in work["pages"] if not page.get("part_of")])
         public = len({row["rel"] for row in self.shares.mine(who)}
-                     & {page["rel"] for page in work["pages"]})
+                     & {page["rel"] for page in work["pages"] if not page.get("part_of")})
         if public < every:
             head = (f"{public} of the {every} pages of {_work_said(work)}, "
                     + ("is" if public == 1 else "are") + " public now. Anyone who is sent "
@@ -18435,6 +18436,10 @@ def _pick_pages(pages: list[dict], only: list[str]) -> tuple[list[dict], list[st
         if not hits:
             unknown.append(said)
         chosen += [page for page in hits if page not in chosen]
+    # An explainer goes public whole: its parts open from inside its index.html
+    # (`steps.pages_in`, ``part_of``).
+    picked = {page["rel"] for page in chosen}
+    chosen += [page for page in pages if page.get("part_of") in picked and page not in chosen]
     return [page for page in pages if page in chosen], unknown
 
 

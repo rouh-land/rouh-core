@@ -492,7 +492,7 @@ def _folder_words(folder: str) -> str:
     (`.object.json`) is not a file anybody wrote, and is left
     out of the count. "" when there is nothing, or nothing can be read.
     """
-    from . import goals
+    from . import goals, pages
 
     root = _workspace()
     if not root or not folder:
@@ -509,8 +509,10 @@ def _folder_words(folder: str) -> str:
     md = pages_n = other = 0
     for at, dirs, files in os.walk(base):
         dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "__pycache__")]
+        # An explainer built as one file per page is one page (`pages.explainer_parts`).
+        parts = pages.explainer_parts(at) if "index.html" in files else frozenset()
         for name in files:
-            if name in (".object.json", ".DS_Store"):
+            if name in (".object.json", ".DS_Store") or name in parts:
                 continue
             if at == base and (name == "AGENTS.md" or (goal and name == "goal.md")):
                 continue

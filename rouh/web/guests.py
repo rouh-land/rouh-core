@@ -892,7 +892,37 @@ async def _reader(request, kind: str, token: str, task: bool = False) -> Reader 
                               or trialshare.is_trial(found.rel)):
         # A testing run is read on its own view (`trial_view`), with no page and no Ask AI.
         return None
+    if found is not None and not task and request.GET.get(PART_PARAM):
+        # One of the parts of a shared explainer (`pages.explainer_parts`): sharing its
+        # index.html shares the website it is, so each part opens here, under the same
+        # share, with its own questions and comments. Anything else is not shared.
+        found = await asyncio.to_thread(_on_part, found, str(request.GET.get(PART_PARAM)))
     return found
+
+
+#: The `?part=` a shared explainer's other page is read with (`reader.js`).
+PART_PARAM = "part"
+
+
+def _on_part(reader: Reader, name: str) -> Reader | None:
+    """The reader of one part of the explainer a shared ``index.html`` is, or None."""
+    from dataclasses import replace
+    from pathlib import Path
+
+    name = name.strip()
+    if not name.lower().endswith((".html", ".htm")):
+        name += ".html"
+    folder, _slash, page = reader.rel.rpartition("/")
+    if page != "index.html" or not folder:
+        return None
+    try:
+        here = pages.check(config.assistant_repo, reader.rel, reader.rel).parent
+    except (pages.Refused, OSError):
+        return None
+    if name not in pages.explainer_parts(Path(here)):
+        return None
+    return replace(reader, rel=f"{folder}/{name}",
+                   title=pages.title_of(Path(here) / name) or reader.title)
 
 
 def _not_here(kind: str) -> HttpResponse:
@@ -1105,8 +1135,20 @@ def not_shared_page(request):
 
 
 def _at(reader: Reader) -> str:
-    """The `?at=` a page inside a shared task is addressed with, or nothing."""
-    return "?" + urlencode({"at": reader.at}) if reader.at else ""
+    """The `?at=` a page inside a shared task is addressed with, or the `?part=` of
+    a shared explainer's other page, or nothing."""
+    if reader.at:
+        return "?" + urlencode({"at": reader.at})
+    if not reader.rel.endswith("/index.html") and "/" in reader.rel:
+        name = reader.rel.rsplit("/", 1)[1]
+        here = config.assistant_repo
+        try:
+            parts = pages.explainer_parts(pages.check(here, reader.rel, reader.rel).parent)
+        except (pages.Refused, OSError):
+            parts = frozenset()
+        if name in parts:
+            return "?" + urlencode({PART_PARAM: name[:-5]})
+    return ""
 
 
 def _number(raw) -> int:

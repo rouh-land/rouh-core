@@ -779,7 +779,10 @@ def pages_in(root, rel: str) -> dict:
 
         {"kind": "task" or "step", "rel": its path, "task": the task's path,
          "number": "56" or "56-01", "name": its name in words,
-         "pages": [{"rel", "step", "title"}, ...]}
+         "pages": [{"rel", "step", "title"[, "part_of"]}, ...]}
+
+    A page with ``part_of`` is a part of a one-file-per-page explainer, served
+    so its menu works and listed under the ``index.html`` it names.
 
     The pages are the built pages sitting in the task itself and in each of
     its steps, oldest step first, with ``step`` the step's number or "" for a
@@ -815,9 +818,15 @@ def pages_in(root, rel: str) -> dict:
                      and not p.name.startswith((".", "_"))]
         except OSError:
             continue
-        for name in sorted(names, key=lambda n: (n.lower() != "index.html", n.lower())):
-            out.append({"rel": f"{place}/{name}", "step": step,
-                        "title": pages.title_of(base / place / name) or _words(name[:-5])})
+        # An explainer's parts are served with it and listed under its index.html
+        # (``part_of``), so a list shows the explainer once (`pages.explainer_parts`).
+        parts = pages.explainer_parts(base / place)
+        for name in sorted(names, key=lambda n: (n in parts, n.lower() != "index.html", n.lower())):
+            one = {"rel": f"{place}/{name}", "step": step,
+                   "title": pages.title_of(base / place / name) or _words(name[:-5])}
+            if name in parts:
+                one["part_of"] = f"{place}/index.html"
+            out.append(one)
     return {
         "kind": want,
         "rel": own,

@@ -288,6 +288,10 @@ def _facts(root, folder: str) -> tuple[str, list[tuple[str, str]], float]:
                     others.append((entry.name, pages.url_for(f"{folder}/{entry.name}")))
     except OSError:
         return "", [], 0.0
+    # An explainer's other pages are inside its index.html, not pages of their own.
+    if index and others:
+        parts = pages.explainer_parts(here)
+        others = [o for o in others if o[0] not in parts]
     others.sort()
     if not index and len(others) == 1:
         index, others = others[0][1], []
@@ -1185,9 +1189,14 @@ def documents(root, folder: str, *, instructions: bool = True) -> list[dict]:
                      and not e.is_symlink() and e.is_file()]
     except OSError:
         return []
+    # An explainer's other pages are inside its index.html, so one explainer is
+    # one document, one search hit and one page in a count (`pages.explainer_parts`).
+    parts = pages.explainer_parts(here)
     out = []
     for name in names:
         low = name.lower()
+        if name in parts:
+            continue
         if low.endswith((".html", ".htm")):
             kind = "page"
             title = pages.title_of(here / name)
@@ -1322,6 +1331,9 @@ def _page_files(root, places) -> list[tuple[str, str, str]]:
                          and not e.is_symlink() and e.is_file()]
         except OSError:
             continue
+        # An explainer's other pages are inside its index.html, not pages of their own.
+        parts = pages.explainer_parts(Path(str(root)) / place)
+        names = [n for n in names if n not in parts]
         names.sort(key=lambda n: (n.lower() != "index.html", n.lower()))
         out += [(place, step, name) for name in names]
     return out
@@ -1456,7 +1468,7 @@ def _contents(root, folder: str) -> dict[str, list[str]]:
     them.
     """
     out: dict[str, list[str]] = {"subtasks": [], "pages": [], "md": [],
-                                 "files": [], "folders": []}
+                                 "files": [], "folders": [], "parts": []}
     if not root or not folder:
         return out
     try:
@@ -1480,6 +1492,12 @@ def _contents(root, folder: str) -> dict[str, list[str]]:
             out["md"].append(name)
         else:
             out["files"].append(name)
+    # An explainer built as one file per page is one page, its index.html; the
+    # others are its parts, opened from inside it and never listed or counted.
+    parts = pages.explainer_parts(Path(str(root)) / folder) if out["pages"] else frozenset()
+    if parts:
+        out["parts"] = [n for n in out["pages"] if n in parts]
+        out["pages"] = [n for n in out["pages"] if n not in parts]
     for names in out.values():
         names.sort(key=str.lower)
     out["pages"].sort(key=lambda n: n.lower() != "index.html")

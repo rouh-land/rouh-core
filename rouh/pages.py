@@ -690,6 +690,13 @@ def follow_script() -> bytes:
         b"try{p.postMessage({type:'" + kind + b"',href:u.href,out:true},'*')}catch(err){}"
         b"return}"
         b"if(a.target&&a.target!=='_self')return;"
+        # Another page of an explainer shared as its index.html (`explainer_parts`): its
+        # address is a name beside the share's, which the reader's page loads as a part.
+        b"if(u.origin===home.origin&&/^\\/(shared|p)\\/[^/]+\\/[^/]*$/.test(u.pathname)"
+        b"&&u.pathname.split('/')[2]===home.pathname.split('/')[2]&&/^\\/(shared|p)\\//.test(home.pathname)){"
+        b"e.preventDefault();"
+        b"try{p.postMessage({type:'" + kind + b"',href:u.pathname+u.search+u.hash,part:true},'*')}catch(err){}"
+        b"return}"
         b"if(u.origin!==home.origin||!ours(u.pathname))return;"
         b"e.preventDefault();"
         b"try{p.postMessage({type:'" + kind + b"',href:u.pathname+u.search+u.hash},'*')}catch(err){}"
@@ -1854,6 +1861,47 @@ def title_of(path) -> str:
     if not found:
         return ""
     return " ".join(html.unescape(found.group(1)).split())[:120]
+
+
+#: How a visual explainer built as one file per page says which files are one
+#: page (`.claude/skills/bb-visual-explainer/build-pages.mjs` in the workspace).
+#: Its `index.html` names its other files, and each of those names `index.html`.
+_PARTS = re.compile(r'<meta\s+name="rouh-parts"\s+content="([^"]*)"', re.IGNORECASE)
+_PART_OF = re.compile(r'<meta\s+name="rouh-part-of"\s+content="([^"]*)"', re.IGNORECASE)
+
+
+def _head_of(path: Path, limit: int = 4096) -> str:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(limit).decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def explainer_parts(folder) -> frozenset[str]:
+    """The files in a folder that are parts of its `index.html`, not pages of their own.
+
+    Petar, 29 November 2026, on a step whose explainer listed seven pages: "they
+    all make up one website so we should be seeing one page for the task. but
+    once you open it, you have multiple sub pages inside." So an explainer is
+    listed, counted, searched and shared as its `index.html`, and its parts
+    stay reachable wherever it is. A file is a part only when both sides say
+    so: `index.html` names it in `rouh-parts`, and it names `index.html` in
+    `rouh-part-of`. A plain name in the same folder, never a path.
+    """
+    base = Path(str(folder))
+    found = _PARTS.search(_head_of(base / "index.html"))
+    if not found:
+        return frozenset()
+    out = set()
+    for name in found.group(1).split():
+        if "/" in name or "\\" in name or name.startswith(".") or name.lower() == "index.html" \
+                or not name.lower().endswith((".html", ".htm")):
+            continue
+        claim = _PART_OF.search(_head_of(base / name))
+        if claim and claim.group(1).strip() == "index.html":
+            out.add(name)
+    return frozenset(out)
 
 
 def pages_near(root, asked: str, limit: int = 12) -> list[str]:

@@ -19,8 +19,16 @@
   // it is asked with (`_for_guest` in guests.py); empty for one shared page.
   var atBox = document.getElementById('readerAt');
   var AT = atBox ? String(JSON.parse(atBox.textContent || '""') || '') : '';
+  // Which other page of a shared explainer is open (`_on_part` in guests.py):
+  // sharing its first page shares the website it is, and each of its pages
+  // has its own address here, `?part=<name>`, so Back, Forward and reload work.
+  var PART = (function () {
+    var found = /[?&]part=([A-Za-z0-9._-]{1,80})(?:&|$)/.exec(location.search || '');
+    return found ? found[1] : '';
+  })();
   function addressed(to, ask) {
     var all = (ask || []).slice();
+    if (PART) all.unshift('part=' + encodeURIComponent(PART));
     if (AT) all.unshift('at=' + encodeURIComponent(AT));
     return BASE + to + (all.length ? '?' + all.join('&') : '');
   }
@@ -71,7 +79,7 @@
   // The page, into the frame. `thread` and `y` put the reader back where they
   // were when it is loaded again after a change: the topic open in the
   // drawer, and the page scrolled to where they were reading.
-  function load(thread, y) {
+  function load(thread, y, hash) {
     var mine = ++loads;
     var ask = [];
     if (thread > 0) ask.push('thread=' + encodeURIComponent(thread));
@@ -84,7 +92,7 @@
       .catch(function () { return { ok: false, status: 0, text: '' }; })
       .then(function (got) {
         if (mine !== loads) return;
-        if (got.ok) { write(got.text); return; }
+        if (got.ok) { write(got.text); if (hash) goHash(hash); return; }
         write(frameSays(got.status === 404
           ? 'This page is not shared here any more.'
           : 'The page could not be read' + (got.status ? ': the server said ' + got.status + '.' : '.')));
@@ -205,6 +213,18 @@
       }
       return;
     }
+    // Another page of the explainer that is shared: opened here, with a step
+    // in the tab's history, so Back comes back to the page it was pressed on.
+    if (m.type === 'rouh-page-follow' && m.part && !AT) {
+      var to;
+      try { to = new URL(String(m.href), location.origin); } catch (err) { return; }
+      var name = to.pathname.split('/')[3] || '';
+      name = name.replace(/\.html?$/i, '');
+      if (name && !/^[A-Za-z0-9._-]{1,80}$/.test(name)) return;
+      if (name === 'index') name = '';
+      openPart(name, to.hash || '', true);
+      return;
+    }
     if (m.type === 'rouh-page-follow') {
       say('Only this page is shared, so that link does not open here.');
     }
@@ -230,5 +250,32 @@
     try { frame.focus(); } catch (err) {}
   }, false);
 
-  load(0, 0);
+  // A place in the page, once it is in the frame (`HASH_MESSAGE` in pages.py).
+  function postHash(hash) {
+    try { frame.contentWindow.postMessage({ type: 'rouh-frame-hash', hash: hash }, '*'); } catch (err) {}
+  }
+  function goHash(hash, now) {
+    if (!/^#[^\s]{1,200}$/.test(hash)) return;
+    if (now) { postHash(hash); return; }
+    frame.addEventListener('load', function () { postHash(hash); }, { once: true });
+  }
+
+  function openPart(name, hash, step) {
+    if (name === PART) { if (hash) goHash(hash, true); return; }
+    PART = name;
+    if (step) {
+      var q = new URLSearchParams(location.search);
+      if (name) q.set('part', name); else q.delete('part');
+      var s = q.toString();
+      try { history.pushState({ part: name }, '', location.pathname + (s ? '?' + s : '') + (hash || '')); } catch (err) {}
+    }
+    load(0, 0, hash);
+  }
+
+  window.addEventListener('popstate', function () {
+    var found = /[?&]part=([A-Za-z0-9._-]{1,80})(?:&|$)/.exec(location.search || '');
+    openPart(found ? found[1] : '', location.hash || '', false);
+  }, false);
+
+  load(0, 0, location.hash || '');
 })();

@@ -489,7 +489,8 @@ def page_at(root, rel: str, at: str, *, person: bool = False) -> str | None:
         _top, level, rest = _place(root, rel, at, person=person)
     except (pages.Refused, pages.Missing, OSError):
         return None
-    if not rest or rest not in objectindex._contents(root, level)["pages"]:
+    held = objectindex._contents(root, level)
+    if not rest or (rest not in held["pages"] and rest not in held["parts"]):
         return None
     return f"{level}/{rest}"
 
@@ -517,7 +518,8 @@ def view(root, rel: str, at: str, base: str, owner: str = "",
     if not rest:
         return _level(root, top, level, base, owner, can_edit, home), pages.TYPES[".html"]
     held = objectindex._contents(root, level)
-    if rest in held["pages"]:
+    # An explainer's parts are reached from inside its index.html, so they open under the share too.
+    if rest in held["pages"] or rest in held["parts"]:
         # A page, served exactly as a shared page is (`views.public_page`), with the
         # files its links name given places of their own under the share (`file_link`).
         return pages.read(root, f"{level}/{rest}", f"{level}/{rest}",

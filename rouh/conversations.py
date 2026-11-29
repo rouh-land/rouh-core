@@ -1608,14 +1608,16 @@ _TWINS_SAID: set[tuple[int, tuple[str, ...]]] = set()
 
 def _work_in(path: Path) -> tuple[int, int]:
     """How much work a task folder holds: its step folders, then its pages."""
-    from . import steps
+    from . import pages, steps
 
     try:
         held = [p for p in path.iterdir() if p.is_dir() and not p.name.startswith(".")
                 and steps._STEP_NAME.match(p.name)]
     except OSError:
         return (0, 0)
-    built = sum(1 for p in [path, *held] for _ in p.glob("*.html"))
+    # An explainer's parts are one page with its index.html (`pages.explainer_parts`).
+    built = sum(1 for p in [path, *held]
+                for _ in (set(f.name for f in p.glob("*.html")) - pages.explainer_parts(p)))
     return (len(held), built)
 
 
