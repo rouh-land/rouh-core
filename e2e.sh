@@ -72,6 +72,12 @@ install() {
 # the same requirements, is linked instead. Only one that is the same is taken, so nothing here
 # ever installs into a venv another run is using.
 want=$(cat "$REQ" rouh/requirements.txt one/requirements.txt | sha256sum | cut -d' ' -f1)
+# A link to a checkout that has since been cleaned away leads nowhere: on 29 November 2026 a
+# run's world lost its libraries half way through, when the run it had borrowed them from ended.
+if [ -L "$VENV" ] && [ ! -e "$VENV/bin/python" ]; then
+  echo "e2e: $VENV led to $(readlink "$VENV"), which is gone; finding another"
+  rm -f "$VENV"
+fi
 if [ ! -e "$VENV" ] && [ -z "${ROUH_E2E_OWN_VENV:-}" ]; then
   for other in $(ls -dt ../*/"$VENV" 2>/dev/null); do
     [ -L "$other" ] && continue

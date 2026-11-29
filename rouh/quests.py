@@ -32,6 +32,7 @@ record 1, task 89.
 """
 from __future__ import annotations
 
+import contextvars
 import logging
 import re
 import time
@@ -482,18 +483,46 @@ def spend(row, since: float = 0.0) -> Decimal:
 
 def money(row) -> dict:
     """Its money: in, out (its ledger's and its own model spend), and what is left of its budget."""
-    from django.db.models import Sum
-
-    entries = _models().LongWorkLedger.objects.filter(user_id=row.user_id, org_id=row.org_id,
-                                                       work_id=row.id)
-    took = Decimal(entries.filter(direction="in").aggregate(n=Sum("amount"))["n"] or 0)
-    paid = Decimal(entries.filter(direction="out").aggregate(n=Sum("amount"))["n"] or 0)
-    cards = Decimal(entries.filter(direction="out", by="card").aggregate(n=Sum("amount"))["n"] or 0)
+    shared = _LISTING.get()
+    if shared is not None and row.id in shared["money"]:
+        return shared["money"][row.id]
+    if shared is not None and "ledger" in shared:
+        took, paid, cards, _lines = shared["ledger"].get(
+            row.id, (Decimal(0), Decimal(0), Decimal(0), 0))
+    else:
+        took, paid, cards, _lines = _ledger_sums(row.user_id, row.org_id, [row.id]).get(
+            row.id, (Decimal(0), Decimal(0), Decimal(0), 0))
     models_spent = Decimal(row.spent_before or 0) + spend(row, since=row.started_at or 0)
     out = paid + models_spent
     budget = Decimal(row.budget or 0)
-    return {"in": took, "out": out, "paid": paid, "cards": cards, "models": models_spent,
-            "net": took - out, "budget": budget, "left": budget - out if budget else Decimal(0)}
+    got = {"in": took, "out": out, "paid": paid, "cards": cards, "models": models_spent,
+           "net": took - out, "budget": budget, "left": budget - out if budget else Decimal(0)}
+    if shared is not None:
+        shared["money"][row.id] = got
+    return got
+
+
+def _ledger_sums(user_id, org_id, work_ids) -> dict:
+    """Each quest's ledger in one query: money in, money out, out by card, and its lines."""
+    from django.db.models import Count, Q, Sum
+
+    rows = (_models().LongWorkLedger.objects
+            .filter(user_id=user_id, org_id=org_id, work_id__in=list(work_ids))
+            .values("work_id")
+            .annotate(took=Sum("amount", filter=Q(direction="in")),
+                      paid=Sum("amount", filter=Q(direction="out")),
+                      cards=Sum("amount", filter=Q(direction="out", by="card")),
+                      lines=Count("id")))
+    return {r["work_id"]: (Decimal(r["took"] or 0), Decimal(r["paid"] or 0),
+                           Decimal(r["cards"] or 0), int(r["lines"] or 0)) for r in rows}
+
+
+def _counts_by_work(model, user_id, org_id, work_ids, **where) -> dict:
+    from django.db.models import Count
+
+    return {r["work_id"]: r["n"] for r in
+            model.objects.filter(user_id=user_id, org_id=org_id, work_id__in=list(work_ids), **where)
+            .values("work_id").annotate(n=Count("id"))}
 
 
 def ledger_add(who, record_id, *, direction: str, amount, currency: str, what: str, by: str,
@@ -707,6 +736,12 @@ def notebook_entries(text: str) -> int:
 def tally(row) -> dict:
     """What goes with it: its beats, notebook entries, ledger lines and waiting approvals."""
     m = _models()
+    shared = _LISTING.get()
+    if shared is not None and "beats" in shared:
+        return {"beats": shared["beats"].get(row.id, 0),
+                "notebook": notebook_entries(part_of(row, "notebook")),
+                "ledger": shared["ledger"].get(row.id, (0, 0, 0, 0))[3],
+                "approvals": shared["approvals"].get(row.id, 0)}
     whose = {"user_id": row.user_id, "org_id": row.org_id}
     return {
         "beats": m.HeartbeatBeat.objects.filter(**whose, work_id=row.id).count(),
@@ -1050,7 +1085,7 @@ def _heart_off(who) -> bool:
     """Whether the heartbeat is off on this Rouh (`heartbeat.is_off`), which stops every quest too."""
     from .heartbeat import is_off
 
-    return is_off(who)
+    return shared_once("off", lambda: is_off(who))
 
 
 def card(who, row, *, heart: tuple[int, bool] | None = None) -> dict:
@@ -1061,8 +1096,8 @@ def card(who, row, *, heart: tuple[int, bool] | None = None) -> dict:
     now = time.time()
     cash = money(row)
     _interval, hb_paused = heart or _heart(who)
-    asks = m.HeartbeatApproval.objects.filter(**_whose(who), work_id=row.id,
-                                              state="waiting").count()
+    counts = tally(row)
+    asks = counts["approvals"]
     # What happens next is worked out in one place, for this list, its page and the goal
     # map alike (`rouh/questcheck.py`).
     st = questcheck.state(who, row, with_steps=False)
@@ -1078,7 +1113,7 @@ def card(who, row, *, heart: tuple[int, bool] | None = None) -> dict:
         "last_beat": _when(row.last_full_at, now),
         "next_beat": _next_words(st),
         "exec_label": st["label"], "exec_state": st["state"],
-        "tally": tally(row), "heartbeat_paused": hb_paused, "heartbeat_off": _heart_off(who),
+        "tally": counts, "heartbeat_paused": hb_paused, "heartbeat_off": _heart_off(who),
     }
 
 
@@ -1090,9 +1125,46 @@ def _next_words(st: dict) -> str:
     return nxt["when"] if nxt.get("soon") else f"{nxt['when']} at the earliest"
 
 
+#: What every card of one listing shares, read once for all of them (`listing`): the heartbeat's
+#: row and today's spend, whether it is off, and each quest's ledger and counts by one grouped
+#: query each. None outside a listing, where each card reads its own.
+_LISTING: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_quest_listing",
+                                                                      default=None)
+
+
 def listing(who) -> list[dict]:
+    """Every quest as its card.
+
+    Until 29 November 2026 each card read its own money twice, the heartbeat's row and
+    today's spend again, and three counts and six latest beats one query each: 98 queries for
+    four quests. Each query hands Python's one lock away, so beside a chat turn the reading
+    took 8.1 s on the Guide screen where it takes 60 ms idle. Now what the cards share is read
+    once, and the ledger and counts of all of them by one grouped query each."""
+    rows = all_of(who)
     heart = _heart(who)
-    return [card(who, row, heart=heart) for row in all_of(who)]
+    if not rows:
+        return []
+    m = _models()
+    ids = [r.id for r in rows]
+    shared = {"money": {}, "ledger": _ledger_sums(str(who.user_id), str(who.org_id), ids),
+              "beats": _counts_by_work(m.HeartbeatBeat, str(who.user_id), str(who.org_id), ids),
+              "approvals": _counts_by_work(m.HeartbeatApproval, str(who.user_id),
+                                           str(who.org_id), ids, state="waiting")}
+    token = _LISTING.set(shared)
+    try:
+        return [card(who, row, heart=heart) for row in rows]
+    finally:
+        _LISTING.reset(token)
+
+
+def shared_once(key: str, make):
+    """`make()`, once per listing (`_LISTING`), for what every card of it reads the same."""
+    shared = _LISTING.get()
+    if shared is None:
+        return make()
+    if key not in shared:
+        shared[key] = make()
+    return shared[key]
 
 
 def view(who, row) -> dict:

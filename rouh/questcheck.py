@@ -46,6 +46,8 @@ log = logging.getLogger("rouh.questcheck")
 QUEUE_MOST = 30 * 60
 #: The states of a beat row that mean a check is asked for or under way.
 LIVE = ("queued", "running")
+#: How many of a quest's newest beats `_beats` reads at once.
+RECENT = 40
 #: The most of the last full check's words, and of the owner's words on a step before it.
 SAID_MOST = 600
 NOTE_MOST = 1200
@@ -118,8 +120,12 @@ def _clean(text: str, most: int) -> str:
 
 def _heart(who):
     """The heartbeat's row (never None once asked) and its settings."""
-    from . import heartbeat
+    from . import heartbeat, quests
 
+    return quests.shared_once("heart", lambda: _heart_read(heartbeat, who))
+
+
+def _heart_read(heartbeat, who):
     row = heartbeat.ensure(who)
     return row, heartbeat.config_of(row)
 
@@ -216,15 +222,33 @@ def _beat_view(b, now: float) -> dict:
 def _beats(work) -> dict:
     m = _models()
     rows = m.HeartbeatBeat.objects.filter(**_whose(work), work_id=work.id)
-    live = rows.filter(status__in=LIVE).order_by("-id").first()
-    last = rows.exclude(status__in=LIVE).order_by("-id").first()
-    full = rows.filter(status__in=("done", "failed")).order_by("-id").first()
+    # Its newest beats, read once: each answer below is the first of them that fits, and only
+    # one they cannot give (a quest with more beats than these and none of that kind among
+    # them) is asked of the database on its own. Until 29 November 2026 it was six queries for
+    # every quest of a list, each handing Python's one lock away (`quests.listing`).
+    recent = list(rows.order_by("-id")[:RECENT])
+    whole = len(recent) < RECENT
+
+    def first(fits, query):
+        found = next((b for b in recent if fits(b)), None)
+        return found if found is not None or whole else query().order_by("-id").first()
+
+    live = first(lambda b: b.status in LIVE, lambda: rows.filter(status__in=LIVE))
+    last = first(lambda b: b.status not in LIVE, lambda: rows.exclude(status__in=LIVE))
+    full = first(lambda b: b.status in ("done", "failed"),
+                 lambda: rows.filter(status__in=("done", "failed")))
     # The last check that finished: only it can have seen what came before it.
-    done = rows.filter(status="done").order_by("-id").first()
-    costs = [c for c in rows.filter(status="done").exclude(cost=None).order_by("-id")
-             .values_list("cost", flat=True)[:5]]
-    # The beat that set its own next look last (`heartbeat_next`), and when it ran.
-    setter = next((b for b in rows.filter(status__in=("done", "failed")).order_by("-id")[:20]
+    done = first(lambda b: b.status == "done", lambda: rows.filter(status="done"))
+    costs = [b.cost for b in recent if b.status == "done" and b.cost is not None][:5]
+    if len(costs) < 5 and not whole:
+        costs = [c for c in rows.filter(status="done").exclude(cost=None).order_by("-id")
+                 .values_list("cost", flat=True)[:5]]
+    # The beat that set its own next look last (`heartbeat_next`), among its 20 latest checks
+    # that ended, and when it ran.
+    ended = [b for b in recent if b.status in ("done", "failed")]
+    if len(ended) < 20 and not whole:
+        ended = list(rows.filter(status__in=("done", "failed")).order_by("-id")[:20])
+    setter = next((b for b in ended[:20]
                    if any(isinstance(t, dict) and t.get("name") == "heartbeat_next"
                           for t in (b.tools or []))), None)
     return {"live": live, "last": last, "full": full, "done": done,
@@ -375,12 +399,13 @@ def _blockers(who, work, now: float) -> dict:
 
     hb, cfg = _heart(who)
     cash = quests.money(work)
-    spent = heartbeat.spend(hb, heartbeat._midnight())
+    # Today's spend is the heartbeat's, the same for every quest of a list (`quests.listing`).
+    spent = quests.shared_once("spent", lambda: heartbeat.spend(hb, heartbeat._midnight()))
     cap = Decimal(hb.daily_cap or 0)
     held: list[dict] = []        # what stops automatic checks altogether
     once_ok: list[str] = []      # what Check now asks him to say yes to, once
     stop = ""                    # what stops even Check now
-    if heartbeat.is_off(who):
+    if quests.shared_once("off", lambda: heartbeat.is_off(who)):
         held.append({"key": "heartbeat_off",
                      "words": "The heartbeat is off on this Rouh, so no quest advances by itself. "
                               "Turn it on in Heartbeat, Settings."})
