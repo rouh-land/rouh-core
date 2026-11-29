@@ -331,13 +331,15 @@ body.liveview .needs { display: none; }
 /* Rouh out of reach: the robot's last mode, dashed, as not known now. */
 .lamp.stale { border: 1px dashed var(--dim); color: var(--ink); }
 .lamp .extra:empty { display: none; }
+/* The Asleep lamp's "say Rouh, wake up" shows only while it is lit. */
+.lamp[data-lamp="sleeping"]:not(.on) .extra { display: none; }
 /* Two states that are on and mean trouble for a question: amber, with a triangle instead of a dot. */
-.lv-group[data-group="rouh"] .lamp:nth-child(3).on, .lv-group[data-group="mic"] .lamp:nth-child(3).on,
-.lv-group[data-group="robot"] .lamp:nth-child(7).on, .lv-group[data-group="links"] .lamp:nth-child(3).on {
+.lv-group[data-group="rouh"] .lamp[data-lamp="waiting"].on, .lv-group[data-group="mic"] .lamp[data-lamp="deaf"].on,
+.lv-group[data-group="robot"] .lamp[data-lamp="offline"].on, .lv-group[data-group="links"] .lamp[data-lamp="updating"].on {
   background: var(--warn); border-color: var(--warn); color: var(--warn-ink, #1d1405);
 }
-.lv-group[data-group="rouh"] .lamp:nth-child(3).on .mark, .lv-group[data-group="mic"] .lamp:nth-child(3).on .mark,
-.lv-group[data-group="robot"] .lamp:nth-child(7).on .mark, .lv-group[data-group="links"] .lamp:nth-child(3).on .mark {
+.lv-group[data-group="rouh"] .lamp[data-lamp="waiting"].on .mark, .lv-group[data-group="mic"] .lamp[data-lamp="deaf"].on .mark,
+.lv-group[data-group="robot"] .lamp[data-lamp="offline"].on .mark, .lv-group[data-group="links"] .lamp[data-lamp="updating"].on .mark {
   border-radius: 0; border: 0; background: none;
   border-left: calc(.34 * var(--u)) solid transparent; border-right: calc(.34 * var(--u)) solid transparent;
   border-bottom: calc(.62 * var(--u)) solid currentColor; width: 0; height: 0;
@@ -355,6 +357,9 @@ body.liveview .needs { display: none; }
 .lv-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
 .lv-level { color: var(--faint); font-variant-numeric: tabular-nums; }
 
+/* The sleep mode in full (122-53): a calm note, not a warning: asleep is what was asked for. */
+.lv-asleep { margin: 0; color: var(--ink); line-height: 1.35; }
+.lv-asleep.stale { color: var(--dim); }
 .lv-warn {
   margin: 0; display: flex; align-items: center; gap: calc(.5 * var(--u)); color: var(--warn); font-weight: 650;
 }

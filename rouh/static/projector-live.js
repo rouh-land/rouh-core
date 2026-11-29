@@ -50,10 +50,14 @@
   // one: exactly one of them is lit (they exclude each other). each: every one lit or dark on its own.
   var GROUPS = [
     { id: 'robot', name: 'Robot', how: 'one', lamps: [
-      ['asleep', 'Asleep'], ['listening', 'Listening'], ['follow', 'Window'], ['thinking', 'Question sent'],
-      ['speaking', 'Speaking'], ['stopped', 'Stopped'], ['offline', 'Offline']] },
+      // "Standby" is the robot's own mode "asleep": waiting for its name. "Asleep" is the sleep mode Petar turns on
+      // with "Rouh, go to sleep" (task 122, step 122-53), when its name does nothing until "Rouh, wake up". Petar,
+      // 29 November 2026, 22:47: "there was a sleep thing but it now has a different meaning. one of the two needs
+      // a new term" - so the old one is Standby, and Asleep means only the sleep mode.
+      ['standby', 'Standby'], ['listening', 'Listening'], ['follow', 'Window'], ['thinking', 'Question sent'],
+      ['speaking', 'Speaking'], ['stopped', 'Stopped'], ['sleeping', 'Asleep'], ['offline', 'Offline']] },
     { id: 'mic', name: 'Mic', how: 'each', lamps: [
-      ['wake', 'Wake word'], ['question', 'Question'], ['deaf', 'Deaf']] },
+      ['wake', 'Wake word'], ['question', 'Question'], ['deaf', 'Deaf'], ['wakeup', '"Wake up" only']] },
     { id: 'sound', name: 'Sound', how: 'one', meter: true, lamps: [
       ['quiet', 'Quiet'], ['sound', 'Sound'], ['voice', 'Voice']] },
     { id: 'rouh', name: 'Rouh', how: 'each', lamps: [
@@ -84,6 +88,7 @@
       list.setAttribute('aria-label', g.name + (g.how === 'one' ? ', one at a time' : ', each on or off'));
       g.lamps.forEach(function (l) {
         var li = el('li', 'lamp');
+        li.setAttribute('data-lamp', l[0]);
         li.appendChild(el('i', 'mark'));
         var word = el('span', 'word', l[1]);
         li.appendChild(word);
@@ -91,6 +96,7 @@
         li.appendChild(state);
         if (g.id === 'rouh' && l[0] === 'tool') { toolName = el('span', 'extra'); li.appendChild(toolName); }
         if (g.id === 'rouh' && l[0] === 'waiting') { waitLeft = el('span', 'extra'); li.appendChild(waitLeft); }
+        if (g.id === 'robot' && l[0] === 'sleeping') li.appendChild(el('span', 'extra', 'say "Rouh, wake up"'));
         list.appendChild(li);
         lamps[g.id + '.' + l[0]] = { li: li, sr: state };
       });
@@ -116,6 +122,13 @@
     var warn = el('p', 'lv-warn');
     warn.hidden = true;
     status.appendChild(warn);
+    // The sleep mode, said in full while it is on: why nothing answers its name, and how to wake it.
+    var asleep = el('p', 'lv-asleep');
+    asleep.hidden = true;
+    asleep.appendChild(el('strong', null, 'The robot is asleep. '));
+    asleep.appendChild(document.createTextNode('It does not answer its name. To wake it, say "Rouh, wake up" ' +
+      '(or "wake up" twice within 10 seconds), or press Wake on its control page.'));
+    status.appendChild(asleep);
     var last = el('p', 'lv-last', 'Last turn: none yet');
     status.appendChild(last);
     root.appendChild(status);
@@ -469,14 +482,18 @@
         no_link: 'Woke, but no link to Rouh',
         no_light: 'Woke, but the listening light is not on',
         ended: 'Question ended on the robot' + (e.why ? ': ' + e.why : ''),
-        nothing: 'Robot heard nothing said: back to sleep',
+        nothing: 'Robot heard nothing said: back to standby',
         no_name: 'No "Rouh" in the words: not taken',
-        asleep_on_idle: 'Robot took Rouh\'s "idle" as no words and went to sleep',
-        gave_up: 'No answer in 30 s: robot back to sleep',
+        asleep_on_idle: 'Robot took Rouh\'s "idle" as no words and went back to standby',
+        gave_up: 'No answer in 30 s: robot back to standby',
         window: 'Listening for a next question, no wake word needed',
         window_closed: 'No next question: back to the wake word',
         stopped: 'Stopped' + (e.why ? ': ' + e.why : ''),
-        late_answer: 'An answer came while the robot was asleep: playing it'
+        late_answer: 'An answer came while the robot was on standby: playing it',
+        sleeping: 'Robot went to sleep' + (e.why ? ' (' + ({ voice: 'by voice', page: 'Sleep pressed' }[e.why] || e.why) + ')' : '') +
+          ': its name does nothing until "Rouh, wake up"',
+        awake: 'Robot woke up' + (e.why ? ' (' + ({ voice: 'by voice', page: 'Wake pressed' }[e.why] || e.why) + ')' : '') +
+          ': its name works again'
       }[w] || ('Robot: ' + w + (e.why ? ' (' + e.why + ')' : ''));
       var bad = { wake_dropped: 1, no_link: 1, no_light: 1, nothing: 1, no_name: 1, asleep_on_idle: 1, gave_up: 1, late_answer: 1 }[w];
       line(said, bad ? 'warn' : 'quiet', e.at, true);
@@ -490,14 +507,18 @@
       // drawn dashed as not known now (critic round 2), and the rest of its rows go dark.
       var live = !!on.robot_live && wallLive;
       // Every mode the robot has lights one lamp: recording is listening, no-link (woken with no link) is offline.
-      var lastMode = r.held ? 'stopped' : ({ recording: 'listening', 'no-link': 'offline' }[r.mode] || r.mode);
+      // The robot's mode "asleep" is Standby; asleep by request (r.sleeping) is the sleep mode, Asleep.
+      var lastMode = r.held ? 'stopped' : (r.sleeping && r.mode === 'asleep') ? 'sleeping' :
+        ({ recording: 'listening', 'no-link': 'offline', asleep: 'standby' }[r.mode] || r.mode);
       if (GROUPS[0].lamps.every(function (l) { return l[0] !== lastMode; })) lastMode = 'offline';
       var mode = live ? lastMode : (wallLive ? 'offline' : '');
       GROUPS[0].lamps.forEach(function (l) {
         lit('robot.' + l[0], l[0] === mode);
         lamps['robot.' + l[0]].li.classList.toggle('stale', !wallLive && l[0] === lastMode);
       });
-      lit('mic.wake', live && !!r.wake_ears);
+      // Asleep, the wake word is heard and ignored; only the word listener's "wake up" counts.
+      lit('mic.wake', live && !!r.wake_ears && !r.sleeping);
+      lit('mic.wakeup', live && !!r.sleeping);
       lit('mic.question', live && !!r.question_ears);
       lit('mic.deaf', live && !!r.deaf);
       var sound = live ? (r.sound || 'quiet') : '';
@@ -534,7 +555,9 @@
       // The trouble 200-08 found, said as it happens: the robot asleep while Rouh waits for the rest.
       var stuck = live && r.mode === 'asleep' && on.waiting_for > 0;
       warn.hidden = !stuck;
-      if (stuck) warn.textContent = 'Robot is asleep while Rouh waits for the rest of the question';
+      if (stuck) warn.textContent = 'Robot is on standby while Rouh waits for the rest of the question';
+      asleep.hidden = !(r.sleeping && (live || !wallLive));
+      asleep.classList.toggle('stale', !live);
       // The person's side of the turn being heard: the microphone's voice, sound or quiet, live.
       // The word stays the microphone's whatever the words below it are doing (critic round 1).
       if (turn && turn.listening) {
