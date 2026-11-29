@@ -507,6 +507,12 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     seen = await asyncio.to_thread(build_more.for_code_run, where, preset, org_id or None)
     if seen:
         brief = brief + "\n\n" + seen
+    # And where the person's screen lost its connection lately (`rouh/build_quick.py`, socket_drops).
+    from . import build_quick
+
+    dropped = await asyncio.to_thread(build_quick.for_code_run, where, preset, org_id or None)
+    if dropped:
+        brief = brief + "\n\n" + dropped
     # The task this run is for, when it is one task's: its record follows the
     # agent instructions every run starts with (`rouh/agent_instructions.py`).
     in_play = await asyncio.to_thread(_task_in_play, chat, owner)

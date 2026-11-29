@@ -12731,6 +12731,46 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
   border: solid var(--bg); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
 .brief-check-say { margin: 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { .brief-check-tick { transition: none; } }
+/* Where you were, under Start a run's brief (`rouh/build_quick.py`, brief_where). */
+#oneStartForm .brief-where { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+#oneStartForm .brief-where[hidden] { display: none; }
+.brief-where-say { margin: 0; flex: 1 1 220px; min-width: 0; font-size: 13px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+#oneStartForm .brief-where .ctl { min-height: 44px; }
+/* Whose screen is this (`rouh/build_quick.py`, screen_owner). */
+.whose-list { display: grid; gap: 8px; margin: 10px 0 0; max-height: 55vh; overflow: auto; }
+.whose-gene { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); min-width: 0; }
+.whose-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.whose-name { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.whose-gene .trouble-kind { color: var(--dim); flex: none; }
+.whose-title { margin: 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.whose-files { margin: 2px 0 0; padding-left: 18px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); overflow-wrap: anywhere; }
+/* Read it full screen (`rouh/first_door.py`, answer_reader). */
+.answer-reader { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+.answer-reader:not([open]) { display: none; }
+.answer-reader::backdrop { background: var(--bg); }
+.answer-reader-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px;
+  border-bottom: 1px solid var(--line); background: var(--bg-2); flex: none; }
+.answer-reader-bar h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--dim); }
+.answer-reader-bar .ctl { min-height: 44px; min-width: 88px; display: inline-flex; align-items: center; justify-content: center; }
+.answer-reader-page { flex: 1 1 auto; overflow: auto; padding: 24px 16px 48px; }
+.answer-reader-page > .turn-body { max-width: 36em; margin: 0 auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.answer-reader-page .turn-body, .answer-reader-page .b-text, .answer-reader-page .b-text p,
+.answer-reader-page .b-text li { font-size: 21px; line-height: 1.65; }
+.answer-reader-page .b-text p { margin: 0 0 0.9em; }
+.answer-reader-page .b-text ul, .answer-reader-page .b-text ol { padding-left: 1.4em; margin: 0 0 0.9em; }
+.answer-reader-page .b-text li { margin: 0 0 0.35em; }
+@media (max-width: 600px) {
+  .answer-reader-page .turn-body, .answer-reader-page .b-text, .answer-reader-page .b-text p,
+  .answer-reader-page .b-text li { font-size: 19px; }
+}
+/* Tick off the steps (`rouh/first_door.py`, step_ticks). */
+.b-text ol.step-list > li { position: relative; }
+.step-tick { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  min-width: 44px; min-height: 44px; margin: -12px 0 -12px -10px; cursor: pointer; }
+.step-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--good); cursor: pointer; }
+.step-tick input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.b-text ol.step-list > li.step-done { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--dimmer); }
 /* A refused key, kept in its box with the reason under it (`rouh/new_here.py`, key_kept). */
 .prov-refused { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--bad); }
 .prov-key[aria-invalid="true"] { border-color: var(--bad); }

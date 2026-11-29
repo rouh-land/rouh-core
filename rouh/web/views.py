@@ -1103,6 +1103,28 @@ def _new_here(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _build_quick(request: HttpRequest) -> dict:
+    """Which of night 58's four genes for building Rouh faster are on here (`rouh/build_quick.py`)."""
+    from rouh import build_quick
+
+    try:
+        return build_quick.for_page(who(request))
+    except Exception:
+        log.warning("build_quick: not read for the page", exc_info=True)
+        return {"on": []}
+
+
+def _first_door(request: HttpRequest) -> dict:
+    """Which of night 58's four genes for somebody new are on here (`rouh/first_door.py`)."""
+    from rouh import first_door
+
+    try:
+        return first_door.for_page(who(request))
+    except Exception:
+        log.warning("first_door: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _newcomer(request: HttpRequest) -> dict:
     """Which of night 51's four genes for a newcomer are on here, and what they need (`rouh/newcomer.py`)."""
     from rouh import newcomer
@@ -1211,6 +1233,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "EASY_START": _easy_start(request),
         "BUILD_MORE": _build_more(request),
         "NEW_HERE": _new_here(request),
+        "BUILD_QUICK": _build_quick(request),
+        "FIRST_DOOR": _first_door(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

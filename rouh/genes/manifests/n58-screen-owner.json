@@ -1,0 +1,40 @@
+{
+  "id": "n58-screen-owner",
+  "name": "Whose screen is this",
+  "title": "Whose screen is this: the gene and the files that make the screen you are on, with Start a run on it",
+  "aliases": [
+    "whose screen is this",
+    "which files make this",
+    "which gene is this",
+    "who owns this screen",
+    "what makes this screen"
+  ],
+  "group": "evolution",
+  "route": "/metabolism",
+  "icon": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 4-6 8-6s8 2 8 6\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "switch": "screen_owner",
+  "signals": {
+    "events": {
+      "opened": "You pressed Whose screen is this in the menu",
+      "started": "You pressed Start a run on it under Whose screen is this"
+    }
+  },
+  "nav": {
+    "place": "list",
+    "opens": "press",
+    "press": "screenOwnerBtn",
+    "order": 48
+  },
+  "touches": {
+    "permissions": [],
+    "accounts": [],
+    "tables": [],
+    "jobs": [],
+    "remove": "Turn the switch screen_owner off on its row in Evolution, Mutations, and Whose screen is this is gone from the menu; to remove it for good revert night 58's commit (rouh/build_quick.py, rouh/web/build_quick.py, the night 58 part of rouh/static/app/build_more.js, #screenOwnerBtn in rouh/templates/rouh/index.html, the owner styles in rouh/static/app.css, this manifest)."
+  },
+  "uses": {
+    "tools": []
+  }
+}

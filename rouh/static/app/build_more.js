@@ -13,6 +13,16 @@
  *   this screen had go wrong since it was opened, with Fix them in one run and Copy the details.
  * - brief_check: under Start a run's brief, on Rouh's code, four marks of what a good brief says,
  *   each ticked as its words are typed.
+ *
+ * And night 58's four for building Rouh faster (`rouh/build_quick.py`), told which are on in
+ * `#rouhBuildQuick`:
+ * - socket_drops: a drop of the connection to Rouh with no restart behind it is listed in What went
+ *   wrong here, and sent, once it is back, for the next run's brief.
+ * - request_slow: a reading of Rouh's server that takes `SLOW_MS` or more is said once as a notice
+ *   with Fix it.
+ * - screen_owner: Whose screen is this (the menu's link presses `#screenOwnerBtn`): the genes that
+ *   make the screen you are on, their files, and Start a run on it.
+ * - brief_where: Start a run on Rouh's code carries a line of where you were into its brief.
  */
 import { sbSet } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
@@ -64,7 +74,7 @@ function seen(kind, what, where) {
   var same = SEEN.filter(function (s) { return s.kind === kind && s.what === what && s.where === where; })[0];
   if (same) { same.times += 1; same.at = Date.now(); }
   else { SEEN.push({ kind: kind, what: what, where: where, at: Date.now(), times: 1 }); if (SEEN.length > 50) SEEN.shift(); }
-  if (moreOn('screen_errors')) {
+  if (moreOn('screen_errors') && (kind === 'script' || kind === 'request')) {
     realFetch('/api/build-more/trouble', { method: 'POST', keepalive: true, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind: kind, what: what, where: where, screen: screenNow() }) }).catch(function () {});
@@ -350,12 +360,17 @@ if (WATCH) {
 
 /* ---------- screen_trouble ---------- */
 
+/** How each kind is said, in the brief and in the list. @type {Record<string, string>} */
+var KINDS = { script: 'A script error', request: 'A failed request', drop: 'A dropped connection', slow: 'A slow request' };
+/** @type {Record<string, string>} */
+var KIND_NAMES = { script: 'Script error', request: 'Failed request', drop: 'Dropped connection', slow: 'Slow request' };
+
 /** Every line of what went wrong, as a run is told it. */
 function troubleBrief() {
   var lines = ['These went wrong on Rouh\'s own screen, ' + screenNow() + ', since it was opened at '
     + new Date(OPENED).toISOString() + ':', ''];
   SEEN.forEach(function (s, i) {
-    lines.push((i + 1) + '. ' + (s.kind === 'script' ? 'A script error: ' : 'A failed request: ') + s.what
+    lines.push((i + 1) + '. ' + (KINDS[s.kind] || 'A failed request') + ': ' + s.what
       + (s.where && s.kind === 'script' ? ' (in ' + s.where + ')' : '') + (s.times > 1 ? ', ' + s.times + ' times' : '') + '.');
   });
   lines.push('', 'The window: ' + window.innerWidth + ' by ' + window.innerHeight + '. The browser: ' + navigator.userAgent + '.',
@@ -389,7 +404,7 @@ function troubleOpen() {
     var list = el('ol', 'trouble-list');
     SEEN.forEach(function (s) {
       var li = el('li', 'trouble-item');
-      li.appendChild(el('span', 'trouble-kind', s.kind === 'script' ? 'Script error' : 'Failed request'));
+      li.appendChild(el('span', 'trouble-kind', KIND_NAMES[s.kind] || 'Failed request'));
       li.appendChild(el('span', 'trouble-what', s.what));
       li.appendChild(el('span', 'trouble-when', clock(s.at) + (s.times > 1 ? ', ' + s.times + ' times' : '')
         + (s.where && s.kind === 'script' ? ', in ' + s.where : '')));
@@ -431,6 +446,8 @@ function troubleOpen() {
   document.body.appendChild(dlg);
   dlg.showModal();
   moreUsed('screen_trouble', 'opened', n + ' on ' + location.pathname);
+  var dropsListed = SEEN.filter(function (x) { return x.kind === 'drop'; }).length;
+  if (dropsListed && quickOn('socket_drops')) quickUsed('socket_drops', 'listed', dropsListed + ' on ' + location.pathname);
 }
 
 if (moreOn('screen_trouble') && !FRAMED) {
@@ -520,6 +537,285 @@ if (moreOn('brief_check') && MORE.code && !FRAMED) {
       checkDraw(false);
       window.setTimeout(function () { checkDraw(false); }, 400);
     }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  }());
+}
+
+/* ---------- night 58: rouh/build_quick.py ---------- */
+
+/** @type {{on: string[], code: string, screens: string[][]}} */
+var QUICK = (function () {
+  try {
+    var node = document.getElementById('rouhBuildQuick');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || ''),
+      screens: Array.isArray(got.screens) ? got.screens : [] };
+  } catch (err) { return { on: [], code: '', screens: [] }; }
+}());
+
+/** @param {string} name */
+function quickOn(name) { return QUICK.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function quickUsed(name, event, detail) {
+  realFetch('/api/build-quick', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** The screen's name, from the gene that has its address, or the page's own title. */
+function screenName() {
+  var path = location.pathname;
+  for (var i = 0; i < QUICK.screens.length; i++) {
+    var r = QUICK.screens[i][0];
+    if (path === r || path.indexOf(r.replace(/\/$/, '') + '/') === 0) return QUICK.screens[i][1];
+  }
+  return path === '/' ? 'the main page' : (document.title || path);
+}
+
+/* socket_drops */
+
+/** What a close code means, in words (the server's `CODES`). @type {Record<number, string>} */
+var CLOSE_SAID = { 1000: 'closed normally', 1001: 'the page or the server went away', 1006: 'cut with no word why',
+  1011: 'the server hit an error', 1012: 'the server was restarting', 1013: 'the server said try again later' };
+
+var DROP = { at: 0, code: 0, why: '', screen: '' };
+
+if (quickOn('socket_drops') && !FRAMED) {
+  window.addEventListener('rouh:socket-drop', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    // Rouh restarting after a change, or a phone putting a tab away, is nothing to fix.
+    if (d.renewing || d.hidden || DROP.at) return;
+    DROP = { at: Date.now(), code: Number(d.code) || 0, why: String(d.reason || ''), screen: screenNow() };
+  });
+  window.addEventListener('rouh:socket-back', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    if (!DROP.at) return;
+    var was = DROP;
+    DROP = { at: 0, code: 0, why: '', screen: '' };
+    // Back on a new build: it was a restart after all.
+    if (d.evolved) return;
+    var away = Math.round((Date.now() - was.at) / 100) / 10;
+    var said = CLOSE_SAID[was.code] || '';
+    seen('drop', 'The connection to Rouh dropped (' + (was.code ? 'code ' + was.code + (said ? ', ' + said : '') : 'no close code')
+      + (was.why ? ', the reason given: ' + was.why : '') + ') and was back after ' + away + ' s', was.screen);
+    realFetch('/api/build-quick/drop', { method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: was.code, away: away, screen: was.screen, why: was.why }) }).catch(function () {});
+  });
+}
+
+/* request_slow */
+
+//: A reading that takes this long, or longer, is said.
+var SLOW_MS = 8000;
+var SLOW = { said: /** @type {string[]} */ ([]) };
+
+/** The brief Fix it writes for a slow reading. @param {string} path @param {number} ms @param {number} status */
+function slowBrief(path, ms, status) {
+  return [
+    'A reading of Rouh\'s own page was slow, and the screen said so:',
+    '',
+    '> GET ' + path + ' (' + whatFor(path) + ') took ' + (ms / 1000).toFixed(1) + ' s to answer, with ' + status + '.',
+    '',
+    'The screen: ' + screenNow() + ' (' + screenName() + '), at ' + new Date().toISOString() + ', in a window '
+      + window.innerWidth + ' by ' + window.innerHeight + '.',
+    'The browser: ' + navigator.userAgent + '.',
+    '', 'Find where the time goes (the view, its queries, anything it waits on), make it answer in well under '
+      + 'a second, show the time before and after, and land it.'
+  ].join('\n');
+}
+
+/** Say a slow reading once a path, two a screen at most. @param {string} path @param {number} ms @param {number} status */
+function slowSay(path, ms, status) {
+  var key = path.split('?')[0];
+  seen('slow', 'GET ' + key + ' took ' + (ms / 1000).toFixed(1) + ' s', path);
+  if (SLOW.said.indexOf(key) >= 0 || SLOW.said.length >= 2 || !QUICK.code) return;
+  SLOW.said.push(key);
+  var details = slowBrief(path, ms, status);
+  notify('This screen was slow to load.', {
+    tone: 'warning', kind: 'request_slow',
+    body: 'Loading ' + whatFor(path) + ' took ' + Math.round(ms / 1000) + ' seconds. Fix it starts a run to make it quick.',
+    action: { label: 'Fix it', run: function () {
+      quickUsed('request_slow', 'opened', key + ' ' + Math.round(ms) + ' ms');
+      oneStartOpen({ brief: details, space: QUICK.code, agent: 'claude' });
+    } },
+    for: 15000
+  });
+}
+
+if (quickOn('request_slow') && !FRAMED) {
+  var fetchBefore = window.fetch;
+  window.fetch = function (input, init) {
+    var url = '';
+    var method = 'GET';
+    try {
+      url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      method = String((init && init.method) || (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase();
+    } catch (err) { return fetchBefore(input, init); }
+    var at;
+    try { at = new URL(url, location.href); } catch (err) { return fetchBefore(input, init); }
+    // Only Rouh's own readings: a change may take its time on purpose.
+    if (at.origin !== location.origin || method !== 'GET' || at.pathname.indexOf('/api/') !== 0
+        || at.pathname.indexOf('/api/build-') === 0) return fetchBefore(input, init);
+    var started = Date.now();
+    var hiddenAt = document.visibilityState === 'hidden';
+    var renewingAt = !!S.renewing;
+    return fetchBefore(input, init).then(function (r) {
+      var ms = Date.now() - started;
+      // Not while Rouh restarts, not a tab put away, not a machine asleep, and not a failure (request_broke's).
+      if (ms >= SLOW_MS && ms < 10 * 60 * 1000 && r.status < 500 && !renewingAt && !S.renewing
+          && !hiddenAt && document.visibilityState !== 'hidden') {
+        slowSay(at.pathname + at.search, ms, r.status);
+      }
+      return r;
+    });
+  };
+}
+
+/* screen_owner */
+
+function ownerOpen() {
+  sbSet(false);
+  var old = $('screenOwner');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'one-dialog trouble-dialog whose-dialog'));
+  dlg.id = 'screenOwner';
+  dlg.setAttribute('aria-labelledby', 'screenOwnerHead');
+  var form = el('form', 'trouble-form');
+  form.setAttribute('method', 'dialog');
+  var head = el('h2', null, 'Whose screen is this');
+  head.id = 'screenOwnerHead';
+  form.appendChild(head);
+  var say = el('p', 'trouble-say', 'Looking up ' + screenName() + '…');
+  form.appendChild(say);
+  var list = el('div', 'whose-list');
+  form.appendChild(list);
+  var acts = el('div', 'one-actions');
+  var close = el('button', 'ctl small', 'Close');
+  close.setAttribute('value', 'close');
+  acts.appendChild(close);
+  form.appendChild(acts);
+  dlg.appendChild(form);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  var path = location.pathname;
+  var name = screenName();
+  quickUsed('screen_owner', 'opened', path);
+  realFetch('/api/build-quick/owner?path=' + encodeURIComponent(path), { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error(String(r.status))); })
+    .then(function (/** @type {{route: string, genes: {id: string, name: string, title: string, lab: boolean, switch: string, files: string[]}[], more: number}} */ got) {
+      var genes = got.genes || [];
+      var main = genes[0];
+      say.textContent = main
+        ? (genes.length === 1 ? 'One gene makes ' : genes.length + ' genes make ') + name + (got.route ? ' (' + got.route + ')' : '') + '.'
+          + (got.more ? ' ' + got.more + ' more add to it.' : '')
+        : 'No gene says it makes this screen.';
+      genes.forEach(function (g) {
+        var box = el('div', 'whose-gene');
+        var top = el('div', 'whose-top');
+        top.appendChild(el('span', 'whose-name', g.name));
+        if (g.lab) top.appendChild(el('span', 'trouble-kind', 'Lab'));
+        box.appendChild(top);
+        if (g.title && g.title !== g.name) box.appendChild(el('p', 'whose-title', g.title));
+        var files = el('ul', 'whose-files');
+        files.setAttribute('aria-label', 'Its files');
+        g.files.forEach(function (f) { files.appendChild(el('li', null, f)); });
+        box.appendChild(files);
+        box.appendChild(el('p', 'trouble-when', 'Gene ' + g.id + (g.switch ? ', switch ' + g.switch : '')));
+        list.appendChild(box);
+      });
+      if (main && QUICK.code) {
+        var go = el('button', 'ctl small primary', 'Start a run on it');
+        go.type = 'button';
+        go.addEventListener('click', function () {
+          quickUsed('screen_owner', 'started', main.id);
+          var brief = ['On ' + name + ' (' + path + '), which the gene ' + main.id + ' (' + main.name + ') makes.', '',
+            'Its files:', ''].concat(main.files.map(function (f) { return '- ' + f; }))
+            .concat(genes.length > 1 ? ['', 'Also on this screen: ' + genes.slice(1).map(function (g) { return g.id; }).join(', ') + '.'] : [])
+            .concat(['', 'What to change: ']).join('\n');
+          dlg.close();
+          oneStartOpen({ brief: brief, space: QUICK.code, agent: 'claude' });
+          var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+          if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+        });
+        acts.appendChild(go);
+      } else {
+        close.classList.add('primary');
+      }
+    })
+    .catch(function () {
+      say.textContent = 'Rouh could not say whose screen this is. Try again in a moment.';
+      close.classList.add('primary');
+    });
+}
+
+if (quickOn('screen_owner') && !FRAMED) {
+  var goOwner = $('screenOwnerBtn');
+  if (goOwner) goOwner.addEventListener('click', ownerOpen);
+}
+
+/* brief_where */
+
+var WHERE = { screen: '', line: '', out: false };
+
+/** Where the person was, as the brief is told it. */
+function whereLine() {
+  return 'Where I was: ' + screenName() + ' (' + location.pathname + '), in a window '
+    + window.innerWidth + ' by ' + window.innerHeight + (window.innerWidth <= 600 ? ', a phone' : '')
+    + (window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? ', by touch' : '') + '.';
+}
+
+function whereDraw() {
+  var row = $('briefWhere');
+  if (!row) return;
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+  var forCode = !!QUICK.code && spaceNow() === QUICK.code;
+  // Fix it, Start a run on it and the like already say where; so does a brief that names the address.
+  var named = !!box && box.value.indexOf(location.pathname === '/' ? 'Where I was:' : location.pathname) >= 0;
+  row.hidden = !forCode || WHERE.out || named;
+  var said = $('briefWhereSay');
+  if (said) said.textContent = WHERE.line;
+}
+
+if (quickOn('brief_where') && QUICK.code && !FRAMED) {
+  (function () {
+    var box = $('oneStartBrief');
+    var dlg = $('oneStartDialog');
+    var form = $('oneStartForm');
+    if (!box || !dlg || !form) return;
+    var row = el('div', 'brief-where');
+    row.id = 'briefWhere';
+    row.hidden = true;
+    var said = el('p', 'brief-where-say');
+    said.id = 'briefWhereSay';
+    var out = el('button', 'ctl small', 'Leave it out');
+    out.type = 'button';
+    out.addEventListener('click', function () { WHERE.out = true; whereDraw(); box.focus(); });
+    row.append(said, out);
+    var at = box.closest('.field, label') || box;
+    var check = $('briefCheck');
+    var after = check && check.parentNode === at.parentNode ? check : at;
+    at.parentNode.insertBefore(row, after.nextSibling);
+    // Where the person was is read as the dialog opens, before it covers the screen.
+    new MutationObserver(function () {
+      if (!(/** @type {HTMLDialogElement} */ (dlg)).open) return;
+      WHERE = { screen: location.pathname, line: whereLine(), out: false };
+      whereDraw();
+      window.setTimeout(whereDraw, 400);
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    box.addEventListener('input', whereDraw);
+    var pick = $('oneStartSpace');
+    if (pick) pick.addEventListener('change', whereDraw);
+    // Into the brief as it is sent, before Start a run reads it: in capture, so first.
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || row.hidden || !WHERE.line) return;
+      var t = /** @type {HTMLTextAreaElement} */ (box);
+      if (!t.value.trim() || t.value.indexOf('Where I was:') >= 0) return;
+      t.value = t.value.replace(/\s+$/, '') + '\n\n' + WHERE.line;
+      quickUsed('brief_where', 'started', WHERE.screen);
+    }, true);
   }());
 }
 

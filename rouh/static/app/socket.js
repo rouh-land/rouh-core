@@ -348,6 +348,12 @@ function connect() {
       if (wasUp) S.dropUnsure = true;
       probeDrop();
     }
+    // A drop of a socket that was up, said to whoever keeps it (`rouh/build_quick.py`, socket_drops).
+    if (wasUp) {
+      window.dispatchEvent(new CustomEvent('rouh:socket-drop', { detail: {
+        code: ev ? ev.code : 0, reason: ev ? String(ev.reason || '') : '', renewing: !!S.renewing,
+        hidden: document.visibilityState === 'hidden' } }));
+    }
     // With no connection the page goes on from this device's copy (app/offline.js).
     if (!ev || ev.code !== 4401) offlineSocketDown();
     // A conversation asked for at the front door and never answered died
@@ -394,6 +400,7 @@ function takeFrame(data) {
       S.renewing = false;
       S.dropUnsure = false;
       S.boot = { started: msg.started || 0, assets: msg.assets || '' };
+      window.dispatchEvent(new CustomEvent('rouh:socket-back', { detail: { evolved: !!S.evolved } }));
     }
     try {
       handleMessage(msg);

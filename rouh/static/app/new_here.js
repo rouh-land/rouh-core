@@ -10,6 +10,12 @@
  *   the person is in.
  * - tap_choices: when Rouh's newest answer asks which of a short list you want, each choice is a
  *   button under it, and a press sends it as your answer.
+ *
+ * And night 58's four for somebody new (`rouh/first_door.py`), told which are on in `#rouhFirstDoor`:
+ * - signin_plain and email_typo work on the pages in front of the sign-in
+ *   (rouh/static/new_here_signin.js); what they kept in this tab's session is counted here.
+ * - answer_reader: Read it full screen under each of Rouh's longer answers.
+ * - step_ticks: a box to tick beside each of an answer's numbered steps, kept on this device.
  */
 import { $, el } from 'app/helpers.js';
 
@@ -156,4 +162,207 @@ if (newHereOn('tap_choices')) {
   }
 }
 
-export { newHereOn, newHereUsed };
+/* ---------- night 58: rouh/first_door.py ---------- */
+
+/** @type {{on: string[]}} */
+var DOOR = (function () {
+  try {
+    var node = document.getElementById('rouhFirstDoor');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function doorOn(name) { return DOOR.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function doorUsed(name, event, detail) {
+  fetch('/api/first-door', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+[['signin_plain', 'signed_in'], ['email_typo', 'fixed']].forEach(function (pair) {
+  try {
+    var key = 'rouh.nh.' + pair[0];
+    if (!sessionStorage.getItem(key)) return;
+    sessionStorage.removeItem(key);
+    if (doorOn(pair[0])) doorUsed(pair[0], pair[1], 'on the sign-in');
+  } catch (err) { /* no storage: nothing kept */ }
+});
+
+/** An answer's words, as the person reads them. @param {Element} turn */
+function answerBodies(turn) {
+  return Array.prototype.filter.call(turn.querySelectorAll(':scope > .turn-body'),
+    function (/** @type {Element} */ b) { return !b.classList.contains('dots'); });
+}
+
+/** @param {Element} turn */
+function answerLength(turn) {
+  return answerBodies(turn).reduce(function (/** @type {number} */ n, /** @type {Element} */ b) {
+    return n + String(b.textContent || '').replace(/\s+/g, ' ').trim().length;
+  }, 0);
+}
+
+/* answer_reader */
+
+/** How long an answer is, in letters, before it has Read it full screen. */
+var READ_LONG = 600;
+
+/** @param {Element} turn */
+function readerOpen(turn) {
+  var old = $('answerReader');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'answer-reader'));
+  dlg.id = 'answerReader';
+  dlg.setAttribute('aria-labelledby', 'answerReaderHead');
+  var bar = el('div', 'answer-reader-bar');
+  var head = el('h2', null, "Rouh's answer");
+  head.id = 'answerReaderHead';
+  var close = el('button', 'ctl small primary', 'Close');
+  close.type = 'button';
+  close.addEventListener('click', function () { dlg.close(); });
+  bar.append(head, close);
+  var page = el('div', 'answer-reader-page');
+  answerBodies(turn).forEach(function (b) {
+    var copy = /** @type {Element} */ (b.cloneNode(true));
+    copy.querySelectorAll('button, .tap-choices, .step-tick, input').forEach(function (n) { n.remove(); });
+    copy.removeAttribute('id');
+    copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+    page.appendChild(copy);
+  });
+  dlg.append(bar, page);
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  close.focus();
+  page.scrollTop = 0;
+  doorUsed('answer_reader', 'opened', answerLength(turn) + ' letters');
+}
+
+var READER_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+
+/** Read it full screen under every longer answer that has its row of buttons. */
+function readerDraw() {
+  var t = $('transcript');
+  if (!t) return;
+  t.querySelectorAll('.turn.assistant > .turn-acts').forEach(function (row) {
+    var turn = row.parentElement;
+    if (!turn || row.querySelector('.act-reader')) return;
+    if (answerLength(turn) < READ_LONG) return;
+    var b = el('button', 'act act-reader');
+    b.type = 'button';
+    b.title = 'Read it full screen';
+    b.setAttribute('aria-label', 'Read it full screen');
+    b.innerHTML = READER_ICON;
+    b.addEventListener('click', function () { readerOpen(/** @type {Element} */ (turn)); });
+    var steps = row.querySelector('.turn-steps');
+    var copy = row.querySelector('.act-copy');
+    row.insertBefore(b, copy ? copy.nextSibling : steps ? steps.nextSibling : row.firstChild);
+  });
+}
+
+/* step_ticks */
+
+/** At least this many numbered steps, each no longer than this, are ticked off. */
+var STEPS_FEWEST = 3;
+var STEP_LONGEST = 400;
+
+/** A short, stable name for a list, from its words. @param {string} text */
+function listKey(text) {
+  var h = 5381;
+  for (var i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return 'rouh.ticks.' + (h >>> 0).toString(36);
+}
+
+/** @param {string} key @returns {number[]} */
+function ticksRead(key) {
+  try { var got = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(got) ? got : []; } catch (err) { return []; }
+}
+
+/** @param {string} key @param {number[]} done */
+function ticksWrite(key, done) {
+  try {
+    if (done.length) localStorage.setItem(key, JSON.stringify(done)); else localStorage.removeItem(key);
+  } catch (err) { /* kept for this visit only */ }
+}
+
+var TICKED = /** @type {Record<string, boolean>} */ ({});
+
+/** Whether a list is a question's choices (Answer with a press's), not steps. @param {Element} list */
+function asksWhich(list) {
+  var next = list.nextElementSibling;
+  var after = next ? String(next.textContent || '').trim() : '';
+  var before = list.previousElementSibling ? String(list.previousElementSibling.textContent || '').trim() : '';
+  return /\?$/.test(after) && after.length <= 240 || (!next && /\?\s*$/.test(before));
+}
+
+/** @param {Element} list */
+function ticksFit(list) {
+  if (list.getAttribute('data-ticks')) return;
+  var items = Array.prototype.filter.call(list.children, function (/** @type {Element} */ c) { return c.tagName === 'LI'; });
+  if (items.length < STEPS_FEWEST || asksWhich(list)) return;
+  if (items.some(function (/** @type {Element} */ li) { return String(li.textContent || '').trim().length > STEP_LONGEST; })) return;
+  var key = listKey(items.map(function (/** @type {Element} */ li) { return String(li.textContent || '').replace(/\s+/g, ' ').trim(); }).join('|'));
+  list.setAttribute('data-ticks', key);
+  list.classList.add('step-list');
+  var done = ticksRead(key);
+  items.forEach(function (/** @type {Element} */ li, /** @type {number} */ n) {
+    var words = String(li.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    var box = /** @type {HTMLLabelElement} */ (el('label', 'step-tick'));
+    var input = /** @type {HTMLInputElement} */ (el('input'));
+    input.type = 'checkbox';
+    input.checked = done.indexOf(n) >= 0;
+    input.setAttribute('aria-label', 'Done: ' + words);
+    box.appendChild(input);
+    li.classList.toggle('step-done', input.checked);
+    li.insertBefore(box, li.firstChild);
+    input.addEventListener('change', function () {
+      var now = ticksRead(key).filter(function (i) { return i !== n; });
+      if (input.checked) now.push(n);
+      now.sort(function (a, b) { return a - b; });
+      ticksWrite(key, now);
+      li.classList.toggle('step-done', input.checked);
+      if (input.checked && !TICKED[key]) {
+        TICKED[key] = true;
+        doorUsed('step_ticks', 'ticked', now.length + ' of ' + items.length + ' steps');
+      }
+    });
+  });
+}
+
+function ticksDraw() {
+  var t = $('transcript');
+  if (!t) return;
+  t.querySelectorAll('.turn.assistant:not(.typing):not(.partial)').forEach(function (turn) {
+    answerBodies(turn).forEach(function (b) { b.querySelectorAll('ol').forEach(ticksFit); });
+  });
+}
+
+if (doorOn('answer_reader') || doorOn('step_ticks')) {
+  var door = { timer: 0 };
+  var doorTr = $('transcript');
+  if (doorTr) {
+    var drawDoor = function () {
+      if (doorOn('answer_reader')) readerDraw();
+      if (doorOn('step_ticks')) ticksDraw();
+    };
+    new MutationObserver(function (changes) {
+      // Its own buttons and boxes coming are not a change of an answer.
+      var ours = changes.every(function (c) {
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
+          return n instanceof Element && (n.classList.contains('act-reader') || n.classList.contains('step-tick'));
+        });
+      });
+      if (ours) return;
+      window.clearTimeout(door.timer);
+      door.timer = window.setTimeout(drawDoor, 600);
+    }).observe(doorTr, { childList: true, subtree: true });
+    window.setTimeout(drawDoor, 600);
+  }
+}
+
+export { newHereOn, newHereUsed, doorOn };

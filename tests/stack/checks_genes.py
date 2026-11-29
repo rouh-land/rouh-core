@@ -4181,3 +4181,45 @@ print(json.dumps({"page": sorted(page["on"]), "signin": sorted(new_here.for_sign
     code, body, _ = s.get("/login", cookie=False)
     expect(code == 200 and "rouhNewHereSignin" in body and "new_here_signin.js" in body,
            "the sign-in page does not load Caps Lock is on and Show the password")
+
+
+@check("gene.build-quick")
+def build_quick(s: Stack) -> None:
+    """The page is told which are on and the screens' names; a drop is kept and handed to a run of
+    Rouh's code only; the Models screen's owner is its gene; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_quick
+page = build_quick.for_page(who)
+kept = build_quick.drop(who, 1006, 4.2, "/models", "")
+code = build_quick.for_code_run({"space": "rouh"}, "", who.org_id)
+other = build_quick.for_code_run({"space": "assistant"}, "", who.org_id)
+owner = build_quick.owner("/anatomy/behaviour/models")
+print(json.dumps({"page": sorted(page["on"]), "screens": len(page["screens"]) > 10, "kept": kept,
+    "brief": "dropped (code 1006" in code and "on /models" in code, "other": other,
+    "owner": owner["genes"][0]["id"], "counted": build_quick.used(who, "screen_owner", "opened", "/"),
+    "refused": build_quick.used(who, "socket_drops", "briefed", "x")}))
+"""))
+    expect('"brief_where", "request_slow", "screen_owner", "socket_drops"' in out and '"screens": true' in out
+           and '"kept": true' in out and '"brief": true' in out and '"other": ""' in out
+           and '"owner": "models"' in out and '"counted": true' in out and '"refused": false' in out,
+           f"the build quick genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-door")
+def first_door(s: Stack) -> None:
+    """The page is told which are on; the sign-in page loads Did you mean while it is on; a use is
+    counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_door
+page = first_door.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "signin": sorted(first_door.for_signin()),
+    "counted": first_door.used(who, "step_ticks", "ticked", "1 of 3 steps"),
+    "refused": first_door.used(who, "answer_reader", "ticked", "x")}))
+"""))
+    expect('"answer_reader", "email_typo", "signin_plain", "step_ticks"' in out
+           and '"signin": ["email_typo", "signin_plain"]' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first door genes did not do what they should: {out[-600:]}")
+    code, body, _ = s.get("/login", cookie=False)
+    expect(code == 200 and '"email_typo"' in body and "new_here_signin.js" in body,
+           "the sign-in page does not load Did you mean gmail.com?")

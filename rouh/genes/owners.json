@@ -4765,6 +4765,136 @@
     "rouh/migrations/0285_app_data_at.py",
     "designs/apps/**"
    ]
+  },
+  "n58-socket-drops": {
+   "name": "A dropped connection is kept with what went wrong",
+   "what": "A drop of the page's connection to Rouh with no restart behind it is listed in What went wrong here, with its close code and how long it was away, and handed to the next run of Rouh's own code at the end of its brief.",
+   "switch": "socket_drops",
+   "signals": {
+    "events": {
+     "listed": "You opened What went wrong here and it listed a dropped connection",
+     "briefed": "You started a run on Rouh's code and its brief carried the screen's dropped connections"
+    }
+   },
+   "files": [
+    "rouh/build_quick.py",
+    "rouh/web/build_quick.py",
+    "rouh/static/app/build_more.js",
+    "rouh/static/app/socket.js",
+    "rouh/starting.py"
+   ]
+  },
+  "n58-request-slow": {
+   "name": "A slow screen says so, with Fix it",
+   "what": "A reading of Rouh's own server that takes eight seconds or more is said once as a notice, with what it was loading and how long it took, and Fix it, which opens Start a run on Rouh's code with the request and its timing.",
+   "switch": "request_slow",
+   "signals": {
+    "events": {
+     "opened": "You pressed Fix it on a notice that a screen was slow to load"
+    }
+   },
+   "files": [
+    "rouh/build_quick.py",
+    "rouh/web/build_quick.py",
+    "rouh/static/app/build_more.js"
+   ]
+  },
+  "n58-screen-owner": {
+   "name": "Whose screen is this",
+   "what": "The menu's Whose screen is this says which gene makes the screen you are on and the files it is made of, with Start a run on it.",
+   "switch": "screen_owner",
+   "signals": {
+    "events": {
+     "opened": "You pressed Whose screen is this in the menu",
+     "started": "You pressed Start a run on it under Whose screen is this"
+    }
+   },
+   "files": [
+    "rouh/build_quick.py",
+    "rouh/web/build_quick.py",
+    "rouh/static/app/build_more.js",
+    "rouh/genes/manifests/n58-screen-owner.json"
+   ]
+  },
+  "n58-brief-where": {
+   "name": "Where you were, in the brief",
+   "what": "Start a run on Rouh's code, opened from any screen, carries a line of where you were (the screen's name and address, the window's size, and whether it was a phone) into its brief, shown under the box with Leave it out.",
+   "switch": "brief_where",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code with where you were written into its brief"
+    }
+   },
+   "files": [
+    "rouh/build_quick.py",
+    "rouh/web/build_quick.py",
+    "rouh/static/app/build_more.js"
+   ]
+  },
+  "n58-signin-plain": {
+   "name": "The password sign-in in plain words",
+   "what": "The page after Continue says which password to type (the one chosen when Rouh was set up, or when an invitation was opened) instead of that this Rouh cannot send email, and Forgot your password? says plainly what to do for the owner and for somebody invited.",
+   "switch": "signin_plain",
+   "signals": {
+    "events": {
+     "signed_in": "You signed in with your password from the page in plain words"
+    }
+   },
+   "files": [
+    "rouh/first_door.py",
+    "rouh/web/first_door.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/new_here_signin.js",
+    "rouh/templatetags/rouh_new_here.py",
+    "rouh/templates/rouh/login_password.html"
+   ]
+  },
+  "n58-email-typo": {
+   "name": "Did you mean gmail.com?",
+   "what": "The sign-in pages say Did you mean ...? under the email box, with Use it, while what was typed looks like a slip in a common address such as gmial.com or gmail.con.",
+   "switch": "email_typo",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Use it on Did you mean under the email box, and then signed in"
+    }
+   },
+   "files": [
+    "rouh/first_door.py",
+    "rouh/web/first_door.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/new_here_signin.js",
+    "rouh/templatetags/rouh_new_here.py"
+   ]
+  },
+  "n58-answer-reader": {
+   "name": "Read it full screen",
+   "what": "Each of Rouh's longer answers has Read it full screen under it: the answer alone, in large type, with Close.",
+   "switch": "answer_reader",
+   "signals": {
+    "events": {
+     "opened": "You pressed Read it full screen under one of Rouh's answers"
+    }
+   },
+   "files": [
+    "rouh/first_door.py",
+    "rouh/web/first_door.py",
+    "rouh/static/app/new_here.js"
+   ]
+  },
+  "n58-step-ticks": {
+   "name": "Tick off the steps",
+   "what": "When Rouh answers with three or more numbered steps, each has a box to tick as it is done, kept on this device.",
+   "switch": "step_ticks",
+   "signals": {
+    "events": {
+     "ticked": "You ticked off a step in one of Rouh's answers"
+    }
+   },
+   "files": [
+    "rouh/first_door.py",
+    "rouh/web/first_door.py",
+    "rouh/static/app/new_here.js"
+   ]
   }
  }
 }
