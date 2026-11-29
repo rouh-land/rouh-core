@@ -345,13 +345,14 @@ body.liveview .needs { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .lv-meter {
-  flex: 0 1 calc(12 * var(--u)); height: calc(.7 * var(--u)); border-radius: 999px; background: var(--line);
+  position: relative; flex: 0 1 calc(12 * var(--u)); height: calc(.7 * var(--u)); border-radius: 999px; background: var(--line);
   overflow: hidden; min-width: calc(4 * var(--u));
 }
 .lv-meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--faint);
   transition: transform .12s linear; }
 .lv-meter i.sound { background: var(--dim); }
 .lv-meter i.voice { background: var(--accent); }
+.lv-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
 .lv-level { color: var(--faint); font-variant-numeric: tabular-nums; }
 
 .lv-warn {

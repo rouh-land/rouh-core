@@ -9,3 +9,13 @@ Tier: full (a new layout of a screen: its structure changes). Each journey start
 5. **"Where did this question get lost?"** Data: the turn's steps and times; the robot's own moments (wake taken or dropped, question ended, went to sleep). Target: the cause readable within 5 s of it happening, without scrolling (e.g. "Robot took Rouh's idle as no words and went to sleep" in amber, and a status warning while it lasts).
 6. **"Follow several turns."** Target: the chat scrolls by itself, newest at the bottom, older ones fading off the top; 0 presses.
 7. **"Show / hide the orb; live view on / off."** He says it to Rouh (robot or chat). Target: one sentence, the wall changes within 2 s; the resting wall comes back as it was when the live view is off.
+
+## Small change, step 200-10: a steady sound reading (29 November 2026)
+
+Petar, 11:53: "currently it is very very quiet ... room stays steady at around 67-70 number. what unit is that? 67-70 of how much? ... the level jumps regularly from 80 to 150 sometimes to 300 without anyone doing anything. the white bar is constantly jiggling between 30 and 70%. The quiet and sound pills constantly switch between themselves."
+
+Touches journey 1 and journey 2 (the Sound row). Tier: small (the row keeps its place, lamps and meter; only the meter's scale, a mark on it and its words change).
+
+- **1a. "Is the room quiet right now?"** Question: is the robot hearing nothing, and does the wall agree with the room? Data: the robot's 0.2 s level (not one 20 ms moment), the room, the line where "sound" begins. Target: 0 presses, a 2 s glance: in a silent room the Quiet lamp stays lit and the bar stays nearly empty (it starts at the room), no flicker.
+- **1b. "How loud is that, of how much?"** Target: the numbers say what they are out of ("(of 32,767)"), and the bar has a mark where Sound begins, so a level under the mark reads as quiet without arithmetic.
+- Must keep (touched): every lamp of the Sound row always shown, one lit; the level and room numbers; Voice in the accent colour.

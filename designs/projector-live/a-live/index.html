@@ -114,13 +114,14 @@ body.liveview .needs { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .lv-meter {
-  flex: 0 1 calc(12 * var(--u)); height: calc(.7 * var(--u)); border-radius: 999px; background: var(--line);
+  position: relative; flex: 0 1 calc(12 * var(--u)); height: calc(.7 * var(--u)); border-radius: 999px; background: var(--line);
   overflow: hidden; min-width: calc(4 * var(--u));
 }
 .lv-meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--faint);
   transition: transform .12s linear; }
 .lv-meter i.sound { background: var(--dim); }
 .lv-meter i.voice { background: var(--accent); }
+.lv-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
 .lv-level { color: var(--faint); font-variant-numeric: tabular-nums; }
 
 .lv-warn {
@@ -318,7 +319,7 @@ body.liveview .needs { display: none; }
     var status = el('section', 'lv-status');
     status.setAttribute('aria-label', 'What the voice is doing now');
     var lamps = {};
-    var meterFill = null, toolName = null, waitLeft = null, levelText = null;
+    var meterFill = null, meterTick = null, toolName = null, waitLeft = null, levelText = null;
     GROUPS.forEach(function (g) {
       var row = el('div', 'lv-group lv-' + g.how);
       row.setAttribute('data-group', g.id);
@@ -348,6 +349,10 @@ body.liveview .needs { display: none; }
         meter.setAttribute('aria-hidden', 'true');
         meterFill = el('i');
         meter.appendChild(meterFill);
+        // Where "sound" begins, as the robot reports it (200-10): a mark on the bar, so a level under it is quiet.
+        meterTick = el('b', 'lv-tick');
+        meterTick.hidden = true;
+        meter.appendChild(meterTick);
         body.appendChild(meter);
         levelText = el('span', 'lv-level');
         body.appendChild(levelText);
@@ -746,11 +751,19 @@ body.liveview .needs { display: none; }
       lit('sound.sound', sound === 'sound');
       lit('sound.voice', sound === 'voice');
       if (meterFill) {
-        var level = live && r.level != null ? r.level : 0, noise = r.noise || 200;
-        var share = Math.max(0, Math.min(1, Math.log(1 + level / Math.max(50, noise)) / Math.log(9)));
-        meterFill.style.transform = 'scaleX(' + share.toFixed(3) + ')';
+        // Step 200-10 (Petar, 29 November 2026: "the white bar is constantly jiggling between 30 and 70% ... 67-70 of
+        // how much?"): the bar starts at the room, so a quiet room is an empty bar, and is full at 64 times the room
+        // (a voice near the robot); the numbers are of 32,767, the loudest the microphone takes. The level is the
+        // robot's loudest 0.2 s average since its last report (one 20 ms moment before 200-10).
+        var level = live && r.level != null ? r.level : 0, noise = Math.max(20, r.noise || 200);
+        var share = function (x) { return Math.max(0, Math.min(1, Math.log(Math.max(x, noise) / noise) / Math.log(64))); };
+        meterFill.style.transform = 'scaleX(' + share(level).toFixed(3) + ')';
         meterFill.className = sound;
-        levelText.textContent = live ? 'level ' + Math.round(level) + ' · room ' + Math.round(noise) : 'no report';
+        var line = live && r.line ? r.line : 0;
+        meterTick.hidden = !line;
+        if (line) meterTick.style.left = (share(line) * 100).toFixed(1) + '%';
+        levelText.textContent = live ? 'level ' + Math.round(level) + ' · room ' + Math.round(noise) +
+          (line ? ' · sound over ' + Math.round(line) : '') + ' (of 32,767)' : 'no report';
       }
       lit('rouh.ear', on.hearing);
       lit('rouh.transcribing', on.transcribing);
@@ -883,7 +896,7 @@ body.liveview .needs { display: none; }
   at(136, 'robot', { what: 'wake', word: 'rouh', score: 0.81 });
   at(136.3, 'ear', { on: true });
   at(138.2, 'partial', { text: 'Rouh, hide the orb on the' });
-  var on = { robot: { mode: 'listening', wake_ears: false, question_ears: true, deaf: false, sound: 'voice', level: 1480, noise: 190, light: true },
+  var on = { robot: { mode: 'listening', wake_ears: false, question_ears: true, deaf: false, sound: 'voice', level: 1480, noise: 190, line: 570, light: true },
              robot_age: 0.1, robot_live: true, linked: true, hearing: true, transcribing: true, waiting_for: 0,
              thinking: false, tools: [], writing: false, voice_out: false, state: 'listening' };
   if (/lost/.test(location.hash)) {
@@ -892,7 +905,7 @@ body.liveview .needs { display: none; }
     var shift = Date.now() / 1000 - (t0 + 78);
     cut.forEach(function (e) { e.at += shift; });
     events = cut; seq = cut[cut.length - 1].seq;
-    on = { robot: { mode: 'asleep', wake_ears: true, question_ears: false, deaf: false, sound: 'quiet', level: 180, noise: 190, light: false },
+    on = { robot: { mode: 'asleep', wake_ears: true, question_ears: false, deaf: false, sound: 'quiet', level: 180, noise: 190, line: 570, light: false },
            robot_age: 0.2, robot_live: true, linked: true, hearing: false, transcribing: false, waiting_for: 18,
            thinking: false, tools: [], writing: false, voice_out: false, state: 'idle' };
   }

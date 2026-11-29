@@ -50,7 +50,7 @@
   at(136, 'robot', { what: 'wake', word: 'rouh', score: 0.81 });
   at(136.3, 'ear', { on: true });
   at(138.2, 'partial', { text: 'Rouh, hide the orb on the' });
-  var on = { robot: { mode: 'listening', wake_ears: false, question_ears: true, deaf: false, sound: 'voice', level: 1480, noise: 190, light: true },
+  var on = { robot: { mode: 'listening', wake_ears: false, question_ears: true, deaf: false, sound: 'voice', level: 1480, noise: 190, line: 570, light: true },
              robot_age: 0.1, robot_live: true, linked: true, hearing: true, transcribing: true, waiting_for: 0,
              thinking: false, tools: [], writing: false, voice_out: false, state: 'listening' };
   if (/lost/.test(location.hash)) {
@@ -59,7 +59,7 @@
     var shift = Date.now() / 1000 - (t0 + 78);
     cut.forEach(function (e) { e.at += shift; });
     events = cut; seq = cut[cut.length - 1].seq;
-    on = { robot: { mode: 'asleep', wake_ears: true, question_ears: false, deaf: false, sound: 'quiet', level: 180, noise: 190, light: false },
+    on = { robot: { mode: 'asleep', wake_ears: true, question_ears: false, deaf: false, sound: 'quiet', level: 180, noise: 190, line: 570, light: false },
            robot_age: 0.2, robot_live: true, linked: true, hearing: false, transcribing: false, waiting_for: 18,
            thinking: false, tools: [], writing: false, voice_out: false, state: 'idle' };
   }

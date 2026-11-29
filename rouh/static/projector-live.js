@@ -73,7 +73,7 @@
     var status = el('section', 'lv-status');
     status.setAttribute('aria-label', 'What the voice is doing now');
     var lamps = {};
-    var meterFill = null, toolName = null, waitLeft = null, levelText = null;
+    var meterFill = null, meterTick = null, toolName = null, waitLeft = null, levelText = null;
     GROUPS.forEach(function (g) {
       var row = el('div', 'lv-group lv-' + g.how);
       row.setAttribute('data-group', g.id);
@@ -103,6 +103,10 @@
         meter.setAttribute('aria-hidden', 'true');
         meterFill = el('i');
         meter.appendChild(meterFill);
+        // Where "sound" begins, as the robot reports it (200-10): a mark on the bar, so a level under it is quiet.
+        meterTick = el('b', 'lv-tick');
+        meterTick.hidden = true;
+        meter.appendChild(meterTick);
         body.appendChild(meter);
         levelText = el('span', 'lv-level');
         body.appendChild(levelText);
@@ -501,11 +505,19 @@
       lit('sound.sound', sound === 'sound');
       lit('sound.voice', sound === 'voice');
       if (meterFill) {
-        var level = live && r.level != null ? r.level : 0, noise = r.noise || 200;
-        var share = Math.max(0, Math.min(1, Math.log(1 + level / Math.max(50, noise)) / Math.log(9)));
-        meterFill.style.transform = 'scaleX(' + share.toFixed(3) + ')';
+        // Step 200-10 (Petar, 29 November 2026: "the white bar is constantly jiggling between 30 and 70% ... 67-70 of
+        // how much?"): the bar starts at the room, so a quiet room is an empty bar, and is full at 64 times the room
+        // (a voice near the robot); the numbers are of 32,767, the loudest the microphone takes. The level is the
+        // robot's loudest 0.2 s average since its last report (one 20 ms moment before 200-10).
+        var level = live && r.level != null ? r.level : 0, noise = Math.max(20, r.noise || 200);
+        var share = function (x) { return Math.max(0, Math.min(1, Math.log(Math.max(x, noise) / noise) / Math.log(64))); };
+        meterFill.style.transform = 'scaleX(' + share(level).toFixed(3) + ')';
         meterFill.className = sound;
-        levelText.textContent = live ? 'level ' + Math.round(level) + ' · room ' + Math.round(noise) : 'no report';
+        var line = live && r.line ? r.line : 0;
+        meterTick.hidden = !line;
+        if (line) meterTick.style.left = (share(line) * 100).toFixed(1) + '%';
+        levelText.textContent = live ? 'level ' + Math.round(level) + ' · room ' + Math.round(noise) +
+          (line ? ' · sound over ' + Math.round(line) : '') + ' (of 32,767)' : 'no report';
       }
       lit('rouh.ear', on.hearing);
       lit('rouh.transcribing', on.transcribing);

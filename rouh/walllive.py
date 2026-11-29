@@ -161,7 +161,8 @@ def came_in(device: dict | None, msg: dict) -> None:
 
 
 #: The robot's report: only these keys, each short, are kept.
-ROBOT_KEYS = ("mode", "for_s", "wake_ears", "question_ears", "deaf", "sound", "level", "noise", "voice_p", "light",
+ROBOT_KEYS = ("mode", "for_s", "wake_ears", "question_ears", "deaf", "sound", "level", "noise", "line", "speech_line",
+              "voice_p", "light",
               "held", "playing", "chain", "window_s", "stt_ok", "version")
 
 
