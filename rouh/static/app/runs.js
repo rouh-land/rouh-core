@@ -17319,8 +17319,11 @@ function clockGroup(at) {
 //: What a page says when a change was kept on this device for when it is back online.
 var CLOCK_KEPT = 'Kept on this device: it goes to Rouh when you are back online.';
 
+// A list is read only for its page on the screen; anything else asking gets the sidebar's
+// numbers instead (`countsLoad`), so no door reads a whole list behind the screen.
 function remindersLoad() {
-  return clockGet('/api/reminders', !remindersViewing()).then(function (data) {
+  if (!remindersViewing()) return countsLoad();
+  return clockGet('/api/reminders', false).then(function (data) {
     if (data) { remindersTake(data); clockSought(); }
   }).catch(function () {
     if (remindersViewing()) clockSay('reminders', 'Clockwork could not be read from the '
@@ -17329,7 +17332,8 @@ function remindersLoad() {
 }
 
 function goalsLoad() {
-  return clockGet('/api/goals', !goalsViewing()).then(function (data) {
+  if (!goalsViewing() && !goalShown()) return countsLoad();
+  return clockGet('/api/goals', false).then(function (data) {
     if (data) goalsTake(data);
   }).catch(function () {
     if (goalsViewing()) clockSay('goals', 'Your goals could not be read from the server. '
@@ -17341,16 +17345,30 @@ function goalsLoad() {
 // from `/api/clock`, which draws no plan. A list is read only where it is on the screen: its
 // page, or a goal's own page on the canvas. Every handshake used to read every goal whole, on
 // General, the Guide, a task and every other screen (29 November 2026).
+//
+// Every sidebar number comes from that one reading, `/api/counts` (`rouh/sidebar_counts.py`):
+// Clockwork's and Goals' rows here, and the Quests row (`RouhQuests.counted`). Decisions and
+// Your part come in the server's own 'decisions' message on every connect. No section reads its
+// whole list for a number (29 November 2026).
 function clockLoad() {
-  clockGet('/api/clock', true).then(function (data) {
-    if (!data || !data.goals) return;
-    CLOCK.summary = data;
-    CLOCK.telegram = !!data.telegram;
-    clockRows();
-  }).catch(function () { /* the rows keep what they said */ });
+  countsLoad();
   if (remindersViewing()) remindersLoad();
   if (goalsViewing() || goalShown()) goalsLoad();
 }
+
+function countsLoad() {
+  return clockGet('/api/counts', true).then(function (data) {
+    if (!data) return;
+    if (data.goals) {
+      CLOCK.summary = data;
+      CLOCK.telegram = !!data.telegram;
+      clockRows();
+    }
+    if (data.quests && window.RouhQuests && window.RouhQuests.counted) window.RouhQuests.counted(data.quests.on);
+  }).catch(function () { /* the rows keep what they said */ });
+}
+// For a page module that changed a number while its page is closed (questspage.js).
+window.rouhCounts = countsLoad;
 
 function remindersTake(data) {
   if (!data || !data.reminders) return;

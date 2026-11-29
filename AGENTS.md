@@ -81,7 +81,7 @@ Integration and functional checks are the same: yours to write, yours to run, no
 ### One build process
 
 Petar, 28 November 2026: "everything needs to be streamlined through one build process, yes?"
-The checks a change passes before it goes live are written once, in `rouh/buildchecks.py`: no box's secret committed, one number for one task, the page's types, the mail replay, the LLM service, the old server's layout, the gene contract, every file owned by a gene, the design standard, and how each gene says it was used (`python -m rouh.buildchecks list`).
+The checks a change passes before it goes live are written once, in `rouh/buildchecks.py`: no box's secret committed, one number for one task, the page's types, the mail replay, the LLM service, the old server's layout, the gene contract, every file owned by a gene, the design standard, how each gene says it was used, and what the page reads behind the screen (`rouh/background_guard.py`: a page's whole list is read only by its own page while it is open, and a sidebar number comes from `GET /api/counts`, `rouh/sidebar_counts.py`) (`python -m rouh.buildchecks list`).
 Every route that can make a change live only calls it:
 
 - `land.sh` runs every check before it pushes (`build_checks`), from the commit's own copy.

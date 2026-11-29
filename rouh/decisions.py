@@ -808,22 +808,26 @@ def delegated(who, rows=None) -> dict[int, str]:
     """The open decisions a trusted contact decides by the owner's grant, {id: their name}: kept
     off his list, his count and his phone, and on theirs (Petar, 21 October 2026). They stay in
     the record, at their own address, and in what the delegate is emailed (`rouh/delegation.py`)."""
-    from . import delegation
+    from . import delegation, objects, taskmeta
 
     try:
-        scopes = delegation.deciders(who.user_id, who.org_id)
-        if not scopes:
-            return {}
-        if rows is None:
-            rows = list(_models().Decision.objects.filter(
-                **_whose(who), status__in=ANSWERABLE, source__in=delegation.DECISION_SOURCES))
-        out = {}
-        for r in rows:
-            if r.status in ANSWERABLE:
-                c = delegation.decider_of(r, scopes)
-                if c is not None:
-                    out[r.id] = c.name
-        return out
+        # Every task and meta from one read each (`objects.read_once`, `taskmeta.read_once`):
+        # this is under the count every tab is sent on connect and after every decision, and
+        # was 142 queries a time, one task's meta at a time (29 November 2026).
+        with objects.read_once(), taskmeta.read_once():
+            scopes = delegation.deciders(who.user_id, who.org_id)
+            if not scopes:
+                return {}
+            if rows is None:
+                rows = list(_models().Decision.objects.filter(
+                    **_whose(who), status__in=ANSWERABLE, source__in=delegation.DECISION_SOURCES))
+            out = {}
+            for r in rows:
+                if r.status in ANSWERABLE:
+                    c = delegation.decider_of(r, scopes)
+                    if c is not None:
+                        out[r.id] = c.name
+            return out
     except Exception:
         log.exception("decisions: who decides them could not be read")
         return {}

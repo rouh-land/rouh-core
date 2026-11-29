@@ -201,16 +201,25 @@
   function hint() {
     var h = $('questsHint');
     if (!h) return;
-    var on = (W.list || []).filter(function (q) { return q.state === 'on'; }).length;
+    // The list's own count once it has been read; until then the sidebar's numbers' (`counted`).
+    var on = W.list ? W.list.filter(function (q) { return q.state === 'on'; }).length : (W.on || 0);
     h.textContent = on ? String(on) : '';
   }
+  /** How many are on, from GET /api/counts (`rouh/sidebar_counts.py`). @param {number} on */
+  function counted(on) {
+    W.on = Number(on) || 0;
+    if (!W.list) hint();
+  }
   function listLoad() {
-    // Only a count in the navigation hangs on it until the page is opened, so it is asked in the
-    // lane kept for work that is not first, on its own threads and without waiting for a chat
-    // turn to end (`now`, `rouh.dbwork.later(wait=False)`): with `1` it waited the whole 30 s
-    // behind a long answer.
-    return fetch('/api/quests', { credentials: 'same-origin', cache: 'no-store',
-                                  headers: W.open ? {} : { 'X-Rouh-Later': 'now' } })
+    // With the page closed only the sidebar's number hangs on it, and that comes with the other
+    // sidebar numbers (GET /api/counts, `rouh/sidebar_counts.py`): the whole list is never read
+    // for a page nobody has open (29 November 2026).
+    if (!W.open) {
+      W.list = null;
+      if (window.rouhCounts) window.rouhCounts();
+      return Promise.resolve();
+    }
+    return fetch('/api/quests', { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !j.quests) return;
@@ -1003,8 +1012,9 @@
     if (pause) pause.addEventListener('click', function () {
       act(W.data && W.data.work.paused ? 'resume' : 'pause').then(function () { listLoad(); });
     });
-    // The count, once the conversation the page is opening is on the screen (index.html).
-    window.rouhLater(listLoad);
+    // The sidebar's count comes with every other sidebar number, from GET /api/counts
+    // (`counted` below, `rouh/sidebar_counts.py`); the list is read when the page is opened.
+    // Until 29 November 2026 every page load read every quest whole for that one number.
   })();
 
   /* What the Heartbeat page uses to ask a delete the same way: the same box, put where
@@ -1015,5 +1025,5 @@
   }
 
   window.RouhWork = { shown: shownNow, hidden: hiddenNow, reload: load, rows: listLoad };
-  window.RouhQuests = { askDelete: askDelete, reload: listLoad };
+  window.RouhQuests = { askDelete: askDelete, reload: listLoad, counted: counted };
 })();

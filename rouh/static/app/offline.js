@@ -57,8 +57,12 @@ var DB_NAME = 'rouh-offline';
 //: What the handshake and the lists after it said, kept so the page can be drawn again.
 var KEEP = { ready: true, chats: true, objects: true, workspace: true, tasks: true, decisions: true };
 //: How often the copy is made again while the page is open, and the least time between two.
+//: The same for a reconnect or a return to the tab: until 29 November 2026 it was two minutes,
+//: and every deploy, every phone put away and every second tab made the whole copy again - some
+//: 1,700 readings of task and step pages each time, 3,700 step pages in two hours on the first
+//: Rouh, behind whatever the person was looking at. Refresh now on the Offline page does it at once.
 var EVERY_MS = 15 * 60 * 1000;
-var AGAIN_MS = 2 * 60 * 1000;
+var AGAIN_MS = EVERY_MS;
 //: How long the pill stays green, saying Alive, once the connection is back.
 var BACK_MS = 4000;
 //: How long the green pill takes to fade, as offline.css has it.
@@ -267,6 +271,10 @@ function start() {
     return Promise.all([kept('meta'), kept('results'), dbAll('outbox')]);
   }).then(function (got) {
     if (got[0]) OFF.meta = Object.assign(OFF.meta, got[0]);
+    // A copy cut short is not still being made.
+    Object.keys(OFF.meta.parts || {}).forEach(function (k) {
+      if (OFF.meta.parts[k] && OFF.meta.parts[k].making) OFF.meta.parts[k].making = false;
+    });
     if (got[1]) { OFF.results = got[1].byId || {}; OFF.since = got[1].since || 0; }
     var mine = (got[2] || []).filter(function (r) { return r && r.owner === OFF.owner; });
     return Promise.all(mine.map(function (r) {
@@ -462,12 +470,30 @@ function roomLeft() {
   }, function () { return Infinity; });
 }
 
+/* Made again by one tab of this device at a time, and not again by itself until `AGAIN_MS` after
+   any tab of it last did: the tabs share one copy, so what one made the others need not make. */
 function packRefresh(asked) {
   if (OFF.refreshing || !OFF.owner) return Promise.resolve();
   if (!isOnline()) {
     if (asked) notify('There is no connection, so the copy cannot be made again now.', { tone: 'warning' });
     return Promise.resolve();
   }
+  if (asked) return packOnce(true);
+  // What another tab of this device made meanwhile, from the store they share.
+  return (OFF.ready || Promise.resolve()).then(function () { return kept('meta'); }).then(function (m) {
+    if (m && (m.refreshedAt || 0) > (OFF.meta.refreshedAt || 0)) OFF.meta = Object.assign(OFF.meta, m);
+    if (Date.now() - (OFF.meta.refreshedAt || 0) < AGAIN_MS) return;
+    var locks = /** @type {any} */ (navigator).locks;
+    if (!locks || !locks.request) return packOnce(false);
+    // Another tab making it now holds the lock, and this one leaves it to that one.
+    return locks.request('rouh-offline-copy', { ifAvailable: true }, function (/** @type {any} */ lock) {
+      return lock ? packOnce(false) : null;
+    });
+  }, function () { return packOnce(false); });
+}
+
+function packOnce(asked) {
+  if (OFF.refreshing) return Promise.resolve();
   var why = metered();
   if (why && !asked) {
     OFF.meta.why = 'Not refreshed by itself: ' + why + '. Refresh now does it anyway.';
@@ -498,7 +524,13 @@ function packRefresh(asked) {
         var had = OFF.meta.parts[kind.id] || {};
         OFF.meta.parts[kind.id] = Object.assign({}, had, { error: String(e && e.message || e), tried: Date.now(),
                                                          making: false });
-      }).then(paint);
+      }).then(function () {
+        paint();
+        // Kept as each kind is made, not only at the end: a copy cut short - the tab closed, a
+        // reload after a deploy - still knows which pages it has, and the next one reads only
+        // what changed rather than all of them again.
+        return keep('meta', OFF.meta);
+      });
     });
   });
   return chain.then(function () {
@@ -530,6 +562,8 @@ function budgetOf() {
    after the kinds above it: false when it did not. */
 function refreshKind(kind, room) {
   room = room || { budget: Infinity, used: 0 };
+  // What this kind held before it is made again: its pages are skipped by it (`warmTasks`).
+  var before = OFF.meta.parts[kind.id] || {};
   var read = kind.part ? readPart(kind) : kind.read();
   return read.then(function (got) {
     return Promise.resolve(room.budget).then(function (budget) {
@@ -556,7 +590,7 @@ function refreshKind(kind, room) {
                                     making: false };
         if (!kind.after) return true;
         // Pages kept for the canvas, after the part itself: as many as there is room for.
-        return kind.after(got.data, room).then(function (warmed) {
+        return kind.after(got.data, room, before).then(function (warmed) {
           room.used += warmed.bytes;
           var m = OFF.meta.parts[kind.id];
           m.bytes += warmed.bytes;
@@ -705,38 +739,48 @@ function pageHref(rel) { return '/workspace/' + relPath(rel); }
 /* The pages of every task the device keeps whole, for the canvas: its own page, every step's,
    every page it built, and what the breadcrumb reads. The task browser and the Control Room
    with them, which list every task. A task whose folder has not moved since its pages were last
-   kept is not read again. */
-function warmTasks(part, room) {
+   kept is not read again, and nor is a step that has not changed since, whatever its task did:
+   a task being worked on changes all day, and every step of it used to be read again with it. */
+function warmTasks(part, room, before) {
   var tasks = ((part && part.tasks) || []).filter(function (t) { return t.whole; });
   var urls = [framed('/workspace/'), '/api/workspace/index', '/api/control', '/api/decisions'];
   var was = OFF.meta.warmed || {};
   var now = {};
-  var kept = ((OFF.meta.parts.tasks && OFF.meta.parts.tasks.urls) || [])
-    .concat((OFF.meta.parts.tasks && OFF.meta.parts.tasks.missing) || []);
+  // What was kept before this copy began: the part's record is made new before its pages are
+  // read (`refreshKind`), and until 29 November 2026 this read the new, empty one, found no page
+  // kept, and read every page of every task again each time.
+  var had = before || {};
+  var kept = (had.urls || []).concat(had.missing || []);
   var keptUrls = [];
-  tasks.forEach(function (t) {
-    var mine = [framed(taskHref(t.rel)), '/api/workspace/task?rel=' + encodeURIComponent(t.rel)];
-    (t.step_list || []).forEach(function (s) {
-      if (!s.rel) return;
-      mine.push(framed(taskHref(s.rel)));
-      mine.push('/api/workspace/step?rel=' + encodeURIComponent(s.rel));
-    });
-    (t.pages || []).forEach(function (p) { mine.push(framed(pageHref(p))); });
-    now[t.rel] = t.changed || 0;
-    var goals = (OFF.meta.parts.goals && OFF.meta.parts.goals.urls) || [];
-    if (was[t.rel] && was[t.rel] === now[t.rel]
-        && mine.every(function (u) { return kept.indexOf(u) >= 0 || goals.indexOf(u) >= 0; })) {
-      keptUrls = keptUrls.concat(mine.filter(function (u) { return goals.indexOf(u) < 0; }));
+  var goalUrls = (OFF.meta.parts.goals && OFF.meta.parts.goals.urls) || [];
+  /** One group of pages, read again only when its version moved or one of them is not kept. */
+  function group(key, version, mine) {
+    now[key] = version || 0;
+    if (was[key] && was[key] === now[key]
+        && mine.every(function (u) { return kept.indexOf(u) >= 0 || goalUrls.indexOf(u) >= 0; })) {
+      keptUrls = keptUrls.concat(mine.filter(function (u) { return goalUrls.indexOf(u) < 0; }));
     } else {
       urls = urls.concat(mine);
     }
+  }
+  tasks.forEach(function (t) {
+    var mine = [framed(taskHref(t.rel)), '/api/workspace/task?rel=' + encodeURIComponent(t.rel)];
+    (t.pages || []).forEach(function (p) { mine.push(framed(pageHref(p))); });
+    var loose = [];
+    (t.step_list || []).forEach(function (s) {
+      if (!s.rel) return;
+      var its = [framed(taskHref(s.rel)), '/api/workspace/step?rel=' + encodeURIComponent(s.rel)];
+      // A step that says when it changed is its own group; one from an older server is its task's.
+      if (s.changed) group('s:' + s.rel, s.changed, its);
+      else loose = loose.concat(its);
+    });
+    group(t.rel, t.changed, mine.concat(loose));
   });
   // A page the goals keep already (a goal's steps are its task's steps) is not read twice.
   var goals = (OFF.meta.parts.goals && OFF.meta.parts.goals.urls) || [];
   urls = urls.filter(function (u, i) { return urls.indexOf(u) === i && goals.indexOf(u) < 0; });
   return readUrls(urls, room ? room.budget - room.used : undefined).then(function (got) {
     OFF.meta.warmed = now;
-    var had = OFF.meta.parts.tasks || {};
     var wasMissing = had.missing || [];
     got.missing = got.missing.concat(keptUrls.filter(function (u) { return wasMissing.indexOf(u) >= 0; }));
     keptUrls = keptUrls.filter(function (u) { return wasMissing.indexOf(u) < 0; });

@@ -609,6 +609,27 @@ if (quickOn('socket_drops') && !FRAMED) {
 
 //: A reading that takes this long, or longer, is said.
 var SLOW_MS = 8000;
+
+//: A reading is the person's - one they are waiting for - when it starts this soon after their own
+//: press, key or step back, after a page was put on the screen (`showLayer`), or after the page
+//: opened (`OPEN_MS`). Only those are said as a notice. Every other reading - a sidebar number, a
+//: list read again after a change somewhere, a timer, a reconnect's catch-up - is listed in What
+//: went wrong here and never said: "your goals were slow", then "Clockwork was slow", came on
+//: screens that showed neither, from readings nobody asked for (Petar, 29 November 2026).
+var ASKED_MS = 4000;
+var OPEN_MS = 10000;
+var ASKED = { at: Date.now() };
+['pointerdown', 'keydown', 'popstate'].forEach(function (ev) {
+  window.addEventListener(ev, function () { ASKED.at = Date.now(); }, true);
+});
+
+/** Whether a reading started now is one the person asked for. */
+function askedNow() {
+  var now = Date.now();
+  var shown = Number(window.rouhAskedAt) || 0;
+  return now - ASKED.at < ASKED_MS || now - shown < ASKED_MS
+    || (typeof performance !== 'undefined' && performance.now() < OPEN_MS);
+}
 var SLOW = { said: /** @type {string[]} */ ([]), asking: /** @type {string[]} */ ([]) };
 
 /** The brief Fix it writes for a slow reading when the server could not say more. @param {string} path @param {number} ms @param {number} status */
@@ -645,15 +666,14 @@ function slowRunOn(title) {
 
 /** Say a slow reading once for each code path it is slow in, two a screen at most: the page, the
  * call, where the time went, and what Fix it will fix (every one of a kind, or this page only).
- * @param {string} path @param {number} ms @param {number} status @param {string} timing @param {string} later */
-function slowSay(path, ms, status, timing, later) {
+ * @param {string} path @param {number} ms @param {number} status @param {string} timing @param {string} later
+ * @param {boolean} asked whether the person asked for it (`askedNow`) */
+function slowSay(path, ms, status, timing, later, asked) {
   var key = path.split('?')[0];
-  seen('slow', 'GET ' + key + ' took ' + (ms / 1000).toFixed(1) + ' s', path);
-  // A reading for something not on the screen (`X-Rouh-Later: now`: the sidebar's rows, a
-  // list whose page is closed) kept nobody waiting: it is listed in What went wrong here and
-  // never said as a notice. "Your goals were slow" on a screen with no goals on it was this
-  // (29 November 2026).
-  if (later === 'now') return;
+  seen('slow', 'GET ' + key + ' took ' + (ms / 1000).toFixed(1) + ' s' + (asked ? '' : ', behind the screen'), path);
+  // A reading for something not on the screen (`X-Rouh-Later: now`), or one nobody asked for
+  // (`askedNow`), kept nobody waiting: it is listed in What went wrong here and never said.
+  if (later === 'now' || !asked) return;
   if (SLOW.said.length >= 2 || !QUICK.code || SLOW.asking.indexOf(key) >= 0) return;
   SLOW.asking.push(key);
   realFetch('/api/build-quick/slow', { method: 'POST', credentials: 'same-origin',
@@ -732,6 +752,7 @@ if (quickOn('request_slow') && !FRAMED) {
     // offline copy and the sidebar's rows): its time is spent waiting on purpose.
     if (laterOf(input, init) === '1') return fetchBefore(input, init);
     var started = Date.now();
+    var asked = askedNow();
     var hiddenAt = document.visibilityState === 'hidden';
     var renewingAt = !!S.renewing;
     var later = laterOf(input, init);
@@ -740,7 +761,7 @@ if (quickOn('request_slow') && !FRAMED) {
       // Not while Rouh restarts, not a tab put away, not a machine asleep, and not a failure (request_broke's).
       if (ms >= SLOW_MS && ms < 10 * 60 * 1000 && r.status < 500 && !renewingAt && !S.renewing
           && !hiddenAt && document.visibilityState !== 'hidden') {
-        slowSay(at.pathname + at.search, ms, r.status, r.headers.get('Server-Timing') || '', later);
+        slowSay(at.pathname + at.search, ms, r.status, r.headers.get('Server-Timing') || '', later, asked);
       }
       return r;
     });

@@ -1360,15 +1360,8 @@
 
   var x = $('decisionsClose');
   if (x) { x.addEventListener('click', function () { if (host().close) { host().close(); } }); }
-  // The count for the sidebar's row, once, at load; the socket keeps it after.
-  // Once the conversation the page is opening is on the screen (index.html), and in the lane
-  // kept for work nobody is waiting on (`rouh.dbwork.later`).
-  if ($('decisionsRow')) {
-    window.rouhLater(function () {
-      fetch('/api/decisions', { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Rouh-Later': '1' } })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { if (j) { if (!D.data) { D.data = j; } count(j.counts || {}); } })
-        .catch(function () {});
-    });
-  }
+  // The sidebar's count is not read here: the server says it on every connect and after every
+  // change (the 'decisions' message, `decisionsHeard`), and the list is read when the page is
+  // opened. Until 29 November 2026 every page load read the whole list, 360 ms and 246
+  // queries, for that one number (`rouh/sidebar_counts.py`).
 }());

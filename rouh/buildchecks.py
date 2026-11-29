@@ -302,6 +302,21 @@ def design(c: Ctx) -> str:
     raise Failed("Nothing was pushed: " + _last(said), "design=false")
 
 
+#: The page's scripts and the list of what they may read behind the screen (`rouh/background_guard.py`).
+BACKGROUND_PATHS = ("rouh/static", "rouh/templates", "rouh/sidebar_counts.py", "rouh/background_guard.py")
+
+
+def background(c: Ctx) -> str:
+    """No screen reads a page's whole list behind the person (`python -m rouh.background_guard`)."""
+    return _python(c, need="rouh/background_guard.py", paths=BACKGROUND_PATHS,
+                   specs=("rouh/__init__.py", "rouh/background_guard.py", "rouh/sidebar_counts.py",
+                          "rouh/static", "rouh/templates"),
+                   module="rouh.background_guard", doing="checking what the page reads behind the screen",
+                   ok="the background readings",
+                   bad="Nothing was pushed: the page reads a whole list behind the screen "
+                       "(python -m rouh.background_guard): {last}. The first: {first}", flag="background=false")
+
+
 def signals(c: Ctx) -> str:
     """How a gene says it was used (`python -m rouh.genes.signals`)."""
     return _python(c, need="rouh/genes/signals.py", paths=PYTHON + ("rouh/genes",), specs=NO_PAGE,
@@ -332,6 +347,7 @@ CHECKS = (
     Check("owners", "diff", "every file belongs to a gene", owners),
     Check("design", "diff", "the design standard", design),
     Check("signals", "code", "how each gene says it was used", signals),
+    Check("background", "code", "what the page reads behind the screen", background),
 )
 KINDS = ("diff", "code")
 

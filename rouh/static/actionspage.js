@@ -845,16 +845,8 @@
       if (A.open && wide !== lastWide) { lastWide = wide; draw(); }
     }).observe($('actionsBody'));
   }
-  if ($('actionsRow')) {
-    // After the conversation is drawn (`rouhLater`), but not in the server's lane for work
-    // nobody waits on (`rouh.dbwork.later`): this is one read of a few dozen rows, tens of
-    // milliseconds, and that lane holds back until any answer being given has finished, so
-    // on 29 November 2026 a page opened during an answer waited 12 s for its count.
-    window.rouhLater(function () {
-      fetch('/api/actions', { credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { if (j) { if (!A.data) { A.data = j; } count(j.counts || {}); } })
-        .catch(function () {});
-    });
-  }
+  // The sidebar's count is not read here: the server says it on every connect and after every
+  // change (the 'decisions' message carries `actions`, `decisionsHeard`), and the list is read
+  // when the page is opened. Until 29 November 2026 every page load read the whole list for
+  // that one number (`rouh/sidebar_counts.py`).
 }());

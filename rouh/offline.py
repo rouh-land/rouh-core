@@ -247,6 +247,17 @@ def _project_of(rel: str, names: dict[str, str]) -> str:
     return above[-1].replace("-", " ").capitalize() if above else ""
 
 
+def _newest(*paths: Path) -> float:
+    """The newest change of any of these that is there, or 0."""
+    newest = 0.0
+    for path in paths:
+        try:
+            newest = max(newest, path.stat().st_mtime)
+        except OSError:
+            continue
+    return newest
+
+
 def _task_whole(root: Path, rel: str) -> dict:
     """One task's notes and steps, as the device keeps them, and the pages it opens."""
     from . import steps
@@ -261,6 +272,10 @@ def _task_whole(root: Path, rel: str) -> dict:
                 "kind": step.get("kind") or ""}
         step_folder = root / (step.get("rel") or "")
         md = step_folder / steps.STEP_FILE
+        # When the step itself last changed, so the device reads its page again only then: a
+        # task being worked on changes all day, and until 29 November 2026 every step of it was
+        # read again with it, hundreds of pages each time the copy was made.
+        item["changed"] = _newest(step_folder, md, step_folder / "index.html", step_folder / "AGENTS.md")
         if md.is_file():
             item["note"] = _note_of(root, md)
         elif step.get("kind") == "page":

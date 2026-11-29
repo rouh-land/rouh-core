@@ -167,6 +167,12 @@ async def _answer(scope, receive, send):
     # (`dbwork.later(wait=False)`). On 29 November 2026 it was asked with `1`, waited the
     # whole 30 s behind a chat turn, and the screen called it slow.
     lane = _later(scope) if scope["type"] == "http" else ""
+    if lane == "now":
+        # A page's whole list read for something not on the screen is the habit that kept the
+        # server busy behind every screen, and is said as a fault (`rouh/sidebar_counts.py`).
+        from rouh import sidebar_counts
+
+        sidebar_counts.noticed(str(scope.get("path") or ""), lane)
     if lane:
         from rouh import dbwork
 

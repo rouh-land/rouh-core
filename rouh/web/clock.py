@@ -12,6 +12,7 @@
     POST /api/reminders/read      {words}: a sentence read into when, a title and a
                                   description
                                   by Luna (`reminder_words.read`), saved nowhere
+    GET  /api/counts              every sidebar number at once (`rouh/sidebar_counts.py`)
     GET  /api/clock               what the sidebar's two rows say: the next reminder,
                                   and how many goals there are (`timekeeper.summary`),
                                   with no plan drawn
@@ -292,6 +293,19 @@ async def clock_rows(request: HttpRequest):
     if keeper is None:
         return refuse("Clockwork is not running yet. Try again in a moment.", 503)
     return answer(await asyncio.to_thread(keeper.summary, me), headers=NO_STORE)
+
+
+@only("GET")
+@their_clock
+async def counts(request: HttpRequest):
+    """Every number on the sidebar at once, each from its rows alone (`rouh/sidebar_counts.py`):
+    what the page reads when its socket comes up, in place of a whole list for each row."""
+    from rouh import sidebar_counts
+
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    return answer(await asyncio.to_thread(sidebar_counts.read, me), headers=NO_STORE)
 
 
 @only("GET")

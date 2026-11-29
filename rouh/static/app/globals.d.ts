@@ -11,6 +11,10 @@ interface Window {
   /** What can wait until the conversation is on the screen, and the call that lets it go (index.html). */
   rouhLater: (fn: () => void) => void;
   rouhLaterGo: () => void;
+  /** When a page was last put on the screen (`showLayer`), for the slow-screen notice. */
+  rouhAskedAt?: number;
+  /** Every sidebar number read again (`countsLoad`, app/runs.js, `rouh/sidebar_counts.py`). */
+  rouhCounts?: () => Promise<void>;
   /** The composer's code has run, and Send was pressed before it had (index.html). */
   rouhComposer: boolean;
   /** Every script of the page has run (index.html). */

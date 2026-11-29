@@ -701,5 +701,9 @@
     G.removed = null;
   }
 
-  window.RouhGenes = { shown: shownNow, hidden: hiddenNow, reload: load };
+  // Read again for a change only while it is open: a gene's notice on any other screen read the
+  // whole registry for a page nobody had open (29 November 2026). Opening it reads it anyway.
+  function reloadShown() { if (G.open) load(); }
+
+  window.RouhGenes = { shown: shownNow, hidden: hiddenNow, reload: reloadShown };
 })();

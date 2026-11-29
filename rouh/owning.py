@@ -1500,7 +1500,14 @@ def snapshot() -> dict:
     if st is None:
         return {"tasks": [], "projects": [], "workspaces": [], "policies": [],
                 "owners_for": {}}
-    drawn, unseen_under = _TaskSnapshot(st).assemble()
+    from . import taskmeta
+
+    # Every task, project and owner from one read of each, and every meta from one: this is
+    # sent to every tab on every connect and after every change, and was 305 queries a time,
+    # one task's owner and one project at a time (29 November 2026).
+    with objects.read_once(), taskmeta.read_once():
+        drawn, unseen_under = _TaskSnapshot(st).assemble()
+        projects = st.list_projects(limit=200)
 
     return {
         # `pinned` is on every row because the rail draws the pinned ones
@@ -1519,7 +1526,7 @@ def snapshot() -> dict:
         "projects": [{"id": p.id, "title": p.title, "folder": p.folder,
                       "pinned": bool(p.pinned),
                       "new": bool(unseen_under.get(p.id))}
-                     for p in st.list_projects(limit=200)],
+                     for p in projects],
         "workspaces": starting.workspaces(),
         "policies": list(objects.POLICIES),
         # The ranking itself, so the page has no copy of it to fall behind.
@@ -1679,17 +1686,20 @@ def decorate(rows: Iterable[dict], kind: str, key: str = "id") -> list[dict]:
         return ""
 
     out = []
-    # Many chats share one owner, and describing it is a read or two.
+    # Many chats share one owner, and describing it is a read or two; every task and project
+    # it may be is read once for the list (`objects.read_once`): the list of chats asked for
+    # 144 tasks one at a time on every connect (29 November 2026).
     described: dict[tuple[str, str], dict | None] = {}
-    for row in rows:
-        row = dict(row)
-        ident = str(row.get(key) or "")
-        found = owners.get((kind, ident))
-        if found and found not in described:
-            described[found] = describe(*found, owners=owners)
-        row["owned_by"] = dict(described[found]) if found and described[found] else None
-        row["project_id"] = project_over(kind, ident)
-        out.append(row)
+    with objects.read_once():
+        for row in rows:
+            row = dict(row)
+            ident = str(row.get(key) or "")
+            found = owners.get((kind, ident))
+            if found and found not in described:
+                described[found] = describe(*found, owners=owners)
+            row["owned_by"] = dict(described[found]) if found and described[found] else None
+            row["project_id"] = project_over(kind, ident)
+            out.append(row)
     return out
 
 

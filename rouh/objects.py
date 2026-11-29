@@ -214,6 +214,7 @@ has put on a task since.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import logging
 import re
 import threading
@@ -655,6 +656,67 @@ _OF: dict[str, Callable] = {
     "project": _project, "task": _task, "chat": _chat,
     "run": _run, "artifact": _artifact,
 }
+
+#: Inside a `read_once`, what has been read: every task and project by id, the owners of each
+#: kind of child, and any other row asked for by its id. None outside one.
+_READ_NOW: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_objects_now",
+                                                                         default=None)
+
+#: The two kinds read whole on the first ask inside a `read_once`: a few thousand rows at most,
+#: one query each, where a list of chats or tasks asked for them one at a time.
+_READ_WHOLE = ("task", "project")
+
+
+@contextlib.contextmanager
+def read_once():
+    """Inside this, the store answers a task, a project, a task by its folder and an object's
+    owner from one read of each table, rather than a query a call.
+
+    The lists every tab is sent when it connects and after every change asked for the same rows
+    one at a time: the sidebar's tasks and projects 305 queries, the list of chats 201, the
+    decisions' count 143, each one waiting for Python's lock behind whatever else the server was
+    doing, which is what made a reading behind the screen slow (29 November 2026). For reading
+    only: a write through the store inside one empties what it read, and a write anywhere else
+    is not seen until the block ends.
+    """
+    if _READ_NOW.get() is not None:
+        yield
+        return
+    token = _READ_NOW.set({})
+    try:
+        yield
+    finally:
+        _READ_NOW.reset(token)
+
+
+def _seen_one(seen: dict, kind: str, obj_id: str):
+    if kind in _READ_WHOLE:
+        if kind not in seen:
+            seen[kind] = {r["id"]: r for r in _vals(_TABLE[kind].objects.all())}
+        row = seen[kind].get(obj_id)
+        return dict(row) if row is not None else None
+    key = (kind, obj_id)
+    if key not in seen:
+        seen[key] = _vals(_TABLE[kind].objects.filter(id=obj_id)).first()
+    row = seen[key]
+    return dict(row) if row is not None else None
+
+
+def _seen_folders(seen: dict, kind: str) -> dict:
+    """Each folder's row as `by_folder` picks it: the newest made, then by folder and id."""
+    key = ("folders", kind)
+    if key not in seen:
+        _seen_one(seen, kind, "")
+        out: dict = {}
+        for row in sorted(seen[kind].values(),
+                          key=lambda r: (-(r.get("created_at") or 0), r.get("folder") or "",
+                                         r["id"])):
+            folder = row.get("folder") or ""
+            if folder and folder not in out:
+                out[folder] = row
+        seen[key] = out
+    return seen[key]
+
 
 #: The model behind each of the five, and behind the two children and the link.
 _TABLE: dict[str, type] = {
@@ -1233,6 +1295,10 @@ class ObjectStore:
         rel = str(folder or "").strip().strip("/")
         if not rel:
             return None
+        seen = _READ_NOW.get()
+        if seen is not None:
+            row = _seen_folders(seen, kind).get(rel)
+            return (_project if kind == "project" else _task)(dict(row)) if row else None
         row = _vals(_TABLE[kind].objects.filter(folder=rel)
                     .order_by("-created_at", "folder", "id")).first()
         if row is None:
@@ -1947,6 +2013,18 @@ class ObjectStore:
     def owner_of(self, child_type: str, child_id: str) -> tuple[str, str] | None:
         """Who owns this, as (type, id), or None. There is never more than one."""
         _kind(child_type, "a child's type")
+        seen = _READ_NOW.get()
+        if seen is not None:
+            key = ("owns", child_type)
+            if key not in seen:
+                found: dict[str, tuple[str, str]] = {}
+                for dst, src_type, src_id in (tables.Link.objects
+                                              .filter(rel=OWNS, dst_type=child_type)
+                                              .order_by("-id")
+                                              .values_list("dst_id", "src_type", "src_id")):
+                    found[dst] = (src_type, src_id)
+                seen[key] = found
+            return seen[key].get(child_id)
         row = (tables.Link.objects.filter(rel=OWNS, dst_type=child_type, dst_id=child_id)
                .values_list("src_type", "src_id").first())
         return (row[0], row[1]) if row else None
@@ -2710,10 +2788,17 @@ class ObjectStore:
         nothing. Called inside a transaction a caller already has, it is a
         savepoint of that one, and a refusal here rolls back only this write.
         """
+        seen = _READ_NOW.get()
+        if seen is not None:
+            # A write inside a `read_once` makes what it read stale: read again from here.
+            seen.clear()
         with self._lock, transaction.atomic():
             yield
 
     def _one(self, kind: str, obj_id: str):
+        seen = _READ_NOW.get()
+        if seen is not None:
+            return _seen_one(seen, _kind(kind), obj_id)
         return _vals(_TABLE[_kind(kind)].objects.filter(id=obj_id)).first()
 
     def _set(self, kind: str, obj_id: str, fields: dict) -> bool:

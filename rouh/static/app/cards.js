@@ -7234,6 +7234,9 @@ function standDownLayersExcept(keep, coversOnly) {
 // flag, and what stays up is whatever was up and still says it is open:
 // the content under a card or Settings that has gone.
 function showLayer(id) {
+  // A page put on the screen, by a press or out loud: what it reads now is read for the person
+  // (`ASKED` in app/build_more.js, the slow-screen notice).
+  if (id) window.rouhAskedAt = Date.now();
   var cover = !!id && isCover(id);
   if (id) standDownLayersExcept(id, cover);
   // Anything opened takes the place of a card that was over the content.

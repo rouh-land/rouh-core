@@ -1892,6 +1892,29 @@ def started_key(row: dict) -> tuple[float, str]:
     return (when.timestamp() if when else float("-inf"), str(row.get("id") or ""))
 
 
+#: The lists after a handshake being built now, by what they are, for `_built_once`.
+_BUILDING: dict[tuple, asyncio.Future] = {}
+
+
+async def _built_once(key: tuple, make):
+    """`await make()`, shared by every tab that asks for the same list while it is being built.
+
+    Only while it is being built: a list asked for after it came back is built again, so no tab
+    is handed one older than what it would have read itself. Each tab makes its own message
+    of what comes back (`after_ready`'s `said`) and changes nothing inside it."""
+    fut = _BUILDING.get(key)
+    if fut is None:
+        fut = asyncio.ensure_future(make())
+        _BUILDING[key] = fut
+
+        def gone(done, key=key):
+            if _BUILDING.get(key) is done:
+                _BUILDING.pop(key, None)
+
+        fut.add_done_callback(gone)
+    return await asyncio.shield(fut)
+
+
 async def task_list() -> list[dict]:
     """Every run this machine knows about, newest started first.
 
@@ -6116,20 +6139,30 @@ class Session:
         # In the lane kept for work nobody is waiting on (`dbwork.later`): the
         # page's own next requests - the canvas's cards, a press - come first. Not
         # held for a turn, though: they are this page's, and its lists.
+        # Tabs that connect together - every tab of every device at once after a deploy - share
+        # each list being built rather than each building its own (`_built_once`): five tabs
+        # back within ten seconds took 10 to 19 s each for the same lists (29 November 2026).
+        whose = (me.user_id, me.org_id) if me is not None else ("", "")
         with dbwork.later(wait=False):
             jobs = [
-                asyncio.create_task(timed("chats", asyncio.to_thread(chat_snapshot, session, tip))),
-                asyncio.create_task(timed("objects", asyncio.to_thread(objects_snapshot))),
-                asyncio.create_task(timed("runs", task_list())),
-                asyncio.create_task(timed("workspace", asyncio.to_thread(workspace_tasks))),
+                asyncio.create_task(timed("chats", _built_once(
+                    ("chats", session, tip), lambda: asyncio.to_thread(chat_snapshot, session, tip)))),
+                asyncio.create_task(timed("objects", _built_once(
+                    ("objects",), lambda: asyncio.to_thread(objects_snapshot)))),
+                asyncio.create_task(timed("runs", _built_once(("runs",), task_list))),
+                asyncio.create_task(timed("workspace", _built_once(
+                    ("workspace",), lambda: asyncio.to_thread(workspace_tasks)))),
             ]
             if me is not None:
-                jobs.append(asyncio.create_task(timed("notices", asyncio.to_thread(notices.listing, me))))
-                jobs.append(asyncio.create_task(timed("thoughts", asyncio.to_thread(thoughts.counts, me))))
+                jobs.append(asyncio.create_task(timed("notices", _built_once(
+                    ("notices", *whose), lambda: asyncio.to_thread(notices.listing, me)))))
+                jobs.append(asyncio.create_task(timed("thoughts", _built_once(
+                    ("thoughts", *whose), lambda: asyncio.to_thread(thoughts.counts, me)))))
                 # The count on Now and on the Decisions row: a tab that comes back after its
                 # socket dropped (a phone put away, a deploy) missed every count told meanwhile,
                 # and until 4 November 2026 kept the one it had for good.
-                jobs.append(asyncio.create_task(timed("decisions", asyncio.to_thread(decisions.counts, me))))
+                jobs.append(asyncio.create_task(timed("decisions", _built_once(
+                    ("decisions", *whose), lambda: asyncio.to_thread(decisions.counts, me)))))
 
         def said(i: int, what: dict) -> dict | None:
             got = what
@@ -6153,7 +6186,7 @@ class Session:
             if i == 3:
                 return {"type": "workspace", "tasks": got}
             if i == 4:
-                return got
+                return dict(got)
             if i == 5:
                 return {"type": "thoughts", **got}
             return {"type": "decisions", **got}
