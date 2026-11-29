@@ -455,9 +455,15 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
 .wl-sheet-tail { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); justify-items: start; }
 .wl-sheet-tail .wl-field { width: 100%; }
 .wl-confirm { display: grid; gap: 8px; }
+/* Step 202-11: inviting always emails them; one plain line instead of a box. */
+.wl-letter-line { display: flex; gap: 8px; align-items: flex-start; }
+.wl-letter-line svg { flex: none; margin-top: 3px; }
+.wl-letter-line[hidden] { display: none; }
+/* Stop sharing at the right edge: clear of Rouh's round menu button at the bottom left on a phone. */
+.wl-stop-tail { justify-items: end; }
 .wl-leave { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--bad); border-radius: 10px; }
 
-/* Only look: the other person sees the list and changes nothing (the server refuses it too). */
+/* View only: the other person sees the list and changes nothing (the server refuses it too). */
 .is-readonly .wl-quick, .is-readonly .wl-quick-pair, .is-readonly .wl-tonight .wl-acts > button,
 .is-readonly .wl-detail .wl-acts > button, .is-readonly .wl-mine,
 .is-readonly .wl-tail, .is-readonly .wl-season-acts { display: none; }

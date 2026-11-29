@@ -143,6 +143,7 @@
     edit: '<path d="M4.5 19.5l1-4L15.8 5.2a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8.5 18.5z"/>',
     trash: '<path d="M5 7h14M10 7V4.8h4V7M7 7l1 12.5h8L17 7"/>',
     refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>',
+    mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M4 7l8 6 8-6"/>',
     link: '<path d="M10 14l4-4M8.5 11.5l-2 2a3 3 0 0 0 4.2 4.2l2-2M15.5 12.5l2-2a3 3 0 0 0-4.2-4.2l-2 2"/>',
     listadd: '<path d="M4 6.5h11M4 11.5h11M4 16.5h7"/><path d="M18 13.5v7M14.5 17h7"/>',
     people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M15.5 14.2c2.4-.3 4.4 1.2 5 4.3"/>'
@@ -1127,7 +1128,7 @@
       shb.appendChild(icon(I.people, 14));
       shb.appendChild(document.createTextNode('Share this list'));
       ra.appendChild(shb);
-      var rd = button('ctl small wl-ghost', 'Rename or delete', function () { openSheet('people', l.id); });
+      var rd = button('ctl small wl-ghost', 'Rename or delete', function () { openSheet('manage', l.id); });
       rd.setAttribute('aria-haspopup', 'dialog');
       ra.appendChild(rd);
       row.appendChild(ra);
@@ -1159,7 +1160,7 @@
       off.setAttribute('role', 'status');
       row.appendChild(off);
     } else if (guest() && W.data && W.data.read_only) {
-      row.appendChild(el('p', 'wl-hint wl-lookonly', 'You can look at this list; ' + (l.owner_name || 'its owner') + ' keeps it, so nothing here can be changed.'));
+      row.appendChild(el('p', 'wl-hint wl-lookonly', 'View only: ' + (l.owner_name || 'its owner') + ' keeps this list, so nothing here can be changed.'));
     }
     if (guest() && !W.leaving) {
       row.appendChild(button('ctl small wl-people-b', 'Leave this list', function () { W.leaving = true; draw(); }));
@@ -1169,6 +1170,10 @@
       var b = button('ctl small wl-people-b', 'People and invites', function () { openSheet('people', l.id); });
       b.setAttribute('aria-haspopup', 'dialog');
       row.appendChild(b);
+      // Step 202-11: the name and Delete live here, not on the share settings.
+      var rd2 = button('ctl small wl-ghost', 'Rename or delete', function () { openSheet('manage', l.id); });
+      rd2.setAttribute('aria-haspopup', 'dialog');
+      row.appendChild(rd2);
     }
     into.appendChild(row);
     drawLeave(into);
@@ -1208,7 +1213,7 @@
   function roleChoice(S) {
     var fs = el('fieldset', 'wl-choice');
     fs.appendChild(el('legend', 'wl-field-label', 'They can'));
-    [['edit', 'Add and tick', 'Add titles, tick episodes, rate and note'], ['view', 'Only look', 'See the list and Tonight, change nothing']]
+    [['edit', 'View and edit', 'Add titles, tick episodes, rate and note'], ['view', 'View only', 'See the list and Tonight, change nothing']]
       .forEach(function (o) {
         var lab = el('label', 'wl-radio');
         var r = el('input');
@@ -1256,18 +1261,13 @@
       }).catch(function () { S.rouh = null; S.rouhFor = email; });
     }, 150);
   }
-  function letterBox(S) {
-    var lab = el('label', 'wl-check');
-    var c = el('input');
-    c.type = 'checkbox'; c.checked = S.letter;
-    c.addEventListener('change', function () { S.letter = c.checked; });
-    lab.appendChild(c);
-    var tx = el('span', 'wl-radio-text');
-    tx.appendChild(el('span', '', 'Also email them the invite'));
-    tx.appendChild(el('span', 'wl-dim', S.letter ? 'Rouh sends it as you press Make the invite.' : 'Off: you send them the link yourself.'));
-    lab.appendChild(tx);
-    c.addEventListener('change', function () { tx.lastChild.textContent = c.checked ? 'Rouh sends it as you press Make the invite.' : 'Off: you send them the link yourself.'; });
-    return lab;
+  // Step 202-11 (Petar: "They will receive an invitation email"): inviting someone always emails them the
+  // invite; there is no box to untick. The line steps aside when the list goes straight into their own Rouh.
+  function letterBox() {
+    var p = el('p', 'wl-hint wl-letter-line');
+    p.appendChild(icon(I.mail, 14));
+    p.appendChild(document.createTextNode('They will receive an invitation email.'));
+    return p;
   }
 
   // What became of an invite: the sentence, and the link to copy whatever happened to the letter.
@@ -1461,7 +1461,7 @@
     if (!email) { S.said = whoMissing(S); S.link = ''; draw(); var f = $('wlSheetFirst'); if (f) { f.focus(); } return; }
     S.busy = true; draw();
     var toRouh = !!(S.rouh && S.rouhFor === email);
-    var body = { email: email, name: S.name.trim(), role: S.role, notify: S.letter && !toRouh };
+    var body = { email: email, name: S.name.trim(), role: S.role, notify: !toRouh };
     var url = id ? api('/lists/' + id + '/invite') : api('/lists/new');
     if (!id) {
       body.list_name = (S.listName || defaultName(S)).trim();
@@ -1497,10 +1497,10 @@
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-labelledby', 'wlSheetH');
     var top = el('div', 'wl-add-top');
-    var l = S.mode === 'people' ? listById(S.id) : null;
+    var l = S.mode === 'people' || S.mode === 'manage' ? listById(S.id) : null;
     var tt = S.mode === 'title' ? find(S.id) : null;
     if ((S.mode === 'title' && !tt) || (S.mode === 'pick' && S.id !== '0' && !listById(S.id))) { W.sheet = null; return; }
-    var h = el('h4', 'wl-h', l ? l.name : S.mode === 'list' ? 'New list' : S.mode === 'title' ? 'Lists for ' + tt.title
+    var h = el('h4', 'wl-h', S.mode === 'manage' && l ? 'Rename or delete ' + l.name : l ? l.name : S.mode === 'list' ? 'New list' : S.mode === 'title' ? 'Lists for ' + tt.title
       : S.mode === 'pick' ? 'Titles on ' + listName(S.id === '0' ? 0 : parseInt(S.id, 10)) : 'Share a list');
     h.id = 'wlSheetH';
     top.appendChild(h);
@@ -1517,6 +1517,13 @@
       back.scrollTop = oldScroll;
       var nr = $('wlPickRows');
       if (nr) { nr.scrollTop = rowsScroll; }
+      return;
+    }
+
+    if (S.mode === 'manage') {
+      if (!l) { W.sheet = null; return; }
+      drawManage(box, S, l);
+      back.appendChild(box); view.appendChild(back);
       return;
     }
 
@@ -1584,7 +1591,7 @@
       tx.appendChild(el('span', 'wl-person-name', p.name ? p.name : p.email));
       var state = [p.name ? p.email : '',
                    p.rouh ? 'in their Rouh, ' + p.rouh + (p.joined ? '' : ', not opened yet') : p.joined ? 'joined' : 'invited, not opened yet',
-                   p.role === 'view' ? 'can only look' : 'can add and tick'];
+                   p.role === 'view' ? 'view only' : 'view and edit'];
       if (!p.joined && !p.mailed && !p.rouh) { state.push(p.mail_error ? 'the email did not go: ' + p.mail_error.replace(/\.$/, '') : 'no email sent'); }
       tx.appendChild(el('span', 'wl-dim', state.filter(Boolean).join(', ')));
       li.appendChild(tx);
@@ -1595,7 +1602,6 @@
       ppl.appendChild(li);
     });
     box.appendChild(ppl);
-    if (!l.people.length) { box.appendChild(el('p', 'wl-hint', 'Only you see this list. Invite someone to share it: if their own Rouh is connected to yours it goes straight into it; anyone else opens it with a rouh.land sign-in. Nothing else of yours opens to them.')); }
 
     var form2 = el('form', 'wl-sheet-form wl-sheet-invite');
     form2.appendChild(el('h5', 'wl-h', l.people.length ? 'Invite someone' : 'Share it with someone'));
@@ -1671,43 +1677,68 @@
     if (S.said) { var sd = el('p', 'wl-error', S.said); sd.setAttribute('role', 'alert'); box.appendChild(sd); }
   }
 
-  // The foot of a list's sheet: its name, Stop sharing (the list stays his), Delete this list.
+  // The foot of the share settings (step 202-11): no name and no Delete here, only Stop sharing once the
+  // list is shared; Stop sharing keeps the list, his alone.
   function drawListTail(box, S, l) {
-    var tail = el('div', 'wl-sheet-tail');
-    var rn = textInput('wlRename', 'text', l.name, '', function () {});
-    rn.addEventListener('change', function () {
-      act(api('/lists/' + l.id), { name: rn.value }, function (j) { if (j.data) { W.data = j.data; } toast('The list is called ' + rn.value.trim() + ' now.'); });
-    });
-    tail.appendChild(field('Name of the list', rn));
-    var row = el('div', 'wl-acts');
-    if (l.people.length && S.confirmStop !== 'stop') {
-      row.appendChild(button('ctl small wl-remove', 'Stop sharing this list', function () { S.confirmStop = 'stop'; draw(); }));
-    }
-    if (S.confirmStop !== 'delete') {
-      row.appendChild(button('ctl small wl-remove', 'Delete this list', function () { S.confirmStop = 'delete'; draw(); }));
-    }
-    tail.appendChild(row);
-    if (S.confirmStop === 'stop' || S.confirmStop === 'delete') {
-      var del = S.confirmStop === 'delete';
-      var c = el('div', 'wl-confirm');
-      c.setAttribute('role', 'alert');
-      c.appendChild(el('p', 'wl-said-text', del
-        ? 'Delete ' + l.name + '? Its titles stay on your other lists, and any on no other list go back to My list, with your ratings and notes' + (l.people.length ? '. Nobody else can open it.' : '.')
-        : 'Stop sharing ' + l.name + '? Nobody else can open it from now on' + (l.people.some(function (x) { return x.rouh; }) ? ', and it goes from the Watch list of anyone who has it in their own Rouh' : '') + '. The list and its titles stay, yours alone.'));
-      var ca = el('div', 'wl-acts');
-      ca.appendChild(button('ctl small wl-remove', del ? 'Yes, delete it' : 'Yes, stop sharing', function () {
-        act(api('/lists/' + l.id + (del ? '/delete' : '/stop')), {}, function (j) {
-          if (j.data) { W.data = j.data; }
-          if (del) { W.list = '0'; remember('0'); W.sheet = null; }
-          else { S.confirmStop = false; }
-          toast(del ? l.name + ' is deleted. Its titles are still on the watch list.' : l.name + ' is not shared any more. It is yours alone now.');
-        });
-      }));
-      ca.appendChild(button('ctl small', del ? 'Keep it' : 'Keep sharing', function () { S.confirmStop = false; draw(); }));
-      c.appendChild(ca);
-      tail.appendChild(c);
+    if (!l.people.length) { return; }
+    var tail = el('div', 'wl-sheet-tail wl-stop-tail');
+    if (S.confirmStop !== 'stop') {
+      tail.appendChild(button('ctl small wl-remove', 'Stop sharing', function () { S.confirmStop = 'stop'; draw(); }, 'Stop sharing ' + l.name));
+    } else {
+      tail.appendChild(confirmBox(S, l, false));
     }
     box.appendChild(tail);
+  }
+  // Rename or delete (step 202-11): the list's own sheet, from its line, for a shared list or not.
+  function drawManage(box, S, l) {
+    var form = el('form', 'wl-sheet-form');
+    var rn = textInput('wlSheetFirst', 'text', S.listName || l.name, '', function (v) { S.listName = v; S.said = ''; });
+    form.appendChild(field('Name of the list', rn));
+    var acts = el('div', 'wl-acts');
+    var go = el('button', 'ctl wl-primary', 'Save the name');
+    go.type = 'submit';
+    acts.appendChild(go);
+    acts.appendChild(button('ctl small', 'Cancel', closeSheet));
+    form.appendChild(acts);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = rn.value.trim();
+      if (!name) { S.said = 'Give the list a name first.'; draw(); return; }
+      if (name === l.name) { closeSheet(); return; }
+      act(api('/lists/' + l.id), { name: name }, function (j) {
+        if (j.data) { W.data = j.data; }
+        closeSheet();
+        toast('The list is called ' + name + ' now.');
+      });
+    });
+    box.appendChild(form);
+    if (S.said) { var sd = el('p', 'wl-error', S.said); sd.setAttribute('role', 'alert'); box.appendChild(sd); }
+    var tail = el('div', 'wl-sheet-tail');
+    if (S.confirmStop !== 'delete') {
+      tail.appendChild(button('ctl small wl-remove', 'Delete this list', function () { S.confirmStop = 'delete'; draw(); }));
+    } else {
+      tail.appendChild(confirmBox(S, l, true));
+    }
+    box.appendChild(tail);
+  }
+  function confirmBox(S, l, del) {
+    var c = el('div', 'wl-confirm');
+    c.setAttribute('role', 'alert');
+    c.appendChild(el('p', 'wl-said-text', del
+      ? 'Delete ' + l.name + '? Its titles stay on your other lists, and any on no other list go back to My list, with your ratings and notes' + (l.people.length ? '. Nobody else can open it.' : '.')
+      : 'Stop sharing ' + l.name + '? Nobody else can open it from now on' + (l.people.some(function (x) { return x.rouh; }) ? ', and it goes from the Watch list of anyone who has it in their own Rouh' : '') + '. The list and its titles stay, yours alone.'));
+    var ca = el('div', 'wl-acts');
+    ca.appendChild(button('ctl small wl-remove', del ? 'Yes, delete it' : 'Yes, stop sharing', function () {
+      act(api('/lists/' + l.id + (del ? '/delete' : '/stop')), {}, function (j) {
+        if (j.data) { W.data = j.data; }
+        if (del) { W.list = '0'; remember('0'); W.sheet = null; }
+        else { S.confirmStop = false; }
+        toast(del ? l.name + ' is deleted. Its titles are still on the watch list.' : l.name + ' is not shared any more. It is yours alone now.');
+      });
+    }));
+    ca.appendChild(button('ctl small', del ? 'Keep it' : 'Keep sharing', function () { S.confirmStop = false; draw(); }));
+    c.appendChild(ca);
+    return c;
   }
 
   function uninvite(l, p) {
@@ -2249,7 +2280,7 @@
   // numbers on one line; a tap is the rating, the chosen number stays marked, and the same number again
   // clears it. On a shared list each other person's rating sits under it.
   function ratePad(t) {
-    // Step 202-10: nothing can change (Only look, or the keeper's Rouh not answering): one's own rating as words.
+    // Step 202-10: nothing can change (View only, or the keeper's Rouh not answering): one's own rating as words.
     if (W.data && W.data.read_only) {
       return el('p', 'wl-hint wl-mine-said', (t.my_rating ? 'Your rating: ' + t.my_rating + '/10.' : 'You have not rated it.') +
         (W.data.offline ? ' ' + W.data.offline : ''));

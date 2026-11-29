@@ -1346,7 +1346,8 @@ def lists_for_model(who) -> str:
                 "list is shared on the Watch list page, where they type the person's email.")
     out = [head]
     for l in rows:
-        ppl = ", ".join((p["name"] or p["email"]) + ("" if p["joined"] else " (invited, not opened yet)")
+        ppl = ", ".join((p["name"] or p["email"]) + " (" + ("view only" if p["role"] == "view" else "view and edit") +
+                        ("" if p["joined"] else ", invited, not opened yet") + ")"
                         for p in l["people"])
         n = _owners(who).filter(entries__wlist_id=l["id"], status__in=UP_NEXT).count()
         out.append(f"{l['name']}: " + (f"shared with {ppl}" if ppl else "just them, not shared") +

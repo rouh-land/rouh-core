@@ -179,6 +179,9 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
                else "read it and ask Rouh's AI about it")
     # What they may do, in so many words, so the letter says it before they open it.
     access = "Can decide" if decide else "Can edit" if edit else "Can view"
+    if what == "a watch list":
+        # Step 202-11: a watch list says its two levels in the same words as Share a list.
+        access = "View and edit" if edit else "View only"
     base = config.public_url.rstrip("/")
     message = clean_message(message)
     head = f"{owner} shared {what} with you on Rouh:\n\n  {title}\n  ({access})\n\n"
@@ -602,6 +605,8 @@ def _shared_door_page(request, share, then: str):
     role = share["role"] if share else ""
     access = ("Can decide" if role == sharing.DECIDE else "Can edit" if role and sharing.can_edit(role)
               else "Can view") if share else ""
+    if share and what == "a watch list":
+        access = "View and edit" if sharing.can_edit(role) else "View only"
     q = {"next": then}
     response = render(request, "rouh/shared_in.html", {
         "door": True, "share": share, "what": what, "access": access,

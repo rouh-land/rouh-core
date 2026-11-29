@@ -37,7 +37,7 @@ together (`Tenancy.current`, via `who`).
 (`guests.reader_view`, `watch_page`), and the same routes under `/shared/<token>/watch` (`shared`),
 answered as that one list of the owner's (`watchlist.Member`): never the owner's other titles,
 their other lists, who else anything is shared with, or anything else of the owner's. A share that
-lets them only look refuses every change; Leave this list (`/leave`) takes their share away.
+lets them view only refuses every change; Leave this list (`/leave`) takes their share away.
 """
 from __future__ import annotations
 
@@ -577,7 +577,7 @@ async def route(request, member, rest: str):
     rest = rest.strip("/")
     # Asking JustWatch where a title streams changes nothing of the list, so a person who may only look may ask.
     if request.method == "POST" and rest != "leave" and not rest.endswith("/where") and not member.can_change:
-        return refuse("You can only look at this list: ask whoever shared it to let you add and tick.", 403)
+        return refuse("This list is view only for you: ask whoever shared it for View and edit.", 403)
     if rest == "":
         return await listing(request)
     if rest == "search":
