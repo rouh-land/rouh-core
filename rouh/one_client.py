@@ -124,12 +124,16 @@ class OneClient:
                     on_runs: Callable[[list, bool], Awaitable[None] | None] | None = None,
                     on_entry: Callable[[dict], Awaitable[None] | None] | None = None,
                     on_hello: Callable[[dict], Awaitable[None] | None] | None = None,
-                    codex_key: str = "", retry: float = 5.0) -> None:
+                    codex_key: str = "", retry: float = 5.0, heard=None) -> None:
         """Keep a connection open for the tree, the questions, the runs and the list.
 
         ``on_runs`` hears every run on connecting (``True``), then each run
         that changes (``False``). ``on_entry`` hears every entry the list takes
-        from the moment of connecting; nothing from before is replayed.
+        after the last one it heard (``heard``, `rouh/one_heard.py`), so an
+        entry taken while this was not connected - a dropped connection, or
+        Rouh restarting for a deploy - is still heard once; with no ``heard``,
+        from the moment of the first connection, and again from the last entry
+        heard on every reconnection.
         ``on_hello`` hears the program's hello every time this connects, which
         is how a program that restarted into new code is noticed without
         anybody reloading a page.
@@ -141,6 +145,10 @@ class OneClient:
         nowhere else, and nothing here writes it down.
         Never returns, never raises.
         """
+        if heard is None:
+            from .one_heard import Heard
+
+            heard = Heard(None)
         while True:
             try:
                 reader, writer = await self._open()
@@ -156,7 +164,8 @@ class OneClient:
                     if on_runs is not None:
                         await _send(writer, {"t": "runs", "id": 3, "watch": True, "limit": 100})
                     if on_entry is not None:
-                        await _send(writer, {"t": "tail", "id": 4, "since": self.last_n})
+                        await _send(writer, {"t": "tail", "id": 4,
+                                             "since": heard.since(self.last_n)})
                     if codex_key:
                         await _send(writer, {"t": "codex_key", "id": 5, "key": codex_key})
                     while True:
@@ -176,7 +185,13 @@ class OneClient:
                         elif on_runs is not None and kind == "run" and message.get("run"):
                             result = on_runs([message["run"]], False)
                         elif on_entry is not None and kind == "entry" and message.get("entry"):
-                            result = on_entry(message["entry"])
+                            entry = message["entry"]
+                            if heard.fresh(entry):
+                                result = on_entry(entry)
+                                if asyncio.iscoroutine(result):
+                                    await result
+                                    result = None
+                            heard.saw(entry)
                         elif kind == "err" and re_ in WATCHED:
                             # Said once per connection, so a refusal is never silent.
                             log.warning("the one program would not send %s to the voice: %s",

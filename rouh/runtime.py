@@ -79,7 +79,7 @@ from .brain import Brain
 from . import memory as memory_mod
 from .memory import Memory
 from . import chats as chatnames
-from . import rouh_version, one_deploy, one_queue, one_version
+from . import rouh_version, one_deploy, one_heard, one_queue, one_version
 from .one_client import OneClient
 from .speech import Ears, LiveEars, SpeechError, Voice
 from .timekeeper import Timekeeper
@@ -2453,7 +2453,8 @@ class OneFeed:
         cls.tasks = [
             asyncio.create_task(one.watch(on_tree=cls.on_tree, on_questions=cls.on_questions,
                                           on_runs=cls.on_runs, on_entry=cls.on_entry,
-                                          on_hello=cls.on_hello, codex_key=codex_key)),
+                                          on_hello=cls.on_hello, codex_key=codex_key,
+                                          heard=one_heard.heard())),
             asyncio.create_task(cls._again()),
         ]
 
@@ -7963,6 +7964,9 @@ def _attach_one(one, memory, tools, timekeeper, announce) -> None:
         OneFeed.lander.public_url = config.public_url
         OneFeed.lander.phone_done = config.phone_done_jobs
         OneFeed.lander.task_chat_changed = announce_task_chat
+        # What was heard of the program's list, so a run that finished while
+        # Rouh was restarting is still reported in its chat (`rouh/one_heard.py`).
+        OneFeed.lander.heard = one_heard.heard()
     # The OpenAI API key goes with it, for runs of Codex the person asks to
     # have billed to it; the program holds it in memory only. Not in the
     # containers, where the program is a worker and holds no key.

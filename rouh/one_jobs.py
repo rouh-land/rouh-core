@@ -227,6 +227,10 @@ class OneLander(Lander):
         #: the two changes are answers to the same question, which is exactly
         #: what the person is there to decide.
         self._redone: set[str] = set()
+        #: Which of the program's entries were heard and which reports are
+        #: still open, on disk across restarts (`rouh/one_heard.py`). None in
+        #: a lander nothing listens for, which keeps nothing.
+        self.heard = None
 
     async def _deployed(self, sha: str, files: list[str],
                         body: dict | None = None) -> tuple[bool, str]:
@@ -263,20 +267,33 @@ class OneLander(Lander):
         if entry.get("kind") == "run.forgotten" and entry.get("run"):
             # The person asked the program to forget the run for good (`one forget`):
             # Rouh's own record of it goes too, and what memory made of it (`forget_run`).
-            task = asyncio.create_task(asyncio.to_thread(forget_run, str(entry["run"])))
-            self._tasks.add(task)
-            task.add_done_callback(self._tasks.discard)
+            self._act(entry, asyncio.to_thread(forget_run, str(entry["run"])))
             return
         if undelivered(entry):
-            task = asyncio.create_task(self._undelivered(entry))
-            self._tasks.add(task)
-            task.add_done_callback(self._tasks.discard)
+            self._act(entry, self._undelivered(entry))
             return
         if not turn_over(entry):
             return
-        task = asyncio.create_task(self.report(entry))
+        self._act(entry, self.report(entry))
+
+    def _act(self, entry: dict, work) -> None:
+        """Do what an entry calls for, kept open on disk until it is done (`rouh/one_heard.py`).
+
+        A restart that cuts the work off - a deploy, while a run's report is
+        being written - leaves the entry open, so the next Rouh reads it again
+        and reports it, rather than the run's chat never hearing. Cancelled is
+        cut off too: that is how a stopping Rouh ends what it was doing.
+        """
+        n = self.heard.open(entry) if self.heard is not None else 0
+        task = asyncio.create_task(work)
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+
+        def done(t: asyncio.Task) -> None:
+            self._tasks.discard(t)
+            if n and not t.cancelled() and self.heard is not None:
+                self.heard.close(n)
+
+        task.add_done_callback(done)
 
     async def _undelivered(self, entry: dict) -> None:
         """Tell the chat that last sent this run words that a message never reached it.
