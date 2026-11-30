@@ -4,10 +4,11 @@ Petar, 30 November 2026: "okay build whatever you think makes sense. I have prem
 working and then I will customize the UI". Spotify never hands over the songs; it lets an app *control* a
 Premium account's playback on any Spotify Connect device. So three parts:
 
-* **The speaker.** "Rouh", librespot (the open-source Spotify Connect receiver) running as a user service on the
-  Raspberry Pi behind the projector, its HDMI sound going to the projector (`deploy/spotify-receiver/`). It
-  signs in with Spotify Connect's zero-config login the first time somebody at home picks it in the Spotify
-  app, and keeps that sign-in in its own cache, so no password is kept anywhere.
+* **The speaker.** "Rouh" is the projector's wall itself: the Raspberry Pi behind the projector runs Spotify's
+  own Web Playback SDK in the wall's browser (the home speaker at the end of `projector.js`, `player_token`), and its sound goes to the
+  projector over HDMI. It was librespot (the open-source receiver) until the evening it was built: Spotify
+  refuses librespot the key to every song for accounts like the owner's (librespot issue 1649), so it is off
+  (`deploy/spotify-receiver/README.md`).
 * **The remote, here.** The organisation's Spotify developer app (Development Mode: its owner needs Premium and
   up to five allowlisted people may use it) is only its Client ID: the sign-in is Authorization Code with PKCE,
   which needs no client secret. Connect sends the person to Spotify's own page (`consent_url`), which comes back
@@ -49,7 +50,7 @@ ACCOUNTS = os.environ.get("ROUH_SPOTIFY_ACCOUNTS", "https://accounts.spotify.com
 SIGN_IN = os.environ.get("ROUH_SPOTIFY_SIGN_IN", ACCOUNTS).rstrip("/")
 PAGE = "/music"
 CALLBACK = "/auth/spotify/callback"
-SCOPES = ("user-read-playback-state user-modify-playback-state user-read-currently-playing user-read-private "
+SCOPES = ("user-read-playback-state user-modify-playback-state user-read-currently-playing user-read-private user-read-email "
           "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public "
           "user-library-read user-library-modify user-follow-read user-follow-modify streaming")
 TIMEOUT = 15
@@ -285,6 +286,30 @@ def refresh(conn, *, force: bool = False):
             raise Lapsed(lapsed_line()) from None
         _set(fresh, **_token_fields(got, time.time()))
         return fresh
+
+
+#: The scopes Spotify's Web Playback SDK needs, which the home speaker on the projector's wall is built on.
+PLAYER_SCOPES = ("streaming", "user-read-email", "user-read-private")
+
+
+def can_be_the_speaker(conn) -> bool:
+    """Whether this sign-in lets the wall's browser be a Spotify speaker (an older one lacks user-read-email)."""
+    have = set((conn.scopes or "").split())
+    return not have or all(s in have for s in PLAYER_SCOPES)
+
+
+def player_token(user_id: str, org_id: str) -> dict:
+    """An access token for the home speaker on the projector's wall (Spotify's Web Playback SDK), renewed when
+    near its end, with its name and when it ends; or `connected: False`. The token lives an hour and is only
+    ever handed to the owner's own display key or their own signed-in browser (`rouh/web/projector.py`)."""
+    conn = connection(user_id, org_id)
+    if conn is None or not conn.refresh_sealed or conn.lapsed_at:
+        return {"connected": False}
+    if conn.access_expires_at - time.time() < RENEW_BEFORE:
+        conn = refresh(conn)
+    return {"connected": True, "token": _box().open_(conn.access_sealed), "name": conn.home_speaker or HOME,
+            "expires_in": max(0, int(conn.access_expires_at - time.time())),
+            "ready": can_be_the_speaker(conn)}
 
 
 def disconnect(who) -> bool:
@@ -577,8 +602,8 @@ def _wake(sp: Spotify) -> dict:
     """The device to play on when none is active: the home speaker, the last that played, or the first."""
     devs = devices(sp)
     if not devs:
-        raise NoDevice(f"No Spotify speaker is on. The home speaker \"{sp.conn.home_speaker or HOME}\" shows up once "
-                       "someone at home has picked it in the Spotify app; or open Spotify on a phone or computer.")
+        raise NoDevice(f"No Spotify speaker is on. The home speaker \"{sp.conn.home_speaker or HOME}\" is the projector's "
+                       "wall and shows up while the projector's Raspberry Pi is on; or open Spotify on a phone or computer.")
     for d in devs:
         if d["active"]:
             return d
@@ -792,7 +817,7 @@ def public(who, base: str) -> dict:
     if conn.lapsed_at:
         return {"connected": False, "lapsed": True, "setup": setup, "said": lapsed_line(conn.lapsed_said)}
     sp = Spotify(conn)
-    out = {"connected": True, "account": account(sp), "setup": setup}
+    out = {"connected": True, "account": account(sp), "setup": setup, "reconnect": not can_be_the_speaker(conn)}
     try:
         out.update(now(sp))
     except (NotSetUp, Lapsed):
@@ -831,8 +856,8 @@ def describe(state: dict) -> str:
     else:
         lines.append("No Spotify speaker is on.")
     if not state.get("home_found"):
-        lines.append(f"The home speaker \"{state.get('home') or HOME}\" is not in Spotify's list: it appears after "
-                     "someone at home picks it once in the Spotify app.")
+        lines.append(f"The home speaker \"{state.get('home') or HOME}\" is not in Spotify's list: it is the "
+                     "projector's wall, and appears while the projector's Raspberry Pi is on and showing Rouh.")
     return " ".join(lines)
 
 

@@ -51,6 +51,8 @@
     return value || '';
   }
   if (!key) key = kept();
+  // The home speaker (at the end of this file) asks Rouh for the owner's Spotify with the same key.
+  window.RouhWallKey = function () { return key; };
 
   var $ = function (id) { return document.getElementById(id); };
   var stage = $('stage'), clock = $('clock'), statusEl = $('status');
@@ -561,7 +563,8 @@
         draw(d);
         // A fresh page now and then, only while Rouh answers (so a reload never lands on an error page) and only
         // while the wall rests on the orb (so nothing being read goes away).
-        if (Date.now() - began > FRESH_EVERY && !document.body.classList.contains('up') && !d.answering) location.reload();
+        if (Date.now() - began > FRESH_EVERY && !document.body.classList.contains('up') && !d.answering &&
+            !(window.RouhWallMusic && window.RouhWallMusic.busy())) location.reload();
       })
       .catch(lost)
       .then(function () { if (next) setTimeout(ask, next); });
@@ -574,4 +577,101 @@
   setInterval(tickClock, 10000);
   window.addEventListener('resize', fit);
   ask();
+})();
+
+/* The home speaker: the projector's wall plays the owner's Spotify itself (`rouh/spotify.py`).
+
+   Petar, 30 November 2026, after picking "Rouh" on his phone: "not working ... it is not emitting music".
+   The open-source receiver on the Pi (librespot) gets the songs but Spotify refuses it the key to every one:
+   Spotify is phasing those devices out, and an account that has not played on one this past year cannot
+   (librespot issue 1649). Spotify's own Web Playback SDK, which the Pi's Chromium can run (it has Widevine,
+   and the wall's Chromium may start sound without a press), is a Spotify speaker Spotify supports. So the
+   wall is the speaker: it shows up in Spotify as "Rouh" (the connection's `home_speaker`), and its sound goes
+   wherever the Pi's sound goes, the projector over HDMI.
+
+   It asks Rouh for the owner's token (`GET /api/projector/spotify`, with the wall's display key; a wall
+   previewed on the person's own signed-in computer plays nothing), loads Spotify's SDK only when Spotify is connected, and connects
+   again by itself if the player drops. Nothing on the wall changes; `RouhWallMusic.busy()` tells the wall not
+   to reload itself while music plays. */
+(function () {
+  'use strict';
+
+  if (window.PROJECTOR_DEMO) return;
+  var SDK = 'https://sdk.scdn.co/spotify-player.js';
+  var AGAIN = 60 * 1000;
+  var state = { player: null, playing: false, name: '', loading: false };
+
+  function key() {
+    try { return (window.RouhWallKey && window.RouhWallKey()) || ''; } catch (e) { return ''; }
+  }
+
+  function ask() {
+    var k = key();
+    var headers = { Accept: 'application/json' };
+    if (k) headers.Authorization = 'Bearer ' + k;
+    return fetch('/api/projector/spotify', { headers: headers, credentials: k ? 'omit' : 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { connected: false, retry: true }; })
+      .catch(function () { return { connected: false, retry: true }; });
+  }
+
+  function log(what, detail) {
+    try { console.info('[home speaker] ' + what + (detail ? ': ' + detail : '')); } catch (e) { /* no console */ }
+  }
+
+  function start() {
+    // Only the projector itself, on its display key, is the speaker: the wall previewed on the person's own
+    // computer (Preview it here, signed in) must not show up in Spotify as a second "Rouh".
+    if (!key()) return;
+    ask().then(function (d) {
+      if (!d || !d.connected || d.ready === false) {
+        if (d && d.ready === false) log('Spotify needs connecting again on the Music page to play here');
+        setTimeout(start, AGAIN * 5);
+        return;
+      }
+      state.name = d.name || 'Rouh';
+      if (window.Spotify && window.Spotify.Player) make();
+      else load();
+    });
+  }
+
+  function load() {
+    if (state.loading) return;
+    state.loading = true;
+    window.onSpotifyWebPlaybackSDKReady = make;
+    var s = document.createElement('script');
+    s.src = SDK;
+    s.async = true;
+    s.onerror = function () { state.loading = false; log('the player could not be loaded'); setTimeout(start, AGAIN); };
+    document.head.appendChild(s);
+  }
+
+  function make() {
+    if (state.player) return;
+    var player = new window.Spotify.Player({
+      name: state.name,
+      volume: 0.8,
+      getOAuthToken: function (give) {
+        ask().then(function (d) { if (d && d.token) give(d.token); });
+      }
+    });
+    state.player = player;
+    player.addListener('ready', function (e) { log('ready', e && e.device_id); });
+    player.addListener('not_ready', function () { log('offline; connecting again'); again(); });
+    player.addListener('player_state_changed', function (s) { state.playing = !!(s && !s.paused); });
+    ['initialization_error', 'authentication_error', 'account_error', 'playback_error'].forEach(function (name) {
+      player.addListener(name, function (e) { log(name, e && e.message); if (name !== 'playback_error') again(); });
+    });
+    player.connect().then(function (ok) { if (!ok) { log('could not connect'); again(); } });
+  }
+
+  function again() {
+    var p = state.player;
+    state.player = null;
+    state.playing = false;
+    try { if (p) p.disconnect(); } catch (e) { /* already gone */ }
+    setTimeout(start, AGAIN);
+  }
+
+  window.RouhWallMusic = { busy: function () { return state.playing; } };
+  start();
 })();

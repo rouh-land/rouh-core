@@ -1,5 +1,10 @@
 # Rouh's Spotify speaker
 
+**Replaced (30 November 2026, the same evening):** librespot is switched off on the projector's Pi and is not the home speaker any more.
+Spotify refuses it the key to every song for accounts like the owner's: it is phasing those receivers out, and an account that has not played on one within the past year cannot use them ([librespot issue 1649](https://github.com/librespot-org/librespot/issues/1649), no fix known).
+The home speaker "Rouh" is now the projector's wall itself: its Chromium runs Spotify's own Web Playback SDK (the end of `rouh/static/projector.js`), with the Pi's sound set to the HDMI output (`wpctl set-default` to the HDMI sink).
+What follows is kept for an account Spotify still lets play on librespot.
+
 `install.sh` turns a Linux machine at home into a Spotify Connect speaker called "Rouh", so the owner's Spotify app, and Rouh's Music page and `music` tool (`rouh/spotify.py`), can play music through the speakers it is plugged into.
 It is librespot, the open-source Spotify Connect receiver (Premium only), taken out of raspotify's package without installing it, and run as a user service.
 

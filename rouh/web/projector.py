@@ -5,6 +5,8 @@
     GET  /api/projector/feed         the newest card, what was heard and said; a display key or a sign-in
     GET  /api/projector/image?src=   a picture on that card, fetched by Rouh, for the same two
     GET  /api/projector/picture?id=  a picture Rouh drew in the Robot chat, no bigger than the wall, the same two
+    GET  /api/projector/spotify      the owner's Spotify token for the home speaker the wall plays as (Spotify's
+                                     Web Playback SDK, the end of `projector.js`); the same two
     GET  /api/projector/live?since=  the voice's live view (`rouh/walllive.py`): what is on now and every event
                                      after `since`, held open up to 12 s until there is one; the same two
     GET  /projector/setup            the setup page, signed in
@@ -67,6 +69,48 @@ async def wall(request: HttpRequest):
     response = render(request, "rouh/projector.html", {})
     response["Cache-Control"] = "no-store"
     return response
+
+
+def _display_owner(request: HttpRequest) -> tuple[str, str] | None:
+    """The user id and organisation of the person whose projector this is, as `_display`, or None."""
+    from rouh import devices
+
+    header = request.headers.get("authorization") or ""
+    if header[:7].lower() == "bearer ":
+        rec = devices.who(header[7:].strip(), strict=True)
+        if rec is None or rec.get("kind") != "display":
+            return None
+        from rouh.models import User
+
+        account = User.objects.filter(pk=rec["user_id"], org_id=rec["org_id"], is_active=True).first()
+        if account is None or getattr(account, "is_guest", False):
+            return None
+        return str(rec["user_id"]), str(rec["org_id"])
+    user = getattr(request, "user", None)
+    if user is None or not getattr(user, "is_authenticated", False) or getattr(user, "is_guest", False):
+        return None
+    me = who(request)
+    return (str(me.user_id), str(me.org_id)) if me is not None else None
+
+
+@only("GET")
+async def spotify(request: HttpRequest):
+    """The token the wall's browser plays the owner's Spotify with, as the home speaker (`rouh/spotify.py`)."""
+    from rouh import spotify as sp
+
+    try:
+        owner = await asyncio.to_thread(_display_owner, request)
+    except Exception:  # noqa: BLE001 - the key could not be checked just now
+        return refuse("Rouh is busy for a moment; asking again.", 503, retry=True)
+    if owner is None:
+        return refuse(NOT_SET_UP, 401)
+    try:
+        got = await asyncio.to_thread(sp.player_token, *owner)
+    except (sp.Lapsed, sp.NotSetUp):
+        got = {"connected": False}
+    except sp.SpotifyError as exc:
+        return refuse(str(exc), 502, retry=True)
+    return answer(got, headers=NO_STORE)
 
 
 @only("GET")

@@ -198,7 +198,7 @@ async def authorize(request: Request):
         return HTMLResponse("<h1>INVALID_CLIENT: Invalid client</h1>", status_code=400)
     back = q.get("redirect_uri") or ""
     code = secrets.token_urlsafe(16)
-    S["codes"][code] = {"challenge": q.get("code_challenge") or "", "redirect": back}
+    S["codes"][code] = {"challenge": q.get("code_challenge") or "", "redirect": back, "scope": q.get("scope") or ""}
     ok = back + ("&" if "?" in back else "?") + urllib.parse.urlencode({"code": code, "state": q.get("state") or ""})
     no = back + ("&" if "?" in back else "?") + urllib.parse.urlencode({"error": "access_denied", "state": q.get("state") or ""})
     page = (f"<!doctype html><title>Spotify (stand-in)</title><h1>Connect Rouh to Spotify?</h1>"
@@ -207,12 +207,12 @@ async def authorize(request: Request):
     return HTMLResponse(page)
 
 
-def _tokens() -> dict:
+def _tokens(scope: str = "user-read-playback-state user-modify-playback-state") -> dict:
     a, r = "acc-" + secrets.token_urlsafe(16), "ref-" + secrets.token_urlsafe(16)
     S["access"][a] = time.time() + 3600
     S["refresh"][r] = True
     return {"access_token": a, "token_type": "Bearer", "expires_in": 3600, "refresh_token": r,
-            "scope": "user-read-playback-state user-modify-playback-state"}
+            "scope": scope}
 
 
 @app.post("/api/token")
@@ -228,7 +228,7 @@ async def token(request: Request):
         want = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         if want != got["challenge"]:
             return JSONResponse({"error": "invalid_grant", "error_description": "code_verifier was incorrect"}, 400)
-        return _tokens()
+        return _tokens(got.get("scope") or "user-read-playback-state user-modify-playback-state")
     if form.get("grant_type") == "refresh_token":
         if S["lapsed"] or not S["refresh"].pop(form.get("refresh_token") or "", None):
             return JSONResponse({"error": "invalid_grant", "error_description": "Refresh token revoked"}, 400)

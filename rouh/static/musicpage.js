@@ -192,9 +192,13 @@
     if (d.account && d.account.product && d.account.product !== 'premium') {
       lines.push(say('This Spotify account is not Premium, so Spotify will not let Rouh play or pause. Search and playlists still work.', true));
     }
+    if (d.reconnect) {
+      lines.push('<p class="msc-say">' + icon('warn') + '<span>The home speaker "' + esc(d.home || 'Rouh') + '" needs one more permission ' +
+        'from Spotify. Press Connect again and Agree once.</span><a class="msc-btn small" href="/auth/spotify/start">Connect again</a></p>');
+    }
     if (d.home && !d.home_found) {
-      lines.push(say('The home speaker "' + d.home + '" is not signed in yet. At home, open Spotify on your phone, press the speaker icon and pick "' +
-        d.home + '" once; from then on Rouh can always play to it.'));
+      lines.push(say('The home speaker "' + d.home + '" is not on right now. It is the projector\'s wall: it shows up in Spotify while ' +
+        'the projector\'s Raspberry Pi is on and showing Rouh.'));
     }
     return lines.join('');
   }
