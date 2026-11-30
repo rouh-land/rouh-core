@@ -168,6 +168,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "receiptspage.css" %}">
 <link rel="stylesheet" href="{% asset "appspage.css" %}">
 <link rel="stylesheet" href="{% asset "homepage.css" %}">
+<link rel="stylesheet" href="{% asset "musicpage.css" %}">
 <link rel="stylesheet" href="{% asset "homevacuum.css" %}">
 <link rel="stylesheet" href="{% asset "approvalspage.css" %}">
 <link rel="stylesheet" href="{% asset "sourcespage.css" %}">
@@ -4314,6 +4315,22 @@ with {% asset %}, which gives it its hashed address.
       </div>
     </article>
 
+    {% comment %} Music (`musicpage.js`, `rouh/web/music.py`): the owner's Spotify, at `/music`. musicpage.js
+         draws everything under the heading; its styles are all in musicpage.css. {% endcomment %}
+    <article id="musicView" class="canvas-layer settings-view clock-view msc-view" hidden
+             tabindex="-1" aria-label="Music">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3>Music</h3>
+        </div>
+        <button id="musicClose" class="layer-x" type="button"
+                title="Close (Esc)" aria-label="Close and go back to the canvas">&times;</button>
+      </div>
+      <div class="msc-wrap">
+        <div id="musicBody" class="msc-body" aria-busy="false"></div>
+      </div>
+    </article>
+
     {% comment %} Approvals (`rouh/mail_cases.py`, `approvalspage.js`): every email
          and message Rouh stopped on for the person's decision, in its group's
          queue, and the latest after them, at `/mail/approvals`, under Now, and
@@ -5844,6 +5861,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "receiptspage.js" %}"></script>
 <script defer src="{% asset "appspage.js" %}"></script>
 <script defer src="{% asset "homepage.js" %}"></script>
+<script defer src="{% asset "musicpage.js" %}"></script>
 <script defer src="{% asset "homevacuum.js" %}"></script>
 <script defer src="{% asset "approvalspage.js" %}"></script>
 <script defer src="{% asset "sourcespage.js" %}"></script>

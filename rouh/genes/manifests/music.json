@@ -1,0 +1,44 @@
+{
+  "id": "music",
+  "name": "Music",
+  "title": "Music: the owner's Spotify on any speaker, the home speaker Rouh included, from a page and by voice",
+  "aliases": [
+    "music",
+    "spotify",
+    "songs",
+    "playlists",
+    "player",
+    "speaker",
+    "now playing"
+  ],
+  "group": "now",
+  "route": "/music",
+  "icon": "<path d=\"M9 18V6l10-2v12\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"16.5\" cy=\"16\" r=\"2.5\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "list",
+    "order": 47,
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "plays, pauses, skips and seeks the person's Spotify, changes its volume, shuffle and repeat, and moves it to another of their Spotify Connect speakers, when they press it on the Music page or ask in a conversation",
+      "searches Spotify, reads the person's playlists, queue and Liked Songs, adds songs to the queue, makes playlists and adds or removes their songs, and saves or unsaves songs in Liked Songs, when they ask"
+    ],
+    "accounts": [
+      "Spotify (Premium)"
+    ],
+    "tables": [
+      "spotify_apps",
+      "spotify_connections"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/spotify.py, rouh/web/music.py and its routes in rouh/project/urls.py, addressing.MUSIC and its route, rouh/models/spotify.py and its import, musicpage.js/.css and their lines in rouh/templates/rouh/index.html, the music layer in app/runs.js and its places in app/address.js and app/cards.js, the music tool in rouh/tools.py and rouh/toolsearch.py, rouh/testing/fake_spotify.py and its lines in tests/e2e/conftest.py, designs/music/, deploy/spotify-receiver/, and this manifest; drop spotify_apps and spotify_connections with a migration. The speaker on the Pi stops with: systemctl --user disable --now rouh-spotify."
+  },
+  "uses": {
+    "tools": [
+      "music"
+    ]
+  }
+}

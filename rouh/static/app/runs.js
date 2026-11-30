@@ -19155,6 +19155,46 @@ window.RouhHomeHost = { close: homeClose, go: function (href) { goToAddress(href
   if (b) b.addEventListener('click', function () { homeOpen(); });
 })();
 
+/* ------------------------------------------------------------------ music
+
+   The owner's Spotify, at `/music`, drawn by `musicpage.js` (`rouh/spotify.py`): what plays and
+   where, its controls, search, the queue, playlists and speakers. Petar, 30 November 2026: "I want
+   to see it working and then I will customize the UI". This is the layer's side, as with the
+   receipts: opening and closing it, and its link in the navigation (`nav-music`, from its gene). */
+
+var MUSIC = { open: false };
+
+function musicViewing() { return MUSIC.open; }
+
+function musicOpen() {
+  if (ORBX.open) orbExpand(false);
+  sidebarDone();
+  if (MUSIC.open) { showLayer('musicView'); return; }
+  MUSIC.open = true;
+  showLayer('musicView');
+  musicMark();
+  if (window.RouhMusic) window.RouhMusic.shown();
+  if (!narrow()) $('musicView').focus({ preventScroll: true });
+}
+
+function musicClose() {
+  if (!MUSIC.open) return;
+  MUSIC.open = false;
+  if (window.RouhMusic) window.RouhMusic.hidden();
+  showLayer(null);
+  musicMark();
+}
+
+function musicMark() {
+  var b = $('nav-music');
+  if (!b) return;
+  b.classList.toggle('on', MUSIC.open);
+  if (MUSIC.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+// What `musicpage.js` is handed: closing the layer.
+window.RouhMusicHost = { close: musicClose };
+
 /* ------------------------------------------------------------------ mail approvals
 
    Every email and message Rouh stopped on for the person's decision, in its
@@ -19979,7 +20019,7 @@ export { APPS, appsAddress, appsClose, appsOpen, appsViewing, applyObjects, appl
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,
-  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
+  receiptsClose, receiptsOpen, receiptsViewing, HOME, homeClose, homeOpen, homeViewing, MUSIC, musicClose, musicOpen, musicViewing, SOURCES, sourcesClose, sourcesOpen, sourcesViewing, LIVE, liveClose, liveOpen, liveViewing,
   APPROVALS, approvalsClose, approvalsOpen, approvalsViewing,
   EVO, evolutionClose, evolutionOpen, evolutionViewing, incubatorHeard,
   THOUGHTS, thoughtsClose, thoughtsHeard, thoughtsOpen, thoughtsShown, thoughtsViewing, settingsShown,

@@ -43,6 +43,7 @@ from rouh.web import phoneapi
 from rouh.web import filesapi
 from rouh.web import home as home_web
 from rouh.web import hue as hue_web
+from rouh.web import music as music_web
 from rouh.web import projector as projector_web
 from rouh.web import birth as birth_web
 from rouh.web import landaccount as landaccount_web
@@ -929,6 +930,17 @@ urlpatterns = [
     path("api/settings/mcp/remove", mcp_web.remove),
     # The Home page's lights: the whole home, and one press (`rouh/web/home.py`).
     path("api/home/lights", home_web.lights),
+    # Music: the owner's Spotify, through its Web API, with the sign-in's way there and back (`rouh/web/music.py`).
+    path("api/music", music_web.music),
+    path("api/music/queue", music_web.queue),
+    path("api/music/search", music_web.search),
+    path("api/music/playlists", music_web.playlists),
+    path("api/music/playlist", music_web.playlist),
+    path("api/music/cover", music_web.cover),
+    path("api/music/app", music_web.save_app),
+    path("api/music/disconnect", music_web.disconnect),
+    path("auth/spotify/start", music_web.start),
+    path("auth/spotify/callback", music_web.callback),
     # The account's silos and the source rules that label things with them (`rouh/web/silos.py`).
     path("api/settings/silos", silos_web.page),
     path("api/settings/silos/add", silos_web.add),
@@ -1075,6 +1087,7 @@ urlpatterns = [
     # (designs/apps/ia.md), so a notice about one app opens it.
     re_path(r"^" + addressing.APPS.lstrip("/") + r"/(?P<rest>[a-z0-9-]{1,40})$", views.index),
     path(addressing.HOME.lstrip("/"), views.index),
+    path(addressing.MUSIC.lstrip("/"), views.index),
     path(addressing.AGENT_INSTRUCTIONS.lstrip("/"), views.index),
     # The Rules page, and one of its groups or its What Rouh was told (`addressing.RULES`).
     path(addressing.RULES.lstrip("/"), views.index),

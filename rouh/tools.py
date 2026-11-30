@@ -3557,6 +3557,48 @@ class ToolRegistry:
             brief="Philips Hue: lights, rooms, zones, colour, scenes, all off",
         )
 
+        # Spotify through its Web API (`rouh/spotify.py`). Petar, 30 November 2026: "build whatever you think makes
+        # sense. I have premium". Playing music is low risk, like the lights: done at once, said back in a few words.
+        self._own(
+            "music",
+            "‹Owner›'s Spotify (Premium), played on any Spotify Connect speaker on the account; the home speaker is called "
+            "\"Rouh\" (the Raspberry Pi behind the projector, its sound through the projector). Changes happen at once and "
+            "need no confirmation; say back only what changed, in a few words. status: what is playing, where, and every "
+            "speaker. play: with query (and kind track, album, artist or playlist), find it and play it; for a mood or a "
+            "genre ('something calm', 'jazz for dinner') use kind playlist, which tries ‹his› own playlists first, then "
+            "Spotify's; with no query, resume. device: the speaker by name as ‹he› says it ('Rouh', 'my phone'); leave it "
+            "out to play where music already plays, or on Rouh when nothing does. pause, next, previous. volume: percent, "
+            "or direction up or down (a step of about 15). seek: seconds into the song. shuffle (on), repeat (mode off, "
+            "context or track). transfer: move what plays to device. queue: add the song query to the queue. up_next: "
+            "what plays next. search: query and kind, at most 10 results (Spotify's limit). playlists: ‹his› playlists. "
+            "playlist: the songs of the playlist named. add_to_playlist / remove_from_playlist: playlist by name, and the "
+            "song query, or the song playing when query is left out. create_playlist: playlist is its name; add_current "
+            "true puts the playing song in it. save / unsave: Liked Songs, the playing song or query. Recommendations "
+            "and 'songs like this' are closed to Rouh by Spotify: search instead. When a name fits more than one thing "
+            "the answer lists them: ask ‹him› which, never guess. If it says Spotify is not connected or needs "
+            "connecting again, tell ‹him› to open the Music page.",
+            {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["status", "devices", "play", "pause", "next", "previous", "volume",
+                                                      "seek", "shuffle", "repeat", "transfer", "queue", "up_next",
+                                                      "search", "playlists", "playlist", "add_to_playlist",
+                                                      "remove_from_playlist", "create_playlist", "save", "unsave"]},
+                "query": {"type": "string", "description": "What to find: a song, album, artist, playlist or mood, as said."},
+                "kind": {"type": "string", "enum": ["track", "album", "artist", "playlist"],
+                         "description": "What query is. Default track."},
+                "device": {"type": "string", "description": "The speaker's name, as said."},
+                "playlist": {"type": "string", "description": "A playlist's name, as said."},
+                "percent": {"type": "number", "description": "For volume: 0 to 100."},
+                "direction": {"type": "string", "enum": ["up", "down"], "description": "For volume without percent."},
+                "seconds": {"type": "number", "description": "For seek."},
+                "on": {"type": "boolean", "description": "For shuffle."},
+                "mode": {"type": "string", "enum": ["off", "context", "track"], "description": "For repeat."},
+                "add_current": {"type": "boolean", "description": "For create_playlist: put the playing song in it."},
+                "uri": {"type": "string", "description": "A spotify: URI or open.spotify.com link to play."},
+            }, "required": ["action"]},
+            self._music, area="home",
+            brief="Spotify: play, pause, skip, volume, speakers, search, queue, playlists, Liked Songs",
+        )
+
         # The projector's wall (`rouh/projector.py`, task 200, step 200-09). Petar, 29 November 2026: "lets have the
         # ability/tools to ask rouh to show orb or hide orb on the projector", and the live view of the voice he
         # debugs the robot with. Only the layout of his own wall: changed at once, said back in a few words.
@@ -17934,6 +17976,15 @@ class ToolRegistry:
         if who is None:
             return untrusted.ours("Whose lights? Nobody is signed in.")
         return untrusted.ours(await asyncio.to_thread(hue.run, who, dict(args or {})))
+
+    async def _music(self, args, emit):
+        """The owner's Spotify (`rouh/spotify.py`): what it did, or why it could not."""
+        from . import spotify
+
+        who = await self._whose_turn()
+        if who is None:
+            return untrusted.ours("Whose music? Nobody is signed in.")
+        return untrusted.ours(await asyncio.to_thread(spotify.run, who, dict(args or {})))
 
     async def _projector(self, args, emit):
         """The layout of the owner's projector wall (`projector.set_view`): what it is now."""

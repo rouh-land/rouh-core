@@ -120,6 +120,10 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     # Settings in a world never reaches Slack, and Connect never sends anybody to Hue's sign-in.
     env["ROUH_SLACK_API"] = "http://127.0.0.1:1/no-slack"
     env["ROUH_HUE_API"] = "http://127.0.0.1:1/no-hue"
+    # And Spotify (`rouh/spotify.py`), so Connect never sends anybody to Spotify's sign-in; ROUH_TEST_SPOTIFY_API
+    # and ROUH_TEST_SPOTIFY_ACCOUNTS point a world at `rouh/testing/fake_spotify.py`.
+    env["ROUH_SPOTIFY_API"] = os.environ.get("ROUH_TEST_SPOTIFY_API", "http://127.0.0.1:1/no-spotify")
+    env["ROUH_SPOTIFY_ACCOUNTS"] = os.environ.get("ROUH_TEST_SPOTIFY_ACCOUNTS", "http://127.0.0.1:1/no-spotify")
     # And the public sources the watch list looks titles up in (`rouh/watchlist.py`): IMDb's search
     # suggestions, TVmaze, Wikidata and Wikipedia, all at one address; ROUH_TEST_WATCH_LOOKUP points a
     # world at `rouh/testing/fake_watch.py`.

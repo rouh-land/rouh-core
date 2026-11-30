@@ -38,6 +38,7 @@ interface Window {
   RouhWatchHost: Record<string, any>;
   RouhAppsHost: Record<string, any>;
   RouhHomeHost: Record<string, any>;
+  RouhMusicHost: Record<string, any>;
   RouhInstrHost: Record<string, any>;
   RouhApprovalsHost: Record<string, any>;
   RouhSourcesHost: Record<string, any>;
@@ -118,6 +119,8 @@ interface Window {
   RouhApps?: any;
   /** The Home page (homepage.js), and the sections each kind of device adds to it. */
   RouhHome?: any;
+  /** The Music page (musicpage.js). */
+  RouhMusic?: any;
   RouhHomeSections?: any[];
   RouhInstr?: any;
   /** The Mail approvals page, under Now (approvalspage.js). */

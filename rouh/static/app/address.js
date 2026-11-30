@@ -15,7 +15,7 @@ import { CARDVIEW, cardViewing, clearTheCards, standingDown, WORKSPACE_ROUTE } f
 import { JOBVIEW, jobViewing, taskRecs, webOpen, webViewing } from 'app/tasks.js';
 import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, controlViewing, CRUMB_HOME,
   WORK, workOpen, workViewing, DECIDE, decisionsOpen, decisionsViewing, ACTS, actionsOpen, actionsViewing, HOLD, handholdingAddress, handholdingOpen, handholdingViewing, receiptsOpen, appsAddress, appsOpen, appsViewing,
-  receiptsViewing, homeOpen, homeViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
+  receiptsViewing, homeOpen, homeViewing, musicOpen, musicViewing, APPROVALS, approvalsOpen, approvalsViewing, SOURCES, sourcesOpen, sourcesViewing, LIVE, liveOpen, liveViewing, THOUGHTS, thoughtsOpen, thoughtsViewing,
   NOTIFS, notificationsOpen, notificationsViewing,
   EVO, evolutionOpen, evolutionViewing,
   BOX, boxOpen, boxViewing,
@@ -228,6 +228,8 @@ var ADDR_RECEIPTS = '/receipts';
 var ADDR_APPS = '/apps';
 //: Home, the house's lights and devices (`addressing.HOME`).
 var ADDR_HOME = '/home';
+//: Music, the owner's Spotify (`addressing.MUSIC`).
+var ADDR_MUSIC = '/music';
 //: Agent instructions, what every agent Rouh starts is told first (`addressing.AGENT_INSTRUCTIONS`): rules since
 //: 30 October 2026, so the address opens the Rules page on those with their Agent switch on, `/rules?label=agent`.
 var ADDR_INSTR = '/agent-instructions';
@@ -406,6 +408,9 @@ function addrReadPlace(path, query) {
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_HOME) {
     return { kind: '', id: '', chat: chat, home: true };
+  }
+  if (parts.length === 1 && '/' + parts[0] === ADDR_MUSIC) {
+    return { kind: '', id: '', chat: chat, music: true };
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_INSTR) {
     return { kind: '', id: '', chat: chat, rules: '', from: 'agent' };
@@ -645,6 +650,7 @@ function addrOnCanvas() {
   if (receiptsViewing()) return ADDR_RECEIPTS;
   if (appsViewing()) return appsAddress();
   if (homeViewing()) return ADDR_HOME;
+  if (musicViewing()) return ADDR_MUSIC;
   if (memoryViewing()) return memoryAddress();
   if (approvalsViewing()) return APPROVALS.key ? ADDR_CASE + '/' + encodeURIComponent(APPROVALS.key) : ADDR_APPROVALS;
   if (sourcesViewing()) return ADDR_SOURCES + '/' + SOURCES.folder.split('/').map(encodeURIComponent).join('/');
@@ -849,6 +855,7 @@ function addrName() {
   if (receiptsViewing()) return 'Receipts';
   if (appsViewing()) return 'Apps Dashboard';
   if (homeViewing()) return 'Home';
+  if (musicViewing()) return 'Music';
   if (memoryViewing()) {
     if (MEMORY.group === 'told') return 'What context/rules were included - Rules';
     if (MEMORY.group === 'agents') return 'What agents start with - Rules';
@@ -1141,6 +1148,14 @@ function addrAsk() {
     ADDR.wanted = null;
     ADDR.asked = false;
     homeOpen();
+    if (want.chat) chatIsWanted();
+    return;
+  }
+  // And the music.
+  if (want.music) {
+    ADDR.wanted = null;
+    ADDR.asked = false;
+    musicOpen();
     if (want.chat) chatIsWanted();
     return;
   }

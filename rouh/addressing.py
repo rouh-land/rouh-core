@@ -280,6 +280,9 @@ APPS = "/apps"
 #: other kind of device as a section of its own. Opened from the house in the navigation's head.
 #: Since 17 October 2026.
 HOME = "/home"
+#: Music (`rouh/spotify.py`, `musicpage.js`): the owner's Spotify - what plays and where, its controls, search,
+#: the queue, playlists and speakers. Since 30 November 2026.
+MUSIC = "/music"
 #: Agent instructions (`rouh/agent_instructions.py`): what every agent Rouh starts is told before
 #: anything else, kept in the database and edited here. Since 15 October 2026, when they replaced
 #: `workspace/AGENTS.md` and `workspace/AGENTS_ASSISTANT.md`.

@@ -4380,6 +4380,21 @@
     "rouh/genes/manifests/projector.json"
    ]
   },
+  "music": {
+   "name": "Music",
+   "what": "The owner's Spotify through its Web API: a Music page with what plays and where, its controls, search, the queue, playlists and speakers, a music tool for the voice, and the home speaker Rouh, librespot on the projector's Raspberry Pi.",
+   "files": [
+    "rouh/spotify.py",
+    "rouh/web/music.py",
+    "rouh/models/spotify.py",
+    "rouh/migrations/0291_spotify.py",
+    "rouh/static/musicpage.*",
+    "rouh/testing/fake_spotify.py",
+    "designs/music/**",
+    "deploy/spotify-receiver/**",
+    "rouh/genes/manifests/music.json"
+   ]
+  },
   "n55-world-ready": {
    "name": "A run finds a ready test world",
    "what": "A run of Rouh's code links a ready .venv-e2e from another checkout on its machine and finds or makes one shared PostgreSQL for test worlds, so ./e2e.sh serve needs no setting up by hand, and its brief says so.",
