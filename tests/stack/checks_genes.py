@@ -4223,3 +4223,46 @@ print(json.dumps({"page": sorted(page["on"]), "signin": sorted(first_door.for_si
     code, body, _ = s.get("/login", cookie=False)
     expect(code == 200 and '"email_typo"' in body and "new_here_signin.js" in body,
            "the sign-in page does not load Did you mean gmail.com?")
+
+
+@check("gene.build-swift")
+def build_swift(s: Stack) -> None:
+    """The page is told which are on; a brief that says where the person was is given that screen's
+    files, in a run of Rouh's code only; a screen's changes are read from the code's history; a use
+    is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_swift
+page = build_swift.for_page(who)
+brief = "Fix the save.\\n\\nWhere I was: Models (/anatomy/behaviour/models), in a window 390 by 844."
+code = build_swift.for_code_run({"space": "rouh"}, "", brief, who.org_id)
+other = build_swift.for_code_run({"space": "assistant"}, "", brief, who.org_id)
+changed = build_swift.changes("/anatomy/behaviour/models")
+print(json.dumps({"page": sorted(page["on"]), "brief": "made by the gene models" in code, "other": other,
+    "read": bool(changed["changes"]) or bool(changed["error"]), "gene": changed["gene"],
+    "counted": build_swift.used(who, "screen_changes", "opened", "/"),
+    "refused": build_swift.used(who, "brief_files", "briefed", "x")}))
+"""))
+    expect('"asset_broke", "brief_files", "brief_steps", "screen_changes"' in out and '"brief": true' in out
+           and '"other": ""' in out and '"read": true' in out and '"gene": "models"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build swift genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-way")
+def first_way(s: Stack) -> None:
+    """The page is told which are on and Rouh's own words; Other ways in is in plain words while it
+    is on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_way
+page = first_way.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "words": len(page["words"]) > 5,
+    "signin": sorted(first_way.for_signin()),
+    "counted": first_way.used(who, "steps_one", "opened", "3 steps"),
+    "refused": first_way.used(who, "answer_reply", "opened", "x")}))
+"""))
+    expect('"answer_reply", "rouh_words", "steps_one", "ways_plain"' in out and '"words": true' in out
+           and '"signin": ["ways_plain"]' in out and '"counted": true' in out and '"refused": false' in out,
+           f"the first way genes did not do what they should: {out[-600:]}")
+    code, body, _ = s.get("/login/help", cookie=False)
+    expect(code == 200 and 'id="waysPlain"' in body and "For whoever looks after the computer" in body,
+           "Other ways in is not in plain words")

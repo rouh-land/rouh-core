@@ -4903,6 +4903,157 @@
     "rouh/web/first_door.py",
     "rouh/static/app/new_here.js"
    ]
+  },
+  "n59-brief-files": {
+   "name": "A run's brief names the files of the screen you were on",
+   "what": "A run on Rouh's code started from a screen, whose brief says where the person was, is given that screen's gene and its files from the gene map as it starts, unless the brief lists them already.",
+   "switch": "brief_files",
+   "signals": {
+    "events": {
+     "briefed": "You started a run on Rouh's code from a screen and its brief was given that screen's files"
+    }
+   },
+   "files": [
+    "rouh/build_swift.py",
+    "rouh/web/build_swift.py",
+    "rouh/starting.py"
+   ]
+  },
+  "n59-asset-broke": {
+   "name": "A part of the screen that did not load says so, with Fix it",
+   "what": "A stylesheet, script or picture of Rouh's own that did not load is said once as a notice naming the file, with Fix it, which opens Start a run on Rouh's code with it written.",
+   "switch": "asset_broke",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on a notice that part of a screen did not load"
+    }
+   },
+   "files": [
+    "rouh/build_swift.py",
+    "rouh/web/build_swift.py",
+    "rouh/static/app/build_more.js",
+    "rouh/static/app.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n59-screen-changes": {
+   "name": "When did this screen change",
+   "what": "The menu's When did this screen change lists the newest changes to the files of the screen you are on, from the history of Rouh's code, with Start a run on it.",
+   "switch": "screen_changes",
+   "signals": {
+    "events": {
+     "opened": "You pressed When did this screen change in the menu",
+     "started": "You pressed Start a run on it under When did this screen change"
+    }
+   },
+   "files": [
+    "rouh/build_swift.py",
+    "rouh/web/build_swift.py",
+    "rouh/static/app/build_more.js",
+    "rouh/static/app.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/genes/manifests/n59-screen-changes.json"
+   ]
+  },
+  "n59-brief-steps": {
+   "name": "What you did just before, in a run's brief",
+   "what": "Start a run on Rouh's code carries the last screens opened and buttons pressed before it, as numbered steps, shown under the box with Leave it out.",
+   "switch": "brief_steps",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief carried what you did just before"
+    }
+   },
+   "files": [
+    "rouh/build_swift.py",
+    "rouh/web/build_swift.py",
+    "rouh/static/app/build_more.js",
+    "rouh/static/app.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n59-ways-plain": {
+   "name": "Other ways in, in plain words",
+   "what": "The sign-in's Other ways in page says what to do in plain words, for the owner and for somebody invited apart, with the machine's command in a brown toggle for whoever looks after it.",
+   "switch": "ways_plain",
+   "signals": {
+    "events": {
+     "signed_in": "You signed in after reading Other ways in, in plain words"
+    }
+   },
+   "files": [
+    "rouh/first_way.py",
+    "rouh/web/first_way.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/new_here_signin.js",
+    "rouh/templates/rouh/login_help.html",
+    "rouh/templates/rouh/signin_base.html",
+    "rouh/templatetags/rouh_new_here.py",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n59-rouh-words": {
+   "name": "Rouh's own words explained in an answer",
+   "what": "The first of each of Rouh's own words in an answer (Synapse, Metabolism, Anatomy, Clockwork, the canvas, a gene and the like) is marked, and a press says in one plain line what it is, with Open it where it is a page.",
+   "switch": "rouh_words",
+   "signals": {
+    "events": {
+     "opened": "You pressed one of Rouh's own words in an answer to see what it is"
+    }
+   },
+   "files": [
+    "rouh/first_way.py",
+    "rouh/web/first_way.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n59-steps-one": {
+   "name": "One step at a time",
+   "what": "Under an answer with three or more numbered steps, One step at a time shows each step alone in large type, with Back and Next, and keeps the step reached on this device.",
+   "switch": "steps_one",
+   "signals": {
+    "events": {
+     "opened": "You pressed One step at a time under an answer with steps"
+    }
+   },
+   "files": [
+    "rouh/first_way.py",
+    "rouh/web/first_way.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n59-answer-reply": {
+   "name": "Reply to this answer",
+   "what": "Reply under an answer puts a short quote of it above the chat's box, with a cross to take it off, and the message is sent with the quote at its head.",
+   "switch": "answer_reply",
+   "signals": {
+    "events": {
+     "sent": "You sent a message as a reply to one of Rouh's answers"
+    }
+   },
+   "files": [
+    "rouh/first_way.py",
+    "rouh/web/first_way.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
   }
  }
 }

@@ -16,6 +16,12 @@
  *   (rouh/static/new_here_signin.js); what they kept in this tab's session is counted here.
  * - answer_reader: Read it full screen under each of Rouh's longer answers.
  * - step_ticks: a box to tick beside each of an answer's numbered steps, kept on this device.
+ *
+ * And night 59's four (`rouh/first_way.py`), told which are on in `#rouhFirstWay`:
+ * - ways_plain works on Other ways in (rouh/static/new_here_signin.js); counted here once signed in.
+ * - rouh_words: the first of each of Rouh's own words in an answer is marked; a press says what it is.
+ * - steps_one: One at a time under an answer with numbered steps walks them, Back and Next.
+ * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
 import { $, el } from 'app/helpers.js';
 
@@ -362,6 +368,350 @@ if (doorOn('answer_reader') || doorOn('step_ticks')) {
       door.timer = window.setTimeout(drawDoor, 600);
     }).observe(doorTr, { childList: true, subtree: true });
     window.setTimeout(drawDoor, 600);
+  }
+}
+
+/* ---------- night 59: rouh/first_way.py ---------- */
+
+/** @type {{on: string[], words: {word: string, say: string, href: string}[]}} */
+var WAY = (function () {
+  try {
+    var node = document.getElementById('rouhFirstWay');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], words: Array.isArray(got.words) ? got.words : [] };
+  } catch (err) { return { on: [], words: [] }; }
+}());
+
+/** @param {string} name */
+function wayOn(name) { return WAY.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function wayUsed(name, event, detail) {
+  fetch('/api/first-way', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+try {
+  if (sessionStorage.getItem('rouh.nh.ways_plain')) {
+    sessionStorage.removeItem('rouh.nh.ways_plain');
+    if (wayOn('ways_plain')) wayUsed('ways_plain', 'signed_in', 'after Other ways in');
+  }
+} catch (err) { /* no storage: nothing kept */ }
+
+/** Finished answers of Rouh's in the transcript. */
+function answersDone() {
+  var t = $('transcript');
+  return t ? Array.prototype.slice.call(t.querySelectorAll('.turn.assistant:not(.typing):not(.partial)')) : [];
+}
+
+/* rouh_words */
+
+/** Where words are never marked. */
+var WORD_SKIP = 'a, code, pre, button, summary, h1, h2, h3, .rouh-word, .step-tick, .tap-choices, .cites, sup';
+
+/** @param {string} w */
+function wordPattern(w) {
+  return new RegExp('(^|[^\\p{L}\\p{N}_-])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?=$|[^\\p{L}\\p{N}_-])', 'u');
+}
+
+var WORD_RE = WAY.words.map(function (w) { return { w: w, re: wordPattern(w.word) }; });
+
+function wordPopClose() {
+  var old = $('rouhWordPop');
+  if (old) old.remove();
+  document.querySelectorAll('.rouh-word[aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+}
+
+/** @param {HTMLElement} btn @param {{word: string, say: string, href: string}} w */
+function wordPopOpen(btn, w) {
+  var was = btn.getAttribute('aria-expanded') === 'true';
+  wordPopClose();
+  if (was) return;
+  var pop = el('div', 'rouh-word-pop');
+  pop.id = 'rouhWordPop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', w.word);
+  pop.appendChild(el('p', 'rouh-word-say', w.say));
+  var row = el('div', 'rouh-word-acts');
+  if (w.href) {
+    var go = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small', 'Open ' + w.word));
+    go.href = w.href;
+    row.appendChild(go);
+  }
+  var close = el('button', 'ctl small', 'Close');
+  close.type = 'button';
+  close.addEventListener('click', function () { wordPopClose(); btn.focus(); });
+  row.appendChild(close);
+  pop.appendChild(row);
+  document.body.appendChild(pop);
+  var r = btn.getBoundingClientRect();
+  var width = Math.min(300, window.innerWidth - 32);
+  pop.style.width = width + 'px';
+  pop.style.left = Math.max(16, Math.min(r.left, window.innerWidth - width - 16)) + 'px';
+  var below = r.bottom + 8;
+  pop.style.top = (below + pop.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - pop.offsetHeight - 8) : below) + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+  close.focus();
+  wayUsed('rouh_words', 'opened', w.word);
+}
+
+/** Mark the first of each of Rouh's own words in one answer's text. @param {Element} body */
+function wordsMark(body) {
+  if (body.getAttribute('data-words')) return;
+  body.setAttribute('data-words', '1');
+  var done = /** @type {Record<string, boolean>} */ ({});
+  WORD_RE.forEach(function (pair) {
+    var w = pair.w;
+    if (done[w.word.toLowerCase().replace(/s$/, '')]) return;
+    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        return p && !p.closest(WORD_SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var node;
+    while ((node = walk.nextNode())) {
+      var text = node.nodeValue || '';
+      var m = pair.re.exec(text);
+      if (!m) continue;
+      var at = m.index + m[1].length;
+      var rest = /** @type {Text} */ (node).splitText(at);
+      rest.splitText(m[2].length);
+      var btn = el('button', 'rouh-word', m[2]);
+      btn.type = 'button';
+      btn.setAttribute('aria-expanded', 'false');
+      btn.title = 'What is ' + w.word + '?';
+      btn.addEventListener('click', function (e) { e.stopPropagation(); wordPopOpen(/** @type {HTMLElement} */ (e.currentTarget), w); });
+      rest.parentNode.replaceChild(btn, rest);
+      done[w.word.toLowerCase().replace(/s$/, '')] = true;
+      break;
+    }
+  });
+}
+
+function wordsDraw() {
+  if (!WORD_RE.length) return;
+  answersDone().forEach(function (turn) {
+    answerBodies(turn).forEach(function (b) { b.querySelectorAll('.b-text').forEach(wordsMark); });
+  });
+}
+
+if (wayOn('rouh_words')) {
+  document.addEventListener('click', function (e) {
+    var pop = $('rouhWordPop');
+    if (pop && e.target instanceof Node && !pop.contains(e.target)) wordPopClose();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('rouhWordPop')) wordPopClose(); });
+  window.addEventListener('resize', wordPopClose);
+}
+
+/* steps_one */
+
+/** The first list of numbered steps in an answer, as one at a time walks them. @param {Element} turn @returns {Element[]} */
+function stepsOf(turn) {
+  var found = /** @type {Element[]} */ ([]);
+  answerBodies(turn).some(function (b) {
+    return Array.prototype.some.call(b.querySelectorAll('ol'), function (/** @type {Element} */ list) {
+      var items = Array.prototype.filter.call(list.children, function (/** @type {Element} */ c) { return c.tagName === 'LI'; });
+      if (items.length < STEPS_FEWEST || asksWhich(list)) return false;
+      if (items.some(function (/** @type {Element} */ li) { return String(li.textContent || '').trim().length > STEP_LONGEST; })) return false;
+      found = items;
+      return true;
+    });
+  });
+  return found;
+}
+
+/** @param {Element[]} items */
+function stepsKey(items) {
+  return listKey(items.map(function (li) { return String(li.textContent || '').replace(/\s+/g, ' ').trim(); }).join('|')).replace('rouh.ticks.', 'rouh.onestep.');
+}
+
+/** @param {Element} turn */
+function stepsOneOpen(turn) {
+  var items = stepsOf(turn);
+  if (!items.length) return;
+  var key = stepsKey(items);
+  var at = 0;
+  try { at = Math.max(0, Math.min(items.length - 1, parseInt(localStorage.getItem(key) || '0', 10) || 0)); } catch (err) { at = 0; }
+  var old = $('stepsOne');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'answer-reader steps-one'));
+  dlg.id = 'stepsOne';
+  dlg.setAttribute('aria-labelledby', 'stepsOneHead');
+  var bar = el('div', 'answer-reader-bar');
+  var head = el('h2', null, '');
+  head.id = 'stepsOneHead';
+  head.setAttribute('aria-live', 'polite');
+  var close = el('button', 'ctl small', 'Close');
+  close.type = 'button';
+  close.addEventListener('click', function () { dlg.close(); });
+  bar.append(head, close);
+  var page = el('div', 'answer-reader-page');
+  var step = el('div', 'steps-one-step b-text');
+  page.appendChild(step);
+  var foot = el('div', 'steps-one-foot');
+  var back = el('button', 'ctl small', 'Back');
+  back.type = 'button';
+  var next = el('button', 'ctl small primary', 'Next');
+  next.type = 'button';
+  foot.append(back, next);
+  function draw() {
+    head.textContent = 'Step ' + (at + 1) + ' of ' + items.length;
+    var copy = /** @type {Element} */ (items[at].cloneNode(true));
+    copy.querySelectorAll('button, .step-tick, input, .tap-choices').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+    var p = el('div', 'steps-one-words');
+    while (copy.firstChild) p.appendChild(copy.firstChild);
+    step.replaceChildren(p);
+    back.disabled = at === 0;
+    next.textContent = at === items.length - 1 ? 'Done' : 'Next';
+    try { localStorage.setItem(key, String(at)); } catch (err) { /* kept for this visit only */ }
+  }
+  back.addEventListener('click', function () { if (at > 0) { at -= 1; draw(); } });
+  next.addEventListener('click', function () {
+    if (at === items.length - 1) { try { localStorage.removeItem(key); } catch (err) { /* nothing kept */ } dlg.close(); return; }
+    at += 1;
+    draw();
+  });
+  dlg.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' && at < items.length - 1) { at += 1; draw(); }
+    if (e.key === 'ArrowLeft' && at > 0) { at -= 1; draw(); }
+  });
+  dlg.append(bar, page, foot);
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  document.body.appendChild(dlg);
+  draw();
+  dlg.showModal();
+  next.focus();
+  wayUsed('steps_one', 'opened', items.length + ' steps, from step ' + (at + 1));
+}
+
+var STEPS_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/><path d="M17 9l3 3-3 3"/></svg>';
+
+function stepsOneDraw() {
+  answersDone().forEach(function (turn) {
+    var row = turn.querySelector(':scope > .turn-acts');
+    if (!row || row.querySelector('.act-steps-one') || !stepsOf(turn).length) return;
+    var b = el('button', 'act act-steps-one');
+    b.type = 'button';
+    b.title = 'One step at a time';
+    b.setAttribute('aria-label', 'One step at a time');
+    b.innerHTML = STEPS_ICON;
+    b.addEventListener('click', function () { stepsOneOpen(turn); });
+    var copy = row.querySelector('.act-reader') || row.querySelector('.act-copy');
+    row.insertBefore(b, copy ? copy.nextSibling : row.firstChild);
+  });
+}
+
+/* answer_reply */
+
+var REPLY = { quote: '' };
+
+/** The quote of an answer a reply carries: its first words, at most this long. */
+var REPLY_LONG = 160;
+
+/** @param {Element} turn */
+function replyQuote(turn) {
+  // innerText, as it is read: a space between its lines and list items, which textContent runs together.
+  var words = answerBodies(turn).map(function (b) { return String(/** @type {HTMLElement} */ (b).innerText || b.textContent || ''); })
+    .join(' ').replace(/\s+/g, ' ').trim();
+  return words.length > REPLY_LONG ? words.slice(0, REPLY_LONG).replace(/\s+\S*$/, '') + '…' : words;
+}
+
+function replyDraw() {
+  var row = $('answerReplyRow');
+  if (!row) return;
+  row.hidden = !REPLY.quote;
+  var said = $('answerReplyWords');
+  if (said) said.textContent = REPLY.quote;
+}
+
+/** @param {Element} turn */
+function replyTo(turn) {
+  REPLY.quote = replyQuote(turn);
+  replyDraw();
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (box) box.focus();
+}
+
+var REPLY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg>';
+
+function replyButtonsDraw() {
+  answersDone().forEach(function (turn) {
+    var row = turn.querySelector(':scope > .turn-acts');
+    if (!row || row.querySelector('.act-reply') || !replyQuote(turn)) return;
+    var b = el('button', 'act act-reply');
+    b.type = 'button';
+    b.title = 'Reply to this answer';
+    b.setAttribute('aria-label', 'Reply to this answer');
+    b.innerHTML = REPLY_ICON;
+    b.addEventListener('click', function () { replyTo(turn); });
+    // After Copy, not first: the orb can sit over the start of the newest answer's row.
+    var copy = row.querySelector('.act-copy');
+    row.insertBefore(b, copy ? copy.nextSibling : row.firstChild);
+  });
+}
+
+if (wayOn('answer_reply')) {
+  (function () {
+    var form = $('composer');
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var inBox = $('composerBox');
+    if (!form || !box || !inBox) return;
+    var row = el('div', 'page-about answer-reply');
+    row.id = 'answerReplyRow';
+    row.hidden = true;
+    var p = el('p');
+    p.appendChild(el('b', null, 'Replying to: '));
+    var words = el('span');
+    words.id = 'answerReplyWords';
+    p.appendChild(words);
+    var x = el('button', 'ask-quote-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Take the reply off');
+    x.title = 'Take the reply off';
+    x.addEventListener('click', function () { REPLY.quote = ''; replyDraw(); box.focus(); });
+    row.append(p, x);
+    form.insertBefore(row, inBox);
+    // Into the message as it is sent, before the composer reads it: in capture, so first.
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || !REPLY.quote) return;
+      var text = box.value.trim();
+      if (!text) return;
+      box.value = '> Replying to your answer: "' + REPLY.quote + '"\n\n' + text;
+      wayUsed('answer_reply', 'sent', REPLY.quote.length + ' letters quoted');
+      REPLY.quote = '';
+      replyDraw();
+    }, true);
+  }());
+}
+
+if (wayOn('rouh_words') || wayOn('steps_one') || wayOn('answer_reply')) {
+  var way = { timer: 0 };
+  var wayTr = $('transcript');
+  if (wayTr) {
+    var drawWay = function () {
+      if (wayOn('rouh_words')) wordsDraw();
+      if (wayOn('steps_one')) stepsOneDraw();
+      if (wayOn('answer_reply')) replyButtonsDraw();
+    };
+    new MutationObserver(function (changes) {
+      var ours = changes.every(function (c) {
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
+          return n instanceof Text || n instanceof Element && (n.classList.contains('rouh-word') || n.classList.contains('act-steps-one')
+            || n.classList.contains('act-reply') || n.classList.contains('act-reader') || n.classList.contains('step-tick'));
+        });
+      });
+      if (ours) return;
+      window.clearTimeout(way.timer);
+      way.timer = window.setTimeout(drawWay, 650);
+    }).observe(wayTr, { childList: true, subtree: true });
+    window.setTimeout(drawWay, 650);
   }
 }
 

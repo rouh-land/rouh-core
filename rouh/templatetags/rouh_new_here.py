@@ -17,11 +17,13 @@ register = template.Library()
 
 @register.simple_tag
 def new_here_signin() -> str:
-    from rouh import first_door, new_here
+    from rouh import first_door, first_way, new_here
 
     # And night 58's two for the sign-in (`rouh/first_door.py`): Did you mean gmail.com?, and the
     # plain-words password page's use kept for the main page to count.
     on = new_here.for_signin() + first_door.for_signin()
+    # And night 59's Other ways in, in plain words (`rouh/first_way.py`), whose use is kept the same way.
+    on += first_way.for_signin()
     if not on:
         return ""
     data = json.dumps({"on": on}).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
@@ -35,3 +37,11 @@ def first_door_on(name: str) -> bool:
     from rouh import first_door
 
     return first_door.on_signin(name)
+
+
+@register.simple_tag
+def first_way_on(name: str) -> bool:
+    """``{% first_way_on "ways_plain" as plain %}``: one of night 59's sign-in genes is on here."""
+    from rouh import first_way
+
+    return first_way.on_signin(name)

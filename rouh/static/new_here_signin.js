@@ -11,6 +11,10 @@
  * - signin_plain: the page's words are the template's; here only its use is kept, as the password
  *   form on it is sent.
  *
+ * And night 59's one (`rouh/first_way.py`):
+ * - ways_plain: Other ways in's words are the template's; here only its use is kept: the page in
+ *   plain words was read in this tab, and a sign-in after it is counted by the main page.
+ *
  * Nobody is signed in here yet, so a use is kept in this tab's session storage and the main page
  * (app/new_here.js) sends it once the person is in.
  */
@@ -26,7 +30,8 @@
   var show = on.indexOf('show_password') >= 0;
   var typo = on.indexOf('email_typo') >= 0;
   var plain = on.indexOf('signin_plain') >= 0;
-  if (!caps && !show && !typo && !plain) return;
+  var ways = on.indexOf('ways_plain') >= 0;
+  if (!caps && !show && !typo && !plain && !ways) return;
 
   /** Kept for the main page to count once the person is in. */
   function keep(name) {
@@ -113,6 +118,10 @@
     var pwForm = document.querySelector('form.login input[name="step"][value="password"]');
     if (pwForm && pwForm.form) pwForm.form.addEventListener('submit', function () { keep('signin_plain'); });
   }
+
+  /* ---------- ways_plain: the plain page was read in this tab ---------- */
+
+  if (ways && document.getElementById('waysPlain')) keep('ways_plain');
 
   /* ---------- email_typo ---------- */
 

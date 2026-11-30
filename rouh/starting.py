@@ -513,6 +513,12 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     dropped = await asyncio.to_thread(build_quick.for_code_run, where, preset, org_id or None)
     if dropped:
         brief = brief + "\n\n" + dropped
+    # And the files of the screen the person was on, from the gene map (`rouh/build_swift.py`, brief_files).
+    from . import build_swift
+
+    files = await asyncio.to_thread(build_swift.for_code_run, where, preset, brief, org_id or None)
+    if files:
+        brief = brief + "\n\n" + files
     # The task this run is for, when it is one task's: its record follows the
     # agent instructions every run starts with (`rouh/agent_instructions.py`).
     in_play = await asyncio.to_thread(_task_in_play, chat, owner)

@@ -530,6 +530,8 @@ with {% asset %}, which gives it its hashed address.
         {{ NEW_HERE|json_script:"rouhNewHere" }}
         {{ BUILD_QUICK|json_script:"rouhBuildQuick" }}
         {{ FIRST_DOOR|json_script:"rouhFirstDoor" }}
+        {{ BUILD_SWIFT|json_script:"rouhBuildSwift" }}
+        {{ FIRST_WAY|json_script:"rouhFirstWay" }}
         {# Change something here, pressed by its link in the menu (`rouh/build_proof.py`, point_change). #}
         <button id="pointChangeBtn" type="button" hidden>Change something here</button>
         {# See it on a phone, pressed by its link in the menu (`rouh/build_flow.py`, phone_view). #}
@@ -538,6 +540,8 @@ with {% asset %}, which gives it its hashed address.
         <button id="screenTroubleBtn" type="button" hidden>What went wrong here</button>
         {# Whose screen is this, pressed by its link in the menu (`rouh/build_quick.py`, screen_owner). #}
         <button id="screenOwnerBtn" type="button" hidden>Whose screen is this</button>
+        {# When did this screen change, pressed by its link in the menu (`rouh/build_swift.py`, screen_changes). #}
+        <button id="screenChangesBtn" type="button" hidden>When did this screen change</button>
         {{ PLAINER|json_script:"rouhPlainer" }}
         <script>
         /* The group to show before anything is painted: the one holding the page

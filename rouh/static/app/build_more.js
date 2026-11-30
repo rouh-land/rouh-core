@@ -24,6 +24,14 @@
  * - screen_owner: Whose screen is this (the menu's link presses `#screenOwnerBtn`): the genes that
  *   make the screen you are on, their files, and Start a run on it.
  * - brief_where: Start a run on Rouh's code carries a line of where you were into its brief.
+ *
+ * And night 59's four (`rouh/build_swift.py`), told which are on in `#rouhBuildSwift`:
+ * - brief_files: the server's only (a run's brief is given the files of the screen you were on).
+ * - asset_broke: a stylesheet, script or picture of Rouh's own that did not load is said once, with
+ *   Fix it.
+ * - screen_changes: When did this screen change (the menu's link presses `#screenChangesBtn`): the
+ *   newest changes to the screen's files, with Start a run on it.
+ * - brief_steps: Start a run on Rouh's code carries the last screens opened and buttons pressed.
  */
 import { sbSet } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
@@ -911,6 +919,279 @@ if (quickOn('brief_where') && QUICK.code && !FRAMED) {
       if (!t.value.trim() || t.value.indexOf('Where I was:') >= 0) return;
       t.value = t.value.replace(/\s+$/, '') + '\n\n' + WHERE.line;
       quickUsed('brief_where', 'started', WHERE.screen);
+    }, true);
+  }());
+}
+
+/* ---------- night 59: rouh/build_swift.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var SWIFT = (function () {
+  try {
+    var node = document.getElementById('rouhBuildSwift');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function swiftOn(name) { return SWIFT.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function swiftUsed(name, event, detail) {
+  realFetch('/api/build-swift', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* asset_broke */
+
+/** The files said this visit, and how many a screen says at most. */
+var ASSET = { said: /** @type {string[]} */ ([]) };
+var ASSET_MOST = 2;
+
+/** What kind of file an element is, in words. @param {Element} node */
+function assetKind(node) {
+  var tag = node.tagName;
+  if (tag === 'LINK') return 'the stylesheet';
+  if (tag === 'SCRIPT') return 'the script';
+  if (tag === 'IMG') return 'the picture';
+  return 'the file';
+}
+
+/** A file of Rouh's own that did not load: said once, with Fix it. @param {Element} node @param {string} url */
+function assetSay(node, url) {
+  var file = url.replace(location.origin, '');
+  if (ASSET.said.indexOf(file) >= 0 || ASSET.said.length >= ASSET_MOST) return;
+  ASSET.said.push(file);
+  var kind = assetKind(node);
+  var name = file.replace(/^\/a\/[0-9a-f]+\//, 'rouh/static/');
+  var brief = [
+    'A file of Rouh\'s own page did not load, and the screen said so:',
+    '',
+    '> ' + kind.replace(/^the /, '') + ' ' + file + ' did not load (' + node.tagName.toLowerCase() + ').',
+    '',
+    'The screen: ' + screenNow() + ' (' + screenName() + '), at ' + new Date().toISOString() + ', in a window '
+      + window.innerWidth + ' by ' + window.innerHeight + '.',
+    'The browser: ' + navigator.userAgent + '.',
+    '', 'Find why ' + name + ' is not served (its address, its name after a change, how static files are served), '
+      + 'make it load, show it loading, and land it.'
+  ].join('\n');
+  notify('Part of this screen did not load.', {
+    tone: 'warning', kind: 'asset_broke',
+    body: 'Rouh could not load ' + kind + ' ' + name + ', so this screen may look wrong or miss something. '
+      + (SWIFT.code ? 'Fix it starts a run to find out why.' : 'Tell whoever looks after this Rouh.'),
+    action: SWIFT.code ? {
+      label: 'Fix it',
+      run: function () {
+        swiftUsed('asset_broke', 'fixed', file);
+        oneStartOpen({ brief: brief, space: SWIFT.code, agent: 'claude' });
+      }
+    } : undefined,
+    for: 15000
+  });
+}
+
+if (swiftOn('asset_broke') && !FRAMED) {
+  // A file that does not load says so only to a listener in capture: its error does not bubble.
+  window.addEventListener('error', function (e) {
+    var node = e.target;
+    if (!(node instanceof Element) || node === /** @type {any} */ (window)) return;
+    var url = '';
+    if (node instanceof HTMLLinkElement && /stylesheet/i.test(node.rel)) url = node.href;
+    else if (node instanceof HTMLScriptElement) url = node.src;
+    else if (node instanceof HTMLImageElement) url = node.currentSrc || node.src;
+    if (!url || !ours(url) || /^data:|^blob:/.test(url)) return;
+    // A picture in a card or a page is the person's or a site's; only Rouh's own files are said.
+    if (node instanceof HTMLImageElement && !/\/(a|static)\//.test(new URL(url, location.href).pathname)) return;
+    assetSay(node, url);
+  }, true);
+}
+
+/* screen_changes */
+
+/** @param {string} iso */
+function changeDay(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + clock(d.getTime());
+}
+
+function changesOpen() {
+  sbSet(false);
+  var old = $('screenChanges');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'one-dialog trouble-dialog whose-dialog'));
+  dlg.id = 'screenChanges';
+  dlg.setAttribute('aria-labelledby', 'screenChangesHead');
+  var form = el('form', 'trouble-form');
+  form.setAttribute('method', 'dialog');
+  var head = el('h2', null, 'When did this screen change');
+  head.id = 'screenChangesHead';
+  form.appendChild(head);
+  var say = el('p', 'trouble-say', 'Reading the changes to ' + screenName() + '…');
+  form.appendChild(say);
+  var list = el('ol', 'trouble-list');
+  list.hidden = true;
+  form.appendChild(list);
+  var acts = el('div', 'one-actions');
+  var close = el('button', 'ctl small', 'Close');
+  close.setAttribute('value', 'close');
+  acts.appendChild(close);
+  form.appendChild(acts);
+  dlg.appendChild(form);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  var path = location.pathname;
+  var name = screenName();
+  swiftUsed('screen_changes', 'opened', path);
+  realFetch('/api/build-swift/changes?path=' + encodeURIComponent(path), { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error(String(r.status))); })
+    .then(function (/** @type {{gene: string, name: string, files: string[], changes: {sha: string, at: string, subject: string}[], error: string}} */ got) {
+      var all = got.changes || [];
+      if (got.error || !all.length) {
+        say.textContent = got.error || ('No change to the files of ' + name + ' is in this Rouh\'s history.');
+        close.classList.add('primary');
+        return;
+      }
+      say.textContent = 'The newest ' + (all.length === 1 ? 'change' : all.length + ' changes') + ' to the '
+        + got.files.length + (got.files.length === 1 ? ' file' : ' files') + ' of ' + name
+        + (got.name && got.name !== name ? ', made by ' + got.name : '') + ', newest first.';
+      list.hidden = false;
+      all.forEach(function (c) {
+        var li = el('li', 'trouble-item');
+        li.appendChild(el('span', 'trouble-kind', changeDay(c.at)));
+        li.appendChild(el('span', 'trouble-what', c.subject));
+        li.appendChild(el('span', 'trouble-when', 'Commit ' + c.sha));
+        list.appendChild(li);
+      });
+      if (SWIFT.code) {
+        var go = el('button', 'ctl small primary', 'Start a run on it');
+        go.type = 'button';
+        go.addEventListener('click', function () {
+          swiftUsed('screen_changes', 'started', path + ' ' + all[0].sha);
+          var brief = ['On ' + name + ' (' + path + '), which the gene ' + got.gene + ' makes. Its newest changes, newest first:', '']
+            .concat(all.slice(0, 5).map(function (c) { return '- ' + c.sha + ' (' + c.at.slice(0, 10) + '): ' + c.subject; }))
+            .concat(['', 'Its files: ' + got.files.join(', ') + '.', '', 'What changed for the worse, and since when: ']).join('\n');
+          dlg.close();
+          oneStartOpen({ brief: brief, space: SWIFT.code, agent: 'claude' });
+          var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+          if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+        });
+        acts.appendChild(go);
+      } else {
+        close.classList.add('primary');
+      }
+    })
+    .catch(function () {
+      say.textContent = 'Rouh could not read this screen\'s changes. Try again in a moment.';
+      close.classList.add('primary');
+    });
+}
+
+if (swiftOn('screen_changes') && !FRAMED) {
+  var goChanges = $('screenChangesBtn');
+  if (goChanges) goChanges.addEventListener('click', changesOpen);
+}
+
+/* brief_steps */
+
+/** The newest screens opened and buttons pressed, oldest first, kept only in this page. @type {{at: number, say: string}[]} */
+var STEPS = [];
+var STEPS_KEPT = 12;
+var STEPS_SAID = 8;
+var STEPS_HELD = { line: '', out: false, screen: '' };
+
+/** @param {string} say */
+function stepKeep(say) {
+  var last = STEPS[STEPS.length - 1];
+  if (last && last.say === say) { last.at = Date.now(); return; }
+  STEPS.push({ at: Date.now(), say: say });
+  if (STEPS.length > STEPS_KEPT) STEPS.shift();
+}
+
+/** What a press was on, in the words on it. @param {Element} node */
+function pressName(node) {
+  /** @param {string | null} w */
+  var tidy = function (w) { return String(w || '').replace(/\s+/g, ' ').trim(); };
+  // The words on it as they are seen first, its first line, then what it says it is.
+  var seen = tidy(String(/** @type {HTMLElement} */ (node).innerText || '').split('\n')[0]);
+  var words = seen && seen.length <= 48 ? seen : tidy(node.getAttribute('aria-label')) || seen || tidy(node.getAttribute('title'));
+  return words.length > 60 ? words.slice(0, 60).replace(/\s+\S*$/, '') + '…' : words;
+}
+
+/** The steps, as a brief is told them; "" when there are none worth saying. */
+function stepsLine() {
+  var before = STEPS.filter(function (s) { return Date.now() - s.at > 600; }).slice(-STEPS_SAID);
+  if (before.length < 2) return '';
+  return ['What I did just before:'].concat(before.map(function (s, i) { return (i + 1) + '. ' + s.say; })).join('\n');
+}
+
+function stepsDraw() {
+  var row = $('briefSteps');
+  if (!row) return;
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+  var forCode = !!SWIFT.code && spaceNow() === SWIFT.code;
+  row.hidden = !forCode || STEPS_HELD.out || !STEPS_HELD.line || (!!box && box.value.indexOf('What I did just before:') >= 0);
+  var said = $('briefStepsSay');
+  if (said) said.textContent = STEPS_HELD.line;
+}
+
+if (swiftOn('brief_steps') && SWIFT.code && !FRAMED) {
+  (function () {
+    var box = $('oneStartBrief');
+    var dlg = $('oneStartDialog');
+    var form = $('oneStartForm');
+    if (!box || !dlg || !form) return;
+    var seenPath = '';
+    var watchPath = function () {
+      if (location.pathname === seenPath) return;
+      seenPath = location.pathname;
+      stepKeep('Opened ' + screenName() + ' (' + location.pathname + ')');
+    };
+    watchPath();
+    window.addEventListener('popstate', watchPath);
+    window.setInterval(watchPath, 700);
+    document.addEventListener('click', function (e) {
+      var t = /** @type {Element | null} */ (e.target instanceof Element ? e.target : null);
+      var hit = t && t.closest('button, a, summary, [role="button"], [role="tab"], [role="menuitem"], [role="radio"], [role="switch"]');
+      // A hidden button the menu presses for its link is the same press, said once.
+      if (!hit || hit.closest('#oneStartDialog') || !(/** @type {HTMLElement} */ (hit)).getClientRects().length) return;
+      var name = pressName(hit);
+      if (name) stepKeep('Pressed ' + name);
+      window.setTimeout(watchPath, 50);
+    }, true);
+    var row = el('div', 'brief-where brief-steps');
+    row.id = 'briefSteps';
+    row.hidden = true;
+    var said = el('p', 'brief-where-say brief-steps-say');
+    said.id = 'briefStepsSay';
+    var out = el('button', 'ctl small', 'Leave it out');
+    out.type = 'button';
+    out.addEventListener('click', function () { STEPS_HELD.out = true; stepsDraw(); box.focus(); });
+    row.append(said, out);
+    var at = box.closest('.field, label') || box;
+    var where = $('briefWhere');
+    var check = $('briefCheck');
+    var after = where && where.parentNode === at.parentNode ? where : check && check.parentNode === at.parentNode ? check : at;
+    at.parentNode.insertBefore(row, after.nextSibling);
+    new MutationObserver(function () {
+      if (!(/** @type {HTMLDialogElement} */ (dlg)).open) return;
+      STEPS_HELD = { line: stepsLine(), out: false, screen: location.pathname };
+      stepsDraw();
+      window.setTimeout(stepsDraw, 400);
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    box.addEventListener('input', stepsDraw);
+    var pick = $('oneStartSpace');
+    if (pick) pick.addEventListener('change', stepsDraw);
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || row.hidden || !STEPS_HELD.line) return;
+      var t = /** @type {HTMLTextAreaElement} */ (box);
+      if (!t.value.trim() || t.value.indexOf('What I did just before:') >= 0) return;
+      t.value = t.value.replace(/\s+$/, '') + '\n\n' + STEPS_HELD.line;
+      swiftUsed('brief_steps', 'started', STEPS_HELD.line.split('\n').length - 1 + ' steps on ' + STEPS_HELD.screen);
     }, true);
   }());
 }

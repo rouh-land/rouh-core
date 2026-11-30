@@ -1,0 +1,40 @@
+{
+  "id": "n59-screen-changes",
+  "name": "When did this screen change",
+  "title": "When did this screen change: the newest changes to the files of the screen you are on, with Start a run on it",
+  "aliases": [
+    "when did this screen change",
+    "what changed on this screen",
+    "history of this screen",
+    "which change broke this",
+    "recent changes to this screen"
+  ],
+  "group": "evolution",
+  "route": "/metabolism",
+  "icon": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "switch": "screen_changes",
+  "signals": {
+    "events": {
+      "opened": "You pressed When did this screen change in the menu",
+      "started": "You pressed Start a run on it under When did this screen change"
+    }
+  },
+  "nav": {
+    "place": "list",
+    "opens": "press",
+    "press": "screenChangesBtn",
+    "order": 49
+  },
+  "touches": {
+    "permissions": [],
+    "accounts": [],
+    "tables": [],
+    "jobs": [],
+    "remove": "Turn the switch screen_changes off on its row in Evolution, Mutations, and When did this screen change is gone from the menu; to remove it for good revert night 59's commit (rouh/build_swift.py, rouh/web/build_swift.py, the night 59 part of rouh/static/app/build_more.js, #screenChangesBtn in rouh/templates/rouh/index.html, this manifest)."
+  },
+  "uses": {
+    "tools": []
+  }
+}

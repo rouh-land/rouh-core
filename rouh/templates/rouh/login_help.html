@@ -1,4 +1,4 @@
-{% extends "rouh/signin_base.html" %}
+{% extends "rouh/signin_base.html" %}{% load rouh_new_here %}
 {% comment %}Other ways in, for this Rouh's owner, when the email does not arrive (`rouh/web/auth.py`,
    `help_page`): the sign-in link again, the password, and, on the machine itself, the one-time link
    an administrator makes there. No recovery words: Petar, 7 November 2026 (141-17, Correction 2),
@@ -6,7 +6,28 @@
    A Rouh that cannot send mail, such as an Independent one before Gmail or a mail service is
    connected, offers no email link and no guests' way (task 98, gap G6, 25 November 2026).{% endcomment %}
 {% block title %}Other ways in - Rouh{% endblock %}
-{% block body %}
+{% block body %}{% first_way_on "ways_plain" as plain %}{% if plain %}
+ {# Other ways in, in plain words, while its switch is on (`rouh/first_way.py`, ways_plain). #}
+ <h2>Other ways in</h2>
+ <div id="waysPlain" style="display:grid;gap:12px">
+ <p><strong>If this Rouh is yours</strong>, the one you set up:</p>
+ <ol class="ways" style="padding-left:20px;margin:0;display:grid;gap:10px;color:#8b95a3;font-size:14px">{% if can_send %}
+  <li>Ask for a new sign-in link to your email. Look in your spam folder too. Only the newest link works, and only once. <a href="/login{% if next_to != "/" %}?next={{ next_to|urlencode }}{% endif %}">Send me a new link</a></li>
+  <li>Or type the password you chose when you set Rouh up, if you chose one.</li>{% else %}
+  <li>Type the password you chose when you set Rouh up. <a href="/login{% if next_to != "/" %}?next={{ next_to|urlencode }}{% endif %}">Sign in with it</a></li>
+  <li>Or use a passkey, if you added one on this phone or computer: type your email on the sign-in page and Rouh offers it.</li>{% endif %}
+  <li>Still stuck? Whoever looks after the computer Rouh runs on can make you a link that signs you in once. Show them the part below.</li>
+ </ol>
+ <p><strong>If somebody invited you</strong> to their Rouh: open the invitation in your email again{% if land %}, and sign in with your rouh.land account{% endif %}, or ask them to send you a new one.</p>
+ {% if owner_way %}<p>{{ owner_way.mac }}</p>{% endif %}
+ <details class="brown-toggle"><summary>For whoever looks after the computer</summary><div class="brown-toggle-body">
+  <p>On the computer Rouh runs on, this makes a one-time sign-in link for the owner's email:</p>
+  <code>{{ command }}</code>{% if not can_send %}
+  <p>This Rouh cannot send email yet. Once Gmail or a mail service is connected, a link to the owner's email becomes a way in too.</p>{% endif %}
+ </div></details>
+ </div>
+ <p class="back"><a href="/login">Back to sign in</a></p>
+{% else %}
  <h2>Other ways in</h2>
  <p>For this Rouh's owner.{% if land %} Somebody something was shared with opens the link in their email and signs in with their rouh.land account.{% endif %}</p>
  <ol class="ways" style="padding-left:20px;display:grid;gap:10px">{% if can_send %}
@@ -20,4 +41,4 @@
  {% if owner_way %}<p>{{ owner_way.mac }}</p>{% endif %}{% if not can_send %}
  <p class="small">This Rouh cannot send email, so it never sends a sign-in link. Once you connect Gmail, or set up a mail service on the machine it runs on, a link to your email becomes a way in too.</p>{% endif %}
  <p class="back"><a href="/login">Back to sign in</a></p>
-{% endblock %}
+{% endif %}{% endblock %}

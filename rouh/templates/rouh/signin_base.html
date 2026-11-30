@@ -77,6 +77,16 @@
  .checks li.open .tick::before{content:"\00d7";font-size:12px}
  code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#11151a;border:1px solid #232a33;
        border-radius:6px;padding:6px 8px;display:block;overflow-wrap:anywhere;color:#e8ecf1}
+ /* A brown toggle (AGENTS.md, "Brown toggles"), as Rouh's page draws it, for these pages. */
+ details.brown-toggle{border-radius:10px;background:#17130f;border:1px solid #4a3a2c}
+ details.brown-toggle>summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:14px;
+       font-weight:600;color:#c79a74;min-height:44px;display:flex;align-items:center;gap:8px}
+ details.brown-toggle>summary::-webkit-details-marker{display:none}
+ details.brown-toggle>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;
+       border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s}
+ details.brown-toggle[open]>summary::before{transform:rotate(45deg)}
+ details.brown-toggle>summary:focus-visible{outline:2px solid #4c8dff;outline-offset:2px}
+ .brown-toggle-body{padding:0 12px 12px;display:grid;gap:8px}
  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);
      white-space:nowrap}
 </style>
