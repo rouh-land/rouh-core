@@ -162,6 +162,10 @@ def pack_tasks(who) -> dict:
 
     A note carries the version it was read at, which is what an edit made offline names as
     what it started from.
+
+    An archived task is left out altogether, with every step under it, and so is an archived
+    step of a live task with its pages. Petar, 30 November 2026: "it should ignore the archived
+    tasks".
     """
     from . import pinning, steps
 
@@ -172,6 +176,8 @@ def pack_tasks(who) -> dict:
     projects = _project_names()
     tasks = []
     for row in rows:
+        if row.get("archived"):
+            continue
         number = row.get("number")
         rel = row["rel"]
         is_pinned = str(number) in pinned_numbers
@@ -266,7 +272,11 @@ def _task_whole(root: Path, rel: str) -> dict:
     folder = root / detail["rel"]
     notes = [_note_of(root, path) for path in _notes_in(folder)]
     shown = []
+    shelved = []
     for step in detail.get("steps") or []:
+        if step.get("archived"):
+            shelved.append(str(step.get("rel") or ""))
+            continue
         item = {"rel": step.get("rel"), "title": step.get("title") or step.get("folder") or "",
                 "number": step.get("number"), "state": step.get("state") or "",
                 "kind": step.get("kind") or ""}
@@ -288,6 +298,7 @@ def _task_whole(root: Path, rel: str) -> dict:
         shown.append(item)
     try:
         built = [p["rel"] for p in steps.pages_in(root, detail["rel"]).get("pages") or []]
+        built = [rel for rel in built if not any(s and (rel == s or rel.startswith(s + "/")) for s in shelved)]
     except Exception:  # noqa: BLE001 - its notes are still worth keeping
         built = []
     return {"notes": notes, "step_list": shown, "pages": built}

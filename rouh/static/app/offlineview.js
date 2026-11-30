@@ -8,9 +8,9 @@
  * device keeps for when there is not - the same on the laptop and the phone,
  * kind by kind in Petar's order, how many, over which days, how much and when
  * each was last made, and what a device short of room left out - with
- * Refresh, how it is kept private, and how it is kept up to date (only while
+ * Make the copy now (the only thing that makes it), how it is kept private, and that it is made only while
  * Rouh is open: an iPhone gives a web app no time in the background, and this
- * says so rather than pretending). Then one search over all of it, and the
+ * says so rather than pretending. Then one search over all of it, and the
  * copy itself in tabs: tasks and their notes, mail, the calendar, decisions,
  * people, chats with their forks, notes for Rouh, and the outbox. Clockwork,
  * the goals, the quests and the task browser are their own pages, which open
@@ -171,12 +171,21 @@ function statusCard() {
     : 'Offline. Everything below works from this device’s copy.'));
   card.appendChild(head);
   var left = KINDS.filter(function (k) { return (OFF.meta.parts[k.id] || {}).left; });
-  card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps the same copy as your other '
-    + 'devices: the calendar a month either side of today, thirty days of email, two weeks of chats with all '
-    + 'their forks, every task the Control Room ranks above quiet, the decisions, and all of Clockwork, the '
-    + 'goals and the quests.'));
-  card.appendChild(el('p', 'off-line', 'Last made ' + whenSaid(OFF.meta.refreshedAt) + '.'
-    + (n ? ' ' + n + (n === 1 ? ' action waits' : ' actions wait') + ' to be sent.' : '')));
+  card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps a copy for when there is no '
+    + 'connection: the calendar a month either side of today, thirty days of email, two weeks of chats with all '
+    + 'their forks, every task the Control Room ranks above quiet but not the archived ones, the decisions, and '
+    + 'all of Clockwork, the goals and the quests. It is made only when you press Make the copy now.'));
+  var last = el('p', 'off-line off-last');
+  if (OFF.refreshing) {
+    var p = OFF.progress;
+    last.textContent = 'Making the copy now' + (p ? ': ' + p.name + ', ' + p.at + ' of ' + p.of : '') + '\u2026';
+  } else {
+    last.textContent = (OFF.meta.refreshedAt ? 'Last made ' + whenSaid(OFF.meta.refreshedAt) + '.'
+      + (OFF.meta.result ? ' ' + OFF.meta.result : '') : 'Never made on this device.')
+      + (n ? ' ' + n + (n === 1 ? ' action waits' : ' actions wait') + ' to be sent.' : '');
+  }
+  last.setAttribute('role', 'status');
+  card.appendChild(last);
   if (left.length) {
     card.appendChild(el('p', 'off-line off-warn', 'Short of room, so left out: '
       + left.map(function (k) { return k.name.toLowerCase(); }).join(', ') + '. What comes first is kept '
@@ -184,10 +193,10 @@ function statusCard() {
   }
   if (OFF.meta.why) card.appendChild(el('p', 'off-line', OFF.meta.why));
   var acts = el('div', 'off-acts');
-  var again = el('button', 'ctl small off-primary', OFF.refreshing ? 'Making the copy…' : 'Refresh now');
+  var again = el('button', 'ctl small off-primary', OFF.refreshing ? 'Making the copy…' : 'Make the copy now');
   again.type = 'button';
   again.disabled = OFF.refreshing || !on;
-  again.addEventListener('click', function () { packRefresh(true).then(draw); });
+  again.addEventListener('click', function () { packRefresh().then(draw); });
   acts.appendChild(again);
   if (n && on) {
     var send = el('button', 'ctl small', 'Send the outbox now');
@@ -202,11 +211,12 @@ function statusCard() {
   how.appendChild(el('summary', null, 'How it is kept up to date, and private'));
   var phone = OFF.device.kind === 'phone' || /iPhone|iPad/.test(navigator.userAgent);
   [
-    'It is made again while Rouh is open: when you open it, when you come back to it, and every 15 minutes. '
-      + 'Nothing is fetched by itself on a mobile connection when the browser can tell; Refresh now does it anyway.',
-    phone ? 'On an iPhone, Safari gives a web app no time in the background, so the copy is never made while Rouh is '
-      + 'closed. Open Rouh before you lose the connection and the copy is as fresh as that moment.'
-      : 'Nothing is made in the background while Rouh is closed.',
+    'It is made only when you press Make the copy now, here. Nothing makes it by itself: not opening Rouh, not '
+      + 'coming back to it, not a reconnect and no timer. Archived tasks and their steps are left out.',
+    'The pages you open are still kept as you open them, which reads nothing more from Rouh.',
+    phone ? 'On an iPhone, Safari gives a web app no time in the background: press Make the copy now before you '
+      + 'lose the connection, and keep Rouh open until it says it is made.'
+      : 'Keep Rouh open until it says the copy is made.',
     'A device short of room keeps the kinds in the order above and leaves out the last ones first, and this '
       + 'page says which.',
     OFF.sealed ? 'It is encrypted on this device (AES-GCM) with a key the browser made for you and will not hand '
@@ -349,7 +359,7 @@ function empty(text) { return el('p', 'off-empty', text); }
 function missing(part) {
   var m = OFF.meta.parts[part] || {};
   if (m.error) return empty('This device has no copy of this yet: ' + m.error);
-  return empty(isOnline() ? 'This device has no copy of this yet. Refresh now makes one.'
+  return empty(isOnline() ? 'This device has no copy of this yet. Make the copy now, at the top, makes one.'
     : 'This device has no copy of this: it was not made before the connection went.');
 }
 
@@ -1373,7 +1383,7 @@ if (view) {
 /* Offline as a section of Anatomy's Behaviour page (`/anatomy/behaviour/offline`, Meta's until
    4 November 2026): this page's first two
    cards as they are - whether there is a connection, what this device keeps and how, with
-   Refresh, and what it holds kind by kind - drawn again whenever they change. The copy itself,
+   Make the copy now, and what it holds kind by kind - drawn again whenever they change. The copy itself,
    to read and act on with no connection, stays here at /offline, where each kind's name goes. */
 
 function panelDraw() {

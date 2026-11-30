@@ -27,10 +27,14 @@
  *   from `/api/offline/pack/<part>`, and Clockwork, the goals, the quests and
  *   the pages of the tasks kept whole read as their own pages read them, so
  *   the service worker keeps them. The same on every device; one short of room
- *   leaves out the last kinds first and says so. Refreshed while the page is
- *   open (`packRefresh`): when it opens, when it comes back into view, and
- *   every few minutes. Never in the background: a browser on an iPhone gives
- *   a web app none, and the panel says so.
+ *   leaves out the last kinds first and says so. Archived tasks are left out.
+ *   Made only when the person presses Make the copy now on the Offline page
+ *   (`packRefresh`), Petar, 30 November 2026: "can you stop it completely and
+ *   only trigger it when I press a button on the offline page? also it should
+ *   ignore the archived tasks". Nothing starts it by itself: not opening the
+ *   page, not a reconnect, not a return to the tab, no timer and no change.
+ *   What the handshake said (`KEEP`) and what the person opens are still kept
+ *   as they pass, which reads nothing more from the server.
  *
  * - **The outbox.** Every action taken with no connection (`offlineQueue`) -
  *   on the Offline page, and on Clockwork, a goal's or a quest's own page and
@@ -56,13 +60,10 @@ import { offlineOpen, offlinePaint, offlineViewing } from 'app/offlineview.js';
 var DB_NAME = 'rouh-offline';
 //: What the handshake and the lists after it said, kept so the page can be drawn again.
 var KEEP = { ready: true, chats: true, objects: true, workspace: true, tasks: true, decisions: true };
-//: How often the copy is made again while the page is open, and the least time between two.
-//: The same for a reconnect or a return to the tab: until 29 November 2026 it was two minutes,
-//: and every deploy, every phone put away and every second tab made the whole copy again - some
-//: 1,700 readings of task and step pages each time, 3,700 step pages in two hours on the first
-//: Rouh, behind whatever the person was looking at. Refresh now on the Offline page does it at once.
-var EVERY_MS = 15 * 60 * 1000;
-var AGAIN_MS = EVERY_MS;
+//: The copy is never made by itself. Until 29 November 2026 every reconnect, every return to the
+//: tab and a timer in every tab made it again - some 1,700 readings of task and step pages each
+//: time, 3,700 step pages in two hours, behind whatever the person was looking at; until
+//: 30 November one tab a device still did, every 15 minutes. Now only Make the copy now does.
 //: How long the pill stays green, saying Alive, once the connection is back.
 var BACK_MS = 4000;
 //: How long the green pill takes to fade, as offline.css has it.
@@ -93,7 +94,8 @@ var OFF = {
   meta: /** @type {any} */ ({ parts: {}, refreshedAt: 0, profile: '', why: '', warmed: {} }),
   parts: /** @type {Record<string, any>} */ ({}),
   refreshing: false,
-  timer: 0,
+  //: While the copy is being made: which kind, as {at: its place, of: how many kinds, name}.
+  progress: /** @type {any} */ (null),
   backAt: 0,
   offlineSince: 0,
   ready: /** @type {Promise<void>|null} */ (null),
@@ -295,8 +297,10 @@ function registerWorker() {
       return navigator.serviceWorker.ready;
     }).then(function (reg) {
       if (reg.active) reg.active.postMessage({ type: 'rouh-owner', owner: OFF.owner });
-      // Once the store's key is made, so what the worker keeps is sealed with it.
-      (OFF.ready || Promise.resolve()).then(keepThePage);
+      // Only on the visit that installed the worker, which it did not answer: every later
+      // opening of the page goes through the worker, which keeps the page as it passes, so
+      // asking for it again would be one more reading of it on every load.
+      if (!navigator.serviceWorker.controller) (OFF.ready || Promise.resolve()).then(keepThePage);
     }).catch(function (e) { console.warn('rouh offline: the service worker did not start', e); });
   });
 }
@@ -413,17 +417,18 @@ function offlineReplay() {
   });
 }
 
-/* The connection is back: the outbox goes, the copy is made again, and the pill says so. */
+/* The connection is back: the outbox goes, and the pill says so. The copy is not made again:
+   only Make the copy now on the Offline page makes it. */
 function cameBack() {
   var wasOff = OFF.offlineSince || OFF.replayed;
   OFF.offlineSince = 0;
   if (wasOff && !(OFF.backAt && Date.now() - OFF.backAt < BACK_MS)) OFF.backAt = Date.now();
   (OFF.ready || Promise.resolve()).then(function () {
     outboxFlush();
-    if (!OFF.meta.refreshedAt || Date.now() - OFF.meta.refreshedAt > AGAIN_MS) {
-      // Once the conversation the page is opening has had its moment (`rouhLater`).
-      window.rouhLater(function () { setTimeout(function () { packRefresh(false); }, wasOff ? 1500 : 4000); });
-    }
+    // When another tab of this device last made the copy, for the Offline page to say.
+    return kept('meta').then(function (m) {
+      if (m && (m.refreshedAt || 0) > (OFF.meta.refreshedAt || 0)) { OFF.meta = Object.assign(OFF.meta, m); paint(); }
+    });
   });
   paint();
   if (wasOff) setTimeout(paint, BACK_MS + 100);
@@ -449,15 +454,6 @@ function isAway() { return !navigator.onLine || (!OFF.socketUp && !!(OFF.replaye
 
 /* ---------------------------------------------------------------- the pack */
 
-function metered() {
-  var c = /** @type {any} */ (navigator).connection;
-  if (!c) return '';
-  if (c.saveData) return 'the browser is saving data';
-  if (c.type === 'cellular') return 'this is a mobile connection';
-  if (/(^|-)2g$/.test(c.effectiveType || '')) return 'the connection is slow';
-  return '';
-}
-
 /* How much more this browser lets Rouh keep here, as far as it says: Infinity when it does
    not say. A reserve stays free for the outbox and the page's own files. */
 var RESERVE = 25 * 1024 * 1024;
@@ -470,38 +466,30 @@ function roomLeft() {
   }, function () { return Infinity; });
 }
 
-/* Made again by one tab of this device at a time, and not again by itself until `AGAIN_MS` after
-   any tab of it last did: the tabs share one copy, so what one made the others need not make. */
-function packRefresh(asked) {
+/* The copy, made when the person presses Make the copy now on the Offline page, and at no other
+   time. One tab of this device at a time: a second tab pressed meanwhile leaves it to the first. */
+function packRefresh() {
   if (OFF.refreshing || !OFF.owner) return Promise.resolve();
   if (!isOnline()) {
-    if (asked) notify('There is no connection, so the copy cannot be made again now.', { tone: 'warning' });
+    notify('There is no connection, so the copy cannot be made now.', { tone: 'warning' });
     return Promise.resolve();
   }
-  if (asked) return packOnce(true);
-  // What another tab of this device made meanwhile, from the store they share.
-  return (OFF.ready || Promise.resolve()).then(function () { return kept('meta'); }).then(function (m) {
-    if (m && (m.refreshedAt || 0) > (OFF.meta.refreshedAt || 0)) OFF.meta = Object.assign(OFF.meta, m);
-    if (Date.now() - (OFF.meta.refreshedAt || 0) < AGAIN_MS) return;
-    var locks = /** @type {any} */ (navigator).locks;
-    if (!locks || !locks.request) return packOnce(false);
-    // Another tab making it now holds the lock, and this one leaves it to that one.
-    return locks.request('rouh-offline-copy', { ifAvailable: true }, function (/** @type {any} */ lock) {
-      return lock ? packOnce(false) : null;
-    });
-  }, function () { return packOnce(false); });
+  var locks = /** @type {any} */ (navigator).locks;
+  if (!locks || !locks.request) return packOnce();
+  return locks.request('rouh-offline-copy', { ifAvailable: true }, function (/** @type {any} */ lock) {
+    if (lock) return packOnce();
+    notify('Another tab of Rouh on this device is making the copy now.', { tone: 'warning' });
+    return null;
+  });
 }
 
-function packOnce(asked) {
+function packOnce() {
   if (OFF.refreshing) return Promise.resolve();
-  var why = metered();
-  if (why && !asked) {
-    OFF.meta.why = 'Not refreshed by itself: ' + why + '. Refresh now does it anyway.';
-    paint();
-    return Promise.resolve();
-  }
   OFF.refreshing = true;
   OFF.meta.why = '';
+  OFF.meta.result = '';
+  var began = Date.now();
+  var hadUrls = allUrls();
   paint();
   if (navigator.storage && navigator.storage.persist && !OFF.persisted) {
     navigator.storage.persist().then(function (p) { OFF.persisted = !!p; }).catch(function () {});
@@ -512,9 +500,10 @@ function packOnce(asked) {
   var full = false;
   var room = { budget: Infinity, used: 0 };
   var chain = budgetOf().then(function (b) { room.budget = b; });
-  KINDS.forEach(function (kind) {
+  KINDS.forEach(function (kind, i) {
     chain = chain.then(function () {
       if (!navigator.onLine) return;
+      OFF.progress = { at: i + 1, of: KINDS.length, name: kind.name };
       if (full) return leaveOut(kind, 'there was no room left on this device');
       OFF.meta.parts[kind.id] = Object.assign({}, OFF.meta.parts[kind.id] || {}, { making: true });
       paint();
@@ -534,15 +523,39 @@ function packOnce(asked) {
     });
   });
   return chain.then(function () {
+    var failed = KINDS.filter(function (k) { return (OFF.meta.parts[k.id] || {}).error; }).map(function (k) { return k.name; });
+    var secs = Math.max(1, Math.round((Date.now() - began) / 1000));
+    var took = secs < 60 ? secs + ' s' : Math.floor(secs / 60) + ' min ' + (secs % 60) + ' s';
+    if (!navigator.onLine) OFF.meta.result = 'Stopped: the connection went while it was being made.';
+    else OFF.meta.result = 'Made in ' + took + (failed.length ? '. Could not be made: ' + failed.join(', ') : '') + '.';
     OFF.meta.refreshedAt = Date.now();
     OFF.meta.profile = 'same';
     return keep('meta', OFF.meta);
   }).then(function () {
+    // A page the copy held and holds no longer - an archived task's, a step archived since -
+    // goes from the device. Not when the connection went half way: what was not read is not gone.
+    if (!navigator.onLine) return;
+    var now = allUrls();
+    var gone = hadUrls.filter(function (u) { return now.indexOf(u) < 0; });
+    if (!gone.length) return;
+    return caches.open('rouh-data').then(function (c) {
+      return Promise.all(gone.map(function (u) { return c.delete(u); }));
+    }).catch(function () {});
+  }).then(function () {
     keepThePage();
     OFF.refreshing = false;
+    OFF.progress = null;
+    notify('The offline copy: ' + OFF.meta.result, { tone: /^Made in [^.]*\.$/.test(OFF.meta.result) ? 'success' : 'warning' });
     measureStorage();
     paint();
-  }, function () { OFF.refreshing = false; paint(); });
+  }, function () { OFF.refreshing = false; OFF.progress = null; paint(); });
+}
+
+/* Every page the copy holds, of every kind. */
+function allUrls() {
+  var out = /** @type {string[]} */ ([]);
+  KINDS.forEach(function (k) { out = out.concat((OFF.meta.parts[k.id] || {}).urls || []); });
+  return out;
 }
 
 /* The room the copy may take here: what the browser gives this site, less a reserve, less
@@ -742,7 +755,8 @@ function pageHref(rel) { return '/workspace/' + relPath(rel); }
    kept is not read again, and nor is a step that has not changed since, whatever its task did:
    a task being worked on changes all day, and every step of it used to be read again with it. */
 function warmTasks(part, room, before) {
-  var tasks = ((part && part.tasks) || []).filter(function (t) { return t.whole; });
+  // An archived task is not kept, nor an archived step of a live one (the server leaves them out too).
+  var tasks = ((part && part.tasks) || []).filter(function (t) { return t.whole && !t.archived; });
   var urls = [framed('/workspace/'), '/api/workspace/index', '/api/control', '/api/decisions'];
   var was = OFF.meta.warmed || {};
   var now = {};
@@ -768,7 +782,7 @@ function warmTasks(part, room, before) {
     (t.pages || []).forEach(function (p) { mine.push(framed(pageHref(p))); });
     var loose = [];
     (t.step_list || []).forEach(function (s) {
-      if (!s.rel) return;
+      if (!s.rel || s.archived) return;
       var its = [framed(taskHref(s.rel)), '/api/workspace/step?rel=' + encodeURIComponent(s.rel)];
       // A step that says when it changed is its own group; one from an older server is its task's.
       if (s.changed) group('s:' + s.rel, s.changed, its);
@@ -806,7 +820,8 @@ function readClockwork() {
 
 function readGoals() {
   return readUrls(['/api/goals']).then(function (got) {
-    var goals = ((got.answers['/api/goals'] || {}).goals) || [];
+    // A goal whose task is archived is left out, as every archived task is.
+    var goals = (((got.answers['/api/goals'] || {}).goals) || []).filter(function (g) { return !g.archived; });
     var was = OFF.meta.goalsSeen || {};
     var seen = {};
     var kept = ((OFF.meta.parts.goals && OFF.meta.parts.goals.urls) || [])
@@ -1062,16 +1077,8 @@ function offlineResults(rows, fromFlush) {
     if (failed) words.push(failed + ' could not be done; the Offline page says why');
     notify(words.join('. ') + '.', { tone: asking || failed ? 'warning' : 'success' });
   }
-  // A decision answered elsewhere: the copy of the decisions is read again.
-  if (rows.some(function (r) { return r.kind === 'decision'; }) && isOnline()) refreshPart('decisions');
+  // A decision answered elsewhere is not read again into the copy: only Make the copy now reads it.
   paint();
-}
-
-/* One kind made again on its own, as when a decision was answered elsewhere. */
-function refreshPart(part) {
-  var kind = KINDS.filter(function (k) { return k.id === part; })[0];
-  if (!kind || OFF.refreshing || (OFF.meta.parts[part] || {}).left) return Promise.resolve();
-  return refreshKind(kind).then(function () { paint(); return keep('meta', OFF.meta); }, function () {});
 }
 
 /* A decision answered with no connection, from the Decisions page, a task's page or the
@@ -1241,17 +1248,11 @@ window.addEventListener('offline', function () {
   paint();
 });
 
-/* Coming back to the page is when an iPhone lets it do anything at all. */
+/* Coming back to the page is when an iPhone lets it do anything at all: the outbox goes. */
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') return;
-  if (isOnline()) {
-    outboxFlush();
-    if (Date.now() - (OFF.meta.refreshedAt || 0) > AGAIN_MS) packRefresh(false);
-  }
+  if (isOnline()) outboxFlush();
 });
-OFF.timer = window.setInterval(function () {
-  if (document.visibilityState === 'visible' && isOnline()) packRefresh(false);
-}, EVERY_MS);
 
 /* Signing out takes the copy with it, before the form goes. */
 document.addEventListener('submit', function (e) {
@@ -1317,6 +1318,11 @@ window.RouhOffline = {
   prime: primeCopy,
   hasChat: hasChat,
   wholeTasks: wholeTasks,
+  //: The folder of the task with this number, as the copy has it, or '': for an address by number.
+  taskRel: function (/** @type {string} */ n) {
+    var t = ((OFF.parts.tasks && OFF.parts.tasks.tasks) || []).filter(function (r) { return String(r.number) === String(n); })[0];
+    return t ? t.rel : '';
+  },
   open: function (tab, id) { offlineOpen(tab || '', id || ''); }
 };
 

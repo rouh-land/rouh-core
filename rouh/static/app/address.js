@@ -1281,7 +1281,10 @@ function addrAsk() {
    a page inside it as itself, and a note, a goal's page or a step's How to do it on the
    object's page (`?doc=`). Whatever the copy does not hold says so on the canvas. */
 function addrOffline(want) {
-  var parts = String(want.id || '').split('/').filter(Boolean);
+  var id = String(want.id || '');
+  // An address by the task's number (/task/7) is opened by the folder the copy keeps it under.
+  if (/^\d+$/.test(id) && window.RouhOffline && window.RouhOffline.taskRel) id = window.RouhOffline.taskRel(id) || id;
+  var parts = id.split('/').filter(Boolean);
   // The deepest numbered folder is the task or step; anything after it is inside it.
   var at = -1, top = -1;
   for (var i = 0; i < parts.length; i++) {
@@ -1292,7 +1295,7 @@ function addrOffline(want) {
   }
   var row;
   if (at < 0 || at === parts.length - 1) {
-    row = { type: want.kind, open: { how: 'task', task: want.id } };
+    row = { type: want.kind, open: { how: 'task', task: id } };
   } else {
     var enc = function (/** @type {string[]} */ list) { return list.map(encodeURIComponent).join('/'); };
     var folder = parts.slice(0, at + 1), inside = parts.slice(at + 1);

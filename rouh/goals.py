@@ -2588,6 +2588,9 @@ def _listing(who, *, delegates: bool) -> list[dict]:
             log.exception("the quests could not be read")
             theirs = None
         views = [questcheck.for_goal(who, v, quests=theirs) for v in views]
+    # Said, so whoever reads the list can leave an archived goal out: the offline copy does.
+    for goal, v in zip(goals, views):
+        v["archived"] = bool(getattr(goal, "archived_at", None))
     return views
 
 
