@@ -26,7 +26,8 @@ Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](h
 ## Install
 
 Pick the machine it will run on. Both ways are free and need no account.
-Expect about twenty minutes from download to talking.
+Have an Anthropic or OpenAI API key with credit ready first (see below); getting one takes about ten minutes if you have none.
+On Linux, clean servers went from the command below to Rouh's first answer in six to eight minutes, setup typed in by hand; it downloads about 1.6 GB, so a line slower than about 40 Mbit/s takes longer.
 
 **On a Mac** (Apple silicon or Intel, macOS 14 or newer, 8 GB memory, 40 GB free):
 download Rouh for Mac from [rouh.land/start](https://rouh.land/start/), drag it into Applications, open it and press **Set up Rouh**.

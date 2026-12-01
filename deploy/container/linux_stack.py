@@ -489,7 +489,8 @@ class Machine:
 
     def code_check(self, r: dict, *, mark: bool = True) -> None:
         if run(["docker", "volume", "inspect", CODE_VOLUME], timeout=30).returncode:
-            say("No code yet: nothing to check the new base with.")
+            # A first install: the code comes with this start, so there is nothing older to check yet.
+            return
             return
         i = r["images"]
         got = run(["docker", "run", "--rm", "--network", "none", "--entrypoint", "cat", i["guard"],
@@ -605,7 +606,8 @@ def update(m: Machine, release_file: str | None) -> int:
         return 0
     if new["version"] in m.failed():
         raise Stop(f"release {new['version']} failed here before and is not tried again; nothing changed")
-    say(f"Updating to base {new['level']}, release {new['version']}" + (f", from base {cur[0]['level']}" if cur else ""))
+    say(f"Updating to base {new['level']}, release {new['version']}, from base {cur[0]['level']}" if cur else
+        f"Downloading Rouh: base {new['level']}, release {new['version']}")
 
     next_env = m.stack / "release.next.env"
     next_env.write_text(m.release_env_text(new, m.settings))

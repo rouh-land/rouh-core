@@ -369,9 +369,11 @@ def finish(api: Api) -> None:
     heading(READY_TITLE)
     state = api.state()
     who = (state.get("born") or {}).get("name") or ""
-    say(f"Your Rouh{' ' + name(who) if who else ''} is set up, with its chats and its agents connected." if
+    # An Independent Rouh is named Rouh: "Your Rouh Rouh" said it twice.
+    called = f" {name(who)}" if who and who.strip().lower() != "rouh" else ""
+    say(f"Your Rouh{called} is set up, with its chats and its agents connected." if
         (state.get("plan") or {}).get("on_plan") or (state.get("codex") or {}).get("on_plan") else
-        f"Your Rouh{' ' + name(who) if who else ''} is set up. Its agents run on your API key until you connect a plan.")
+        f"Your Rouh{called} is set up. Its agents run on your API key until you connect a plan.")
     open_rouh(api, wait=state.get("kind") == "connected")
     say("", "Rouh updates itself every night between 03:00 and 05:00, after a backup.",
         f"Any time: {BOLD}rouh status{RESET}, and {BOLD}rouh open{RESET} for a new sign-in link.")
