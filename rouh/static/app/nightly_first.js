@@ -80,8 +80,9 @@ function show(d) {
   lede.id = 'nightlyFirstLede';
   form.appendChild(lede);
   var list = el('dl', 'nightly-first-list');
-  [['What it does', 'Picks ideas from the Incubator, builds each as a new gene and puts it on trial in Mutations, where you keep or reject it.'],
-    ['It changes Rouh’s own code', 'Each gene is tested, landed and live by morning. Rejecting one in Mutations takes its code out again.'],
+  // Every word of Rouh's own explained where a newcomer first meets it (workspace task 197, step 197-22).
+  [['What it does', 'Picks ideas from the Incubator (Rouh’s list of ideas for itself, yours included), builds each as a new gene (one new ability of Rouh’s) and puts it on trial in Mutations (the page where new abilities wait for your yes or no).'],
+    ['It changes Rouh’s own code', 'Each one is tested, and live by morning. Rejecting one in Mutations takes its code out again, so Rouh is as it was.'],
     ['What it may spend', d.spend],
     ['You can pause it', 'Here, or at any time on the Nightly run page in Evolution.']].forEach(function (row) {
     list.appendChild(el('dt', null, row[0]));

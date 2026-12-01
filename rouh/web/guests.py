@@ -67,7 +67,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, Streami
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 
-from rouh import (askai, comments, mailer, modeldefaults, pagehistory, pages,
+from rouh import (askai, comments, made_by, mailer, modeldefaults, pagehistory, pages,
                   sharing, taskshare, trialshare)
 from rouh.config import config
 from rouh.tenancy import GUEST_ORG, Identity
@@ -965,7 +965,7 @@ async def reader_view(request: HttpRequest, kind: str, token: str):
             # be changed (`_for_guest`).
             may_edit = None if reader.can_edit else await asyncio.to_thread(_pages_to_edit, token)
             response = await views._task_response(
-                {"rel": reader.rel, "owner_id": reader.owner_id},
+                {"rel": reader.rel, "owner_id": reader.owner_id, "org_id": reader.org_id},
                 request.GET.get("at", ""), reader.base.rstrip("/"), pages.HEADERS,
                 can_edit=reader.can_edit, home="/shared", person=True, may_edit=may_edit,
                 file=request.GET.get(taskshare.FILE_PARAM, ""))
@@ -985,6 +985,9 @@ async def reader_view(request: HttpRequest, kind: str, token: str):
         "back": (reader.task + ("?" + urlencode({"at": reader.at.rsplit("/", 1)[0]})
                                 if "/" in reader.at else "")) if reader.task else "",
         "me": getattr(request.user, "email", "") if reader.guest else "",
+        # The owner's quiet "Made by Rouh" line, only when they turned it on (`rouh/made_by.py`).
+        "made_by": made_by.LINE.rsplit(" ", 1)[0] if await asyncio.to_thread(
+            made_by.pages_on, reader.owner_id, reader.org_id) else "",
     })
     for name, value in READER_HEADERS.items():
         response[name] = value

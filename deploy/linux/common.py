@@ -205,7 +205,11 @@ def run(args: list[str], *, input: bytes | None = None, timeout: float = 600, ch
     r = subprocess.run(args, input=input, capture_output=capture, timeout=timeout, env=env)
     if check and r.returncode:
         said = ((r.stderr or b"") + (r.stdout or b"")).decode(errors="replace").strip() if capture else ""
-        raise Stop(f"{' '.join(args[:3])} failed" + (f": {said[-400:]}" if said else ""))
+        # Plain words and the next step first (workspace task 197, step 197-22): what it was
+        # doing, that nothing is lost, and what to do; the tool's own words after, for whoever helps.
+        raise Stop(f"A step of the install stopped ({' '.join(args[:3])}). Nothing is lost: run the same "
+                   "command again to carry on, and if it stops here again, `rouh doctor` says why."
+                   + (f"\n  What it said: {said[-400:]}" if said else ""))
     return r
 
 

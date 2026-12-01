@@ -2713,6 +2713,77 @@ function plugWatch(on) {
   window.addEventListener('resize', plugPlace);
 })();
 
+/* What today has cost, at a glance, beside the circle (workspace task 197, step 197-22:
+   "How much will this cost me?" with no answer in sight is the newcomer's worry, and the
+   day's cost was only in the open orb's numbers). One small button just off the circle's
+   lower edge, on the side away from the screen's edge: "$0.42 today", amber near the
+   spending limit and red at it, with the words of the limit on hover and to a screen
+   reader. A press opens What the models cost. It rides the one poll the ring already
+   asks (`/api/machine/load`, its `limit`), so it costs the page nothing, and is there
+   only while the circle is. Nothing spent and no limit set, it stays away. */
+var COST = { lim: null, watching: false };
+
+function costPaint(v) {
+  COST.lim = (v && v.limit && typeof v.limit.today === 'number') ? v.limit : null;
+  var b = $('orbCost');
+  if (!b) return;
+  var lim = COST.lim;
+  if (lim) {
+    var reached = lim.state === 'reached', near = lim.state === 'near';
+    $('orbCostSays').textContent = lim.said.today + ' today';
+    b.classList.toggle('near', near);
+    b.classList.toggle('reached', reached);
+    // Near or at a limit, the limit's own words say it all; otherwise what was spent.
+    var whole = (lim.words || ('Spent today: ' + lim.said.today +
+      (lim.daily > 0 ? ' of your ' + lim.said.daily + ' daily limit' : '') + '.')) +
+      ' Press to see what the models cost.';
+    b.setAttribute('aria-label', whole);
+    b.title = whole;
+  }
+  costPlace();
+}
+
+function costPlace() {
+  var b = $('orbCost'), box = $('orbBox'), layer = $('orbLayer');
+  if (!b || !box || !layer) return;
+  var lim = COST.lim;
+  var any = !!lim && (lim.today > 0 || lim.daily > 0);
+  var r = box.getBoundingClientRect();
+  var shown = any && COST.watching && layer.getAttribute('data-orb') === 'corner' &&
+    r.width > 0 && !box.classList.contains('moving');
+  b.hidden = !shown;
+  if (!shown) return;
+  // Below the circle's middle, so the help icon and the plug keep its upper edge, and
+  // on the side of the screen, so it never hangs off the window.
+  var w = b.offsetWidth;
+  var left = (r.left + r.width / 2 < window.innerWidth / 2) ? r.right + 4 : r.left - 4 - w;
+  b.style.left = Math.round(Math.max(4, Math.min(left, window.innerWidth - 4 - w))) + 'px';
+  b.style.top = Math.round(r.bottom - b.offsetHeight - 2) + 'px';
+}
+
+function costWatch(on) {
+  if (on === COST.watching) { costPlace(); return; }
+  COST.watching = on;
+  if (on) loadWatch(costPaint);
+  else loadUnwatch(costPaint);
+  costPlace();
+}
+
+(function costWire() {
+  var b = $('orbCost');
+  if (!b) return;
+  b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  b.addEventListener('click', function (e) {
+    e.stopPropagation();
+    window.dispatchEvent(new Event('rouh:costs'));
+  });
+  var box = $('orbBox');
+  if (box && window.MutationObserver) {
+    new MutationObserver(costPlace).observe(box, { attributes: true, attributeFilter: ['style', 'class'] });
+  }
+  window.addEventListener('resize', costPlace);
+})();
+
 /* ---------- where the orb sits ----------
  *
  * A layer of its own over the whole screen, above every panel; only the
@@ -2887,6 +2958,8 @@ function orbShow(next) {
   orbRingShow(next === 'corner');
   // The plug, on the circle and on the open orb alike.
   plugWatch(next === 'corner' || next === 'open');
+  // What today has cost, beside the circle only.
+  costWatch(next === 'corner');
   if (next !== 'open') orbPanelShow(false);
   // The sound, and the button that turns it off, are the open orb's too:
   // back in the corner it is quiet, whatever was playing.

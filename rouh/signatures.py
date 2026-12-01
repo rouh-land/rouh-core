@@ -74,4 +74,7 @@ def put(who, new, reply) -> dict:
 
 def for_mail(who, *, answering: bool) -> str:
     """The signature an email goes out with: the reply one when it answers or forwards."""
-    return get(who)[ANSWER if answering else NEW]
+    from . import made_by
+
+    # With the owner's yes only, a quiet "Made by Rouh" line under it (`rouh/made_by.py`).
+    return made_by.under_signature(get(who)[ANSWER if answering else NEW], who)

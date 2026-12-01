@@ -9746,6 +9746,7 @@ function settingsLoad() {
   locLoad();
   modelsLoad();
   sigLoad();
+  madeLoad();
   profLoad();
   meLoad();
   briefSettingsLoad();
@@ -11138,6 +11139,56 @@ $('sigForm').addEventListener('submit', function (e) {
     SIG.saving = false;
     $('sigSave').disabled = false;
     $('sigSaid').textContent = 'That could not be saved. Try again in a moment.';
+  });
+});
+
+/* ---------- Settings: Made by Rouh ----------
+ *
+ * Two switches of the person's own, both off until they tick one (`rouh/made_by.py`): a quiet
+ * line at the foot of what they share, and under their signature. Each is saved as it is
+ * ticked, and what was kept is drawn back.
+ */
+
+function madeDraw(data) {
+  $('madePages').checked = !!data.pages;
+  $('madeMail').checked = !!data.mail;
+  if (data.line) $('madeLine').textContent = data.line;
+}
+
+function madeSaid(data) {
+  var on = [];
+  if (data.pages) on.push('on pages you share');
+  if (data.mail) on.push('under your emails');
+  return on.length ? 'The line shows ' + on.join(' and ') + '.' : 'Both are off: nothing says where it came from.';
+}
+
+function madeLoad() {
+  if (typeof fetch !== 'function') return Promise.resolve();
+  return fetch('/api/settings/made-by', { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) { if (data) madeDraw(data); })
+    .catch(function () { /* the boxes stay as drawn: off */ });
+}
+
+[['madePages', 'pages'], ['madeMail', 'mail']].forEach(function (pair) {
+  $(pair[0]).addEventListener('change', function () {
+    var box = $(pair[0]), sent = {};
+    sent[pair[1]] = box.checked;
+    $('madeSaid').textContent = 'Saving...';
+    fetch('/api/settings/made-by', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sent),
+    }).then(function (r) {
+      if (!r.ok) throw new Error('made-by ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      madeDraw(data);
+      $('madeSaid').textContent = 'Saved. ' + madeSaid(data);
+    }).catch(function () {
+      box.checked = !box.checked;
+      $('madeSaid').textContent = 'That could not be saved. Try again in a moment.';
+    });
   });
 });
 

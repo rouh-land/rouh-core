@@ -2221,6 +2221,11 @@ async def public_page(request: HttpRequest, token: str):
         log.info("sharing: %s is public but could not be read", found["rel"])
         return _page_response("This page is not there any more.", "text/plain", status=404,
                               headers=PUBLIC_HEADERS)
+    if kind.startswith("text/html"):
+        from rouh import made_by
+
+        body = made_by.add_footer(body, await asyncio.to_thread(
+            made_by.pages_on, found["owner_id"], found.get("org_id", "")))
     return _page_response(body, kind, headers=PUBLIC_HEADERS)
 
 
@@ -2268,6 +2273,11 @@ async def _task_response(found: dict, at: str, base: str, headers: dict,
         log.info("sharing: a place in the shared task %s could not be read", found["rel"])
         return _page_response("Not found.", "text/plain", status=404, headers=headers)
     if kind.startswith("text/html"):
+        # The owner's quiet "Made by Rouh" line, only when they turned it on (`rouh/made_by.py`).
+        from rouh import made_by
+
+        body = made_by.add_footer(body, await asyncio.to_thread(
+            made_by.pages_on, found["owner_id"], found.get("org_id", "")))
         # A page of it links to files to take away (`taskshare.file_link`), which a
         # page sandboxed with no `allow-downloads` is not let save.
         headers = {**headers, "Content-Security-Policy":

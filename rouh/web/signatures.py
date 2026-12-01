@@ -33,3 +33,27 @@ async def settings_signatures(request: HttpRequest):
     kept = await sync_to_async(signatures.put)(
         me, sent.get(signatures.NEW, ""), sent.get(signatures.ANSWER, ""))
     return answer({"ok": True, **kept, "most": signatures.MOST})
+
+
+@only("GET", "POST")
+async def settings_made_by(request: HttpRequest):
+    """GET and POST /api/settings/made-by: the two "Made by Rouh" switches (`rouh/made_by.py`).
+
+    POST {"pages": bool} or {"mail": bool}, or both; what is kept comes back.
+    """
+    from rouh import made_by
+
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("sign in", 401)
+    if request.method == "GET":
+        return answer({**(await sync_to_async(made_by.get)(me)), "line": made_by.LINE})
+    sent = body_of(request)
+    changes = {}
+    for key in (made_by.PAGES, made_by.MAIL):
+        if key in sent:
+            if not isinstance(sent[key], bool):
+                return refuse("A switch is true or false.", 400)
+            changes[key] = sent[key]
+    kept = await sync_to_async(made_by.put)(me, **changes)
+    return answer({"ok": True, **kept, "line": made_by.LINE})

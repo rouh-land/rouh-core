@@ -56,7 +56,7 @@ WORDS: list[dict] = [
     {"word": "canvas", "say": "The wide part of the screen beside the chat, where pages and cards open.", "href": ""},
     {"word": "gene", "say": "One of Rouh's abilities, which can be switched on and off on its own.", "href": ""},
     {"word": "genes", "say": "Rouh's abilities, each of which can be switched on and off on its own.", "href": ""},
-    {"word": "orb", "say": "The round light that shows what Rouh is doing: listening, thinking or speaking.", "href": ""},
+    {"word": "orb", "say": "The round button in the corner: the live picture of what Rouh is doing, and the button that opens the menu.", "href": ""},
 ]
 
 

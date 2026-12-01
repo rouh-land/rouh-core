@@ -594,14 +594,17 @@ def friendly(exc) -> str:
     if status == 404:
         return "Luna is not available to my OpenAI API key."
     if status == 429:
-        return "Luna is rate limiting me. Give me a moment."
+        return "OpenAI asked Rouh to slow down: too many requests at once. Ask me again in a minute."
     if isinstance(exc, LunaFailed):
-        return "Luna stopped part way through: " + (exc.message or exc.code or "no reason given") + "."
+        return ("Luna stopped part way through (" + (exc.message or exc.code or "no reason given") + "). "
+                "Send your message again.")
     if retrying.is_failure_status(status):
-        return f"The call to Luna failed ({status})."
+        return (f"OpenAI could not answer just now (error {status}). Ask me again in a minute; if it keeps "
+                "happening, the cause is on OpenAI's status page.")
     if type(exc).__name__ in ("APIConnectionError", "APITimeoutError"):
-        return "I could not reach OpenAI to ask Luna."
-    return "The call to Luna failed part way through, without saying why."
+        return ("The connection to OpenAI dropped before my answer was finished. Nothing was lost on your side: "
+                "send your message again.")
+    return "OpenAI stopped part way through my answer without saying why. Send your message again."
 
 
 # --- the turn ---------------------------------------------------------------

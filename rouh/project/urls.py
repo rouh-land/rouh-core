@@ -568,6 +568,7 @@ urlpatterns = [
     path("api/settings/models/keys", defaults.settings_models_keys),
     path("api/models/vote", defaults.models_vote),
     path("api/settings/signatures", signatures.settings_signatures),
+    path("api/settings/made-by", signatures.settings_made_by),
     path("api/settings/google", google.settings_google),
     path("api/settings/google/client", google.save_client),
     path("api/settings/google/client/remove", google.remove_client),

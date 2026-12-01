@@ -271,7 +271,7 @@
   "page-boxes": {
    "name": "Boxes",
    "heading": "Boxes",
-   "say": "Places that collect things for you, such as files sent in, each opened on its own.",
+   "say": "Safes for secrets, such as a password: what you put in a box is sealed, and the AI never sees it. Each opens on its own.",
    "lesson": "box"
   },
   "page-live-browser": {

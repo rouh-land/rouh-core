@@ -480,7 +480,9 @@ function ouPaintLevel(u) {
   // What is not in these dollars is said in the side column (`ouPaintSide`); what is left
   // here is about the log itself.
   var notes = [];
-  if (before.none) notes.push('The log begins on ' + ouDay(u.began) + ', so there is nothing before this to compare with.');
+  // A log with no calls in it at all has no first day to name.
+  if (before.none) notes.push(u.began ? 'The log begins on ' + ouDay(u.began) + ', so there is nothing before this to compare with.'
+    : 'Nothing has been paid for yet, so there is nothing before this to compare with.');
   if (u.began && u.period.from < u.began && !before.none) notes.push('The log begins on ' + ouDay(u.began) + '.');
   if (notes.length) {
     var n = el('p', 'ou-note');

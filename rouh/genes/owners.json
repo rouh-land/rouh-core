@@ -643,6 +643,7 @@
     "rouh/mailer.py",
     "rouh/outside_links.py",
     "rouh/signatures.py",
+    "rouh/made_by.py",
     "rouh/mail_attachments.py",
     "rouh/ghosts.py",
     "rouh/my_card.py",

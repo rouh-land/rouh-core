@@ -243,8 +243,12 @@ def friendly(exc, model: str) -> str:
     if status == 404:
         return f"{model_name(model)} is not available to my {who} API key."
     if status == 429:
-        return f"{who} is rate limiting me. Give me a moment."
-    return f"{model_name(model)} could not answer just now ({llm.failure(exc)})."
+        return f"{who} asked Rouh to slow down: too many requests at once. Ask me again in a minute."
+    if status is None and "Connection" in type(exc).__name__:
+        return (f"The connection to {who} dropped before my answer was finished. "
+                "Nothing was lost on your side: send your message again.")
+    return (f"{model_name(model)} could not answer just now ({llm.failure(exc)}). "
+            "Ask me again in a minute.")
 
 
 async def turn(brain, session_id: str, user_content, emit, on_sentence, model: str,

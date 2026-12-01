@@ -2860,6 +2860,26 @@ with {% asset %}, which gives it its hashed address.
                 <p class="settings-help" id="sigSaid" role="status"></p>
               </form>
             </section>
+
+            {% comment %} Where what other people see from Rouh comes from: a quiet line
+                 on the pages this person shares and under their emails, each off until
+                 they turn it on (`rouh/made_by.py`; workspace task 197, step 197-22).
+                 Saved as each box is ticked. {% endcomment %}
+            <section class="setting-card" aria-labelledby="madeHead">
+              <h4 id="madeHead">Made by Rouh</h4>
+              <p class="settings-help">People you share with, and people you write to, never chose to meet Rouh. If you like, one quiet line at the very end says where it came from: <q id="madeLine">Made by Rouh, my own AI. rouh.land</q></p>
+              <div class="setting-form made-checks">
+                <label class="made-check" for="madePages">
+                  <input type="checkbox" id="madePages">
+                  <span>At the foot of pages and tasks I share</span>
+                </label>
+                <label class="made-check" for="madeMail">
+                  <input type="checkbox" id="madeMail">
+                  <span>Under my signature on emails Rouh sends for me</span>
+                </label>
+                <p class="settings-help" id="madeSaid" role="status">Both are off until you tick one.</p>
+              </div>
+            </section>
           </div>
 
           {% comment %} Trusted contacts: who Rouh may deal with by email, by exact address
@@ -5294,6 +5314,9 @@ with {% asset %}, which gives it its hashed address.
   <button id="orbPlug" class="orb-plug orb-plug-corner" type="button" hidden
           aria-label="On battery power"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 1.5v3.2M10.5 1.5v3.2M3.5 4.7h9v2.6a4.5 4.5 0 0 1-9 0zM8 11.8v2.7"/></svg></button>
   <div id="orbPlugSays" class="orb-plug-says" role="status" hidden></div>
+  {# What today has cost, at a glance, beside the circle (app/orb.js, costPaint). #}
+  <button id="orbCost" class="orb-cost" type="button" hidden
+          aria-label="What today has cost"><span id="orbCostSays">$0.00 today</span></button>
 
   {# What a part of the shape is, opened by clicking it. #}
   <div id="nodeCard" class="node-card-wrap" hidden>

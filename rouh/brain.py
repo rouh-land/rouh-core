@@ -2900,11 +2900,14 @@ def _server_result(block) -> dict:
 #: a person can do anything about, or wait out, are worth a sentence of their
 #: own; the rest fall through to the status.
 _SAID_OF = {
-    "overloaded_error": "The model is overloaded and would not answer. "
-                        "Ask me again in a moment.",
-    "billing_error": "My API account will not take the request: it is a billing problem.",
-    "permission_error": "My API key is not allowed to do that.",
-    "not_found_error": "That model does not exist for my API key.",
+    "overloaded_error": "Anthropic is too busy to answer right now. Nothing is wrong on your side: "
+                        "ask me again in a minute.",
+    "billing_error": "Anthropic will not take the request because of a billing problem on the account "
+                     "Rouh's key belongs to. Check its billing page, then ask again.",
+    "permission_error": "Rouh's Anthropic key is not allowed to do that. Check the key in Anatomy, "
+                        "Behaviour, Models.",
+    "not_found_error": "The model picked for this is not available to Rouh's Anthropic key. Pick another "
+                       "in Anatomy, Behaviour, Models.",
 }
 
 
@@ -2926,7 +2929,13 @@ def _friendly(exc: anthropic.APIStatusError) -> str:
     if plain:
         return plain
     if isinstance(exc, anthropic.RateLimitError):
-        return "I'm being rate limited. Give me a moment."
+        return ("Anthropic asked Rouh to slow down: too many requests at once. Nothing is wrong on your "
+                "side: ask me again in a minute.")
+    # The line to the model dropped part way through (workspace task 197, step 197-22): plain
+    # words and the next step, rather than a failure that "did not say why", which reads as a bug.
+    if isinstance(exc, anthropic.APIConnectionError):
+        return ("The connection to Anthropic dropped before my answer was finished. Nothing was lost "
+                "on your side: send your message again.")
     back = retrying.capped(exc)
     if back is not False:
         return retrying.capped_words(back)
@@ -2934,7 +2943,9 @@ def _friendly(exc: anthropic.APIStatusError) -> str:
     if kind in _SAID_OF:
         return _SAID_OF[kind]
     if retrying.is_failure_status(retrying.status_of(exc)):
-        return f"The model call failed ({exc.status_code})."
+        return (f"Anthropic could not answer just now (error {exc.status_code}). "
+                "Ask me again in a minute; if it keeps happening, the cause is on Anthropic's status page.")
     if kind:
-        return f"The model call failed part way through: {kind.replace('_', ' ')}."
-    return "The model call failed part way through, without saying why."
+        return (f"Anthropic stopped part way through my answer ({kind.replace('_', ' ')}). "
+                "Send your message again.")
+    return "Anthropic stopped part way through my answer without saying why. Send your message again."
