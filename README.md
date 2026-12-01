@@ -5,7 +5,7 @@ You talk to it or type, it answers out loud, and it puts anything worth reading 
 It does real work for you in the background (research, writing, code, mail, calendar), asks before anything that matters, and changes its own code when you ask it for something new.
 
 Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`).
-Website and downloads: [rouh.land](https://rouh.land/).
+Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](https://rouh.land/docs/): install, the first week, [how a change is tested, kept or undone](https://rouh.land/docs/changes/), costs, privacy, and [coming from OpenClaw or Hermes](https://rouh.land/coming-from/).
 
 [![Watch Rouh build a feature into itself: a two-minute demo video](docs/images/rouh-demo-video.jpg)](https://rouh.land/#demo)
 
@@ -133,6 +133,8 @@ Every setting is an environment variable, listed with its reasoning in `rouh/con
 **If you are an AI coding agent:** read [AGENTS.md](AGENTS.md) before you change anything. It is the standing instruction for every person and agent working here: there are no committed tests, every change is proved by driving the real app in a browser, and `./e2e.sh serve` stands up a throwaway copy of Rouh with a test account and nothing that reaches the network.
 
 ## Where to read more
+
+The short version of all of it is [rouh.land/docs](https://rouh.land/docs/), with honest comparisons with [OpenClaw](https://rouh.land/compare/openclaw/) and [Hermes Agent](https://rouh.land/compare/hermes/).
 
 | File | What it is |
 |---|---|
