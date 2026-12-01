@@ -1196,4 +1196,415 @@ if (swiftOn('brief_steps') && SWIFT.code && !FRAMED) {
   }());
 }
 
+/* ---------- night 60: rouh/build_keen.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var KEEN = (function () {
+  try {
+    var node = document.getElementById('rouhBuildKeen');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function keenOn(name) { return KEEN.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function keenUsed(name, event, detail) {
+  realFetch('/api/build-keen', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A part of the screen, as a brief is told it: its kind, its words and where it is.
+ * @param {Element} node */
+function partSaid(node) {
+  /** @param {Element} n */
+  var step = function (n) {
+    var s = n.tagName.toLowerCase();
+    if (n.id) return s + '#' + n.id;
+    var cls = Array.prototype.slice.call(n.classList, 0, 2).filter(function (c) { return !/^(on|open|active|hidden|show)$/.test(c); });
+    return s + (cls.length ? '.' + cls.join('.') : '');
+  };
+  var path = [];
+  for (var at = /** @type {Element | null} */ (node); at && at !== document.body && path.length < 4; at = at.parentElement) {
+    path.unshift(step(at));
+    if (at.id) break;
+  }
+  var words = String(/** @type {HTMLElement} */ (node).innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+  if (words.length > 80) words = words.slice(0, 80).replace(/\s+\S*$/, '') + '…';
+  var name = node.getAttribute('aria-label') || node.getAttribute('title') || '';
+  var kind = node.getAttribute('role') || node.tagName.toLowerCase();
+  var r = node.getBoundingClientRect();
+  // A short label ("Save") is one of many: the part it sits in says which.
+  var within = '';
+  if ((words || name).length < 24) {
+    for (var up = node.parentElement, i = 0; up && up !== document.body && i < 5; up = up.parentElement, i++) {
+      var first = String(/** @type {HTMLElement} */ (up).innerText || '').split('\n').map(function (l) { return l.trim(); })
+        .filter(Boolean)[0] || '';
+      if (first && first !== words && first !== name) { within = ', in the part that starts "' + first.slice(0, 60) + '"'; break; }
+    }
+  }
+  return kind + (words ? ' saying "' + words + '"' : name ? ' named "' + name + '"' : '') + within
+    + ' (' + path.join(' > ') + '), ' + Math.round(r.width) + ' by ' + Math.round(r.height)
+    + ' at ' + Math.round(r.left) + ',' + Math.round(r.top);
+}
+
+/** A brief opened in Start a run on Rouh's code, its caret at the end. @param {string} brief */
+function keenStart(brief) {
+  oneStartOpen({ brief: brief, space: KEEN.code, agent: 'claude' });
+  window.setTimeout(function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }, 60);
+}
+
+/* brief_console */
+
+/** The newest warnings and errors written to this page's console, oldest first. @type {{at: number, level: string, said: string}[]} */
+var CONSOLE = [];
+var CONSOLE_KEPT = 8;
+var CONSOLE_FOR = 30 * 60 * 1000;
+
+/** @param {any[]} args */
+function consoleWords(args) {
+  return args.map(function (a) {
+    if (a instanceof Error) return a.name + ': ' + a.message;
+    if (typeof a === 'string') return a;
+    try { return JSON.stringify(a); } catch (err) { return String(a); }
+  }).join(' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
+/** The console's lines, as a brief is told them; "" when there are none. */
+function consoleLine() {
+  var now = Date.now();
+  var kept = CONSOLE.filter(function (c) { return now - c.at < CONSOLE_FOR; });
+  if (!kept.length) return '';
+  return ['What the screen\'s console said:'].concat(kept.map(function (c) {
+    return '- ' + clock(c.at) + ' ' + c.level + ': ' + c.said;
+  })).join('\n');
+}
+
+if (keenOn('brief_console') && KEEN.code && !FRAMED) {
+  ['warn', 'error'].forEach(function (level) {
+    var con = /** @type {any} */ (console);
+    var was = con[level];
+    con[level] = function () {
+      try {
+        var said = consoleWords(Array.prototype.slice.call(arguments));
+        var last = CONSOLE[CONSOLE.length - 1];
+        if (said && !(last && last.said === said)) {
+          CONSOLE.push({ at: Date.now(), level: level === 'warn' ? 'warning' : 'error', said: said });
+          if (CONSOLE.length > CONSOLE_KEPT) CONSOLE.shift();
+        } else if (last && last.said === said) last.at = Date.now();
+      } catch (err) { /* never in the way of the console itself */ }
+      return was.apply(console, arguments);
+    };
+  });
+  // Into the brief as it is sent, from the screen it was started on: in capture, so before Start a run reads it.
+  document.addEventListener('submit', function (e) {
+    var form = $('oneStartForm');
+    if (!form || e.target !== form || spaceNow() !== KEEN.code) return;
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    var line = consoleLine();
+    if (!box || !line || !box.value.trim() || box.value.indexOf('What the screen\'s console said:') >= 0) return;
+    box.value = box.value.replace(/\s+$/, '') + '\n\n' + line;
+    keenUsed('brief_console', 'started', (line.split('\n').length - 1) + ' lines on ' + location.pathname);
+  }, true);
+}
+
+/* wide_screen */
+
+var WIDE = { timer: 0, path: '' };
+
+/** The part inside a box that runs furthest past the box's right edge, its own box or the words in
+ * it: the innermost such part, since its holders run past by the same.
+ * @param {Element} box @param {number} edge @returns {{node: Element, over: number} | null} */
+function wideCulprit(box, edge) {
+  /** @type {{node: Element, over: number} | null} */
+  var worst = null;
+  var all = box.querySelectorAll('*');
+  for (var i = 0; i < all.length; i++) {
+    var n = all[i];
+    if (n.closest('[hidden], [aria-hidden="true"], svg *, script, style')) continue;
+    var r = n.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    var right = r.right;
+    // Words that run out of their own box (a long address with nowhere to break) count from where they end.
+    if (n.scrollWidth > n.clientWidth + 2 && n.clientWidth > 0 && getComputedStyle(n).overflowX === 'visible') {
+      right = Math.max(right, r.left + n.scrollWidth);
+    }
+    if (right <= edge + 2) continue;
+    var over = right - edge;
+    if (!worst || over >= worst.over - 1) worst = { node: n, over: Math.max(over, worst ? worst.over : 0) };
+  }
+  return worst;
+}
+
+/** A part of the screen that makes the page, or one of its panes, slide sideways: the part and by
+ * how much, or null. A pane is a box that scrolls up and down; one made to scroll sideways only (a
+ * row of tabs, a wide table's own frame) is left alone, as is a line cut short with an ellipsis in its own box.
+ * @returns {{node: Element, over: number} | null} */
+function wideFind() {
+  var doc = document.documentElement;
+  if (doc.scrollWidth > doc.clientWidth + 2) {
+    var got = wideCulprit(document.body, doc.clientWidth);
+    if (got) return got;
+  }
+  var boxes = document.body.querySelectorAll('*');
+  for (var i = 0; i < boxes.length; i++) {
+    var box = boxes[i];
+    if (box.scrollWidth <= box.clientWidth + 2 || box.clientHeight < 120 || box.clientWidth < 200) continue;
+    var cs = getComputedStyle(box);
+    // A pane that scrolls up and down and also slides, or cuts off, sideways: a part is too wide for it.
+    if (!/auto|scroll/.test(cs.overflowY) || !/auto|scroll|hidden|clip/.test(cs.overflowX)) continue;
+    if (box.closest('dialog:not([open]), [hidden], [aria-hidden="true"], pre, code, table, .xterm, .one-term-wrap')) continue;
+    var r = box.getBoundingClientRect();
+    if (!r.width || r.right < 0 || r.left > window.innerWidth) continue;
+    var found = wideCulprit(box, r.left + (parseFloat(cs.borderLeftWidth) || 0) + box.clientWidth);
+    if (found) return found;
+  }
+  return null;
+}
+
+function wideLook() {
+  var path = location.pathname;
+  try { if (sessionStorage.getItem('rouh.wide.' + path)) return; } catch (err) { /* said in this page only */ }
+  var got = wideFind();
+  if (!got) return;
+  try { sessionStorage.setItem('rouh.wide.' + path, '1'); } catch (err) { /* said in this page only */ }
+  var part = partSaid(got.node);
+  var over = Math.round(got.over);
+  var brief = [
+    'A screen of Rouh\'s is wider than the window, and the screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight
+      + (window.innerWidth <= 600 ? ', a phone' : '') + ', a part runs ' + over + ' px past the right edge: ' + part + '.',
+    '',
+    'Make it fit the window at this width and at 390 and 1440, with nothing sliding sideways and no words cut, show it, and land it.'
+  ].join('\n');
+  notify('This screen is wider than the window.', {
+    tone: 'warning', kind: 'wide_screen',
+    body: 'A part of ' + screenName() + ' runs ' + over + ' px past the right edge, so the screen may slide sideways or cut words off. '
+      + (KEEN.code ? 'Fix it starts a run to make it fit.' : 'Tell whoever looks after this Rouh.'),
+    action: KEEN.code ? {
+      label: 'Fix it',
+      run: function () { keenUsed('wide_screen', 'fixed', path + ' ' + over + ' px'); keenStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+function wideSoon() {
+  window.clearTimeout(WIDE.timer);
+  WIDE.timer = window.setTimeout(wideLook, 1800);
+}
+
+if (keenOn('wide_screen') && !FRAMED) {
+  window.addEventListener('load', wideSoon);
+  window.addEventListener('resize', wideSoon);
+  wideSoon();
+  window.setInterval(function () {
+    if (location.pathname !== WIDE.path) { WIDE.path = location.pathname; wideSoon(); }
+  }, 1000);
+}
+
+/* point_at */
+
+var POINT = { on: false, keep: false, at: /** @type {Element | null} */ (null) };
+
+function pointEnd() {
+  POINT.on = false;
+  var ring = $('pointAtRing');
+  if (ring) ring.remove();
+  var bar = $('pointAtBar');
+  if (bar) bar.remove();
+  document.documentElement.classList.remove('pointing-at');
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  if (dlg && !dlg.open) dlg.showModal();
+}
+
+/** @param {Element} node */
+function pointPick(node) {
+  var line = 'The part I mean: ' + partSaid(node) + ', on ' + screenName() + ' (' + location.pathname + ').';
+  pointEnd();
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+  if (box) {
+    box.value = box.value.replace(/\s+$/, '') + (box.value.trim() ? '\n\n' : '') + line + '\n';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
+  keenUsed('point_at', 'pointed', location.pathname + ' ' + node.tagName.toLowerCase());
+}
+
+/** @param {number} x @param {number} y @returns {Element | null} */
+function pointUnder(x, y) {
+  var n = document.elementFromPoint(x, y);
+  if (!n || n.closest('#pointAtBar')) return null;
+  // A part with words or a name, rather than the line inside a button's picture.
+  var up = n.closest('button, a, input, select, textarea, label, summary, li, p, h1, h2, h3, h4, td, th, img, [role]');
+  return up || n;
+}
+
+function pointStart() {
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  if (!dlg) return;
+  POINT.on = true;
+  POINT.keep = true;
+  dlg.close();
+  document.documentElement.classList.add('pointing-at');
+  var ring = el('div', 'point-at-ring');
+  ring.id = 'pointAtRing';
+  ring.hidden = true;
+  document.body.appendChild(ring);
+  var bar = el('div', 'point-at-bar');
+  bar.id = 'pointAtBar';
+  bar.setAttribute('role', 'status');
+  bar.appendChild(el('p', null, 'Press the part of the screen you mean.'));
+  var stop = el('button', 'ctl small', 'Stop pointing');
+  stop.type = 'button';
+  stop.addEventListener('click', function (e) { e.stopPropagation(); pointEnd(); });
+  bar.appendChild(stop);
+  document.body.appendChild(bar);
+}
+
+if (keenOn('point_at') && KEEN.code && !FRAMED) {
+  (function () {
+    var box = $('oneStartBrief');
+    var dlg = $('oneStartDialog');
+    if (!box || !dlg) return;
+    var row = el('div', 'brief-where point-at-row');
+    row.id = 'pointAtRow';
+    row.hidden = true;
+    row.appendChild(el('p', 'brief-where-say', 'Is it one part of the screen? Point at it, and it is written here.'));
+    var go = el('button', 'ctl small', 'Point at it');
+    go.type = 'button';
+    go.id = 'pointAtBtn';
+    go.addEventListener('click', pointStart);
+    row.appendChild(go);
+    var at = box.closest('.field, label') || box;
+    if (!at.parentNode) return;
+    at.parentNode.insertBefore(row, at.nextSibling);
+    var draw = function () { row.hidden = spaceNow() !== KEEN.code; };
+    new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) { draw(); window.setTimeout(draw, 400); } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    var pick = $('oneStartSpace');
+    if (pick) pick.addEventListener('change', draw);
+    // Stepping aside is not closing: what the dialog holds (its pictures, its page) stays, so the
+    // dialog's own close is not told of it. In capture, at the dialog, before its own listeners.
+    dlg.addEventListener('close', function (e) {
+      if (!POINT.keep) return;
+      POINT.keep = false;
+      e.stopImmediatePropagation();
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (!POINT.on) return;
+      var n = pointUnder(e.clientX, e.clientY);
+      var ring = $('pointAtRing');
+      if (!ring) return;
+      POINT.at = n;
+      if (!n) { ring.hidden = true; return; }
+      var r = n.getBoundingClientRect();
+      ring.hidden = false;
+      ring.style.left = Math.round(r.left - 3) + 'px';
+      ring.style.top = Math.round(r.top - 3) + 'px';
+      ring.style.width = Math.round(r.width + 6) + 'px';
+      ring.style.height = Math.round(r.height + 6) + 'px';
+    }, true);
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (t) {
+      document.addEventListener(t, function (e) {
+        if (!POINT.on || e.target instanceof Element && e.target.closest('#pointAtBar')) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
+    });
+    document.addEventListener('click', function (e) {
+      if (!POINT.on || e.target instanceof Element && e.target.closest('#pointAtBar')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var n = pointUnder(e.clientX, e.clientY);
+      if (n) pointPick(n);
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (POINT.on && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pointEnd(); }
+    }, true);
+  }());
+}
+
+/* select_fix */
+
+/** @type {HTMLButtonElement | null} */
+var FIX_BUTTON = null;
+var FIX = { words: '', part: '' };
+
+/** The part of Rouh's own screen a selection is in, or null where words are not the screen's. @param {Node | null} node */
+function fixPartOf(node) {
+  var at = node && (node.nodeType === 1 ? /** @type {Element} */ (node) : node.parentElement);
+  if (!at || !at.closest) return null;
+  if (at.closest('input, textarea, [contenteditable="true"], [contenteditable=""], iframe, .transcript, #transcript, '
+    + 'dialog, .select-ask, .select-fix, .one-term-wrap, .xterm, pre, code')) return null;
+  return at;
+}
+
+function fixHide() { if (FIX_BUTTON) FIX_BUTTON.hidden = true; }
+
+function fixButton() {
+  if (FIX_BUTTON) return FIX_BUTTON;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'select-ask select-fix'));
+  b.type = 'button';
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>';
+  b.appendChild(el('span', null, 'Fix this'));
+  b.hidden = true;
+  b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  b.addEventListener('click', fixIt);
+  document.body.appendChild(b);
+  FIX_BUTTON = b;
+  return b;
+}
+
+function fixLook() {
+  var sel = window.getSelection();
+  var words = sel && !sel.isCollapsed ? String(sel.toString()).replace(/\s+/g, ' ').trim() : '';
+  var at = words && sel ? fixPartOf(sel.anchorNode) : null;
+  if (!words || !at || !sel || !fixPartOf(sel.focusNode) || words.length < 2 || words.length > 400 || !/\p{L}/u.test(words)) { fixHide(); return; }
+  var rect = sel.getRangeAt(0).getBoundingClientRect();
+  if (!rect.width && !rect.height) { fixHide(); return; }
+  FIX.words = words.length > 240 ? words.slice(0, 240).replace(/\s+\S*$/, '') + '…' : words;
+  var holder = at.closest('button, a, li, p, h1, h2, h3, h4, td, th, label, section, article') || at;
+  FIX.part = partSaid(holder);
+  var b = fixButton();
+  b.hidden = false;
+  var w = b.offsetWidth, h = b.offsetHeight;
+  var left = rect.left + rect.width / 2 - w / 2;
+  // Beside Ask Rouh what this means, when that is offered for the same words.
+  var ask = /** @type {HTMLElement | null} */ (document.querySelector('.select-ask:not(.select-fix):not([hidden])'));
+  if (ask) left = ask.getBoundingClientRect().right + 8;
+  left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+  var top = rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8;
+  b.style.left = Math.round(left) + 'px';
+  b.style.top = Math.round(Math.max(8, top)) + 'px';
+}
+
+function fixIt() {
+  var words = FIX.words, part = FIX.part;
+  fixHide();
+  if (!words) return;
+  try { (window.getSelection() || { removeAllRanges: function () {} }).removeAllRanges(); } catch (err) { /* nothing selected */ }
+  keenUsed('select_fix', 'started', location.pathname + ': ' + words.slice(0, 60));
+  keenStart(['On ' + screenName() + ' (' + location.pathname + '), these words:', '', '> ' + words, '',
+    'They are in ' + part + '.', '', 'What is wrong with them: '].join('\n'));
+}
+
+if (keenOn('select_fix') && KEEN.code && !FRAMED) {
+  var FIX_TIMER = 0;
+  document.addEventListener('selectionchange', function () {
+    window.clearTimeout(FIX_TIMER);
+    FIX_TIMER = window.setTimeout(fixLook, 300);
+  });
+  window.addEventListener('scroll', fixHide, true);
+  window.addEventListener('resize', fixHide);
+}
+
 export { troubleOpen };

@@ -5070,6 +5070,159 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py"
    ]
+  },
+  "n60-brief-console": {
+   "name": "What the screen's console said, in a run's brief",
+   "what": "Start a run on Rouh's code from a screen carries the newest warnings and errors that screen wrote to the browser's console, which no run could read before.",
+   "switch": "brief_console",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code from a screen and its brief was given what that screen's console said"
+    }
+   },
+   "files": [
+    "rouh/build_keen.py",
+    "rouh/web/build_keen.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-wide-screen": {
+   "name": "A screen wider than the window says so, with Fix it",
+   "what": "A part of one of Rouh's screens that runs past the window's right edge is said once for that screen, naming the part and by how much, with Fix it, which opens Start a run on Rouh's code with it written.",
+   "switch": "wide_screen",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on a notice that a screen is wider than the window"
+    }
+   },
+   "files": [
+    "rouh/build_keen.py",
+    "rouh/web/build_keen.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-point-at": {
+   "name": "Point at it, in Start a run",
+   "what": "Start a run on Rouh's code has Point at it: the dialog steps aside, the part under the pointer is outlined, and the part pressed is written into the brief by its words, kind and place.",
+   "switch": "point_at",
+   "signals": {
+    "events": {
+     "pointed": "You pressed Point at it in Start a run and pressed the part of the screen you meant"
+    }
+   },
+   "files": [
+    "rouh/build_keen.py",
+    "rouh/web/build_keen.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-select-fix": {
+   "name": "Select words, then Fix this",
+   "what": "Words selected on one of Rouh's own screens get a Fix this button, which opens Start a run on Rouh's code with the words quoted, the screen and the part they are in.",
+   "switch": "select_fix",
+   "signals": {
+    "events": {
+     "started": "You selected words on a screen and pressed Fix this"
+    }
+   },
+   "files": [
+    "rouh/build_keen.py",
+    "rouh/web/build_keen.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-dates-plain": {
+   "name": "Dates in an answer in plain words",
+   "what": "A date an answer passes on the way a machine writes it (2026-12-03T14:00:00Z) is shown as a person says it, in the person's own time and language, with the machine's form in its tooltip.",
+   "switch": "dates_plain",
+   "signals": {
+    "events": {
+     "shown": "An answer you read had its machine-written dates shown in plain words"
+    }
+   },
+   "files": [
+    "rouh/first_ease.py",
+    "rouh/web/first_ease.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-why-disabled": {
+   "name": "A button that cannot be pressed says why",
+   "what": "A press on a greyed-out button says beside it why it cannot be used now, in its own words, which were only in a tooltip a phone never shows.",
+   "switch": "why_disabled",
+   "signals": {
+    "events": {
+     "explained": "You pressed a greyed-out button and were told why it cannot be used"
+    }
+   },
+   "files": [
+    "rouh/first_ease.py",
+    "rouh/web/first_ease.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-hold-tip": {
+   "name": "Hold a button to see what it does",
+   "what": "On a phone, holding one of the icon buttons under the chat's box says what it does, and letting go does not press it.",
+   "switch": "hold_tip",
+   "signals": {
+    "events": {
+     "held": "You held a button under the chat's box on a phone to see what it does"
+    }
+   },
+   "files": [
+    "rouh/first_ease.py",
+    "rouh/web/first_ease.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n60-answer-keep": {
+   "name": "Keep an answer at the top",
+   "what": "Keep under an answer pins its first words to the top of that chat, with Show, which goes back to it, and Take it off, kept on this device for that chat.",
+   "switch": "answer_keep",
+   "signals": {
+    "events": {
+     "kept": "You pressed Keep under an answer",
+     "shown": "You pressed Show on an answer kept at the top of a chat"
+    }
+   },
+   "files": [
+    "rouh/first_ease.py",
+    "rouh/web/first_ease.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

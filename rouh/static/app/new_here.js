@@ -715,4 +715,371 @@ if (wayOn('rouh_words') || wayOn('steps_one') || wayOn('answer_reply')) {
   }
 }
 
+/* ---------- night 60: rouh/first_ease.py ---------- */
+
+/** @type {{on: string[]}} */
+var EASE = (function () {
+  try {
+    var node = document.getElementById('rouhFirstEase');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function easeOn(name) { return EASE.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function easeUsed(name, event, detail) {
+  fetch('/api/first-ease', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A small bubble beside a button, said for a few seconds: one at a time. */
+var BUBBLE = { node: /** @type {HTMLElement | null} */ (null), timer: 0 };
+
+function bubbleHide() {
+  window.clearTimeout(BUBBLE.timer);
+  if (BUBBLE.node) BUBBLE.node.hidden = true;
+}
+
+/** @param {Element} by @param {string} words @param {string} [lead] */
+function bubbleSay(by, words, lead) {
+  if (!BUBBLE.node) {
+    var b = el('div', 'composer-tip ease-bubble');
+    b.id = 'easeBubble';
+    b.setAttribute('role', 'status');
+    b.setAttribute('aria-live', 'polite');
+    b.hidden = true;
+    document.body.appendChild(b);
+    BUBBLE.node = b;
+  }
+  var tip = BUBBLE.node;
+  tip.textContent = '';
+  if (lead) tip.appendChild(el('b', null, lead + ' '));
+  tip.appendChild(document.createTextNode(words));
+  tip.hidden = false;
+  var r = by.getBoundingClientRect();
+  var w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))) + 'px';
+  // Above the whole composer when it is in it, never over the box the person types in.
+  var box = by.closest('.composer-box');
+  var top = box ? Math.min(r.top, box.getBoundingClientRect().top) : r.top;
+  var above = top - h - 8;
+  tip.style.top = Math.round(above >= 8 ? above : r.bottom + 8) + 'px';
+  window.clearTimeout(BUBBLE.timer);
+  BUBBLE.timer = window.setTimeout(bubbleHide, Math.max(3500, Math.min(9000, words.length * 70)));
+}
+
+/** A button's name, as it is said. @param {Element} b */
+function buttonName(b) {
+  var said = String(b.getAttribute('aria-label') || /** @type {HTMLElement} */ (b).innerText || b.textContent || '')
+    .replace(/\s+/g, ' ').trim();
+  return said.length > 40 ? said.slice(0, 40).replace(/\s+\S*$/, '') + '…' : said;
+}
+
+/** What a button says it does, or why it cannot: its tooltip's words. @param {Element} b */
+function buttonWords(b) {
+  var h = /** @type {HTMLElement} */ (b);
+  return String(h.dataset.tipTouch || h.dataset.tip || b.getAttribute('title') || b.getAttribute('aria-description') || '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/* dates_plain */
+
+/** A date or a time as a machine writes it: 2026-12-03, 2026-12-03 14:00, 2026-12-03T14:00:00Z. */
+var MACHINE_DATE = /\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?(?![\d:-])/g;
+
+/** Where a date is left as it is: code, links and what other genes have marked. */
+var DATE_SKIP = 'code, pre, a, kbd, samp, textarea, .plain-date, .rouh-word, .tap-choices, .cites';
+
+/** The date as a person says it, or '' for one that is not a real date. @param {RegExpExecArray} m */
+function datePlain(m) {
+  var y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1900 || y > 2200) return '';
+  var at;
+  if (m[4] && m[7]) at = new Date(m[0].replace(' ', 'T').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  else at = new Date(y, mo - 1, d, m[4] ? +m[4] : 0, m[5] ? +m[5] : 0);
+  if (isNaN(at.getTime()) || at.getDate() !== (m[7] ? at.getDate() : d)) return '';
+  /** @type {Intl.DateTimeFormatOptions} */
+  var how = { weekday: 'long', day: 'numeric', month: 'long' };
+  if (at.getFullYear() !== new Date().getFullYear()) how.year = 'numeric';
+  var said = at.toLocaleDateString(undefined, how);
+  if (m[4]) said += ', ' + at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return said;
+}
+
+/** @param {Element} turn @returns {number} how many dates were said plainly */
+function datesIn(turn) {
+  var n = 0;
+  answerBodies(turn).forEach(function (body) {
+    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    /** @type {Text[]} */
+    var texts = [];
+    for (var t = walk.nextNode(); t; t = walk.nextNode()) {
+      var up = t.parentElement;
+      if (up && !up.closest(DATE_SKIP) && /\d{4}-\d{2}-\d{2}/.test(String(t.nodeValue || ''))) texts.push(/** @type {Text} */ (t));
+    }
+    texts.forEach(function (text) {
+      var data = text.data, last = 0, m;
+      var frag = document.createDocumentFragment();
+      MACHINE_DATE.lastIndex = 0;
+      while ((m = MACHINE_DATE.exec(data))) {
+        var plain = datePlain(m);
+        if (!plain) continue;
+        frag.appendChild(document.createTextNode(data.slice(last, m.index)));
+        var span = el('span', 'plain-date', plain);
+        span.title = m[0];
+        frag.appendChild(span);
+        last = m.index + m[0].length;
+        n += 1;
+      }
+      if (!last) return;
+      frag.appendChild(document.createTextNode(data.slice(last)));
+      if (text.parentNode) text.parentNode.replaceChild(frag, text);
+    });
+  });
+  return n;
+}
+
+var DATES = { told: 0 };
+
+function datesDraw() {
+  answersDone().forEach(function (turn) {
+    var h = /** @type {HTMLElement} */ (turn);
+    if (h.dataset.datesPlain) return;
+    h.dataset.datesPlain = '1';
+    var n = datesIn(turn);
+    // Counted once an answer at a time, and only so many a visit: an old chat's history is not news.
+    if (n && DATES.told < 5) { DATES.told += 1; easeUsed('dates_plain', 'shown', n + (n === 1 ? ' date' : ' dates')); }
+  });
+}
+
+/* why_disabled */
+
+var WHY = { said: /** @type {string[]} */ ([]), pressed: /** @type {Element | null} */ (null), at: 0 };
+
+if (easeOn('why_disabled')) {
+  // A button greyed out by its own press, while it does its work, is not one that cannot be used.
+  document.addEventListener('click', function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    var b = t ? t.closest('button, [role="button"]') : null;
+    if (b) { WHY.pressed = b; WHY.at = Date.now(); }
+  }, true);
+  // A greyed-out button is never sent a click, but a press on it is still seen as it starts.
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    var b = t ? t.closest('button:disabled, [role="button"][aria-disabled="true"], button[aria-disabled="true"]') : null;
+    if (!b) { bubbleHide(); return; }
+    if (b === WHY.pressed && Date.now() - WHY.at < 4000) return;
+    var name = buttonName(b);
+    var words = buttonWords(b);
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var form = $('composer');
+    // A tooltip that only says what the button does gives no reason it is grey.
+    var says = !words || !!name && words.toLowerCase().indexOf(name.toLowerCase()) === 0;
+    // A button of the chat's box with no reason of its own, while the box is empty, waits for a message.
+    if (says && form && box && form.contains(b) && !box.value.trim()) words = 'Write your message in the box first.';
+    else if (says && words) {
+      // Its tooltip says what it does, not why it is grey: said as that.
+      words = 'What it does: ' + words.slice(name.length).replace(/^[\s:,.-]+/, '');
+    }
+    // Only a reason worth saying: a tooltip that is only the button's name says nothing new.
+    if (!words || words.toLowerCase() === name.toLowerCase() || words === 'What it does: ') return;
+    bubbleSay(b, words, name ? name + ' cannot be used now.' : 'This cannot be used now.');
+    if (WHY.said.indexOf(name) < 0) { WHY.said.push(name); easeUsed('why_disabled', 'explained', name); }
+  }, true);
+}
+
+/* hold_tip */
+
+var HOLD = { timer: 0, shown: 0, x: 0, y: 0 };
+var HOLD_MS = 500;
+
+if (easeOn('hold_tip')) {
+  (function () {
+    var line = $('composerControls') || document.querySelector('.composer-box');
+    if (!line) return;
+    var holder = line;
+    holder.classList.add('hold-tips');
+    holder.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') return;
+      var t = e.target instanceof Element ? e.target : null;
+      var b = t ? t.closest('button, [role="button"]') : null;
+      if (!b || !holder.contains(b) || /** @type {HTMLButtonElement} */ (b).disabled) return;
+      var words = buttonWords(b) || buttonName(b);
+      if (!words) return;
+      HOLD.x = e.clientX; HOLD.y = e.clientY;
+      window.clearTimeout(HOLD.timer);
+      HOLD.timer = window.setTimeout(function () {
+        HOLD.shown = Date.now();
+        var name = buttonName(b);
+        bubbleSay(b, words, name && name.length <= 24 && words.toLowerCase().indexOf(name.toLowerCase()) < 0 ? name + ':' : '');
+        easeUsed('hold_tip', 'held', name);
+      }, HOLD_MS);
+    });
+    var cancel = function () { window.clearTimeout(HOLD.timer); };
+    holder.addEventListener('pointerup', cancel);
+    holder.addEventListener('pointercancel', cancel);
+    holder.addEventListener('pointermove', function (e) {
+      if (Math.abs(e.clientX - HOLD.x) > 10 || Math.abs(e.clientY - HOLD.y) > 10) cancel();
+    });
+    // Letting go after the words were shown is not a press, and a held press opens no menu of the phone's.
+    holder.addEventListener('click', function (e) {
+      if (Date.now() - HOLD.shown < 1500) { HOLD.shown = 0; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    holder.addEventListener('contextmenu', function (e) {
+      if (Date.now() - HOLD.shown < 1500 || HOLD.timer) e.preventDefault();
+    });
+  }());
+}
+
+/* answer_keep */
+
+var KEEP_MOST = 3;
+var KEEP_LONG = 120;
+
+function keepChat() { return new URLSearchParams(location.search).get('chat') || 'conversation'; }
+
+/** @returns {{q: string, at: number}[]} */
+function keepRead() {
+  try {
+    var got = JSON.parse(localStorage.getItem('rouh.keep.' + keepChat()) || '[]');
+    return Array.isArray(got) ? got.filter(function (k) { return k && typeof k.q === 'string'; }) : [];
+  } catch (err) { return []; }
+}
+
+/** @param {{q: string, at: number}[]} list */
+function keepWrite(list) {
+  try { localStorage.setItem('rouh.keep.' + keepChat(), JSON.stringify(list.slice(0, KEEP_MOST))); } catch (err) { /* this page only */ }
+}
+
+/** An answer's first words, as it is kept and found again. @param {Element} turn */
+function keepQuote(turn) {
+  var words = answerBodies(turn).map(function (b) { return String(/** @type {HTMLElement} */ (b).innerText || b.textContent || ''); })
+    .join(' ').replace(/\s+/g, ' ').trim();
+  return words.length > KEEP_LONG ? words.slice(0, KEEP_LONG).replace(/\s+\S*$/, '') + '…' : words;
+}
+
+/** The answer on screen that a kept quote is, or null. @param {string} q */
+function keepFind(q) {
+  var all = answersDone();
+  for (var i = all.length - 1; i >= 0; i--) if (keepQuote(all[i]) === q) return all[i];
+  return null;
+}
+
+function keepStripDraw() {
+  var strip = $('keptAnswers');
+  if (!strip) return;
+  var list = keepRead();
+  strip.textContent = '';
+  strip.hidden = !list.length;
+  list.forEach(function (k, i) {
+    var row = el('div', 'kept-answer');
+    var p = el('p', 'kept-answer-say');
+    p.appendChild(el('b', null, 'Kept: '));
+    p.appendChild(document.createTextNode(k.q));
+    var show = el('button', 'ctl small', 'Show');
+    show.type = 'button';
+    show.setAttribute('aria-label', 'Show the kept answer');
+    show.addEventListener('click', function () {
+      var turn = keepFind(k.q);
+      easeUsed('answer_keep', 'shown', k.q.slice(0, 60));
+      if (!turn) { p.title = 'It is further up in this chat: scroll up to load it.'; bubbleSay(show, 'It is further up in this chat: scroll up to load it, then press Show again.'); return; }
+      turn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      turn.classList.remove('kept-flash');
+      void (/** @type {HTMLElement} */ (turn)).offsetWidth;
+      turn.classList.add('kept-flash');
+    });
+    var x = el('button', 'ask-quote-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Take it off the top');
+    x.title = 'Take it off the top';
+    x.addEventListener('click', function () {
+      var now = keepRead();
+      now.splice(i, 1);
+      keepWrite(now);
+      keepDraw();
+    });
+    row.append(p, show, x);
+    strip.appendChild(row);
+  });
+}
+
+var KEEP_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6"/></svg>';
+
+function keepButtonsDraw() {
+  var kept = keepRead().map(function (k) { return k.q; });
+  answersDone().forEach(function (turn) {
+    var row = turn.querySelector(':scope > .turn-acts');
+    if (!row) return;
+    var b = /** @type {HTMLButtonElement | null} */ (row.querySelector('.act-keep'));
+    var q = keepQuote(turn);
+    if (!q) return;
+    if (!b) {
+      b = /** @type {HTMLButtonElement} */ (el('button', 'act act-keep'));
+      b.type = 'button';
+      b.innerHTML = KEEP_ICON;
+      b.addEventListener('click', function () {
+        var now = keepRead().filter(function (k) { return k.q !== q; });
+        var on = /** @type {HTMLButtonElement} */ (this).getAttribute('aria-pressed') === 'true';
+        if (!on) { now.unshift({ q: q, at: Date.now() }); easeUsed('answer_keep', 'kept', q.slice(0, 60)); }
+        keepWrite(now);
+        keepDraw();
+      });
+      var copy = row.querySelector('.act-copy');
+      row.insertBefore(b, copy ? copy.nextSibling : row.firstChild);
+    }
+    var on = kept.indexOf(q) >= 0;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.title = on ? 'Kept at the top of this chat: press to take it off' : 'Keep this answer at the top of the chat';
+    b.setAttribute('aria-label', on ? 'Take it off the top of the chat' : 'Keep this answer at the top of the chat');
+  });
+}
+
+function keepDraw() { keepStripDraw(); keepButtonsDraw(); }
+
+if (easeOn('answer_keep')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentNode) return;
+    var strip = el('div', 'kept-answers');
+    strip.id = 'keptAnswers';
+    strip.setAttribute('aria-label', 'Answers kept at the top of this chat');
+    strip.hidden = true;
+    tr.parentNode.insertBefore(strip, tr);
+    var chat = keepChat();
+    window.setInterval(function () { if (keepChat() !== chat) { chat = keepChat(); keepDraw(); } }, 1000);
+    keepStripDraw();
+  }());
+}
+
+if (easeOn('dates_plain') || easeOn('answer_keep')) {
+  var ease = { timer: 0 };
+  var easeTr = $('transcript');
+  if (easeTr) {
+    var drawEase = function () {
+      if (easeOn('dates_plain')) datesDraw();
+      if (easeOn('answer_keep')) keepButtonsDraw();
+    };
+    new MutationObserver(function (changes) {
+      var ours = changes.every(function (c) {
+        if (c.type === 'attributes') return true;
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
+          return n instanceof Text || n instanceof Element && (n.classList.contains('plain-date') || n.classList.contains('act-keep')
+            || n.classList.contains('rouh-word') || n.classList.contains('act-steps-one') || n.classList.contains('act-reply')
+            || n.classList.contains('act-reader') || n.classList.contains('step-tick'));
+        });
+      });
+      if (ours) return;
+      window.clearTimeout(ease.timer);
+      ease.timer = window.setTimeout(drawEase, 700);
+    }).observe(easeTr, { childList: true, subtree: true });
+    window.setTimeout(drawEase, 700);
+  }
+}
+
 export { newHereOn, newHereUsed, doorOn };

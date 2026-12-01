@@ -4266,3 +4266,34 @@ print(json.dumps({"page": sorted(page["on"]), "words": len(page["words"]) > 5,
     code, body, _ = s.get("/login/help", cookie=False)
     expect(code == 200 and 'id="waysPlain"' in body and "For whoever looks after the computer" in body,
            "Other ways in is not in plain words")
+
+
+@check("gene.build-keen")
+def build_keen(s: Stack) -> None:
+    """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
+    wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_keen
+page = build_keen.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
+    "counted": build_keen.used(who, "point_at", "pointed", "/models button"),
+    "refused": build_keen.used(who, "wide_screen", "pointed", "x")}))
+"""))
+    expect('"brief_console", "point_at", "select_fix", "wide_screen"' in out and '"code": "rouh"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build keen genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-ease")
+def first_ease(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_ease
+page = first_ease.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_ease.used(who, "answer_keep", "kept", "an answer"),
+    "refused": first_ease.used(who, "hold_tip", "kept", "x")}))
+"""))
+    expect('"answer_keep", "dates_plain", "hold_tip", "why_disabled"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first ease genes did not do what they should: {out[-600:]}")
