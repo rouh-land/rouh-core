@@ -775,7 +775,7 @@ Both set `X-Rouh-Relay` (a mark of this installation's) and the forwarding heade
 
 ## Rouh's own email address
 
-Not the page's socket: what a Rouh says to rouh.land's mail service for its own address on rouhmail.com, such as `dignified-cumulus@rouhmail.com` (`rouh/rouhmail.py`, since 1 December 2026).
+Not the page's socket: what a Rouh says to rouh.land's mail service for its own address on rouhmail.com, such as `dignified.cumulus@rouhmail.com` (the name's words with dots between them, while its rouh.page address keeps dashes) (`rouh/rouhmail.py`, since 1 December 2026).
 The service's side (the addresses, the short queue, the checks before sending, Amazon SES and the Cloudflare Email Worker) is rouh.land's, in rouh-land's `rouhmail/`, whose README has the whole design.
 Every address below is under `ROUH_MAIL_URL`, rouh.land's `/mail/` unless an installation names its own; `ROUH_MAIL=0` turns it off. A Rouh On its own never asks.
 

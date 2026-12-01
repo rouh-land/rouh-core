@@ -1,4 +1,4 @@
-"""This Rouh's own email address on rouhmail.com, such as dignified-cumulus@rouhmail.com.
+"""This Rouh's own email address on rouhmail.com, such as dignified.cumulus@rouhmail.com.
 
 Petar, 1 December 2026: "we are going with @rouhmail.com - build that". So a new Rouh needs no Google
 Workspace mailbox of its own to have an address: rouh.land gives every Connected Rouh one, made from
