@@ -5223,6 +5223,17 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "rouhmail": {
+   "name": "Rouh's own address",
+   "what": "Rouh's own email address on rouhmail.com, given by rouh.land from the Rouh's name: its mail taken from rouh.land and kept in its own database, read in Settings and with the rouh_mail tool, and replies to whoever wrote first, sent through rouh.land.",
+   "files": [
+    "rouh/rouhmail.py",
+    "rouh/web/rouhmail.py",
+    "rouh/models/rouhmail.py",
+    "rouh/migrations/0292_rouhmail.py",
+    "rouh/genes/manifests/rouhmail.json"
+   ]
   }
  }
 }

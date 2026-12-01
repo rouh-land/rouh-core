@@ -9750,6 +9750,7 @@ function settingsLoad() {
   meLoad();
   briefSettingsLoad();
   mboxLoad();
+  rmailLoad();
   appleLoad();
   tgBotLoad();
   tgLoad();
@@ -12160,6 +12161,214 @@ function mboxDisconnect(m) {
 $('mboxConnect').addEventListener('click', function () {
   // A full page visit: Google's own account chooser and consent screen.
   location.href = '/auth/mailbox/start';
+});
+
+/* ---------- Settings: Rouh's own address ----------
+ *
+ * The Rouh's own address on rouhmail.com, from GET /api/settings/rouh-address
+ * (`rouh/rouhmail.py`): rouh.land gives it to a Connected Rouh from its name.
+ * Its newest mail as rows; one opened below the list, its words as plain text,
+ * with a reply to its sender when the sender's own domain confirmed it and
+ * replies are on. Check for mail now asks rouh.land at once. A notice of new
+ * mail comes here with `?settings=rouh-address`.
+ */
+
+var RMAIL = { data: null, busy: false, open: null };
+
+function rmailWhy(d) {
+  if (d.state === 'off') return (d.said || 'Rouh\'s own email addresses are not switched on yet.') + ' Your Rouh gets its address by itself the day rouh.land switches them on.';
+  if (d.state === 'alone') return 'Your Rouh is on its own, so it has no rouhmail.com address: that comes with a Connected Rouh.';
+  if (d.state === 'disabled') return 'This installation has no rouhmail.com address.';
+  if (d.state === 'trouble') return 'rouh.land could not be asked just now: ' + (d.said || 'no answer') + ' Rouh asks again by itself.';
+  if (d.state === 'none') return 'This Rouh has no owner yet.';
+  return 'Rouh has not asked rouh.land for its address yet. Press Check for mail now to ask.';
+}
+
+function rmailDraw() {
+  var d = RMAIL.data;
+  if (!d) return;
+  var ready = d.state === 'ready';
+  $('rmailReady').hidden = !ready;
+  $('rmailState').hidden = ready;
+  $('rmailState').className = 'settings-note' + (d.state === 'trouble' ? ' bad' : '');
+  $('rmailState').textContent = ready ? '' : rmailWhy(d);
+  $('rmailCheck').disabled = RMAIL.busy || d.state === 'alone' || d.state === 'disabled' || d.state === 'none';
+  $('rmailCheck').textContent = RMAIL.busy ? 'Looking...' : 'Check for mail now';
+  if (!ready) return;
+  $('rmailAddress').textContent = d.address;
+  $('rmailReplies').textContent = d.sending
+    ? 'On, to anyone who wrote first: ' + d.sent_today + ' of ' + d.cap + ' sent today'
+    : (d.said || 'Off for now');
+  $('rmailHold').textContent = d.hold_days
+    ? 'Up to ' + d.hold_days + ' days at rouh.land while your Rouh is away'
+    : 'Only until your Rouh takes it';
+  $('rmailLooked').textContent = d.took_at ? whenWords(d.took_at) : 'Not yet';
+  var list = $('rmailList');
+  list.textContent = '';
+  var rows = d.messages || [];
+  list.hidden = !rows.length;
+  $('rmailNone').hidden = !!rows.length;
+  rows.forEach(function (m) {
+    var li = document.createElement('li');
+    li.className = 'mbox-row';
+    var pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'rmail-pick' + (m.unread ? ' unread' : '');
+    if (RMAIL.open && RMAIL.open.id === m.id) pick.setAttribute('aria-current', 'true');
+    var top = document.createElement('span');
+    top.className = 'mbox-email';
+    top.textContent = (m.direction === 'in'
+      ? (m.from_name || m.from || 'Somebody')
+      : 'Reply to ' + m.to) + ': ' + (m.subject || '(no subject)');
+    var sub = document.createElement('span');
+    sub.className = 'mbox-sub';
+    var bits = [whenWords(m.at)];
+    if (m.direction === 'in' && m.unread) bits.unshift('Unread');
+    if (m.direction === 'in' && m.files) bits.push(m.files + (m.files === 1 ? ' attachment' : ' attachments'));
+    if (m.direction === 'out') bits.push({ queued: 'Sending', sent: 'Sent', failed: 'Not delivered', refused: 'Not sent' }[m.state] || m.state);
+    if (m.direction === 'out' && m.why) bits.push(m.why);
+    sub.textContent = bits.join(' · ');
+    pick.appendChild(top);
+    pick.appendChild(sub);
+    pick.addEventListener('click', function () { rmailOpen(m.id); });
+    li.appendChild(pick);
+    list.appendChild(li);
+  });
+}
+
+function rmailDrawOpen() {
+  var m = RMAIL.open;
+  $('rmailOpen').hidden = !m;
+  if (!m) return;
+  var d = RMAIL.data || {};
+  $('rmailFrom').textContent = m.direction === 'in'
+    ? (m.from_name ? m.from_name + ' <' + m.from + '>' : m.from)
+    : 'Rouh, to ' + m.to;
+  $('rmailSubject').textContent = m.subject || '(no subject)';
+  $('rmailWhen').textContent = whenWords(m.at);
+  var files = (m.files || []).map(function (f) { return f.name; });
+  $('rmailFilesRow').hidden = !files.length;
+  $('rmailFiles').textContent = files.join(', ');
+  $('rmailText').textContent = m.text || '(no words)';
+  var why = '';
+  if (m.direction !== 'in') why = '';
+  else if (!m.verified) why = 'No reply is possible: the sender\'s own domain did not confirm this email came from them, so a reply could reach somebody else.';
+  else if (!d.sending) why = 'Replies are off for now. ' + (d.said || '');
+  $('rmailReplyForm').hidden = m.direction !== 'in' || !!why;
+  $('rmailNoReply').hidden = !why;
+  $('rmailNoReply').textContent = why;
+  $('rmailReplyTo').textContent = m.from || 'the sender';
+  $('rmailSend').disabled = RMAIL.busy;
+}
+
+function rmailAsk(url, opts) {
+  return fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {}))
+    .then(function (r) {
+      if (r.status === 401) { location.href = '/login'; return null; }
+      return r.json().catch(function () { return {}; }).then(function (out) {
+        if (!r.ok) throw new Error(out.error || 'That did not work. Try again in a moment.');
+        return out;
+      });
+    });
+}
+
+function rmailLoad() {
+  if (typeof fetch !== 'function') return Promise.resolve();
+  return rmailAsk('/api/settings/rouh-address').then(function (data) {
+    if (!data) return;
+    RMAIL.data = data;
+    rmailDraw();
+  }).catch(function (err) {
+    $('rmailState').hidden = false;
+    $('rmailState').className = 'settings-note bad';
+    $('rmailState').textContent = (err && err.message) || 'Rouh\'s own address could not be read just now.';
+  });
+}
+
+function rmailOpen(id) {
+  rmailAsk('/api/settings/rouh-address/message?id=' + encodeURIComponent(id)).then(function (m) {
+    if (!m) return;
+    RMAIL.open = m;
+    (RMAIL.data.messages || []).forEach(function (x) { if (x.id === m.id) x.unread = false; });
+    rmailDraw();
+    rmailDrawOpen();
+    $('rmailText').focus();
+  }).catch(function (err) {
+    $('rmailSaid').className = 'settings-help bad';
+    $('rmailSaid').textContent = err.message;
+  });
+}
+
+$('rmailCheck').addEventListener('click', function () {
+  if (RMAIL.busy) return;
+  RMAIL.busy = true;
+  rmailDraw();
+  $('rmailSaid').className = 'settings-help';
+  $('rmailSaid').textContent = 'Asking rouh.land...';
+  rmailAsk('/api/settings/rouh-address/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(function (out) {
+      RMAIL.busy = false;
+      if (!out) return;
+      RMAIL.data = out;
+      $('rmailSaid').textContent = out.notice || '';
+      rmailDraw();
+      rmailDrawOpen();
+    }).catch(function (err) {
+      RMAIL.busy = false;
+      $('rmailSaid').className = 'settings-help bad';
+      $('rmailSaid').textContent = err.message;
+      rmailDraw();
+    });
+});
+
+$('rmailCopy').addEventListener('click', function () {
+  var text = (RMAIL.data && RMAIL.data.address) || '';
+  if (!text || !navigator.clipboard) return;
+  navigator.clipboard.writeText(text).then(function () {
+    $('rmailSaid').className = 'settings-help';
+    $('rmailSaid').textContent = text + ' is copied.';
+  }).catch(function () {});
+});
+
+$('rmailClose').addEventListener('click', function () {
+  RMAIL.open = null;
+  rmailDraw();
+  rmailDrawOpen();
+});
+
+$('rmailReplyForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var m = RMAIL.open;
+  var text = $('rmailReplyText').value.trim();
+  if (!m || RMAIL.busy) return;
+  if (!text) {
+    $('rmailSaid').className = 'settings-help bad';
+    $('rmailSaid').textContent = 'Write the reply first.';
+    $('rmailReplyText').focus();
+    return;
+  }
+  RMAIL.busy = true;
+  rmailDrawOpen();
+  $('rmailSaid').className = 'settings-help';
+  $('rmailSaid').textContent = 'Sending the reply to ' + m.from + '...';
+  rmailAsk('/api/settings/rouh-address/reply', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: m.id, text: text })
+  }).then(function (out) {
+    RMAIL.busy = false;
+    if (!out) return;
+    $('rmailReplyText').value = '';
+    RMAIL.open = null;
+    RMAIL.data = out.summary || RMAIL.data;
+    $('rmailSaid').textContent = 'Your reply to ' + out.to + ' is on its way.';
+    rmailDraw();
+    rmailDrawOpen();
+  }).catch(function (err) {
+    RMAIL.busy = false;
+    $('rmailSaid').className = 'settings-help bad';
+    $('rmailSaid').textContent = err.message;
+    rmailDrawOpen();
+  });
 });
 
 /* ---------- Settings: Morning brief ----------
@@ -16899,7 +17108,7 @@ $('memorySearch').addEventListener('keydown', function (e) {
   var q = new URLSearchParams(location.search);
   var which = q.get('settings');
   if (which !== 'google' && which !== 'mail' && which !== 'telegram' &&
-      which !== 'mailboxes') return;
+      which !== 'mailboxes' && which !== 'rouh-address') return;
   var outcome = q.get('google') || '';
   var said = q.get('say') || '';
   var whenReady = function () {
@@ -16921,6 +17130,11 @@ $('memorySearch').addEventListener('keydown', function (e) {
         mSaid.className = 'settings-help bad';
         mSaid.textContent = said || 'No mailbox was connected.';
       }
+      return;
+    }
+    if (which === 'rouh-address') {
+      // From a notice of new mail at Rouh's own address (`rouh/rouhmail.py`).
+      settingsPin($('rmailHead').closest('section'));
       return;
     }
     if (which === 'mail' || which === 'telegram') {

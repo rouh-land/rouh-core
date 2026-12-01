@@ -2657,6 +2657,53 @@ with {% asset %}, which gives it its hashed address.
 
             </section>
 
+            {% comment %} Rouh's own address on rouhmail.com (`rouh/rouhmail.py`): an address rouh.land
+                 gives a Connected Rouh, from its own name, so it needs no Google mailbox of its own.
+                 Its newest mail, read here as plain text, and a reply to a sender whose own domain
+                 confirmed the mail was theirs. Petar, 1 December 2026: "we are going with
+                 @rouhmail.com - build that". {% endcomment %}
+            <section class="setting-card" aria-labelledby="rmailHead">
+              <h4 id="rmailHead">Rouh's own address</h4>
+              <p class="settings-help">An email address of Rouh's own on rouhmail.com, given by rouh.land from your Rouh's name. People can write to Rouh there, and Rouh can reply to anyone who wrote first. It needs no Google account.</p>
+              <p id="rmailState" class="settings-note" role="status">Looking...</p>
+              <div id="rmailReady" hidden>
+                <p class="rmail-address"><span id="rmailAddress" class="mono"></span>
+                  <button type="button" id="rmailCopy" class="ctl small">Copy</button></p>
+                <dl class="readout">
+                  <div><dt>Replies</dt><dd class="wrap" id="rmailReplies">-</dd></div>
+                  <div><dt>Mail waits for Rouh</dt><dd class="wrap" id="rmailHold">-</dd></div>
+                  <div><dt>Last looked</dt><dd class="wrap" id="rmailLooked">-</dd></div>
+                </dl>
+                <h5 id="rmailListHead">Mail</h5>
+                <ul id="rmailList" class="mbox-list rmail-list" aria-labelledby="rmailListHead" hidden></ul>
+                <p id="rmailNone" class="settings-note">No mail yet.</p>
+                <div id="rmailOpen" class="rmail-open" hidden>
+                  <dl class="readout">
+                    <div><dt>From</dt><dd class="wrap" id="rmailFrom"></dd></div>
+                    <div><dt>Subject</dt><dd class="wrap" id="rmailSubject"></dd></div>
+                    <div><dt>Sent</dt><dd class="wrap" id="rmailWhen"></dd></div>
+                    <div id="rmailFilesRow" hidden><dt>Attachments</dt><dd class="wrap" id="rmailFiles"></dd></div>
+                  </dl>
+                  <div id="rmailText" class="rmail-text" tabindex="0" aria-label="The email's words"></div>
+                  <form id="rmailReplyForm" class="setting-form" autocomplete="off">
+                    <div class="field">
+                      <label for="rmailReplyText">Reply to <span id="rmailReplyTo">the sender</span></label>
+                      <textarea id="rmailReplyText" rows="4"></textarea>
+                    </div>
+                    <div class="setting-actions">
+                      <button type="submit" id="rmailSend" class="ctl small primary">Send reply</button>
+                      <button type="button" id="rmailClose" class="ctl small">Close</button>
+                    </div>
+                  </form>
+                  <p id="rmailNoReply" class="settings-note" hidden></p>
+                </div>
+              </div>
+              <div class="setting-actions">
+                <button type="button" id="rmailCheck" class="ctl small">Check for mail now</button>
+              </div>
+              <p class="settings-help" id="rmailSaid" role="status"></p>
+            </section>
+
             {% comment %} The person's own mailboxes, each connected read-only, which the
                  brief's Waiting on others reads (task 71, `rouh/mailboxes.py`).
                  Not the Google card above: that is Rouh's own mailbox, which it

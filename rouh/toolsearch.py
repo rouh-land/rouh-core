@@ -86,7 +86,8 @@ MOST = 20
 AREAS: tuple[tuple[str, str, str], ...] = (
     ("screen", "Cards and the screen",
      "cards on the canvas, the canvas itself and the columns beside it"),
-    ("gmail", "Gmail", "the person's connected mailbox, and mail jobs have queued for them"),
+    ("gmail", "Gmail", "the person's connected mailbox, mail jobs have queued for them, and Rouh's own "
+                       "rouhmail.com address"),
     ("calendar", "Calendar", "the person's Google Calendar and the calendars shared with it"),
     ("drive", "Drive and Docs", "files and folders in Google Drive, and Google Docs"),
     ("contacts", "Contacts", "the person's iCloud contacts, the ones on their iPhone"),
@@ -132,7 +133,7 @@ AREA_OF: dict[str, str] = {
     "read_card": "screen", "recall_result": "screen",
     "revise_on_screen": "screen", "set_panels": "screen", "show_canvas": "screen",
     # Gmail
-    "read_recent_mail": "gmail", "read_mail": "gmail", "read_mail_attachment": "gmail",
+    "read_recent_mail": "gmail", "read_mail": "gmail", "read_mail_attachment": "gmail", "rouh_mail": "gmail",
     "mail_alerts": "gmail",
     "send_mail": "gmail", "draft_mail": "gmail", "forward_mail": "gmail",
     "forward_thread": "gmail",

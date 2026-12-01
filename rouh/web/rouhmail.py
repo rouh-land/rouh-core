@@ -1,0 +1,120 @@
+"""Rouh's own address on rouhmail.com, in Settings, Email and calendar (`rouh/rouhmail.py`).
+
+    GET  /api/settings/rouh-address           the address, how it stands, and its newest mail
+    POST /api/settings/rouh-address/check     ask rouh.land again and take what waits there now
+    GET  /api/settings/rouh-address/message?id=   one message, its words (marked read)
+    POST /api/settings/rouh-address/reply     {id, text}: a reply to its sender, through rouh.land
+    POST /api/rouhmail/wake                   rouh.land's nudge that mail waits, on the token this
+                                              Rouh gave it (`Authorization: Bearer`); it carries nothing
+
+The address is the Rouh's, and its mail is the owner's to read and answer: everybody else signed in is
+told so, and nothing of it is sent to them.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from django.http import HttpRequest
+from django.views.decorators.csrf import csrf_exempt
+
+from .clock import _signed_in
+from .common import answer, body_of, only, refuse
+from .google import Meter
+
+log = logging.getLogger("rouh.web.rouhmail")
+NO_STORE = {"Cache-Control": "no-store"}
+asks = Meter(30, 60.0)
+wakes = Meter(30, 60.0)
+TOO_MANY = "That is too many attempts. Wait a minute."
+NOT_YOURS = "Rouh's own address is its owner's, and only they read or answer its mail."
+
+
+async def _owner(request):
+    from rouh import rouhmail
+
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return None, refuse("Sign in first.", 401)
+    if not await asyncio.to_thread(rouhmail.is_owner, me):
+        return None, refuse(NOT_YOURS, 403)
+    return me, None
+
+
+@only("GET")
+async def page(request: HttpRequest):
+    from rouh import rouhmail
+
+    me, no = await _owner(request)
+    if no:
+        return no
+    return answer(await asyncio.to_thread(rouhmail.summary, me), headers=NO_STORE)
+
+
+@only("POST")
+async def check(request: HttpRequest):
+    from rouh import rouhmail
+
+    me, no = await _owner(request)
+    if no:
+        return no
+    if asks.too_many("check:" + str(me.user_id)):
+        return refuse(TOO_MANY, 429)
+
+    def go():
+        said = ""
+        try:
+            new = rouhmail.take(me)
+            row = rouhmail.box(me)
+            if row.state == "ready":
+                said = f"{new} new." if new else "Nothing new."
+        except rouhmail.Refused as exc:
+            said = str(exc)
+        return {**rouhmail.summary(me), "notice": said}
+
+    return answer(await asyncio.to_thread(go), headers=NO_STORE)
+
+
+@only("GET")
+async def message(request: HttpRequest):
+    from rouh import rouhmail
+
+    me, no = await _owner(request)
+    if no:
+        return no
+    try:
+        got = await asyncio.to_thread(rouhmail.message, me, request.GET.get("id"))
+    except rouhmail.Refused as exc:
+        return refuse(str(exc), 404)
+    return answer(got, headers=NO_STORE)
+
+
+@only("POST")
+async def reply(request: HttpRequest):
+    from rouh import rouhmail
+
+    me, no = await _owner(request)
+    if no:
+        return no
+    if asks.too_many("reply:" + str(me.user_id)):
+        return refuse(TOO_MANY, 429)
+    body = body_of(request)
+    try:
+        out = await asyncio.to_thread(rouhmail.reply, me, body.get("id"), str(body.get("text") or ""))
+    except rouhmail.Refused as exc:
+        return refuse(str(exc), 409)
+    return answer({**out, "summary": await asyncio.to_thread(rouhmail.summary, me)}, headers=NO_STORE)
+
+
+@csrf_exempt
+@only("POST")
+async def wake(request: HttpRequest):
+    """rouh.land's nudge. A wrong token is 404, as if there were nothing here."""
+    from rouh import rouhmail
+
+    if wakes.too_many("wake"):
+        return refuse(TOO_MANY, 429)
+    token = (request.headers.get("authorization") or "")[7:].strip()
+    if not await asyncio.to_thread(rouhmail.wake, token):
+        return refuse("Not found", 404)
+    return answer({"ok": True}, status=202, headers=NO_STORE)

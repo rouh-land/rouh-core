@@ -1,0 +1,43 @@
+{
+  "id": "rouhmail",
+  "name": "Rouh's own address",
+  "title": "Rouh's own email address on rouhmail.com: mail to it, read in Settings and by voice, and replies to whoever wrote first",
+  "aliases": [
+    "rouhmail",
+    "rouh's address",
+    "rouh's own email",
+    "own address",
+    "rouh mail"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections",
+  "icon": "<rect x=\"3\" y=\"5.5\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3.5 7l8.5 6 8.5-6\"/><circle cx=\"18.5\" cy=\"17.5\" r=\"3\"/>",
+  "attaches_to": [
+    "email"
+  ],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "takes the mail rouh.land holds for this Rouh's rouhmail.com address and keeps it in this Rouh's own database",
+      "sends a reply from the rouhmail.com address, through rouh.land, to somebody who wrote to it first, when the owner asks or presses Send reply"
+    ],
+    "accounts": [
+      "rouh.land (the Rouh's own registration, signed with its daily key; no password)"
+    ],
+    "tables": [
+      "rouhmail_boxes",
+      "rouhmail_messages"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/rouhmail.py, rouh/web/rouhmail.py and its routes in rouh/project/urls.py, /api/rouhmail/wake in rouh/web/gate.py's TOKEN_PATHS, its start in rouh/runtime.py, rouh/models/rouhmail.py and its import, the Rouh's own address card in rouh/templates/rouh/index.html with its script in app/runs.js and its .rmail- styles in app.css, the rouh_mail tool in rouh/tools.py, rouh/toolsearch.py and rouh/untrusted.py, its row in CONTAINERS.md, PROTOCOL.md's section \"Rouh's own email address\", and this manifest; drop rouhmail_boxes and rouhmail_messages with a migration. The address itself is rouh.land's, and is given up there."
+  },
+  "uses": {
+    "tools": [
+      "rouh_mail"
+    ]
+  }
+}

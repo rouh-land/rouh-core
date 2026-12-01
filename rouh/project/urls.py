@@ -44,6 +44,7 @@ from rouh.web import filesapi
 from rouh.web import home as home_web
 from rouh.web import hue as hue_web
 from rouh.web import music as music_web
+from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
 from rouh.web import birth as birth_web
 from rouh.web import landaccount as landaccount_web
@@ -934,6 +935,12 @@ urlpatterns = [
     # The Home page's lights: the whole home, and one press (`rouh/web/home.py`).
     path("api/home/lights", home_web.lights),
     # Music: the owner's Spotify, through its Web API, with the sign-in's way there and back (`rouh/web/music.py`).
+    # Rouh's own address on rouhmail.com, in Settings, and rouh.land's nudge that mail waits (`rouh/web/rouhmail.py`).
+    path("api/settings/rouh-address", rouhmail_web.page),
+    path("api/settings/rouh-address/check", rouhmail_web.check),
+    path("api/settings/rouh-address/message", rouhmail_web.message),
+    path("api/settings/rouh-address/reply", rouhmail_web.reply),
+    path("api/rouhmail/wake", rouhmail_web.wake),
     path("api/music", music_web.music),
     path("api/music/queue", music_web.queue),
     path("api/music/search", music_web.search),

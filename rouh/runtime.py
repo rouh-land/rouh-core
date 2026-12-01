@@ -8140,6 +8140,15 @@ async def startup() -> None:
             await relay.start()
     except Exception:
         log.exception("the phone address could not be started")
+    # Rouh's own address on rouhmail.com: its mail taken from rouh.land by itself, and at once when
+    # rouh.land nudges (`rouh/rouhmail.py`). Nothing is asked of rouh.land by a Rouh on its own.
+    try:
+        from rouh import rouhmail
+
+        if not held:
+            await rouhmail.start()
+    except Exception:
+        log.exception("Rouh's own email address could not be started")
     # Rouh Link: the outbox, the mailbox and the shared spaces this Rouh is in (`rouh/link/`, task
     # 189). Nothing goes out until the owner connects to another Rouh.
     try:

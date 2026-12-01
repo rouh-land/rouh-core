@@ -57,6 +57,8 @@ SOURCES = {
     # A calendar published at a link (`rouh/calendar_link.py`).
     "read_calendar_link": "a calendar published at a link, written by whoever publishes it",
     "read_recent_mail": "the inbox, written by whoever sent each message",
+    # Mail to Rouh's own rouhmail.com address (`rouh/rouhmail.py`); what the tool did is `ours`.
+    "rouh_mail": "mail to Rouh's own rouhmail.com address, written by whoever sent each message",
     # The inbox card's list, in a box of its own inside Rouh's own words about
     # the card (`tools._show_inbox`).
     "show_inbox": "the inbox, written by whoever sent each message",

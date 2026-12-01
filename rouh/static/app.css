@@ -11065,6 +11065,29 @@ a.att-name:hover { text-decoration: underline; }
 .mbox-sub { font-size: 12px; color: var(--dim); }
 .mbox-row .settings-note.bad { flex-basis: 100%; font-size: 12.5px; }
 
+/* Rouh's own address on rouhmail.com: the address large enough to read out, its mail as the
+   mailbox rows above (a row a message, unread in the text's own colour and marked in words),
+   and one message opened below the list, its words as plain text. */
+.rmail-address { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.rmail-address .mono { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+.rmail-list .mbox-row { padding: 0; }
+.rmail-pick {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 9px 11px; text-align: left;
+  background: none; border: 0; border-radius: var(--radius-s); color: inherit; font: inherit; cursor: pointer;
+}
+.rmail-pick:hover { background: var(--line); }
+.rmail-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rmail-pick[aria-current="true"] { background: var(--line); }
+.rmail-pick .mbox-email { font-weight: 400; }
+.rmail-pick.unread .mbox-email { font-weight: 600; }
+.rmail-open { margin-top: 12px; display: grid; gap: 10px; }
+.rmail-text {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.5; color: var(--text);
+  max-height: 22em; overflow: auto; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: var(--radius-s); background: var(--bg);
+}
+.rmail-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* The Location card, first in Settings: its values are sentences ("Europe/Lisbon
    · UTC+01:00, summer time (WEST)"), so they wrap rather than being cut off. */
 .loc-readout > div { align-items: baseline; }

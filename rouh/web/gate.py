@@ -117,8 +117,10 @@ log = logging.getLogger("rouh.gate")
 #: and that it is a display's, and answers a sign-in too, for Preview it here.
 #: An apps server's agent (`rouh/web/apps_hosting.py`, `deploy/apps-server/CONTRACT.md`), on the key the
 #: server was given when it joined; the view checks it, and answers nothing to a sign-in.
+#: rouh.land's nudge that mail waits at the Rouh's own rouhmail.com address (`rouh/web/rouhmail.py`), on the
+#: token the Rouh gave it; it carries nothing, and only starts the Rouh taking its mail.
 TOKEN_PATHS = frozenset({"/api/task", "/api/projector/feed", "/api/projector/spotify", "/api/projector/live", "/api/projector/image",
-                         "/api/projector/picture", "/api/apps/agent"})
+                         "/api/projector/picture", "/api/apps/agent", "/api/rouhmail/wake"})
 
 OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/setup/connect", "/setup/you", "/phone/in", "/login/forgot",
                         "/login/help", "/login/passkey/options", "/login/passkey/verify", "/logout", "/healthz",

@@ -57,6 +57,7 @@ from .gates import PermissionGate
 from .mode import PermissionMode, PermissionModeFlip, UnrestrictedAction
 from .hue import HueApp, HueConnection
 from .spotify import SpotifyApp, SpotifyConnection
+from .rouhmail import RouhMailbox, RouhMailMessage
 from .connections import ConnectionIncident, ConnectionTrouble
 from .mcp import McpServer
 from .apps import AppCommand, AppServer, HostedApp, HostToken
@@ -115,7 +116,7 @@ __all__ = [
     "Silo", "SiloRule",
     "LinkGrant", "LinkInvite", "LinkLog", "LinkMessage", "LinkOp", "LinkPeer", "LinkSelf", "LinkSpace",
     "DreameConnection",
-    "HueApp", "HueConnection", "SpotifyApp", "SpotifyConnection", "McpServer",
+    "HueApp", "HueConnection", "SpotifyApp", "SpotifyConnection", "RouhMailbox", "RouhMailMessage", "McpServer",
     "YouTubeTranscript",
     "SlackConnection", "SlackConversation", "SlackMessage", "SlackPerson", "SlackPromise",
     "SlackTaskDecision", "SlackTaskLink",
