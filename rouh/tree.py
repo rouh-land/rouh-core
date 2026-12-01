@@ -939,6 +939,10 @@ def describe_tree(tree: Mapping[str, Any], *, now: float | None = None) -> str:
             if kind == "tool" and depth == 1:
                 words = "your own " + words
             bits = [f"{words} {label!r}", state, _ago(node, now)]
+            if node.get("waiting_on") and state in _OPEN_STATES:
+                # Its turn ended on work it started in the background, a test or a
+                # watcher, which will wake it: still going, and on what.
+                bits.append("waiting on " + str(node["waiting_on"])[:200])
             effort = node.get("effort")
             if effort:
                 bits.append(f"effort {effort}")

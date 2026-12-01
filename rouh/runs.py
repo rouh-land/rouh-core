@@ -1473,13 +1473,17 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
         elif ended is None and now - (row.updated_at or row.started_at) > window:
             return None
     elif now - (row.updated_at or row.started_at) > window and not open_below \
-            and not _queued(row):
+            and not _queued(row) and not _held_by_background(row, now):
         # Open, and not heard from for a quarter of an hour. `crew.tree_events`
         # has always stopped drawing one of these rather than leaving a line on
         # the orb for ever. Never a run waiting its turn: it says nothing while it
         # waits, because it is not doing anything yet, and until 1 December 2026
         # every queued run fell off the orb's list after fifteen minutes, so the
         # count there went from five to three with none of them started (task 207).
+        # Nor a run of the program that ended its turn on work it started in the
+        # background, a test or a watcher: it is silent until that work wakes it,
+        # and until 1 December 2026 one waiting on a stack test at GitHub was on
+        # one_runs as working and gone from the orb (run 174ee813).
         return None
 
     node: dict[str, Any] = {
@@ -1502,6 +1506,11 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
         node["ms"] = int(max(0.0, ended - row.started_at) * 1000)
     if state == "waiting" and row.question:
         node["asking"] = row.question[:400]
+    waiting_on = _background_of(row)
+    if waiting_on and state == "running":
+        # Still going, on what it started in the background: the open orb and
+        # what_is_running say what it waits for rather than a bare "running".
+        node["waiting_on"] = waiting_on
     if _queued(row):
         # Waiting its turn, not working and not waiting on the person: the open orb lists it
         # apart, with what it waits behind and since when (`rouh/one_queue.py`).
@@ -1526,6 +1535,41 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
 def _queued(row: objects.Run) -> bool:
     """Whether a run of the program is waiting its turn and has not ended."""
     return str(row.phase or "").strip().lower() == "queued" and row.ended_at is None
+
+
+#: How long a run of the program that is waiting on its own background work is
+#: kept on the orb after it last said anything. The program itself ends such a
+#: pause after `pause_silence` (75 minutes, `one/scheduler.py`) and says so, which
+#: moves the row on; this is only the ceiling for a program that went away
+#: without saying, so a run it can no longer speak for is not drawn for ever.
+BACKGROUND_HOLD = 3 * 3600.0
+
+#: How the program words a run whose turn ended on work still in flight
+#: (`one/views.py`, `_on_agent_stopped`, `paused`).
+_BACKGROUND_SAID = "Waiting for "
+
+
+def _background_of(row: objects.Run) -> str:
+    """What a run of the program is waiting on in the background, or "".
+
+    Its turn ended and its work did not: shells, a watcher, a test it started
+    will wake it. The program still calls it working and its line says what on.
+    A run of Codex says who pays for it first (`_one_detail`).
+    """
+    if row.policy != ONE_POLICY or row.ended_at is not None:
+        return ""
+    if str(row.phase or "").strip().lower() != "working":
+        return ""
+    detail = row.detail or ""
+    if " · " + _BACKGROUND_SAID in detail:
+        detail = detail.split(" · ", 1)[1]
+    return detail[len(_BACKGROUND_SAID):].strip() if detail.startswith(_BACKGROUND_SAID) else ""
+
+
+def _held_by_background(row: objects.Run, now: float) -> bool:
+    """Whether a silent run is waiting on its own background work, and recently enough to believe."""
+    return bool(_background_of(row)) and \
+        now - (row.updated_at or row.started_at) <= BACKGROUND_HOLD
 
 
 def model_words(row: objects.Run) -> dict:
