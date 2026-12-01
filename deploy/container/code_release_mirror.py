@@ -166,7 +166,15 @@ def main() -> int:
             notes.write_text(section(newest, str(doc.get("released_at") or ""))
                              + f"\n`{mac_release.CODE_RELEASE_ASSET}` is the signed release as rouh.land serves it "
                              f"(signed by `{newest['signed_by']}`); a Rouh takes it from here when rouh.land does not answer.\n")
-            sh("gh", "release", "create", tag, "--target", newest["commit"], "--title", f"Rouh {newest['number']}",
+            # The tag is pushed first, with the deploy key when there is one: GitHub refuses the
+            # workflow's own token a new tag on a commit whose workflows changed since the last
+            # tag ("Resource not accessible by integration", Rouh 1.3.0, 29 November to
+            # 1 December 2026), and a Release made on a tag that is already there asks for none.
+            remote = "main-push" if sh("git", "remote", "get-url", "main-push", check=False).returncode == 0 else "origin"
+            if not sh("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}").stdout.strip():
+                sh("git", "tag", "-f", tag, newest["commit"])
+                sh("git", "push", "-q", remote, f"refs/tags/{tag}:refs/tags/{tag}")
+            sh("gh", "release", "create", tag, "--verify-tag", "--title", f"Rouh {newest['number']}",
                "--notes-file", str(notes), "--latest=false", str(asset))
         print(f"published the GitHub Release {tag}")
 
