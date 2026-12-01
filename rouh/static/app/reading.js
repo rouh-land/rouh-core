@@ -42,7 +42,7 @@
  * The full list (Petar, 16 November 2026): the same switches, kept in step with the panel; every
  * rule and piece of live context with its whole text and the switch it follows; filters by switch
  * and a search; a switch for each item but the locked ones; Reset to defaults in its title bar; and
- * one line for Synapse, which follows Memory.
+ * one line for Synapse, which follows Recall from memory.
  *
  * Every switch is a real button with role="switch", the whole row its target. A press is drawn at
  * once and saved after (Petar, 16 November 2026: "visuals should be immediate, request ajax should go
@@ -120,7 +120,7 @@ var LOCK = 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1
 /** The three modes, as the selector says them (rouh/reading.py `MODES`), each with one line of what it means.
     Full first (Petar, 18 November 2026: "full rouh capabilities should be the first option"). */
 var MODES = [
-  ['full', 'Full Rouh Capabilities', 'Everything on: memory, your rules, Rouh Tools and LLM Tools.'],
+  ['full', 'Full Rouh Capabilities', 'Everything on: recall and save to memory, your rules, Rouh Tools and LLM Tools.'],
   ['simple', 'Simple chat', 'Plain talk with the model: web search, no memory, rules or Rouh Tools.'],
   ['custom', 'Custom', 'Choose each of them yourself.']
 ];
@@ -756,13 +756,17 @@ function modes(now, id) {
   return g;
 }
 
-/** The four switches, the same in the panel and the full list. Permission, privacy and safety is not one of
+/** The five switches, the same in the panel and the full list. Memory is two since 1 December 2026 (Petar:
+    "sometimes I don't need the remembering from old conversations but I do need to store new things"):
+    Recall from memory reads what is already saved, Save to memory keeps what this chat says; "memory" is
+    Recall's key on the server for the chats kept before (rouh/reading.py `SWITCH_KEYS`). Permission, privacy and safety is not one of
     them: what cannot be turned off is said in a sentence, never drawn as a switch (Petar, 16 November 2026).
     Tools are two since 18 November 2026 (rouh/toolsides.py): each with a line naming a few of its tools and
     a (?) that lists them all (`toolsRow`).
     @param {HTMLElement} into @param {Record<string, any>} s @param {ReadView} d */
 function switches(into, s, d) {
-  into.appendChild(row('memory', !!s.memory, 'Memory', 'What Rouh has learned about you and your people'));
+  into.appendChild(row('memory', !!s.memory, 'Recall from memory', 'Use what’s already saved, from past chats and notes, for more relevant answers.'));
+  into.appendChild(row('save', s.save === undefined ? !!s.memory : !!s.save, 'Save to memory', 'Keep new thoughts, notes and facts from this chat.'));
   into.appendChild(row('rules', !!s.rules, 'Your rules', 'Off keeps the rules about permission, privacy and safety'));
   into.appendChild(toolsRow('rouh', !!s.rouh_tools, d));
   into.appendChild(toolsRow('llm', !!s.llm_tools, d));
@@ -926,8 +930,9 @@ function fullPaint(d) {
   inner.textContent = '';
   var head = el('p', 'cot-verdict' + (READ.pending ? ' pending' : ''), n.told + ' of ' + n.all + ' items reach this chat with these choices.');
   full.classList.toggle('pending', READ.pending);
-  head.appendChild(el('small', '', (s.memory ? 'Memory is on, so all of Synapse is read for each message too. '
-    : 'Memory is off: Synapse is not read, and your name is taken out of what is told. ')
+  head.appendChild(el('small', '', (s.memory ? 'Recall from memory is on, so all of Synapse is read for each message too. '
+    : 'Recall from memory is off: Synapse is not read, and your name is taken out of what is told. ')
+    + (s.save === false ? 'Save to memory is off: nothing from this chat is kept. ' : '')
     + 'An item marked “only when” is told only in the turns it names.'));
   inner.appendChild(head);
   inner.appendChild(modes(s.mode, 'toldModes'));
@@ -940,7 +945,7 @@ function fullPaint(d) {
   var syn = el('p', 'cot-synapse' + (s.memory ? '' : ' off'));
   syn.appendChild(el('b', '', 'Synapse: ' + (s.memory ? 'included. ' : 'not included. ')));
   syn.appendChild(document.createTextNode((d.synapse && d.synapse.text || 'All of Synapse, Rouh’s memory.')
-    + ' It follows Memory, and is too big to list here.'));
+    + ' It follows Recall from memory, and is too big to list here.'));
   inner.appendChild(syn);
 
   var bar = el('div', 'cot-bar');
@@ -1018,7 +1023,9 @@ function fullPaint(d) {
     li.appendChild(tags);
     if (!r.on) {
       var why = r.off ? 'Left out: you turned it off here.'
-        : 'Left out: ' + (r.with && !s.rouh_tools && !s.llm_tools ? 'Rouh Tools and LLM Tools are' : (names[r.source] || r.source) + ' is') + ' off.';
+        : 'Left out: ' + (r.with && !s.rouh_tools && !s.llm_tools ? 'Rouh Tools and LLM Tools are'
+          : r.source === 'tools' && s.rouh_tools && s.save === false ? 'Save to memory is'
+          : (names[r.source] || r.source) + ' is') + ' off.';
       li.appendChild(el('p', 'cot-why', why));
     }
     // Lines the source wrapped by hand run on; blank lines and list items stay where they are.
@@ -1181,8 +1188,8 @@ var NEXT = [];
 
 /** The switches a mode sets (rouh/reading.py `SIMPLE` and `FULL`); Custom sets none. */
 var MODE_SETS = /** @type {Record<string, Record<string, any>>} */ ({
-  simple: { memory: false, rules: false, rouh_tools: false, llm_tools: true, off: [] },
-  full: { memory: true, rules: true, rouh_tools: true, llm_tools: true, off: [] }
+  simple: { memory: false, save: false, rules: false, rouh_tools: false, llm_tools: true, off: [] },
+  full: { memory: true, save: true, rules: true, rouh_tools: true, llm_tools: true, off: [] }
 });
 /** What the chat is about (rouh/reading.py `CONTENT_KEYS`): set in the strip's panel, never by a mode. */
 var CONTENT_KEYS = ['history', 'history_form', 'task', 'others', 'subtasks', 'picked', 'steps_what', 'step_histories', 'parent_task',
@@ -1605,7 +1612,7 @@ function forkOptions(chat) {
   var d = READ.data;
   if (!d || d.chat !== chat || !d.settings) return null;
   var s = d.settings;
-  return { mode: s.mode, memory: !!s.memory, rules: !!s.rules, rouh_tools: !!s.rouh_tools,
+  return { mode: s.mode, memory: !!s.memory, save: s.save === undefined ? !!s.memory : !!s.save, rules: !!s.rules, rouh_tools: !!s.rouh_tools,
            llm_tools: !!s.llm_tools, off: (s.off || []).slice() };
 }
 

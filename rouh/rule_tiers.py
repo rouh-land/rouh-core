@@ -154,7 +154,7 @@ def index_for(text: str, tools) -> str:
     """The index rule as one turn is told it: without a line whose every tool is missing from this turn's tools.
 
     26 November 2026: a chat with Memory off was told "Their own thought or idea goes to capture_thought", the
-    tool search found no capture_thought, because Memory off leaves it out on purpose (`reading.MEMORY_TOOLS`),
+    tool search found no capture_thought, because Memory off left it out on purpose (now Save to memory off, `reading.SAVE_TOOLS`),
     and Rouh told the person the tool was unavailable. A line that names tools only some of which are here is
     kept; one that names none of them (the waiting line) is kept as it is. The tools of a chat change only with
     its settings, so the cached part stays the same from one message to the next."""

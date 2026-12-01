@@ -238,6 +238,12 @@ class Prompt:
             from . import rule_tiers
 
             text = rule_tiers.index_for(text, self.situation.tools)
+        elif r.get("key") in reading_keeping():
+            # A rule about keeping things names only the memory tools this turn has (`reading.keeping_text`):
+            # Recall from memory off leaves out the ones that read what is kept, and Save on keeps the rule.
+            from . import reading
+
+            text = reading.keeping_text(text, self.situation.tools)
         if not text.strip():
             return
         why = "; ".join(situation_words(r.get("when") or {})) or "every turn"
@@ -274,6 +280,13 @@ class Prompt:
             texts.append(sep + text)
             segs.append({**meta, "chars": len(sep) + len(text), "digest": _digest(sep + text)[:16]})
         return "".join(texts), segs
+
+
+def reading_keeping() -> frozenset:
+    """The keys of the built-in rules about keeping things (`reading.KEEPING_RULES`)."""
+    from . import reading
+
+    return reading.KEEPING_RULES
 
 
 def keep(org: str, text: str, segments: list[dict]) -> str:

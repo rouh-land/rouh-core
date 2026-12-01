@@ -136,7 +136,7 @@ def all_off_tells_nothing_personal() -> None:
     from rouh import owner, prompting, reading, ruledefaults, rules
 
     doc = ruledefaults.fallback()
-    off = {"memory": False, "rules": False, "tools": False, "rouh_tools": False, "llm_tools": False,
+    off = {"memory": False, "save": False, "rules": False, "tools": False, "rouh_tools": False, "llm_tools": False,
            "any_tools": False, "off": []}
     placed = []
     for i, r in enumerate(doc["rules"]):
@@ -182,7 +182,7 @@ def simple_chat_is_plain() -> None:
     system prompt is the person's name and the clock (`brain.Brain._plain_system`, `reading.PLAIN_RULES`)."""
     from rouh import prompting, reading, ruledefaults, rules, toolsides
 
-    expect(reading.SIMPLE["memory"] is False and reading.SIMPLE["rules"] is False
+    expect(reading.SIMPLE["memory"] is False and reading.SIMPLE["save"] is False and reading.SIMPLE["rules"] is False
            and reading.SIMPLE["rouh_tools"] is False and reading.SIMPLE["llm_tools"] is reading.SIMPLE_LLM_TOOLS,
            "Simple chat is not Memory, Your rules and Rouh Tools off with LLM Tools as SIMPLE_LLM_TOOLS says")
     plain = reading._reads_of({**reading.DEFAULTS, **reading.SIMPLE, "mode": "simple"})
@@ -221,6 +221,42 @@ def simple_chat_is_plain() -> None:
         said, _segs = got.finish(say=lambda t: t)
         text += said
     expect(text.strip() == "", f"Simple chat's typed turn is told a rule: {text[:200]!r}")
+
+
+@check("own", "Recall from memory and Save to memory are each their own switch",
+       "with Recall off a chat declares no tool that reads what is kept and is told none; with Save off it "
+       "declares no tool that keeps and is told no rule about keeping; the rules it is told name only the memory "
+       "tools it has; a chat kept with the one Memory switch reads as both set the way it was")
+def recall_and_save_apart() -> None:
+    """1 December 2026 (Petar: "sometimes I don't need the remembering from old conversations but I do need to
+    store new things"): Memory is two switches in Chat Options (`reading.SWITCH_KEYS`)."""
+    import re
+
+    from rouh import reading, ruledefaults
+
+    texts = {r["key"]: r["text"] for r in ruledefaults.fallback()["rules"]}
+    for recall in (True, False):
+        for save in (True, False):
+            reads = reading._reads_of({**reading.DEFAULTS, "mode": "custom", "memory": recall, "save": save})
+            tools = set(reading.MEMORY_TOOLS) - reading.memory_tools_off(reads)
+            expect(("capture_thought" in tools) == save and ("remember" in tools) == save,
+                   f"recall {recall}, save {save}: the keeping tools are {sorted(tools)}")
+            expect(("synapse_find" in tools) == recall and ("list_memory" in tools) == recall,
+                   f"recall {recall}, save {save}: the reading tools are {sorted(tools)}")
+            for key in sorted(reading.KEEPING_RULES):
+                told = reading.rule_told({"key": key, "id": key, "place": {"part": "cached"}}, reads)
+                expect(told == save, f"recall {recall}, save {save}: the rule {key} is told: {told}")
+                if told and key in texts:
+                    said = reading.keeping_text(texts[key], tools)
+                    named = {w for w in re.findall(r"\b[a-z_]+\b", said) if w in reading.MEMORY_TOOLS}
+                    expect(named <= tools, f"recall {recall}, save {save}: {key} names {sorted(named - tools)}")
+                    expect(len(said) > len(texts[key]) * 0.7, f"{key} lost too much: {said!r}")
+    expect(reading._migrated({"mode": "custom", "memory": False}).get("save") is False,
+           "a chat with the one Memory switch off does not save nothing")
+    expect(reading._migrated({"mode": "custom", "memory": True}).get("save") is True,
+           "a chat with the one Memory switch on does not save")
+    expect(reading.SIMPLE["save"] is False and reading.FULL["save"] is True and reading.DEFAULTS["save"] is True,
+           "Simple chat saves, or Full or a new chat does not")
 
 
 @check("own", "a fork does not take up a turn stopped in the chat it came off",

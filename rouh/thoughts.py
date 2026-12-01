@@ -542,11 +542,13 @@ def sync_master(ds: dict) -> dict:
 
 
 def _keeps_in(chat: str) -> bool:
-    """Whether a thought may be kept from this chat: not an incognito one, and Memory on in its Chat Options."""
+    """Whether a thought may be kept from this chat: not an incognito one, and Save to memory on in its Chat
+    Options (the one Memory switch until 1 December 2026, `reading.SWITCH_KEYS`)."""
     try:
         from . import incognito, reading
 
-        return not incognito.quiet(chat) and bool(reading.switches(chat).get("memory", True))
+        reads = reading.switches(chat)
+        return not incognito.quiet(chat) and bool(reads.get("save", reads.get("memory", True)))
     except Exception:  # noqa: BLE001 - the person's words are kept rather than lost
         log.exception("whether chat %s keeps memory could not be read", chat)
         return True
@@ -562,8 +564,8 @@ async def keep_prefixed(who, text: str, chat: str, *, source: str = "") -> dict 
     if not words or who is None:
         return None
     if chat and not await asyncio.to_thread(_keeps_in, chat):
-        # Memory off in Chat Options, or an incognito chat: nothing of the person's is kept from it, a thought
-        # neither (26 November 2026); the model is told so, and says it plainly (`reading.MEMORY_OFF`).
+        # Save to memory off in Chat Options, or an incognito chat: nothing of the person's is kept from it, a
+        # thought neither (26 November 2026); the model is told so, and says it plainly (`reading.SAVE_OFF`).
         return None
     try:
         v, new = await asyncio.to_thread(lambda: capture(who, words, chat=chat, source=source))

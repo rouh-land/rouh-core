@@ -77,7 +77,7 @@ log = logging.getLogger("rouh.reading")
 #: What the chat is about (the strip under its title, since 17 November 2026): the task whole, its other
 #: files, subtasks and their chats left out; a subtask's chat reads its parent task as background and not the
 #: parent's chats; a fork carries the conversation it came off, as it always has (`memory.Memory._window`).
-DEFAULTS = {"mode": "full", "memory": True, "rules": True, "rouh_tools": True, "llm_tools": True, "off": [],
+DEFAULTS = {"mode": "full", "memory": True, "save": True, "rules": True, "rouh_tools": True, "llm_tools": True, "off": [],
             "task": True, "others": False, "subtasks": "none", "picked": [], "steps_what": "all",
             "step_histories": False, "parent_task": True, "parent_task_history": False, "fork_history": True,
             "parents": {}, "history": True, "history_form": "summary"}
@@ -93,11 +93,14 @@ SIMPLE_LLM_TOOLS = True
 #: 18 November 2026: "we are gearing for simple chat to be plain LLM direct talking"): no memory, no rules,
 #: none of Rouh's tools, and a system prompt of one line, the person's name and the clock (`plain`,
 #: `brain.Brain._plain_system`).
-SIMPLE = {"memory": False, "rules": False, "rouh_tools": False, "llm_tools": SIMPLE_LLM_TOOLS, "off": []}
-FULL = {"memory": True, "rules": True, "rouh_tools": True, "llm_tools": True, "off": []}
+SIMPLE = {"memory": False, "save": False, "rules": False, "rouh_tools": False, "llm_tools": SIMPLE_LLM_TOOLS, "off": []}
+FULL = {"memory": True, "save": True, "rules": True, "rouh_tools": True, "llm_tools": True, "off": []}
 #: The switches a mode sets, and which Custom leaves to the person one by one. One "tools" switch until 18
-#: November 2026; a chat that kept it reads as both set the same (`_migrated`).
-SWITCH_KEYS = ("memory", "rules", "rouh_tools", "llm_tools", "off")
+#: November 2026; a chat that kept it reads as both set the same (`_migrated`). Memory is two since 1 December
+#: 2026 (Petar: "sometimes I don't need the remembering from old conversations but I do need to store new
+#: things"): "memory" is Recall from memory, what is already saved read for the chat, and "save" is Save to
+#: memory, what the chat keeps. A chat kept with the one Memory switch reads as both set the way it was.
+SWITCH_KEYS = ("memory", "save", "rules", "rouh_tools", "llm_tools", "off")
 TOOL_KEYS = ("rouh_tools", "llm_tools")
 #: What the chat is about: set in the strip's panel, never by a mode, kept with the chat.
 CONTENT_KEYS = ("task", "others", "subtasks", "picked", "steps_what", "step_histories", "parent_task",
@@ -128,13 +131,19 @@ def _chat_row(chat_id: str):
 
 def _migrated(stored: dict) -> dict:
     """A chat's stored choices with the one "tools" switch kept until 18 November 2026 read as both tool
-    switches, set the way it was. A choice made of either since wins."""
-    if not isinstance(stored, dict) or "tools" not in stored:
-        return stored if isinstance(stored, dict) else {}
+    switches, set the way it was, and the one Memory switch kept until 1 December 2026 read as Recall and
+    Save both set the way it was. A choice made of either since wins."""
+    if not isinstance(stored, dict):
+        return {}
+    if "tools" not in stored and ("memory" not in stored or "save" in stored):
+        return stored
     out = dict(stored)
-    was = bool(out.pop("tools"))
-    for k in TOOL_KEYS:
-        out.setdefault(k, was)
+    if "tools" in out:
+        was = bool(out.pop("tools"))
+        for k in TOOL_KEYS:
+            out.setdefault(k, was)
+    if "memory" in out:
+        out.setdefault("save", bool(out["memory"]))
     return out
 
 
@@ -1155,7 +1164,7 @@ def parent_told(chat_id: str) -> bool:
 # live context follows, and `brain.Brain._system` asks `rule_told` and `context_told` for every one of them.
 
 #: Each source, as Chat Options and its full list name it.
-SOURCES = {"memory": "Memory", "rules": "Your rules", "tools": "Rouh Tools",
+SOURCES = {"memory": "Recall from memory", "rules": "Your rules", "tools": "Rouh Tools",
            "safety": "Permission, privacy and safety", "builtin": "Built in", "chat": "This chat"}
 
 #: Rouh's own built-in rules told whatever the switches say: who it is, which model answers, the clock, how
@@ -1171,26 +1180,85 @@ PLAIN_RULES = frozenset({"turn-marks", "this-turn-spoken"})
 #: nickname the person gave it. They go with Memory.
 MEMORY_RULES = frozenset({"born-name", "nickname"})
 #: Built-in rules about keeping a rule, a note or a thought (26 November 2026): they go with Rouh Tools like
-#: any rule about a tool, and are not told with Memory off either, because they name remember and
-#: capture_thought, which Memory off does not declare (`MEMORY_TOOLS`); such a chat is told `MEMORY_OFF`.
+#: any rule about a tool, and are not told with Save to memory off either, because they name remember and
+#: capture_thought, which Save off does not declare (`SAVE_TOOLS`); such a chat is told `SAVE_OFF`.
 KEEPING_RULES = frozenset({"remember", "thoughts"})
-#: The tools that read or keep the person's memory: not declared while Memory is off. Synapse's own tools are
-#: among them (16 November 2026): with them a chat on Memory off could still look the person up.
-MEMORY_TOOLS = frozenset({"remember", "forget", "list_memory", "agent_instructions", "capture_thought",
-                          "thoughts", "goals", "plan_goal", "goal_step", "set_goal", "goal_control",
-                          "synapse_find", "synapse_query", "synapse_add", "synapse_edit"})
+#: The tools that read what is already kept of the person: not declared while Recall from memory is off.
+#: Synapse's own look-ups are among them (16 November 2026): with them a chat that does not recall could
+#: still look the person up. Since 1 December 2026 Memory is two switches (`SWITCH_KEYS`), and its tools are
+#: split by which way they go; a tool that does both (agent_instructions lists and changes the agents' rules)
+#: is in both lists and needs both switches on.
+RECALL_TOOLS = frozenset({"list_memory", "thoughts", "goals", "synapse_find", "synapse_query",
+                          "agent_instructions"})
+#: The tools that keep something new, or change what is kept: not declared while Save to memory is off.
+SAVE_TOOLS = frozenset({"remember", "forget", "capture_thought", "synapse_add", "synapse_edit", "set_goal",
+                        "plan_goal", "goal_step", "goal_control", "agent_instructions"})
+#: Every tool of either side, for whoever asks about memory as one thing.
+MEMORY_TOOLS = RECALL_TOOLS | SAVE_TOOLS
 
-#: What a chat with Memory off is told in place of the rules about keeping things (26 November 2026), in the
-#: line that says what is turned off (`brain._reads_off_line`). In such
-#: a chat a thought was said, the tool search found no capture_thought, and Rouh told the person "the tool I
-#: use to keep thoughts isn't available in this chat" and handed it to a job: the tool was left out on purpose,
-#: and the person was never told why.
-MEMORY_OFF = ("nothing can be kept from here: a thought, a note, a rule or a word they want kept is not kept, "
-              "because the tools that keep them (capture_thought, remember) are left out of this chat on purpose. "
-              "When they ask to keep one, say so plainly in one short line: Memory is off in this chat, so it is "
-              "not kept; turning Memory on in Chat Options, or saying it in a chat with Memory on, keeps it. Never "
-              "say a tool is missing or unavailable, never search for one, and never hand it to a job to keep "
-              "instead")
+
+def memory_tools_off(reads: dict) -> frozenset:
+    """The memory tools a turn with these switches does not declare: Recall's while it is off, Save's while
+    that is off."""
+    out: set = set()
+    if not reads.get("memory", True):
+        out |= RECALL_TOOLS
+    if not reads.get("save", reads.get("memory", True)):
+        out |= SAVE_TOOLS
+    return frozenset(out)
+
+
+#: What a chat with Save to memory off is told in place of the rules about keeping things (26 November 2026,
+#: split from Memory on 1 December 2026), in the line that says what is turned off (`brain._reads_off_line`).
+#: In such a chat a thought was said, the tool search found no capture_thought, and Rouh told the person "the
+#: tool I use to keep thoughts isn't available in this chat" and handed it to a job: the tool was left out on
+#: purpose, and the person was never told why.
+SAVE_OFF = ("nothing can be kept from here: a thought, a note, a rule or a word they want kept is not kept, "
+            "because the tools that keep them (capture_thought, remember) are left out of this chat on purpose. "
+            "When they ask to keep one, say so plainly in one short line: Save to memory is off in this chat, so "
+            "it is not kept; turning Save to memory on in Chat Options, or saying it in a chat where it is on, "
+            "keeps it. Never say a tool is missing or unavailable, never search for one, and never hand it to a "
+            "job to keep instead")
+#: The name it had while Memory was one switch.
+MEMORY_OFF = SAVE_OFF
+#: What a chat with Recall from memory off is told: nothing already kept reaches it.
+RECALL_OFF = ("recall from memory: you are told nothing of who the person is, where they are or what they have "
+              "told you before, and you cannot look any of it up, so do not guess it")
+
+
+def keeping_text(text: str, tools) -> str:
+    """A rule about keeping things (`KEEPING_RULES`) as a turn with these tools is told it: without the words
+    that name a memory tool the turn does not have (Recall from memory off leaves out `RECALL_TOOLS`), so it
+    names only tools the chat has (26 November 2026, as `rule_tiers.index_for` does for the index). A clause
+    naming one goes, after a comma or a semicolon; a sentence that is about one goes whole."""
+    if not isinstance(text, str):
+        return text
+    gone = MEMORY_TOOLS - set(tools or ())
+    if not gone:
+        return text
+
+    def names_gone(part: str) -> bool:
+        return any(re.search(r"(?<![\w])" + re.escape(t) + r"(?![\w])", part) for t in gone)
+
+    out = []
+    for sentence in re.split(r"(?<=[.!?])(\s+)", text):
+        if not sentence.strip() or not names_gone(sentence):
+            out.append(sentence)
+            continue
+        # Its clauses. What follows a semicolon runs to the next one, and goes whole when it names one; in
+        # the sentence's own first part, a clause after a comma goes by itself, and the sentence goes whole
+        # only when it is about one from its start.
+        semis = re.split(r"(;\s+)", sentence)
+        commas = re.split(r"(,\s+)", semis[0])
+        if names_gone(commas[0]):
+            continue
+        kept = commas[0] + "".join(commas[i] + commas[i + 1] for i in range(1, len(commas) - 1, 2)
+                                   if not names_gone(commas[i + 1]))
+        kept += "".join(semis[i] + semis[i + 1] for i in range(1, len(semis) - 1, 2) if not names_gone(semis[i + 1]))
+        tail = sentence.rstrip()[-1:]
+        out.append(kept.rstrip(" .!?\n") + (tail if tail in ".!?" else ""))
+    return re.sub(r"[ \t]+\n", "\n", "".join(out)).strip()
+
 
 #: The live context a turn may be told beside the rules: (key, title, source, what it holds).
 CONTEXT = (
@@ -1261,7 +1329,7 @@ def rule_told(r: dict, reads: dict) -> bool:
         return True
     if rule_item(r) in set(reads.get("off") or ()):
         return False
-    if src == "tools" and not reads["memory"] and str(r.get("key") or "") in KEEPING_RULES:
+    if src == "tools" and not reads.get("save", reads["memory"]) and str(r.get("key") or "") in KEEPING_RULES:
         return False
     if src == "rules":
         from . import tool_rules
@@ -1367,13 +1435,14 @@ def switches(chat_id: str) -> dict:
 
 
 def _reads_of(s: dict) -> dict:
-    """What a turn does with these settings: "memory", "rules", "rouh_tools" and "llm_tools" (each side of
+    """What a turn does with these settings: "memory" (Recall from memory), "save" (Save to memory), "rules", "rouh_tools" and "llm_tools" (each side of
     tools, `rouh/toolsides.py`), "tools" (Rouh Tools, which the built-in rules about how Rouh works follow),
     "any_tools", "off" (items turned off one by one), and "light" and "plain", both Simple chat: plain talk
     with the model, whose system prompt is the person's name and the clock (`brain.Brain._plain_system`)."""
     rouh, llm = bool(s.get("rouh_tools", True)), bool(s.get("llm_tools", True))
     simple = s.get("mode") == "simple"
-    return {"memory": bool(s["memory"]), "rules": bool(s["rules"]), "tools": rouh, "rouh_tools": rouh,
+    return {"memory": bool(s["memory"]), "save": bool(s.get("save", s["memory"])), "rules": bool(s["rules"]),
+            "tools": rouh, "rouh_tools": rouh,
             "llm_tools": llm, "any_tools": rouh or llm, "off": list(s.get("off") or []),
             "light": simple, "plain": simple}
 
@@ -1411,6 +1480,9 @@ def rules_listing(chat_id: str, who=None, s: dict | None = None) -> list[dict]:
     for r in every:
         src = source_of(r)
         text = owner.say(r["text"], who) if reads["memory"] else anonymous(r["text"], who)
+        if str(r.get("key") or "") in KEEPING_RULES and r.get("place"):
+            # As the turn is told it: naming only the memory tools this chat has (`keeping_text`).
+            text = keeping_text(text, MEMORY_TOOLS - memory_tools_off(reads))
         when = prompting.situation_words(r.get("when") or {})
         out.append({"id": rule_item(r), "title": r.get("title") or rules_mod._title_of(r["text"]), "text": text,
                     "source": src, "locked": src in ("safety", "builtin"), "own": src == "rules",

@@ -211,7 +211,7 @@ def _reads(chat_id: str) -> dict:
         return reading.switches(chat_id)
     except Exception:  # noqa: BLE001 - a turn is never lost to its settings
         log.exception("what chat %s reads could not be read; everything is on", chat_id)
-        return {"memory": True, "rules": True, "tools": True, "rouh_tools": True, "llm_tools": True,
+        return {"memory": True, "save": True, "rules": True, "tools": True, "rouh_tools": True, "llm_tools": True,
                 "any_tools": True, "off": []}
 
 
@@ -219,9 +219,11 @@ def _reads_off_line(reads: dict) -> str:
     tools_off = not reads.get("any_tools", reads.get("tools", True))
     from . import reading
 
-    off = [w for k, w in (("memory", "memory: you are told nothing of who the person is, where they are or "
-           "what they have told you before, so do not guess it, and " + reading.MEMORY_OFF),
-           ("rules", "the person's own rules, except those about permission, privacy and safety")) if not reads[k]]
+    # Memory is two switches since 1 December 2026 (`reading.SWITCH_KEYS`): Recall from memory and Save to
+    # memory, each said by itself, so a chat that saves but does not recall is never told it cannot keep.
+    off = [w for k, w in (("memory", reading.RECALL_OFF), ("save", "save to memory: " + reading.SAVE_OFF),
+           ("rules", "the person's own rules, except those about permission, privacy and safety"))
+           if not reads.get(k, reads.get("memory", True))]
     if tools_off:
         off.append("tools: you cannot call any in this chat, so answer from what you know and say so when a "
                    "tool would be needed")
@@ -637,16 +639,16 @@ def _gene_drafts_line(chat: str) -> str:
         return ""
 
 
-def _plain_words_block(chat: str, user_content, note: bool = False) -> str:
+def _plain_words_block(chat: str, user_content, note: bool = False, keep: bool = True) -> str:
     """Plain words (`rouh/plain_words.py`): the rule for every turn, and the terms the person asked
     the meaning of. A term is kept only from a turn they started, never a note, the heartbeat's,
-    an unattended turn or a mail's."""
+    an unattended turn or a mail's, and never from a chat with Save to memory off (`keep`)."""
     try:
         from . import mail_turn, plain_words, protected
         from .tenancy import speaker
 
         who = speaker()
-        if not (note or heartbeat.held() or heartbeat.TURN_NOTE.get() or protected.UNATTENDED.get()
+        if keep and not (note or heartbeat.held() or heartbeat.TURN_NOTE.get() or protected.UNATTENDED.get()
                 or chat in heartbeat.CHATS or mail_turn.now() is not None):
             plain_words.notice(who, _plain(user_content))
             # The owner's own confusions go on Trials' list of problems, from the same reading.
@@ -911,9 +913,11 @@ class Brain:
 
         entries = self.tools.entries()
         reads = _reads(self.memory.answering_chat() or "")
-        if not reads["memory"]:
-            # Memory off for this chat: nothing that reads or keeps the person's memory is declared.
-            entries = [t for t in entries if t.name not in reading.MEMORY_TOOLS]
+        gone = reading.memory_tools_off(reads)
+        if gone:
+            # Recall from memory off: nothing that reads what is kept is declared; Save to memory off: nothing
+            # that keeps something new (`reading.RECALL_TOOLS`, `reading.SAVE_TOOLS`).
+            entries = [t for t in entries if t.name not in gone]
         # Rouh Tools and LLM Tools (`rouh/toolsides.py`): a side turned off is not offered at all. A tool of it
         # the conversation already called stays declared, because the provider refuses a history whose
         # calls name a tool it was not given; calling it again is refused (`tools.ToolRegistry.call`).
@@ -1020,7 +1024,8 @@ class Brain:
         reads = _reads(chat)
         if not reads["memory"]:
             seeds = recall = ""
-            names = {n for n in names if n not in reading.MEMORY_TOOLS}
+        # Recall from memory and Save to memory each leave their own tools out (`reading.memory_tools_off`).
+        names = {n for n in names if n not in reading.memory_tools_off(reads)}
         # A side of tools turned off (`rouh/toolsides.py`): no rule about one of its tools is told, and with
         # Rouh Tools off nothing says what the screen, the orb, mail, jobs or the workspace are
         # (`reading.rule_told`).
@@ -1529,16 +1534,19 @@ class Brain:
         found, remembered = (await memory_for_turn(session_id, seeds, recall, began)) if sealed is None else ("", "")
         # The asked-again offer and plain words, worked out once a turn. Named `again`, not
         # `asked`, which is the model the request asks for below.
-        # Both read and keep the person's words, so neither runs in an incognito chat or with Memory off
-        # (`rouh/reading.py`); plain words' own rule is then told alone, while the person's rules are on.
+        # Both read and keep the person's words, so neither runs in an incognito chat or with Recall from
+        # memory off (`rouh/reading.py`); plain words' own rule is then told alone, while the person's rules are
+        # on. With Save to memory off the terms already asked about are still told, and nothing new is noted;
+        # the asked-again offer, which notes every request to find one asked again, needs both.
         from . import incognito as _incognito
 
         reads = _reads(session_id)
+        saves = bool(reads.get("save", reads["memory"]))
         quiet = (sealed is not None or _incognito.quiet(session_id) or not reads["memory"]
                  or "ctx:terms" in set(reads.get("off") or ()))
-        again = "" if question.note or quiet else await asyncio.to_thread(_asked_again_block, session_id,
-                                                                          user_content)
-        plain = (await asyncio.to_thread(_plain_words_block, session_id, user_content, question.note)
+        again = "" if question.note or quiet or not saves else await asyncio.to_thread(
+            _asked_again_block, session_id, user_content)
+        plain = (await asyncio.to_thread(_plain_words_block, session_id, user_content, question.note, saves)
                  if not quiet else (await asyncio.to_thread(_plain_words_rule)
                                     if reads["rules"] and sealed is None else ""))
         if plain:
