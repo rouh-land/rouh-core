@@ -52,7 +52,7 @@ jobs:
           # Down: a policer on what comes in (no extra module needed); up and delay: netem on what goes out.
           tc qdisc show dev "$IF"
           sudo tc qdisc add dev "$IF" handle ffff: ingress 2>/dev/null || echo "an ingress hook is already there; using it"
-          sudo tc filter add dev "$IF" ingress prio 1 protocol all u32 match u32 0 0 police rate 50mbit burst 1mb drop flowid :1
+          sudo tc filter add dev "$IF" ingress prio 7 protocol all u32 match u32 0 0 police rate 50mbit burst 1mb drop flowid :1
           sudo tc qdisc add dev "$IF" root netem delay 20ms rate 20mbit
           tc -s qdisc show dev "$IF"
           curl -s -o /dev/null -w 'a 100 MB test file: %{speed_download} bytes/s\n' https://speed.cloudflare.com/__down?bytes=100000000
