@@ -161,6 +161,41 @@ def ran_throughout(commit: str, since: float, now: float, looks: list[dict]) -> 
 # --- the choice ----------------------------------------------------------------------------------
 
 
+#: The key Tests on main signs "this commit of main passed" with (deploy/container/mac_release.py,
+#: `make_code_pass`; the secret ROUH_MAC_STACK_SIGNING_KEY at GitHub), as guard/bin/rouh-code-install
+#: holds it for a first start.
+PASS_KEYS = {"rouh-mac-stack-1": "XyU09FKab+ZrKEvIfHSaYvnLF3F8FSOnIdX8frWCjiA="}
+
+
+def passed_on_site(commit: str) -> bool:
+    """Whether rouh.land's signed record of the newest commit of main that passed Tests on main
+    (/mac/code/newest.json, the one a new install starts from) names this very commit.
+
+    Read first because it needs no GitHub: the Creator Rouh's unsigned reads of GitHub's API share
+    one address's 60 an hour with every run on the machine, and from 29 November to 1 December 2026
+    each look said "master's check result could not be read (HTTPError)", so nothing was released
+    even once main passed. Only the newest passed commit is named there; an older one is still
+    asked of GitHub."""
+    import base64
+
+    from . import code_update
+
+    try:
+        got = code_update._get_json(f"{code_update.site()}/mac/code/newest.json")
+        env = got.get("record")
+        raw = PASS_KEYS.get(str((env or {}).get("key")))
+        if got.get("commit") != commit or not raw or env.get("format") != 1:
+            return False
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(raw)).verify(
+            base64.b64decode(env["signature"]), str(env["payload"]).encode())
+        r = json.loads(env["payload"])
+    except Exception:  # noqa: BLE001 - not read, not signed, or not this commit: GitHub is asked
+        return False
+    return r.get("kind") == "rouh-code-pass" and r.get("branch") == "main" and r.get("commit") == commit
+
+
 def master_checked(commit: str) -> tuple[bool, str]:
     """The exact source boundary passed all of master's checks, not just a tester's checks.
 
@@ -168,6 +203,8 @@ def master_checked(commit: str) -> tuple[bool, str]:
     pass. A later green commit does not bless an earlier broken one. This public read needs no
     person's GitHub credential; a failed read keeps the release waiting.
     """
+    if passed_on_site(commit):
+        return True, ""
     query = urllib.parse.urlencode({"head_sha": commit, "status": "success", "per_page": 10})
     url = "https://api.github.com/repos/{org}/rouh-core/actions/workflows/main-tests.yml/runs?" + query
     try:
