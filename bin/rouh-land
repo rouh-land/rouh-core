@@ -264,7 +264,8 @@ def land_code(a, path: str, tries: int = 3) -> int:
     base, target, why = onto(path)
     head = git("rev-parse", "HEAD", cwd=path).stdout.strip()
     if not base or head == base or git("merge-base", "--is-ancestor", head, base, cwd=path).returncode == 0:
-        return say(state="nothing", reason="nothing new to land")
+        done = landed_itself(a, path, head)
+        return say(state="nothing", reason="nothing new to land") if done is None else done
     if not target:
         return say(state="handback", reason=why, handback=why[0].upper() + why[1:] + ".")
     git("fetch", "-q", CODE, target, cwd=path)
@@ -282,7 +283,8 @@ def land_code(a, path: str, tries: int = 3) -> int:
             return say(state="error", reason="the work could not be fitted onto the code that runs: "
                        + str(got.get("reason") or got.get("state")))
         if got.get("already"):
-            return say(state="nothing", reason="its commits are already in the code that runs")
+            done = landed_itself(a, path, head)
+            return say(state="nothing", reason="its commits are already in the code that runs") if done is None else done
         head = git("rev-parse", "HEAD", cwd=path).stdout.strip()
     # The checks every change passes (rouh/buildchecks.py, one list for every route: Petar, 28 November
     # 2026, "everything needs to be streamlined through one build process"). Run here, in the worker,
@@ -320,6 +322,28 @@ def land_code(a, path: str, tries: int = 3) -> int:
                    reason=f"checked by the protected core and live as undo point {point}")
     return say(state="error", sha=head, deployed=False,
                reason="the protected core did not take it: " + str(got.get("refused") or got.get("error") or "no reason given"))
+
+
+def landed_itself(a, path: str, head: str) -> int | None:
+    """A run of Rouh's code that handed its own commits to the protected core in its turn (`./land.sh`,
+    which is this) is asked again when its turn or run ends, and its work is by then in the code that
+    runs. That is its work landed, not "nothing new": answered as landed, as land.sh answers a run
+    that pushed itself, so the run is recorded with what it landed and its head offers Take it back.
+    Until 1 December 2026 it was answered "nothing new to land", so on every install in the
+    containers a finished change never showed Take it back (197-29, 197-33). None when the run made
+    no commit of its own since it started (``--from``)."""
+    start = (a.base or "").strip()
+    if not start or not head or start == head:
+        return None
+    if git("cat-file", "-e", f"{start}^{{commit}}", cwd=path).returncode:
+        return None
+    own = git("rev-list", "--count", f"{start}..{head}", cwd=path).stdout.strip()
+    if own in ("", "0"):
+        return None
+    files = [f for f in git("diff", "--name-only", f"{start}..{head}", cwd=path).stdout.splitlines() if f.strip()]
+    return say(state="landed", landed=True, already=True, pushed_itself=True, sha=head, files=files[:200], deployed=True,
+               deploy="live", deploy_reason="live: its commits are already in the code that runs",
+               reason="already in the code that runs: this run handed it to the protected core itself")
 
 
 def design_record(path: str) -> dict | None:
