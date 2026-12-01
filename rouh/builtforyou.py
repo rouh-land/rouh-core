@@ -139,7 +139,11 @@ def entries(who, month: str) -> list[dict]:
             kind = "overnight"
         else:
             continue
-        key = f"run-{src['run']}" if src.get("run") else f"change-{c['sha'][:12]}"
+        # One thing is one run; a change landed with no run (a night before runs were written down) is
+        # one thing with every change that says the same night, else one of its own.
+        said = re.sub(r"[^a-z0-9]+", "-", str(src.get("words") or "").lower()).strip("-")[:48]
+        key = (f"run-{src['run']}" if src.get("run") else f"{kind}-{said}" if said
+               else f"change-{c['sha'][:12]}")
         g = groups.setdefault(key, {"id": key, "kind": kind, "run": src.get("run", ""), "said": src.get("words", ""),
                                     "subjects": [], "genes": [], "at": c["at"], "commits": []})
         g["at"] = max(g["at"], c["at"])
@@ -179,7 +183,20 @@ def entries(who, month: str) -> list[dict]:
                 e["words"], e["built"] = _masked(e["words"]), _masked(e["built"])
             out.append(e)
     out.sort(key=lambda e: -e["at"])
-    return out
+    # A night that ran twice (two runs, the same night) is one thing: its newest, with both runs' parts.
+    merged, seen = [], {}
+    for e in out:
+        k = e["built"] if e["kind"] == "overnight" else None
+        if k and k in seen:
+            first = seen[k]
+            first["more"] = (first["more"] + [x for x in e["more"] if x not in first["more"]])[:12]
+            first["genes"] = (first["genes"] + [g for g in e["genes"] if g not in first["genes"]])[:GENES_MOST]
+            first["commits"] = (first["commits"] + e["commits"])[:20]
+            continue
+        if k:
+            seen[k] = e
+        merged.append(e)
+    return merged
 
 
 def _masked(text: str) -> str:
