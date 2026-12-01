@@ -1,0 +1,46 @@
+10:09:11 CONNECT speed.cloudflare.com:443
+10:09:18 CONNECT github.com:443
+10:09:19 CONNECT release-assets.githubusercontent.com:443
+10:09:24 CONNECT rouh.land:443
+10:09:24 CONNECT rouh.land:443
+10:09:25 CONNECT ghcr.io:443
+10:09:25 CONNECT github.com:443
+10:09:39 through the proxy so far: 84 MB
+10:09:45 CONNECT rouh.land:443
+10:09:46 CONNECT rouh.land:443
+10:09:46 CONNECT get.docker.com:443
+10:10:02 CONNECT github.com:443
+10:10:09 through the proxy so far: 104 MB
+10:10:27 CONNECT rouh.land:443
+10:10:28 CONNECT ghcr.io:443
+10:10:28 CONNECT ghcr.io:443
+10:10:28 CONNECT registry-1.docker.io:443
+10:10:28 CONNECT auth.docker.io:443
+10:10:28 CONNECT ghcr.io:443
+10:10:28 CONNECT pkg-containers.githubusercontent.com:443
+10:10:28 CONNECT pkg-containers.githubusercontent.com:443
+10:10:28 CONNECT ghcr.io:443
+10:10:29 CONNECT ghcr.io:443
+10:10:29 CONNECT pkg-containers.githubusercontent.com:443
+10:10:29 CONNECT pkg-containers.githubusercontent.com:443
+10:10:35 CONNECT pkg-containers.githubusercontent.com:443
+10:10:39 through the proxy so far: 172 MB
+10:10:42 CONNECT pkg-containers.githubusercontent.com:443
+10:11:09 through the proxy so far: 360 MB
+10:11:39 through the proxy so far: 547 MB
+10:11:52 CONNECT ghcr.io:443
+10:11:54 CONNECT registry-1.docker.io:443
+10:11:54 CONNECT production.cloudfront.docker.com:443
+10:12:09 through the proxy so far: 735 MB
+10:12:23 CONNECT production.cloudfront.docker.com:443
+10:12:39 through the proxy so far: 922 MB
+10:13:09 through the proxy so far: 1035 MB
+10:13:39 through the proxy so far: 1035 MB
+10:14:09 through the proxy so far: 1035 MB
+10:14:39 through the proxy so far: 1035 MB
+10:15:09 through the proxy so far: 1035 MB
+10:15:39 through the proxy so far: 1035 MB
+10:16:09 through the proxy so far: 1035 MB
+10:16:39 through the proxy so far: 1035 MB
+10:16:54 CONNECT 1.1.1.1:443
+10:17:09 through the proxy so far: 1035 MB

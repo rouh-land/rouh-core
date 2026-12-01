@@ -1,0 +1,3 @@
+{"proxies": {"http-proxy": "http://127.0.0.1:3128", "https-proxy": "http://127.0.0.1:3128", "no-proxy": "127.0.0.1,localhost,host.docker.internal"}}
+a 50 MB test file through the proxy: 6293862 bytes/s
+a 30 MB file from GitHub through the proxy: 6226432 bytes/s
