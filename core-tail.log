@@ -1,0 +1,300 @@
+INFO:     20.59.228.165:0 - "GET /a/ce224d27b7/questspage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/d40959a66e/decisionspage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/9922fbbc8c/actionspage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/df2fa46687/receiptspage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/6e55596f17/handholdingpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/demo HTTP/1.1" 200 OK
+2026-12-01 09:05:22,378 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/offline/outbox?since=0 HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/3a15b16486/homepage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/9587e85470/homevacuum.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/df4344727c/sourcespage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/d8bef0bd47/link/live.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/b51260d381/approvalspage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/bc7d94d3c3/genelogpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/5862d66ad5/labels.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/977daaa1a8/genepoolpage.js HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET /console/ HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /a/25fc9531cf/nightlyrunpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/1b791040c5/incubatorpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/ff1805673a/trialspage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/3cc7319e7c/evolutionpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/546cb12921/thoughtspage.js HTTP/1.1" 200 OK
+2026-12-01 09:05:23,011 INFO rouh.gate GET /login.action without a sign-in
+2026-12-01 09:05:23,012 WARNING django.request Unauthorized: /login.action
+INFO:     139.59.143.102:0 - "GET /login.action HTTP/1.1" 401 Unauthorized
+2026-12-01 09:05:23,083 INFO rouh.ruledefaults rule defaults 2026-11-25.004ed316 taken into Master 01a230d8-383b-7cf7-926f-09cec124baa7: 60 added, 0 updated, 0 kept aside
+INFO:     20.59.228.165:0 - "GET /api/reading?chat=conversation HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/3fd7ac41e3/noticespage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/3698c673da/boxpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/b5f510935c/watchlistpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/evolution/nightly/first HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /sw.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/handholding HTTP/1.1" 200 OK
+INFO:     104.222.35.189:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/1001727023/icon-192.png HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/1b9d69d943/taskicon.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET /server HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:23,953 INFO rouh.silos silos: 1/org-default starts with Work and Personal and 6 rules
+INFO:     20.59.228.165:0 - "GET /a/1f0398a26f/taskbrowser.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/actions HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/goals HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/reminders HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/quests HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/242940890b/projectpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/decisions HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/3be39a6f0a/folderpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/40e3ba34ff/reader.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/4f9ce33b2b/password-rules.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/610cc5d4f7/icon-512.png HTTP/1.1" 200 OK
+2026-12-01 09:05:24,362 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:05:24,363 WARNING django.request Unauthorized: /
+INFO:     139.59.143.102:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /a/74742186dd/taskbrowser.css HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/731ad12000/projector-orb.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/81cd736446/manifest.webmanifest HTTP/1.1" 200 OK
+2026-12-01 09:05:24,662 INFO rouh.gate GET /___proxy_subdomain_whm/login without a sign-in
+2026-12-01 09:05:24,664 WARNING django.request Unauthorized: /___proxy_subdomain_whm/login
+INFO:     139.59.143.102:0 - "GET /___proxy_subdomain_whm/login HTTP/1.1" 401 Unauthorized
+2026-12-01 09:05:24,711 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:05:24,712 WARNING django.request Unauthorized: /
+INFO:     104.222.36.18:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /server-status HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /a/821e3eb2b0/mailcasepage.css HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/82fdfa341a/taskpage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/99c431f1ed/icon.svg HTTP/1.1" 200 OK
+2026-12-01 09:05:24,886 INFO rouh.gate GET / without a sign-in
+INFO:     171.22.217.125:0 - "GET / HTTP/1.1" 303 See Other
+2026-12-01 09:05:24,954 INFO rouh.gate GET /___proxy_subdomain_cpanel without a sign-in
+2026-12-01 09:05:24,957 WARNING django.request Unauthorized: /___proxy_subdomain_cpanel
+INFO:     139.59.143.102:0 - "GET /___proxy_subdomain_cpanel HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /a/9f22d48bcd/vad.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/a45c79de65/mailcasepage.js HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/b29694d1a1/projectorsetup.js HTTP/1.1" 200 OK
+2026-12-01 09:05:25,209 INFO rouh.gate GET / without a sign-in
+INFO:     103.4.250.246:0 - "GET / HTTP/1.1" 303 See Other
+INFO:     20.59.228.165:0 - "GET /a/b6ec5e06d9/projectorsetup.css HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/b8410cf0aa/mic-worklet.js HTTP/1.1" 200 OK
+2026-12-01 09:05:25,392 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /a/c4c3013da0/icon-180.png HTTP/1.1" 200 OK
+INFO:     171.22.217.125:0 - "GET /login HTTP/1.1" 200 OK
+2026-12-01 09:05:25,421 INFO rouh.gate GET /v2/_catalog without a sign-in
+2026-12-01 09:05:25,423 WARNING django.request Unauthorized: /v2/_catalog
+INFO:     139.59.143.102:0 - "GET /v2/_catalog HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /a/cc987ae404/projector.css HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /a/dc1bf70fd3/goalpage.js HTTP/1.1" 200 OK
+INFO:     103.4.250.246:0 - "GET /login HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "POST /api/events HTTP/1.1" 202 Accepted
+INFO:     20.59.228.165:0 - "GET /a/dfa95ffc55/projector.js HTTP/1.1" 200 OK
+INFO:     2001:41d0:80a:3900:::0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET / HTTP/1.1" 302 Found
+2026-12-01 09:05:26,249 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:05:26,267 WARNING django.request Unauthorized: /
+INFO:     57.129.136.57:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01 09:05:26,335 INFO rouh.gate GET /.DS_Store without a sign-in
+2026-12-01 09:05:26,336 WARNING django.request Unauthorized: /.DS_Store
+INFO:     139.59.143.102:0 - "GET /.DS_Store HTTP/1.1" 401 Unauthorized
+INFO:     107.174.119.22:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     127.0.0.1:48288 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET /about HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:27,308 INFO rouh.gate GET /.env without a sign-in
+2026-12-01 09:05:27,311 WARNING django.request Unauthorized: /.env
+INFO:     139.59.143.102:0 - "GET /.env HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /login.action HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:27,850 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:05:27,852 WARNING django.request Unauthorized: /
+INFO:     107.174.119.250:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/calendar?device=laptop HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/decisions?device=laptop HTTP/1.1" 200 OK
+2026-12-01 09:05:28,403 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/reminders HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/goals HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "GET /___proxy_subdomain_whm/login HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/quests HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET /___proxy_subdomain_cpanel HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "GET /v2/_catalog HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/tasks?device=laptop HTTP/1.1" 200 OK
+2026-12-01 09:05:29,285 INFO rouh.gate GET /ecp/Current/exporttool/microsoft.exchange.ediscovery.exporttool.application without a sign-in
+2026-12-01 09:05:29,287 WARNING django.request Unauthorized: /ecp/Current/exporttool/microsoft.exchange.ediscovery.exporttool.application
+INFO:     139.59.143.102:0 - "GET /ecp/Current/exporttool/microsoft.exchange.ediscovery.exporttool.application HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /workspace/?framed=1&hosted=1 HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/workspace/index HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/control HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/decisions HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/chats?device=laptop HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET /.DS_Store HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/mail?device=laptop HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/mail?device=laptop&page=1 HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/mail?device=laptop&page=2 HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/mail?device=laptop&page=3 HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "GET /.env HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/mail?device=laptop&page=4 HTTP/1.1" 200 OK
+2026-12-01 09:05:31,415 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/mail?device=laptop&page=5 HTTP/1.1" 200 OK
+2026-12-01 09:05:31,469 INFO rouh.gate GET /.git/config without a sign-in
+2026-12-01 09:05:31,471 WARNING django.request Unauthorized: /.git/config
+INFO:     139.59.143.102:0 - "GET /.git/config HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /api/offline/pack/contacts?device=laptop HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET / HTTP/1.1" 302 Found
+2026-12-01 09:05:32,281 INFO rouh.gate POST /graphql without a sign-in
+2026-12-01 09:05:32,283 WARNING django.request Unauthorized: /graphql
+INFO:     139.59.143.102:0 - "POST /graphql HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01 09:05:32,564 INFO rouh.gate POST /api without a sign-in
+2026-12-01 09:05:32,565 WARNING django.request Unauthorized: /api
+INFO:     139.59.143.102:0 - "POST /api HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:05:32,828 INFO rouh.gate POST /api/graphql without a sign-in
+2026-12-01 09:05:32,829 WARNING django.request Unauthorized: /api/graphql
+INFO:     139.59.143.102:0 - "POST /api/graphql HTTP/1.1" 401 Unauthorized
+2026-12-01 09:05:32,930 INFO rouh.gate GET / without a sign-in
+INFO:     171.22.217.125:0 - "GET / HTTP/1.1" 303 See Other
+2026-12-01 09:05:33,165 INFO rouh.gate POST /graphql/api without a sign-in
+2026-12-01 09:05:33,166 WARNING django.request Unauthorized: /graphql/api
+INFO:     139.59.143.102:0 - "POST /graphql/api HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /ecp/Current/exporttool/microsoft.exchange.ediscovery.exporttool.application HTTP/1.1" 301 Moved Permanently
+INFO:     171.22.217.125:0 - "GET /login HTTP/1.1" 200 OK
+2026-12-01 09:05:33,457 INFO rouh.gate POST /api/gql without a sign-in
+2026-12-01 09:05:33,459 WARNING django.request Unauthorized: /api/gql
+INFO:     139.59.143.102:0 - "POST /api/gql HTTP/1.1" 401 Unauthorized
+2026-12-01 09:05:33,699 INFO rouh.gate GET /s/738313e24353e28353e2936313/_/;/META-INF/maven/com.atlassian.jira/jira-webapp-dist/pom.properties without a sign-in
+2026-12-01 09:05:33,701 WARNING django.request Unauthorized: /s/738313e24353e28353e2936313/_/;/META-INF/maven/com.atlassian.jira/jira-webapp-dist/pom.properties
+INFO:     139.59.143.102:0 - "GET /s/738313e24353e28353e2936313/_/%3B/META-INF/maven/com.atlassian.jira/jira-webapp-dist/pom.properties HTTP/1.1" 401 Unauthorized
+INFO:     171.22.217.125:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+2026-12-01 09:05:34,425 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     88.203.245.65:0 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:05:34,751 INFO rouh.gate GET /config.json without a sign-in
+2026-12-01 09:05:34,752 WARNING django.request Unauthorized: /config.json
+INFO:     139.59.143.102:0 - "GET /config.json HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /.git/config HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:35,306 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:05:35,307 WARNING django.request Unauthorized: /
+INFO:     88.203.245.65:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     88.203.245.65:0 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "POST /graphql HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "POST /api HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "POST /api/graphql HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "POST /graphql/api HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:36,735 INFO rouh.gate GET /telescope/requests without a sign-in
+2026-12-01 09:05:36,736 WARNING django.request Unauthorized: /telescope/requests
+INFO:     139.59.143.102:0 - "GET /telescope/requests HTTP/1.1" 401 Unauthorized
+INFO:     172.19.0.4:46300 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     68.183.9.16:0 - "POST /api/gql HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:36,994 INFO rouh.gate GET /info.php without a sign-in
+2026-12-01 09:05:36,996 WARNING django.request Unauthorized: /info.php
+INFO:     139.59.143.102:0 - "GET /info.php HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /s/738313e24353e28353e2936313/_/%3B/META-INF/maven/com.atlassian.jira/jira-webapp-dist/pom.properties HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:37,433 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:05:37,997 INFO rouh.gate GET /.well-known/security.txt without a sign-in
+2026-12-01 09:05:37,998 WARNING django.request Unauthorized: /.well-known/security.txt
+INFO:     139.59.143.102:0 - "GET /.well-known/security.txt HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /config.json HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:05:39,009 INFO rouh.gate GET /actuator/env without a sign-in
+2026-12-01 09:05:39,010 WARNING django.request Unauthorized: /actuator/env
+INFO:     139.59.143.102:0 - "GET /actuator/env HTTP/1.1" 401 Unauthorized
+2026-12-01 09:05:40,001 INFO rouh.gate GET /trace.axd without a sign-in
+2026-12-01 09:05:40,003 WARNING django.request Unauthorized: /trace.axd
+INFO:     139.59.143.102:0 - "GET /trace.axd HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /telescope/requests HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "GET /info.php HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:40,443 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:05:41,014 INFO rouh.gate GET /@vite/env without a sign-in
+2026-12-01 09:05:41,016 WARNING django.request Unauthorized: /@vite/env
+INFO:     139.59.143.102:0 - "GET /%40vite/env HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /actuator/env HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37752 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:05:42,033 INFO rouh.gate GET /.vscode/sftp.json without a sign-in
+2026-12-01 09:05:42,034 WARNING django.request Unauthorized: /.vscode/sftp.json
+INFO:     139.59.143.102:0 - "GET /.vscode/sftp.json HTTP/1.1" 401 Unauthorized
+2026-12-01 09:05:42,787 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:05:43,055 INFO rouh.gate OPTIONS / without a sign-in
+2026-12-01 09:05:43,056 WARNING django.request Unauthorized: /
+INFO:     139.59.143.102:0 - "OPTIONS / HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /trace.axd HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:43,452 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     68.183.9.16:0 - "GET /%40vite/env HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:44,149 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:05:44,151 WARNING django.request Unauthorized: /
+INFO:     139.59.143.102:0 - "GET /?rest_route=/wp/v2/users/ HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "GET /.vscode/sftp.json HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:05:45,125 INFO rouh.gate GET /debug/default/view without a sign-in
+2026-12-01 09:05:45,126 WARNING django.request Unauthorized: /debug/default/view
+INFO:     139.59.143.102:0 - "GET /debug/default/view?panel=config HTTP/1.1" 401 Unauthorized
+INFO:     68.183.9.16:0 - "OPTIONS / HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:05:46,462 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     68.183.9.16:0 - "GET /?rest_route=/wp/v2/users/ HTTP/1.1" 301 Moved Permanently
+INFO:     68.183.9.16:0 - "GET /debug/default/view?panel=config HTTP/1.1" 301 Moved Permanently
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:05:49,472 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     172.19.0.4:57048 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:05:52,482 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:05:55,491 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38418 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:05:58,501 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:05:59,784 INFO rouh.gate GET / without a sign-in
+INFO:     88.203.245.65:0 - "GET / HTTP/1.1" 303 See Other
+2026-12-01 09:06:00,945 INFO rouh.gate GET / without a sign-in
+INFO:     46.151.182.93:0 - "GET / HTTP/1.1" 303 See Other
+INFO:     46.151.182.93:0 - "GET /login HTTP/1.1" 200 OK
+INFO:     46.151.182.93:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+2026-12-01 09:06:01,454 INFO rouh.gate GET /.env without a sign-in
+INFO:     46.151.182.93:0 - "GET /.env HTTP/1.1" 303 See Other
+2026-12-01 09:06:01,511 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:06:01,713 INFO rouh.gate GET /config.json without a sign-in
+INFO:     46.151.182.93:0 - "GET /config.json HTTP/1.1" 303 See Other
+2026-12-01 09:06:01,876 INFO rouh.gate GET /.github/copilot-instructions.md without a sign-in
+INFO:     46.151.182.93:0 - "GET /.github/copilot-instructions.md HTTP/1.1" 303 See Other
+2026-12-01 09:06:02,024 INFO rouh.gate GET /api/config without a sign-in
+2026-12-01 09:06:02,026 WARNING django.request Unauthorized: /api/config
+INFO:     46.151.182.93:0 - "GET /api/config HTTP/1.1" 401 Unauthorized
+2026-12-01 09:06:02,191 INFO rouh.gate GET /AGENTS.md without a sign-in
+2026-12-01 09:06:02,192 INFO rouh.gate GET /CLAUDE.md without a sign-in
+INFO:     46.151.182.93:0 - "GET /CLAUDE.md HTTP/1.1" 303 See Other
+INFO:     46.151.182.93:0 - "GET /AGENTS.md HTTP/1.1" 303 See Other
+2026-12-01 09:06:02,298 INFO rouh.gate GET /config.js without a sign-in
+INFO:     46.151.182.93:0 - "GET /config.js HTTP/1.1" 303 See Other
+2026-12-01 09:06:02,314 INFO rouh.gate GET /js/env.js without a sign-in
+INFO:     46.151.182.93:0 - "GET /js/env.js HTTP/1.1" 303 See Other
+2026-12-01 09:06:02,339 INFO rouh.gate GET /README.md without a sign-in
+INFO:     46.151.182.93:0 - "GET /README.md HTTP/1.1" 303 See Other
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:04,522 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     20.59.228.165:0 - "GET /api/anatomy/backups/ask HTTP/1.1" 200 OK
+INFO:     172.19.0.4:37030 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:06:07,531 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:10,545 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38754 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:06:13,188 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:06:13,555 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:16,565 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:19,576 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     107.172.124.153:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     172.19.0.4:40518 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:06:22,310 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:06:22,311 WARNING django.request Unauthorized: /
+INFO:     107.172.124.156:0 - "GET / HTTP/1.1" 401 Unauthorized
+2026-12-01 09:06:22,588 INFO httpx HTTP Request: GET http://127.0.0.1:60057/api/status "HTTP/1.1 200 OK"
+INFO:     20.59.228.165:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     connection closed
+INFO:     connection closed
+2026-12-01 09:06:24,782 INFO rouh tab gone (0 open)
