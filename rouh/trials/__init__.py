@@ -848,12 +848,12 @@ def _job_problems(who, job_ids: list) -> dict:
 
 
 def job_dict(j, *, tries: list | None = None, latest=None, count: int = 0, problems: list | None = None,
-             request=None) -> dict:
+             request=None, request_names: list | None = None) -> dict:
     """A journey (`TrialJob`): its goal, its attempts' count and newest result, and the job it belongs to."""
     probs = problems or []
     r = _request_row(j) if request is None else (request or None)
     out = {"number": j.number, "name": j.name, "goal": j.goal, "covers": j.covers, "page": j.page, "gene": j.gene,
-           "request": {"number": r.number, "title": request_title(r)} if r is not None else None,
+           "request": {"number": r.number, "title": request_title(r, request_names)} if r is not None else None,
            "created_at": j.created_at, "updated_at": j.updated_at, "tries_count": count,
            "open": sum(1 for p in probs if standing(p) in ("open", "decided")),
            "found": len(probs), "latest": None, "last_at": None}
@@ -871,15 +871,22 @@ def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
     Who tried each is not said here: only once a job is opened."""
     M = _m()
     rows = list(M.TrialJob.objects.filter(**_whose(who)))
-    trials = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in rows]).order_by("created_at"))
+    trials = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in rows]).order_by("created_at").only(
+        "id", "org_id", "user_id", "number", "persona", "state", "round", "managed", "mode", "job_id", "created_at"))
     by_job: dict = {}
     for t in trials:
         by_job.setdefault(t.job_id, []).append(t)
     pids = _job_problems(who, [j.id for j in rows])
-    probs = {p.id: p for p in M.TrialProblem.objects.filter(**_whose(who), id__in=set().union(*pids.values()) if pids else [])}
+    probs = {p.id: p for p in M.TrialProblem.objects.filter(
+        **_whose(who), id__in=set().union(*pids.values()) if pids else []).only("id", "status", "verdict")}
     key = _tester(who, tester).key if tester else ""
     reqs = {r.id: r for r in M.TrialRequest.objects.filter(**_whose(who), id__in={j.request_id for j in rows if j.request_id})}
     names = _names(who)
+    # A job with no title of its own is named from its journeys: all of them are in `rows` already.
+    journeys_of: dict = {}
+    for j in sorted(rows, key=lambda j: j.number):
+        if j.request_id:
+            journeys_of.setdefault(j.request_id, []).append(j.name)
     found_n: dict = {}
     for tid, pid in M.TrialSighting.objects.filter(**_whose(who), trial_id__in=[t.id for t in trials]).values_list(
             "trial_id", "problem_id").distinct():
@@ -893,7 +900,7 @@ def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
         if result and (latest.state if latest else "none") != result:
             continue
         d = job_dict(j, latest=latest, count=len(mine), problems=[probs[i] for i in pids.get(j.id, ()) if i in probs],
-                     request=reqs.get(j.request_id) or False)
+                     request=reqs.get(j.request_id) or False, request_names=journeys_of.get(j.request_id, []))
         # Each attempt in a line: who, its result and how many problems it found (the dashboard's journeys).
         d["attempts"] = [{"number": t.number, "persona": t.persona, "persona_name": names.get(t.persona) or t.persona.title(),
                           "state": t.state, "mode": t.mode or "auto", "created_at": t.created_at,
@@ -1195,7 +1202,7 @@ def _reviewed_ids(who, ids) -> set:
                .values_list("problem_id", flat=True))
 
 
-def problem_brief(p, *, notes: dict | None = None, reviewed: set | None = None) -> dict:
+def problem_brief(p, *, notes: dict | None = None, reviewed: set | None = None, waves: dict | None = None) -> dict:
     """A problem as every place that shows it shows it: where it stands, the owner's verdict, its discussion's size,
     and whether it waits on the owner's choice (found by a review they asked for, and not decided yet)."""
     if reviewed is None:
@@ -1205,33 +1212,46 @@ def problem_brief(p, *, notes: dict | None = None, reviewed: set | None = None) 
             "decision": p.decision, "reason": _reason(p), "expected": p.expected, "actual": p.actual, "fix": p.fix,
             "screen": p.screen, "screen_name": p.screen_name or p.screen or "", "source": p.source,
             "personas": p.personas or [], "notes": (notes or {}).get(p.id, 0), "feedback_id": p.feedback_id,
-            "verdict_at": p.verdict_at, "fixed_by_wave": _wave_of(p)}
+            "verdict_at": p.verdict_at, "fixed_by_wave": _wave_of(p, waves)}
 
 
 def problem_dict(p, *, sightings: bool = True, notes: bool = False, names: dict | None = None,
-                 numbers: dict | None = None) -> dict:
+                 numbers: dict | None = None, pre: dict | None = None) -> dict:
+    """One problem whole. `pre` is what `problem_dicts` read once for a whole list; without it, it is read here."""
     who = _Whose(p.org_id, p.user_id)
     nums = (numbers if numbers is not None else _numbers_of(who, [p.id])).get(p.id, [])
-    out = {**problem_brief(p, notes=_note_counts(who, [p.id])), "numbers": nums, "home": nums[0] if nums else None,
+    brief = (problem_brief(p, notes=pre["notes"], reviewed=pre["reviewed"], waves=pre["waves"]) if pre
+             else problem_brief(p, notes=_note_counts(who, [p.id])))
+    out = {**brief, "numbers": nums, "home": nums[0] if nums else None,
            "gene": p.gene, "closed_at": p.closed_at,
            "closed_by": None, "closed_note": p.closed_note, "first_at": p.first_at, "last_at": p.last_at,
            "verdict_at": p.verdict_at}
     if p.closed_by:
-        out["closed_by"] = _m().Trial.objects.filter(id=p.closed_by, org_id=p.org_id, user_id=p.user_id).values_list(
-            "number", flat=True).first()
+        if pre:
+            t = pre["trials"].get(p.closed_by)
+            out["closed_by"] = t.number if t is not None else None
+        else:
+            out["closed_by"] = _m().Trial.objects.filter(id=p.closed_by, org_id=p.org_id, user_id=p.user_id).values_list(
+                "number", flat=True).first()
     if sightings:
         names = names if names is not None else _names(who)
-        rows = list(_m().TrialSighting.objects.filter(problem_id=p.id, org_id=p.org_id, user_id=p.user_id)
-                    .order_by("-at")[:40])
-        trials = {t.id: t for t in _m().Trial.objects.filter(id__in={r.trial_id for r in rows if r.trial_id},
-                                                              org_id=p.org_id, user_id=p.user_id)}
-        jobs_of = {j.id: j for j in _m().TrialJob.objects.filter(id__in={t.job_id for t in trials.values() if t.job_id},
+        if pre:
+            rows = pre["sightings"].get(p.id, [])
+            trials, jobs_of = pre["trials"], pre["jobs"]
+            shots = {(r.trial_id, r.step): (r.trial_id, r.step) in pre["shots"] for r in rows
+                     if r.trial_id and r.step is not None}
+        else:
+            rows = list(_m().TrialSighting.objects.filter(problem_id=p.id, org_id=p.org_id, user_id=p.user_id)
+                        .order_by("-at")[:40])
+            trials = {t.id: t for t in _m().Trial.objects.filter(id__in={r.trial_id for r in rows if r.trial_id},
                                                                   org_id=p.org_id, user_id=p.user_id)}
-        shots = {}
-        for r in rows:
-            if r.trial_id and r.step is not None:
-                shots[(r.trial_id, r.step)] = _m().TrialStep.objects.filter(
-                    trial_id=r.trial_id, n=r.step, org_id=p.org_id, user_id=p.user_id).exclude(shot="").exists()
+            jobs_of = {j.id: j for j in _m().TrialJob.objects.filter(
+                id__in={t.job_id for t in trials.values() if t.job_id}, org_id=p.org_id, user_id=p.user_id)}
+            shots = {}
+            for r in rows:
+                if r.trial_id and r.step is not None:
+                    shots[(r.trial_id, r.step)] = _m().TrialStep.objects.filter(
+                        trial_id=r.trial_id, n=r.step, org_id=p.org_id, user_id=p.user_id).exclude(shot="").exists()
         out["sightings"] = []
         for r in rows:
             t = trials.get(r.trial_id)
@@ -1251,10 +1271,17 @@ def problem_dict(p, *, sightings: bool = True, notes: bool = False, names: dict 
     return out
 
 
-def _wave_of(p) -> dict | None:
-    """The wave that fixed a problem, as the page says it on the green tick's hover: its try, its number, and when."""
+def _wave_of(p, waves: dict | None = None) -> dict | None:
+    """The wave that fixed a problem, as the page says it on the green tick's hover: its try, its number, and when.
+    `waves` is {id: (wave, its try's number)}, read once for a whole list."""
     if not p.closed_wave or p.status != "closed":
         return None
+    if waves is not None:
+        w, t = waves.get(p.closed_wave) or (None, None)
+        if w is None:
+            return None
+        return {"trial": t, "number": w.number,
+                "at": w.ended_at or p.closed_at or w.started_at}
     w = _m().TrialWave.objects.filter(id=p.closed_wave, org_id=p.org_id, user_id=p.user_id).first()
     if w is None:
         return None
@@ -1296,9 +1323,41 @@ def problems(who, *, status: str = "", source: str = "", persona_id: str = "", s
     if since:
         rows = [p for p in rows if p.last_at >= since]
     rows.sort(key=_rank)
+    return problem_dicts(who, rows)
+
+
+def problem_dicts(who, rows: list) -> list[dict]:
+    """`problem_dict` for many problems at once, the same dicts, read in a handful of queries for the whole list
+    rather than about ten for each problem: the Testing page's list of 900 problems took 3,500 queries, 2 s on an
+    idle server and 30 s and more beside a chat turn, since every query hands Python's lock away (1 December 2026)."""
+    if not rows:
+        return []
+    M, W = _m(), _whose(who)
+    ids = [p.id for p in rows]
     names = _names(who)
-    numbers = _numbers_of(who, [p.id for p in rows])
-    return [problem_dict(p, names=names, numbers=numbers) for p in rows]
+    numbers = _numbers_of(who, ids)
+    notes = _note_counts(who, ids)
+    reviewed = _reviewed_ids(who, ids)
+    sights: dict = {}
+    for r in M.TrialSighting.objects.filter(**W, problem_id__in=ids).order_by("-at"):
+        got = sights.setdefault(r.problem_id, [])
+        if len(got) < 40:
+            got.append(r)
+    trial_ids = {r.trial_id for v in sights.values() for r in v if r.trial_id} | {p.closed_by for p in rows if p.closed_by}
+    wave_ids = {p.closed_wave for p in rows if p.closed_wave and p.status == "closed"}
+    waves = {w.id: w for w in M.TrialWave.objects.filter(**W, id__in=wave_ids)} if wave_ids else {}
+    trial_ids |= {w.trial_id for w in waves.values()}
+    trials_by = {t.id: t for t in M.Trial.objects.filter(**W, id__in=trial_ids).only(
+        "id", "number", "round", "mode", "job_id")} if trial_ids else {}
+    job_ids = {t.job_id for t in trials_by.values() if t.job_id}
+    jobs_of = {j.id: j for j in M.TrialJob.objects.filter(**W, id__in=job_ids).only("id", "number", "name")} if job_ids else {}
+    shot_trials = {r.trial_id for v in sights.values() for r in v if r.trial_id and r.step is not None}
+    shots = set(M.TrialStep.objects.filter(**W, trial_id__in=shot_trials).exclude(shot="").values_list(
+        "trial_id", "n")) if shot_trials else set()
+    waves = {i: (w, trials_by[w.trial_id].number if w.trial_id in trials_by else None) for i, w in waves.items()}
+    pre = {"notes": notes, "reviewed": reviewed, "sightings": sights, "trials": trials_by, "jobs": jobs_of,
+           "shots": shots, "waves": waves}
+    return [problem_dict(p, names=names, numbers=numbers, pre=pre) for p in rows]
 
 
 def _problem(who, number):
@@ -1568,7 +1627,9 @@ def page_of_gene(key: str) -> str:
 
 def counts(who) -> dict:
     settle_waves(who)
-    rows = list(_m().TrialProblem.objects.filter(**_whose(who)))
+    # Only the two fields where a problem stands is read from (`standing`): the whole rows cost the page's list
+    # a second reading of every problem.
+    rows = list(_m().TrialProblem.objects.filter(**_whose(who)).only("id", "status", "verdict"))
     by = {k: 0 for k in ("open", "decided", "fixed", "set_aside")}
     for p in rows:
         by[standing(p)] += 1
