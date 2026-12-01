@@ -1,0 +1,17 @@
+# An Independent Rouh, typed at a newcomer's pace (the number after @ is seconds to read and answer).
+once:Go on\? \[Y/n\] => y @20
+once:Just for Rouh\? \[y/N\] => <enter> @10
+once:Type a number to switch it, or press Enter => <enter> @10
+once:Bring back or start fresh => f @10
+once:Connected or Independent\? => i @30
+once:First name: => Tess @8
+once:Last name \(only one name => Proof @6
+once:Email: => tess@example.test @12
+once:Your time zone => Europe/Sofia @6
+Password \(hidden\): => Harbour#Lights-32x @25
+The same password again \(hidden\): => Harbour#Lights-32x @10
+once:Nickname \(optional => <enter> @6
+once:Anthropic or OpenAI\? => a @10
+once:key \(hidden\): => sk-ant-api03-standin-key-for-the-proof-00000000000000000000 @25
+once:Connect a plan now\? => 3 @20
+once:Use my API key for agents\? => y @10
