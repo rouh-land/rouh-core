@@ -1,8 +1,16 @@
 # Rouh
 
-Rouh is a personal AI assistant that runs on a computer or server of your own.
-You talk to it or type, it answers out loud, and it puts anything worth reading on a screen beside the conversation.
-It does real work for you in the background (research, writing, code, mail, calendar), asks before anything that matters, and changes its own code when you ask it for something new.
+**The assistant that rewrites its own code.**
+
+A personal assistant for your mail, calendar and tasks, on your own computer or server.
+Tell it what you wish it did, like "chase my late invoices", and it builds that into itself.
+
+Every change it makes to itself is tested before it goes live, listed for you to see, and one press takes it back.
+
+> You say "I wish you chased my late invoices." The next morning, it does, and the change is on the list with an Undo button.
+
+You talk to it or type; it answers out loud and puts anything worth reading on a screen beside the conversation.
+Coming from OpenClaw or Hermes? [Bring your setup with you](#coming-from-openclaw-or-hermes).
 
 Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`).
 Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](https://rouh.land/docs/): install, the first week, [how a change is tested, kept or undone](https://rouh.land/docs/changes/), costs, privacy, and [coming from OpenClaw or Hermes](https://rouh.land/coming-from/).
@@ -98,7 +106,7 @@ Bring your setup with you.
 Send your Rouh a `.zip` of your `~/.openclaw` or `~/.hermes` folder in the conversation and say "import my OpenClaw setup" (or Hermes), and it brings in the persona, what it knows about you, its memory and its skills.
 Ask for a preview first if you want one; it overwrites nothing, skips what it already knows, and every import can be taken back.
 Keys are left behind unless you ask for them.
-From a terminal it is `python manage.py import_agent` (in the containers, `docker compose exec core python manage.py import_agent`); `rouh/agent_import.py` has the whole map of what goes where.
+From a terminal it is `python manage.py import_agent` (in the containers, `docker compose exec core python manage.py import_agent`); `rouh/agent_import.py` has the whole map of what goes where, and [rouh.land/coming-from](https://rouh.land/coming-from/) the whole guide.
 
 What is different: OpenClaw and Hermes learn new skills, notes the model reads.
 A Rouh changes its own program, screens and connections included: it writes the change, tests it in a test world of its own, ships it, and keeps a way to undo it.
