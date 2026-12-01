@@ -1,0 +1,120 @@
+== clean
+aarch64
+Ubuntu 24.04.5 LTS
+uid=1001(runner) gid=1001(runner) groups=1001(runner),4(adm),100(users),117,999(systemd-journal)
+Python 3.12.3
+4
+               total        used        free      shared  buff/cache   available
+Mem:              15           1          13           0           1          14
+Swap:              2           0           2
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   30G  116G  21% /
+== tools
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+== settings
+newest tested code: 2fbf9e36ba24d2c82799fd9d8b7cf0d70d1e7618
+release 20261128100505 1.0.23 fc947c8e05bde7834507f4613f04f84768f4567a
+27722ab9f1ad23fdf2381262a5df2b439d1fdf85ac1d2487f2fa818a9874cd10  -
+== born
+09:14:14 born: https://lyric-alyssum.rouh.page/healthz 200 after 1s; / 401 ; code ee135a5316 1.2.0+ee135a5
+remote: 
+remote: Create a pull request for 'proof/176-32-run-2-arm-live' on GitHub by visiting:        
+remote:      https://github.com/rouh-land/rouh-core/pull/new/proof/176-32-run-2-arm-live        
+remote: 
+link: https://lyric-alyssum.rouh.page/phone/in?code=<hidden>
+phone landed on https://lyric-alyssum.rouh.page/guide/path?chat=conversation
+greeting in the page: 1 | visible: False
+greeting: Hey, Tess, I will be your Rouh, we will continuously co-evolve into better and more capable beings. The best place to start is to get some connections going on: your Gmail and calendar, Telegram, and 
+the same link again lands on: https://lyric-alyssum.rouh.page/phone/in?code=<hidden>
+desk landed on https://lyric-alyssum.rouh.page/guide/path?chat=conversation
+first message sent at a desk
+problems: none
+== commands
+$ rouh status
+[ok] Rouh Lyric Alyssum is running.
+  Kind:        Connected Rouh
+  Address:     https://lyric-alyssum.rouh.page
+  Release:     base 1.0.23 (release 20261128100505), signature checked
+  Updates:     every night between 03:00 and 05:00, after a backup; next Wed 2026-12-02 04:10:28 UTC; last: none yet
+  Backups:     1 nightly copies, newest rouh-20261201-091206.dump, 0.7 MB
+  Open ports:  127.0.0.1:8420 (this machine only)
+  AI:          API key: Anthropic works
+  [!] No plan is connected: Rouh's agents run on your API key, billed by use, which costs much more. Connect a Claude or ChatGPT plan with: rouh setup
+
+$ rouh open
+
+Open Rouh, on any computer or phone (it signs you in once, for 10 minutes):
+
+    https://lyric-alyssum.rouh.page/phone/in?code=<hidden>
+
+  █████████████████████████████████████
+  ██ ▄▄▄▄▄ █▀▀▄█▀█▀ ▄█▄▄  ▄▄▀█ ▄▄▄▄▄ ██
+  ██ █   █ █▀  ▄██ █▄▀▄ ▄▄▀ ▀█ █   █ ██
+  ██ █▄▄▄█ █▀  ██    █▄▄  █▄ █ █▄▄▄█ ██
+  ██▄▄▄▄▄▄▄█▄▀ ▀ █ █▄█▄▀▄▀ █ █▄▄▄▄▄▄▄██
+  ██▄▄ ▄▄▀▄▄▄▄▄▀▀█▄▄  ▄▀▀▀▄ ▄▄▀▄█▄▀ ▀██
+  ██   ▄█▄▄ █ ▀█▀▄▄▄▄██▀ ▀ ██▄▄▀█▄▀▄███
+  ██▀ ▀██ ▄▄▄▄███▄▄  ▄█ ▄▀▄▀█ ▀▄▄▄█▀▀██
+  ██ ▄██  ▄▄▀▀██▄▄  ██▄▀▀  ▀█▀▄█▀█▀▄███
+  ██▀▄  ▄█▄ ▄▄▄█▄ ▄█ █▀ ▀██ ▄ ▀ ▄▀█ ▀██
+  ██ █ ▀▀▀▄▄▀ ▀█▀▄   ▄▄█▄▀ ▀ ▀▀▀▄▄▀▄███
+  ██▀▀▀  ▄▄███▀█▄ ▄   ▀ ▀▀ ▀█ ▀▄▄▀█ ▀██
+  ██ █  ██▄  ▄ █▀▄█▄▄█▄▀  █▀▄▀▀▀▀ ▀▄███
+  ██▄█▄█▄█▄█   ▀▄█    █ ██▄▄ ▄▄▄ ▀██ ██
+  ██ ▄▄▄▄▄ █▄▄▀█ █   ▄ █  █▄ █▄█ ▀ ▄▀██
+  ██ █   █ █ ██ ▄▄▀▄▀▄█▀▀█▄▀  ▄  ▄█▄▄██
+  ██ █▄▄▄█ █ █▀▀███ ▀█▄▀▀▀ ▄█ ▄▀▀  ▄███
+  ██▄▄▄▄▄▄▄█▄▄███▄█▄▄██▄██▄▄▄▄█▄█▄█▄███
+  █████████████████████████████████████
+
+Your Rouh's address: https://lyric-alyssum.rouh.page. rouh open makes a new link.
+
+$ rouh doctor
+
+Rouh's doctor: checking this server
+[ok] 4 processor cores
+[ok] 16 GB of memory
+[ok] 109 GB free disk
+[ok] Python 3.12.3 for the updater
+[ok] Docker answers: 5.8.1
+[ok] Release 20261128100505 (base 1.0.23): its signature checks out
+[ok] Every part of Rouh runs
+[ok] Nightly update on (next Wed 2026-12-02 04:10:28 UTC)
+[ok] Listening: 0.0.0.0:18080, 127.0.0.1:8420, 127.0.0.53%lo:53, 127.0.0.54:53
+[!] Something listens to the outside: 0.0.0.0:18080
+[!] The firewall (ufw) is off. Rouh needs no port open to the outside. If nothing else protects this server: sudo ufw allow OpenSSH && sudo ufw enable
+[ok] The setup code is in no log
+[ok] An AI key works
+[!] No plan is connected: Rouh's agents run on your API key, billed by use, which costs much more. Connect a Claude or ChatGPT plan with: rouh setup
+[ok] https://lyric-alyssum.rouh.page answers from the internet
+[ok] Reaches rouh.land
+[ok] Reaches ghcr.io
+[ok] Reaches github.com
+
+[ok] Nothing to fix.
+
+$ rouh relay
+The relay: rouh.land's (rouh.page)
+
+$ rouh --version
+rouh 1 (rouh-core 2fbf9e3)
+
+== update
+Up to date: base 1.0.23, release 20261128100505
+The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine.
+09:16:10 after-rouh-update: https://lyric-alyssum.rouh.page/healthz 200 after 0s; / 401 ; code ee135a5316 1.2.0+ee135a5
+○ rouh-update.service - Rouh's nightly update: the newest signed release, after a backup, going back by itself if unhealthy
+     Loaded: loaded (/etc/systemd/system/rouh-update.service; static)
+     Active: inactive (dead) since Tue 2026-12-01 09:16:13 UTC; 7ms ago
+TriggeredBy: ● rouh-update.timer
+       Docs: https://rouh.land/start/?for=linux
+    Process: 19602 ExecStart=/usr/local/bin/rouh update --nightly (code=exited, status=0/SUCCESS)
