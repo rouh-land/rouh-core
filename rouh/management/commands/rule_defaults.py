@@ -98,6 +98,22 @@ class Command(BaseCommand):
         with open(o["out"], "w", encoding="utf-8") as f:
             f.write(ruledefaults.dumps(ready))
         if o["fallback"]:
+            # A rule made newer in the code than in the Rouh that sets the defaults (workspace task 197,
+            # step 197-29, `new-rouh` 3) is never written back over by an older export: its words go
+            # on that Rouh's Rules page first, or the fallback is published as it is (--from-fallback).
+            try:
+                with open(o["fallback"], encoding="utf-8") as f:
+                    held = {r["key"]: r for r in ruledefaults.check(json.load(f))["rules"]}
+            except (OSError, ValueError):
+                held = {}
+            older = [f"{r['key']} (version {r['version']} here, {held[r['key']]['version']} in the code)"
+                     for r in ready["rules"] if r["key"] in held
+                     and int(held[r["key"]]["version"]) > int(r["version"])
+                     and held[r["key"]]["text"] != r["text"]]
+            if older:
+                raise CommandError("Not published: the code's fallback holds newer words for "
+                                   + ", ".join(older) + ". Put them on the Rules page of the Rouh that sets "
+                                   "the defaults first, or publish with --from-fallback.")
             with open(o["fallback"], "w", encoding="utf-8") as f:
                 f.write(ruledefaults.dumps(ruledefaults.as_fallback(ready)))
         before = {r["key"]: r["version"] for r in (ruledefaults.check(published)["rules"] if published else [])}

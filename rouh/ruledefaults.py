@@ -208,10 +208,37 @@ def current() -> dict:
             # "rouh.it" is the mark of a fetched document, kept as it was before the move to
             # rouh.land (task 165): it is in the stamp every Master keeps (`ensure`), and a new
             # mark would take the same revision in again.
-            return {**check(kept), "source": "rouh.it"}
+            return {**with_newer_fallback(check(kept)), "source": "rouh.it"}
         except Bad as exc:
             log.warning("the kept defaults are not usable (%s): the fallback is used", exc)
     return {**fallback(), "source": "fallback"}
+
+
+def with_newer_fallback(doc: dict) -> dict:
+    """`doc` with each rule this code's fallback holds a newer version of put in its place.
+
+    1 December 2026 (workspace task 197, step 197-29): a rule made better in the code reached no new
+    Rouh, because a new Rouh fetches rouh.land's document within seconds of its first start, long before
+    its first turn, and from then on the fallback was never read. The setup rule `new-rouh` said "leave
+    the app in Testing" from rouh.land for weeks after the code said never to. So a rule is taken from
+    whichever is newer, rouh.land or the code; a rule rouh.land left out stays out. When one is taken
+    from the code the revision says so, so every Master takes it in once (`ensure`)."""
+    try:
+        mine = {r["key"]: r for r in fallback()["rules"]}
+    except (OSError, ValueError) as exc:
+        log.warning("the fallback could not be read beside the fetched defaults: %s", exc)
+        return doc
+    out, newer = [], []
+    for r in doc["rules"]:
+        m = mine.get(r["key"])
+        if m is not None and int(m["version"]) > int(r["version"]):
+            out.append(m)
+            newer.append(f"{m['key']}@{m['version']}")
+        else:
+            out.append(r)
+    if not newer:
+        return doc
+    return {**doc, "rules": out, "revision": f"{doc['revision']}+code-{digest(' '.join(newer))[:8]}"}
 
 
 def fetched_said() -> dict:
@@ -513,4 +540,4 @@ def dumps(doc: dict) -> str:
 
 
 __all__ = ["FALLBACK_FILE", "SCHEMA", "check", "current", "digest", "due", "ensure", "export", "fallback", "fetch",
-           "fetched_said", "take", "took_newer", "private_marks", "publishable", "as_fallback", "dumps"]
+           "fetched_said", "take", "with_newer_fallback", "took_newer", "private_marks", "publishable", "as_fallback", "dumps"]

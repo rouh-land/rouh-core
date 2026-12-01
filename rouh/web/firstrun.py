@@ -53,7 +53,7 @@ fourth screen until 4 November 2026.
 
 Then General, the chat, with one message from Rouh already in it (`GREETING`)
 rather than the empty welcome with things to try (Petar, 8 November 2026); the
-chat takes over for Google, Telegram, the phone and getting to know the person
+chat takes over for a first reminder, Google, Telegram, the phone and getting to know the person
 (decision 5; the built-in rule ``new-rouh``).
 
 **The setup code.** Nobody ever types or sees it, and it is still what stops
@@ -123,10 +123,19 @@ WITH_DOCKER = "Running Docker yourself? Run this, then open the address it print
 LINK_COMMAND = "docker compose exec core python manage.py setup_link"
 
 #: What Rouh has already said in General when the person first gets there (Petar, 8 November 2026,
-#: task 176): their first name as they typed it.
-GREETING = ("Hey, {name}, I will be your Rouh, we will continuously co-evolve into better and more capable "
-            "beings. The best place to start is to get some connections going on: your Gmail and calendar, "
-            "Telegram, and your phone. Say which, and I will take you through it one step at a time.")
+#: task 176): their first name as they typed it. Since 1 December 2026 (workspace task 197, step 197-29) it
+#: tells the story every other place tells (the line, the line under it and the safety line, decided in
+#: step 197-15, "computer or server" as Petar asked in step 176-19), says plainly what waits for the
+#: owner's yes (a change to Rouh's own code does not), and offers a first reminder, which needs nothing
+#: connected, before the connections (the rule ``new-rouh``, version 3).
+GREETING = ("Hey, {name}, I am Rouh, the assistant that rewrites its own code. I am your personal assistant "
+            "for your mail, calendar and tasks, here on your own computer or server. Tell me what you wish I "
+            "did, like \"chase my late invoices\", and I build that into myself. Every change I make to myself "
+            "is tested before it goes live, listed for you to see, and one press takes it back; anything that "
+            "sends, pays, publishes, shares, deletes or cannot be undone waits for your yes.\n\n"
+            "Let's start with something that works right now, with nothing to connect: tell me one thing you "
+            "keep meaning to do this week, and when, and I will remind you. After that we can connect your "
+            "Gmail and calendar, Telegram and your phone, one step at a time.")
 #: What the greeting answers, for the model alone: a conversation the model is sent starts with the person's
 #: turn (`memory.repair_history`), so Rouh's first words are the answer to this note, the way a finished job's
 #: report is answered (Petar, 9 November 2026, task 176: "the very first message that is sent doesn't get
