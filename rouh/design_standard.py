@@ -60,6 +60,11 @@ OPEN_GUIDE = "reference/frontend-design/frontend-design-SKILL.md"
 SCREEN_PATHS = ("rouh/static", "rouh/templates", "one/static", "one/templates")
 #: Inside those, what a person never sees.
 NOT_SCREEN = (".d.ts", ".md", ".map")
+#: A new screen file, which is always the full tier: a new script, style sheet or template, as the
+#: standard says. A new picture (an icon, a favicon, an image a page shows) is a change to an existing
+#: screen, and takes the tier of that change (1 December 2026: the favicon from rouh.land was held as
+#: a new screen).
+NEW_SCREEN = (".js", ".mjs", ".css", ".html")
 
 #: The record of a design, in a checkout (`tools/design/record.py`).
 RECORD = ".design/record.json"
@@ -320,7 +325,7 @@ def check(repo: Path | str, before: str, after: str, record: Path | str | None =
         return True, f"the design check: {len(changed)} screen file(s) changed, each in a commit that says \"{said[:160]}\""
     changed = sorted(needs)
     _, added = _git(["diff", "--name-only", "--diff-filter=A", before, after, "--", *SCREEN_PATHS], repo)
-    new_files = sorted(p for p in added.split() if p in needs)
+    new_files = sorted(p for p in added.split() if p in needs and p.endswith(NEW_SCREEN))
     path = Path(record) if record else repo / RECORD
     try:
         rec = json.loads(path.read_text(encoding="utf-8"))
