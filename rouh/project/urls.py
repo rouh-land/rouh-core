@@ -59,7 +59,7 @@ from rouh.web import (apple, assets, auth, boxes, brief, changes as changes_web,
                       decisions, defaults,
                       definitions,
                       draftedits,
-                      evolution as evolution_web, incubator as incubator_web, robotchat as robotchat_web, nightly_run as nightly_run_web, trials as trials_web, feedback as feedback_web, everychange as everychange_web, genelog as genelog_web, genepool as genepool_web, genes as genes_web,
+                      evolution as evolution_web, incubator as incubator_web, robotchat as robotchat_web, nightly_run as nightly_run_web, builtforyou as builtforyou_web, trials as trials_web, feedback as feedback_web, everychange as everychange_web, genelog as genelog_web, genepool as genepool_web, genes as genes_web,
                       heartbeat, payments, quests, receipts, services, watchlist as watchlist_web, shipping, signups, stats, thoughts,
                       google,
                       guests, highlights, location, reading, mail_alerts, mailboxes, mycard, offline, people, profile, relationships as relationships_web, reset,
@@ -438,6 +438,8 @@ urlpatterns = [
     path("api/trials/<int:number>/shot/<int:step>", trials_web.shot),
     # The nightly feature run as a feature of its own (`rouh/web/nightly_run.py`).
     path("api/evolution/nightly", nightly_run_web.page),
+    # Built for you: the month of what Rouh built for its owner, and sharing it (`rouh/web/builtforyou.py`).
+    path("api/evolution/built", builtforyou_web.page),
     path("api/evolution/nightly/first", nightly_run_web.first),
     path("api/evolution/nightly/morning", nightly_run_web.morning),
     # The gene log: every gene in this Rouh, its family, use, mark and evaluation (`rouh/web/genelog.py`).
@@ -1113,7 +1115,7 @@ urlpatterns = [
     # of it. And Mutations' address while it was the
     # Gene library, with the Pool one of its views, sent on to where each is now.
     path(addressing.EVOLUTION.lstrip("/"), views.index),
-    re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/(?:tuning|mutations|pool|incubator|nightly|testing|testing/problems)$", views.index),
+    re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/(?:tuning|mutations|pool|incubator|nightly|testing|testing/problems|built|built/\d{4}-\d{2})$", views.index),
     # Testing's address while it was called Trials, until 22 November 2026: every page of it sent on.
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/trials(?P<rest>/.*)?$", evolution_trials_old_address),
     # Tuning's address while it was called Parameters, until 21 November 2026.

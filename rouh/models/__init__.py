@@ -18,6 +18,7 @@ from .incubator import IncubatorEvent, IncubatorIdea
 from .watchlist import WatchAway, WatchEntry, WatchItem, WatchList, WatchMark
 from .changes import FeedbackOutbox, RouhChange
 from .trials import Trial, TrialJob, TrialNote, TrialRequest, TrialProblem, TrialProblemNumber, TrialSighting, TrialStep, TrialTester, TrialWave
+from .builtforyou import BuiltMonth
 from .genelog import (GeneEval, GeneLogCommit, GeneLogEvent, GeneLogGene, GeneMark, GeneUseDaily,
                       PoolMembership)
 from .birth import RouhBirth, RouhNickname
@@ -125,4 +126,5 @@ __all__ = [
     "TrustedContact",
     "ConnectionIncident", "ConnectionTrouble",
     "AppCommand", "AppServer", "HostedApp", "HostToken",
+    "BuiltMonth",
 ]

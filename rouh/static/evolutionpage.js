@@ -117,7 +117,7 @@
       if (!R.draft) { R.draft = pick(j.parameters); R.weights = pick(j.parameters); }
     }) : R.page === 'pool' ? poolLoad(seq)
       // The Incubator and the nightly run read their own answers once mounted (`incubatorpage.js`).
-      : R.page === 'incubator' || R.page === 'nightly' || R.page === 'trials' ? Promise.resolve() : mutationsLoad(seq);
+      : R.page === 'incubator' || R.page === 'nightly' || R.page === 'trials' || R.page === 'built' ? Promise.resolve() : mutationsLoad(seq);
     return want.then(draw, function (err) {
       if (seq !== R.seq) { return; }
       R.error = String((err && err.message) || err);
@@ -262,6 +262,7 @@
     if (title) {
       title.textContent = R.page === 'parameters' ? 'Tuning'
         : R.page === 'incubator' ? 'Incubator' : R.page === 'nightly' ? 'Nightly run' : R.page === 'trials' ? 'Testing'
+        : R.page === 'built' ? 'Built for you'
         : R.page === 'pool' ? poolName()
         : /^log/.test(R.sub) ? 'Gene log' : 'Mutations';
       // One gene's page has its back link and its own name, not a title of Mutations as well
@@ -273,13 +274,14 @@
     if (meta) { meta.textContent = R.page === 'mutations' || R.page === 'trials' ? '' : 'Evolution'; }
     if (R.error) { wrap.appendChild(el('p', 'evo-error', R.error)); }
     if (R.page === 'parameters') { drawParameters(wrap); }
-    else if (R.page === 'incubator' || R.page === 'nightly' || R.page === 'trials') {
+    else if (R.page === 'incubator' || R.page === 'nightly' || R.page === 'trials' || R.page === 'built') {
       // Each owns its part of the layer and draws it again itself, so a filter or a sort never
       // waits for this whole layer to be drawn (`incubatorpage.js`, `nightlyrunpage.js`, `trialspage.js`).
       wrap.classList.add('evo-wide');
-      var mod = R.page === 'incubator' ? window.RouhIncubator : R.page === 'trials' ? window.RouhTrials : window.RouhNightlyRun;
+      var mod = R.page === 'incubator' ? window.RouhIncubator : R.page === 'trials' ? window.RouhTrials
+        : R.page === 'built' ? window.RouhBuiltForYou : window.RouhNightlyRun;
       if (!mod) { wrap.appendChild(el('p', 'evo-loading', 'Reading…')); }
-      else if (R.page === 'incubator' || R.page === 'trials') { mod.mount(wrap, R.sub, wideHost()); }
+      else if (R.page === 'incubator' || R.page === 'trials' || R.page === 'built') { mod.mount(wrap, R.sub, wideHost()); }
       else { mod.mount(wrap, wideHost()); }
     }
     else if (R.page === 'pool') { drawPool(wrap); }
@@ -2572,7 +2574,7 @@
     var moved = !R.open || R.page !== page || R.sub !== (sub || '');
     R.open = true;
     var wasIncubator = R.page === 'incubator';
-    R.page = page === 'parameters' || page === 'pool' || page === 'incubator' || page === 'nightly' || page === 'trials' ? page : 'mutations';
+    R.page = page === 'parameters' || page === 'pool' || page === 'incubator' || page === 'nightly' || page === 'trials' || page === 'built' ? page : 'mutations';
     R.sub = newSub(R.page, sub);
     if (wasIncubator && R.page !== 'incubator' && window.RouhIncubator) { window.RouhIncubator.hidden(); }
     if (moved) {

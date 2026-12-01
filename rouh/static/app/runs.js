@@ -19725,7 +19725,7 @@ function evolutionViewing() { return EVO.open; }
 /** Which of Evolution's pages a name is: Mutations unless it is one of the other two.
  * @param {string} page */
 function evolutionPage(page) {
-  return page === 'parameters' || page === 'pool' || page === 'incubator' || page === 'nightly' || page === 'trials' ? page : 'mutations';
+  return page === 'parameters' || page === 'pool' || page === 'incubator' || page === 'nightly' || page === 'trials' || page === 'built' ? page : 'mutations';
 }
 
 /** @param {string} page 'parameters', 'mutations' or 'pool' @param {string} [sub] a view, a gene or a family */

@@ -5237,6 +5237,17 @@
     "rouh/migrations/0292_rouhmail.py",
     "rouh/genes/manifests/rouhmail.json"
    ]
+  },
+  "built-for-you": {
+   "files": [
+    "rouh/builtforyou.py",
+    "rouh/web/builtforyou.py",
+    "rouh/models/builtforyou.py",
+    "rouh/migrations/0293_built_months.py",
+    "rouh/static/builtforyoupage.*",
+    "rouh/genes/manifests/built-for-you.json",
+    "designs/built-for-you/**"
+   ]
   }
  }
 }

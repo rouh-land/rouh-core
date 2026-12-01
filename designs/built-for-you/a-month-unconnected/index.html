@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Built for you</title>
+<style>
+:root {
+  --bg: #0a0c10; --panel: #12161c; --raise: #171c24; --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #9aa6b6; --dimmer: #7b8696;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94, 194, 255, 0.14);
+  --night: #c9b8ff; --warn: #f2b45e; --warn-soft: rgba(242, 180, 94, 0.12); --bad: #ff8a80;
+  --focus: #ffd76a; --radius: 14px; --radius-s: 9px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --raise: #eef1f5; --line: #d5dbe3; --line-soft: #e3e7ed;
+    --text: #12161c; --dim: #4c5767; --dimmer: #5d6878;
+    --accent: #0a6fb0; --accent-ink: #ffffff; --accent-soft: rgba(10, 111, 176, 0.10);
+    --night: #5b44b8; --warn: #8a5300; --warn-soft: rgba(176, 110, 0, 0.10); --bad: #b3261e;
+    --focus: #9a6b00; color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; line-height: 1.45; }
+.page { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 18px; }
+h1, h2, h3, p { margin: 0; }
+a { color: var(--accent); }
+button, a, input, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.title-row h1 { font-size: 19px; font-weight: 650; }
+.title-row .sub { color: var(--dim); font-size: 13px; }
+.month { display: flex; align-items: center; gap: 4px; }
+.month strong { min-width: 9.5em; text-align: center; font-weight: 600; }
+.icon-btn { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+.icon-btn:hover { background: var(--raise); }
+.icon-btn[disabled] { opacity: .35; cursor: default; }
+.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.headline { display: grid; gap: 6px; }
+.headline h2 { font-size: clamp(24px, 4.2vw, 34px); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.headline p { color: var(--dim); font-size: 16px; }
+.strip { display: grid; gap: 8px; }
+.days { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: end; height: 104px; padding-bottom: 2px; border-bottom: 1px solid var(--line); }
+.day { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; min-width: 0; height: 100%; }
+.mk { width: min(10px, 100%); aspect-ratio: 1; border-radius: 2px; flex: none; }
+.mk.asked { background: var(--accent); }
+.mk.night { border: 2px solid var(--night); border-radius: 50%; }
+.day .more { font-size: 10px; color: var(--dim); line-height: 1; }
+@media (max-width: 560px) { .day .more { font-size: 8px; letter-spacing: -0.04em; } }
+.day.today { outline: 1px dashed var(--dim); outline-offset: 1px; border-radius: 3px; }
+.ticks { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; font-size: 12px; color: var(--dim); }
+.ticks .tick { white-space: nowrap; border-left: 1px solid var(--line); padding-left: 4px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; width: max-content; }
+.legend .mk, .who .mk { width: 10px; height: 10px; }
+.share { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 14px 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); }
+.share p { color: var(--dim); font-size: 14px; max-width: 46ch; }
+.share p strong { color: var(--text); font-weight: 600; }
+.share .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { white-space: nowrap; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 550; }
+.btn:hover { background: var(--raise); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { border-color: transparent; color: var(--dim); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim); cursor: pointer; }
+.filter button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+.week { display: grid; gap: 10px; }
+.week h3 { font-size: 13px; font-weight: 600; color: var(--dim); padding-top: 6px; }
+.entry { display: grid; gap: 10px; padding: 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line-soft); min-width: 0; }
+.who { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dim); }
+.who .mk { width: 10px; }
+.words { font-size: 18px; line-height: 1.4; font-weight: 550; overflow-wrap: anywhere; text-wrap: pretty; }
+.words::before { content: "\201C"; } .words::after { content: "\201D"; }
+.words.none { font-size: 15px; font-weight: 500; color: var(--dim); }
+.words.none::before, .words.none::after { content: ""; }
+.built { display: grid; gap: 4px; }
+.built .lab { font-size: 12.5px; color: var(--dim); }
+.built .what { overflow-wrap: anywhere; }
+.built ul { margin: 4px 0 0; padding-left: 18px; color: var(--dim); font-size: 14px; display: grid; gap: 2px; }
+.built details summary { cursor: pointer; color: var(--accent); font-size: 14px; min-height: 32px; display: flex; align-items: center; }
+.meta { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.chip { padding: 2px 9px; border-radius: 999px; background: var(--raise); color: var(--dim); font-size: 12.5px; }
+.pub { display: inline-flex; align-items: center; gap: 5px; color: var(--text); }
+.pub svg { width: 14px; height: 14px; fill: none; stroke: var(--accent); stroke-width: 2.2; }
+.meta a { min-height: 32px; display: inline-flex; align-items: center; }
+.foot { color: var(--dim); font-size: 13.5px; }
+.empty { display: grid; gap: 10px; justify-items: start; padding: 28px 20px; border-radius: var(--radius); border: 1px dashed var(--line); background: var(--panel); }
+.empty h3 { font-size: 18px; }
+.empty p { color: var(--dim); max-width: 52ch; }
+.empty code { background: var(--raise); padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+/* The review panel */
+body:has(dialog[open]) { overflow: hidden; }
+dialog { box-sizing: border-box; max-width: calc(100vw - 24px); width: 720px; max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+dialog:focus, dialog:focus-visible { outline: none; }
+dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.dlg { display: grid; grid-template-rows: auto 1fr auto; max-height: calc(100vh - 34px); }
+.dlg header { padding: 18px 18px 12px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); }
+.dlg header h2 { font-size: 19px; }
+.dlg header p { color: var(--dim); font-size: 14px; }
+.dlg .list:focus { outline: none; }
+.dlg .list { overflow-y: auto; overflow-x: hidden; padding: 8px 18px; display: grid; gap: 8px; align-content: start; }
+.dlg footer { padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.dlg footer .note { color: var(--dim); font-size: 13px; }
+.dlg footer .acts { display: flex; gap: 8px; margin-left: auto; }
+.pick { display: grid; grid-template-columns: 44px 1fr; gap: 4px 6px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.pick > label.tick { width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.pick input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+.pick input[type=checkbox]:disabled { opacity: .3; cursor: not-allowed; }
+.pick .body { display: grid; gap: 4px; min-width: 0; padding-top: 10px; }
+.pick .w { font-weight: 550; overflow-wrap: anywhere; }
+.pick .b { color: var(--dim); font-size: 14px; overflow-wrap: anywhere; }
+.pick .edit { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.flag { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; border-radius: var(--radius-s); background: var(--warn-soft); color: var(--warn); font-size: 13.5px; }
+.flag svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; }
+.flag.block { color: var(--bad); background: transparent; border: 1px solid var(--bad); }
+.fields { display: grid; gap: 8px; }
+.fields label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
+.fields textarea { width: 100%; min-height: 64px; padding: 8px 10px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--panel); color: var(--text); resize: vertical; }
+.done-box { padding: 22px 18px; display: grid; gap: 12px; }
+.done-box .addr { padding: 10px 12px; border-radius: var(--radius-s); background: var(--panel); border: 1px solid var(--line); overflow-wrap: anywhere; font-size: 14px; }
+.done-box .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.err { color: var(--bad); font-size: 14px; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; display: none; }
+.toast.on { display: block; }
+@media (max-width: 560px) {
+  .words { font-size: 16.5px; }
+  .dlg footer .acts { width: 100%; } .dlg footer .acts .btn { flex: 1; justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .filter button, .icon-btn { transition: background-color .15s, filter .15s; }
+}
+</style>
+</head>
+<body>
+<main class="page" id="app"></main>
+<dialog id="review" aria-labelledby="rv-title"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* Made-up data only: a fictional owner and Rouh. */
+var STATE = location.hash.length > 1 ? location.hash.slice(1) : 'unconnected';
+var WORDS_ = [
+  ['I wish you chased late invoices for me, politely, after a week', 'Late invoices: a week after one is due, Rouh drafts a polite reminder and asks you before it goes', ['Mail', 'Invoices']],
+  ['an evening brief like the morning one, but what tomorrow needs from me', 'An evening brief at 21:00: tomorrow’s meetings, what to bring, and what is still unanswered', ['Brief']],
+  ['add OpenClaw’s five best features', 'Five features from OpenClaw: a heartbeat, a skills list, cron in words, a status card and a quiet mode', ['Heartbeat', 'Clockwork', 'Skills']],
+  ['let me see every permission you have in one list', 'Permissions, one list: what Rouh may do, where it came from, and a switch for each', ['Permissions']],
+  ['connect my YouTube so you can find the talk I half remember', 'A YouTube connection: search your history and liked videos by what was said', ['YouTube']],
+  ['remind me to water the plants when it has not rained for 4 days', 'A weather rule on Clockwork: four dry days in a row and you get a reminder', ['Clockwork', 'Weather']],
+  ['the watch list should know which streaming service has the film', 'Where to watch: each title says which of your services has it tonight', ['Watch list']],
+  ['make the chat remember what I told my sister about the trip', 'Notes about a person stay with the person: what you told someone shows when they write', ['Contacts', 'Memory']],
+  ['stop reading me prices with all the decimals', 'Prices spoken in plain words, rounded the way people say them', ['Voice']],
+  ['a page for my running: distance per week and how I feel', 'Running: a page with distance by week, how you felt, and a line you add by voice', ['Running']]
+];
+var WORDS = WORDS_;
+var NIGHT = [
+  ['Receipts sorted by month, with a total for each', 'Receipts'],
+  ['A quieter orb at night: it dims after 23:00', 'Orb'],
+  ['Contacts merged when the same person has two cards', 'Contacts'],
+  ['The calendar shows travel time before a meeting away from home', 'Calendar'],
+  ['Voice replies pause when you start talking', 'Voice'],
+  ['The morning brief skips empty sections', 'Brief'],
+  ['Search finds a task by any word in its steps', 'Tasks']
+];
+var MONTH = { key: '2026-11', name: 'November 2026', days: 30, today: 0, current: false, rouh: 'Patient Harbour', slug: 'patient-harbour' };
+function rnd(seed) { var x = Math.sin(seed) * 10000; return x - Math.floor(x); }
+function make(n) {
+  var out = [];
+  for (var i = 0; i < n; i++) {
+    var night = rnd(i + 3) < 0.26;
+    var day = 1 + Math.floor(rnd(i * 7 + 1) * MONTH.days);
+    var w = WORDS[i % WORDS.length], nb = NIGHT[Math.floor(i / 3) % NIGHT.length];
+    var more = Math.floor(rnd(i * 3 + 9) * 4);
+    out.push({
+      id: 'run-' + (1000 + i), day: day, kind: night ? 'overnight' : 'asked',
+      words: night ? '' : w[0], built: night ? nb[0] : w[1],
+      more: more ? ['The setting for it in Settings', 'Its help icon and the first-time tip', 'It answers by voice too'].slice(0, more) : [],
+      genes: night ? [nb[1]] : w[2], flags: [], shared: false
+    });
+  }
+  return out;
+}
+var DATA = { month: MONTH, entries: [], share: { state: 'none', at: '', count: 0, newSince: 0, page: '' }, connected: true, admin: true };
+function setup() {
+  var n = STATE.indexOf('scale') === 0 ? 212 : STATE === 'empty' ? 0 : 23;
+  DATA.entries = make(n);
+  if (STATE === 'empty') { MONTH.key = '2026-12'; MONTH.name = 'December 2026'; MONTH.days = 31; MONTH.today = 1; MONTH.current = true; }
+  if (DATA.entries[2]) { DATA.entries[2].words = 'make the chat remember what I told Maria Lind about the trip to her parents in Uppsala'; DATA.entries[2].kind = 'asked'; DATA.entries[2].built = WORDS[7][1]; DATA.entries[2].genes = WORDS[7][2]; DATA.entries[2].flags = [{ level: 'look', what: 'A person’s name', found: 'Maria Lind' }]; }
+  if (DATA.entries[5]) { DATA.entries[5].kind = 'asked'; DATA.entries[5].words = 'use my key sk-l\u2026e5f40 for the shop'; DATA.entries[5].built = 'The shop connection: your orders and their tracking, read with your own key'; DATA.entries[5].genes = ['Shop']; DATA.entries[5].flags = [{ level: 'block', what: 'A secret key', found: 'sk-l…e5f40' }]; }
+  if (STATE === 'long' && DATA.entries[0]) { DATA.entries[0].words = 'every Sunday evening look through the week ahead, the calendar, the mail I have not answered and the tasks with dates, and tell me in two minutes what will go wrong if I do nothing, what I should move, and who I should write to before Monday morning so nobody waits on me, and keep it short enough to listen to while I cook dinner please'; DATA.entries[0].day = 30; DATA.entries[0].kind = 'asked'; DATA.entries[0].built = 'A Sunday evening look at the week ahead, two minutes long, read aloud'; DATA.entries[0].genes = ['Brief', 'Voice']; }
+  if (STATE === 'shared') { DATA.share = { state: 'shared', at: '1 Dec', count: 12, newSince: 3, page: 'https://rouh.land/built/patient-harbour/2026-11/' }; DATA.entries.forEach(function (e, i) { e.shared = i > 2 && i < 15 && !e.flags.length; }); }
+  if (STATE === 'unconnected') { DATA.connected = false; }
+  if (STATE === 'viewer') { DATA.admin = false; }
+  DATA.entries.forEach(function (e) { if (!e.flags.length && /Maria/.test(e.words + e.built)) { e.flags = [{ level: 'look', what: 'A person\u2019s name', found: 'Maria' }]; } });
+  DATA.entries.sort(function (a, b) { return b.day - a.day; });
+  UI.picked = {};
+  DATA.entries.forEach(function (e) { UI.picked[e.id] = !e.flags.length && (DATA.share.state !== 'shared' || e.shared); });
+  capPicks();
+}
+var UI = { filter: 'all', picked: {}, editing: '', edits: {}, phase: 'review', error: '' };
+var CAP = 60;
+function capPicks() { var k = 0; DATA.entries.forEach(function (e) { if (UI.picked[e.id]) { k++; if (k > CAP) { UI.picked[e.id] = false; } } }); }
+function count(kind) { return DATA.entries.filter(function (e) { return !kind || e.kind === kind; }).length; }
+function picks() { return DATA.entries.filter(function (e) { return UI.picked[e.id]; }).length; }
+function el(tag, attrs, kids) {
+  var n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'text') { n.textContent = attrs[k]; } else if (k === 'html') { n.innerHTML = attrs[k]; } else if (k.slice(0, 2) === 'on') { n.addEventListener(k.slice(2), attrs[k]); } else if (attrs[k] !== false && attrs[k] != null) { n.setAttribute(k, attrs[k] === true ? '' : attrs[k]); }
+  });
+  (kids || []).forEach(function (c) { if (c) { n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); } });
+  return n;
+}
+var ICON = {
+  prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  pub: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>'
+};
+function mk(kind) { return el('span', { 'class': 'mk ' + (kind === 'overnight' ? 'night' : 'asked'), 'aria-hidden': 'true' }); }
+function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+function monthShort() { return MONTH.name.split(' ')[0]; }
+function weekOf(day) { return Math.floor((day - 1) / 7); }
+
+function draw() {
+  var app = document.getElementById('app');
+  app.textContent = '';
+  var all = count(), asked = count('asked'), night = count('overnight');
+  app.appendChild(el('div', { 'class': 'title-row' }, [
+    el('div', {}, [el('h1', { text: 'Built for you' }), el('p', { 'class': 'sub', text: 'Evolution' })]),
+    el('div', { 'class': 'month' }, [
+      el('button', { 'class': 'icon-btn', 'aria-label': 'The month before', html: ICON.prev, onclick: function () { toast('October 2026'); } }),
+      el('strong', { text: MONTH.name }),
+      el('button', { 'class': 'icon-btn', 'aria-label': 'The month after', html: ICON.next, disabled: MONTH.current, onclick: function () { toast('December 2026'); } })
+    ])
+  ]));
+  if (!all) {
+    app.appendChild(el('section', { 'class': 'headline' }, [el('h2', { text: 'Nothing built for you in ' + monthShort() + ' yet.' }), el('p', { text: 'It is the first of the month. November had 23.' })]));
+    app.appendChild(el('div', { 'class': 'empty' }, [
+      el('h3', { text: 'Ask for something, and it shows here' }),
+      el('p', { html: 'Say what you wish Rouh did, in a chat or by voice, such as <code>I wish you chased late invoices</code>. Rouh builds it into itself, and it lands here with your words.' }),
+      el('a', { 'class': 'btn', href: '#', text: 'See November', onclick: function (e) { e.preventDefault(); toast('November 2026'); } })
+    ]));
+    return;
+  }
+  app.appendChild(el('section', { 'class': 'headline' }, [
+    el('h2', { text: 'In ' + monthShort() + ' I built ' + plural(all, 'thing', 'things') + ' for you.' }),
+    el('p', { text: asked + ' you asked for, and ' + night + ' overnight while you slept.' })
+  ]));
+  // The month strip.
+  var byDay = {};
+  DATA.entries.forEach(function (e) { (byDay[e.day] = byDay[e.day] || []).push(e); });
+  var days = el('div', { 'class': 'days', style: '--n:' + MONTH.days, role: 'img', 'aria-label': 'Things built, by day: ' + Object.keys(byDay).length + ' days with changes' });
+  var ticks = el('div', { 'class': 'ticks', style: '--n:' + MONTH.days, 'aria-hidden': 'true' });
+  for (var d = 1; d <= MONTH.days; d++) {
+    var list = byDay[d] || [], col = el('div', { 'class': 'day' + (d === MONTH.today ? ' today' : ''), title: d + ' ' + monthShort() + ': ' + plural(list.length, 'thing', 'things') });
+    var room = list.length > 7 ? 6 : 7;
+    list.slice(0, room).forEach(function (e) { col.appendChild(mk(e.kind)); });
+    if (list.length > room) { col.appendChild(el('span', { 'class': 'more', text: '+' + (list.length - room) })); }
+    days.appendChild(col);
+    if ((d - 1) % 7 === 0) { ticks.appendChild(el('span', { 'class': 'tick', style: 'grid-column:' + d + ' / span ' + Math.min(7, MONTH.days - d + 1), text: MONTH.days - d < 4 ? String(d) : d + ' ' + monthShort().slice(0, 3) })); }
+  }
+  app.appendChild(el('section', { 'class': 'strip' }, [days, ticks, el('div', { 'class': 'legend' }, [
+    el('span', {}, [mk('asked'), 'You asked (' + asked + ')']), el('span', {}, [mk('overnight'), 'Built overnight (' + night + ')'])
+  ])]));
+  // The share line.
+  var sh = el('section', { 'class': 'share', 'aria-label': 'Sharing this month' });
+  if (!DATA.admin) {
+    sh.appendChild(el('p', { text: 'Only an administrator of this Rouh shares it.' }));
+  } else if (!DATA.connected) {
+    sh.appendChild(el('p', {}, [el('strong', { text: 'Sharing needs this Rouh connected to rouh.land. ' }), 'Until then, nothing here leaves Rouh.']));
+    sh.appendChild(el('div', { 'class': 'acts' }, [el('a', { 'class': 'btn primary', href: '#', text: 'Connect to rouh.land', onclick: function (e) { e.preventDefault(); toast('Opens Rouh Land Account'); } })]));
+  } else if (DATA.share.state === 'shared') {
+    sh.appendChild(el('p', {}, [el('strong', { text: 'Shared on ' + DATA.share.at + ': ' + DATA.share.count + ' public on rouh.land.' }), DATA.share.newSince ? ' ' + plural(DATA.share.newSince, 'new thing', 'new things') + ' since then, not shared.' : '']));
+    sh.appendChild(el('div', { 'class': 'acts' }, [
+      el('button', { 'class': 'btn primary', text: 'Copy link', onclick: function () { toast('Link copied'); } }),
+      el('button', { 'class': 'btn', text: 'Update', onclick: openReview }),
+      el('button', { 'class': 'btn quiet', text: 'Take it down', onclick: function () { if (confirm('Take ' + monthShort() + ' down from rouh.land?')) { toast('Taken down'); } } })
+    ]));
+  } else {
+    sh.appendChild(el('p', {}, [el('strong', { text: 'Not shared. ' }), 'Nothing here leaves Rouh until you say yes.']));
+    sh.appendChild(el('div', { 'class': 'acts' }, [el('button', { 'class': 'btn primary', text: 'Share this month', onclick: openReview })]));
+  }
+  app.appendChild(sh);
+  // Filter.
+  var f = el('div', { 'class': 'filter', role: 'group', 'aria-label': 'Show' });
+  [['all', 'All', all], ['asked', 'You asked', asked], ['overnight', 'Built overnight', night]].forEach(function (x) {
+    f.appendChild(el('button', { 'aria-pressed': UI.filter === x[0] ? 'true' : 'false', text: x[1] + ' (' + x[2] + ')', onclick: function () { UI.filter = x[0]; draw(); } }));
+  });
+  app.appendChild(f);
+  // Entries by week.
+  var shown = DATA.entries.filter(function (e) { return UI.filter === 'all' || e.kind === UI.filter; });
+  var weeks = [];
+  shown.forEach(function (e) { var w = weekOf(e.day); if (!weeks.length || weeks[weeks.length - 1].w !== w) { weeks.push({ w: w, items: [] }); } weeks[weeks.length - 1].items.push(e); });
+  weeks.forEach(function (wk) {
+    var from = wk.w * 7 + 1, to = Math.min(from + 6, MONTH.days);
+    var s = el('section', { 'class': 'week' }, [el('h3', { text: from + ' to ' + to + ' ' + monthShort() + ': ' + plural(wk.items.length, 'thing', 'things') })]);
+    wk.items.forEach(function (e) { s.appendChild(entry(e)); });
+    app.appendChild(s);
+  });
+  app.appendChild(el('p', { 'class': 'foot', html: 'What you share shows on your Rouh’s own page for the month, and in rouh.land’s weekly <a href="#">What Rouhs built</a>. Your name never does.' }));
+}
+function entry(e) {
+  var a = el('article', { 'class': 'entry' });
+  a.appendChild(el('div', { 'class': 'who' }, [mk(e.kind), e.kind === 'asked' ? 'You asked' : 'Built overnight']));
+  a.appendChild(el('p', { 'class': 'words' + (e.words ? '' : ' none'), text: e.words || 'Nobody asked: the nightly run built it for you.' }));
+  var b = el('div', { 'class': 'built' }, [el('span', { 'class': 'lab', text: 'What I built' }), el('p', { 'class': 'what', text: e.built })]);
+  if (e.more.length) {
+    var det = el('details', {}, [el('summary', { text: 'See all ' + (e.more.length + 1) + ' parts of it' })]);
+    det.appendChild(el('ul', {}, e.more.map(function (m) { return el('li', { text: m }); })));
+    b.appendChild(det);
+  }
+  a.appendChild(b);
+  var meta = el('div', { 'class': 'meta' }, [el('span', { text: e.day + ' ' + monthShort() })]);
+  e.genes.forEach(function (g) { meta.appendChild(el('span', { 'class': 'chip', text: g })); });
+  if (e.shared) { meta.appendChild(el('span', { 'class': 'pub', html: ICON.pub + 'Shared' })); }
+  meta.appendChild(el('a', { href: '#', text: 'Open the change', onclick: function (ev) { ev.preventDefault(); toast('Opens its run'); } }));
+  a.appendChild(meta);
+  return a;
+}
+function openReview() { UI.phase = 'review'; UI.error = ''; drawReview(); var d = document.getElementById('review'); if (!d.open) { d.showModal(); } }
+function drawReview() {
+  var d = document.getElementById('review');
+  d.textContent = '';
+  var box = el('div', { 'class': 'dlg' });
+  if (UI.phase === 'done') {
+    box.appendChild(el('header', {}, [el('h2', { id: 'rv-title', text: 'Shared' }), el('p', { text: plural(picks(), 'thing is', 'things are') + ' public now, on your Rouh’s page for ' + monthShort() + ' and in this week’s What Rouhs built.' })]));
+    box.appendChild(el('div', { 'class': 'done-box' }, [
+      el('p', { 'class': 'addr', text: 'https://rouh.land/built/' + MONTH.slug + '/' + MONTH.key + '/' }),
+      el('div', { 'class': 'acts' }, [
+        el('button', { 'class': 'btn primary', text: 'Copy link', onclick: function () { toast('Link copied'); } }),
+        el('a', { 'class': 'btn', href: '#', text: 'Open it' }),
+        el('a', { 'class': 'btn', href: '#', text: 'Post on X' })
+      ])
+    ]));
+    box.appendChild(el('footer', {}, [el('div', { 'class': 'acts' }, [el('button', { 'class': 'btn', text: 'Done', onclick: function () { d.close(); } })])]));
+    d.appendChild(box);
+    return;
+  }
+  box.appendChild(el('header', {}, [
+    el('h2', { id: 'rv-title', text: 'Share ' + monthShort() + ' on rouh.land' }),
+    el('p', { text: 'Anyone with the link can read what is ticked: your words and what I built. Your Rouh’s name, ' + MONTH.rouh + ', shows; your name never does.' })
+  ]));
+  var list = el('div', { 'class': 'list' });
+  var full = picks() >= CAP;
+  DATA.entries.forEach(function (e) {
+    var blocked = e.flags.some(function (f) { return f.level === 'block'; });
+    var ed = UI.edits[e.id] || {};
+    var box2 = el('input', { type: 'checkbox', id: 'p-' + e.id, checked: UI.picked[e.id], disabled: blocked || (full && !UI.picked[e.id]), 'aria-label': 'Share: ' + (ed.words || e.words || e.built),
+      onchange: function () { UI.picked[e.id] = this.checked; drawReview(); } });
+    var body = el('div', { 'class': 'body' });
+    if (UI.editing === e.id) {
+      body.appendChild(el('div', { 'class': 'fields' }, [
+        e.kind === 'asked' ? el('label', {}, ['Your words', el('textarea', { id: 'ew', maxlength: '400', text: ed.words != null ? ed.words : e.words })]) : el('p', { 'class': 'b', text: 'Built overnight: nobody asked, so there are no words of yours to change.' }),
+        el('label', {}, ['What I built', el('textarea', { id: 'eb', maxlength: '400', text: ed.built != null ? ed.built : e.built })])
+      ]));
+      body.appendChild(el('button', { 'class': 'btn edit', text: 'Done', onclick: function () { var w = document.getElementById('ew'); UI.edits[e.id] = { words: w ? w.value : '', built: document.getElementById('eb').value }; UI.editing = ''; drawReview(); } }));
+    } else {
+      body.appendChild(el('p', { 'class': 'w', text: (ed.words || e.words) ? '“' + (ed.words || e.words) + '”' : 'Built overnight, nobody asked' }));
+      body.appendChild(el('p', { 'class': 'b', text: ed.built || e.built }));
+      e.flags.forEach(function (f) {
+        var fl = el('p', { 'class': 'flag' + (f.level === 'block' ? ' block' : ''), html: ICON.warn });
+        fl.appendChild(el('span', { text: f.what + ': ' + f.found + (f.level === 'block' ? '. A secret never leaves Rouh: edit it out to share this one.' : '. Left out unless you tick it.') }));
+        body.appendChild(fl);
+      });
+      body.appendChild(el('button', { 'class': 'btn edit', text: 'Edit', onclick: function () { UI.editing = e.id; drawReview(); } }));
+    }
+    list.appendChild(el('div', { 'class': 'pick' }, [el('label', { 'class': 'tick', 'for': 'p-' + e.id }, [box2]), body]));
+  });
+  box.appendChild(list);
+  var n = picks();
+  var foot = el('footer', {}, [
+    el('p', { 'class': 'note', text: n + ' of ' + DATA.entries.length + ' ticked' + (full ? ', the most one month takes.' : '.') }),
+    UI.error ? el('p', { 'class': 'err', role: 'alert', text: UI.error }) : null,
+    el('div', { 'class': 'acts' }, [
+      el('button', { 'class': 'btn', text: 'Cancel', onclick: function () { d.close(); } }),
+      el('button', { 'class': 'btn primary', disabled: !n, text: 'Share ' + n + ' on rouh.land', onclick: function () {
+        if (STATE === 'fail') { UI.error = 'rouh.land could not be reached, so nothing was shared. Try again in a minute.'; drawReview(); return; }
+        UI.phase = 'done'; drawReview();
+      } })
+    ])
+  ]);
+  box.appendChild(foot);
+  d.appendChild(box);
+}
+var tt;
+function toast(t) { var n = document.getElementById('toast'); n.textContent = t; n.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { n.classList.remove('on'); }, 1800); }
+setup();
+draw();
+if (STATE === 'review' || STATE === 'fail' || STATE === 'scale-review') { openReview(); if (STATE === 'fail') { UI.error = 'rouh.land could not be reached, so nothing was shared. Try again in a minute.'; drawReview(); } }
+if (STATE === 'done') { openReview(); UI.phase = 'done'; drawReview(); }
+if (STATE === 'edit') { openReview(); UI.editing = DATA.entries.filter(function (e) { return e.kind === 'asked'; })[0].id; drawReview(); }
+</script>
+</body>
+</html>

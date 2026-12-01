@@ -536,6 +536,20 @@ def nightly_run_page(s: Stack) -> None:
     expect(got["caps"].get("dollars") == 100 and got["caps"].get("services") == 2, f"its caps: {got['caps']}")
 
 
+@check("page.built-for-you")
+def built_for_you_page(s: Stack) -> None:
+    """Evolution, Built for you: the month read from the gene log, and sharing refused in words without
+    rouh.land, so nothing leaves without the owner's yes and a connection."""
+    page(s, "/evolution/built")
+    got = api(s, "/api/evolution/built", "month", "counts", "entries", "share")
+    expect(set(got["counts"]) >= {"all", "asked", "overnight"}, f"its counts: {got['counts']}")
+    expect(got["counts"]["all"] == len(got["entries"]), f"counts against entries: {got['counts']} {len(got['entries'])}")
+    kept = post(s, "/api/evolution/built", {"month": got["month"], "edit": {"id": "run-stack-test", "words": "say it plainly"}})
+    expect(kept.get("said") == "Kept.", f"an edit kept: {json.dumps(kept)[:300]}")
+    code, said = _send(s, "/api/evolution/built", {"month": got["month"], "share": []})
+    expect(code == 200 or (code == 400 and said.get("error")), f"share with nothing ticked: {code} {json.dumps(said)[:300]}")
+
+
 @check("page.trials")
 def trials_page(s: Stack) -> None:
     """Evolution, Trials: its pages, a trial started from a run, a step it cannot take without a tester said

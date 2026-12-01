@@ -1,0 +1,43 @@
+{
+  "id": "built-for-you",
+  "name": "Built for you",
+  "title": "Built for you: one month of what Rouh built for you, in your own words beside what it built, and sharing it on rouh.land with your yes",
+  "aliases": [
+    "built for you",
+    "what you built",
+    "what did you build",
+    "what I built for you",
+    "this month",
+    "monthly",
+    "my month",
+    "share my month",
+    "what rouhs built",
+    "changelog"
+  ],
+  "group": "evolution",
+  "route": "/evolution/built",
+  "icon": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15\" rx=\"2.2\"/><path d=\"M3.5 9.5h17M8 3v4M16 3v4\"/><path d=\"M8.5 14.5l2.3 2.3 4.7-4.7\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "nav": {
+    "place": "list",
+    "order": 26,
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "reads the gene log's landed changes and where each was asked for, and the brief of the run that landed it, to show a month of what Rouh built for the person: one thing a request, in the person's words, with what was built; the nightly run's as built overnight; Rouh's own work, updates and changes by hand left out",
+      "keeps the person's own edits to a thing's words, and what they shared, a row a month (built_months)",
+      "flags a person's or the company's name, an address, a number or a path in a thing before it is shared, and never lets one holding a secret go",
+      "sends to rouh.land, signed as this Rouh's Gene Pool membership, only the things an administrator ticked and said yes to: their words, what was built, the genes it grew and the day, never the person's name; and takes a month down again when asked (rouh.land's api/built, shown at rouh.land/built/)"
+    ],
+    "accounts": [
+      "rouh.land, through this Rouh's Gene Pool membership (Rouh Land Account)"
+    ],
+    "tables": [
+      "built_months"
+    ],
+    "jobs": [],
+    "remove": "Take every shared month down on the page first (Take it down), then delete this manifest, rouh/builtforyou.py, rouh/web/builtforyou.py and its route in rouh/project/urls.py (api/evolution/built and built in the Evolution address), rouh/models/builtforyou.py and its import, builtforyoupage.js and builtforyoupage.css and their lines in rouh/templates/rouh/index.html, its page in evolutionpage.js, app/runs.js and app/address.js, designs/built-for-you, and drop the table built_months with a migration."
+  }
+}

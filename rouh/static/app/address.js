@@ -456,6 +456,10 @@ function addrReadPlace(path, query) {
     if (parts.length === 2 && parts[1] === 'nightly') {
       return { kind: '', id: '', chat: chat, evolution: { page: 'nightly', sub: '' } };
     }
+    // Built for you: this month, or one month by YYYY-MM (task 197, 197-09 item 14).
+    if (parts[1] === 'built' && (parts.length === 2 || (parts.length === 3 && /^\d{4}-\d{2}$/.test(parts[2])))) {
+      return { kind: '', id: '', chat: chat, evolution: { page: 'built', sub: parts.length === 3 ? parts[2] : '' } };
+    }
     // Mutations was the Gene library, at `/evolution/library`, until 14 October 2026, and the
     // Gene Pool one of its views (fr_a982710d30c7): a link kept in a notice or a decision from
     // then opens where it is now.
@@ -867,6 +871,7 @@ function addrName() {
   if (evolutionViewing()) return EVO.page === 'parameters' ? 'Tuning - Evolution'
     : EVO.page === 'incubator' ? (EVO.sub ? EVO.sub + (EVO.title ? ' ' + EVO.title : '') + ' - Incubator' : 'Incubator')
     : EVO.page === 'nightly' ? 'Nightly run - Evolution'
+    : EVO.page === 'built' ? 'Built for you - Evolution'
     : EVO.page === 'trials' ? trialsTitle(EVO.sub, EVO.title)
     : EVO.page === 'pool' ? (EVO.sub && EVO.title ? EVO.title + ' - Gene Pool' : EVO.title || 'Gene Pool')
     : (EVO.title ? EVO.title + ' - Mutations' : 'Mutations');
