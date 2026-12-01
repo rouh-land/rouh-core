@@ -250,6 +250,8 @@ urlpatterns = [
     path("a/<str:stamp>/<path:filename>", assets.asset),
     # The service worker, at the top so it looks after every address (`rouh/web/offline.py`).
     path("sw.js", offline.service_worker),
+    # The tab's icon, which a browser asks the top of the site for (`assets.favicon`).
+    path("favicon.ico", assets.favicon),
     path("static/<path:path>", assets.static_file),
 
     # --- demo mode: one switch that blurs the person's content everywhere (`rouh/web/demo.py`) ---

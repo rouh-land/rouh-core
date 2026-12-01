@@ -304,3 +304,19 @@ async def static_file(request, path: str):
     kind = KINDS.get(os.path.splitext(found)[1]) or mimetypes.guess_type(found)[0] \
         or "application/octet-stream"
     return file_response(found, kind)
+
+
+async def favicon(request):
+    """``/favicon.ico``: rouh.land's mark, at 16, 32 and 48 pixels.
+
+    Every page a browser opens asks the top of the site for it when the page names no
+    icon of its own, and Rouh serves pages that do not (a generated page, a document),
+    so this is what keeps every one of Rouh's tabs from showing a blank square. The
+    pages that do name one point at favicon.svg, the same mark drawn sharp. The address
+    has no hash in it, so it is kept for a day rather than for good: a new mark reaches
+    a browser the day after it is deployed."""
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponse(status=405, headers={"Allow": "GET, HEAD"})
+    response = file_response(FILES["favicon.ico"], "image/x-icon")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response

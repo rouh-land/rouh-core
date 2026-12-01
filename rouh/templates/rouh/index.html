@@ -63,8 +63,11 @@ with {% asset %}, which gives it its hashed address.
 
      The colours are the app's own, so the strip behind the clock and the
      screen shown while it starts are the page's background rather than white.
-     The mark is icon.svg, and the three PNGs beside it are that file drawn at
-     the sizes iOS and Android ask for. {% endcomment %}
+     The mark is rouh.land's own (1 December 2026): favicon.svg is its file
+     unchanged, for the tab, with favicon.ico (16, 32 and 48 pixels, also at
+     /favicon.ico) for a browser that will not take an SVG. icon.svg is the
+     same mark on the page's background, and the three PNGs beside it are that
+     file drawn at the sizes iOS and Android ask for. {% endcomment %}
 <link rel="manifest" href="{% asset "manifest.webmanifest" %}">
 <meta name="theme-color" content="#0a0c10">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -73,8 +76,8 @@ with {% asset %}, which gives it its hashed address.
 <meta name="apple-mobile-web-app-title" content="Rouh">
 <meta name="application-name" content="Rouh">
 <link rel="apple-touch-icon" href="{% asset "icon-180.png" %}">
-<link rel="icon" type="image/svg+xml" href="{% asset "icon.svg" %}">
-<link rel="icon" type="image/png" sizes="192x192" href="{% asset "icon-192.png" %}">
+<link rel="icon" type="image/svg+xml" href="{% asset "favicon.svg" %}">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 {% comment %} A page opened at an address starts behind the loading screen (#bootVeil
      below, and `bootWatch` in app.js), decided here, before anything is
      painted, from the same words `addrRead` knows. `/` is the front door and

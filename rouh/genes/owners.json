@@ -188,6 +188,7 @@
     "rouh/static/reader.js",
     "rouh/static/csrf.js",
     "rouh/static/icon*",
+    "rouh/static/favicon.*",
     "rouh/static/manifest.webmanifest",
     "rouh/templatetags/rouh_assets.py",
     "rouh/web/assets.py",
