@@ -687,6 +687,18 @@ def crew_run(mate: Any) -> None:
                     kind_of(policy=fields["policy"], workspace=fields["workspace"]))
 
 
+def _work_ended(run: Mapping[str, Any], state: str) -> float | None:
+    """When a run of the program ended, for the register: for one that finished well, when its work
+    ended (``succeeded_at``: its last turn landed, or had nothing to save), not when the program put
+    it away afterwards. The chat's block said "Finished after 18 min" of an undo whose work took
+    about 8, because a successful run is archived ten quiet minutes after it finishes (197-29)."""
+    ended = _epoch(run.get("ended_at"))
+    worked = _epoch(run.get("succeeded_at"))
+    if ended and worked and state == "done" and worked < ended:
+        return worked
+    return ended
+
+
 def one_run(run: Mapping[str, Any]) -> None:
     """A run of the one program, as a row of the register.
 
@@ -739,7 +751,7 @@ def one_run(run: Mapping[str, Any]) -> None:
         exit_code=run.get("exit_code"),
         started_at=_epoch(run.get("requested_at")) or time.time(),
         updated_at=_epoch(run.get("last_at")),
-        ended_at=_epoch(run.get("ended_at")),
+        ended_at=_work_ended(run, state),
     )
     # Which half of Metabolism it is on, from the space it was started in, unless
     # its start already said (a delegate_task works in the person's space and is

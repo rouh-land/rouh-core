@@ -486,7 +486,9 @@ def work(prompt):
             if line.startswith("RUN: "):
                 bash(line[5:])
             elif line.startswith("BACKGROUND: "):
-                BACKGROUND.append({"description": line[12:], "status": "running"})
+                # As Claude Code 2.1.316 names a background shell in a Stop hook.
+                BACKGROUND.append({"id": f"b{len(BACKGROUND)}", "type": "shell", "status": "running",
+                                   "description": line[12:], "command": line[12:]})
             elif line.startswith("HELPER: "):
                 secs, _, what = line[8:].partition(" ")
                 lines = "\n".join(ONWAKE) or f"SAY: The helper {what} reported."

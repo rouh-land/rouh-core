@@ -655,6 +655,9 @@ class Views:
             # it again. It is working, it says what on, and nothing is saved
             # or reported until a turn ends with nothing left in flight.
             run["waiting_on"] = [str(n) for n in (b.get("background") or [])][:10]
+            # Only shell commands of its own (``agents.only_commands``): once its work is saved,
+            # such a pause ends soon (``Scheduler.end_stale_pauses``), not after an hour.
+            run["commands_only"] = bool(b.get("commands_only"))
             run["paused_at"] = e["at"]
             if run["state"] not in ("asking",):
                 run["state"] = "working"

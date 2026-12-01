@@ -313,6 +313,8 @@ class Scheduler:
         self.reaper = Reaper(program)
         #: Each paying run's spend against its cap (`costcap.py`), checked once a minute.
         self.costcap = CostCap(program)
+        #: When each paused run's checkout was last asked what it has not saved (`end_stale_pauses`).
+        self._looked_left: dict[str, float] = {}
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
 
@@ -623,18 +625,36 @@ class Scheduler:
         if limit <= 0:
             return
         now = time.time()
-        for run in list(self.p.views.runs.values()):
+        runs = self.p.views.runs
+        self._looked_left = {k: v for k, v in self._looked_left.items() if (runs.get(k) or {}).get("waiting_on")}
+        for run in list(runs.values()):
             if run["kind"] != "agent" or run["state"] in ENDED or not run.get("waiting_on"):
                 continue
             if run["id"] in self.p.runs.stopping or run["id"] in self.p.runs.takeovers:
                 continue
             silent = now - epoch(run["last_at"])
             if silent < limit:
-                continue
+                # Waiting on nothing but its own shell commands, with everything it made saved: its
+                # work is over, so its turn ends after a short quiet (``pause_silence_commands``).
+                short = self.s.pause_silence_commands
+                if not (run.get("commands_only") and 0 < short <= silent):
+                    continue
+                # Asked of git at most once a minute for each run, not on every tick.
+                looked = self._looked_left.get(run["id"], 0.0)
+                if now - looked < 60:
+                    continue
+                self._looked_left[run["id"]] = now
+                try:
+                    left = await self.p.runs.what_is_left(run)
+                except Exception:
+                    log.exception("could not read what paused run %s left", run["id"])
+                    continue
+                if not left or left.get("dirty") or left.get("unsaved"):
+                    continue
             log.info("run %s has waited %s on %s with nothing happening; ending its turn",
                      run["id"], hours(silent), ", ".join(run["waiting_on"]))
             try:
-                await self.p.runs.end_stale_pause(run["id"], silent_for=silent)
+                await self.p.runs.end_stale_pause(run["id"], silent_for=silent, saved=silent < limit)
             except Exception:
                 log.exception("could not end the pause of run %s", run["id"])
 

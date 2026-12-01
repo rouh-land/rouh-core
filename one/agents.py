@@ -452,6 +452,36 @@ def paused_on(payload: Mapping[str, Any]) -> list[str]:
     return names[:10]
 
 
+#: Claude Code's labels for a background shell command (``type``, "Friendly task-type label (e.g.
+#: 'shell', 'subagent', 'monitor', 'workflow'). Falls back to the raw discriminant").
+SHELL_TYPES = frozenset({"shell", "local_bash", "bash"})
+
+
+def only_commands(payload: Mapping[str, Any]) -> bool:
+    """Whether everything a paused turn waits on is a shell command it started itself.
+
+    No sub-agent, no monitor, no workflow and no scheduled wake-up: only commands such as a wait
+    loop or a server it left running. That is the pause which kept a finished build's block on
+    "Building" for twelve minutes after its work was live (197-29, 1 December 2026, runs d54960ca
+    and ea9b37e0: "N shells still running"). A task with no type that names a command counts as
+    one; anything else, or a shape this does not know, does not.
+    """
+    tasks = [t for t in (payload.get("background_tasks") or [])
+             if not (isinstance(t, Mapping) and str(t.get("status") or "").lower() in OVER)]
+    if not tasks or payload.get("session_crons"):
+        return False
+    for task in tasks:
+        if not isinstance(task, Mapping):
+            return False
+        kind = str(task.get("type") or "").strip().lower()
+        if kind in SHELL_TYPES:
+            continue
+        if not kind and isinstance(task.get("command"), str) and task["command"].strip():
+            continue
+        return False
+    return True
+
+
 # ---------------------------------------------------------------------------
 # Handing a run back
 # ---------------------------------------------------------------------------

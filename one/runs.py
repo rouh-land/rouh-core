@@ -1336,7 +1336,8 @@ class Runs(_RunInteraction):
             self.list.append("agent.stopped", run=run_id, by="run", body={
                 "message": agents.plain(payload.get("last_assistant_message"), CLOSING_TEXT),
                 "again": bool(payload.get("stop_hook_active")), "saving": False,
-                "paused": True, "background": waiting}, whole=("message",))
+                "paused": True, "background": waiting,
+                "commands_only": agents.only_commands(payload)}, whole=("message",))
             follow_up = None
             if self.pending.get(run_id) and not driving:
                 follow_up = "\n\n".join(self.pending.pop(run_id))
@@ -1500,7 +1501,7 @@ class Runs(_RunInteraction):
         beside = await self._land_beside(run, at_turn_end=at_turn_end and not driving)
         return follow_up or beside
 
-    async def end_stale_pause(self, run_id: str, *, silent_for: float) -> None:
+    async def end_stale_pause(self, run_id: str, *, silent_for: float, saved: bool = False) -> None:
         """A paused run that nothing has woken for too long: its turn is over after all.
 
         What it was waiting on has had ``pause_silence`` to report, with no
@@ -1521,9 +1522,10 @@ class Runs(_RunInteraction):
             return
         waited = ", ".join(run.get("waiting_on") or [])
         minutes = max(1, int(silent_for // 60))
+        why = (f"its work was saved and only its own commands were still running ({waited})" if saved else
+               f"nothing came back from {waited} in {minutes} minute{'s' if minutes != 1 else ''}")
         self.list.append("agent.pause-ended", run=run_id, body={
-            "why": (f"nothing came back from {waited} in {minutes} "
-                    f"minute{'s' if minutes != 1 else ''}")[:400],
+            "why": why[:400],
             "background": list(run.get("waiting_on") or []),
             "saving": bool(self.s.space(run["space"]).repo and run.get("repo")
                            and run.get("cwd"))})

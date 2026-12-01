@@ -321,6 +321,11 @@ class Settings:
     #: enough for a sub-agent, whose own tool calls count as something. 0 is
     #: never, which leaves only ``run_lifetime``.
     pause_silence: float = field(default_factory=lambda: _num("ONE_PAUSE_SILENCE", 75 * 60))
+    #: The same, for a pause on nothing but its own shell commands (a wait loop, a server left
+    #: running) once everything it made is saved: its work is over, and its block said "Building"
+    #: for twelve minutes after it was live (197-29). If a command does report later, the run
+    #: carries on and its next turn reports again, as after any ended pause.
+    pause_silence_commands: float = field(default_factory=lambda: _num("ONE_PAUSE_SILENCE_COMMANDS", 3 * 60))
     #: How long the program waits before it tells a run whose turn an API
     #: error cut off (a lost connection, an overloaded or failing server) to
     #: carry on, one wait for each try in a row, in seconds

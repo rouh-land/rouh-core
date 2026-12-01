@@ -404,6 +404,13 @@ def _status_closed(org_id: str) -> dict:
     return status(org_id)
 
 
+def _settings_closed(org_id: str) -> dict:
+    from django.db import close_old_connections
+
+    close_old_connections()
+    return settings(org_id)
+
+
 async def _notify(key: str, title: str, body: str, *, alarm: bool = False) -> None:
     if key in _said:
         return
@@ -422,6 +429,17 @@ async def _tell(org_id: str, st: dict) -> None:
     """The notices the status calls for: the starting limit once, near once, reached once."""
     while _told_start:
         org, start = _told_start.pop()
+        # Said with the limit as it is now, not as it was made: `put` makes the default first and
+        # then sets the person's own, so a new Rouh whose owner set $60 a month was told "$300.00 a
+        # month" (197-29, 1 December 2026). A limit the person set themselves needs no telling.
+        try:
+            now = await asyncio.to_thread(_settings_closed, org)
+        except Exception:  # noqa: BLE001 - said as it was made, as before
+            log.exception("the spending limit of %s could not be read again before telling it", org)
+            now = start
+        if now.get("started") == "person":
+            continue
+        start = {**start, "daily": now.get("daily", start["daily"]), "monthly": now.get("monthly", start["monthly"])}
         if start.get("started") == "history":
             body = (f"Rouh now keeps a spending limit on what it pays per use: {_money(start['daily'])} a day "
                     f"and {_money(start['monthly'])} a month, set half again over what it has really spent "
