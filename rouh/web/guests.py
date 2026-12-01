@@ -314,7 +314,15 @@ def _inherited(me, rel: str) -> list[dict]:
 def _people(me, rel: str) -> list[dict]:
     """Everybody a page or a task is shared with by a record of their own, as the Share panel
     draws them: with when each last opened it (`rouh/share_opens.py`), whether they may be
-    given decide, and what a share a tick keeps comes from (`task_access.people_here`)."""
+    given decide, and what a share a tick keeps comes from (`task_access.people_here`).
+
+    Followed once and never by a search of the whole workspace (`sharing.one_read`): this is
+    read by every call the Share panel makes, its meetings and each change of a person too."""
+    with sharing.one_read(rel):
+        return _people_now(me, rel)
+
+
+def _people_now(me, rel: str) -> list[dict]:
     from rouh import share_opens, share_remind, task_access
 
     people = [{k: p[k] for k in ("token", "email", "role", "joined", "mailed", "mail_error",

@@ -8113,7 +8113,13 @@ $('drawnClose').addEventListener('click', function () { drawnClose(); });
  * only who that same link lets in (`sharing.py`, "One link per page").
  */
 
-var SHARE = { rel: '', state: null, asked: 0, busy: false };
+var SHARE = { rel: '', state: null, asked: 0, busy: false, asking: false, fresh: '', at: 0, took: 0 };
+
+/* What the server last said about each page or task, by its path, so the panel opens on who it is
+   shared with at once and the answer that follows only corrects it (Petar, 1 December 2026:
+   "when I press share on a task ... it takes forever to update and read the actual shares").
+   `SHARE.fresh` is the path whose state came from the server since the panel opened. */
+var SHARE_KNOWN = Object.create(null);
 
 //: What a shared task's path starts with, where a page's is the page
 //: (`taskshare.PREFIX`).
@@ -8182,7 +8188,8 @@ function shareTouch() {
   pageRunTouch(rel.indexOf(SHARE_TASK) === 0 ? '' : rel);
   if (rel === SHARE.rel) return;
   SHARE.rel = rel;
-  SHARE.state = null;
+  SHARE.state = SHARE_KNOWN[rel] || null;
+  SHARE.fresh = '';
   shareShut();
 }
 
@@ -8402,6 +8409,8 @@ var shareMenuShow = RouhMenu.bind($('shareBtn'), $('shareMenu'), {
     if (sharePanelOpen()) { shareShut(); return false; }
     crumbMenuClose();
     RouhMenu.label($('shareOpenItem'), 'Share this ' + shareWord());
+    // Who it is shared with is read as the menu opens, so it is there when Share is pressed.
+    shareAsk();
     if (PDF.rel) pdfAsk();
     if (GDOC.rel && !GDOC.busy) gdocAsk();
   }
@@ -8476,7 +8485,9 @@ function shareOpen() {
   if (!rel) return;
   if (sharePanelOpen()) { shareShut(); return; }
   shareMenuShow(false);
+  var asking = SHARE.rel === rel && SHARE.asking;
   SHARE.rel = rel;
+  if (!SHARE.state) SHARE.state = SHARE_KNOWN[rel] || null;
   sharePanel().hidden = false;
   shareFit();
   $('shareBtn').classList.add('held');
@@ -8490,7 +8501,10 @@ function shareOpen() {
   shareWords();
   shareNotifyReset();
   shareDraw();
-  shareAsk();
+  // Being read since the menu opened, or read a moment ago: that answer is the one used.
+  if (asking) return;
+  if (SHARE.fresh === rel && Date.now() - (SHARE.at || 0) < 15000) shareMeetingsAsk();
+  else shareAsk();
 }
 
 function shareShut() {
@@ -8559,13 +8573,22 @@ function shareNotifyDraw() {
 function shareAsk() {
   var rel = SHARE.rel, mine = ++SHARE.asked;
   if (!rel) return;
+  SHARE.asking = true;
+  var t0 = performance.now();
   canvasGet('/api/share?rel=' + encodeURIComponent(rel)).then(function (got) {
     if (mine !== SHARE.asked || SHARE.rel !== rel) return;
+    SHARE.asking = false;
     if (!got || got.error) {
-      shareSay(got && got.error ? got.error : 'That could not be read.', 'bad');
+      if (sharePanelOpen()) shareSay(got && got.error ? got.error : 'That could not be read.', 'bad');
+      shareDraw();
       return;
     }
     SHARE.state = got;
+    SHARE_KNOWN[rel] = got;
+    SHARE.fresh = rel;
+    SHARE.at = Date.now();
+    SHARE.took = Math.round(performance.now() - t0);
+    if (!sharePanelOpen()) return;
     shareDraw();
     shareMeetingsAsk();
   });
@@ -8670,12 +8693,22 @@ function shareDraw() {
   var people = ((SHARE.state && SHARE.state.people) || [])
     .concat((SHARE.state && SHARE.state.inherited) || []);
   var name = $('shareWhoName'), sub = $('shareWhoSub'), icon = $('shareWhoIcon');
+  // Nothing known yet about this one: said as being read, never as "Only you", which would be
+  // wrong for a task that is shared.
+  var unknown = !SHARE.state;
+  var panel = sharePanel();
+  if (panel) {
+    if (SHARE.asking) panel.setAttribute('aria-busy', 'true');
+    else panel.removeAttribute('aria-busy');
+  }
   if (name) {
-    name.textContent = on ? 'Anyone with the link'
-                          : (people.length ? 'Only you and the people below' : 'Only you');
+    name.textContent = unknown ? 'Reading who it is shared with\u2026'
+      : on ? 'Anyone with the link'
+           : (people.length ? 'Only you and the people below' : 'Only you');
   }
   if (sub) {
-    sub.textContent = edits ? 'No sign in needed, and they can change it with Ask AI.'
+    sub.textContent = unknown ? (SHARE.asking ? 'A moment.' : 'It could not be read just now.')
+      : edits ? 'No sign in needed, and they can change it with Ask AI.'
       : (on ? 'No sign in needed to open it.'
             : 'It is behind your sign-in, as everything here is.');
   }
@@ -9037,6 +9070,7 @@ function shareSave() {
     if (SHARE.rel !== rel) return;
     if (!got || got.error) { shareSay((got && got.error) || 'That could not be saved.', 'bad'); return; }
     SHARE.state = got;
+    SHARE_KNOWN[rel] = got;
     shareDraw();
     shareFace('main');
     var word = shareWord(rel);
@@ -9194,7 +9228,8 @@ function shareItem(row) {
       sharesCount();
       // The page the panel is about may be this one, so what it says is no
       // longer true. It is asked again the next time it opens.
-      if (SHARE.rel === row.rel) SHARE.state = null;
+      delete SHARE_KNOWN[row.rel];
+      if (SHARE.rel === row.rel) { SHARE.state = null; SHARE.fresh = ''; }
     });
   });
   item.appendChild(stop);

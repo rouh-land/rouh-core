@@ -2848,7 +2848,7 @@ def _store() -> objects.ObjectStore:
     return store
 
 
-def _ready(root) -> objects.ObjectStore:
+def _ready(root, repair: bool = True) -> objects.ObjectStore:
     if not has_tree(root):
         raise pages.Refused(
             "There is no workspace on this machine that Rouh can draw: no "
@@ -2859,8 +2859,9 @@ def _ready(root) -> objects.ObjectStore:
     # reads the whole tree and there is no longer a heading on the page for
     # what is wrong with it to show up under (`objecttree.tidy`). It writes
     # nothing when there is nothing wrong, which is every call after the
-    # first.
-    objecttree.tidy(root, store)
+    # first. A reader of one task's rows asks for none (`taskshare._here`).
+    if repair:
+        objecttree.tidy(root, store)
     return store
 
 

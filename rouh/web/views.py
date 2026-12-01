@@ -2032,6 +2032,13 @@ def _share_state(me, rel: str, title: str = "") -> dict:
     the panel asks (`Shares.link`), because it is the same link either way:
     whether it is public, and who it is shared with, is only who it lets in.
     """
+    # Everything moved is followed once for the whole reading, and the workspace is never
+    # searched as a whole on the way (`sharing.one_read`).
+    with sharing.one_read(rel):
+        return _share_state_now(me, rel, title)
+
+
+def _share_state_now(me, rel: str, title: str) -> dict:
     from rouh import mailer, taskshare, trialshare
 
     from . import guests as guests_web

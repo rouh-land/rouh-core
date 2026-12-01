@@ -442,6 +442,41 @@ def follow(root=None, *, force: bool = False) -> list[tuple[str, str]]:
     return moved
 
 
+def follow_one(rel: str, root=None) -> list[tuple[str, str]]:
+    """Point at this page whatever names it by an earlier path it moved from. Never raises.
+
+    The narrow `follow`, for the Share panel asking about one page: the earlier paths of the
+    object and place this page is (`identity`), that are no longer this page on disk, have their
+    rows moved here. A query and a look at each earlier path, never a read of the whole
+    workspace, which is what a forced `follow` costs while any page is lost
+    (`sharing.one_read`)."""
+    from .models import PagePlace
+
+    base = _root(root)
+    rel = _clean(rel)
+    moved: list[tuple[str, str]] = []
+    if base is None or not rel:
+        return moved
+    try:
+        here = identity(base, rel)
+        if here is None:
+            return moved
+        remember(rel, base)
+        before = (PagePlace.objects.filter(object_id=here[0], sub=here[1])
+                  .exclude(rel=rel).values_list("rel", flat=True))
+        with _lock:
+            for old in sorted(before):
+                if identity(base, old) == here:
+                    continue
+                _repoint(old, rel, base)
+                _lost.pop(old, None)
+                moved.append((old, rel))
+                log.info("a page moved from %s to %s, and what named it went with it", old, rel)
+    except Exception:  # noqa: BLE001 - the page is answered for either way
+        log.exception("could not follow the earlier paths of %s", rel)
+    return moved
+
+
 def remember_or_same(rel: str, base: Path, *, place=False) -> bool:
     """True when the page at `rel` is the one the path has always named.
 

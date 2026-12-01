@@ -108,6 +108,8 @@ contact details before it publishes anything that has them.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import html
 import logging
 import re
@@ -423,6 +425,12 @@ def role_for(rel: str, raw, person: bool = False) -> str:
     return role
 
 
+#: Set while the Share panel's one reading runs (`one_read`): the shares were followed once at
+#: its start, so every lookup inside it uses them as they are.
+_FOLLOWED: contextvars.ContextVar[bool] = contextvars.ContextVar("rouh_shares_followed",
+                                                                 default=False)
+
+
 def _follow(force: bool = True) -> None:
     """Point every share at where its page is now, before one is looked up by path.
 
@@ -432,9 +440,43 @@ def _follow(force: bool = True) -> None:
     """
     from . import pageplaces, taskshare
 
+    if _FOLLOWED.get():
+        return
     pageplaces.follow(force=force)
     if force:
         taskshare.follow(pageplaces.ROOT)
+
+
+@contextlib.contextmanager
+def one_read(rel: str):
+    """The Share panel's reading of one page or task: what moved is followed once, and the
+    whole workspace is never searched for it.
+
+    Every lookup used to force a follow of its own (`_follow`), and a forced follow looks for
+    every page that is lost - deleted with a comment, a share or a saved setting still on it -
+    by reading the whole workspace's tree. One such page made every Share panel wait for two of
+    those: 6 seconds idle and 40 to 90 seconds while a chat turn ran, and its meetings 18 more
+    (1 December 2026, "it takes forever to update and read the actual shares"). Only what names
+    this one matters to the panel, so a reading follows moved tasks (a look at each shared
+    task's folder, `taskshare.follow`) and this page from wherever it was before
+    (`pageplaces.follow_one`), and the lookups inside it follow nothing more. Every other page
+    is followed where it always was: by Rouh's own moves (`pageplaces.moved`) and the other
+    readings (`pageplaces.follow`).
+    """
+    from . import pageplaces, taskshare
+
+    if _FOLLOWED.get():
+        yield
+        return
+    rel = str(rel or "")
+    if not taskshare.is_task(rel) and rel.lower().endswith(SUFFIX):
+        pageplaces.follow_one(rel)
+    taskshare.follow(pageplaces.ROOT)
+    token = _FOLLOWED.set(True)
+    try:
+        yield
+    finally:
+        _FOLLOWED.reset(token)
 
 
 def _read_at(share: dict | None) -> dict | None:

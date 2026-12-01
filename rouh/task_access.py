@@ -130,20 +130,43 @@ def _quest_links(tree, root) -> tuple[dict[str, list[str]], dict[str, str]]:
     tagged quest (`rouh/quests.py`)."""
     down: dict[str, list[str]] = {}
     up: dict[str, str] = {}
+    # Only a task whose meta names goals can be a quest, and that is one query for all of them
+    # (`_quest_metas`) rather than a look on disk in every task's folder: 1,214 of those were
+    # most of what the Share panel waited for, and each is a hand-off of Python's lock while a
+    # chat turn runs (1 December 2026, "it takes forever to ... read the actual shares").
+    metas = _quest_metas()
     for ident, row in tree.rows.items():
         if row.get("type") != "task" or not row.get("folder"):
             continue
         folder = row["folder"]
+        meta = metas.get(ident) if metas is not None else None
+        if metas is not None and not quest_goals(meta or {}):
+            continue
         # Only a quest's folder is read: its task holds the quest files.
         if not _looks_like_quest(root, folder):
             continue
-        meta = trust.task_meta(root, folder)
+        if meta is None:
+            meta = trust.task_meta(root, folder)
         goals = [g for g in quest_goals(meta) if g in tree.rows and g != ident]
         if goals:
             down[ident] = goals
             for g in goals:
                 up.setdefault(g, ident)
     return down, up
+
+
+def _quest_metas() -> dict[str, dict] | None:
+    """Every task's meta that has a quest block, by task id, in one query; None when it cannot
+    be read, and then every folder is looked at as before."""
+    try:
+        from .models import Task
+
+        return {ident: meta for ident, meta in
+                Task.objects.filter(meta__has_key="quest").values_list("id", "meta")
+                if isinstance(meta, dict)}
+    except Exception:  # noqa: BLE001 - the folders still answer
+        log.exception("the quests' meta could not be read at once")
+        return None
 
 
 def _looks_like_quest(root, folder: str) -> bool:
@@ -419,18 +442,25 @@ def access_for(owner, contact, *, store=None, root: str | None = None) -> Access
     return Access(store, root, contact, owner)
 
 
-def for_email(owner, email: str) -> Access | None:
+def for_email(owner, email: str, *, like: Access | None = None) -> Access | None:
     """`Access` for whoever signs in with this address: the owner's trusted contact it is
     ticked for, switched on, or else anybody it was shared with. None when the workspace is not
-    open here."""
+    open here. `like` is an `Access` of the same owner read a moment ago, whose tree and quests
+    are used again rather than read once more for every address (the Share panel's people)."""
     store, root = _store(), _root()
     if store is None or not root or owner is None:
         return None
     contact = trust.TrustStore().trusted_for(str(owner.user_id), str(owner.org_id),
                                              sharing.clean_email(email))
+    tree = like.tree if like is not None else None
     if contact is not None and getattr(contact, "trusted", False):
-        return Access(store, root, contact, owner)
-    return Access(store, root, None, owner, emails=[email])
+        found = Access(store, root, contact, owner, tree=tree)
+    else:
+        found = Access(store, root, None, owner, tree=tree, emails=[email])
+    if like is not None:
+        found._links = like.links()
+        found._all_meta = like._all_meta
+    return found
 
 
 def level_of_share(share: dict) -> str:
@@ -639,6 +669,12 @@ def inherited(owner, rel: str) -> list[dict]:
     store, root = _store(), _root()
     if store is None or not root or owner is None:
         return []
+    # Nobody is given anything on a task but this one: nothing can be inherited, and the tree is
+    # not read at all. That is most tasks, and the Share panel opens on every one of them.
+    if not PageGuest.objects.filter(user_id=owner.user_id, org_id=owner.org_id,
+                                    rel__startswith=taskshare.PREFIX) \
+            .exclude(via=TICK).exclude(rel=rel).exists():
+        return []
     tree = trust.Tree(store)
     probe = Access(store, root, None, owner, tree=tree)
     if taskshare.is_task(rel):
@@ -659,7 +695,7 @@ def inherited(owner, rel: str) -> list[dict]:
             emails.append(r.email)
     out = []
     for email in emails:
-        found = for_email(owner, email)
+        found = for_email(owner, email, like=probe)
         if found is None:
             continue
         level = found.of_rel(rel)

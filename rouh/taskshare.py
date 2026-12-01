@@ -119,8 +119,13 @@ def _number(here: dict) -> str:
 
 
 def _here(root, folder: str):
-    """The task or subtask filed at this folder, and the tree it was read from."""
-    store = objectindex._ready(root)
+    """The task or subtask filed at this folder, and the tree it was read from.
+
+    The rows as they are, taken in first if they never were, without the tree's repairs
+    (`objecttree.tidy`), which read every project's sidecar on disk and are made wherever the
+    browser draws the tree: a share is read after its task was drawn, and the Share panel
+    waited for them on every opening (1 December 2026)."""
+    store = objectindex._ready(root, repair=False)
     tree = objectindex._Tree(store)
     here = objectindex._object_at(tree, root, folder)
     return store, tree, here
