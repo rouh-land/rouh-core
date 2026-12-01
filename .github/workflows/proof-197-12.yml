@@ -47,14 +47,14 @@ jobs:
       - name: "A home connection, on branches ending -slow: 50 Mbit/s down, 20 up, 20 ms more delay"
         if: contains(github.ref_name, '-slow')
         run: |
-          IF=$(cat "$OUT/iface.txt")
-          sudo modprobe ifb numifbs=1; sudo ip link set dev ifb0 up
+          exec > >(tee -a "$OUT/throttle.txt") 2>&1
+          IF=$(cat "$OUT/iface.txt"); echo "interface $IF"
+          # Down: a policer on what comes in (no extra module needed); up and delay: netem on what goes out.
           sudo tc qdisc add dev "$IF" handle ffff: ingress
-          sudo tc filter add dev "$IF" parent ffff: protocol all u32 match u32 0 0 action mirred egress redirect dev ifb0
-          sudo tc qdisc add dev ifb0 root tbf rate 50mbit burst 256kb latency 400ms
+          sudo tc filter add dev "$IF" parent ffff: protocol all u32 match u32 0 0 police rate 50mbit burst 1mb drop flowid :1
           sudo tc qdisc add dev "$IF" root netem delay 20ms rate 20mbit
-          tc -s qdisc show | tee "$OUT/throttle.txt"
-          curl -s -o /dev/null -w 'a 100 MB test file: %{speed_download} bytes/s\n' https://speed.cloudflare.com/__down?bytes=100000000 | tee -a "$OUT/throttle.txt"
+          tc -s qdisc show dev "$IF"
+          curl -s -o /dev/null -w 'a 100 MB test file: %{speed_download} bytes/s\n' https://speed.cloudflare.com/__down?bytes=100000000
       - name: The one command, in a real terminal, at a person's pace, then the first answer in a browser
         run: |
           export T0=$(date +%s.%N); echo "$T0" > "$OUT/t0.txt"
