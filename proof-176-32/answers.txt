@@ -1,0 +1,19 @@
+# The one command, then a Connected setup against live rouh.land, the code it really emailed.
+once:Go on\? \[Y/n\] => y
+once:Just for Rouh\? \[y/N\] => <enter>
+once:Type a number to switch it, or press Enter => <enter>
+once:Bring back or start fresh => f
+once:Connected or Independent\? => <enter>
+once:First name: => Tess
+once:Last name \(only one name => Proof
+once:Email: => EMAIL
+once:Your time zone => Europe/Sofia
+Password \(hidden\): => Harbour#Lights-32x
+The same password again \(hidden\): => Harbour#Lights-32x
+once:Code: => <emailed-code>
+once:Nickname \(optional => <enter>
+once:Anthropic or OpenAI\? => a
+once:key \(hidden\): => sk-ant-api03-standin-key-for-the-proof-00000000000000000000
+once:Connect a plan now\? => 3
+once:Use my API key for agents\? => y
+once:Choose your own address on rouh.page too => n

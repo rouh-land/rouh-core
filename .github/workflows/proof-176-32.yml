@@ -1,0 +1,119 @@
+# Task 176, step 176-32: a Connected Rouh from the one Linux command, against what is live. A proof branch only.
+# Push to proof/176-32-run-<n>-x86 or proof/176-32-run-<n>-arm; results go to <branch>-results.
+name: proof-176-32
+on:
+  push:
+    branches: ["proof/176-32-run-*"]
+permissions:
+  contents: write
+env:
+  OUT: ${{ github.workspace }}/out
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  connected:
+    runs-on: ${{ endsWith(github.ref_name, '-arm') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCH: ${{ endsWith(github.ref_name, '-arm') && 'arm' || 'x86' }}
+      LIVE_BRANCH: ${{ github.ref_name }}-live
+      CODE_BRANCH: ${{ github.ref_name }}-code
+    steps:
+      - uses: actions/checkout@v4
+      - name: A clean server, with no Docker
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== clean"
+          sudo systemctl stop docker.socket docker containerd 2>/dev/null || true
+          sudo apt-get purge -y -qq 'docker-*' 'moby-*' containerd.io containerd runc podman buildah >/dev/null 2>&1 || true
+          sudo rm -rf /var/lib/docker /var/lib/containerd /etc/docker /usr/libexec/docker /usr/local/bin/docker* /usr/bin/docker*
+          sudo groupdel docker 2>/dev/null || true
+          ! command -v docker
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          (uname -m; . /etc/os-release; echo "$PRETTY_NAME"; id; python3 -V; nproc; free -g; df -h "$HOME") | tee "$OUT/machine.txt"
+      - name: The proof's own tools (a terminal driver, Chromium), and a stand-in for Anthropic
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== tools"
+          python3 -m pip install -q --break-system-packages pexpect playwright
+          python3 -m playwright install --with-deps chromium >/dev/null
+          nohup python3 proof-176-32/standin_model.py "$OUT/standin.log" >/dev/null 2>&1 &
+      - name: Only the stand-in's address in the settings, before the install (no real key is used)
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== settings"
+          COMMIT=$(curl -fsS https://rouh.land/mac/code/newest.json | python3 -c 'import json,sys;print(json.load(sys.stdin)["commit"])')
+          echo "newest tested code: $COMMIT" | tee "$OUT/versions.txt"
+          curl -fsS https://rouh.land/mac/release/stable.json | python3 -c 'import json,sys;p=json.loads(json.load(sys.stdin)["payload"]);print("release", p["version"], p["level"], p["commit"])' | tee -a "$OUT/versions.txt"
+          curl -fsSL https://rouh.land/install.sh | sha256sum | tee -a "$OUT/versions.txt"
+          mkdir -p ~/rouh && chmod 700 ~/rouh
+          curl -fsSL "https://raw.githubusercontent.com/rouh-land/rouh-core/$COMMIT/deploy/stack/settings.env.example" > ~/rouh/.env
+          printf 'ANTHROPIC_BASE_URL=http://host.docker.internal:18080\n' >> ~/rouh/.env
+          chmod 600 ~/rouh/.env
+      - name: The one command, literally, in a real terminal, straight through a Connected setup
+        run: |
+          sed "s/=> EMAIL$/=> rouh+t17632${ARCH:0:1}${GITHUB_RUN_ATTEMPT}r${GITHUB_RUN_NUMBER}@bigbongo.ai/" proof-176-32/answers.txt > answers.txt
+          grep "Email:" answers.txt | tee "$OUT/email.txt"
+          python3 proof-176-32/drive.py answers.txt "$OUT/install.typescript" "$CODE_BRANCH" -- sh -c 'curl -fsSL https://rouh.land/install.sh | sh'
+      - name: The address answers over https from outside, and the link opens General with the greeting
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== born"
+          source proof-176-32/lib.sh
+          HOST=$(sed 's/\x1b\[[0-9;]*m//g' "$OUT/install.typescript" | grep -oE 'https://[a-z0-9-]+\.rouh\.page' | head -1 | sed 's|https://||')
+          echo "HOST=$HOST" >> "$GITHUB_ENV"; echo "$HOST" > "$OUT/host.txt"
+          answers born
+          python3 proof-176-32/open_check.py "$OUT/install.typescript" connected "$OUT" 2>&1 | tee "$OUT/open-connected.txt"
+      - name: rouh status, rouh open and rouh doctor
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== commands"
+          source proof-176-32/lib.sh
+          for c in status open doctor relay --version; do echo "\$ rouh $c"; (R "$c" 2>&1 || echo "(exit $?)") | sed -E 's/(code=)[A-Za-z0-9_-]+/\1<hidden>/'; echo; done | tee "$OUT/commands.txt"
+          sleep 60
+      - name: rouh update, then the nightly update started by hand
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== update"
+          source proof-176-32/lib.sh
+          R update 2>&1 | tail -15 | tee "$OUT/update.txt"
+          answers after-rouh-update
+          sudo systemctl start rouh-update.service
+          systemctl status rouh-update.service --no-pager 2>&1 | head -6 | tee -a "$OUT/update.txt"
+          tail -n 20 ~/rouh/logs/update.log 2>/dev/null | tee -a "$OUT/update.txt"
+          answers after-nightly-update
+          sleep 60
+      - name: Every part restarted, then Docker itself restarted (as a reboot does to the containers)
+        run: |
+          mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== restarts"
+          source proof-176-32/lib.sh
+          C restart 2>&1 | tail -3
+          answers after-every-part-restarted
+          sleep 60
+          sudo systemctl restart docker
+          sleep 5; C ps --format '{{.Service}}:{{.State}}' 2>&1 | tr '\n' ' ' | tee "$OUT/after-docker-restart.txt"; echo
+          answers after-docker-restarted
+          R status 2>&1 | tee "$OUT/status-after.txt"
+          R open 2>&1 | sed -E 's/(code=)[A-Za-z0-9_-]+/\1<hidden>/' | tee "$OUT/open-after.txt"
+      - name: Held while the job outside checks rouh.land and the address (up to 25 minutes)
+        run: |
+          source proof-176-32/lib.sh
+          live hold
+          for i in $(seq 1 150); do
+            git fetch -q origin "+refs/heads/${{ github.ref_name }}-release:refs/remotes/origin/release" 2>/dev/null && break
+            sleep 10
+          done
+          answers end
+      - name: What runs, and the logs
+        if: always()
+        run: |
+          source proof-176-32/lib.sh
+          C ps --all > "$OUT/ps.txt" 2>&1 || true
+          C logs --no-log-prefix --tail 300 core > "$OUT/core-tail.log" 2>&1 || true
+          C logs --no-log-prefix --tail 100 relay > "$OUT/relay-tail.log" 2>&1 || true
+          C logs --no-log-prefix --tail 100 frpc > "$OUT/frpc-tail.log" 2>&1 || true
+          cp ~/rouh/logs/*.log "$OUT/" 2>/dev/null || true
+      - name: Results to a branch
+        if: always()
+        run: |
+          cd "$OUT"
+          sed -i -E 's/(code=)[A-Za-z0-9_-]{8,}/\1<hidden>/g; s/(Bearer )[A-Za-z0-9_-]{8,}/\1<hidden>/g; s/gh[a-z]_[A-Za-z0-9]{20,}/<token>/g' *.txt *.typescript *.log 2>/dev/null || true
+          git init -q -b results && git add -A
+          git -c user.name=proof -c user.email=proof@rouh.invalid commit -qm "proof 176-32 ${{ github.ref_name }} ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "results:refs/heads/${{ github.ref_name }}-results"
