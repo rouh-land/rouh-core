@@ -75,8 +75,8 @@ jobs:
           R update 2>&1 | tail -15 | tee "$OUT/update.txt"
           answers after-rouh-update
           sudo systemctl start rouh-update.service
-          systemctl status rouh-update.service --no-pager 2>&1 | head -6 | tee -a "$OUT/update.txt"
-          tail -n 20 ~/rouh/logs/update.log 2>/dev/null | tee -a "$OUT/update.txt"
+          (systemctl status rouh-update.service --no-pager 2>&1 || true) | head -6 | tee -a "$OUT/update.txt"
+          (tail -n 20 ~/rouh/logs/update.log 2>&1 || true) | tee -a "$OUT/update.txt"
           answers after-nightly-update
           sleep 60
       - name: Every part restarted, then Docker itself restarted (as a reboot does to the containers)
