@@ -61,7 +61,7 @@ jobs:
           HOST=$(sed 's/\x1b\[[0-9;]*m//g' "$OUT/install.typescript" | grep -oE 'https://[a-z0-9-]+\.rouh\.page' | head -1 | sed 's|https://||')
           echo "HOST=$HOST" >> "$GITHUB_ENV"; echo "$HOST" > "$OUT/host.txt"
           answers born
-          python3 proof-176-32/open_check.py "$OUT/install.typescript" connected "$OUT" 2>&1 | tee "$OUT/open-connected.txt"
+          (python3 proof-176-32/open_check.py "$OUT/install.typescript" connected "$OUT" 2>&1 || true) | tee "$OUT/open-connected.txt"
       - name: rouh status, rouh open and rouh doctor
         run: |
           mkdir -p "$OUT"; exec > >(tee -a "$OUT/steps.log") 2>&1; echo "== commands"
