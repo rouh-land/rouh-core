@@ -1,0 +1,167 @@
+[    0.7] [1mRouh on Linux[0m: one command. It checks this server, installs what is missing, and starts Rouh.
+[    0.7] 
+[    0.7] [1mChecking this server[0m
+[    0.7]   [32m✓[0m Ubuntu 24.04.5 LTS, x86_64
+[    0.7]   [32m✓[0m 4 processor cores
+[    0.7]   [32m✓[0m 16 GB of memory
+[    0.7]   [32m✓[0m 105 GB of free disk
+[    0.7]   [32m✓[0m Python 3.12.3 for Rouh's updater
+[    0.8]   [32m✓[0m Port 8420 is free (Rouh's page, on this machine only)
+[    2.1]   [32m✓[0m Reaches rouh.land, ghcr.io and github.com
+[    2.1] 
+[    2.1] [1mWhat happens now[0m
+[    2.1]   · Install Docker, from Docker's own packages (get.docker.com), with sudo
+[    2.1]   · Get Rouh's updater (rouh-core) into /home/runner/rouh-core, at the commit rouh.land signed
+[    2.1]   · Install the rouh command, and turn on the nightly update (03:00 to 05:00, after a backup)
+[    2.1]   · Download and start Rouh: about 2 GB, about 5 minutes
+[    2.1]   · Then set your Rouh up, here in this terminal: rouh setup
+[    2.1]   Nothing of Rouh's listens beyond this machine. Uninstall any time: rouh uninstall
+[    2.1] 
+[    2.1] Go on? [Y/n] y
+[   22.2] 
+[   22.2] [1mInstalling what is missing[0m
+[   22.2] 
+[   22.2] [1mChecking what rouh.land hands out, before anything is installed[0m
+[   23.0]   [32m✓[0m rouh.land's release: signed with Rouh's key
+[   23.3]   [32m✓[0m rouh.land's newest tested code: signed with Rouh's key (2fbf9e36ba)
+[   23.3]   Installing Docker (a few minutes)…
+[   47.8]   [32m✓[0m Docker version 29.10.1, Compose 5.8.1
+[   47.8] 
+[   47.8] [1mGetting Rouh's updater[0m
+[   50.0]   [32m✓[0m Rouh's updater at the signed, tested commit 2fbf9e36ba
+[   50.2] 
+[   50.2] [1mIs this machine just for Rouh?[0m
+[   50.2] Rouh's own jobs can be given more of this machine when nothing else lives on it. Each choice below has its own switch, and you can change any of them later with: rouh access
+[   50.2] 
+[   50.2]   [1mY[0m  Yes, this machine is just for Rouh
+[   50.2]   [1mN[0m  No, other things run here too (also the answer if you skip)
+[   50.2] 
+[   50.2] Just for Rouh? [y/N] 
+[   60.2] 
+[   60.2] Set for a machine that is not only for Rouh:
+[   60.2] 
+[   60.2]   [1m1  [Off]  Your runs may log in to this machine[0m
+[   60.2]      [2mJobs you start can reach this machine by ssh, as your account, with its sudo: they can install software, change settings and read any file here. Only your own jobs, and only while Permissions is Unrestricted. Good for a machine that is just for Rouh; on a machine with other work or other people's data, a job misled by an email or web page could touch those too.[0m
+[   60.2] 
+[   60.2]   [1m2  [On ]  Rouh updates itself every night[0m
+[   60.2]      [2mBetween 03:00 and 05:00, after a backup, Rouh takes the newest signed release, and goes back by itself if it is not healthy. Security fixes arrive without you. Off: Rouh updates only when you run rouh update.[0m
+[   60.2] 
+[   60.2]   [1m3  [On ]  Your runs may use this machine's graphics card[0m
+[   60.2]      [2mTraining and other heavy work you ask for runs on the card instead of the processor. Only your own jobs open it, and only while Permissions is Unrestricted; every other job is locked out of it. It gives no login and no file of this machine.[0m
+[   60.2] 
+[   60.2] Type a number to switch it, or press Enter to keep these: 
+[   70.3] 
+[   70.3] [1mStarting Rouh (the first time downloads about 2 GB)[0m
+[   70.8] Updating to base 1.0.23, release 20261128100505
+[  100.0] No code yet: nothing to check the new base with.
+[  100.1] The graphics card is given to Rouh's worker (/dev/dri, groups 44); only the owner's own runs open it, while the switch is Unrestricted.
+[  100.1] The stack in use is the release's own.
+[  166.0] Started base 1.0.23 (release 20261128100505): every part is healthy
+[  166.7] [32m✓[0m Nightly update is on: every night between 03:00 and 05:00 (this server's time), after a backup. Next: Wed 2026-12-02 04:29:55 UTC
+[  166.8] [32m✓[0m Rouh is running (base 1.0.23, release 20261128100505, signature checked).
+[  167.1] The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine.
+[  172.2] [2mSetting up your Rouh. Ctrl-C stops; rouh setup carries on where you left off.[0m
+[  172.2] 
+[  172.2] [1mWhat kind of Rouh do you want?[0m
+[  172.2] You can change this later.
+[  172.2] 
+[  172.2]   [1mC  Connected Rouh[0m (recommended)
+[  172.2]      A free rouh.land account with the email you type next, and a service that helps your Rouh with:
+[  172.2]        · Models: which model to use for what, at the best price.
+[  172.2]        · Security: fixes as soon as they are out.
+[  172.2]        · Updates: new versions of Rouh as they come out.
+[  172.2]        · Gene ideas: from other Rouhs, in the Gene Pool.
+[  172.2]        · Your own address: reach your Rouh from your phone, from anywhere, with nothing to open on this server.
+[  172.2] 
+[  172.2]   [1mI  Independent Rouh[0m
+[  172.2]      Runs on this server on its own, with no rouh.land account.
+[  172.2]        · What you fill in stays on this server and goes nowhere.
+[  172.2]        · It answers to Rouh, or to a nickname you give it.
+[  172.2]        · No Gene Pool, no address for your phone. You reach it through SSH, your own VPN or your own domain.
+[  172.2] 
+[  172.2] [2mEither way your files, chats and every call to a model stay on your Rouh. A Connected Rouh sends rouh.land only its birth and your email, for your account.[0m
+[  172.2] 
+[  172.2] Connected or Independent? [C/i] i
+[  202.3] [32m✓[0m Independent Rouh.
+[  202.3] 
+[  202.3] [1mAbout you[0m
+[  202.3] Only for your own protection: what you type stays on this server and goes nowhere.
+[  202.3] 
+[  202.3] First name: Tess
+[  210.3] Last name (only one name? put one letter): Proof
+[  216.4] Email: tess@example.test
+[  228.4] Your time zone [Etc/UTC]: Europe/Sofia
+[  234.5] 
+[  234.5] A password, for signing in to your Rouh from any browser. It needs:
+[  234.5]   · A letter
+[  234.5]   · A number
+[  234.5]   · A symbol, such as ! ? # or a space
+[  234.5]   · At least 10 characters
+[  234.5]   · Not too like your name or email address
+[  234.5]   · Not a commonly used password
+[  234.5]   · The same twice
+[  234.5] Password (hidden): 
+[  259.5]   [32m✓[0m A letter
+[  259.5]   [32m✓[0m A number
+[  259.5]   [32m✓[0m A symbol, such as ! ? # or a space
+[  259.5]   [32m✓[0m At least 10 characters
+[  259.5]   [32m✓[0m Not too like your name or email address
+[  259.5]   [32m✓[0m Not a commonly used password
+[  259.5] The same password again (hidden): 
+[  269.6]   [32m✓[0m The same twice
+[  270.1] [32m✓[0m You are the owner of this Rouh.
+[  270.1] 
+[  270.1] [1mYour Rouh is ready[0m
+[  270.1]   Name:      [38;2;255;154;77m[1mRouh[0m
+[  270.1] 
+[  270.1] It always answers to Rouh. You can also give it a nickname, which it answers to as well.
+[  270.1] Nickname (optional, Enter for none): 
+[  276.2] 
+[  276.2] [1mGive [38;2;255;154;77m[1mRouh[0m[1m a brain[0m
+[  276.2] Choose a company and paste its API key. Rouh's chats use it. One is enough, and it is required.
+[  276.2] 
+[  276.2] Anthropic or OpenAI? [A/o] a
+[  286.2] 
+[  286.2]   1. Open the Claude Console, at the address below, on any computer or phone, and sign in.
+[  286.2]   2. Add credit under Billing: Rouh pays per use.
+[  286.2]   3. Under API keys, press Create Key, then copy it.
+[  286.2]   4. Paste it here. It is not shown as you paste.
+[  286.2] 
+[  286.2]      https://console.anthropic.com/settings/keys
+[  286.2] 
+[  286.2] Your Anthropic key (hidden): 
+[  311.3] Checking it with Anthropic: a real question, and its answer…
+[  312.5] [32m✓[0m Anthropic answered: the key works. Rouh's chats use it.
+[  312.5] 
+[  312.5] [1mRun Rouh's agents on a plan (strongly recommended)[0m
+[  312.5] Rouh's agents do the long jobs: in Claude Code on a Claude Pro or Max plan, or in Codex on a ChatGPT plan. On a plan they cost a fixed monthly price. Without one, every job is billed by use on your API key, and that costs much more.
+[  312.5] 
+[  312.5]   [1m1  Claude plan[0m (Pro or Max): Claude Code runs the agents (recommended)
+[  312.5]   [1m2  ChatGPT plan[0m (Plus or Pro): Codex runs the agents
+[  312.5]   [2m3  Go on without a plan…[0m
+[  312.5] 
+[  312.5] Connect a plan now? [1/2/3] 3
+[  332.6] 
+[  332.6] [33m![0m [1mRun the agents on your API key?[0m
+[  332.6] Every job the agents do is then billed by use on your API key, and costs much more than a plan. You can connect a plan later: run rouh setup again, or in Rouh, Settings, Models.
+[  332.6] Use my API key for agents? [y/N] y
+[  342.9] [33m![0m The agents run on your API key, billed by use. rouh status reminds you until a plan is connected.
+[  343.7] 
+[  343.7] [1mRouh is ready[0m
+[  344.0] Your Rouh [38;2;255;154;77m[1mRouh[0m is set up. Its agents run on your API key until you connect a plan.
+[  344.1] 
+[  344.1] Open Rouh from your own computer: first, in a terminal there, run
+[  344.1] 
+[  344.1]     [1mssh -L 8420:127.0.0.1:8420 runner@20.125.48.162[0m
+[  344.1] 
+[  344.1] [2m  (On the same network as this server, use 10.1.0.125 instead of 20.125.48.162.)[0m
+[  344.1] 
+[  344.1] and keep it open. Then open this address there (it signs you in once):
+[  344.1] 
+[  344.1]     [1mhttp://127.0.0.1:8420/setup?code=<hidden>[0m
+[  344.1] 
+[  344.1] [2mOn your phone: give Rouh a domain of your own (rouh domain rouh.example.com). With Tailscale (tailscale.com) on this server and your laptop, the tunnel works from anywhere.[0m
+[  344.1] 
+[  344.1] Rouh updates itself every night between 03:00 and 05:00, after a backup.
+[  344.1] Any time: [1mrouh status[0m, and [1mrouh open[0m for a new sign-in link.
+[  344.1]  [2mTo use docker yourself without sudo, sign out and back in once.[0m

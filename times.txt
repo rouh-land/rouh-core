@@ -1,0 +1,23 @@
+09:57:32     0.1s started: sh -c curl -fsSL https://rouh.land/install.sh | sh
+09:57:34     2.1s asked: Go on\? \[Y/n\]  (the person takes 20s)
+09:58:22    50.2s asked: Just for Rouh\? \[y/N\]  (the person takes 10s)
+09:58:32    60.2s asked: Type a number to switch it, or press Enter  (the person takes 10s)
+10:00:24   172.2s asked: Connected or Independent\?  (the person takes 30s)
+10:00:54   202.3s asked: First name:  (the person takes 8s)
+10:01:02   210.3s asked: Last name \(only one name  (the person takes 6s)
+10:01:08   216.4s asked: Email:  (the person takes 12s)
+10:01:20   228.4s asked: Your time zone  (the person takes 6s)
+10:01:27   234.5s asked: Password \(hidden\):  (the person takes 25s)
+10:01:52   259.5s asked: The same password again \(hidden\):  (the person takes 10s)
+10:02:02   270.1s asked: Nickname \(optional  (the person takes 6s)
+10:02:08   276.2s asked: Anthropic or OpenAI\?  (the person takes 10s)
+10:02:18   286.2s asked: key \(hidden\):  (the person takes 25s)
+10:02:45   312.5s asked: Connect a plan now\?  (the person takes 20s)
+10:03:05   332.6s asked: Use my API key for agents\?  (the person takes 10s)
+10:03:16   344.2s ended, exit 0; the person spent 208s reading and typing
+10:03:17   344.9s browser: opening the sign-in link
+10:03:18   346.4s browser: page loaded at http://127.0.0.1:8420/guide
+10:03:19   346.7s browser: the message box is there
+10:03:19   347.3s browser: the greeting is there
+10:03:35   362.5s browser: first question sent (after 15 s of the person reading and typing)
+10:03:35   363.1s browser: FIRST ANSWER on screen
