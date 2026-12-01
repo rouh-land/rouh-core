@@ -1,0 +1,14 @@
+Up to date: base 1.0.23, release 20261128100505
+The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine.
+○ rouh-update.service - Rouh's nightly update: the newest signed release, after a backup, going back by itself if unhealthy
+     Loaded: loaded (/etc/systemd/system/rouh-update.service; static)
+     Active: inactive (dead) since Tue 2026-12-01 10:12:42 UTC; 9ms ago
+TriggeredBy: ● rouh-update.timer
+       Docs: https://rouh.land/start/?for=linux
+    Process: 18935 ExecStart=/usr/local/bin/rouh update --nightly (code=exited, status=0/SUCCESS)
+== 2026-12-01 10:12: updated by hand
+
+-- 2026-12-01 10:12 nightly update
+Up to date: base 1.0.23, release 20261128100505
+== 2026-12-01 10:12: up to date or updated, every part healthy
+The host's login for the switch: off (ROUH_STANDING_HOST=0); your runs do not log in to this machine.
