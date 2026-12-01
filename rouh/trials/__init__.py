@@ -95,6 +95,9 @@ MODE_NAMES = {"auto": "Automatic test while building", "review": "Review you ask
 STATES = ("queued", "running", "passed", "failed", "broken")
 #: The most steps one trial takes before the tester is asked to stop, and the most rounds there are.
 MOST_STEPS = 30
+#: How much of a tester's thought at one step, and of its closing answers, is kept: whole, in practice.
+THINK_KEPT = 12000
+ANSWERS_KEPT = 12000
 ROUNDS = 3
 
 #: What Rouh is to the persona: the same for every one of them.
@@ -132,12 +135,13 @@ Answer with one JSON object and nothing else:
 
 "blocked" means you cannot go on. "confused" means you do not understand something you need. "annoyed" means you understand but it bothers you. "minor" is a small thing.
 Use "done" when you have done what you wanted, and "give_up" when you would stop trying. With either one, add:
-"ending": {"managed": "yes, partly or no", "nearly_gave_up": "where you nearly gave up, or an empty string", "how_it_went": "two or three sentences, in your words"}
+"ending": {"managed": "yes, partly or no", "nearly_gave_up": "where you nearly gave up, or an empty string", "how_it_went": "two or three sentences, in your words", "answers": "if what you came for asked you questions, your answer to each of them, numbered, whole; otherwise an empty string"}
 """
 
 ENDING_NOW = ("You have been trying for a long time now, and you stop here. Answer with one JSON object and "
               "nothing else: {\"ending\": {\"managed\": \"yes, partly or no\", \"nearly_gave_up\": \"...\", "
-              "\"how_it_went\": \"two or three sentences, in your words\"}, \"problems\": [any problem you "
+              "\"how_it_went\": \"two or three sentences, in your words\", \"answers\": \"if what you came "
+              "for asked you questions, your answer to each of them, numbered, whole; otherwise an empty string\"}, \"problems\": [any problem you "
               "have not said yet, as before]}")
 
 MATCH = """You keep a list of usability problems people had with an app. You are given the open problems already on the list, each with its number, its screen and what it is, and new problems just found, each with its index, its screen and what it is.
@@ -1758,7 +1762,8 @@ def _history(t, most: int = 12) -> str:
         return ""
     lines = ["What you have done so far, in your own words:"]
     for s in reversed(rows):
-        lines.append(f"Step {s.n} ({s.title or 'a screen'}): you saw: {s.see} You thought: {s.think} You did: {s.does}")
+        lines.append(f"Step {s.n} ({s.title or 'a screen'}): you saw: {s.see} You thought: {_cut(s.think, 2000)} "
+                     f"You did: {s.does}")
     return "\n".join(lines) + "\n\n"
 
 
@@ -1874,7 +1879,7 @@ async def step(who, number, obs: dict) -> dict:
         _m().TrialStep.objects.create(
             **_whose(who), trial_id=t.id, n=n, at=_now(), url=url, screen=screen_key(url),
             title=_cut(obs.get("title"), 200), shot=shot, see=_cut(got.get("see"), 1500),
-            think=_cut(got.get("think"), 3000), does=_cut(got.get("doing"), 600), action=do, answers=answers or {},
+            think=_cut(got.get("think"), THINK_KEPT), does=_cut(got.get("doing"), 600), action=do, answers=answers or {},
             found=found, name=_step_name(got.get("step_name")), model=model[:80], refused=refused[:20])
         key = screen_key(url)
         screens_seen = list(t.screens or [])
@@ -1902,7 +1907,7 @@ async def _ending_now(who, t) -> dict:
     system = await asyncio.to_thread(system_for, who, t.persona, t.goal)
     try:
         answer = await llm.ask(USE, system=system, messages=[{"role": "user", "content": history + ENDING_NOW}],
-                               max_tokens=900, who=who, subject=f"trial {t.number}, ending", timeout=120,
+                               max_tokens=4000, who=who, subject=f"trial {t.number}, ending", timeout=120,
                                past_refusal=True)
     except Exception:  # noqa: BLE001 - the trial ends without the words, said as such
         log.exception("trial %s: the ending could not be asked", t.number)
@@ -1950,7 +1955,10 @@ async def finish(who, number, *, ending: dict | None = None, gave_up: bool = Fal
         now = _now()
         t.managed, t.state = managed, state
         t.nearly_gave_up = _cut(ending.get("nearly_gave_up"), 800)
-        t.ending = _cut(ending.get("how_it_went"), 2000)
+        # The answers a goal asked for are kept whole beside the words (Petar, 1 December 2026: half the
+        # scores of a day's reviews were lost when the tool kept 2,000 to 3,000 letters).
+        said, asked = _cut(ending.get("how_it_went"), 4000), _cut(ending.get("answers"), ANSWERS_KEPT)
+        t.ending = said + (f"\n\nAnswers: {asked}" if asked else "")
         t.why = _cut(why, 400)
         t.problems = len(found)
         t.ended_at = now
