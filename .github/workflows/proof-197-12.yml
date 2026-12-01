@@ -44,18 +44,19 @@ jobs:
           chmod 600 ~/rouh/.env
           IF=$(ip route show default | awk '{print $5; exit}'); echo "$IF" > "$OUT/iface.txt"
           awk -v i="$IF:" '$1==i{print $2}' /proc/net/dev > "$OUT/rx-before.txt"
-      - name: "A home connection, on branches ending -slow: 50 Mbit/s down, 20 up, 20 ms more delay"
+      - name: "A home connection, on branches ending -slow: everything downloaded held to 50 Mbit/s"
         if: contains(github.ref_name, '-slow')
         run: |
           exec > >(tee -a "$OUT/throttle.txt") 2>&1
-          IF=$(cat "$OUT/iface.txt"); echo "interface $IF"
-          # Down: a policer on what comes in (no extra module needed); up and delay: netem on what goes out.
-          tc qdisc show dev "$IF"
-          sudo tc qdisc add dev "$IF" handle ffff: ingress 2>/dev/null || echo "an ingress hook is already there; using it"
-          sudo tc filter add dev "$IF" ingress prio 7 protocol all u32 match u32 0 0 police rate 50mbit burst 1mb drop flowid :1
-          sudo tc qdisc add dev "$IF" root netem delay 20ms rate 20mbit
-          tc -s qdisc show dev "$IF"
-          curl -s -o /dev/null -w 'a 100 MB test file: %{speed_download} bytes/s\n' https://speed.cloudflare.com/__down?bytes=100000000
+          nohup python3 proof-197-12/slow_proxy.py 50 "$OUT/proxy.log" >/dev/null 2>&1 &
+          sleep 1
+          # Docker's own pulls go through it (read when Docker starts, so set before the install puts Docker in).
+          sudo mkdir -p /etc/docker
+          echo '{"proxies": {"http-proxy": "http://127.0.0.1:3128", "https-proxy": "http://127.0.0.1:3128", "no-proxy": "127.0.0.1,localhost,host.docker.internal"}}' | sudo tee /etc/docker/daemon.json
+          # And everything the install fetches itself (curl, git, apt through sudo -E is not, so Docker's packages are not held).
+          { echo "http_proxy=http://127.0.0.1:3128"; echo "https_proxy=http://127.0.0.1:3128"; echo "no_proxy=127.0.0.1,localhost"; } >> "$GITHUB_ENV"
+          curl -s -o /dev/null -x http://127.0.0.1:3128 -w 'a 50 MB test file through the proxy: %{speed_download} bytes/s\n' https://speed.cloudflare.com/__down?bytes=50000000 || true
+          curl -s -o /dev/null -x http://127.0.0.1:3128 -w 'a 30 MB file from GitHub through the proxy: %{speed_download} bytes/s\n' -L https://github.com/astral-sh/python-build-standalone/releases/download/20251217/cpython-3.12.12+20251217-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz || true
       - name: The one command, in a real terminal, at a person's pace, then the first answer in a browser
         run: |
           export T0=$(date +%s.%N); echo "$T0" > "$OUT/t0.txt"
@@ -72,6 +73,7 @@ jobs:
           sudo docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' > "$OUT/images.txt" 2>&1 || true
           sudo docker system df > "$OUT/docker-df.txt" 2>&1 || true
           cp ~/rouh/logs/*.log "$OUT/" 2>/dev/null || true
+          sudo cat /etc/docker/daemon.json > "$OUT/daemon.json" 2>/dev/null || true
       - name: Results to a branch
         if: always()
         run: |
