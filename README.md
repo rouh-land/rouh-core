@@ -7,6 +7,10 @@ It does real work for you in the background (research, writing, code, mail, cale
 Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`).
 Website and downloads: [rouh.land](https://rouh.land/).
 
+[![Watch Rouh build a feature into itself: a two-minute demo video](docs/images/rouh-demo-video.jpg)](https://rouh.land/#demo)
+
+*The demo, under two minutes, with captions: a day's summary, voice, a background job, and a change Rouh makes to its own code. Recorded in Rouh's own test world, with an invented person. [Watch it on rouh.land](https://rouh.land/#demo).*
+
 ![A card Rouh drew on its canvas: open tasks, three things that need you this week, and a small calendar table](docs/images/rouh-desk.png)
 
 *A card Rouh drew on the canvas, beside the conversation, with made-up data. At a desk the conversation and the canvas sit side by side; on a phone they take turns on the screen.*
@@ -55,6 +59,9 @@ Read this before you install. It is the honest list.
   Google (Gemini) and xAI (Grok) keys can be added afterwards, as extra models.
 - **Strongly recommended: a Claude or ChatGPT plan** for the background work (Rouh's jobs run as Claude Code or Codex).
   Without one every job runs on the API key and costs much more; setup warns you before you skip it.
+- **Optional: a model on your own machine.** Rouh can also answer with a model you run yourself: any server that speaks OpenAI's Chat Completions, such as Ollama, LM Studio, vLLM or llama.cpp's server, set under **Models, Providers**, at $0 a call.
+  OpenRouter works the same way.
+  A small model on a processor chats slowly and is weak with Rouh's tools, and background jobs still run on Claude Code or Codex, so setup still asks for a cloud key first.
 - **For voice: an ElevenLabs key.** Rouh hears and speaks through ElevenLabs.
   Without it, Rouh works fully by typing.
 - **Your own machine, kept on.** Rouh is not a hosted service: it runs where you installed it, and when that machine is off, Rouh is off.
@@ -63,7 +70,6 @@ Read this before you install. It is the honest list.
 
 **It does not do yet:**
 
-- **Local models.** Every answer comes from a cloud model provider (Anthropic, OpenAI, Google or xAI). Support for a model running on your own machine (any OpenAI-compatible server, such as Ollama or LM Studio) is coming.
 - **WhatsApp, Discord or Signal.** Coming; today it is Telegram, Slack and email.
 - **Windows.** Mac and Linux only for now.
 - **A hosted version.** There is no "sign up and use it in the browser" Rouh. You run your own.
@@ -85,6 +91,17 @@ The Linux guide has each one, under "Reaching it from a phone".
 
 Where your data is kept, and exactly what is sent to whom: [PRIVACY.md](PRIVACY.md).
 Rouh sends no telemetry, analytics or crash reports anywhere.
+
+## Coming from OpenClaw or Hermes
+
+Bring your setup with you.
+Send your Rouh a `.zip` of your `~/.openclaw` or `~/.hermes` folder in the conversation and say "import my OpenClaw setup" (or Hermes), and it brings in the persona, what it knows about you, its memory and its skills.
+Ask for a preview first if you want one; it overwrites nothing, skips what it already knows, and every import can be taken back.
+Keys are left behind unless you ask for them.
+From a terminal it is `python manage.py import_agent` (in the containers, `docker compose exec core python manage.py import_agent`); `rouh/agent_import.py` has the whole map of what goes where.
+
+What is different: OpenClaw and Hermes learn new skills, notes the model reads.
+A Rouh changes its own program, screens and connections included: it writes the change, tests it in a test world of its own, ships it, and keeps a way to undo it.
 
 ## How it works, in one minute
 
