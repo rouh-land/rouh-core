@@ -248,6 +248,9 @@ var SLIDERS = '<svg viewBox="0 0 24 24" class="askai-line"><path d="M4 7h9M17 7h
   '<circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>';
 var DECIDED = '<svg viewBox="0 0 24 24" class="askai-line"><circle cx="12" cy="12" r="8.5"/>' +
   '<path d="M8.3 12.3l2.5 2.5 4.9-5.2"/></svg>';
+var PRINTER = '<svg viewBox="0 0 24 24" class="askai-line"><path d="M7 9V3.5h10V9"/>' +
+  '<path d="M7 17.5H5a1.5 1.5 0 0 1-1.5-1.5v-5.5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5h-2"/>' +
+  '<path d="M7 14h10v6.5H7z"/></svg>';
 var PENCIL = '<svg viewBox="0 0 24 24" class="askai-line"><path d="M4 20h4.2L19.4 8.8a2.1 2.1 0 0 0 0-3' +
   'l-1.2-1.2a2.1 2.1 0 0 0-3 0L4 15.8z"/><path d="M13.5 6.5l4 4"/></svg>';
 
@@ -300,6 +303,10 @@ root.innerHTML =
       ? '<button id="askai-hist-btn" class="askai-fb" type="button" ' +
           'title="History of this page" aria-label="History of this page">' + CLOCK + '</button>'
       : '') +
+    /* Print: the whole page on paper, every page of an explainer (below,
+       "print"). */
+    '<button id="askai-print-btn" class="askai-fb" type="button" ' +
+        'title="Print" aria-label="Print">' + PRINTER + '</button>' +
     '<button id="askai-opts-btn" class="askai-fb" type="button" hidden ' +
         'title="Options on this page" aria-label="Options on this page">' +
       SLIDERS + '<span class="askai-fbn"></span>' +
@@ -1659,6 +1666,74 @@ function post(path, body) {
 function reloadAfter() {
   tellRouh({ what: "reload", thread: Number(threadId) || 0, y: window.scrollY || 0 });
 }
+
+/* ------------------------------------------------------------------ print */
+/* Print is in the floating bar, not in the page. Petar, 1 December 2026, on a
+ * visual explainer: "remove the switch to light theme button. and also move the
+ * print button to a print icon in the floating control bar."
+ *
+ * An explainer built from the skill's template (bb-visual-explainer) carries
+ * its own two buttons in its menu, #themeBtn and #printLink, baked into every
+ * page already written. They are taken off here, as the page is served, so
+ * every explainer loses them without being rebuilt. The theme then follows the
+ * reader's own setting: a choice the old button kept in the page's storage is
+ * let go of, since nothing on the page could change it back any more.
+ *
+ * The printer prints everything the page has. On an explainer's page that is
+ * its print page, every page on one, which it opens with ?print=1 and which
+ * then opens the print dialog by itself; anywhere else it is this page. */
+var printBtn = root.querySelector("#askai-print-btn");
+var allPages = null;
+var isPrintPage = false;
+(function oldTools() {
+  var theme = document.getElementById("themeBtn");
+  var link = document.getElementById("printLink");
+  var built = null;
+  try { built = JSON.parse((document.getElementById("explainerPages") || {}).textContent || "null"); }
+  catch (err) {}
+  isPrintPage = !!(built && built.all);
+  /* Every page of a built explainer but the print page itself names the
+     pages in #explainerPages, with or without the old link; Rouh serves its
+     print page at `print`, and on disk it is `print.html`. */
+  if (built && !built.all) allPages = location.protocol === "file:" ? "print.html" : "print";
+  [theme, link].forEach(function (el) {
+    if (!el) return;
+    var box = el.parentNode;
+    el.remove();
+    if (box && box.classList && box.classList.contains("tools") && !box.children.length) box.remove();
+  });
+  if (theme) document.documentElement.removeAttribute("data-theme");
+})();
+if (printBtn) {
+  printBtn.title = allPages || isPrintPage ? "Print all pages" : "Print this page";
+  printBtn.setAttribute("aria-label", printBtn.title);
+  printBtn.addEventListener("click", function () {
+    if (!allPages) { window.print(); return; }
+    /* Rouh's canvas draws a page into a frame with no address of its own
+       (srcdoc), so the print page is found from the page's base, and opened
+       by a link pressed, the way any link on the page is followed. The wish
+       to print goes as the link's #print-all: the canvas carries a link's #
+       to the page it opens, and nothing else of it. */
+    var a = document.createElement("a");
+    a.href = new URL(allPages, document.baseURI).href.replace(/#.*$/, "") + "#" + PRINT_ALL;
+    a.hidden = true;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+}
+var PRINT_ALL = "print-all";
+var printing = false;
+function printIfAsked() {
+  if (printing || !isPrintPage || location.hash !== "#" + PRINT_ALL) return;
+  printing = true;
+  try { history.replaceState(history.state, "", location.href.replace(/#.*$/, "")); } catch (err) {}
+  var go = function () { setTimeout(function () { printing = false; window.print(); }, 300); };
+  if (document.readyState === "complete") go();
+  else window.addEventListener("load", go);
+}
+printIfAsked();
+window.addEventListener("hashchange", printIfAsked);
 
 var float = root.querySelector("#askai-float");
 var histBtn = root.querySelector("#askai-hist-btn");

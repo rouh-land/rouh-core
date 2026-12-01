@@ -52,8 +52,8 @@
 /* History and Options, pressed through to askai.js's own buttons (comments.js,
    "mirror"), drawn as they are there: History a line drawing, Options in the
    purple of the parts of the page that have versions, with their number. */
-.dock .hist, .dock .opts{ width:34px }
-.dock .hist svg, .dock .opts svg{ width:17px; height:17px; fill:none; stroke:currentColor;
+.dock .hist, .dock .opts, .dock .print{ width:34px }
+.dock .hist svg, .dock .opts svg, .dock .print svg{ width:17px; height:17px; fill:none; stroke:currentColor;
   stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round }
 .dock .hist.on{ background:var(--p2); color:var(--t) }
 .dock .opts{ width:auto; padding:0 9px; display:flex; gap:5px; align-items:center; color:#b9a2ff }

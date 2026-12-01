@@ -256,6 +256,7 @@ sh.innerHTML =
         'title="Comment options" aria-label="Comment options">' + ICON.chev + "</button>" +
       '<button type="button" class="mark" id="markBtn" hidden></button>' +
       '<button type="button" class="listen" id="listenBtn" hidden></button>' +
+      '<button type="button" class="print" id="printBtn" hidden></button>' +
       '<span class="sep" aria-hidden="true"></span>' +
       '<button type="button" class="opts" id="optsBtn" hidden></button>' +
       '<button type="button" class="hist" id="histBtn" hidden></button>' +
@@ -340,6 +341,8 @@ mirror($("editBtn"), "askai-edit-btn");
 mirror($("markBtn"), "askai-mark-btn");
 /* Listen to this page, with L (listen.js), beside the highlighter. */
 mirror($("listenBtn"), "askai-listen-btn");
+/* Print, beside Listen (askai.js, "print"): every page of an explainer. */
+mirror($("printBtn"), "askai-print-btn");
 dockWidth();
 
 /* The control can be dragged out of the way by its six dots. Petar, 1 October
