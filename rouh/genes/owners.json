@@ -102,6 +102,7 @@
     "rouh/templates/rouh/gaps.html",
     "rouh/static/app/socket.js",
     "rouh/static/app/transcript.js",
+    "rouh/static/app/build_wait.js",
     "rouh/attachments.py",
     "rouh/static/app/attachments.js",
     "rouh/uploads.py",
@@ -2357,7 +2358,8 @@
     "rouh/nightly_feature_run.md",
     "rouh/web/nightly_run.py",
     "rouh/static/nightlyrunpage.js",
-    "rouh/static/app/nightly_first.js"
+    "rouh/static/app/nightly_first.js",
+    "designs/builds-you-can-see/**"
    ]
   },
   "n32-inside-files": {

@@ -56,6 +56,7 @@ export interface ServerMessages {
   /** Every step of the turn now running, sent whenever it changes (`rouh/turntrace.py`): the label in place of the dots, the model decision as soon as it is made, and the timeline in the reply. */
   trace: { trace: TurnTrace; turn_id?: any; chat?: any; };
   tool_update: { id: any; name: any; input: any; what: any; detail: any; };
+  /** `results` is the pages a web call read, or `[{run}]` for a call that started a run (`app/build_wait.js`). */
   tool_end: { id: any; name: any; ok: any; summary: any; results?: any; output?: any; orb_only?: boolean; };
   ui: { spec: any; in_place?: any; };
   pictures: { set: any; state: any; rid?: any; count?: any; shape?: any; caption?: any; prompt?: any; pictures?: any; missing?: any; cost?: any; said?: any; turn_id?: any; };

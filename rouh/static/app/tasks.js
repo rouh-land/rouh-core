@@ -1819,6 +1819,7 @@ function applyTaskList(list, whole) {
   // And a page opened straight at a run's own address, which asked for it
   // before this list existed (see 10f).
   runsArrived(whole);
+  runsMoved();
 }
 
 // Jobs the server has deleted for good: the throwaway ones a live check
@@ -1836,6 +1837,12 @@ function upsertTask(m) {
   mergeTask(m);
   renderTasks();
   runsArrived(false);
+  runsMoved();
+}
+
+// Tells what draws a run outside this list (app/build_wait.js) that one changed.
+function runsMoved() {
+  try { window.dispatchEvent(new CustomEvent('rouh:runs')); } catch (err) { /* nothing listens */ }
 }
 
 // Whether the column shows the runs the person has archived. The flag itself

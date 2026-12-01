@@ -62,6 +62,13 @@ night made, from services.md (`undo`); Other is the owner's own words, which the
 run is given first. The Report in the morning brief says what the night did, from the
 reminder row's line (`said`).
 
+**A new Rouh's first nights** (task 197, step 197-12, 1 December 2026). While Tuning is still the
+proposal's, nights 1 and 2 build one gene that shows up by itself, from what the owner said or did, and
+write its card for the owner (`first_nights`, `first_nights_brief`), not ten genes nobody asked for.
+The morning after each of a person's first seven nights that built something, the main screen says
+what each gene does, why it was built and where to find it, with Keep it and Turn it off, once
+(`morning`, `app/nightly_first.js`); on the first such morning it is also the first night's explanation.
+
 **The service log** is the task's services.md, which the run writes before every sign-up and
 nothing in Rouh writes. A gene's Card in Mutations names the ones that gene brought in
 (`service_rows`, `evolution.services_of`). It is not Anatomy, Money, Services (`rouh/services.py`),
@@ -354,6 +361,118 @@ def first_run(who) -> dict | None:
     return {"night": first.number, "started_at": first.started_at, "run_id": first.run_id,
             "state": seen.get("state") or "", "spend": spending_said(who),
             "at": seen.get("at_time") or AT}
+
+
+# --- a new Rouh's first nights, and the morning after ------------------------------------------
+
+#: The nights of a new Rouh that build one gene the owner will see, while Tuning is still the proposal's
+#: (task 197, step 197-12: "make sure night one or two builds something visible"). Ten genes on the
+#: first night of an Rouh nobody has used yet spent the owner's key on genes they never meet, and its
+#: morning said only "built all 10 genes; they are New in Mutations".
+FIRST_TARGET_NIGHTS = 2
+FIRST_TARGET = {"shows_up": 1}
+#: A person's first nights end with a morning that says what each built, why and how to undo it,
+#: once, on the main screen (`morning`, `app/nightly_first.js`); after these it is Mutations' to say.
+MORNING_NIGHTS = 7
+#: The person's setting holding the last night whose morning they were shown.
+MORNING_SEEN = "nightly_morning_seen"
+
+
+def first_nights(params: dict, number: int) -> dict:
+    """What a night asks for: Tuning's own numbers, except on a new Rouh's first two nights while Tuning
+    is still the proposal's, when it is one gene that shows up by itself."""
+    if number <= FIRST_TARGET_NIGHTS and (params or {}).get("default"):
+        kinds, _ = _kinds()
+        return {**{k: int(FIRST_TARGET.get(k, 0)) for k in kinds}, "total": sum(FIRST_TARGET.values()),
+                "default": True, "first_nights": True}
+    return params
+
+
+def first_nights_brief(number: int) -> str:
+    """The part of a first night's brief that says why it builds one gene, and what the morning shows."""
+    return "\n".join([
+        "", f"## A new Rouh: night {number} of its first {FIRST_TARGET_NIGHTS}", "",
+        "‹Owner› has had this Rouh only a short while and has never changed Tuning, so tonight builds "
+        "**one gene that shows up by itself**, in a place ‹he› already looks (the brief, the chat, a "
+        "page ‹he› opens), so the first thing ‹he› meets tomorrow is Rouh having built something for ‹him›. "
+        "This replaces Tuning's numbers above for tonight.",
+        "",
+        "- Pick it from what ‹he› said or did in Rouh in these first days (the silo rule below says what "
+        "you may read): something ‹he› asked twice, did by hand, or said ‹he› wished for. Only when there "
+        "is nothing of ‹his› yet, pick the most useful visible idea in the Incubator.",
+        "- Never an invisible or technical gene tonight, and never one that sends, pays or touches other "
+        "people.",
+        "- The morning screen shows ‹him› your `nightly_gene` card word for word, so write it for ‹him›: "
+        "`name` in a few plain words; `sentence`, what changes for ‹him›; `saves`, why you built it, in "
+        "terms of what ‹he› said or did (\"You asked twice on Tuesday what was due this week\"); `words`, "
+        "where to find it or what to press. No word of Rouh's own (gene, mutation, Synapse) without "
+        "saying what it is.",
+        "- It has its own switch, as every gene does: the morning offers Keep it and Turn it off, and "
+        "Mutations takes its code out if ‹he› rejects it.", ""])
+
+
+def _night_genes(who, row) -> list:
+    """The new genes a night registered (no updates or mutations), oldest first."""
+    return list(_models().MutationsGene.objects.filter(
+        **_whose(who), night_id=row.id, mutation_id__isnull=True, parent_id__isnull=True)
+        .exclude(state__in=("removed", "removing", "replaced")).order_by("id"))
+
+
+def _morning_seen(who) -> int:
+    from .models import UserSetting
+
+    got = UserSetting.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id or ""),
+                                     name=MORNING_SEEN).values_list("value", flat=True).first()
+    try:
+        return int(json.loads(got or "{}").get("night") or 0)
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
+def morning_seen(who, number: int) -> None:
+    """The morning of night `number` was read (or closed): it, and every night before it, is not shown
+    again. A new Rouh's first-night explanation is put away with it, since the morning says it too."""
+    from .models import UserSetting
+
+    number = max(int(number or 0), _morning_seen(who))
+    UserSetting.objects.bulk_create(
+        [UserSetting(user_id=str(who.user_id), org_id=str(who.org_id or ""), name=MORNING_SEEN,
+                     value=json.dumps({"night": number, "at": time.time()}), updated_at=time.time())],
+        update_conflicts=True, unique_fields=["user_id", "name"], update_fields=["org_id", "value", "updated_at"])
+    first_seen(who)
+
+
+def morning(who) -> dict | None:
+    """The morning after one of a person's first nights: what the newest finished night built, each gene
+    with what changes for them, why it was built, where to find it, and whether it is on, for the main
+    screen, once. None when there is no such night, it was shown, or the night built nothing live."""
+    from . import evolution, reminders
+
+    if who is None:
+        return None
+    m = _models()
+    seen = _morning_seen(who)
+    row = (m.NightlyFeatureNight.objects.filter(**_whose(who), number__gt=seen, number__lte=MORNING_NIGHTS)
+           .exclude(state="running").order_by("-number").first())
+    if row is None:
+        return None
+    genes = [g for g in _night_genes(who, row) if evolution._landed(list(g.commits or [])) is not False]
+    if not genes:
+        return None
+    scheduled = reminders.server_row(who, JOB)
+    view = reminders.view(scheduled) if scheduled is not None else {}
+    out = []
+    for g in genes:
+        on = g.state not in evolution.OFF
+        out.append({"id": g.id, "name": g.name, "kind": evolution.KIND_NAMES.get(g.kind, ""),
+                    "what": g.sentence or (g.original or {}).get("does") or "",
+                    "why": g.saves or "", "find": g.words or g.moment or "",
+                    "state": evolution.STATE_NAMES.get(g.state, g.state), "on": on,
+                    "kept": g.state in evolution.PASSED,
+                    "address": f"/evolution/mutations/gene/{g.id}"})
+    return {"night": row.number, "started_at": row.started_at, "genes": out,
+            "first": not _seen(who), "state": view.get("state") or "",
+            "at": view.get("at_time") or AT, "spend": spending_said(who)}
 
 
 # --- the scheduled row ------------------------------------------------------------------------
@@ -820,9 +939,12 @@ async def start(who, *, trying: bool = False) -> str:
 
     try:
         # Parameters, read now, at the night's own start: what a change in Evolution waits for.
-        tonight = await asyncio.to_thread(evolution.nightly_brief, who, row.number)
+        params = first_nights(await asyncio.to_thread(evolution.parameters, who), row.number)
+        tonight = await asyncio.to_thread(evolution.nightly_brief, who, row.number, params)
+        if params.get("first_nights"):
+            tonight += first_nights_brief(row.number)
         # What it asks is the night's target from now on, whatever Parameters says later.
-        target = target_of(await asyncio.to_thread(evolution.parameters, who))
+        target = target_of(params)
         await asyncio.to_thread(lambda: m.NightlyFeatureNight.objects.filter(id=row.id).update(
             target=target))
         row.target = target

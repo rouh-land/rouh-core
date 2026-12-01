@@ -439,6 +439,7 @@ urlpatterns = [
     # The nightly feature run as a feature of its own (`rouh/web/nightly_run.py`).
     path("api/evolution/nightly", nightly_run_web.page),
     path("api/evolution/nightly/first", nightly_run_web.first),
+    path("api/evolution/nightly/morning", nightly_run_web.morning),
     # The gene log: every gene in this Rouh, its family, use, mark and evaluation (`rouh/web/genelog.py`).
     path("api/genes/log", genelog_web.listing),
     path("api/genes/log/read", genelog_web.read),

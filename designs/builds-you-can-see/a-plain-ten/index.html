@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builds you can see</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --bg-2: #0e1116; --panel: #12161c; --panel-2: #171c24;
+  --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #8d9aac; --dimmer: #6c7888;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94, 194, 255, 0.14);
+  --good: #57d9a3; --bad: #ff7a70; --warn: #f2b45e;
+  --r: 10px; --r-s: 6px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f4f6f9; --bg-2: #eceff4; --panel: #ffffff; --panel-2: #f6f8fb;
+    --line: #d5dbe4; --line-soft: #e3e8ef;
+    --text: #10151c; --dim: #4c5868; --dimmer: #5d6878;
+    --accent: #0a6fb0; --accent-ink: #ffffff; --accent-soft: rgba(10, 111, 176, 0.10);
+    --good: #157a52; --bad: #b8322a; --warn: #8a5a0a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs button, .ctl { min-height: 44px; padding: 0 16px; border-radius: var(--r-s); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.ctl.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ctl:hover, .tabs button:hover { border-color: var(--dim); }
+.ctl:focus-visible, .tabs button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ctl:active { transform: translateY(1px); }
+h1 { font-size: 18px; margin: 0; }
+.lede { margin: 0; color: var(--dim); font-size: 13px; }
+
+/* the morning dialog, drawn in place for the prototype */
+.stage { position: relative; min-height: 560px; background: var(--bg-2); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 24px 12px; display: grid; place-items: start center; }
+.morning { width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 30px rgba(0,0,0,.35); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: 812px; }
+@media (max-width: 480px) { .morning { max-height: calc(100vh - 32px); } }
+.m-head { padding: 20px 20px 8px; display: grid; gap: 6px; }
+.m-head h2 { margin: 0; font-size: 17px; line-height: 1.3; text-wrap: balance; }
+.m-list { overflow: auto; padding: 4px 20px 8px; display: grid; gap: 12px; }
+.gene { border: 1px solid var(--line); border-radius: var(--r-s); padding: 14px; display: grid; gap: 8px; background: var(--panel-2); }
+.gene h3 { margin: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.g-kind { margin: 0; font-size: 12px; color: var(--dim); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.on .dot { background: var(--good); }
+.off .dot { background: transparent; border: 1.5px solid var(--dim); }
+.gene dl { margin: 0; display: grid; gap: 2px; }
+.gene dt { font-size: 12px; font-weight: 650; color: var(--text); margin-top: 6px; }
+.gene dt:first-child { margin-top: 0; }
+.gene dd { margin: 0; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.g-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.g-acts a.out { margin-left: auto; }
+.g-acts a { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); font-size: 13px; text-underline-offset: 3px; }
+.g-said { margin: 0; font-size: 13px; font-weight: 600; }
+.every { border-top: 1px solid var(--line-soft); padding-top: 12px; display: grid; gap: 4px; }
+.every p { margin: 0; font-size: 13px; color: var(--dim); }
+.every strong { color: var(--text); font-weight: 650; }
+.m-foot { padding: 12px 20px 16px; border-top: 1px solid var(--line-soft); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.m-once { margin: 0; width: 100%; font-size: 12px; color: var(--dim); }
+.m-foot a { margin-right: auto; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); font-size: 13px; text-underline-offset: 3px; }
+@media (max-width: 480px) {
+  .g-acts .ctl { flex: 1 1 calc(50% - 4px); }
+  .g-acts a { flex: 0 1 auto; }
+  .g-acts a, .g-acts a.out { margin-left: 0; }
+  .m-foot a { width: 100%; margin-right: 0; }
+  .m-foot .ctl { flex: 1 1 0; }
+}
+
+/* the wait, under the chat's line */
+.chat { background: var(--bg-2); border: 1px solid var(--line-soft); border-radius: var(--r); padding: 16px; display: grid; gap: 14px; }
+.msg-you { justify-self: end; max-width: 80%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.msg-rouh { max-width: 92%; font-size: 14px; display: grid; gap: 8px; }
+.msg-rouh p { margin: 0; }
+.tool { font-size: 12.5px; color: var(--dim); display: inline-flex; gap: 6px; align-items: center; }
+.tool .mark { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.wait { border: 1px solid var(--line); border-radius: var(--r-s); background: var(--panel); padding: 10px 12px; display: grid; gap: 8px; max-width: 520px; }
+.w-top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.w-state { font-weight: 650; font-size: 13.5px; }
+.w-time { color: var(--dim); font-size: 12.5px; }
+.w-top a { margin-left: auto; color: var(--accent); font-size: 12.5px; min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: 3px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.steps li { display: grid; gap: 4px; font-size: 11.5px; color: var(--dim); }
+.steps li::before { content: ""; height: 4px; border-radius: 2px; background: var(--line); }
+.steps li.done { color: var(--text); }
+.steps li.done span::before { content: ""; display: inline-block; width: 4px; height: 8px; margin: 0 7px 2px 2px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.steps li.broke { color: var(--bad); font-weight: 650; }
+.steps li.broke::before { background: var(--bad); }
+.steps li.done::before { background: var(--accent); opacity: .55; }
+.steps li.now { color: var(--text); font-weight: 650; }
+.steps li.now::before { background: var(--accent); }
+.wait.live .steps li::before { background: var(--good); opacity: 1; }
+.wait.live .w-state { color: var(--good); }
+.wait.stopped .w-state { color: var(--bad); }
+.w-now { margin: 0; font-size: 12.5px; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.wait.live .w-now { -webkit-line-clamp: 3; line-clamp: 3; }
+.wait.asking .w-now { -webkit-line-clamp: 4; line-clamp: 4; color: var(--text); }
+.w-now b { color: var(--text); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .wait:not(.asking) .steps li.now::before { animation: breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .45; } }
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div>
+    <h1>Builds you can see</h1>
+    <p class="lede">Made-up owner and data. Two moments of Rouh's main screen: the morning after a new Rouh's first night, and the wait after asking for a change.</p>
+  </div>
+  <div class="tabs" role="group" aria-label="Which moment">
+    <button type="button" data-view="all" aria-pressed="true">Both</button>
+    <button type="button" data-view="morning" aria-pressed="false">The morning, 1 gene</button>
+    <button type="button" data-view="morning10" aria-pressed="false">The morning, 10 genes</button>
+    <button type="button" data-view="wait" aria-pressed="false">The wait</button>
+  </div>
+  <section id="viewMorning" class="stage" aria-label="The morning"></section>
+  <section id="viewWait" class="chat" aria-label="The wait"></section>
+</main>
+<script>
+window.START = 'morning10';
+var DATA = {
+  night: 1, at: '04:30',
+  spend: 'It cannot spend anything: no card is in the vault. With one, it may pay up to $100 a night for services the genes it builds need.',
+  genes: [
+    { id: 1, name: 'Bills due this week', kind: 'Shows up by itself', on: true,
+      what: 'Your morning brief lists the bills due in the next seven days, with their amounts.',
+      why: 'You asked twice on Tuesday what was due this week; now it is in the brief without asking.',
+      find: 'Open the morning brief; Bills due is under Today.' }
+  ],
+  more: [
+    ['A reminder when a meeting has no agenda the day before it, so you can ask for one in time without opening every invitation', 'Shows up by itself', 'You opened three meetings yesterday to check whether they had an agenda, and two did not, which is the kind of thing you said you wanted Rouh to notice for you before the day starts rather than after.'],
+    ['Catch me up before a call', 'You ask for it', 'You looked people up by hand before two calls.'],
+    ['Unread from people you answered last week', 'Shows up by itself', 'Three replies sat unread for a day.'],
+    ['Quieter notices at night', 'Invisible', 'Two notices woke the phone after 23:00.'],
+    ['Copy an answer as a table', 'You ask for it', 'You retyped a list into a sheet on Monday.'],
+    ['Plain dates in answers', 'Invisible', 'Answers said 2026-12-03 where you wrote "Thursday".'],
+    ['Files from yesterday at hand', 'Shows up by itself', 'You searched for the same file four times.'],
+    ['Say it again, slower', 'You ask for it', 'You asked Rouh to repeat itself twice by voice.'],
+    ['Hand a task to someone', 'Changes how you work', 'You forwarded two tasks by email.']
+  ],
+  runs: [
+    { state: 'queued', min: 2, reached: 0, now: 'Queued - another change to Rouh is landing first' },
+    { state: 'starting', min: 0, reached: 0, now: 'Getting its checkout ready' },
+    { state: 'working', min: 12, reached: 2, now: 'Editing tools.js in rouh/static/app' },
+    { state: 'asking', min: 18, reached: 3, now: 'Which of the five should be on by default: all of them, or only the first two?' },
+    { state: 'saving', min: 31, reached: 4, now: 'Running ./land.sh' },
+    { state: 'done', min: 34, reached: 4, now: 'Added Skills, Memory search, Scheduled tasks, Voice notes and the Canvas, each behind its own switch, and deployed.' },
+    { state: 'gone' },
+    { state: 'failed', min: 8, reached: 3, now: 'The test world would not start: no PostgreSQL on this machine.' }
+  ]
+};
+var STAGES = ['Reading', 'Changing', 'Testing', 'Going live'];
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function mins(m) { return m < 1 ? 'under a minute' : m + ' min'; }
+
+function geneBlock(g, one) {
+  var b = el('article', 'gene');
+  b.appendChild(el('h3', null, g.name));
+  var k = el('p', 'g-kind ' + (g.on ? 'on' : 'off'));
+  k.appendChild(el('span', null, g.kind));
+  var st = el('span'); st.appendChild(el('span', 'dot')); st.appendChild(document.createTextNode(g.on ? ' On' : ' Off'));
+  k.appendChild(st);
+  b.appendChild(k);
+  var dl = el('dl');
+  [['What it does', g.what], ['Why Rouh built it', g.why], ['Where to find it', g.find]].forEach(function (r) {
+    if (!r[1]) return; dl.appendChild(el('dt', null, r[0])); dl.appendChild(el('dd', null, r[1]));
+  });
+  b.appendChild(dl);
+  var said = el('p', 'g-said'); said.setAttribute('role', 'status'); said.hidden = true;
+  var acts = el('div', 'g-acts');
+  var keep = el('button', 'ctl' + (one ? ' primary' : ''), 'Keep it'); keep.type = 'button';
+  var off = el('button', 'ctl', g.on ? 'Turn it off' : 'Turn it on'); off.type = 'button';
+  var openIt = el('a', null, 'Open its page'); openIt.href = '#gene-' + g.id;
+  var out = el('a', 'out', 'Take it out'); out.href = '#gene-' + g.id;
+  keep.hidden = !g.on;
+  keep.onclick = function () { said.hidden = false; said.textContent = 'Kept. ' + g.name + ' stays on.'; keep.hidden = true; off.hidden = true; };
+  off.onclick = function () { if (g.refuse) { said.hidden = false; said.textContent = 'It could not be turned off just now. Turn it off on its page in Mutations.'; return; } g.on = !g.on; keep.hidden = !g.on; said.hidden = false; said.textContent = g.on ? 'Turned on again.' : 'Turned off, at once. Its code is kept; turn it on again here or in Mutations.'; off.textContent = g.on ? 'Turn it off' : 'Turn it on'; k.className = 'g-kind ' + (g.on ? 'on' : 'off'); st.lastChild.textContent = g.on ? ' On' : ' Off'; };
+  acts.appendChild(keep); acts.appendChild(off); acts.appendChild(openIt); acts.appendChild(out);
+  b.appendChild(acts); b.appendChild(said);
+  return b;
+}
+
+function drawMorning(genes, night, first) {
+  var v = document.getElementById('viewMorning'); v.textContent = '';
+  var d = el('div', 'morning'); d.setAttribute('role', 'dialog'); d.setAttribute('aria-labelledby', 'mHead');
+  var head = el('div', 'm-head');
+  var h = el('h2', null, 'While you slept, Rouh built ' + (genes.length === 1 ? '1 thing' : genes.length + ' things') + ' for you'); h.id = 'mHead';
+  head.appendChild(h);
+  head.appendChild(el('p', 'lede', 'Night ' + night + ' changed Rouh’s own code, tested ' + (genes.length === 1 ? 'it' : 'each') + ' in a copy of Rouh, and made it live. Keep what you like; turn off what you do not.'));
+  d.appendChild(head);
+  var list = el('div', 'm-list');
+  genes.forEach(function (g) { list.appendChild(geneBlock(g, genes.length === 1)); });
+  var ev = el('div', 'every');
+  var p1 = el('p'); p1.appendChild(el('strong', null, 'Rouh does this every night at ' + DATA.at + '. ')); p1.appendChild(document.createTextNode(DATA.spend));
+  ev.appendChild(p1);
+  ev.appendChild(el('p', null, 'You can pause it here, or at any time on the Nightly run page in Evolution.'));
+  if (first) list.appendChild(ev);
+  d.appendChild(list);
+  var foot = el('div', 'm-foot');
+  foot.appendChild(el('p', 'm-once', 'Shown once: closed any way, it does not come back on any device. Mutations keeps everything it built.'));
+  var open = el('a', null, 'Open Mutations'); open.href = '#mutations';
+  var pause = el('button', 'ctl', 'Pause the nightly run'); pause.type = 'button';
+  var close = el('button', 'ctl' + (genes.length === 1 ? '' : ' primary'), 'Close'); close.type = 'button';
+  foot.appendChild(open); if (first) foot.appendChild(pause); foot.appendChild(close);
+  d.appendChild(foot);
+  v.appendChild(d);
+}
+
+function waitBlock(r) {
+  var b = el('div', 'wait' + (r.state === 'gone' ? '' : r.state === 'done' ? ' live' : r.state === 'failed' ? ' stopped' : r.state === 'asking' ? ' asking' : ''));
+  b.setAttribute('role', 'status');
+  var top = el('div', 'w-top');
+  if (r.state === 'gone') { var g0 = el('div', 'w-top'); g0.appendChild(el('span', 'w-time', 'This page has no record of this run.')); var a0 = el('a', null, 'See it on its page'); a0.href = '#run'; g0.appendChild(a0); b.appendChild(g0); return b; }
+  var word = { queued: 'Waiting its turn', starting: 'Starting', working: 'Building', asking: 'Waiting for you', saving: 'Going live', done: 'Live', failed: 'Stopped' }[r.state];
+  top.appendChild(el('span', 'w-state', word));
+  top.appendChild(el('span', 'w-time', r.state === 'done' ? 'after ' + mins(r.min) : r.state === 'failed' ? 'after ' + mins(r.min) : mins(r.min)));
+  var a = el('a', null, 'Watch it live'); a.href = '#run'; top.appendChild(a);
+  b.appendChild(top);
+  var ol = el('ol', 'steps'); ol.setAttribute('aria-label', 'How far it is');
+  STAGES.forEach(function (s, i) {
+    var li = el('li'); li.appendChild(el('span', null, s));
+    var n = i + 1;
+    if (r.state === 'done' || n < r.reached) li.className = 'done';
+    else if (n === r.reached && r.state !== 'failed') li.className = 'now';
+    else if (n === r.reached) { li.className = 'broke'; li.firstChild.textContent = s + ', stopped here'; }
+    if (li.className === 'now') li.setAttribute('aria-current', 'step');
+    ol.appendChild(li);
+  });
+  b.appendChild(ol);
+  var now = el('p', 'w-now'); now.appendChild(el('b', null, r.state === 'done' ? 'Said: ' : r.state === 'failed' ? 'Why: ' : r.state === 'asking' ? 'It asks: ' : 'Now: '));
+  now.appendChild(document.createTextNode(r.now)); now.title = r.now;
+  b.appendChild(now);
+  return b;
+}
+
+function drawWait() {
+  var v = document.getElementById('viewWait'); v.textContent = '';
+  DATA.runs.forEach(function (r) {
+    v.appendChild(el('div', 'msg-you', 'Look at OpenClaw and let’s implement the top 5 features it has'));
+    var m = el('div', 'msg-rouh');
+    var t = el('span', 'tool'); t.appendChild(el('span', 'mark')); t.appendChild(document.createTextNode('improve_myself  started'));
+    m.appendChild(t);
+    m.appendChild(waitBlock(r));
+    m.appendChild(el('p', null, 'I’ve started building it. It comes back here when it is done.'));
+    v.appendChild(m);
+  });
+}
+
+var tabs = document.querySelectorAll('.tabs button');
+tabs.forEach(function (t) {
+  t.addEventListener('click', function () {
+    tabs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); });
+    var w = t.getAttribute('data-view');
+    document.getElementById('viewMorning').hidden = w === 'wait';
+    document.getElementById('viewWait').hidden = w !== 'wait' && w !== 'all';
+    if (w === 'all') drawMorning(DATA.genes, 1, true);
+    if (w === 'morning') drawMorning(DATA.genes, 1, true);
+    if (w === 'morning10') drawMorning([].concat(DATA.genes,DATA.more.map(function (x, i) { return { id: i + 2, name: x[0], kind: x[1], on: i !== 2, refuse: i === 0, what: 'Made-up: what changes for you, in one sentence.', why: x[2], find: 'Made-up: where to find it.' }; })), 2, false);
+    if (w === 'wait') drawWait();
+  });
+});
+var start = window.START || (location.hash || '').replace('#', '');
+drawMorning(DATA.genes, 1, true); drawWait();
+if (start === 'wait' || start === 'morning10') document.querySelector('[data-view="' + start + '"]').click();
+</script>
+</body>
+</html>

@@ -2490,6 +2490,9 @@ class Brain:
                                           if block.name in _FIRST_LINE_SAYS and ok
                                           else output or payload),
                     **({"output": output} if output is not None else {}),
+                    # A call that started a run names it, so the chat draws how far it is under
+                    # the call's line and keeps that across a reload (`app/build_wait.js`).
+                    **({"results": [{"run": run}]} if (run := _run_started(block.name, payload, ok)) else {}),
                     "where": "rouh",
                 }
             )
@@ -2770,6 +2773,22 @@ def _shows_files(results) -> bool:
 #: The tools whose answer's first line is Rouh's own account of it, which is what the line under
 #: the call on screen shows rather than the first words of what came back.
 _FIRST_LINE_SAYS = {rouhlinks.TOOL, "youtube_transcript"}
+
+#: Rouh's tools that start a run of the one program, whose answer is the run's id (`starting.as_json`).
+RUN_TOOLS = frozenset({"improve_myself", "assistant_job", "delegate_task"})
+
+
+def _run_started(name: str, payload, ok: bool) -> str:
+    """The id of the run a call started, or "" for any other call, a failed one, or one that only said
+    a run was already there."""
+    if not ok or name not in RUN_TOOLS or not isinstance(payload, str):
+        return ""
+    try:
+        got = json.loads(payload)
+    except ValueError:
+        return ""
+    run = str(got.get("id") or "") if isinstance(got, dict) else ""
+    return run if re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", run) else ""
 
 
 def _summarise(payload) -> str:

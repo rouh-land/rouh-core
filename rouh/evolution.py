@@ -467,10 +467,11 @@ def schedule(who) -> dict:
                     "then, and starts no run of its own."}
 
 
-def nightly_brief(who, night_number: int | None = None) -> str:
-    """The part of the night's brief that says what to build: Parameters, and the mutation
-    requests to build whatever Parameters says. Marks those requests as taken by this night."""
-    p = parameters(who)
+def nightly_brief(who, night_number: int | None = None, asks: dict | None = None) -> str:
+    """The part of the night's brief that says what to build: Parameters (or `asks`, what the night
+    asks instead, `nightly_feature.first_nights`), and the mutation requests to build whatever
+    Parameters says. Marks those requests as taken by this night."""
+    p = asks or parameters(who)
     lines = ["", "## What Tuning asks for tonight (Evolution, Tuning)", ""]
     if p["total"] == 0:
         lines += ["‹Owner› has set 0 genes a night: **building is paused**. Build no new genes tonight. "

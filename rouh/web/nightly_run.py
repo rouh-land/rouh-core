@@ -8,6 +8,9 @@
                                        "spend", "at"}
     POST /api/evolution/nightly/first  {"seen": true} puts it away for good; {"pause": true} pauses the
                                        run and puts it away
+    GET  /api/evolution/nightly/morning  the morning after one of a person's first nights, once: what
+                                       each gene is, why it was built, where to find it (`morning`)
+    POST /api/evolution/nightly/morning  {"seen": <night>} puts it away for good
 
 Petar, 3 November 2026: the nightly run was a row on Clockwork, a reminder of Rouh's own; it is a
 feature of its own now, beside the Incubator, which is where its ideas are read from and written to.
@@ -151,3 +154,31 @@ async def first(request: HttpRequest):
     if b.get("seen") or b.get("pause"):
         await asyncio.to_thread(nightly_feature.first_seen, me)
     return answer({"ok": True, "paused": paused}, headers=NO_STORE)
+
+
+async def morning(request: HttpRequest):
+    """The morning after one of a person's first nights, once, for the main screen (`app/nightly_first.js`):
+
+    GET  {"show": false} or {"show": true, "night", "genes": [{"id", "name", "kind", "what", "why",
+         "find", "state", "on", "kept", "address"}], "first", "state", "at", "spend"}
+    POST {"seen": <night>} puts that morning, and the first night's explanation, away for good.
+    Keep it and Turn it off are the gene's own answers (`POST /api/evolution/genes/<id>/answer`)."""
+    from rouh import nightly_feature
+
+    me = await asyncio.to_thread(who, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    if request.method == "GET":
+        got = await asyncio.to_thread(nightly_feature.morning, me)
+        return answer({"ok": True, "show": got is not None, **(got or {})}, headers=NO_STORE)
+    if request.method != "POST":
+        return refuse("GET or POST.", 405)
+    b = body_of(request)
+    try:
+        night = int(b.get("seen") or 0)
+    except (TypeError, ValueError):
+        return refuse("seen is the night's number.", 400)
+    if night < 1:
+        return refuse("seen is the night's number.", 400)
+    await asyncio.to_thread(nightly_feature.morning_seen, me, night)
+    return answer({"ok": True}, headers=NO_STORE)

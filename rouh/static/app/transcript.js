@@ -2695,6 +2695,13 @@ function drawTool(rec) {
   var line = toolLine(rec);
   rec.sum.textContent = line;
   rec.sum.title = line;
+  // A call that started a run names it (`_run_started` in rouh/brain.py): app/build_wait.js
+  // draws how far that run is under this line, live and after a reload.
+  var started = rec.done && rec.ok && rec.results && rec.results[0] && rec.results[0].run;
+  if (started && rec.chip.getAttribute('data-run') !== String(started)) {
+    rec.chip.setAttribute('data-run', String(started));
+    rec.chip.setAttribute('data-run-tool', rec.name || '');
+  }
   var box = rec.body;
   box.textContent = '';
   var command = toolCommand(rec);
