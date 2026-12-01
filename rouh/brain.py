@@ -35,6 +35,7 @@ from . import (attachments, chatkinds, citing, clock, context_editing, costs, de
                fetchfallback, heartbeat, keeping, key_trouble, llmlog, location, modelstandard, promptcache, replymode,
                retrying, rouhlinks, senders, servercalls, spending_limit, telegram_chat, toolsearch, turnmarks, turntrace, untrusted,
                worklabel)
+from . import eastereggs
 from . import memory as memory_mod
 from .config import (ANTHROPIC, GOOGLE, OPEN_PROVIDERS, PROVIDER_NAMES, XAI, effort_for, is_openai, luna_ready, model_name,
                      provider_of, takes_system_messages, thinking_for)
@@ -1318,6 +1319,11 @@ class Brain:
         # in the turn. Their turn is built from their grant alone.
         sealed = senders.guest()
         stage = stage or sealed is not None
+        # An easter egg (`rouh/eastereggs.py`, task 197 step 197-10): "Jarvis" or "genome" alone is
+        # answered with fixed words, before anything is looked up and with no model asked.
+        fixed = None if note or stage else eastereggs.answer(_plain(user_content), self.cfg.public_url)
+        if fixed is not None:
+            return await self._fixed(session_id, question, fixed, emit, on_sentence)
         seeds = None if note or stage else start_seeds(session_id, user_content)
         # And automatic recall of what the message is about, beside it, on the
         # person's own words only (`start_recall`): their message, or a
@@ -1377,6 +1383,24 @@ class Brain:
             # in this chat (`recalling.MessageMemory.over`).
             if recall is not None:
                 recall.over()
+
+    async def _fixed(self, session_id: str, question: Question, fixed: tuple[str, str], emit,
+                     on_sentence) -> str:
+        """A turn answered with fixed words (`eastereggs.answer`): written down as any answer is,
+        shown and spoken, at no cost."""
+        written, spoken = fixed
+        question.write()
+        self.memory.add_message(session_id, "assistant", [{"type": "text", "text": written}],
+                                root=question.slot.root, version=question.slot.version)
+        await emit({"type": "assistant_delta", "text": written})
+        if on_sentence:
+            await on_sentence(spoken)
+        usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "cache_write_1h": 0,
+                 "calls": [], "model": ""}
+        spent = costs.summarise(usage, "")
+        spent.update(cost=0.0, priced=True, money=costs.money(0.0))
+        await emit({"type": "assistant_done", "text": written, "usage": usage, "spent": spent})
+        return written
 
     async def _turn(
         self,

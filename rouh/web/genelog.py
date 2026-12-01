@@ -3,6 +3,7 @@ and taking it out as its contract says (`rouh/genelog.py`, `rouh/geneuse.py`, `e
 
     GET  /api/genes/log                    every family, newest change first, with this person's uses
     POST /api/genes/log/read               read what landed now, and ask the gene writer (administrators)
+    GET  /api/genes/genome                 every gene as one band of this Rouh's genome (Mutations, Genome)
     GET  /api/genes/log/<id>               one gene: its node, family, history, use, mark, evaluation
     POST /api/genes/log/<id>/mark          {mark}: essential, useful, not_for_me, or "" for none
     POST /api/genes/log/<id>/evaluate      the model's evaluation of it, now
@@ -40,6 +41,15 @@ async def listing(request: HttpRequest):
     if request.method not in ("GET", "HEAD"):
         return HttpResponseNotAllowed(["GET"])
     return answer(await sync_to_async(genelog.listing)(me), headers=NO_STORE)
+
+
+async def genome(request: HttpRequest):
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in to Rouh first.", 401)
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET"])
+    return answer(await sync_to_async(genelog.genome)(me), headers=NO_STORE)
 
 
 async def gene(request: HttpRequest, gene_id: int):

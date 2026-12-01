@@ -1,0 +1,135 @@
+{% load rouh_assets %}<!doctype html>
+<html lang="en">
+<!--
+{{ note|safe }}
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="{% asset "icon.svg" %}">
+<title>Not here yet - Rouh</title>
+{% comment %}
+What a signed-in person sees at an address Rouh does not have (`rouh/web/views.py`, `not_found`),
+easter egg 4 of task 197, step 197-10: "This page doesn't exist yet. Want it? Just say it." The
+address becomes an idea's title, and one press puts it in the Incubator; nothing is made unless it
+is pressed, and no model is asked. Signed out, an address Rouh does not have is "Not found." only.
+The design is `designs/missing-page/`.
+{% endcomment %}
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --panel: #12161c; --line: #232a34; --text: #e7ecf3; --dim: #a3afbf; --dimmer: #8792a2;
+  --accent: #5ec2ff; --accent-ink: #04121c; --focus: #ffd76a; --name: #ff9a4d; --bad: #ff7a70; --good: #57d9a3;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f5f6f8; --panel: #ffffff; --line: #d9dee5; --text: #12161c; --dim: #4b5563; --dimmer: #5d6775;
+    --accent: #0b6fae; --accent-ink: #ffffff; --focus: #9a6a00; --name: #b0560f; --bad: #b42318; --good: #13795b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 var(--sans); display: grid; place-items: center; }
+.np { width: min(560px, 100%); padding: 32px 20px; display: grid; gap: 22px; }
+.np-mark { color: var(--text); font-weight: 650; letter-spacing: .02em; text-decoration: none; justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+.np h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+.np-addr { margin: 0; font: 15px/1.4 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.np-want { margin: 0; font-size: 20px; }
+.np-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+.np-card[hidden] { display: none; }
+.np label { font-size: 14px; color: var(--dim); }
+.np input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+.np-go { min-height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 16px var(--sans); cursor: pointer; justify-self: start; }
+.np-go:hover { filter: brightness(1.08); }
+.np-go[disabled] { opacity: .55; cursor: default; filter: none; }
+.np-hint { margin: 0; color: var(--dimmer); font-size: 14px; }
+.np-said { margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.np-said[hidden] { display: none; }
+.np-said svg { flex: none; width: 18px; height: 18px; align-self: center; }
+.np-said.ok svg { color: var(--good); } .np-said.no svg { color: var(--bad); }
+.np-said a { color: var(--accent); font-weight: 600; }
+.np-back { color: var(--dim); justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+.np input:focus-visible, .np button:focus-visible, .np a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 480px) { .np h1 { font-size: 28px; } }
+</style>
+</head>
+<body>
+<main class="np">
+  <a class="np-mark" href="/">Rouh</a>
+  <h1>This page doesn't exist yet.</h1>
+  <p class="np-addr">{{ path }}</p>
+  <p class="np-want">Want it? Just say it.</p>
+  <form class="np-card" id="npAsk">
+    <label for="npTitle">Your idea, as it goes into the Incubator</label>
+    <input id="npTitle" name="title" maxlength="160" autocomplete="off" value="{{ title }}">
+    <button class="np-go" id="npGo" type="submit">Put it in the Incubator</button>
+    <p class="np-hint">Nothing is made unless you press it. Rouh may build it on a night run.</p>
+  </form>
+  <p class="np-said" id="npSaid" role="status" hidden></p>
+  <a class="np-back" href="/">Back to Rouh</a>
+</main>
+<script src="{% asset "csrf.js" %}"></script>
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('npAsk'), t = document.getElementById('npTitle');
+  var go = document.getElementById('npGo'), said = document.getElementById('npSaid');
+  var path = {{ path_json|safe }};
+  var OK = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+  var NO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+  function ready() {
+    var some = !!t.value.trim();
+    go.disabled = !some;
+    go.textContent = some ? 'Put it in the Incubator' : 'Write the idea first';
+  }
+  t.addEventListener('input', ready);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!t.value.trim() || go.disabled) { return; }
+    go.disabled = true;
+    said.hidden = true;
+    fetch('/api/incubator/new', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: t.value.trim(), kind: 'gene',
+        text: 'Asked for from the page that does not exist yet, at ' + path + '.' })
+    }).then(function (r) {
+      if (r.status === 401 || r.status === 403) { var out = new Error('You are signed out now. Sign in again, then press it once more.'); out.name = 'out'; throw out; }
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok || !j || !j.ok || !j.idea) { throw new Error((j && j.error) || 'Rouh could not keep it just now. Try again in a moment.'); }
+        return j.idea;
+      });
+    }).then(function (idea) {
+      form.hidden = true;
+      said.className = 'np-said ok';
+      said.innerHTML = OK;
+      var s = document.createElement('span');
+      s.textContent = 'Idea ' + idea.number + ', \u201c' + (idea.title || t.value.trim()) + '\u201d, is in the Incubator. ';
+      var a = document.createElement('a');
+      a.href = '/evolution/incubator/' + idea.number;
+      a.textContent = 'See it';
+      s.appendChild(a);
+      said.appendChild(s);
+      said.hidden = false;
+      a.focus();
+    }, function (err) {
+      said.className = 'np-said no';
+      said.innerHTML = NO;
+      said.appendChild(document.createTextNode(String((err && err.message) || err) + ' '));
+      if (err && err.name === 'out') {
+        var signIn = document.createElement('a');
+        signIn.href = '/login?next=' + encodeURIComponent(path);
+        signIn.textContent = 'Sign in';
+        said.appendChild(signIn);
+      }
+      said.hidden = false;
+      ready();
+    });
+  });
+  ready();
+})();
+</script>
+</body>
+</html>

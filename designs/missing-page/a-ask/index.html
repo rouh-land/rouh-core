@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not here yet - prototype</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --panel: #12161c; --line: #232a34; --text: #e7ecf3; --dim: #a3afbf; --dimmer: #7d8999;
+  --accent: #5ec2ff; --accent-ink: #04121c; --focus: #ffd76a; --name: #ff9a4d; --bad: #ff7a70; --good: #57d9a3;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f5f6f8; --panel: #ffffff; --line: #d9dee5; --text: #12161c; --dim: #4b5563; --dimmer: #5d6775;
+    --accent: #0b6fae; --accent-ink: #ffffff; --focus: #9a6a00; --name: #b0560f; --bad: #b42318; --good: #13795b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.5 var(--sans); display: grid; place-items: center; }
+.np { width: min(560px, 100%); padding: 32px 20px; display: grid; gap: 22px; }
+.np-mark { color: var(--name); font-weight: 650; letter-spacing: .02em; text-decoration: none; justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+.np-addr { margin: 0; font: 15px/1.4 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.np-want { margin: 0; font-size: 20px; }
+.np-card[hidden], .np-said[hidden] { display: none; }
+.np-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; }
+label { font-size: 14px; color: var(--dim); }
+input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+.np-go { min-height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 16px var(--sans); cursor: pointer; justify-self: start; }
+.np-go[disabled] { opacity: .55; cursor: default; }
+.np-hint { margin: 0; color: var(--dimmer); font-size: 14px; }
+.np-said { margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.np-said svg { flex: none; width: 18px; height: 18px; align-self: center; }
+.np-said.ok svg { color: var(--good); } .np-said.no svg { color: var(--bad); }
+.np-said a { color: var(--accent); font-weight: 600; }
+.np-back { color: var(--dim); justify-self: start; min-height: 44px; display: inline-flex; align-items: center; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 480px) { h1 { font-size: 28px; } }
+</style>
+</head>
+<body>
+<main class="np">
+  <a class="np-mark" href="/">Rouh</a>
+  <h1>This page doesn't exist yet.</h1>
+  <p class="np-addr" id="addr">/evolution/teleporter</p>
+  <p class="np-want">Want it? Just say it.</p>
+  <form class="np-card" id="ask">
+    <label for="title">Your idea, as it goes into the Incubator</label>
+    <input id="title" name="title" maxlength="160" autocomplete="off">
+    <button class="np-go" id="go" type="submit">Put it in the Incubator</button>
+    <p class="np-hint">Nothing is made unless you press it. Rouh may build it on a night run.</p>
+  </form>
+  <p class="np-said" id="said" hidden></p>
+  <a class="np-back" href="/">Back to Rouh</a>
+</main>
+<script>
+var OK = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+var NO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+var DATA = { path: new URLSearchParams(location.search).get('p') || '/evolution/teleporter', next: 42, fail: new URLSearchParams(location.search).get('fail') === '1' };
+function titleOf(path) {
+  var parts = String(path).split(/[?#]/)[0].split('/').filter(Boolean);
+  for (var i = parts.length - 1; i >= 0; i--) {
+    var w = parts[i]; try { w = decodeURIComponent(w); } catch (e) { /* kept as typed */ }
+    w = w.replace(/\.(html?|php|aspx?)$/i, '').replace(/[-_+.]+/g, ' ').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (w && !/^[\d ]+$/.test(w)) return (/^[aeio]/.test(w) ? 'An ' : 'A ') + w + ' page';
+  }
+  return 'A new page';
+}
+document.getElementById('addr').textContent = DATA.path;
+var t = document.getElementById('title'), go = document.getElementById('go');
+t.value = titleOf(DATA.path);
+t.oninput = function () { go.disabled = !t.value.trim(); go.textContent = t.value.trim() ? 'Put it in the Incubator' : 'Write the idea first'; };
+document.getElementById('ask').onsubmit = function (e) {
+  e.preventDefault(); if (!t.value.trim()) return;
+  go.disabled = true;
+  var said = document.getElementById('said'); said.hidden = false; said.textContent = '';
+  if (DATA.fail) { said.className = 'np-said no'; said.innerHTML = NO; said.appendChild(document.createTextNode('You are signed out now. Sign in again, then press it once more.')); go.disabled = false; return; }
+  document.getElementById('ask').hidden = true;
+  said.className = 'np-said ok'; said.innerHTML = OK;
+  var s = document.createElement('span'); s.textContent = 'Idea ' + DATA.next + ' is in the Incubator. '; said.appendChild(s);
+  var a = document.createElement('a'); a.href = '#incubator/' + DATA.next; a.textContent = 'See it'; said.appendChild(a);
+};
+</script>
+</body>
+</html>

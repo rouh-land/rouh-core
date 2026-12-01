@@ -81,3 +81,7 @@ You may say your fork or product "is based on Rouh" or "works with Rouh", but do
 
 Do not report security problems in public issues or pull requests.
 See `SECURITY.md`.
+
+## Who writes Rouh
+
+Curious who wrote most of this code? Run `git shortlog -sn` in your checkout.

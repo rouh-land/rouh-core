@@ -444,6 +444,7 @@ urlpatterns = [
     path("api/evolution/nightly/morning", nightly_run_web.morning),
     # The gene log: every gene in this Rouh, its family, use, mark and evaluation (`rouh/web/genelog.py`).
     path("api/genes/log", genelog_web.listing),
+    path("api/genes/genome", genelog_web.genome),
     path("api/genes/log/read", genelog_web.read),
     path("api/genes/log/<int:gene_id>", genelog_web.gene),
     path("api/genes/log/<int:gene_id>/mark", genelog_web.mark),
@@ -1124,7 +1125,7 @@ urlpatterns = [
             r"|tester/[a-z0-9]{1,40}(?:/edit)?|how)$", views.index),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/incubator/(?:INC-)?\d{1,6}$", views.index),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/")
-            + r"/mutations/(?:changes|new|trial|passed|failed|unused|month|out|review|rouh|off|rejected|week|deck|log|log/\d+"
+            + r"/mutations/(?:changes|new|trial|passed|failed|unused|month|genome|out|review|rouh|off|rejected|week|deck|log|log/\d+"
             + r"|gene/\d+(?:/(?:essence|trial|versions|history|card|mutations|decisions|questions|learning))?)$",
             views.index),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/pool/(?:[0-9a-f]{1,16}|yours|yours/\d+|outgoing|outgoing/\d+|incoming)$", views.index),

@@ -31,7 +31,7 @@
      different category"): Rejected is what he rejected or turned off himself, Not used what its
      trial failed by itself. */
   var VIEWS = [['changes', 'Every change'], ['new', 'New'], ['trial', 'On trial'], ['passed', 'Passed'], ['rejected', 'Rejected'], ['unused', 'Not used'],
-               ['month', 'Month'], ['log', 'Gene log']];
+               ['month', 'Month'], ['log', 'Gene log'], ['genome', 'Genome']];
   /* Out of trial was one view of Passed and Failed until 19 October 2026, the month view the week
      view, and the morning deck a page of its own (Petar, fr_650809f11685: "where it says out of
      trial, make it two separate items - pass n fail", "week should be month", "Remove the morning
@@ -135,6 +135,10 @@
 
   function mutationsLoad(seq) {
     var sub = R.sub;
+    // The genome reads its own answer (`genomepage.js`).
+    if (sub === 'genome' && window.RouhGenome) {
+      return window.RouhGenome.load(function () { return seq === R.seq; });
+    }
     if (isExt(sub) && ext()) {
       return Promise.all([
         R.muts ? Promise.resolve() : call('/mutations').then(function (j) { if (seq === R.seq && j) { R.muts = j; } }),
@@ -616,6 +620,9 @@
   /* ---- Mutations ---- */
 
   function drawMutationsPage(wrap) {
+    // The genome, every gene as one band (easter egg 3 of task 197, `genomepage.js`): a picture of
+    // its own, read by itself, so none of Mutations' lists and tools are waited for or drawn over it.
+    if (R.sub === 'genome' && window.RouhGenome) { window.RouhGenome.draw(wrap, { link: link, redraw: draw }); return; }
     var muts = R.muts;
     if (!muts) { wrap.appendChild(el('p', 'evo-loading', 'Reading your mutations…')); return; }
     var gene = /^gene\/(\d+)/.exec(R.sub);
@@ -644,7 +651,7 @@
     if (!isExt(view) && view !== 'changes') { bar.appendChild(find); }
     var more = el('nav', 'evo-more');
     more.setAttribute('aria-label', 'More of Mutations');
-    [['changes', 'Every change'], ['month', 'Month'], ['log', 'Gene log']].forEach(function (v) {
+    [['changes', 'Every change'], ['month', 'Month'], ['log', 'Gene log'], ['genome', 'Genome']].forEach(function (v) {
       var a = link(v[1], '/evolution/mutations/' + v[0], 'evo-more-link');
       if (view === v[0]) { a.setAttribute('aria-current', 'page'); }
       more.appendChild(a);

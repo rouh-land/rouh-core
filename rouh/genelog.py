@@ -123,7 +123,11 @@ def _now() -> float:
 
 
 def _cut(value, most: int = 300) -> str:
-    return " ".join(str(value or "").split())[:most].replace("—", "-")
+    # Stripped after the cut, so cutting twice is cutting once: a cut that ended on a space and was
+    # cleaned again hashed differently, so the drift check never knew a contract it had already
+    # written down, and grew the same "as its manifest says now" sub-gene every few hours (Incubator
+    # reached the Gene Pool 1,404 times for one change; task 197, step 197-25).
+    return " ".join(str(value or "").split())[:most].rstrip().replace("—", "-")
 
 
 def _strs(value, most: int = 30) -> list[str]:
@@ -1492,6 +1496,44 @@ def listing(who) -> dict:
               .order_by("-changed_at")]
     return {"genes": out, "on": on(org), "commits": {"read": read, "waiting": waiting},
             "drafts": drafts, "usage_on": geneuse.on(org), "origins": ORIGINS, "statuses": STATUSES}
+
+
+#: The genome's rows: Rouh's navigation groups in their order, then the genes with no screen of their
+#: own, which hold the rest up (`genome`).
+GENOME_UNDER = ("under", "Underneath")
+
+
+def genome(who) -> dict:
+    """Every gene of this Rouh as one band of its genome (easter egg 3 of task 197, step 197-10): oldest
+    first in the row of its navigation group, with its use in thirty days, and the Rouh it came from
+    when it came from another. Only what the gene log already holds; no model is asked."""
+    from . import birth, genes, geneuse
+
+    org = str(who.org_id)
+    use = geneuse.totals(who)
+    rows = [(g, name) for g, name in genes.GROUPS] + [GENOME_UNDER]
+    out = []
+    for n in sorted(families(org), key=lambda x: (x.made_at or 0, x.id)):
+        if n.status in ("rejected", "removed"):
+            continue
+        m = genes.BY_ID.get(n.manifest or n.key)
+        group = genes.MOVED_GROUPS.get((m or {}).get("group", ""), (m or {}).get("group", "")) if m else ""
+        if group not in genes.GROUP_IDS:
+            group = GENOME_UNDER[0]
+        o = n.pool_origin or {}
+        out.append({"id": n.id, "name": n.name, "sentence": _cut(n.sentence, 240), "group": group,
+                    "made_at": n.made_at, "made_words": _when(n.made_at, who),
+                    "uses": int(use.get(n.key, {}).get("uses", 0) or 0),
+                    "from": (o.get("giver") or "another Rouh") if n.origin in ("pool", "fork") else "",
+                    "on_trial": n.status == "pending"})
+    row = birth.current(org)
+    rouh = {"name": row.name if row is not None else "", "born_at": row.born_at if row is not None else None,
+            "born_words": _when(row.born_at, who) if row is not None else ""}
+    if not rouh["born_at"] and out:
+        rouh["first_words"] = out[0]["made_words"]
+        rouh["first_at"] = out[0]["made_at"]
+    return {"rouh": rouh, "on": on(org), "groups": [{"id": g, "name": name} for g, name in rows], "genes": out,
+            "usage_on": geneuse.on(org)}
 
 
 def page(who, gene_id) -> dict | None:

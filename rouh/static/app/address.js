@@ -252,7 +252,7 @@ var ADDR_EVOLUTION = '/evolution';
 // Its lists are `new` (where it opens), `trial`, `passed` and `failed`, and its month view `month`,
 // since 19 October 2026 (fr_650809f11685); `out` (Out of trial, 18 October), `week`, `deck` and the four older
 // names are still read, and open the view each became (fr_d658dc2bb730).
-var EVO_SUB = /^(new|trial|passed|failed|unused|month|out|review|rouh|off|rejected|week|deck|log|log\/\d+|gene\/\d+(\/(essence|trial|versions|history|card|mutations|decisions|questions|learning))?)$/;
+var EVO_SUB = /^(new|trial|passed|failed|unused|month|genome|out|review|rouh|off|rejected|week|deck|log|log\/\d+|gene\/\d+(\/(essence|trial|versions|history|card|mutations|decisions|questions|learning))?)$/;
 // The Pool's families by id; since 25 October 2026 its two pages, `outgoing` (with one gene on it) and
 // `incoming`; `yours`, the outgoing list's address from 22 October, still opens it.
 var EVO_POOL = /^([0-9a-f]{1,16}|yours|yours\/\d+|outgoing|outgoing\/\d+|incoming)$/;

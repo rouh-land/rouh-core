@@ -1227,7 +1227,12 @@ def _page_for(request: HttpRequest) -> HttpResponse:
     # What the This page side asks: Ask AI's tier, for this person's organisation.
     work = modeldefaults.use_pair("askai", modeldefaults.org_now(who(request)), config)
     nickname = _nickname(request)
+    from rouh import eastereggs
+
     response = render(request, "rouh/index.html", {
+        # The note for people who read the page's source or its console (easter egg 5 of task 197,
+        # step 197-10): how many of the last changes to this Rouh's code it wrote itself.
+        "CODE_NOTE": eastereggs.code_note().replace("--", "- -"),
         # The number of the release this Rouh's code is on (task 98, gap G10), else main's.
         "VERSION": _release_number() or VERSION,
         "REVISION": REVISION or "local",
@@ -2454,10 +2459,33 @@ async def wipe_test_jobs(request: HttpRequest):
 
 
 def not_found(request: HttpRequest, exception=None):
-    """What an address nobody answers gets: a sentence, not Django's page."""
+    """What an address nobody answers gets: a sentence, not Django's page.
+
+    A signed-in person asking for a page gets the page that does not exist yet instead (easter egg 4
+    of task 197, step 197-10): "This page doesn't exist yet. Want it? Just say it.", with the address
+    made into an idea they may put in the Incubator with one press (`rouh/templates/rouh/missing.html`).
+    Still a 404, and nothing about Rouh is said to anybody who is not signed in."""
     if request.path.startswith("/api/"):
         return refuse("not found", 404)
-    return HttpResponse("Not found.", status=404, content_type="text/plain; charset=utf-8")
+    plain = HttpResponse("Not found.", status=404, content_type="text/plain; charset=utf-8")
+    if request.method not in ("GET", "HEAD") or "text/html" not in request.META.get("HTTP_ACCEPT", ""):
+        return plain
+    try:
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return plain
+        import json
+
+        from rouh import eastereggs
+
+        path = request.path[:400]
+        return render(request, "rouh/missing.html", {
+            "path": path, "path_json": json.dumps(path).replace("<", "\\u003c"),
+            "title": eastereggs.idea_title(path), "note": eastereggs.code_note().replace("--", "- -")},
+            status=404)
+    except Exception:  # noqa: BLE001 - the egg never turns a 404 into a 500
+        log.exception("the page that does not exist yet could not be drawn")
+        return plain
 
 
 def server_error(request: HttpRequest):

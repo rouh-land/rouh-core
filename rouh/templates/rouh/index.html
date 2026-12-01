@@ -10,6 +10,9 @@ with its spoken name after them, {{ATTACH_MAX}} beside the accept list since
 with {% asset %}, which gives it its hashed address.
 {% endcomment %}<!doctype html>
 <html lang="en">
+<!--
+{{ CODE_NOTE|safe }}
+-->
 <head>
 <meta charset="utf-8">
 {% comment %} Demo mode, first of all (`rouh/demo_style.py`): its style inline, never a file, and
@@ -176,6 +179,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "evolutionpage.css" %}">
 <link rel="stylesheet" href="{% asset "builtforyoupage.css" %}">
 <link rel="stylesheet" href="{% asset "genelogpage.css" %}">
+<link rel="stylesheet" href="{% asset "genomepage.css" %}">
 <link rel="stylesheet" href="{% asset "labels.css" %}">
 <link rel="stylesheet" href="{% asset "incubatorpage.css" %}">
 <link rel="stylesheet" href="{% asset "trialspage.css" %}">
@@ -5940,6 +5944,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "sourcespage.js" %}"></script>
 <script defer src="{% asset "link/live.js" %}"></script>
 <script defer src="{% asset "genelogpage.js" %}"></script>
+<script defer src="{% asset "genomepage.js" %}"></script>
 <script defer src="{% asset "genepoolpage.js" %}"></script>
 <script defer src="{% asset "labels.js" %}"></script>
 <script defer src="{% asset "taskicon.js" %}" data-emoji="{% asset "emoji.json" %}"></script>

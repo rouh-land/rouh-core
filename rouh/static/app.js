@@ -128,3 +128,14 @@ import { addrEarly } from 'app/address.js';
 // A page opened at the task browser opens it now, once every module above
 // has run and before the socket has said anything (`addrEarly`).
 addrEarly();
+
+// The note for people who read the code (easter egg 5 of task 197, step 197-10): the comment at
+// the top of the page (`CODE_NOTE`, `rouh/eastereggs.py`), said once in the console too.
+(function () {
+  for (var n = document.documentElement.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === 8 && /reading my code/.test(n.nodeValue || '')) {
+      console.log((n.nodeValue || '').replace(/^\s*\n|\s+$/g, ''));
+      return;
+    }
+  }
+})();
