@@ -1,0 +1,300 @@
+2026-12-01 10:03:00,919 INFO httpx HTTP Request: GET https://rouh.land/models/standard.json?schema=4 "HTTP/1.1 200 OK"
+2026-12-01 10:03:00,953 INFO rouh.modelstandard model standard 2026-11-18.1 fetched from https://rouh.land/models/standard.json
+INFO:     127.0.0.1:51502 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:40802 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39300 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:42116 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 10:03:30,500 INFO rouh no weekly off-site copy is set up (Anatomy, Connections, Keys)
+INFO:     127.0.0.1:42386 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:47362 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60150 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:36098 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35510 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:43856 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42958 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:51368 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35566 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:33956 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:43264 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42044 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:52166 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57296 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39648 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58522 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:47868 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49286 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:35044 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56202 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:58680 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39010 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50662 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56422 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 10:06:30,506 INFO rouh the reasoning scrub started (or carried on) in the core
+2026-12-01 10:06:30,512 INFO rouh.reasoning_scrub the reasoning scrub starts: {"database": 28391103, "llm_requests": 65536, "llm_pieces": 24576}
+2026-12-01 10:06:30,514 INFO rouh.reasoning_scrub the reasoning scrub has read both tables: {"request_rows": 0, "request_bytes": 0, "piece_rows": 0, "piece_bytes": 0}
+2026-12-01 10:06:30,515 INFO rouh.reasoning_scrub the reasoning scrub: VACUUM llm_requests
+2026-12-01 10:06:30,516 INFO rouh.reasoning_scrub the reasoning scrub: VACUUM llm_pieces
+2026-12-01 10:06:30,522 INFO rouh.reasoning_scrub the reasoning scrub is done: before {"database": 28391103, "llm_requests": 65536, "llm_pieces": 24576}, after {"database": 28391103, "llm_requests": 65536, "llm_pieces": 24576}
+INFO:     172.23.0.4:35260 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36298 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:52240 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44414 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:47440 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57156 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:45012 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38020 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:45048 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60892 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:45440 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49814 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48490 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60698 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:59216 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50930 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:55098 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52026 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:34130 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49708 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:37188 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46484 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:43578 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49338 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:57396 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45320 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:45118 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49968 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:46572 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60336 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:56612 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50900 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:36668 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41348 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:44244 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35530 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:49984 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45602 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:47304 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49094 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 10:11:33,083 ERROR rouh.synapse.ingest Synapse could not finish storing 01a23116-9448-74bf-80d9-868fb5267297
+Traceback (most recent call last):
+  File "/code/rouh/synapse/ingest.py", line 1407, in model_part
+    st.data.update(embed_item(ds, item_id, s, trace, owner))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ingest.py", line 1588, in embed_item
+    return vectors.store(ds, [{"id": r["id"], "text": t} for r, t in zip(rows, texts)], trace=trace,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/vectors.py", line 82, in store
+    vectors = ai.embed([r["text"] for r in rows], model=model, trace=trace, purpose=purpose,
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ai.py", line 351, in embed
+    vectors, usage, served = run(_embed(chunk, model, _about(trace, purpose, owner), input_type), 130)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ai.py", line 118, in run
+    return future.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/code/rouh/synapse/ai.py", line 232, in _embed
+    return await _embed_voyage(texts, model, about, input_type)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ai.py", line 272, in _embed_voyage
+    raise NoKey("There is no Voyage AI key, so Synapse cannot make voyage-4 vectors: the owner adds "
+rouh.synapse.ai.NoKey: There is no Voyage AI key, so Synapse cannot make voyage-4 vectors: the owner adds one in Anatomy, Connections, Keys, never in a chat.
+2026-12-01 10:11:33,098 ERROR rouh.synapse.ingest Synapse could not finish storing 01a23116-9455-7143-8638-207edfac64fc
+Traceback (most recent call last):
+  File "/code/rouh/synapse/ingest.py", line 1407, in model_part
+    st.data.update(embed_item(ds, item_id, s, trace, owner))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ingest.py", line 1588, in embed_item
+    return vectors.store(ds, [{"id": r["id"], "text": t} for r, t in zip(rows, texts)], trace=trace,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/vectors.py", line 82, in store
+    vectors = ai.embed([r["text"] for r in rows], model=model, trace=trace, purpose=purpose,
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ai.py", line 351, in embed
+    vectors, usage, served = run(_embed(chunk, model, _about(trace, purpose, owner), input_type), 130)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ai.py", line 118, in run
+    return future.result(timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 456, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/code/rouh/synapse/ai.py", line 232, in _embed
+    return await _embed_voyage(texts, model, about, input_type)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/code/rouh/synapse/ai.py", line 272, in _embed_voyage
+    raise NoKey("There is no Voyage AI key, so Synapse cannot make voyage-4 vectors: the owner adds "
+rouh.synapse.ai.NoKey: There is no Voyage AI key, so Synapse cannot make voyage-4 vectors: the owner adds one in Anatomy, Connections, Keys, never in a chat.
+2026-12-01 10:11:33,108 INFO rouh.silos silos: 1/org-default starts with Work and Personal and 6 rules
+2026-12-01 10:11:33,115 INFO rouh.synapse.master Synapse Master 01a2310d-92b5-7a31-b032-fbd0a3bb1472: {'thoughts': {'thoughts': 0, 'stored': 0, 'changed': 0, 'same': 0, 'failed': 0, 'deleted_kept_out': 0}, 'tasks': {'tasks': 0, 'stored': 0, 'changed': 0, 'same': 0, 'failed': 0, 'deleted_kept_out': 0}, 'files': {'files': 3, 'stored': 3, 'changed': 0, 'same': 0, 'failed': 0, 'deleted_kept_out': 0, 'gone': 0, 'left_out': 4, 'by_name': 1}, 'chats': {'chats': 1, 'stored': 0, 'changed': 0, 'same': 0, 'failed': 0, 'deleted_kept_out': 0, 'gone': 0, 'parts': 0}, 'cards': {'cards': 0, 'stored': 0, 'changed': 0, 'same': 0, 'failed': 0, 'deleted_kept_out': 0}, 'slack': {'days': 0, 'stored': 0, 'changed': 0, 'same': 0, 'failed': 0, 'deleted_kept_out': 0, 'gone': 0}, 'silos': {'labelled': {}}}
+INFO:     172.23.0.4:52008 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44338 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:59076 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45156 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:55332 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60100 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39214 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40442 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39752 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43400 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:51642 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42418 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:54218 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33826 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:40516 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57914 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:55656 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45710 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50894 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52438 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:49262 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55458 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:49004 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47232 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:55332 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52548 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:36436 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57994 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50592 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36688 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50490 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50386 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39164 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42864 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50126 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35004 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:44136 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47724 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:58138 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49840 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:52350 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51146 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48354 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57542 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:45166 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40176 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:60226 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43372 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:59520 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51174 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:47388 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60768 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:56586 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52508 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:38856 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40908 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:44172 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42732 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:38476 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45596 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:56284 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52442 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:58188 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60240 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:44782 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57300 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39786 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38542 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:54740 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40810 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:40706 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43962 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:37138 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43762 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48804 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41932 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:37338 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48792 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50930 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43236 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39506 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46238 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50852 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40320 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:47744 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39422 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:33788 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37350 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:51678 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60014 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:38694 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36674 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:49032 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36928 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:34774 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56954 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:34874 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34964 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39076 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56382 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:38806 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38180 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:34566 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53192 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48656 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53682 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:40166 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48512 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:41646 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51958 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:41666 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46826 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39332 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50102 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:58576 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39994 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48706 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50408 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:51102 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55328 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:40796 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55992 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:59934 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47826 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:41680 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51850 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48296 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51498 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:50596 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47232 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:60178 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37052 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:49508 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41430 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:37392 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53160 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:58662 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56818 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:39610 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34864 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:36164 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53084 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:33738 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41752 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:60600 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59040 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:40976 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56596 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:43660 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56148 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:54318 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36908 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:42956 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54436 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:57926 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51324 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:53338 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43592 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:51202 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57894 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:37556 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48322 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:48224 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37172 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.23.0.4:44918 - "GET /healthz HTTP/1.1" 200 OK
