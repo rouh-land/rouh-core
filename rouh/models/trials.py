@@ -90,6 +90,10 @@ class TrialStep(models.Model):
     #: A short name for what the tester was doing at this step, such as "Looking for the memory link":
     #: said by the tester as it steps, or written once afterwards for a try from before (`name_steps`).
     name = models.TextField(blank=True, default="")
+    #: The model that answered this step, and each that refused it on the way (stop_reason "refusal"),
+    #: in order: a refused answer is asked again once, then of the next provider on the use's list.
+    model = models.TextField(blank=True, default="")
+    refused = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "trial_steps"

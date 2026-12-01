@@ -709,6 +709,7 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
         out["walk"] = [{"n": s.n, "at": s.at, "url": s.url, "screen": s.screen, "title": screen_name(s.title, s.screen),
                         "name": s.name,
                         "shot": bool(s.shot), "see": s.see, "think": s.think, "does": s.does,
+                        "model": s.model, "refused": s.refused or [],
                         "answers": s.answers or None, "found": s.found or []} for s in walk]
         seen = list(_m().TrialSighting.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id).order_by("at"))
         probs = {p.id: p for p in rows}
@@ -1748,6 +1749,8 @@ async def step(who, number, obs: dict) -> dict:
     system = await asyncio.to_thread(system_for, who, t.persona, t.goal)
     image = obs.get("marked") or raw
     got, said, model, usage = None, "", "", {}
+    #: Each model that refused on the way to this step's answer, in order.
+    refused: list = []
     for tries in range(3):
         if tries:
             await asyncio.sleep(3 * tries)
@@ -1764,16 +1767,20 @@ async def step(who, number, obs: dict) -> dict:
             text += ("\n\n(The picture of the screen could not be shown this time: go by the words and the numbered "
                      "things.)" if image else "") + "\n\nAnswer with one JSON object and nothing else."
         content.append({"type": "text", "text": text})
+        # A refused answer is asked again once, then of the next provider on the use's list (Petar,
+        # 1 December 2026: Opus 5.5 refused 1,772 of 1,905 tester answers in one day's reviews).
         answer = await llm.ask(USE, system=system, messages=[{"role": "user", "content": content}], max_tokens=4000,
-                               who=who, subject=f"trial {t.number}, step {n}", timeout=180)
+                               who=who, subject=f"trial {t.number}, step {n}", timeout=180, past_refusal=True)
         said, model, usage = answer.text, answer.model, answer.usage
+        refused += usage.get("refused") or []
         got = _json_in(said)
         if got:
             break
     if not got:
         log.warning("trial %s step %s: the tester said %r", t.number, n, said[:2000])
         raise Refused("The tester did not answer in a form that can be read: "
-                      + (_cut(said, 300) or f"{model} said nothing ({usage})."))
+                      + (_cut(said, 300) or f"{model} said nothing ({usage}).")
+                      + (f" Refused by: {', '.join(refused)}." if refused else ""))
     do = got.get("do") if isinstance(got.get("do"), dict) else {}
     action = str(do.get("action") or "").strip().lower().replace(" ", "_")
     if action not in ("tap", "type", "scroll_down", "scroll_up", "back", "wait", "done", "give_up"):
@@ -1805,7 +1812,7 @@ async def step(who, number, obs: dict) -> dict:
             **_whose(who), trial_id=t.id, n=n, at=_now(), url=url, screen=screen_key(url),
             title=_cut(obs.get("title"), 200), shot=shot, see=_cut(got.get("see"), 1500),
             think=_cut(got.get("think"), 3000), does=_cut(got.get("doing"), 600), action=do, answers=answers or {},
-            found=found, name=_step_name(got.get("step_name")))
+            found=found, name=_step_name(got.get("step_name")), model=model[:80], refused=refused[:20])
         key = screen_key(url)
         screens_seen = list(t.screens or [])
         if key not in screens_seen:
@@ -1813,7 +1820,8 @@ async def step(who, number, obs: dict) -> dict:
         _m().Trial.objects.filter(id=t.id).update(steps=n, model=model[:80], screens=screens_seen)
 
     await asyncio.to_thread(write)
-    out = {"ok": True, "step": n, "do": do, "doing": _cut(got.get("doing"), 600), "think": _cut(got.get("think"), 600)}
+    out = {"ok": True, "step": n, "do": do, "doing": _cut(got.get("doing"), 600), "think": _cut(got.get("think"), 600),
+           "model": model, "refused": refused}
     if action in ("done", "give_up"):
         ending = got.get("ending") if isinstance(got.get("ending"), dict) else {}
         out["ending"] = ending
@@ -1831,7 +1839,8 @@ async def _ending_now(who, t) -> dict:
     system = await asyncio.to_thread(system_for, who, t.persona, t.goal)
     try:
         answer = await llm.ask(USE, system=system, messages=[{"role": "user", "content": history + ENDING_NOW}],
-                               max_tokens=900, who=who, subject=f"trial {t.number}, ending", timeout=120)
+                               max_tokens=900, who=who, subject=f"trial {t.number}, ending", timeout=120,
+                               past_refusal=True)
     except Exception:  # noqa: BLE001 - the trial ends without the words, said as such
         log.exception("trial %s: the ending could not be asked", t.number)
         return {}

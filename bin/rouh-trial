@@ -408,7 +408,7 @@ def run(a) -> int:
                     break
                 if not got.get("ok"):
                     raise RuntimeError(got.get("error") or "the tester did not answer")
-                print(f"  {got['step']}. {got.get('doing') or got['do']['action']}")
+                print(f"  {got['step']}. {got.get('doing') or got['do']['action']}" + answered_by(got))
                 if got.get("finished"):
                     finished = got["finished"]
                     break
@@ -659,12 +659,19 @@ def wait_for(number, t: dict, most: float = 3600) -> dict:
     return t
 
 
+def answered_by(s: dict) -> str:
+    """Which model answered a step, said only when one refused it first (stop_reason "refusal")."""
+    if not s.get("refused"):
+        return ""
+    return f"  (refused by {', '.join(s['refused'])}; answered by {s.get('model') or 'nobody'})"
+
+
 def story(t: dict) -> int:
     """One trial as text: every step, the three answers on a new screen, and how it ended."""
     name = t.get("persona_name") or t.get("persona")
     print(f"Trial {t['number']}: {name} tries {t.get('subject') or t.get('page')}, round {t['round']}. Goal: {t['goal']}")
     for s in t.get("walk") or []:
-        print(f"{s['n']}. [{s.get('title') or s.get('screen')}] saw: {s['see']}")
+        print(f"{s['n']}. [{s.get('title') or s.get('screen')}] saw: {s['see']}" + answered_by(s))
         print(f"   thought: {s['think']}")
         print(f"   did: {s['does']}")
         a = s.get("answers") or {}

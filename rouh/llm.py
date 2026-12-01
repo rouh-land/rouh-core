@@ -364,7 +364,8 @@ async def ask_model(model: str, effort: str, *, system: str = "", messages, max_
 async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None,
               org_id: str | None = None, cfg=None, purpose: str | None = None,
               session_id: str = "", subject: str = "", read_only: bool = False,
-              timeout: float | None = None, on_text=None, required_tier: str = "") -> Answer:
+              timeout: float | None = None, on_text=None, required_tier: str = "",
+              past_refusal: bool = False) -> Answer:
     """Ask the model the Models page has for `use` one question, and give back its answer.
 
     `messages` is a string (one question) or messages in Anthropic's shape, text
@@ -373,7 +374,17 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     asked of another model instead. `read_only` says the answer only says
     something and changes nothing, so it may be one of Auto's double calls.
     `on_text`, when given, is handed each piece of the words as they arrive, for
-    a caller that acts on the first of them before the rest are written."""
+    a caller that acts on the first of them before the rest are written.
+
+    `past_refusal` is the one exception to "nothing is asked of another model",
+    for a caller that asks for it (the trials tester, Petar, 1 December 2026,
+    after Opus 5.5 stopped 1,772 of 1,905 tester answers with stop_reason
+    "refusal"): an answer the provider stopped as a refusal is asked once more of
+    the same model, and if it is refused again, of the next model on the use's own
+    list from another provider that can be asked here (`modeldefaults.second_opinion`:
+    the same list the Models page shows, in its order). What comes back says which
+    model answered (`Answer.model`), and `usage["refused"]` names each model that
+    refused on the way (the last one too, when every one refused). Nothing on the Models page changes."""
     from . import modeldefaults
     from .config import config as _config
 
@@ -399,9 +410,43 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         asking = ask_model(pair.model, pair.effort, system=system, messages=messages,
                            max_tokens=max_tokens, cfg=cfg, org_id=org, on_text=on_text)
         got = await (asyncio.wait_for(asking, timeout) if timeout else asking)
+        if past_refusal and refused(got):
+            got = await _past_refusal(use, got, pair, system=system, messages=messages,
+                                      max_tokens=max_tokens, cfg=cfg, org=org, timeout=timeout)
     if read_only:
         double(use, got, system=system, messages=messages, max_tokens=max_tokens, who=who,
                org_id=org, cfg=cfg)
+    return got
+
+
+def refused(got: Answer) -> bool:
+    """Whether the provider stopped this answer as a refusal (Anthropic's stop_reason "refusal")."""
+    return str((got.usage or {}).get("stop_reason") or "") == "refusal"
+
+
+async def _past_refusal(use: str, got: Answer, pair, *, system, messages, max_tokens, cfg, org,
+                        timeout) -> Answer:
+    """A refused answer asked once more of the same model, then of the next provider's model on
+    the use's list (`ask`, `past_refusal`). Gives back the last answer, with each model that
+    refused on the way in `usage["refused"]`."""
+    from . import modeldefaults
+
+    async def again(model: str, effort: str) -> Answer:
+        asking = ask_model(model, effort, system=system, messages=messages, max_tokens=max_tokens,
+                           cfg=cfg, org_id=org)
+        return await (asyncio.wait_for(asking, timeout) if timeout else asking)
+
+    gone = [got.model]
+    got = await again(pair.model, pair.effort)
+    if refused(got):
+        gone.append(got.model)
+        nxt = await asyncio.to_thread(modeldefaults.second_opinion, use, pair.model, org, cfg)
+        if nxt is not None and nxt.model:
+            log.info("%s: %s refused twice, so %s is asked", use, pair.model, nxt.model)
+            got = await again(nxt.model, nxt.effort)
+            if refused(got):
+                gone.append(got.model)
+    got.usage = {**(got.usage or {}), "refused": gone}
     return got
 
 

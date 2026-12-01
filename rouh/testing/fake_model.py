@@ -594,6 +594,30 @@ def _generation(model: str) -> int:
     return int(found.group(1)) if found else 0
 
 
+#: What only a trial's tester is told (`trials.GUIDANCE`), and the word a test puts in a try's goal
+#: for this stand-in to stop every answer the way the real API stopped Opus 5.5's on 1 December 2026:
+#: no words, and stop_reason "refusal".
+TRIAL_TESTER = "Every thing on it that can be tapped or typed into has a small yellow number"
+TESTER_REFUSES = "TESTER-REFUSES"
+
+
+def is_trial_step(body: dict) -> bool:
+    return TRIAL_TESTER in _flat(body.get("system"))
+
+
+def tester_refuses(body: dict) -> bool:
+    return is_trial_step(body) and TESTER_REFUSES in _flat(body.get("system"))
+
+
+def a_trial_step(body: dict) -> str:
+    """A tester who looks once and is done, so a try goes from its first step to its ending."""
+    return json.dumps({
+        "step_name": "Looking at the page", "see": "A page.", "think": "I can see what this is.",
+        "new_screen": False, "answers": None, "problems": [], "doing": "I am done.",
+        "do": {"action": "done"},
+        "ending": {"managed": "yes", "nearly_gave_up": "", "how_it_went": "I looked and I understood it."}})
+
+
 def refuses(body: dict) -> str:
     """Why the real API would answer this request with a 400, or "" if it would not.
 
@@ -3228,6 +3252,7 @@ def build_app(record_dir: str) -> FastAPI:
             (is_naming(body), TITLE_FILE, a_title),
             (is_triage(body), TRIAGE_FILE, a_decision),
             (is_step_naming(body), "step-names-", step_names),
+            (is_trial_step(body), "trial-step-", a_trial_step),
             (is_filing(body), FILING_FILE, a_filing),
             (is_space_work(body), "space-work-", a_space_plan),
             (is_page_work(body), "page-work-", a_page_plan),
@@ -3408,6 +3433,10 @@ def build_app(record_dir: str) -> FastAPI:
             reply = mark
         elif mark:
             reply = f"{mark} {reply}"
+        # The API's own safety stop: nothing written, and why it stopped.
+        stop = "refusal" if tester_refuses(body) else "end_turn"
+        if stop == "refusal":
+            reply = ""
 
         # The last word on the usage, which is the one the SDK keeps: the
         # three totals, the way the real API repeats them at the end.
@@ -3541,7 +3570,7 @@ def build_app(record_dir: str) -> FastAPI:
                 yield _sse("content_block_stop", {"type": "content_block_stop", "index": at})
             yield _sse("message_delta", {
                 "type": "message_delta",
-                "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                "delta": {"stop_reason": stop, "stop_sequence": None},
                 "usage": delta_usage})
             yield _sse("message_stop", {"type": "message_stop"})
 

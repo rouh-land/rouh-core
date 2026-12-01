@@ -408,7 +408,8 @@ def claude_errand(body: dict, words: str) -> str:
     for is_it, answer in ((fake_model.is_page_listen, fake_model.a_narration),
                           (fake_model.is_answered, fake_model.an_answered),
                           (fake_model.is_picture_prompt, fake_model.a_picture_prompt),
-                          (fake_model.is_contact_picture, fake_model.a_contact_picture)):
+                          (fake_model.is_contact_picture, fake_model.a_contact_picture),
+                          (fake_model.is_trial_step, fake_model.a_trial_step)):
         if is_it(asked):
             return answer(asked)
     return ""
