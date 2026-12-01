@@ -82,7 +82,45 @@ def arg_value(args, name):
     return None
 
 
+def print_mode(args):
+    """One question in print mode with stream-json input, as the program's ``claude_ask`` asks it
+    (one/claude_ask.py): a trial's tester looks once and is done, a goal with TESTER-REFUSES is
+    stopped as a refusal, as the real API stopped Opus 5.5 on 1 December 2026, the matcher finds
+    nothing the same, and anything else is answered "I read: ..."."""
+    system = ""
+    path = arg_value(args, "--system-prompt-file")
+    if path:
+        with open(path) as fh:
+            system = fh.read()
+    asked = json.loads(sys.stdin.readline() or "{}").get("message") or {}
+    words = " ".join(p.get("text", "") for p in asked.get("content") or [] if isinstance(p, dict))
+    stop, said = "end_turn", ""
+    if "Every thing on it that can be tapped or typed into has a small yellow number" in system:
+        if "TESTER-REFUSES" in system and (arg_value(args, "--model") or "") in ("", "claude-opus-5-5"):
+            # Only Opus 5.5's safeguards stop it, as on 1 December 2026: the next Claude model answers.
+            stop = "refusal"
+        else:
+            said = json.dumps({
+                "step_name": "Looking at the page", "see": "A page.", "think": "I can see what this is.",
+                "new_screen": False, "answers": None, "problems": [], "doing": "I am done.",
+                "do": {"action": "done"},
+                "ending": {"managed": "yes", "nearly_gave_up": "", "how_it_went": "I looked and I understood it."}})
+    elif "list of usability problems" in system:
+        said = json.dumps({"matches": []})
+    else:
+        said = "I read: " + words[:200]
+    model = arg_value(args, "--model") or "claude-opus-5-5"
+    print(json.dumps({"type": "assistant", "message": {"model": model, "stop_reason": stop,
+                                                       "content": [{"type": "text", "text": said}]}}))
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": stop == "refusal", "result": said,
+                      "stop_reason": stop, "total_cost_usd": 0.01, "duration_ms": 5,
+                      "modelUsage": {model: {"inputTokens": 100, "outputTokens": 20}}}))
+    sys.exit(0)
+
+
 ARGS = sys.argv[1:]
+if "-p" in ARGS and arg_value(ARGS, "--input-format") == "stream-json":
+    print_mode(ARGS)
 SETTINGS = json.load(open(arg_value(ARGS, "--settings")))
 SESSION = arg_value(ARGS, "--session-id") or arg_value(ARGS, "--resume") or str(uuid.uuid4())
 #: "bypassPermissions" never asks on its own screen, as Claude Code does in it.

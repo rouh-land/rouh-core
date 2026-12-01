@@ -552,8 +552,9 @@ def built_for_you_page(s: Stack) -> None:
 
 @check("page.trials")
 def trials_page(s: Stack) -> None:
-    """Evolution, Trials: its pages, a trial started from a run, a step it cannot take without a tester said
-    plainly, and the list of problems with the owner's own confusion on it."""
+    """Evolution, Trials: its pages, a trial started from a run whose step the tester answers on Claude Code
+    through the one program (the stand-in for Claude Code, never the per-use API: Petar, 1 December 2026),
+    and the list of problems with the owner's own confusion on it."""
     page(s, "/evolution/trials")
     page(s, "/evolution/trials/problems")
     got = api(s, "/api/trials", "trials", "counts", "personas", "default")
@@ -562,15 +563,17 @@ def trials_page(s: Stack) -> None:
     out = core_py(s, "import asyncio\nfrom rouh import trials\nfrom rouh.tenancy import Tenancy\n"
                      "me = Tenancy().only_person()\n"
                      "t = trials.start(me, goal='You want to see the list of tries.', subject='the Trials page', by='stack')\n"
-                     "try:\n    asyncio.run(trials.step(me, t['number'], {'url': '/evolution/trials', 'text': 'Trials'}))\n"
-                     "except Exception as exc:\n    print('STEP', type(exc).__name__)\n"
-                     "print('BROKEN', trials.broken(me, t['number'], 'no tester in the stack test')['state'])\n"
+                     "try:\n    got = asyncio.run(trials.step(me, t['number'], {'url': '/evolution/trials', 'text': 'Trials'}))\n"
+                     "    print('STEP', got['do']['action'], got['model'])\n"
+                     "except Exception as exc:\n    print('STEP', type(exc).__name__, str(exc)[:300])\n"
+                     "print('STATE', trials.one(me, t['number'])['state'])\n"
                      "print('OWNER', trials.owner_said(me, 'this is so confusing'))\n")
-    expect("BROKEN broken" in out and "OWNER [" in out and "OWNER []" not in out, f"a trial in the core: {out[-400:]}")
+    expect("STEP done" in out and "STATE passed" in out and "OWNER [" in out and "OWNER []" not in out,
+           f"a trial in the core, its tester on Claude Code: {out[-600:]}")
     got = api(s, "/api/trials/problems?source=owner", "problems", "counts", "screens")
     expect(any(p["source"] == "owner" for p in got["problems"]), f"the owner's confusion is not listed: {got}")
     one = api(s, f"/api/trials/{api(s, '/api/trials', 'trials')['trials'][0]['number']}", "trial")
-    expect(one["trial"]["state"] == "broken", f"the trial: {one['trial']}")
+    expect(one["trial"]["state"] == "passed", f"the trial: {one['trial']}")
 
 
 # --- trusted contacts, approvals, sources ---------------------------------------------------------

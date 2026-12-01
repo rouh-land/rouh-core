@@ -224,12 +224,25 @@ class Use:
     fallback: str = ""
     fallback_any: bool = False
     fallback_use: str = ""
+    #: Whether its one question is asked of Claude Code on the worker's own Claude sign-in,
+    #: through the one program (`one/claude_ask.py`), rather than of Anthropic's per-use API:
+    #: the LLM service routes it there (`llm.ask`). Petar, 1 December 2026: "can you move
+    #: testing trials to claude code please?" Only with `only=ANTHROPIC`.
+    claude_code: bool = False
 
     @property
     def providers(self) -> tuple:
         """The providers whose models it may ask."""
         return (self.only,) if self.only else (self.can_ask or PROVIDERS)
 
+
+#: How every use of Trials is set (Petar, 1 December 2026): one question asked of Claude Code on
+#: the worker's own Claude sign-in, so Anthropic's models only and no key needed here.
+_TRIALS_ON_CLAUDE_CODE = dict(
+    only=ANTHROPIC, claude_code=True, subscription=True, needs_key=False,
+    needs="Claude Code asks it on your Claude subscription, never the per-use API, and Claude Code asks "
+          "only Anthropic's models.",
+    fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here.")
 
 #: The groups, in the order the page reads them.
 GROUPS = ("Chats", "Heartbeat", "Runs and helpers", "Pages", "Genes", "Mail", "Slack",
@@ -498,26 +511,28 @@ USES: tuple[Use, ...] = (
         purposes=("incubator_gist",)),
     # Petar, 4 November 2026: Trials (`rouh/trials/`). A made-up person tries each change a person will
     # see, one step at a time, on the Smart tier, and the problems they name are matched against the list.
+    # Petar, 1 December 2026: "can you move testing trials to claude code please?" Every one of them asks
+    # Claude Code on the subscription (`claude_code`), never the per-use API.
     Use("trial_tester", "Genes", "Trials tester",
         "Plays a made-up person trying a change on a phone, one screen at a time: says what it sees, "
         "thinks and does, and every moment that confuses it.",
-        purposes=("trial_tester",)),
+        purposes=("trial_tester",), **_TRIALS_ON_CLAUDE_CODE),
     Use("trial_matcher", "Genes", "Trials: the same problem again",
         "Says whether a problem a trial found is one already on the list of problems, so it is "
         "counted again instead of written twice.",
-        purposes=("trial_matcher",)),
+        purposes=("trial_matcher",), **_TRIALS_ON_CLAUDE_CODE),
     Use("trial_writer", "Genes", "Trials: writing a new tester",
         "Writes the whole profile of a new made-up tester from one sentence describing them, for you to "
         "read and change before it is kept.",
-        purposes=("trial_writer",)),
+        purposes=("trial_writer",), **_TRIALS_ON_CLAUDE_CODE),
     Use("trial_discuss", "Genes", "Trials: talking a problem over",
         "Answers you in a problem's discussion on the Trials page, with the problem, its screenshot and "
         "the try it came from in front of it.",
-        purposes=("trial_discuss",)),
+        purposes=("trial_discuss",), **_TRIALS_ON_CLAUDE_CODE),
     Use("trial_step_names", "Genes", "Trials: naming each step",
         "Gives each step of a try a short name for what the tester was doing, such as \"Looking for the "
         "memory link\", once, for a try from before testers named their own steps.",
-        purposes=("trial_step_names",)),
+        purposes=("trial_step_names",), **_TRIALS_ON_CLAUDE_CODE),
     Use("gene_match", "Genes", "Genes for you from the Gene Pool",
         "Picks the Gene Pool's genes and branches that fit how you use Rouh, says why, and may "
         "propose how one should be different for you.",
@@ -1411,6 +1426,21 @@ def second_opinion(use_id: str, first: str, org_id: str | None = None, cfg=None)
         if model != first and company(model) != company(first) and now.can_ask(model):
             return Pair(model, standard.effort(model, now.doc))
     return None
+
+
+def next_claude_model(first: str) -> str:
+    """The Claude model after `first` on the Models page's own list of Anthropic's models
+    (`config.ANTHROPIC_CHOICES`), for a use asked of Claude Code (`Use.claude_code`) whose model
+    refused: Claude Code asks only Anthropic's, and a subscription use never falls back to the
+    per-use API. "" when there is no other."""
+    from .config import ANTHROPIC_CHOICES, current_model
+
+    models = [m for m, _ in ANTHROPIC_CHOICES]
+    first = current_model(first)
+    if first not in models:
+        return models[0] if models else ""
+    after = models[models.index(first) + 1:] + models[:models.index(first)]
+    return after[0] if after else ""
 
 
 def put_share(org_id: str, which: str, on: bool, *, per_day=None, by: str = "", cfg=None) -> None:

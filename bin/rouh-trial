@@ -42,8 +42,9 @@
 with the test world's own account first when it lands on the sign-in page (a person who has had Rouh for
 two weeks is signed in already), and then, step by step, shows Rouh's tester only what a person sees: a
 picture of the screen, the words on it, and a number beside each thing that can be pressed or typed in,
-with the words on that thing. The tester, on the model the Models page has for "Trials tester", says what
-it sees, thinks and does; this does it, until the tester is done or gives up, or 30 steps.
+with the words on that thing. The tester, on the model the Models page has for "Trials tester", asked of
+Claude Code on the subscription and never of the per-use API, says what it sees, thinks and does; this does
+it, until the tester is done or gives up, or 30 steps.
 
 It ends with PASS (the person managed it, and nothing stopped or confused them) or FAIL, the problems, and
 the trial's page in Rouh, and exits 0 for PASS, 1 for FAIL, 2 when it could not run. When the person has
@@ -397,7 +398,7 @@ def run(a) -> int:
                 # (trials 8 and 9, the first screen after signing in).
                 if a.given and "/login" in page.url:
                     obs["given"] = a.given
-                got = call({"action": "step", "trial": t["number"], "observation": obs}, timeout=300, soft=True)
+                got = call({"action": "step", "trial": t["number"], "observation": obs}, timeout=600, soft=True)
                 if not got.get("ok") and "said nothing" in str(got.get("error") or ""):
                     # The tester's model stopped answering (trial 17, a refusal at step 19): the try ends
                     # there and keeps every problem found so far, rather than being thrown away as broken.
@@ -422,7 +423,7 @@ def run(a) -> int:
         print(f"Trial {t['number']} could not finish: {why}")
         return 2
     if finished is None:
-        finished = call({"action": "finish", "trial": t["number"], "why": ""}, timeout=300)["trial"]
+        finished = call({"action": "finish", "trial": t["number"], "why": ""}, timeout=600)["trial"]
     return report(finished)
 
 

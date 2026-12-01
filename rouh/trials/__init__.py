@@ -8,7 +8,9 @@ real browser, at a phone's size, thinking out loud. Playwright says the change w
 person can use it. Their reports are kept apart, and a gene passes both.
 
 **The tester** is the model on the Smart tier (the use `trial_tester`, `rouh/modeldefaults.py`),
-asked one step at a time through the LLM service. Its whole context is its tester's profile (a row,
+asked one step at a time through the LLM service, which asks Claude Code on the subscription for
+every use of Trials and never the per-use API (Petar, 1 December 2026: "can you move testing trials
+to claude code please?", `Use.claude_code`, `one/claude_ask.py`). Its whole context is its tester's profile (a row,
 `TrialTester`, the person's own, written in the second person; the first two come from `personas/`), a short brief of what Rouh is to them (`BRIEF`), the goal in the
 persona's own words, and how to test (`GUIDANCE`). It sees what a person sees and nothing else: the
 screen as a picture, the words on it, and a number beside each thing that can be pressed or typed

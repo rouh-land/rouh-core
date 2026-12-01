@@ -384,7 +384,12 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     list from another provider that can be asked here (`modeldefaults.second_opinion`:
     the same list the Models page shows, in its order). What comes back says which
     model answered (`Answer.model`), and `usage["refused"]` names each model that
-    refused on the way (the last one too, when every one refused). Nothing on the Models page changes."""
+    refused on the way (the last one too, when every one refused). Nothing on the Models page changes.
+
+    A use the Models page runs on Claude Code (`Use.claude_code`: Trials, Petar, 1 December 2026)
+    is asked of Claude Code on the subscription through the one program (`ask_claude_code`), never
+    of the per-use API, and has no double calls; its refused answer is asked of the next Claude
+    model on the Models page's list (`modeldefaults.next_claude_model`), still on Claude Code."""
     from . import modeldefaults
     from .config import config as _config
 
@@ -401,6 +406,25 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     if pair.model == modeldefaults.NONE:
         raise Cannot(f"{modeldefaults.BY_ID[use].name} has no model it can ask here: "
                      "no provider on its list has a key")
+    if getattr(modeldefaults.BY_ID.get(use), "claude_code", False):
+        # Asked of Claude Code on the subscription, never of the per-use API (`ask_claude_code`).
+        got = await ask_claude_code(pair.model, pair.effort, system=system, messages=messages,
+                                    timeout=timeout, use=use, subject=subject)
+        if past_refusal and refused(got):
+            # Claude Code has already asked again by itself (`safety_stops`), so the next Claude
+            # model on the Models page's list is asked, still on the subscription: never the per-use
+            # API (Petar, 1 December 2026; Opus 5.5's safeguards stop the tester, Sonnet 5 answers).
+            gone = [got.model]
+            nxt = modeldefaults.next_claude_model(got.model)
+            if nxt:
+                log.info("%s: %s refused on Claude Code, so %s is asked", use, got.model, nxt)
+                level = await asyncio.to_thread(standard_effort, nxt, org)
+                got = await ask_claude_code(nxt, level, system=system,
+                                            messages=messages, timeout=timeout, use=use, subject=subject)
+                if refused(got):
+                    gone.append(got.model)
+            got.usage = {**(got.usage or {}), "refused": gone}
+        return got
     said = {"purpose": purpose or use}
     if session_id:
         said["session_id"] = session_id
@@ -417,6 +441,45 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         double(use, got, system=system, messages=messages, max_tokens=max_tokens, who=who,
                org_id=org, cfg=cfg)
     return got
+
+
+async def ask_claude_code(model: str, effort: str, *, system: str = "", messages, timeout: float | None = None,
+                          use: str = "", subject: str = "") -> Answer:
+    """Ask Claude Code one question on the worker's own Claude sign-in, through the one program
+    (`one/claude_ask.py`), for a use the Models page runs on Claude Code (`Use.claude_code`: Trials,
+    Petar, 1 December 2026). Nothing is asked of the per-use API, and nothing is written to the log
+    of paid requests, since the subscription is not paid per call: `usage["list_usd"]` says what
+    the same call would have cost at list prices, and `usage["plan"]` that it was on the plan.
+    Raises `Cannot` when Claude Code cannot be asked here."""
+    from .config import effort_for
+    from .one_client import OneClient, OneRefused, OneUnavailable
+
+    wait = float(timeout or 300)
+    level = effort_for(model, effort if effort not in ("", "none") else "low")
+    try:
+        said = await OneClient(timeout=wait + 30).ask(
+            "claude_ask", system=system, messages=messages, model=model, effort=level, timeout=wait)
+    except OneUnavailable as exc:
+        raise Cannot(f"it asks Claude Code through the one program, and {str(exc)[:1].lower()}{str(exc)[1:]}")
+    except OneRefused as exc:
+        raise Cannot(str(exc))
+    usage = dict(said.get("usage") or {})
+    usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))
+    log.info("%s%s: Claude Code on the subscription, %s, %s ms, %s in / %s out, $%.4f at list prices",
+             use, f" ({subject})" if subject else "", model, said.get("ms"), usage.get("input_tokens"),
+             usage.get("output_tokens"), usage["list_usd"])
+    return Answer(text=str(said.get("text") or ""), model=model, effort=effort, ms=int(said.get("ms") or 0),
+                  usage=usage)
+
+
+def standard_effort(model: str, org: str | None = None) -> str:
+    """The level a model is asked at by the model standard (`modelstandard.effort`)."""
+    from . import modeldefaults
+
+    try:
+        return modeldefaults.standard.effort(model, modeldefaults.Now(org).doc)
+    except Exception:  # noqa: BLE001 - no level is the model's own default
+        return ""
 
 
 def refused(got: Answer) -> bool:

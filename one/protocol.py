@@ -57,7 +57,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof", "claude_ask"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 
@@ -564,6 +564,19 @@ class Client:
         sent through the key proxy, which adds the installation's key.
         """
         return await self.p.claude_signin.handle(str(m.get("do") or "status"), m)
+
+    async def _do_claude_ask(self, m):
+        """One question asked of Claude Code on the worker's own Claude sign-in, for a use the
+        Models page runs on Claude Code (one/claude_ask.py, Petar, 1 December 2026: Trials).
+
+        ``system``, ``messages`` (Anthropic's shape, pictures and all), ``model``, ``effort`` and
+        ``timeout``; answers ``text``, ``model``, ``usage`` and ``list_usd``.
+        """
+        from . import claude_ask
+
+        return await claude_ask.ask(system=str(m.get("system") or ""), messages=m.get("messages"),
+                                    model=str(m.get("model") or ""), effort=str(m.get("effort") or ""),
+                                    timeout=float(m.get("timeout") or 300), claude=self.p.settings.claude)
 
     async def _do_codex_signin(self, m):
         """Rouh's page signs Codex in with a ChatGPT plan, in the containers (one/codex_signin.py).
