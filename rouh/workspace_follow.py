@@ -50,8 +50,8 @@ def enabled() -> bool:
     return os.environ.get("ROUH_WORKSPACE_FOLLOW", "") == "1" and bool(config.assistant_repo)
 
 
-def _git(*args: str, where: str | None = None, timeout: float = 120):
-    return gitutil.run(where or config.assistant_repo, *args, timeout=timeout)
+def _git(*args: str, where: str | None = None, timeout: float = 120, feed: str | None = None):
+    return gitutil.run(where or config.assistant_repo, *args, timeout=timeout, feed=feed)
 
 
 def _remote_url() -> str:
@@ -95,6 +95,48 @@ def follow_once() -> str:
     return "; ".join(d for d in did if d) or "level"
 
 
+#: How long a change in the live checkout that main does not have holds the move onto main. Past
+#: it, the save had its turn and did not take it (a merge that met in the same lines, said in the
+#: log by `rouh/saving.py`), and the checkout moves as it always did.
+HOLD_SECONDS = float(os.environ.get("ROUH_WORKSPACE_FOLLOW_HOLD", "300"))
+
+
+def unsaved(want: str) -> list[str]:
+    """The files of Rouh's live checkout that hold a change main at `want` does not have, made in
+    the last `HOLD_SECONDS`: what moving the checkout onto `want` would throw away.
+
+    The move is `git checkout --force`, which puts every tracked file back as main has it. Every
+    save of Rouh's moves main, so the next pass moved the checkout onto the save, and a change
+    made between the save and the move was gone: the owner's Done on a task's open item, written
+    a moment after Rouh saved the notes (the stack test's gene.open-items, 1 December 2026). A
+    file whose content is already main's is not held: saved, or changed the same way there."""
+    changed = _git("diff", "--name-only", "--relative", "-z", "HEAD").stdout
+    paths = [p for p in changed.split("\0") if p]
+    if not paths:
+        return []
+    now = time.time()
+    root = config.assistant_repo
+    fresh = []
+    for rel in paths:
+        try:
+            if now - os.stat(os.path.join(root, rel)).st_mtime <= HOLD_SECONDS:
+                fresh.append(rel)
+        except OSError:
+            continue  # taken away here: nothing of it to lose
+    if not fresh:
+        return []
+    mine = _git("hash-object", "--stdin-paths", feed="\n".join(fresh) + "\n").stdout.split()
+    theirs = {}
+    listed = _git("ls-tree", "-z", want, "--", *fresh).stdout
+    for row in listed.split("\0"):
+        info, _, rel = row.partition("\t")
+        if rel and info:
+            theirs[rel] = info.split()[-1]
+    if len(mine) != len(fresh):
+        return fresh
+    return [rel for rel, blob in zip(fresh, mine) if theirs.get(rel) != blob]
+
+
 def move_live() -> tuple[str, str]:
     """Rouh's live checkout moved onto the workspace's main. Returns (the commit it holds now, what
     it did in a few words, "" when it was already there); the commit is "" when main could not be
@@ -106,6 +148,21 @@ def move_live() -> tuple[str, str]:
     head = _git("rev-parse", "--verify", "-q", "HEAD").stdout.strip()
     if not want or want == head:
         return want or head, ""
+    held = unsaved(want)
+    if held:
+        # A change made in the live checkout since Rouh's last save: saved first, then moved.
+        from . import saving
+
+        saving.poke()
+        saving.wait(60)
+        if _git("fetch", "--quiet", "origin").returncode == 0:
+            want = _git("rev-parse", "--verify", "-q", "origin/main").stdout.strip() or want
+        if want == head:
+            return head, ""
+        held = unsaved(want)
+        if held:
+            more = f" (and {len(held) - 1} more)" if len(held) > 1 else ""
+            return head, f"held where it is: {held[0]}{more} has a change not saved yet"
     moved = _git("checkout", "--quiet", "--force", "-B", "main", want)
     if moved.returncode:
         return head, "could not move onto main: " + (moved.stderr or moved.stdout).strip()[:200]

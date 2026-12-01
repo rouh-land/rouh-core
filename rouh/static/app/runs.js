@@ -4650,9 +4650,10 @@ var WS = { tasks: [] };
    `taskData` is the task's steps, for the breadcrumb; `title` is the loaded
    page's own title, read out of its markup as it arrived. `chats` is the
    chats a task's page lists as they were when it loaded
-   (`canvasChatsFollow`). */
+   (`canvasChatsFollow`). `follow` is the task the chat on screen became while Anatomy was open,
+   {chat, task}, whose page goes on the canvas once Anatomy is closed (`ownerFollow`). */
 var CANVAS = { mode: 'now', at: '', task: '', step: '', redraw: false,
-               taskData: null, stepData: null, title: '', chats: '' };
+               taskData: null, stepData: null, title: '', chats: '', follow: null };
 
 function applyWorkspace(list) {
   if (!Array.isArray(list)) return;
@@ -9742,9 +9743,22 @@ function settingsClose() {
   settingsPages('');
   showLayer(null);
   orbPlace(orbWanted());
-  // And back to whatever Settings was opened over (see 10f).
+  // And back to whatever Settings was opened over (see 10f), unless the chat on screen became a
+  // task meanwhile: then that task's page, beside it, as it would have been (`ownerFollow`).
   var from = SETTINGS.from;
   SETTINGS.from = null;
+  var follow = CANVAS.follow;
+  CANVAS.follow = null;
+  if (follow && !standingDown && !ADDR.wanted && !contentOpen() && CHATS && CHATS.active === follow.chat) {
+    var chat = chatById(follow.chat);
+    if (chat && chat.task === follow.task && !canvasOn(follow.task)) {
+      shared.THREAD_ASKED = follow.task;
+      CANVAS.redraw = true;
+      try { canvasTask(follow.task); } finally { CANVAS.redraw = false; }
+      chatIsWanted();
+      return;
+    }
+  }
   settingsBack(from);
 }
 

@@ -5,7 +5,7 @@
  */
 import { askDelete, CANVAS, canvasChatsFollow, canvasOn, canvasTask, CLOCK, goalsViewing, goNow,
   openTaskThread, openUnder, ownerWords, projectById, projectParts, renderThreads, tasksFrame,
-  startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName } from 'app/runs.js';
+  settingsViewing, startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName } from 'app/runs.js';
 import { shared } from 'app/shared.js';
 import { $, el, linkFresh, linkTo, now } from 'app/helpers.js';
 import { tabChatKeep } from 'app/settings.js';
@@ -747,6 +747,11 @@ function ownerFollow() {
   OWNED = { chat: CHATS.active || '', task: task };
   if (!task || !was.chat || was.chat !== OWNED.chat || was.task === task) return;
   if (ADDR.front || canvasOn(task)) return;
+  // Not over Anatomy. Loading the task's page closed it under the person: a run they had asked
+  // for in this chat landed while they were on Connections, and the page they were reading went
+  // (the stack test's agents.subscriptions, 1 December 2026). The task's page goes on the canvas
+  // when Anatomy is closed instead (`settingsClose`).
+  if (settingsViewing()) { CANVAS.follow = { chat: OWNED.chat, task: task }; return; }
   shared.THREAD_ASKED = task;
   CANVAS.redraw = true;
   try { canvasTask(task); } finally { CANVAS.redraw = false; }
