@@ -147,7 +147,7 @@ def take(bundle: Path) -> dict:
         answer = guardface.ask("propose", commit=commit, why=why, by=str(meta.get("by") or "a run")[:80],
                                timeout=3600.0)
     except guardface.Refused as exc:
-        return {"ok": False, "commit": commit, "refused": str(exc)}
+        return {"ok": False, "commit": commit, "refused": str(exc), "why": why}
     except guardface.Unavailable as exc:
         return {"ok": False, "commit": commit, "error": str(exc)}
     commits = (_git("rev-list", "--reverse", f"{base}..{commit}").stdout.split() if base else []) or [commit]
@@ -238,7 +238,35 @@ def quiet(got: dict) -> tuple[str, str] | None:
     refused = str(got.get("refused") or "")
     if refused.startswith("Waiting for a Rouh update"):
         return "A change of Rouh's code waits for a Rouh update", refused[:900]
+    failed = _failed_checks(refused, str(got.get("why") or ""))
+    if failed:
+        return "A change Rouh made to itself did not pass its tests", failed[:900]
     return "A change of Rouh's code did not go live", (refused or str(got.get("error") or ""))[:900]
+
+
+#: The protected core's own words for a change whose checks failed (`guard/rouh_guard/changes.py`):
+#: "<commit> did not pass its checks, so it does not run. What failed: ... It is kept on the branch <b>."
+_FAILED = re.compile(r"^(?P<commit>[0-9a-f]{7,40}) did not pass its checks, so it does not run\. "
+                     r"What failed: (?P<what>.*?)(?: It is kept on the branch (?P<branch>\S+?)\.)?$", re.S)
+
+
+def _failed_checks(refused: str, why: str = "") -> str:
+    """The protected core's refusal of a change that failed its checks, in plain words, or "" for any
+    other refusal.
+
+    Workspace task 197, step 197-22 (item 15 of 197-09, the ten likely failures): the core said
+    "<commit> did not pass its checks, so it does not run ... kept on the branch ...", a number and two
+    words of git a newcomer cannot read. The core is the part a Rouh cannot change, and its words wait
+    for its next release, so they are said again here, in Rouh's own code, the way Rouh says them (step
+    197-29): what the change was, that nothing changed, that the work is kept, then what failed."""
+    found = _FAILED.match(refused.strip())
+    if not found:
+        return ""
+    what = " ".join(why.split()).rstrip(".")
+    named = f"Rouh's change \"{what[:160]}\"" if what else "A change Rouh made to its own code"
+    kept = f" (on the branch {found['branch']})" if found["branch"] else ""
+    return (f"{named} did not pass its tests, so it was not put in. Nothing changed: Rouh runs as before. "
+            f"The work is kept{kept}. What failed: {found['what'].strip()}")
 
 
 class Watch:
