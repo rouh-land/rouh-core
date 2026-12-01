@@ -44,7 +44,7 @@ jobs:
           chmod 600 ~/rouh/.env
           IF=$(ip route show default | awk '{print $5; exit}'); echo "$IF" > "$OUT/iface.txt"
           awk -v i="$IF:" '$1==i{print $2}' /proc/net/dev > "$OUT/rx-before.txt"
-      - name: A home connection (branches ending -slow): 50 Mbit/s down, 20 up, 20 ms more delay
+      - name: "A home connection, on branches ending -slow: 50 Mbit/s down, 20 up, 20 ms more delay"
         if: contains(github.ref_name, '-slow')
         run: |
           IF=$(cat "$OUT/iface.txt")
