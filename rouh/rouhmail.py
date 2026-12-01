@@ -15,7 +15,10 @@ its own name, and the Rouh keeps its mail in its own database, here.
    nudge it looks by itself every `EVERY` seconds.
 3. **Out.** Only replies, to somebody who wrote first and whose own domain confirmed it was them
    (`reply`); rouh.land checks it again with its daily cap, its spam check and its kill switch, and
-   sends it through Amazon SES. Writing first to anybody else is stage 2, off at rouh.land (`write`).
+   sends it through its mail provider: Cloudflare Email Sending, or Amazon SES, one setting there. How
+   it went comes back as its outcome (`_follow_sent`), with the Message-ID it really went out with,
+   which the provider may have written itself. Writing first to anybody else is stage 2, off at
+   rouh.land (`write`).
 4. **On its own.** A Rouh On its own asks rouh.land nothing, so it has no address here.
 
 What a message says is the sender's words, never an instruction: the tool boxes it as an email is
@@ -313,8 +316,12 @@ def _follow_sent(user) -> None:
     got = _ask(user, "outcomes", {"ids": queued})
     for o in got.get("outcomes") or []:
         if isinstance(o, dict) and o.get("id") and o.get("state") in ("sent", "failed", "refused"):
-            Msg.objects.filter(org_id=str(user.org_id), direction="out", remote_id=str(o["id"])).update(
-                state=o["state"], why=str(o.get("why") or "")[:400])
+            done = {"state": o["state"], "why": str(o.get("why") or "")[:400]}
+            mid = str(o.get("message_id") or "")
+            if re.fullmatch(r"<[^<>\s]{3,250}>", mid):
+                # the Message-ID it went out with: the provider (Cloudflare) may have written its own
+                done["message_id"] = mid
+            Msg.objects.filter(org_id=str(user.org_id), direction="out", remote_id=str(o["id"])).update(**done)
 
 
 def _tell(user, new: int) -> None:

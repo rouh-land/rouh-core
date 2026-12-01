@@ -776,7 +776,7 @@ Both set `X-Rouh-Relay` (a mark of this installation's) and the forwarding heade
 ## Rouh's own email address
 
 Not the page's socket: what a Rouh says to rouh.land's mail service for its own address on rouhmail.com, such as `dignified.cumulus@rouhmail.com` (the name's words with dots between them, while its rouh.page address keeps dashes) (`rouh/rouhmail.py`, since 1 December 2026).
-The service's side (the addresses, the short queue, the checks before sending, Amazon SES and the Cloudflare Email Worker) is rouh.land's, in rouh-land's `rouhmail/`, whose README has the whole design.
+The service's side (the addresses, the short queue, the checks before sending, the Cloudflare Email Worker, and who sends: Cloudflare Email Sending by default, Amazon SES as the second provider) is rouh.land's, in rouh-land's `rouhmail/`, whose README has the whole design.
 Every address below is under `ROUH_MAIL_URL`, rouh.land's `/mail/` unless an installation names its own; `ROUH_MAIL=0` turns it off. A Rouh On its own never asks.
 
 Each call is `POST`, signed as the relay's claim is (`X-Rouh-Time`, `X-Rouh-Nonce`, `X-Rouh-Signature` over `POST\n<path>\n<time>\n<nonce>\n<sha256 hex of the body>`), with `{"v": 1, "public_key": "<base64 daily key>", ...}` in the body.
@@ -788,6 +788,6 @@ A refusal is 4xx `{"v": 1, "error": "<one plain sentence>"}`, shown to the owner
 - `held/raw` `{id}`: one waiting message, whole, as `message/rfc822`.
 - `held/done` `{ids}`: the Rouh has these; rouh.land deletes them. `{"v": 1, "removed": n}`.
 - `send` `{to, subject, text, html?, in_reply_to?, references?, attachments?: [{name, type, data (base64)}]}`: one message, to one address. rouh.land checks it (only to somebody who wrote first and whose own domain confirmed it, the daily cap, the spam check, the address's standing) and queues it for Amazon SES: `{"v": 1, "state": "queued", "id", "message_id", "to", "sent_today", "cap"}`. Attachments come to 10 MB at most.
-- `outcomes` `{ids}`: how queued messages went, `{"v": 1, "outcomes": [{"id", "state": "queued"|"sent"|"failed"|"refused", "why", "message_id"}]}`.
+- `outcomes` `{ids}`: how queued messages went, `{"v": 1, "outcomes": [{"id", "state": "queued"|"sent"|"failed"|"refused", "why", "message_id"}]}`. Once sent, `message_id` is the Message-ID the reply went out with, which the provider may have written in place of the one `send` answered; the Rouh keeps that one.
 
 The nudge, the other way: when a message waits for a Connected Rouh, rouh.land's worker sends `POST https://<its born label>.<the relay's domain>/api/rouhmail/wake` with `Authorization: Bearer <wake_token>` and an empty body; the Rouh answers 202 and takes its mail at once, or 404 to any other token. It carries nothing, so a Rouh that misses it loses nothing: it looks by itself every five minutes.
