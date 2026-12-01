@@ -1,0 +1,14 @@
+09:32:02     0s started: sh -c curl -fsSL https://rouh.land/install.sh | sh
+09:32:03     1s asked: Go on\? \[Y/n\]
+09:32:27    25s asked: Just for Rouh\? \[y/N\]
+09:32:27    25s asked: Type a number to switch it, or press Enter
+09:33:55   113s asked: Connected or Independent\?
+09:33:55   113s asked: First name:
+09:33:55   113s asked: Last name \(only one name
+09:33:55   113s asked: Email:
+09:33:55   113s asked: Your time zone
+09:33:55   113s asked: Password \(hidden\):
+09:33:55   113s asked: The same password again \(hidden\):
+09:33:56   114s asked: Code:
+09:33:56   114s waiting for the emailed code
+09:34:48   166s the emailed code came in
