@@ -93,6 +93,39 @@ async def _first_of(work: asyncio.Future, stop: asyncio.Event | None):
     raise _Stopped()
 
 
+async def _quiet_guard(reading: asyncio.Future, said, *, company: str = "",
+                       tick: float = 2.0):
+    """`reading`, one request of the answer, watched for a model that says nothing at all.
+
+    Nothing on the wire for `retrying.QUIET_NOTICE` seconds, not even a ping, and the label in
+    place of the dots says so (`turntrace.Trace.quiet`); for `retrying.QUIET_GIVE_UP` seconds,
+    while `said()` is still false, and the request is closed and `retrying.Quiet` raised, which
+    the turn's retries take from there. Cancelled, it cancels the request with it.
+    """
+    from . import turntrace
+
+    trace = turntrace.current()
+    try:
+        while True:
+            done, _ = await asyncio.wait({reading}, timeout=tick)
+            if done:
+                return reading.result()
+            quiet = trace.quiet_for() if trace is not None else None
+            if quiet is None or quiet < retrying.QUIET_NOTICE:
+                continue
+            trace.quiet(quiet, company)
+            if quiet >= retrying.QUIET_GIVE_UP and not said():
+                reading.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await reading
+                raise retrying.Quiet(quiet)
+    except asyncio.CancelledError:
+        reading.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await reading
+        raise
+
+
 #: Tool calls left running after the turn that asked for them was stopped. The
 #: event loop keeps only a weak reference to a task, so without somewhere to
 #: hold them they can be collected half way through - and half way through is
@@ -1982,6 +2015,10 @@ class Brain:
                 # takes which try this is with it into the log of requests.
                 with llmlog.about(attempt=attempt):
                     reading = asyncio.ensure_future(pump())
+                # A model that stays quiet is said on the label within seconds and asked again
+                # after a minute, not left to Anthropic's ten-minute wait (`retrying.Quiet`).
+                reading = asyncio.ensure_future(_quiet_guard(
+                    reading, lambda: len(full_text) > said_before, company=PROVIDER_NAMES.get(ANTHROPIC, "")))
                 try:
                     final = await _first_of(reading, stop)
                     break
@@ -1995,7 +2032,7 @@ class Brain:
                         await reading
                     stopped = True
                     break
-                except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+                except (anthropic.APIStatusError, anthropic.APIConnectionError, retrying.Quiet) as exc:
                     spoke = len(full_text) > said_before
                     if not unthought and retrying.is_unbound_thinking(exc):
                         # Something in front of this turn's thinking changed
@@ -2963,6 +3000,9 @@ def _friendly(exc: anthropic.APIStatusError) -> str:
     22 September 2026 an overloaded model reached the person as "The model call
     failed (200)", which reads as a bug in Rouh rather than a busy model.
     """
+    if isinstance(exc, retrying.Quiet):
+        return ("Anthropic took my question and then said nothing for minutes: it is too busy right now. "
+                "Nothing is wrong on your side: ask me again in a few minutes.")
     mine = spending_limit.words_of(exc)
     if mine:
         return mine

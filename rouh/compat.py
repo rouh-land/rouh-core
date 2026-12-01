@@ -48,8 +48,8 @@ from types import SimpleNamespace
 
 from . import (attachments, chatkinds, context_editing, costs, key_trouble, llm, llmlog, modelstandard, replymode, spending_limit,
                retrying, toolsearch, turnmarks)
-from .brain import (_first_of, _is_stopped, _let_it_finish, _said_timing, _split_sentences, _Stopped,
-                    _timed, _without_marks)
+from .brain import (_first_of, _is_stopped, _let_it_finish, _quiet_guard, _said_timing, _split_sentences,
+                    _Stopped, _timed, _without_marks)
 from .config import PROVIDER_NAMES, model_name, provider_of, wire_model
 from .luna import should_retry, too_long
 
@@ -221,6 +221,8 @@ class _Turn:
 
 
 def _failure(exc) -> bool:
+    if isinstance(exc, retrying.Quiet):
+        return True
     try:
         import openai
     except ImportError:                                  # pragma: no cover
@@ -230,6 +232,10 @@ def _failure(exc) -> bool:
 
 def friendly(exc, model: str) -> str:
     """The failure, in one sentence, for the screen and the voice."""
+    if isinstance(exc, retrying.Quiet):
+        who = PROVIDER_NAMES.get(provider_of(model), "The provider")
+        return (f"{who} took my question and then said nothing for minutes: it is too busy right now. "
+                "Nothing is wrong on your side: ask me again in a few minutes.")
     mine = spending_limit.words_of(exc)
     if mine:
         return mine
@@ -330,6 +336,12 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
             now.sent_at = time.monotonic()
             with llmlog.about(attempt=attempt):
                 reading = asyncio.ensure_future(now.pump(request))
+            if provider_of(model) != llm.LOCAL:
+                # A busy model said within seconds (`brain._quiet_guard`); not a model on the
+                # owner's own machine, which can read a long prompt for minutes before its first word.
+                reading = asyncio.ensure_future(_quiet_guard(
+                    reading, lambda: len(now.full_text) > said_before,
+                    company=PROVIDER_NAMES.get(provider_of(model), "")))
             try:
                 got = await _first_of(reading, stop)
                 break

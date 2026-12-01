@@ -125,6 +125,9 @@ class Trace:
         self._sent_at = 0.0
         self._pending: asyncio.TimerHandle | None = None
         self._keeping: asyncio.TimerHandle | None = None
+        #: When each request of the answer last heard anything at all from its model, a ping
+        #: included (`heard`), in time.monotonic(): how long it has been quiet (`quiet_for`).
+        self._heard: dict[str, float] = {}
         try:
             self.loop = asyncio.get_running_loop()
         except RuntimeError:
@@ -271,8 +274,37 @@ class Trace:
         n = sum(1 for lane in self.lanes if lane["kind"] == "model") + 1
         if n == 1 and self._ready_ms is not None:
             self.waited("Getting the request ready", self.started_at + self._ready_ms / 1000)
-        return self.start("model", self.model and model_name(self.model) or "The model",
-                          model=self.model, phase=WAITING, request=n)
+        lane_id = self.start("model", self.model and model_name(self.model) or "The model",
+                             model=self.model, phase=WAITING, request=n)
+        self._heard[lane_id] = time.monotonic()
+        return lane_id
+
+    def heard(self, lane_id: str) -> None:
+        """Something came down the request's stream, a ping included (`llmlog.Entry.took`): it is not
+        quiet, and a label that said it was goes back to what the model is doing."""
+        if not lane_id:
+            return
+        self._heard[lane_id] = time.monotonic()
+        lane = self._by.get(lane_id)
+        if lane is not None and lane.get("quiet_s"):
+            self.update(lane_id, quiet_s=0)
+
+    def quiet_for(self) -> float | None:
+        """How long the newest running request of the answer has heard nothing from its model, in
+        seconds; None when no request is running."""
+        with self._lock:
+            running = [lane["id"] for lane in self.lanes if lane["kind"] == "model" and lane["state"] == RUNNING]
+        if not running or running[-1] not in self._heard:
+            return None
+        return time.monotonic() - self._heard[running[-1]]
+
+    def quiet(self, seconds: float, company: str = "") -> None:
+        """The newest running request has heard nothing for `seconds`: the label says so
+        (`brain._quiet_guard`), so a model that stays busy is never a silent chat."""
+        with self._lock:
+            running = [lane["id"] for lane in self.lanes if lane["kind"] == "model" and lane["state"] == RUNNING]
+        if running:
+            self.update(running[-1], quiet_s=int(seconds), company=company or None)
 
     def request_first(self, lane_id: str) -> None:
         """A request's first word or thought arrived (`llmlog.Entry.took`)."""
@@ -383,6 +415,10 @@ class Trace:
         if model:
             lane = model[-1]
             who = lane.get("model_name") or "The model"
+            if lane.get("quiet_s"):
+                company = lane.get("company") or "The company behind it"
+                return (f"No word from {who} for {lane['quiet_s']} s: {company} may be busy. "
+                        "Still trying")
             return {WAITING: f"Waiting for {who}'s first word", THINKING: f"{who} is thinking",
                     WRITING: f"{who} is writing", CALLING: f"{who} is choosing a tool"}.get(
                 lane.get("phase") or WAITING, f"{who} is answering")

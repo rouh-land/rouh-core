@@ -637,6 +637,7 @@ class Entry:
             if self.trace_lane:
                 self.trace.request_first(self.trace_lane)
         if self.trace_lane:
+            self.trace.heard(self.trace_lane)
             self._phase_of(chunk)
         self.chunks.append(bytes(chunk))
 

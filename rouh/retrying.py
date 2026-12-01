@@ -95,6 +95,33 @@ MAX_DELAY = 8.0
 MAX_SERVER_WAIT = 20.0
 
 
+#: A model that takes the request and then says nothing at all, not even the
+#: pings a stream sends while the model thinks, is a model that stays busy,
+#: and until 1 December 2026 the chat sat silent for as long as Anthropic's
+#: client waits by default, ten minutes (workspace task 197, step 197-22: more
+#: than four minutes of nothing in a test world). Now the label that replaces
+#: the dots says so once nothing has come for `QUIET_NOTICE` seconds, the
+#: request is asked again from the start once it has been quiet for
+#: `QUIET_GIVE_UP` seconds and has said nothing yet, and after `QUIET_ATTEMPTS`
+#: quiet requests the turn ends saying the model is too busy
+#: (`brain._quiet_guard`). Silence here is silence on the wire: a long think
+#: still streams, so it is never cut short by this.
+QUIET_NOTICE = 20.0
+QUIET_GIVE_UP = 60.0
+QUIET_ATTEMPTS = 2
+
+
+class Quiet(Exception):
+    """A request that heard nothing from its model for `seconds`, given up on."""
+
+    #: Read as Anthropic's own word for a busy model (`error_type_of`).
+    type = "overloaded_error"
+
+    def __init__(self, seconds: float):
+        super().__init__(f"no word from the model for {seconds:.0f} s")
+        self.seconds = seconds
+
+
 def status_of(exc) -> int | None:
     """The HTTP status an exception carries, however the SDK spelled it."""
     for attr in ("status_code", "status"):
@@ -169,6 +196,9 @@ def should_retry(exc, *, attempt: int, attempts: int = ATTEMPTS,
     """
     if said_anything:
         return False
+    if isinstance(exc, Quiet):
+        # Each one already waited a minute: one more try, never four.
+        return attempt < min(attempts, QUIET_ATTEMPTS)
     if attempt >= attempts:
         return False
     return is_retryable(exc)
@@ -235,6 +265,8 @@ def delay_for(attempt: int, exc=None, *, base: float = BASE_DELAY,
     the bound. Everybody waiting exactly the same doubling number of seconds is
     how an overloaded model stays overloaded.
     """
+    if isinstance(exc, Quiet):
+        return 0.0                               # it has waited long enough already
     asked = server_wait(exc, now=now) if exc is not None else None
     if asked is not None and asked <= MAX_SERVER_WAIT:
         # The server knows when its own bucket refills. A little jitter still,
@@ -409,6 +441,9 @@ def said(exc, *, model: str, attempt: int, seconds: float) -> str:
     nobody could make sense of; its error type is the thing that is true.
     """
     status, kind = status_of(exc), error_type_of(exc)
+    if isinstance(exc, Quiet):
+        return (f"{model} said nothing for {exc.seconds:.0f}s on attempt {attempt}; "
+                "asking again now")
     if is_failure_status(status):
         what = f"HTTP {status}"
     elif kind:
