@@ -1,0 +1,300 @@
+INFO:     23.21.162.156:0 - "GET /login HTTP/1.1" 200 OK
+2026-12-01 09:06:24,154 INFO rouh every change catch-up: {'gene_therapy': 0, 'read': 1, 'entries': 1}
+2026-12-01 09:06:24,807 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     142.252.248.162:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     127.0.0.1:32772 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:06:25,867 INFO rouh.web.relay phone sign-in: rouh+t17632x1r2@bigbongo.ai signed in on a phone from 18.214.123.177
+INFO:     18.214.123.177:0 - "GET /phone/in?code=<hidden> HTTP/1.1" 303 See Other
+INFO:     172.20.0.4:54704 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET / HTTP/1.1" 302 Found
+INFO:     18.214.123.177:0 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01 09:06:26,644 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:06:26,647 WARNING django.request Unauthorized: /
+INFO:     142.252.248.213:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     18.214.123.177:0 - "GET /a/a9079800c8/controlroom.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/16a5392aca/menu.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ba8e698566/xterm.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3daa758788/app.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/7abeecb378/synapse.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/84e0ec7268/personlinks.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/47fb3ec91e/heartbeatpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9812bc5e7c/personrelations.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/88f0a15b12/briefpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6dc32bc2e6/personaddresses.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/cec832d11a/paymentspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9b12489c39/keyspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e540634566/phonepage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a50d3ae684/shippingpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/4456f2aa93/chatappspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/2b063a1f58/signupspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6d0bd0e9a4/changespage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c50a944858/cloudflarepage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d79e4f09bd/slackpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/11e0d17fc9/dreamepage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/1b7f63901c/silospage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e09faa534d/huepage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/29df96dcc6/mcppage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/2f381c1713/birthpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/84fc4dd656/draftedits.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e7d4467cfd/handholdingpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b98e6b603b/genespage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d935c850b5/servicespage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/76ff18dc06/landaccountpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a0aeb2ee33/keepspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/974d54ef1e/notices.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/bbd9c51792/backupspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/f392006f36/statspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/71d23b3f90/receiptspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/82c8354e6c/decision.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9e8c5176c4/gatespage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6cb8dcbad7/permissionspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/7df814d437/homepage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3194c04169/homevacuum.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/50691612fd/decisionspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/650fa19ea3/actionspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/12e2a99b98/incubatorpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a70c10a011/trialspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e81bb6eac5/noticespage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/4ff6fcc3d8/evolutionpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/fbab059c97/thoughtspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9268e5160a/watchlistpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/1224ac6fb6/boxpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/273507a962/offline.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e3000aa52c/sourcespage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d23b0b0810/link/live.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/be9bbcd030/approvalspage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c06b8f3841/labels.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/13d9a26fa3/genelogpage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/85fc7ef15e/app/build_flow.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/317bde0a2f/app/attachments.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/42fa297622/app/build_faster.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/171e760f98/app/build_more.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/dc919391fd/app.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c35c4b64f8/app/composer_extras.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/65cae69d97/app/easy_start.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/18c585b390/app/feedback.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/969211d5c7/app/controls.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/7a1f1c0dd5/app/build_proof.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c0247f00e6/app/first_help.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/2e5318d4bd/app/cardblocks.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/2bb381c826/app/first_steps.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/391b477c10/app/demo.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/2020fd75ea/app/cards.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ac3b8b7673/app/compare.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/4fae390f80/app/first_week.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/564a975f2a/app/chats.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/994d1dd21a/app/focus.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/32af1dec2d/app/address.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/51366e58ef/app/firsttips.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b13e5a2209/app/help_spots.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a7ab0d3963/app/helpers.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/0bed041f82/app/mode_intro.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/58f0b9e9b7/app/navgroups.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/651d42e3f3/app/new_here.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/5951dd6f35/app/new_owner.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/8ff8ca51ae/app/newcomer.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/42d1e4ed5d/app/notices.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6b042b5528/app/nightly_first.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/f5dfa92cbe/app/subscriptions.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/433210c5f1/app/offline.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/dea5d8db2b/app/playback.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/8b8f26b586/personrelations.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/f5ad4c9690/keyspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b34dccb827/app/tips.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6e692241d3/app/tasks.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/2b50ee683a/menu.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/365229a5f9/app/transcript.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c84b415dfd/app/offsite_ask.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e370942a00/press.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/eddea9accc/app/turnline.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/116636b6f8/app/orb.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/07eaa542f4/app/voice.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9134161e7f/app/orb3d.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3ae33af6e8/personaddresses.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d999703f92/app/welcome.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/42cb1e1589/app/orb_cornfield.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c4e6337381/csrf.js HTTP/1.1" 200 OK
+2026-12-01 09:06:27,574 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /a/1f991ac3b4/xterm.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/4bbe8ac8a1/app/offlineview.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ef99547a2e/decision.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/f36c2eba87/controlroom.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b1c98f49b6/personlinks.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ccc95cb425/synapse.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ebe2c3b812/app/orb_costs.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/7c353940fd/app/shared.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/74ad8c9872/app/socket.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/63f7f3371c/app/reading.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3e9ae6f696/xterm-fit.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/75ce09d561/app/settings.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/03f3ec67fe/app/stars.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/365b8f66de/app/runs.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a7bdb397fd/app/orb_sound.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e8819d08fb/app/search.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ca9cb62bf8/app/orb_panel.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/582b9256ef/track.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/57387745fe/gatespage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/df4344727c/sourcespage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e718faff29/birthpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/39498ad3f8/landaccountpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/445ead00d6/statspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/86529f417f/signinpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ce224d27b7/questspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d40959a66e/decisionspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9922fbbc8c/actionspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6e55596f17/handholdingpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/df2fa46687/receiptspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9587e85470/homevacuum.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3a15b16486/homepage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b51260d381/approvalspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9c9fd5f8b7/phonepage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/81102ff627/permissionspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/da327cc28e/briefdoodle.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a751e4564d/briefpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d8bef0bd47/link/live.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6caa1c2fc0/shippingpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/bc7d94d3c3/genelogpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/5f5a8e3b3d/heartbeatpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/977daaa1a8/genepoolpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/84f2f710a0/beatspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a4430e23a2/paymentspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/5862d66ad5/labels.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/25fc9531cf/nightlyrunpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ff1805673a/trialspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3cc7319e7c/evolutionpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/546cb12921/thoughtspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3fd7ac41e3/noticespage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/1b791040c5/incubatorpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3698c673da/boxpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b5f510935c/watchlistpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/02549f2afe/cloudflarepage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/cacef0206a/signupspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/679030c008/draftedits.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/dac90c0f85/changespage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ffcc5dddff/chatappspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e71793059a/dreamepage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/682bd31ced/huepage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/47abe8c223/silospage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d9046cbc89/keepspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/00850fd963/mcppage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/be9160f174/slackpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/054beb464e/servicespage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/cffc931d2c/backupspage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/d08364c0c2/genespage.js HTTP/1.1" 200 OK
+2026-12-01 09:06:27,905 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/demo HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/80efaadea4/three/addons/controls/OrbitControls.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/08fd7545d1/three/three.module.min.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/298725adf1/three/addons/postprocessing/EffectComposer.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/6847f9beb5/three/addons/postprocessing/RenderPass.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/43b3e05abb/orb-branching.json HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/ee6b7b7538/three/addons/postprocessing/UnrealBloomPass.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b3c6128340/three/addons/postprocessing/Pass.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/brief/one-thing?only=chosen HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /sw.js HTTP/1.1" 200 OK
+2026-12-01 09:06:28,375 INFO rouh gene log catch-up: {'rebuilt': False, 'retried': 0, 'seeded': 119, 'mutations': 0, 'scan': {'read': 1, 'put': 1, 'waiting': 0, 'release': 1, 'head': 'cf2ba538f798976d8d84a03c1bfd830107ac89c0'}, 'map': 0, 'drift': 0}
+INFO:     18.214.123.177:0 - "GET /a/4e3346db19/three/addons/shaders/CopyShader.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "WebSocket /one/ws" [accepted]
+INFO:     connection open
+INFO:     18.214.123.177:0 - "GET /a/9f4866f9ab/three/addons/shaders/LuminosityHighPassShader.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/92608c0690/three/addons/postprocessing/MaskPass.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/e7bf58aac8/three/addons/postprocessing/ShaderPass.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/1001727023/icon-192.png HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/1b9d69d943/taskicon.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/1f0398a26f/taskbrowser.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/242940890b/projectpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/3be39a6f0a/folderpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/40e3ba34ff/reader.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/4f9ce33b2b/password-rules.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "WebSocket /ws" [accepted]
+2026-12-01 09:06:29,075 INFO rouh tab connected as rouh+t17632x1r2@bigbongo.ai (1 open)
+INFO:     connection open
+INFO:     18.214.123.177:0 - "GET /a/610cc5d4f7/icon-512.png HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/74742186dd/taskbrowser.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/731ad12000/projector-orb.js HTTP/1.1" 200 OK
+2026-12-01 09:06:29,329 INFO rouh.clock user 1 is on UTC time now
+INFO:     18.214.123.177:0 - "GET /a/81cd736446/manifest.webmanifest HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/canvas/cards?limit=10&chat=conversation HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/821e3eb2b0/mailcasepage.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/82fdfa341a/taskpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/99c431f1ed/icon.svg HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/demo HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/outbox?since=0 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/handholding HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/a45c79de65/mailcasepage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/9f22d48bcd/vad.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b29694d1a1/projectorsetup.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b6ec5e06d9/projectorsetup.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/b8410cf0aa/mic-worklet.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/c4c3013da0/icon-180.png HTTP/1.1" 200 OK
+2026-12-01 09:06:30,198 INFO rouh.ruledefaults rule defaults 2026-11-25.004ed316 taken into Master 01a230da-2d3a-7072-8eb6-a85c08bf48a3: 60 added, 0 updated, 0 kept aside
+INFO:     18.214.123.177:0 - "GET /api/reading?chat=conversation HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/cc987ae404/projector.css HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/dc1bf70fd3/goalpage.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /a/dfa95ffc55/projector.js HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET / HTTP/1.1" 302 Found
+INFO:     18.214.123.177:0 - "GET /api/evolution/nightly/first HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01 09:06:30,915 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:31,207 INFO rouh.silos silos: 1/org-default starts with Work and Personal and 6 rules
+INFO:     18.214.123.177:0 - "GET /api/reminders HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/actions HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/goals HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/quests HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/decisions HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "POST /api/events HTTP/1.1" 202 Accepted
+2026-12-01 09:06:33,922 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/calendar?device=laptop HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/decisions?device=laptop HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/reminders HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/goals HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/quests HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/tasks?device=laptop HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /workspace/?framed=1&hosted=1 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/workspace/index HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/control HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/decisions HTTP/1.1" 200 OK
+2026-12-01 09:06:36,929 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/chats?device=laptop HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/mail?device=laptop HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/mail?device=laptop&page=1 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/mail?device=laptop&page=2 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/mail?device=laptop&page=3 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/mail?device=laptop&page=4 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/mail?device=laptop&page=5 HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET /api/offline/pack/contacts?device=laptop HTTP/1.1" 200 OK
+INFO:     18.214.123.177:0 - "GET / HTTP/1.1" 302 Found
+INFO:     18.214.123.177:0 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01 09:06:39,936 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44714 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.20.0.4:44758 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:06:42,942 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:45,949 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:48,956 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:51,228 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:06:51,230 WARNING django.request Unauthorized: /
+INFO:     2001:41d0:80a:3900:::0 - "GET / HTTP/1.1" 401 Unauthorized
+2026-12-01 09:06:51,962 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01 09:06:54,363 INFO httpx HTTP Request: GET https://rouh.land/models/standard.json?schema=4 "HTTP/1.1 200 OK"
+2026-12-01 09:06:54,370 INFO rouh.modelstandard model standard 2026-11-18.1 fetched from https://rouh.land/models/standard.json
+2026-12-01 09:06:54,386 INFO rouh.modeloutcomes model outcomes for org-default: a dry run, 0 row(s) kept as what would have been sent
+2026-12-01 09:06:54,970 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33108 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.20.0.4:60318 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:06:57,960 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:06:57,979 INFO httpx HTTP Request: GET http://127.0.0.1:48001/api/status "HTTP/1.1 200 OK"
+INFO:     18.214.123.177:0 - "GET /api/machine/load HTTP/1.1" 200 OK
+INFO:     connection closed
+2026-12-01 09:06:59,853 INFO rouh tab gone (0 open)
+INFO:     connection closed
