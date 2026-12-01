@@ -1,0 +1,9 @@
+[ok] Rouh Tactful Chestnut is running.
+  Kind:        Connected Rouh
+  Address:     https://tactful-chestnut.rouh.page
+  Release:     base 1.0.23 (release 20261128100505), signature checked
+  Updates:     every night between 03:00 and 05:00, after a backup; next Wed 2026-12-02 04:10:28 UTC; last: 2026-12-01 09:35: up to date or updated, every part healthy
+  Backups:     1 nightly copies, newest rouh-20261201-093228.dump, 0.7 MB
+  Open ports:  127.0.0.1:8420 (this machine only)
+  AI:          API key: Anthropic works
+  [!] No plan is connected: Rouh's agents run on your API key, billed by use, which costs much more. Connect a Claude or ChatGPT plan with: rouh setup

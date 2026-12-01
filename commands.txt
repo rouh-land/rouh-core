@@ -1,0 +1,71 @@
+$ rouh status
+[ok] Rouh Tactful Chestnut is running.
+  Kind:        Connected Rouh
+  Address:     https://tactful-chestnut.rouh.page
+  Release:     base 1.0.23 (release 20261128100505), signature checked
+  Updates:     every night between 03:00 and 05:00, after a backup; next Wed 2026-12-02 04:10:28 UTC; last: none yet
+  Backups:     1 nightly copies, newest rouh-20261201-093228.dump, 0.7 MB
+  Open ports:  127.0.0.1:8420 (this machine only)
+  AI:          API key: Anthropic works
+  [!] No plan is connected: Rouh's agents run on your API key, billed by use, which costs much more. Connect a Claude or ChatGPT plan with: rouh setup
+
+$ rouh open
+
+Open Rouh, on any computer or phone (it signs you in once, for 10 minutes):
+
+    https://tactful-chestnut.rouh.page/phone/in?code=<hidden>
+
+  █████████████████████████████████████████
+  ██ ▄▄▄▄▄ █▄▀▀█ ▀ █▀██ ▀  ▄ ▀▄█ █ ▄▄▄▄▄ ██
+  ██ █   █ █▀█▀ █▄▄▀▄▄▄▄█▄▄ █▀   █ █   █ ██
+  ██ █▄▄▄█ █ ▀ ▀▀█▄▄  ▄▀█▀▄▄ █ ▄██ █▄▄▄█ ██
+  ██▄▄▄▄▄▄▄█ ▀▄▀▄▀▄▀▄▀ ▀ ▀▄▀ █▄▀▄█▄▄▄▄▄▄▄██
+  ██ ▀█▀ ▀▄▄ ▄▄▀▄ ██▄▀▀▄▄▄ ▀█ ▀ ▀▄▄▄ ▄█▀▄██
+  ███  ▄ ▀▄▀ ▀▄▀█▀█ ▀▀ ▀█▀ ▄ ▄▀▄▄▀█▀▄█▀▀███
+  ████▀▄▀ ▄▄█▄█▄█▀▀▀▀ █▄▄▄▄▀██▀▀▀▄▄█▀▀▄▄▄██
+  ██  ██▀▄▄█  █▀▄▄█▄█▀▄█▄ █  █▄ ██   ▄ █▀██
+  ███▄█ ▀█▄▀  █  ▄ ▄▀▄▄▄█  █▄▄█▀▄  ▀▀   ███
+  ██ ▄▀▀█▄▄ ▄▀█▀▀▀██▄ ██ ▀█▄ ██ ▄▄██▄█▀▀███
+  ██   █ █▄▄▄█▀▄▄ ▄ █▄▀▄▄  ▀██▀▀ ▄▄ ▀█▄▀███
+  ███ ▀▀ █▄█▄ ▀▀▀▄  █ ▄██▀ ▄▀▄ ▄▄▄█  ▄  ▀██
+  ██▀▄███ ▄█ ▄█  ▄▄██▀█▄▄▄▄▄█▀▄▀   ▄  ▄▄███
+  ████▄  █▄▀▄▀ ▀██▀   █▀▀ █▄██  █▄▀ ▀▄ ████
+  ██▄▄▄▄▄█▄▄▀█▄ █▄▄▀▀▄▀▄█ ▄▀▄▀█▄ ▄▄▄ █▄█▄██
+  ██ ▄▄▄▄▄ █▄█▀▄ ▄▀▄▄▀ ▀▀ ▀ ▀▄▀█ █▄█ ▀▀████
+  ██ █   █ █▄▀ ▄█▀▀▄█ ▀▀▄▀▄██▀██▄   ▄ ▄▀▀██
+  ██ █▄▄▄█ ██ █▄▄▀ ▄█▀ █    █▄▀▀ ▀▄█▀▀ ▀███
+  ██▄▄▄▄▄▄▄█▄▄▄▄▄████▄██▄▄█████▄███▄█▄▄▄▄██
+  █████████████████████████████████████████
+
+Your Rouh's address: https://tactful-chestnut.rouh.page. rouh open makes a new link.
+
+$ rouh doctor
+
+Rouh's doctor: checking this server
+[ok] 4 processor cores
+[ok] 16 GB of memory
+[ok] 109 GB free disk
+[ok] Python 3.12.3 for the updater
+[ok] Docker answers: 5.8.1
+[ok] Release 20261128100505 (base 1.0.23): its signature checks out
+[ok] Every part of Rouh runs
+[ok] Nightly update on (next Wed 2026-12-02 04:10:28 UTC)
+[ok] Listening: 0.0.0.0:18080, 127.0.0.1:8420, 127.0.0.53%lo:53, 127.0.0.54:53
+[!] Something listens to the outside: 0.0.0.0:18080
+[!] The firewall (ufw) is off. Rouh needs no port open to the outside. If nothing else protects this server: sudo ufw allow OpenSSH && sudo ufw enable
+[ok] The setup code is in no log
+[ok] An AI key works
+[!] No plan is connected: Rouh's agents run on your API key, billed by use, which costs much more. Connect a Claude or ChatGPT plan with: rouh setup
+[ok] https://tactful-chestnut.rouh.page answers from the internet
+[ok] Reaches rouh.land
+[ok] Reaches ghcr.io
+[ok] Reaches github.com
+
+[ok] Nothing to fix.
+
+$ rouh relay
+The relay: rouh.land's (rouh.page)
+
+$ rouh --version
+rouh 1 (rouh-core 2fbf9e3)
+

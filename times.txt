@@ -1,0 +1,21 @@
+09:30:24     0s started: sh -c curl -fsSL https://rouh.land/install.sh | sh
+09:30:25     1s asked: Go on\? \[Y/n\]
+09:30:56    32s asked: Just for Rouh\? \[y/N\]
+09:30:56    32s asked: Type a number to switch it, or press Enter
+09:32:26   122s asked: Connected or Independent\?
+09:32:26   122s asked: First name:
+09:32:27   123s asked: Last name \(only one name
+09:32:27   123s asked: Email:
+09:32:27   123s asked: Your time zone
+09:32:27   123s asked: Password \(hidden\):
+09:32:27   123s asked: The same password again \(hidden\):
+09:32:27   123s asked: Code:
+09:32:27   123s waiting for the emailed code
+09:33:40   196s the emailed code came in
+09:33:41   197s asked: Nickname \(optional
+09:33:41   197s asked: Anthropic or OpenAI\?
+09:33:41   197s asked: key \(hidden\):
+09:33:43   199s asked: Connect a plan now\?
+09:33:43   199s asked: Use my API key for agents\?
+09:33:43   199s asked: Choose your own address on rouh.page too
+09:33:54   210s ended, exit 0

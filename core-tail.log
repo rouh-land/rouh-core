@@ -1,0 +1,300 @@
+2026-12-01 09:49:39,027 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:49:42,035 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:49:45,043 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:46734 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:53394 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:49:48,050 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:49:51,058 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:49:54,065 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:49:57,074 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:00,082 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:59826 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:59158 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:50:03,090 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:05,811 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:50:06,098 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:09,106 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:12,113 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:15,121 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:58454 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:54732 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:50:18,130 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:21,137 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:24,145 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:27,153 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:30,161 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:42214 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:39858 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:50:33,170 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:36,178 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:36,247 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:50:39,184 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:42,192 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:45,201 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:45702 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:37274 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:50:48,209 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:51,216 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:54,223 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:50:57,231 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:00,239 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:59242 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:45342 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:51:03,248 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:06,256 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:06,662 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:51:09,264 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:12,271 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:15,278 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:36640 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:60492 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:51:18,286 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:21,295 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:24,302 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:27,311 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:30,320 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:43702 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:52260 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:51:33,328 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:36,336 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:37,074 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:51:39,344 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:42,355 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:45,362 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:55504 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:32824 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:51:48,370 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:51,378 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:54,386 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:51:57,394 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:00,402 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:38186 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:42062 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:52:03,409 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:06,418 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:07,491 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:52:09,426 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:12,434 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:15,442 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:49936 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:37026 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:52:18,450 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:21,458 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:24,466 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:27,475 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     147.182.164.37:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     147.182.164.37:0 - "GET /favicon.ico HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:52:29,178 INFO rouh.gate GET / without a sign-in
+INFO:     147.182.164.37:0 - "GET / HTTP/1.1" 303 See Other
+2026-12-01 09:52:30,482 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     2604:a880:400:d1:0:5:886b:e001:0 - "GET / HTTP/1.1" 301 Moved Permanently
+INFO:     2604:a880:400:d1:0:5:886b:e001:0 - "GET /favicon.ico HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:52:31,539 INFO rouh.gate GET / without a sign-in
+INFO:     2604:a880:400:d1:0:5:886b:e001:0 - "GET / HTTP/1.1" 303 See Other
+INFO:     127.0.0.1:40792 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:53072 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:52:32,942 WARNING django.request Not Found: /favicon.ico
+INFO:     147.182.164.37:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+2026-12-01 09:52:33,490 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:35,271 WARNING django.request Not Found: /favicon.ico
+INFO:     2604:a880:400:d1:0:5:886b:e001:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+2026-12-01 09:52:36,499 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:37,899 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:52:39,507 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:42,516 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:45,523 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:41604 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     172.18.0.2:34806 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:52:48,531 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:51,539 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:54,547 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:52:57,556 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:00,565 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:60172 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40742 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:53:03,572 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:06,579 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:08,339 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:53:09,587 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:12,595 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:15,602 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:44740 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43210 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:53:18,611 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:21,618 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:24,626 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:27,634 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:30,642 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:35522 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46842 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:53:33,651 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:36,659 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:38,768 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:53:39,668 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:42,676 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:45,684 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:56248 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38086 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:53:48,692 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:51,700 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:54,709 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:53:57,716 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:00,724 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:40452 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40180 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:54:03,731 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:06,738 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:09,269 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:54:09,746 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:12,755 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:15,762 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:59460 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34092 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:54:18,770 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:21,779 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:24,789 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:27,798 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:30,810 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:55600 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47272 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:54:33,820 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:36,828 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:39,689 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:54:39,836 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:42,671 INFO rouh.gate GET / without a sign-in
+INFO:     34.229.46.22:0 - "GET / HTTP/1.1" 303 See Other
+2026-12-01 09:54:42,846 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     34.229.46.22:0 - "GET /login HTTP/1.1" 200 OK
+2026-12-01 09:54:43,139 WARNING django.request Not Found: /favicon.ico
+INFO:     34.229.46.22:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+2026-12-01 09:54:43,362 INFO rouh.gate GET /favicon.png without a sign-in
+2026-12-01 09:54:43,363 WARNING django.request Unauthorized: /favicon.png
+INFO:     34.229.46.22:0 - "GET /favicon.png HTTP/1.1" 401 Unauthorized
+2026-12-01 09:54:45,855 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:47120 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:54:48,864 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53292 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:54:51,875 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:52,548 INFO rouh.gate GET / without a sign-in
+INFO:     34.229.46.22:0 - "GET / HTTP/1.1" 303 See Other
+INFO:     34.229.46.22:0 - "GET /login HTTP/1.1" 200 OK
+INFO:     34.229.46.22:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+2026-12-01 09:54:53,444 WARNING django.request Not Found: /favicon.ico
+INFO:     34.229.46.22:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+2026-12-01 09:54:54,885 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:54:57,893 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:00,904 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:34584 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:03,914 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:41184 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:06,922 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:09,931 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:10,140 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:55:12,941 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:15,951 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:38490 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:18,959 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:51158 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:21,969 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     54.175.78.102:0 - "GET / HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:55:24,238 INFO rouh.gate GET / without a sign-in
+INFO:     54.175.78.102:0 - "GET / HTTP/1.1" 303 See Other
+INFO:     54.175.78.102:0 - "GET /login HTTP/1.1" 200 OK
+2026-12-01 09:55:24,716 INFO rouh.gate GET / without a sign-in
+INFO:     54.175.78.102:0 - "GET / HTTP/1.1" 303 See Other
+2026-12-01 09:55:24,899 INFO rouh.gate GET /favicon.png without a sign-in
+2026-12-01 09:55:24,900 WARNING django.request Not Found: /favicon.ico
+INFO:     54.175.78.102:0 - "GET /favicon.png HTTP/1.1" 303 See Other
+INFO:     54.175.78.102:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+2026-12-01 09:55:24,979 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     54.175.78.102:0 - "GET /login HTTP/1.1" 200 OK
+INFO:     54.175.78.102:0 - "GET /login?next=/favicon.png HTTP/1.1" 200 OK
+INFO:     54.175.78.102:0 - "GET /favicon.ico HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:55:25,271 INFO rouh.gate GET /favicon.png without a sign-in
+2026-12-01 09:55:25,273 WARNING django.request Not Found: /favicon.ico
+INFO:     54.175.78.102:0 - "GET /favicon.png HTTP/1.1" 303 See Other
+INFO:     54.175.78.102:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+INFO:     54.175.78.102:0 - "GET /favicon.png HTTP/1.1" 301 Moved Permanently
+2026-12-01 09:55:25,508 WARNING django.request Not Found: /favicon.ico
+INFO:     54.175.78.102:0 - "GET /favicon.ico HTTP/1.1" 404 Not Found
+INFO:     54.175.78.102:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+INFO:     54.175.78.102:0 - "GET /login?next=/favicon.png HTTP/1.1" 200 OK
+2026-12-01 09:55:25,645 INFO rouh.gate GET /favicon.png without a sign-in
+INFO:     54.175.78.102:0 - "GET /favicon.png HTTP/1.1" 303 See Other
+INFO:     54.175.78.102:0 - "GET /login?next=/favicon.png HTTP/1.1" 200 OK
+INFO:     54.175.78.102:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+2026-12-01 09:55:27,989 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:30,999 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:36910 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:34,009 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:60372 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:37,018 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:40,027 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:40,573 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:55:43,036 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:46,045 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:50944 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:49,055 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:35156 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:55:52,065 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:55,075 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:55:58,088 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:01,097 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:52162 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:04,108 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:47146 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:07,117 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:10,126 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:11,002 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:56:13,135 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:16,144 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:53358 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:19,153 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:50254 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:22,163 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:23,354 INFO rouh.gate GET / without a sign-in
+INFO:     2a02:6ea0:dc05::e02c:0 - "GET / HTTP/1.1" 303 See Other
+INFO:     2a02:6ea0:dc05::e02c:0 - "GET /login HTTP/1.1" 200 OK
+INFO:     2a02:6ea0:dc05::e02c:0 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+2026-12-01 09:56:25,176 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:28,185 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:31,194 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:60996 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:34,204 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:47098 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:37,214 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:40,222 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:41,422 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:56:43,232 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:46,240 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:39822 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:49,251 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:48872 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:56:52,261 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:55,270 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:56:58,282 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:01,290 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:55026 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:04,300 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:53714 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:07,309 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:10,319 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:11,849 INFO httpx HTTP Request: POST https://mailbox.rouh.page/v1/take "HTTP/1.1 200 OK"
+2026-12-01 09:57:13,327 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:16,336 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:37180 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:19,346 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:39388 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:22,356 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:25,365 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:28,374 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+2026-12-01 09:57:31,386 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     172.18.0.2:47706 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:34,395 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
+INFO:     127.0.0.1:48968 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     132.196.84.99:0 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:35,994 INFO rouh.gate GET / without a sign-in
+2026-12-01 09:57:35,997 WARNING django.request Unauthorized: /
+INFO:     132.196.84.99:0 - "GET / HTTP/1.1" 401 Unauthorized
+INFO:     132.196.84.99:0 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01 09:57:37,406 INFO httpx HTTP Request: GET http://127.0.0.1:55297/api/status "HTTP/1.1 200 OK"
