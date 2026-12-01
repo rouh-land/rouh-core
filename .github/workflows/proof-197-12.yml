@@ -42,14 +42,26 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/rouh-land/rouh-core/$COMMIT/deploy/stack/settings.env.example" > ~/rouh/.env
           printf 'ANTHROPIC_BASE_URL=http://host.docker.internal:18080\n' >> ~/rouh/.env
           chmod 600 ~/rouh/.env
-          cat /proc/net/dev | awk 'NR>2{rx+=$2} END{print rx}' > "$OUT/rx-before.txt"
+          IF=$(ip route show default | awk '{print $5; exit}'); echo "$IF" > "$OUT/iface.txt"
+          awk -v i="$IF:" '$1==i{print $2}' /proc/net/dev > "$OUT/rx-before.txt"
+      - name: A home connection (branches ending -slow): 50 Mbit/s down, 20 up, 20 ms more delay
+        if: contains(github.ref_name, '-slow')
+        run: |
+          IF=$(cat "$OUT/iface.txt")
+          sudo modprobe ifb numifbs=1; sudo ip link set dev ifb0 up
+          sudo tc qdisc add dev "$IF" handle ffff: ingress
+          sudo tc filter add dev "$IF" parent ffff: protocol all u32 match u32 0 0 action mirred egress redirect dev ifb0
+          sudo tc qdisc add dev ifb0 root tbf rate 50mbit burst 256kb latency 400ms
+          sudo tc qdisc add dev "$IF" root netem delay 20ms rate 20mbit
+          tc -s qdisc show | tee "$OUT/throttle.txt"
+          curl -s -o /dev/null -w 'a 100 MB test file: %{speed_download} bytes/s\n' https://speed.cloudflare.com/__down?bytes=100000000 | tee -a "$OUT/throttle.txt"
       - name: The one command, in a real terminal, at a person's pace, then the first answer in a browser
         run: |
           export T0=$(date +%s.%N); echo "$T0" > "$OUT/t0.txt"
           python3 proof-197-12/drive.py proof-197-12/answers.txt "$OUT/install.typescript" -- sh -c 'curl -fsSL https://rouh.land/install.sh | sh' || echo "install exit $?"
           python3 proof-197-12/first_answer.py "$OUT/install.typescript" "$OUT" || echo "first answer exit $?"
-          rx0=$(cat "$OUT/rx-before.txt"); rx1=$(awk 'NR>2{rx+=$2} END{print rx}' /proc/net/dev)
-          echo "downloaded during install and first answer: $(( (rx1 - rx0) / 1000000 )) MB" | tee "$OUT/download.txt"
+          rx0=$(cat "$OUT/rx-before.txt"); rx1=$(awk -v i="$(cat "$OUT/iface.txt"):" '$1==i{print $2}' /proc/net/dev)
+          echo "downloaded from the internet during install and first answer: $(( (rx1 - rx0) / 1000000 )) MB" | tee "$OUT/download.txt"
       - name: What runs, and the logs
         if: always()
         run: |
