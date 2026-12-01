@@ -103,6 +103,12 @@ ROUNDS = 3
 #: What Rouh is to the persona: the same for every one of them.
 BRIEF = ("You've had Rouh, a personal assistant on your phone and computer, for two weeks. A friend set "
          "it up for you. You talk or type to it and it does things for you.")
+#: For a newcomer's try (a launch page, an email, a post): they have never used Rouh, so they are not told
+#: they have had it two weeks (1 December 2026: Daniel read a launch note as someone who "already has Rouh
+#: installed from a mate", because every tester was given BRIEF). A goal that begins with NEWCOMER asks for it.
+NEWCOMER = "New to Rouh."
+NEW_BRIEF = ("You have never used Rouh before. Unless what you want to do says otherwise, you have not heard of it "
+             "before what you are about to see: judge it as someone meeting it for the first time.")
 
 GUIDANCE = """\
 ## How to do this
@@ -568,8 +574,12 @@ async def draft_tester(who, sentence: str) -> dict:
 
 def system_for(who, pid: str, goal: str) -> str:
     """The tester's whole context: their profile, the brief, the goal and how to test. Nothing else."""
-    return "\n\n".join([persona_text(who, pid), "## Rouh\n\n" + BRIEF,
-                        "## What you want to do now\n\n" + goal.strip(), GUIDANCE])
+    goal = goal.strip()
+    new = goal.startswith(NEWCOMER)
+    if new:
+        goal = goal[len(NEWCOMER):].strip()
+    return "\n\n".join([persona_text(who, pid), "## Rouh\n\n" + (NEW_BRIEF if new else BRIEF),
+                        "## What you want to do now\n\n" + goal, GUIDANCE])
 
 
 # --- small helpers -------------------------------------------------------------------------------
@@ -1700,7 +1710,8 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
         t.save(update_fields=["state", "started_at", "by", "run_id"])
         return trial_dict(t)
     mode = mode if mode in MODES else "auto"
-    goal = _cut(goal, 400)
+    # Room for a goal that asks questions, such as Petar's ten (1 December 2026: 400 letters squeezed them).
+    goal = _cut(goal, 1500)
     if not goal and job_no:
         goal = _job(who, job_no).goal
     if not goal:

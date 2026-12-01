@@ -238,6 +238,21 @@ BADGES = r"""
 """
 
 
+#: How far the page, or the box that scrolls in the middle of it, is scrolled: the same box LOOK measures.
+SCROLLED = r"""
+() => {
+  const vw = innerWidth, vh = innerHeight;
+  let box = document.elementFromPoint(vw / 2, vh / 2), scroller = null;
+  while (box && box !== document.body) {
+    const st = getComputedStyle(box);
+    if (/(auto|scroll)/.test(st.overflowY) && box.scrollHeight > box.clientHeight + 4) { scroller = box; break; }
+    box = box.parentElement;
+  }
+  return Math.round((scroller || document.scrollingElement).scrollTop);
+}
+"""
+
+
 def settle(page) -> None:
     try:
         page.wait_for_load_state("networkidle", timeout=6000)
@@ -264,8 +279,23 @@ def act(page, do: dict, size: dict) -> str:
     """Do what the tester said, the way a person's finger would. A note for the next step when it could not."""
     action = do.get("action")
     if action in ("scroll_down", "scroll_up"):
+        # Where the page was, so a scroll that moves nothing is said: on a short page, testers who scrolled past
+        # the end saw the same screen again and read it as "the page keeps looping" (197-32, 1 December 2026).
+        where = SCROLLED
+        try:
+            before = page.evaluate(where)
+        except Exception:
+            before = None
         page.mouse.move(size["width"] / 2, size["height"] / 2)
         page.mouse.wheel(0, (1 if action == "scroll_down" else -1) * size["height"] * 0.7)
+        try:
+            page.wait_for_timeout(400)
+            after = page.evaluate(where)
+        except Exception:
+            after = None
+        if before is not None and before == after:
+            return ("You are already at the end of the page: there is nothing more below, and this is the same screen."
+                    if action == "scroll_down" else "You are already at the top of the page: there is nothing more above.")
         return ""
     if action == "back":
         try:
@@ -357,7 +387,9 @@ def run(a) -> int:
     with_playwright()
     from playwright.sync_api import sync_playwright
 
-    started = call({"action": "start", "persona": a.persona, "goal": a.goal, "subject": a.subject, "gene": a.gene,
+    # "New to Rouh." is rouh.trials.NEWCOMER: the tester meets Rouh for the first time.
+    goal = ("New to Rouh. " + a.goal) if getattr(a, "newcomer", False) and a.goal else a.goal
+    started = call({"action": "start", "persona": a.persona, "goal": goal, "subject": a.subject, "gene": a.gene,
                     "page": where(a.url), "job": a.job, "job_no": a.job_number,
                     "mode": "review" if a.review else "auto",
                     "round": a.round, "first": a.first, "trial": a.trial,
@@ -393,6 +425,10 @@ def run(a) -> int:
                     obs["note"] = note
                 if n == most:
                     obs["note"] = (note + " " if note else "") + "This is the last step you have time for."
+                elif n == most - 3 and most >= 8:
+                    # Said ahead, so a tester can still open the link it came for (197-32: testers ran out of
+                    # steps inside the clips and never reached the page under them).
+                    obs["note"] = (note + " " if note else "") + "You have about three steps of time left."
                 # What they were given (a sign-in on a note) is shown only on the sign-in screen: with a
                 # password in front of it on every later screen, the tester's model said nothing at all
                 # (trials 8 and 9, the first screen after signing in).
@@ -489,6 +525,8 @@ def main(argv=None) -> None:
     r = sub.add_parser("run")
     r.add_argument("--url", required=True, help="the page to begin at, in the test world")
     r.add_argument("--goal", default="", help="one sentence, as the person would put it")
+    r.add_argument("--newcomer", action="store_true",
+                   help="the tester has never used Rouh (a launch page, an email, a post), not two weeks in")
     r.add_argument("--user", default="")
     r.add_argument("--password", default="")
     r.add_argument("--persona", default="")
