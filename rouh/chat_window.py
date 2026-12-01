@@ -104,24 +104,33 @@ class Window:
 
 
 def _row(chat_id: str):
+    from . import objects
     from .models import ChatSummary
 
-    return ChatSummary.objects.filter(chat_id=chat_id).first()
+    # Once inside an `objects.holding`: the strip's panel asks it three times.
+    return objects.held(("chat_summary", chat_id), lambda: ChatSummary.objects.filter(chat_id=chat_id).first())
 
 
 def applies(chat_id: str | None) -> bool:
     """Whether this chat can be sent as a window and a summary: not General, not a fork, not incognito and
-    not a page's shared room (module docstring)."""
+    not a page's shared room (module docstring). Once for each chat inside an `objects.holding`."""
     if not chat_id:
         return False
+    from . import objects
+
+    return objects.held(("chat_window.applies", chat_id), lambda: _applies(chat_id))
+
+
+def _applies(chat_id: str) -> bool:
     from . import conversations, forks
-    from .models import Chat
 
     if chat_id == conversations.GENERAL:
         return False
     try:
-        row = Chat.objects.filter(id=chat_id).values("incognito").first()
-        if row is None or row["incognito"]:
+        from . import reading
+
+        row = reading._chat_row(chat_id)
+        if row is None or row.incognito:
             return False
         # A fork that carries a chat it came off; a chat started beside another carries nothing, and is
         # summarised like any other (`forks.carried_chain`).
@@ -186,9 +195,20 @@ def with_summary(history: list, text: str) -> list:
 def _rows(chat_id: str, before_ts: float | None = None) -> list[tuple[int, str, object]]:
     """(exchange, role, content) of each live message of this chat, oldest first, as `memory._window` reads
     them. `before_ts` keeps only what was said before then: the chat as a request made then saw it."""
-    from .memory import _exchange
+    from . import objects
+    from .memory import _exchange, live_rows
     from .models.memory import TranscriptMessage
 
+    if before_ts is None and objects.holding_now():
+        # The strip's panel: from what is kept of the chat (`memory.live_rows`), not read again whole.
+        out = []
+        for _i, ex, role, raw in objects.held(("live_rows", chat_id), lambda: live_rows(chat_id)):
+            try:
+                content = json.loads(raw)
+            except (TypeError, ValueError):
+                content = raw
+            out.append((int(ex), role, content))
+        return out
     q = TranscriptMessage.objects.filter(session_id=chat_id, live=True, notice=False)
     if before_ts is not None:
         q = q.filter(ts__lt=before_ts)
@@ -516,15 +536,12 @@ def sizes(chat_id: str, store=None) -> dict:
     """What this chat's history comes to each way, for the strip's panel: {"full": tokens as every message is
     sent, "summary": tokens of the window and its summary, "summary_now": whether the summary is in force,
     "covered": exchanges in the summary, "applies": whether the choice is this chat's to make}."""
-    from django.db.models import Count, Max, Q
-
-    from . import tokencount
-    from .models.memory import TranscriptMessage
+    from . import reading, tokencount
 
     if not applies(chat_id):
         return {"applies": False}
-    mark = TranscriptMessage.objects.filter(session_id=chat_id).aggregate(
-        last=Max("id"), live=Count("id", filter=Q(live=True)))
+
+    mark = reading.marks(chat_id)
     row = _row(chat_id)
     key = (chat_id, mark["last"], mark["live"], row.since if row else 0, row.at if row else 0)
     got = _SIZES.get(key)

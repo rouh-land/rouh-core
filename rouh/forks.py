@@ -81,7 +81,7 @@ import time
 
 from django.db import transaction
 
-from . import chatkinds, conversations
+from . import chatkinds, conversations, objects
 from .models.memory import TranscriptMessage
 from .models.objects import Chat, ChatFork
 
@@ -108,14 +108,21 @@ def parent_of(chat_id: str) -> str:
     """The chat this one was forked from, or "" when it is not a fork."""
     if not chat_id:
         return ""
-    return _laid().filter(chat_id=chat_id).values_list(
-        "parent_id", flat=True).first() or ""
+    row = _fork_row(chat_id)
+    return (row["parent_id"] or "") if row is not None and row["cut_at"] is None else ""
+
+
+def _fork_row(chat_id: str) -> dict | None:
+    """This chat's row of `chat_fork` (its parent, where it came off, when it was cut), or None: once for
+    each chat inside an `objects.holding`, where a panel asks it of the same chats a dozen times."""
+    return objects.held(("chat_fork", chat_id), lambda: ChatFork.objects.filter(chat_id=chat_id).values(
+        "parent_id", "at", "cut_at").first())
 
 
 def carried(chat_id: str) -> tuple[str, int] | None:
     """(parent, the parent's last message it carries), or None for a chat.
     A fork that was cut still carries it (`cut`)."""
-    row = ChatFork.objects.filter(chat_id=chat_id).values("parent_id", "at").first()
+    row = _fork_row(chat_id)
     if row is None or row["at"] is None:
         return None
     return row["parent_id"], int(row["at"])

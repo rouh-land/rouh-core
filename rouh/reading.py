@@ -64,7 +64,6 @@ from __future__ import annotations
 
 import copy
 import html
-import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -124,9 +123,24 @@ HISTORY_ROWS = 200
 
 
 def _chat_row(chat_id: str):
+    """The chat's row: once for each chat inside an `objects.holding` (`view`)."""
+    from . import objects
     from .models.objects import Chat
 
-    return Chat.objects.filter(id=chat_id).first()
+    return objects.held(("chat", chat_id), lambda: Chat.objects.filter(id=chat_id).first())
+
+
+def marks(chat_id: str) -> dict:
+    """{"last": the id of the chat's newest message, "live": how many of its messages are live}: what every
+    size the panel keeps is kept by, so it is worked out again once something is said or tried again.
+    Once for each chat inside an `objects.holding`."""
+    from django.db.models import Count, Max, Q
+
+    from . import objects
+    from .models.memory import TranscriptMessage
+
+    return objects.held(("marks", chat_id), lambda: TranscriptMessage.objects.filter(session_id=chat_id).aggregate(
+        last=Max("id"), live=Count("id", filter=Q(live=True))))
 
 
 def _migrated(stored: dict) -> dict:
@@ -899,21 +913,20 @@ def _carried_tokens(chat_id: str, chain: list[tuple[str, int]]) -> dict[str, int
     whole read as they are sent, counted by `tokencount`. A parent chat is sized by itself, with every
     other left out, so its size is the same whether it is on or off. General's running summary is told in
     General alone (`brain._general_summary_block`), so it is not part of it."""
-    from django.db.models import Count, Max, Q
+    from django.db.models import Count, Q
 
-    from . import attachments, case_lines, chatkinds, context_editing, forks, tokencount
+    from . import attachments, case_lines, chatkinds, context_editing, forks, objects, tokencount
     from .memory import repair_history
     from .models.memory import TranscriptMessage
 
     limit = chatkinds.profile(chat_id).history
-    own = TranscriptMessage.objects.filter(session_id=chat_id).aggregate(
-        last=Max("id"), live=Count("id", filter=Q(live=True)))
+    own = marks(chat_id)
     above = []
     for parent, at in chain:
-        n = TranscriptMessage.objects.filter(session_id=parent, id__lte=at).aggregate(
-            live=Count("id", filter=Q(live=True)))
+        n = objects.held(("carried_live", parent, at), lambda p=parent, a=at: TranscriptMessage.objects.filter(
+            session_id=p, id__lte=a).aggregate(live=Count("id", filter=Q(live=True))))
         above.append((parent, at, n["live"], chatkinds.profile(parent).history))
-    key = (chat_id, own["last"], own["live"], limit, tuple(above), _last_id(chat_id))
+    key = (chat_id, own["last"], own["live"], limit, tuple(above), _tools_hash(chat_id))
     got = _CARRIED.get(key)
     if got is None:
         memory, store = _runtime()
@@ -952,17 +965,11 @@ def _case_items(chat_id: str) -> list[Item]:
     case's entry as its one line, an open one's whole (Petar, 25 November 2026: count them "in their shortened
     size, from now on, so nothing large in a chat is left uncounted"). [] when no case was handled here. Told
     by the chat's own history, so never in `block` and never against `BUDGET`."""
-    from django.db.models import Count, Max, Q
-
-    from . import case_lines, chatkinds, context_editing, forks
+    from . import case_lines, chat_window, chatkinds, context_editing, forks
     from .memory import repair_history
-    from .models.memory import TranscriptMessage
-
-    from . import chat_window
 
     limit = chatkinds.profile(chat_id).history
-    own = TranscriptMessage.objects.filter(session_id=chat_id).aggregate(
-        last=Max("id"), live=Count("id", filter=Q(live=True)))
+    own = marks(chat_id)
     if not own["live"]:
         return []
     # On "Chat history: summary", only the cases still in the window are sent as cases; the rest are in the
@@ -1465,7 +1472,7 @@ def rules_listing(chat_id: str, who=None, s: dict | None = None) -> list[dict]:
     text as the model is told it, the switch it follows (`source`), whether it is locked on, whether it is
     told with these settings (`on`), whether the person turned it off by itself (`off`), the tools it goes
     with, and when it is told only in some turns."""
-    from . import owner, prompting, rules as rules_mod, tool_rules
+    from . import owner, prompting, rules as rules_mod
 
     try:
         ds = _master_for(who)
@@ -1514,19 +1521,36 @@ def context_listing(chat_id: str, who=None, s: dict | None = None, line: str | N
     return out
 
 
+#: What each piece of live context said for Chat Options, by (its key, the chat, the person): (when, the words).
+_NOW: dict[tuple, tuple[float, str]] = {}
+#: How long it is trusted, in seconds.
+NOW_FRESH = 20.0
+
+
 def _context_now(chat_id: str, who=None, line: str | None = None) -> dict:
     """What each piece of live context says for this chat now, where it can be read without a turn."""
     from . import brain
     from .tenancy import speaking
 
-    out: dict[str, str] = {}
+    import time
 
-    def take(key, fn):
-        try:
-            got = fn()
-        except Exception:  # noqa: BLE001 - the list says what the item holds instead
-            log.debug("%s could not be read for Chat Options", key, exc_info=True)
-            got = ""
+    out: dict[str, str] = {}
+    person = str(getattr(who, "user_id", "") or "")
+
+    def take(key, fn, fresh: bool = True):
+        # What it says is kept `NOW_FRESH` seconds: the goals line alone reads every task of the workspace,
+        # and the panel is asked for again after every message (1 December 2026).
+        held = _NOW.get((key, chat_id, person)) if fresh else None
+        if held is not None and time.monotonic() - held[0] < NOW_FRESH:
+            got = held[1]
+        else:
+            try:
+                got = fn()
+            except Exception:  # noqa: BLE001 - the list says what the item holds instead
+                log.debug("%s could not be read for Chat Options", key, exc_info=True)
+                got = ""
+            if fresh:
+                _kept(_NOW, (key, chat_id, person), (time.monotonic(), got), 500)
         if got:
             out[key] = str(got)
 
@@ -1540,7 +1564,7 @@ def _context_now(chat_id: str, who=None, line: str | None = None) -> dict:
         take("synapse", lambda: brain._synapse_block(chat_id))
         take("general-summary", lambda: brain._general_summary_block(chat_id))
         take("task", lambda: "Read from the task's folder: " + (strip(chat_id) if line is None else line)
-             if task_of(chat_id) else "")
+             if task_of(chat_id) else "", fresh=False)
     return out
 
 
@@ -1844,39 +1868,78 @@ def _last_request(chat_id: str, org: str = ""):
 _LAST: dict[tuple, tuple] = {}
 
 
-#: The tool definitions of a logged request, by its id: the same for many panels in a row.
-_DEFS: dict[int, list] = {}
+#: A logged tool list, by the hash of its piece: (its definitions, its row in the panel). Every turn sends the
+#: same list until a tool changes, and it is some 470 KB of JSON: read and counted again for each new request,
+#: it was most of a panel behind a busy server, because the latest request changes with every turn anywhere
+#: (1 December 2026).
+_TOOLS: dict[str, tuple[list, dict]] = {}
+
+#: Rouh's instructions as a logged request sent them, by (the hash of their piece, the organisation): (the
+#: instructions' row, the texts after the first, which older requests carried their context in).
+_INSTRUCTIONS: dict[tuple, tuple[dict, list[str]]] = {}
+
+#: The context a logged request added for its message, by (its instructions' hash, its messages' hashes, the
+#: organisation).
+_CONTEXT: dict[tuple, dict] = {}
 
 
-def _last_id(chat_id: str):
+def _kept(cache: dict, key, value, most: int = 20):
+    if len(cache) > most:
+        cache.clear()
+    cache[key] = value
+    return value
+
+
+def _tools_of(h: str) -> tuple[list, dict]:
+    """(the tool definitions, the tool list's row) of a logged tool list, by its piece's hash, worked out once."""
+    from . import call_makeup, tokencount
+
+    got = _TOOLS.get(h)
+    if got is None:
+        defs = call_makeup._bodies([h]).get(h) if h else []
+        defs = defs if isinstance(defs, list) else []
+        loaded = sum(1 for d in defs if isinstance(d, dict) and not d.get("defer_loading"))
+        got = _kept(_TOOLS, h, (defs, {"tokens": tokencount.tools(defs), "loaded": loaded,
+                                        "named": len(defs) - loaded, "parts": _tool_parts(defs)}))
+    return got
+
+
+def _instructions_of(h: str, org: str) -> tuple[dict, list[str]]:
+    from . import call_makeup, tokencount
+
+    got = _INSTRUCTIONS.get((h, org))
+    if got is None:
+        texts = call_makeup._system_texts(call_makeup._bodies([h]).get(h)) if h else []
+        got = _kept(_INSTRUCTIONS, (h, org), (
+            {"tokens": tokencount.instructions(texts[0]) if texts else 0,
+             "parts": _instruction_parts(org, texts[0]) if texts else []}, list(texts[1:])))
+    return got
+
+
+def _context_of(row: dict, org: str, rest: list[str]) -> dict:
+    from . import call_makeup
+
+    hashes = tuple(row.get("message_pieces") or [])
+    key = (row.get("system_piece") or "", hashes, org)
+    got = _CONTEXT.get(key)
+    if got is None:
+        bodies = call_makeup._bodies(list(hashes))
+        context = _context_parts(org, [""] + rest, [bodies.get(h) or {} for h in hashes])
+        got = _kept(_CONTEXT, key, {"tokens": sum(p["tokens"] for p in context), "parts": context, "known": True},
+                    100)
+    return got
+
+
+def _tools_hash(chat_id: str) -> str:
+    """The hash of the tool list the next message of this chat declares, as its last message declared it."""
     row, _mine = _last_request(chat_id)
-    return row.get("id") if row else None
+    return str((row or {}).get("tools_piece") or "")
 
 
 def _defs(chat_id: str) -> list:
     """The tools the next message of this chat declares, as its last message declared them."""
-    row, _mine = _last_request(chat_id)
-    if row is None:
-        return []
-    got = _DEFS.get(row["id"])
-    if got is None:
-        got = _pieces(dict(row, system_piece="", message_pieces=[]))[0]
-        if len(_DEFS) > 20:
-            _DEFS.clear()
-        _DEFS[row["id"]] = got
-    return got
-
-
-def _pieces(row) -> tuple[list, list[str], list]:
-    """(the tool definitions, the instructions' texts, the messages) of a logged request."""
-    from . import call_makeup
-
-    hashes = [row.get("tools_piece") or "", row.get("system_piece") or "", *(row.get("message_pieces") or [])]
-    bodies = call_makeup._bodies(hashes)
-    tools = bodies.get(row.get("tools_piece") or "") or []
-    texts = call_makeup._system_texts(bodies.get(row.get("system_piece") or ""))
-    msgs = [bodies.get(h) or {} for h in (row.get("message_pieces") or [])]
-    return (tools if isinstance(tools, list) else []), texts, msgs
+    h = _tools_hash(chat_id)
+    return _tools_of(h)[0] if h else []
 
 
 def _context_parts(org: str, texts: list[str], msgs: list) -> list[dict]:
@@ -2008,24 +2071,20 @@ def _history(chat_id: str, defs: list) -> dict:
     """This chat's own history as the next message sends it with its history on (`memory.Memory.history`:
     earlier tool results as stubs, files as they go, after whatever parent chats it carries), by part. The
     parent chats are rows of their own (`_fork_items`)."""
-    from django.db.models import Count, Max, Q
-
     from . import attachments, chatkinds, citing, forks, toolsearch
-    from .models.memory import TranscriptMessage
 
     limit = chatkinds.profile(chat_id).history
     off = parents_off(chat_id)
     chain = forks.carried_chain(chat_id)
-    marks = []
+    seen = []
     for c in [chat_id, *(p for p, _at in chain)]:
-        n = TranscriptMessage.objects.filter(session_id=c).aggregate(last=Max("id"),
-                                                                       live=Count("id", filter=Q(live=True)))
-        marks.append((c, n["last"], n["live"]))
+        n = marks(c)
+        seen.append((c, n["last"], n["live"]))
     names = frozenset(str(d.get("name")) for d in defs if isinstance(d, dict) and d.get("name"))
     from . import chat_window
 
     win = chat_window.now(chat_id)
-    key = (chat_id, limit, tuple(marks), tuple(sorted(off)), hash(names), win)
+    key = (chat_id, limit, tuple(seen), tuple(sorted(off)), hash(names), win)
     got = _SENT.get(key)
     if got is None:
         memory, store = _runtime()
@@ -2086,11 +2145,6 @@ def _org_of(who) -> str:
     return str(getattr(who, "org_id", "") or "") if who is not None else ""
 
 
-#: What a logged request's instructions, tools and per-message context come to, by (its id, whether it is this
-#: chat's, the organisation): (its tool definitions, those three rows). Counted once: 60 ms of every panel.
-_FIXED: dict[tuple, tuple[list, dict]] = {}
-
-
 def sent_now(chat_id: str, got: list[Item], who=None, s: dict | None = None) -> dict:
     """Everything the next message of this chat sends, in tokens: Rouh's instructions, the tool list and the
     context added for each message as its last message sent them (this Rouh's latest message anywhere, for a
@@ -2098,30 +2152,16 @@ def sent_now(chat_id: str, got: list[Item], who=None, s: dict | None = None) -> 
     own history as it stands now, split by what it is made of, with its own switch (`history`). The total is
     the sum of what is on, which is what the model is sent with the next message, to within a few percent
     (`tokencount`; measured against count_tokens on 25 November 2026)."""
-    from . import tokencount
-
     s = s or settings(chat_id, who)
     row, mine = _last_request(chat_id, _org_of(who))
     org = str((row or {}).get("org_id") or "")
-    # What a logged request was sent never changes, so it is counted once (`_FIXED`).
-    fixed_key = (row.get("id"), bool(mine), org) if row is not None else None
-    held = _FIXED.get(fixed_key) if fixed_key else None
-    if held is None:
-        defs, texts, msgs = _pieces(row) if row is not None else ([], [], [])
-        fixed: dict[str, dict] = {}
-        fixed["instructions"] = {"tokens": tokencount.instructions(texts[0]) if texts else 0,
-                                 "parts": _instruction_parts(org, texts[0]) if texts else []}
-        loaded = sum(1 for d in defs if isinstance(d, dict) and not d.get("defer_loading"))
-        fixed["tools"] = {"tokens": tokencount.tools(defs), "loaded": loaded, "named": len(defs) - loaded,
-                          "parts": _tool_parts(defs)}
-        context = _context_parts(org, texts, msgs) if (row is not None and mine) else []
-        fixed["context"] = {"tokens": sum(p["tokens"] for p in context), "parts": context, "known": bool(mine)}
-        held = (defs, fixed)
-        if fixed_key:
-            if len(_FIXED) > 100:
-                _FIXED.clear()
-            _FIXED[fixed_key] = held
-    defs, fixed = held
+    # What a logged piece says never changes, so each is counted once, by its hash (`_TOOLS`, `_INSTRUCTIONS`,
+    # `_CONTEXT`): the instructions and the tools are the same pieces in request after request.
+    fixed: dict[str, dict] = {}
+    defs, fixed["tools"] = _tools_of(str((row or {}).get("tools_piece") or ""))
+    fixed["instructions"], rest = _instructions_of(str((row or {}).get("system_piece") or ""), org)
+    fixed["context"] = (_context_of(row, org, rest) if (row is not None and mine)
+                        else {"tokens": 0, "parts": [], "known": bool(mine)})
     rows: dict[str, dict] = {k: copy.deepcopy(v) for k, v in fixed.items()}
     own = _history(chat_id, defs)
     parts = own["parts"]
@@ -2152,11 +2192,17 @@ def tool_sides() -> dict:
 
 
 def view(chat_id: str, who=None) -> dict:
-    """Everything the panel draws for this chat."""
-    from .models.objects import Chat
+    """Everything the panel draws for this chat. Every small read it asks for again and again (the chat's
+    row, the forks above it, how far each has got, its task) is read once (`objects.holding`)."""
+    from . import objects
 
-    row = Chat.objects.filter(id=chat_id).values("incognito").first()
-    is_incognito = bool(row and row["incognito"])
+    with objects.holding():
+        return _view(chat_id, who)
+
+
+def _view(chat_id: str, who=None) -> dict:
+    row = _chat_row(chat_id)
+    is_incognito = bool(row is not None and row.incognito)
     s = settings(chat_id, who)
     task, got, subs = items(chat_id, s)
     read = [i for i in got if i.on and not i.elsewhere]

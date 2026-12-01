@@ -39,12 +39,11 @@ from django.db.models import (BigIntegerField, Case, Count, Max, Min, OuterRef, 
                               Sum, TextField, Value, When)
 from django.db.models.functions import Coalesce
 
-from . import (attachments, case_lines, citing, context_editing, conversations, forks, servercalls, turnmarks,
-               turnrecords)
+from . import (attachments, case_lines, citing, context_editing, conversations, forks, objects, servercalls,
+               turnmarks, turnrecords)
 from .models.memory import (AppState, ChatFolder, Event, Fact, LegacySession, OpenTurn, RecallTimeline,
                             RouteTimeline,
                             ScreenCard, Spend, ToolLine, TranscriptMessage)
-from .models.objects import ChatFork
 from .stopping import STOP_NOTE
 
 log = logging.getLogger("rouh.memory")
@@ -639,6 +638,65 @@ class Slot:
     def __repr__(self) -> str:                              # pragma: no cover
         return f"Slot(root={self.root}, version={self.version})"
 
+
+
+#: Every live message of a chat but its notices, as (id, exchange, role, the stored JSON), by the chat, with
+#: what they came to when read (`_rows_mark`): kept for the panels that size a chat (`live_rows`).
+_LIVE_ROWS: dict[str, tuple[tuple, list[tuple[int, int, str, str]], int]] = {}
+#: The most characters of messages kept there, across every chat.
+LIVE_ROWS_MOST = 40_000_000
+
+
+def _rows_mark(q) -> tuple:
+    """(how many, the newest id, an MD5 of every message's words in order) of these rows, worked out by the
+    database: one short answer, however long the chat."""
+    from django.contrib.postgres.aggregates import StringAgg
+    from django.db.models.functions import MD5
+
+    got = q.aggregate(n=Count("id"), last=Max("id"), sum=MD5(StringAgg("content", delimiter="|",
+                                                                      ordering="id")))
+    return int(got["n"] or 0), int(got["last"] or 0), str(got["sum"] or "")
+
+
+def live_rows(session_id: str) -> list[tuple[int, int, str, str]]:
+    """Every live message of a chat but its notices, oldest exchange first, as (id, exchange, role, the stored
+    JSON): read whole the first time, and after that only what was said since, once the database says that
+    what was there before is still exactly as it was (`_rows_mark`); read whole again otherwise.
+
+    For the panel that sizes a chat (`reading`), which asks again after every message: reading a chat of 3 MB
+    whole again took 1.7 s behind a busy chat turn, because every piece of it that arrives gives Python's one
+    lock away (1 December 2026). What is given back is shared, and never changed in place."""
+    base = TranscriptMessage.objects.filter(session_id=session_id, live=True, notice=False)
+
+    def read(q) -> list[tuple[int, int, str, str]]:
+        return [(int(i), int(ex), role, raw) for i, ex, role, raw in q.annotate(exchange=_exchange())
+                .order_by("exchange", "id").values_list("id", "exchange", "role", "content")]
+
+    held = _LIVE_ROWS.get(session_id)
+    mark = _rows_mark(base)
+    if held is not None and held[0] == mark:
+        return held[1]
+    rows = None
+    if held is not None and mark[1] > held[0][1]:
+        # Something was said since: what was there is read again only if it changed.
+        if _rows_mark(base.filter(id__lte=held[0][1])) == held[0]:
+            new = read(base.filter(id__gt=held[0][1]))
+            # Appended only when it comes after all of it, in the order it is read (`_window`); an answer
+            # tried again in an earlier exchange is read whole.
+            if not held[1] or all(ex >= held[1][-1][1] for _i, ex, _r, _c in new):
+                rows = held[1] + new
+    if rows is None:
+        rows = read(base)
+    # Kept by the mark it was read at, when it is what that mark says; a row written between the two reads
+    # makes them differ, and it is all read again next time.
+    size = sum(len(r[3]) for r in rows)
+    _LIVE_ROWS.pop(session_id, None)
+    if size < LIVE_ROWS_MOST:
+        while _LIVE_ROWS and sum(got[2] for got in _LIVE_ROWS.values()) + size > LIVE_ROWS_MOST:
+            _LIVE_ROWS.pop(next(iter(_LIVE_ROWS)))
+        if (len(rows), max((r[0] for r in rows), default=0)) == mark[:2]:
+            _LIVE_ROWS[session_id] = (mark, rows, size)
+    return rows
 
 
 def _on_stage(rows, session_id: str):
@@ -1895,29 +1953,50 @@ class Memory:
         forked from that one, so a parent off leaves its own parent on. The
         joins either side of the gap are repaired with the rest (`history`).
         """
+        def read() -> list:
+            # A notice kept in the chat is the page's alone (`add_notice`).
+            q = (TranscriptMessage.objects.filter(session_id=session_id, live=True,
+                                                  notice=False)
+                 .annotate(exchange=_exchange()))
+            if before is not None:
+                q = q.filter(exchange__lt=before)
+            if since:
+                # Where this chat's window starts (`chat_window`): only ever this chat's own rows.
+                q = q.filter(exchange__gte=since)
+            q = _on_stage(q, session_id)
+            if upto is not None:
+                edge = (TranscriptMessage.objects.filter(id=upto).annotate(ex=_exchange())
+                        .values_list("ex", flat=True).first())
+                q = (q.filter(exchange__lte=edge) if edge is not None
+                     else q.filter(id__lte=upto))
+            return list(_limited(q.order_by("-exchange", "-id").values("role", "content"), limit))
+
+        def kept() -> list:
+            # The panel, asking of a whole chat: from what is kept of it (`live_rows`), filtered as `read`.
+            got = objects.held(("live_rows", session_id), lambda: live_rows(session_id))
+            edge = None
+            if upto is not None:
+                edge = (TranscriptMessage.objects.filter(id=upto).annotate(ex=_exchange())
+                        .values_list("ex", flat=True).first())
+            out = []
+            for i, ex, role, raw in reversed(got):
+                if (before is not None and ex >= before) or (since and ex < since):
+                    continue
+                if upto is not None and (ex > edge if edge is not None else i > upto):
+                    continue
+                out.append({"role": role, "content": raw})
+            return out
+
+        from . import demo
+
         with self._lock:
-            if mute:
-                rows = []
-            else:
-                # A notice kept in the chat is the page's alone (`add_notice`).
-                q = (TranscriptMessage.objects.filter(session_id=session_id, live=True,
-                                                      notice=False)
-                     .annotate(exchange=_exchange()))
-                if before is not None:
-                    q = q.filter(exchange__lt=before)
-                if since:
-                    # Where this chat's window starts (`chat_window`): only ever this chat's own rows.
-                    q = q.filter(exchange__gte=since)
-                q = _on_stage(q, session_id)
-                if upto is not None:
-                    edge = (TranscriptMessage.objects.filter(id=upto).annotate(ex=_exchange())
-                            .values_list("ex", flat=True).first())
-                    q = (q.filter(exchange__lte=edge) if edge is not None
-                         else q.filter(id__lte=upto))
-                rows = list(_limited(q.order_by("-exchange", "-id").values("role", "content"),
-                                     limit))
-            fork = (ChatFork.objects.filter(chat_id=session_id)
-                    .values("parent_id", "at").first())
+            # Inside an `objects.holding` (the strip's panel, which sizes the same chats four ways) each
+            # stretch of a chat is read once, and a whole chat from what is kept of it; a turn holds nothing
+            # and reads it every time.
+            whole = objects.holding_now() and _limited_none(limit) and not demo.on_stage()
+            rows = [] if mute else objects.held(("window", session_id, limit, before, since, upto),
+                                                kept if whole else read)
+            fork = forks._fork_row(session_id)
         msgs = [{"role": r["role"], "content": json.loads(r["content"])} for r in reversed(rows)]
         room = _room(limit, len(rows))
         if fork and limit_of is not None:

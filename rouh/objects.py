@@ -689,6 +689,45 @@ def read_once():
         _READ_NOW.reset(token)
 
 
+#: Inside a `holding`, every answer `held` was asked for, by its key. None outside one.
+_HELD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_objects_held", default=None)
+
+
+@contextlib.contextmanager
+def holding():
+    """Inside this, `held` answers each key once: a small read asked for again and again by one piece of
+    work (a chat's row, the fork above it, its drafts, how far it has got) is one query, not one each time.
+
+    Unlike `read_once`, nothing is read whole: only what is asked for, by the key it is asked by. The
+    panel of what a chat reads (`reading.view`) asked the same rows 70 to 150 times, and behind a chat turn
+    each query waits for Python's lock several times, about 40 ms a query (1 December 2026). For reading
+    only: a write inside one is not seen by what was already held."""
+    if _HELD.get() is not None:
+        yield
+        return
+    token = _HELD.set({})
+    try:
+        yield
+    finally:
+        _HELD.reset(token)
+
+
+def holding_now() -> bool:
+    """Whether this is inside a `holding`."""
+    return _HELD.get() is not None
+
+
+def held(key, read: Callable):
+    """`read()`, once for each key inside a `holding`, and every time outside one. What it gives back is
+    shared by everybody who asks inside the block, so it is never changed in place."""
+    seen = _HELD.get()
+    if seen is None:
+        return read()
+    if key not in seen:
+        seen[key] = read()
+    return seen[key]
+
+
 def _seen_one(seen: dict, kind: str, obj_id: str):
     if kind in _READ_WHOLE:
         if kind not in seen:

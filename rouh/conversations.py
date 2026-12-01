@@ -683,6 +683,10 @@ def task_of(chat_id: str) -> objects.Task | None:
     a card drawn in it is the task's, and where it would be filed is the task's
     folder.
     """
+    return objects.held(("task_of", chat_id), lambda: _task_of(chat_id))
+
+
+def _task_of(chat_id: str) -> objects.Task | None:
     st = store()
     owner = st.owner_of("chat", chat_id)
     if owner is None:
@@ -907,6 +911,11 @@ _MAKING = threading.Lock()
 
 
 def _drafts() -> list[dict]:
+    # Once inside an `objects.holding`: a panel asks it of every chat it looks at.
+    return objects.held(("app_state", DRAFTS), _read_drafts)
+
+
+def _read_drafts() -> list[dict]:
     raw = AppState.objects.filter(key=DRAFTS).values_list("value", flat=True).first()
     try:
         got = json.loads(raw) if raw else []
@@ -934,7 +943,7 @@ def open_draft(*, task_id: str = "", project_id: str = "") -> str:
     task_id = task_id or ""
     # A task's conversation is the task's, whatever project it sits in.
     project_id = "" if task_id else (project_id or "")
-    rows = _drafts()
+    rows = _read_drafts()
     for row in reversed(rows):
         if (row.get("task") or "") == task_id and (row.get("project") or "") == project_id \
                 and store().get_chat(row["id"]) is None:
@@ -955,7 +964,7 @@ def draft_choice(chat_id: str, choice: str) -> bool:
     with _MAKING:
         if draft(chat_id) is None:
             return False
-        rows = _drafts()
+        rows = _read_drafts()
         for row in rows:
             if row.get("id") == chat_id:
                 row["model_choice"] = choice
@@ -1092,7 +1101,7 @@ def make(chat_id: str) -> dict | None:
             st.attach("task", task.id, "chat", chat_id)
         elif held.get("project") and st.get_project(held["project"]) is not None:
             st.attach("project", held["project"], "chat", chat_id)
-        _keep_drafts([d for d in _drafts() if d.get("id") != chat_id])
+        _keep_drafts([d for d in _read_drafts() if d.get("id") != chat_id])
     if task is not None:
         log.info("made the conversation for task %s (%s), on the first thing"
                  " put in it", task.number, task.folder)

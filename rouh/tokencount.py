@@ -50,14 +50,38 @@ _DIGIT = re.compile(r"[0-9]")
 _SPACE = re.compile(r"\s")
 
 
+#: The count of each long text, by the text: the panel that sizes a chat counts every message of it again
+#: after each new one (`reading`), and looking a text up is far quicker than counting it.
+_COUNTED: dict[str, int] = {}
+#: Texts shorter than this are counted every time; the most characters kept.
+_COUNT_FROM = 256
+_COUNTED_MOST = 30_000_000
+_counted_chars = 0
+
+
 def text(s: str) -> int:
     """About how many tokens these words are."""
+    global _counted_chars
     if not s:
         return 0
+    if len(s) >= _COUNT_FROM:
+        got = _COUNTED.get(s)
+        if got is None:
+            got = _count(s)
+            if _counted_chars + len(s) > _COUNTED_MOST:
+                _COUNTED.clear()
+                _counted_chars = 0
+            _COUNTED[s] = got
+            _counted_chars += len(s)
+        return got
+    return _count(s)
+
+
+def _count(s: str) -> int:
     letters = len(_LETTER.findall(s))
     digits = len(_DIGIT.findall(s))
     space = len(_SPACE.findall(s))
-    ascii_ = sum(1 for c in s if ord(c) < 128)
+    ascii_ = len(s.encode("ascii", "ignore"))   # in C: a loop over every letter in Python was most of a panel
     marks = ascii_ - letters - digits - space
     other = len(s) - ascii_
     return max(1, round(letters * LETTER + digits * DIGIT + marks * MARK + other * OTHER))

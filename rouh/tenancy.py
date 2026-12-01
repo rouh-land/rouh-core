@@ -211,6 +211,12 @@ class Tenancy:
         whose" is the only safe answer, because the next step reads somebody's
         mail.
         """
+        from . import objects
+
+        # Once inside an `objects.holding`: one panel asked it eight times.
+        return objects.held(("only_person", type(self)), self._only_person)
+
+    def _only_person(self) -> Identity | None:
         from .models import User
 
         # Not a guest: somebody a page was shared with is not the person
