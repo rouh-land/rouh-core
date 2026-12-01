@@ -163,12 +163,13 @@ function chatIsTask() {
 
 /* The head of the conversation: where you are, in one chip.
  *
- * A folder glyph and the project this chat is in, or the task that owns it,
- * and for a chat that belongs to neither, nothing at all. The chat's own
- * name is **not** up here: it is at the head of the stream, above the first
- * message, and `showStreamTitle` below puts it there. The top of a phone's
- * screen is the scarcest row on the page, and the name of the conversation
- * you are reading is the one thing on it you already know.
+ * The chat's own icon and name first, and then what it belongs to: a folder
+ * glyph and the project it is in, or a task's mark and the one word Task,
+ * which opens it. Petar, 1 December 2026: "on top should be the icon of the
+ * chat + chat name and the ... context menu should be options for the chat
+ * and the icon to hide is referring to the chat and the close button." The
+ * name above the first message (`showStreamTitle`) is kept for a copy of a
+ * chat that has no head, and is not drawn under one that has.
  *
  * Pressing the project narrows the sidebar's list to it, which is the same
  * thing pressing it in the sidebar does: the chip is a way back up.
@@ -184,9 +185,9 @@ function showCrumb() {
   // "General" and both meant the same conversation.
   var name = chat ? threadName(chat) : '';
   showStreamTitle(name);
-  // And on a phone at the top of the screen, in the line with what it
-  // belongs to (`crumbLineRest`). Not for the main chat, whose chip is
-  // already its name.
+  // And at the top of the head, at every width; on a phone in the line with
+  // what it belongs to (`crumbLineRest`). Not for the main chat, whose chip
+  // is already its name.
   showCrumbTitle(chat && (chat.id === CHATS.general || isRobotChat(chat)) && !chat.fork_of
     && !(chat.owned_by && chat.owned_by.type === 'task') && !chat.folder_id ? '' : name);
   // A fork's glyph says what it is a fork of, and goes back there
@@ -338,16 +339,12 @@ function showCrumb() {
   if (ofTask) {
     $('crumbProjectEmoji').textContent = '';
     var chipName = $('crumbProjectName');
-    if (owned.parent && owned.step) {
-      // "Subtask 67-03 · Set up …", where a phone keeps "67-03 · Set up …":
-      // the arrow in front of it already says it is a level down.
-      chipName.textContent = '';
-      chipName.appendChild(el('span', 'crumb-sub-word', 'Subtask '));
-      chipName.appendChild(document.createTextNode(owned.step + ' · '
-        + (owned.label || owned.id)));
-    } else {
-      chipName.textContent = taskWords(owned, true);
-    }
+    // One mark and one word, never the task's whole name: the head is the
+    // chat's own, and this is only the way to its task. Petar, 1 December
+    // 2026: "the task name and link can be literally one icon with word
+    // ("task" or "go to task") somewhere. I don't need the whole name." The
+    // whole name is on its tooltip.
+    chipName.textContent = owned.parent && owned.step ? 'Subtask' : 'Task';
     crumb.title = 'This is the chat about ' + taskWords(owned)
       + '. Press to open the task.';
     crumb.setAttribute('aria-label', 'Open ' + taskWords(owned)
@@ -1779,7 +1776,7 @@ function forkLook(chat) {
     }
   }
   // Its own head: the fork it is, or nothing but the two acts.
-  forkHeadInto(look, chat.fork_of ? forkName(chat.id) : '', chat.fork_of || '');
+  forkHeadInto(look, forkName(chat.id), chat.fork_of || '');
   var dots = look.querySelector('[data-was="chatMenuBtn"]');
   if (dots) dots.hidden = chat.id === CHATS.general && !chat.fork_of;
   var project = look.querySelector('[data-was="crumbProject"]');
@@ -1795,8 +1792,13 @@ function forkHeadInto(look, name, of) {
   if (chip) chip.hidden = !of;
   var from = look.querySelector('[data-was="crumbForkName"]');
   if (from && of) from.textContent = forkName(of);
+  // Every chat's head is its own name (Petar, 1 December 2026), so a copy beside
+  // the one talked in says its own, never the name the copy was taken with, and
+  // none of what the active chat belongs to.
   var title = look.querySelector('[data-was="crumbTitle"]');
-  if (title && of) { title.textContent = name; title.hidden = !name; }
+  if (title) { title.textContent = name; title.hidden = !name; }
+  var up = look.querySelectorAll('[data-was="crumbParent"], [data-was="crumbParentSep"]');
+  for (var i = 0; i < up.length; i++) /** @type {HTMLElement} */ (up[i]).hidden = true;
 }
 
 function forkPane(chat, index) {

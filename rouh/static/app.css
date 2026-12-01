@@ -3245,13 +3245,13 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bo
 
 /* ---------- the head of the conversation ---------- */
 
-/* Where this chat lives, and the two things you do to it. The chat's own name
-   is not here: it is at the head of the stream (`.stream-title`), above the
-   first message, because the top of the screen saying which conversation you
-   are reading is the top of the screen saying something you already know.
-
-   Left to right: the project or task chip, and at the far end the new-chat
-   glyph and the dots. The fold glyph joins it at the left while the sidebar
+/* The chat's own head: its icon and its name first, then what it belongs to
+   (the project, or a task's mark and the one word Task, which opens it), and at
+   the far end the chat's dots and its Hide. Petar, 1 December 2026: "on top
+   should be the icon of the chat + chat name and the ... context menu should be
+   options for the chat and the icon to hide is referring to the chat". Until
+   then the name was at the head of the stream (`.stream-title`) and the task's
+   whole name was the top of the column. The fold glyph joins it at the left while the sidebar
    is away, and on a phone the canvas glyph joins it at the right - which is
    what the rail of padding at either end is for. */
 .crumb {
@@ -3304,10 +3304,34 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bo
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* The line the chips stand in is a phone's (below); anywhere else it is
-   nothing of its own and the chips are the row's, and the chat's own title
-   stays at the head of the stream. */
+   nothing of its own and the chips are the row's. */
 .crumb-line { display: contents; }
 .crumb-title, .crumb-end { display: none; }
+/* In a subtask's chat the way up is its task's number alone, "↑ 67": the whole
+   name is on its tooltip (1 December 2026). */
+.crumb-parent .crumb-parent-words { display: none; }
+/* Above a phone's width the chat's name is the head's first thing and takes
+   the room, and what it belongs to stands after it, before the dots: the main
+   chat's own chip (`is-main`), which is its name, stays first. The name above
+   the first message is not said again. */
+@media (min-width: 641px) {
+  .crumb-title:not([hidden]) {
+    display: flex; align-items: center; flex: 1 1 auto; min-width: 0;
+    font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .crumb-line > .crumb-parent, .crumb-line > .crumb-sep,
+  .crumb-line > .crumb-project:not(.is-main) { order: 1; flex: 0 0 auto; }
+  .crumb-line > .crumb-parent:not([hidden]), .crumb-line > .crumb-project:not(.is-main):not([hidden]) {
+    margin-left: auto;
+  }
+  .crumb-line > .crumb-parent:not([hidden]) ~ .crumb-project { margin-left: 0; }
+  .crumb-line > .crumb-project:not(.is-main) { max-width: 34%; }
+  .crumb-acts { order: 2; margin-left: 0; }
+  .crumb > .panel-hide { order: 3; }
+  .chat-self .stream-title,
+  .fork-look:has(.crumb-title:not([hidden])) .stream-title { display: none; }
+}
 
 /* The far end of the row: a new chat here, and everything else behind dots.
    Pushed right on a wide screen by the margin; on a phone it is lifted out of
@@ -10487,13 +10511,7 @@ a.att-name:hover { text-decoration: underline; }
    above the first message. Below a desk's width it is the title pill the
    head of a phone has. */
 @media (min-width: 900px) {
-  .crumb-fork:not([hidden]) ~ .crumb-title:not([hidden]) {
-    display: block; flex: 1 1 auto; min-width: 0;
-    font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--text);
-    overflow-wrap: anywhere;
-  }
-  .chat-self:has(.crumb-fork:not([hidden])) .stream-title,
-  .fork-look:has(.crumb-fork:not([hidden])) .stream-title { display: none; }
+  .crumb-fork:not([hidden]) ~ .crumb-title:not([hidden]) { font-size: 16px; }
 }
 @media (max-width: 899px) {
   .crumb-fork {
