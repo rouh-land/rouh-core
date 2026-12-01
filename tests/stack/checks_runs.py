@@ -435,7 +435,25 @@ def tool_shell_sandbox(s: Stack) -> None:
     """Each of the shell's commands runs in a box the kernel holds (rouh/sandbox.py: Landlock in the
     worker), required there, behind the narrowed read-only rules: awk, sed, curl and env are refused
     by the rules, the same commands handed to the worker's shell past them are refused by the
-    kernel (no file written, no connection), and reading still works."""
+    kernel (no file written, no connection), and reading still works.
+
+    The rules are Restricted's: in the owner's own chat in Unrestricted, the default of a new Rouh,
+    run_command runs the whole command (d85ed9bf, 28 November 2026; `tool.shell-unrestricted`), so the
+    owner switches to Restricted first, with the Permissions page's own press, and back after."""
+    from checks_tools import post
+
+    code, got = post(s, "/api/permissions", {"mode": "restricted"})
+    expect(code == 200 and (got.get("mode") or {}).get("mode") == "restricted",
+           f"the owner could not switch to Restricted: {code} {str(got)[:300]}")
+    try:
+        _shell_sandbox(s)
+    finally:
+        code, got = post(s, "/api/permissions", {"mode": "unrestricted", "how": "permanent"})
+        expect(code == 200 and (got.get("mode") or {}).get("mode") == "unrestricted",
+               f"the owner could not switch back to Unrestricted: {code} {str(got)[:300]}")
+
+
+def _shell_sandbox(s: Stack) -> None:
     said = s.tool("server_health", {}).replace("\\", "")
     box = said[said.rfind('"sandbox"'):]
     expect('"on": true' in box and '"kind": "landlock"' in box and '"where": "worker"' in box,

@@ -144,8 +144,12 @@ def tool_watch_list(s: Stack) -> None:
     expect("Stack Test Film" in got, f"watch_list tonight: {got[:400]}")
     got = fine("watch_list", s.tool("watch_list", {"action": "mark", "title": "stack test film", "status": "watched"}))
     expect("watched" in got.lower(), f"watch_list mark: {got[:400]}")
+    # The page counts the list itself since 5e293784 (watchlist.listing_for, no "counts"): the title is
+    # what says it was marked, its Watched switch on (step 202-06: watched is a switch, not a place).
     code, body, _ = s.get("/api/watch")
-    expect(code == 200 and '"watched":1' in body.replace(" ", ""), f"/api/watch after marking: {code} {body[:300]}")
+    film = [i for i in (json.loads(body).get("items") or []) if i.get("title") == "Stack Test Film"] if code == 200 else []
+    expect(any(i.get("watched") is True for i in film),
+           f"/api/watch after marking: {code} {json.dumps(film)[:300] if film else body[:300]}")
     # Rated out of 10, then put back to watch again with its watch kept (step 202-04).
     got = fine("watch_list", s.tool("watch_list", {"action": "rate", "title": "stack test film", "my_rating": 8}))
     expect("8/10" in got, f"watch_list rate out of 10: {got[:400]}")

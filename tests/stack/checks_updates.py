@@ -36,6 +36,16 @@ from smoke import Failed, Stack, check, expect
 CODE = "git -c safe.directory='*' -C /code"
 SERVE = "/tmp/release"
 _DONE: dict = {}
+# Every change a release carries is checked as every change of Rouh's code is, before the protected
+# core takes it (rouh/codechanges.py checks_refuse, from b1ac16f7 on 28 November 2026), and one of
+# those checks is that every file it adds or changes belongs to a gene (rouh/genes/owners.json). A
+# real release's files always do, as land.sh holds main to it; so the stand-in's releases put theirs
+# where a gene owns them: the stack test's own folder (test-worlds), beside three.js (screen), and
+# Rouh's test helpers (test-worlds). Under docs/ and as rouh/stack_access.py they belonged to no gene,
+# and every update was refused: "docs/stack-exact-one.md belongs to no gene".
+_OWN = "tests/stack/updates"
+_VENDORED = "rouh/static/three/stackvendor.min.js"
+_ACCESS = "rouh/testing/stack_access.py"
 
 
 def _browser(s: Stack, phase: str, expected: list[str] | None = None) -> None:
@@ -302,15 +312,14 @@ def _press(s: Stack) -> None:
     _post_again(s, "/api/settings/updates/mode", {"mode": "press"})
     before = _updates(s)
     expect((before.get("current") or {}).get("commit") == came_from, f"this Rouh does not say it came from the old release: {before.get('current')}")
-    r1 = _release(s, 1, "mkdir -p docs\n"
-                        "printf 'Exact one.\\n' > docs/stack-exact-one.md\n"
+    r1 = _release(s, 1, f"mkdir -p {_OWN}\n"
+                        f"printf 'Exact one.\\n' > {_OWN}/exact-one.md\n"
                         # A vendored library as three.js is: one line of 300 KB, copied whole, never as text.
-                        "mkdir -p rouh/static/stackvendor\n"
-                        "python -c \"import random;r=random.Random(7);print('export const v=' + repr(''.join(r.choice('abcdef0123456789') for _ in range(300000))) + ';', end='')\" > rouh/static/stackvendor/lib.min.js\n"
+                        "python -c \"import random;r=random.Random(7);print('export const v=' + repr(''.join(r.choice('abcdef0123456789') for _ in range(300000))) + ';', end='')\" > " + _VENDORED + "\n"
                         "git add -A && git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Exact master change one'\n"
-                        "printf 'Exact two.\\n' > docs/stack-exact-two.md\n"
+                        f"printf 'Exact two.\\n' > {_OWN}/exact-two.md\n"
                         "git add -A && git -c user.name=Rouh -c user.email=rouh@localhost commit -qm 'Exact master change two'\n"
-                        "printf 'New in release 1.\\n' > docs/stack-release-1.md\n"
+                        f"printf 'New in release 1.\\n' > {_OWN}/release-1.md\n"
                         "sed -i '1s/.*/# Rouh (release 1 words)/' README.md")
     seen = _updates(s, look=True)
     expect((seen.get("newest") or {}).get("commit") == r1, f"the newest release is not the stand-in's: {seen.get('newest')} {seen.get('check_error')}")
@@ -324,9 +333,9 @@ def _press(s: Stack) -> None:
     after = _until_updated(s, r1, 1800, "the pressed update")
     time.sleep(20)
     _healthy(s)
-    files = s.run("core", "cat /code/docs/stack-release-1.md /code/docs/stack-gene.md; head -4 /code/README.md").stdout
+    files = s.run("core", f"cat /code/{_OWN}/release-1.md /code/docs/stack-gene.md; head -4 /code/README.md").stdout
     expect("New in release 1" in files, f"the release's file is not in the code: {files}")
-    vendored = "rouh/static/stackvendor/lib.min.js"
+    vendored = _VENDORED
     ours = s.run("core", f"sha256sum /code/{vendored}").stdout.split()[:1]
     theirs = s.run("standins", f"git -C /tmp/rel show {r1}:{vendored} | sha256sum").stdout.split()[:1]
     expect(ours and ours == theirs, f"the one-line library did not arrive byte for byte: {ours} {theirs}")
@@ -371,13 +380,13 @@ from rouh.web import firstrun
 firstrun._save(relay.owner(), connected=True)
 """)
     try:
-        r2 = _release(s, 2, "printf 'New in release 2.\\n' > docs/stack-release-2.md")
+        r2 = _release(s, 2, f"printf 'New in release 2.\\n' > {_OWN}/release-2.md")
         _post_again(s, "/api/settings/updates/mode", {"mode": "ride"})
         _drive(s, "riding along")
         after = _until_updated(s, r2, 1800, "riding along")
         expect((after.get("last") or {}).get("by") == "riding along", f"it was not the ride along: {after.get('last')}")
         _healthy(s)
-        files = s.run("core", "cat /code/docs/stack-release-2.md; head -1 /code/README.md").stdout
+        files = s.run("core", f"cat /code/{_OWN}/release-2.md; head -1 /code/README.md").stdout
         expect("New in release 2" in files and "this Rouh own words" in files, f"after the ride along: {files}")
         _general_says(s, "copied exactly")
         _DONE["ride"] = ""
@@ -406,7 +415,7 @@ def _local_sensitive(s: Stack) -> None:
                  " dependencies=[('rouh'," + repr(_NEWEST_MIGRATION) + ")]\n"
                  " operations=[migrations.RunSQL('CREATE TABLE update_memory_local (id integer PRIMARY KEY, body text, local_word text)',"
                  "'DROP TABLE update_memory_local')]\n")
-    files = {"rouh/stack_access.py": "GREETING='local greeting'\ndef allowed(name): return True\n",
+    files = {_ACCESS: "GREETING='local greeting'\ndef allowed(name): return True\n",
              "rouh/migrations/9000_local_update_memory.py": migration}
     program = "import json\nfrom pathlib import Path\nfiles=json.loads(" + repr(json.dumps(files)) + ")\n"
     program += "for n,v in files.items(): Path(n).write_text(v)\n"
@@ -458,7 +467,7 @@ def _sensitive(s: Stack) -> None:
              "modeldefaults.put(o,'auto',on=False,box='uses',by='stack')\n"
              "modeldefaults.put(o,'code_adapt',tier='cheaper',by='stack')\n"
              "modeldefaults.put(o,'code_adapt',lock=True,by='stack')")
-    r3 = _release(s, 3, "printf \"GREETING='master greeting'\\ndef allowed(name): return name == 'owner'\\n\" > rouh/stack_access.py")
+    r3 = _release(s, 3, "printf \"GREETING='master greeting'\\ndef allowed(name): return name == 'owner'\\n\" > " + _ACCESS)
     # The newest migration is found when it runs, not named: a name such as 0255_permission_gates
     # in the release's text made Rouh rightly treat it as a security change (code_evolution.SENSITIVE),
     # which this database-only release is not (16 November 2026, task 187, step 187-03).
@@ -550,7 +559,7 @@ cat /tmp/commit-map
     expect(r.returncode == 0, f"shared main could not be rewritten: {(r.stderr or r.stdout)[-600:]}")
     moved = {old: new for old, _, new in (line.partition(" ") for line in r.stdout.strip().splitlines()[1:]) if old != new}
     expect(len(moved) >= 5, f"the rewrite gave too few commits new ids: {moved}")
-    r6 = _release(s, 6, "printf 'After the rewrite.\\n' > docs/stack-release-6.md")
+    r6 = _release(s, 6, f"printf 'After the rewrite.\\n' > {_OWN}/release-6.md")
     _post_again(s, "/api/settings/updates/now", {})
     _drive(s, "the update after the rewrite")
     after = _until_updated(s, r6, 1800, "the update after the rewrite")
@@ -559,7 +568,7 @@ cat /tmp/commit-map
     expect(not set(moved) & set(rows), f"the ledger still names old ids: {sorted(set(moved) & set(rows))}")
     expect(set(moved.values()) & set(rows), f"the ledger does not name the new ids: {sorted(rows)}")
     expect(rows.get(r6, {}).get("status") == "copied", f"the change after the rewrite was not copied: {rows.get(r6)}")
-    files = s.run("core", "cat /code/docs/stack-release-6.md").stdout
+    files = s.run("core", f"cat /code/{_OWN}/release-6.md").stdout
     expect("After the rewrite" in files, f"the release after the rewrite is not in the code: {files}")
     said = s.manage("from rouh import code_evolution as e\nprint(e.ledger().get('history_rewritten'))")
     expect("'to'" in said, f"the ledger does not say it followed the rewrite: {said[-300:]}")
