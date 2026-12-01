@@ -15,9 +15,9 @@ Coming from OpenClaw or Hermes? [Bring your setup with you](#coming-from-opencla
 Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`).
 Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](https://rouh.land/docs/): install, the first week, [how a change is tested, kept or undone](https://rouh.land/docs/changes/), costs, privacy, and [coming from OpenClaw or Hermes](https://rouh.land/coming-from/).
 
-[![Watch Rouh build a feature into itself: a two-minute demo video](docs/images/rouh-demo-video.jpg)](https://rouh.land/#demo)
+[![Said at night, built by morning: watch Rouh rewrite its own code to chase late invoices, a 90-second demo video](docs/images/rouh-demo-video.jpg)](https://rouh.land/#demo)
 
-*The demo, under two minutes, with captions: a day's summary, voice, a background job, and a change Rouh makes to its own code. Recorded in Rouh's own test world, with an invented person. [Watch it on rouh.land](https://rouh.land/#demo).*
+*The demo, a minute and a half, with captions: you wish it chased your late invoices, and the next morning it does, tested, with an Undo button; then your day, voice, a background job and a task page. Recorded in Rouh's own test world, with an invented person. [Watch it on rouh.land](https://rouh.land/#demo).*
 
 ![A card Rouh drew on its canvas: open tasks, three things that need you this week, and a small calendar table](docs/images/rouh-desk.png)
 
