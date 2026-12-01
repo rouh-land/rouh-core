@@ -1971,6 +1971,10 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bo
 /* Just launched: the same blue, not yet blinking. */
 .task.s-starting, .task.s-saving { border-left-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .task.s-starting .task-dot, .task.s-saving .task-dot { background: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+/* Queued: not started, waiting its turn. A hollow dot, because nothing is going yet, and the
+   word in its line, because a dot alone does not say it (task 207). */
+.task.s-queued { border-left-color: var(--line); }
+.task.s-queued .task-dot { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 65%, var(--line)); }
 /* Stopped, and asking a question. The one that needs a person, so it is the
    loudest thing in the column. */
 .task.s-waiting { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--panel-2)); }
@@ -5458,6 +5462,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .run-files li { overflow-wrap: anywhere; }
 .one-state { font-weight: 600; color: var(--text); }
 .one-state.s-working, .one-state.s-starting, .one-state.s-saving { color: var(--accent); }
+.one-state.s-queued { color: var(--dim); }
 .one-state.s-asking { color: var(--warn); }
 .one-state.s-idle, .one-state.s-done { color: var(--good); }
 .one-state.s-reaped { color: var(--dim); }

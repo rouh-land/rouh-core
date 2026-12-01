@@ -826,13 +826,21 @@ function waitWords(ms) {
   return Math.floor(m / 60) + ' h ' + (mm < 10 ? '0' : '') + mm + ' min';
 }
 
+// When a run was asked for, on this clock. Not `clampTime`, which takes anything older than an
+// hour for a mistake: a run queued for 70 minutes said "waiting under a minute" and sorted
+// last (task 207). Only a time in the future, or none, is not believed.
+function queuedSince(sec, fallback) {
+  var ms = sec * 1000 - serverAhead;
+  return ms > 0 && ms <= now() + 60000 ? ms : fallback;
+}
+
 function orbQueueSet(nodes) {
   var t = now();
   ORB_QUEUE = nodes.map(function (n) {
     return { id: String(n.id || ''), title: String(n.run_name || n.label || n.id || 'A run'),
              why: String(n.queued_because || ''),
              behind: Array.isArray(n.queued_behind) ? n.queued_behind : [],
-             since: clampTime(n.opened_at, t) };
+             since: queuedSince(n.opened_at, t) };
   }).sort(function (a, b) { return a.since - b.since; });
   orbQueuePaint();
 }

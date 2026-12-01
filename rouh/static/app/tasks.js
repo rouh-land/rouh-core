@@ -38,6 +38,10 @@ import { narrow, sidebarDone } from 'app/controls.js';
  * closes it (D49). `done` is a run that is over. Calling both of them Done
  * is how six open runs came to read as six finished ones. */
 var TASK_WORDS = {
+  // A run of the one program that has not started: it waits its turn behind runs working
+  // on the same files, or for room on the machine. It was called Starting until
+  // 1 December 2026, so a run queued for an hour read as one just launched (task 207).
+  queued: 'Queued',
   starting: 'Starting',
   running: 'Working',
   // A run of the one program whose turn is over, at its prompt, while the program lands
@@ -57,6 +61,7 @@ var TASK_WORDS = {
   failed: 'Failed'
 };
 var TASK_MEANS = {
+  queued: 'Not started yet: it waits its turn and starts by itself. Its line says what it waits for.',
   starting: 'Just launched.',
   running: 'Working now.',
   saving: 'It finished its turn and is at its prompt; its work is being landed on main and deployed.',
@@ -98,7 +103,7 @@ function taskClass(status) {
  * this page has never heard of, and a word nobody has taught it yet should
  * not start putting dots on the rail on its own.
  */
-var RUN_GOING = ['s-starting', 's-running', 's-saving'];
+var RUN_GOING = ['s-queued', 's-starting', 's-running', 's-saving'];
 
 function runStopped(rec) {
   return !!rec && RUN_GOING.indexOf(taskClass(rec.status)) < 0;
@@ -110,6 +115,22 @@ function runStopped(rec) {
    being written. Both are one question, and the server answers it on every
    row it sends: `new` (`owning._ready_at`, `objects.STOPPED`). A second
    copy of half the rule on this side is a second copy to fall behind. */
+
+/** What a queued run waits for, in one line: "Waiting its turn behind c99a8bb1, Its title". */
+function queuedLine(rec) {
+  var behind = Array.isArray(rec.queued_behind) ? rec.queued_behind : [];
+  if (behind.length) {
+    return 'Waiting its turn behind ' + behind.map(function (b) {
+      return String(b.id || '') + (b.title ? ', ' + b.title : '');
+    }).join('; ');
+  }
+  var why = String(rec.queued_because || '').trim();
+  if (!why) {
+    var d = String(rec.detail || ''), at = d.indexOf('Queued - ');
+    why = at >= 0 ? d.slice(at + 9) : d;
+  }
+  return why ? 'Waiting its turn: ' + why : 'Waiting its turn';
+}
 
 function taskWord(status) {
   var s = taskKey(status);
@@ -1272,6 +1293,9 @@ function taskCard(rec) {
     var said = el('div', 'task-detail task-summary', rec.summary);
     if (rec.detail) said.title = 'Its last line: ' + rec.detail;
     node.appendChild(said);
+  } else if (s === 'queued') {
+    // What it waits for: behind which runs, by number and name, or for room (task 207).
+    node.appendChild(el('div', 'task-detail task-queued', queuedLine(rec)));
   } else if (rec.detail && !died) {
     // The question it stopped to ask, when there is one.
     var d = el('div', 'task-detail' + (rec.asking ? ' asking' : '')
@@ -1446,7 +1470,7 @@ function renderDeploy(rec) {
   if (!box) return;
   clearTimeout(deployTimer);
   var c = rec ? taskClass(rec.status) : '';
-  var going = c === 's-starting' || c === 's-running';
+  var going = c === 's-queued' || c === 's-starting' || c === 's-running';
   var failed = c === 's-failed' || c === 's-lost';
   if (rec && !going && !failed) {
     var ended = Date.parse(rec.finished_at || rec.updated_at || '') || 0;
@@ -1541,10 +1565,12 @@ function runsTabsPaint(all) {
 function runsTally(shown) {
   var box = $('runsTally');
   if (!box) return;
-  var n = { going: 0, saving: 0, asking: 0, idle: 0, over: 0 };
+  var n = { going: 0, queued: 0, saving: 0, asking: 0, idle: 0, over: 0 };
   shown.forEach(function (r) {
     var c = taskClass(r.status);
     if (c === 's-starting' || c === 's-running') n.going++;
+    // Not started, and so not working: counted apart, so the number waiting is the real one.
+    else if (c === 's-queued') n.queued++;
     else if (c === 's-saving') n.saving++;
     else if (c === 's-waiting' || r.conflict) n.asking++;
     // Archiving stops a run, so one put away at its prompt is over too.
@@ -1553,6 +1579,7 @@ function runsTally(shown) {
   });
   var parts = [];
   if (n.going) parts.push(n.going + ' working');
+  if (n.queued) parts.push(n.queued + ' queued');
   if (n.saving) parts.push(n.saving + ' saving ' + (n.saving === 1 ? 'its' : 'their') + ' work');
   if (n.asking) parts.push(n.asking + ' need' + (n.asking === 1 ? 's' : '') + ' you');
   if (n.idle) parts.push(n.idle + ' finished ' + (n.idle === 1 ? 'its' : 'their') + ' turn');

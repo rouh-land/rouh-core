@@ -12748,6 +12748,8 @@ class ToolRegistry:
             "its four choices are on the row, and answer_conflict is how it is "
             "answered. A run marked 'idle' has finished its turn and is still open, "
             "not done: it waits at its prompt, and reply_to_task carries it on. "
+            "A run marked 'queued' has not started: waiting_for says what it waits for "
+            "and behind names the runs ahead of it; it starts by itself. "
             "actual_model is confirmed by the Codex session; model is the requested choice. "
             "Never say a job is stuck without saying what it is stuck on.",
             {
@@ -16442,13 +16444,13 @@ class ToolRegistry:
     # oldest first the fourteen that fitted were the working ones and the
     # oldest finished ones. Twenty open runs were dropped under a note saying
     # "Everything still open is here".
-    _ORDER = {"waiting": 0, "running": 1, "starting": 2, "idle": 3,
-              "done": 4, "failed": 5, "lost": 6, "killed": 7, "reaped": 8}
+    _ORDER = {"waiting": 0, "running": 1, "starting": 2, "queued": 3, "idle": 4,
+              "done": 5, "failed": 6, "lost": 7, "killed": 8, "reaped": 9}
 
     # What is still open, and so is never trimmed off the answer however many
     # there are: a job asking, a job working, and a run of the program that
     # has finished its turn and waits at its prompt to be carried on (D49).
-    _OPEN = frozenset({"waiting", "running", "starting", "idle"})
+    _OPEN = frozenset({"waiting", "running", "starting", "queued", "idle"})
 
     # Rows carry the whole task text, the argv and the metadata. Nineteen of
     # them came to 54,000 characters, which was then cut to 6,000 - so the model
@@ -16528,7 +16530,14 @@ class ToolRegistry:
             if row.get("owner") == "one":
                 # A run of the program says what it is doing itself; no screen to read.
                 slim["where"] = "the one program"
-                if row.get("status") == "waiting":
+                if row.get("status") == "queued":
+                    # Not started: waiting its turn, and for what (task 207).
+                    slim["queued"] = True
+                    slim["waiting_for"] = (row.get("queued_because") or "its turn")[:300]
+                    if row.get("queued_behind"):
+                        slim["behind"] = [f"{b.get('id')} \"{b.get('title')}\""
+                                          for b in row["queued_behind"]]
+                elif row.get("status") == "waiting":
                     slim["asking"] = True
                     slim["question"] = (row.get("detail") or "")[:200]
                 elif row.get("detail"):
@@ -16747,6 +16756,8 @@ class ToolRegistry:
                 r.get("status") == "waiting" and not r.get("parked"))),
             "put_aside": sum(1 for r in opened if r.get("parked")),
             "working": sum(1 for r in opened if r.get("status") in ("running", "starting")),
+            # Not started yet: waiting their turn behind other runs or for room (task 207).
+            "queued": sum(1 for r in opened if r.get("status") == "queued"),
             # At its prompt while the program lands its work: not working, not over yet.
             "saving_its_work": sum(1 for r in opened if r.get("status") == "saving"),
             "finished_turn": sum(1 for r in opened if r.get("status") == "idle"),

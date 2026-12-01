@@ -3868,7 +3868,7 @@ class CaseDesk:
                 "choice_said": ledger.CHOICES.get(a.choice, ("",))[0]}
 
     #: A job's word in the run register (`runs.status_of`), as a started ask's work says it.
-    JOB_WORDS = {"starting": ("Starting", "busy"), "running": ("Running", "busy"),
+    JOB_WORDS = {"queued": ("Queued, waiting its turn", "busy"), "starting": ("Starting", "busy"), "running": ("Running", "busy"),
                  "saving": ("Saving its work", "busy"), "idle": ("Idle at its prompt", "warn"),
                  "waiting": ("Stopped to ask a question", "warn"), "done": ("Finished", "good"),
                  "failed": ("Failed", "bad"), "lost": ("Lost", "bad"), "killed": ("Stopped", "bad")}

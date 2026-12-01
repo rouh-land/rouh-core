@@ -127,7 +127,9 @@ ONE_STATE = {
 #: over. The two are different facts and the column has to be able to say
 #: which.
 ONE_WORD = {
-    "queued": "starting", "starting": "starting", "working": "running",
+    # Waiting its turn, and said so: it was "starting" until 1 December 2026, and a run queued
+    # for an hour read as one that had just been launched (task 207).
+    "queued": "queued", "starting": "starting", "working": "running",
     # Its Claude Code finished its turn and sits at its prompt while the program lands and
     # deploys its work: that is said, never "running" (Petar, 12 October 2026, D17).
     "saving": "saving", "asking": "waiting", "idle": "idle", "done": "done",
@@ -149,7 +151,7 @@ STATE_WORD = {"running": "running", "waiting": "waiting", "conflict": "waiting",
 #: before it prunes it (`_node`). Left to fall through to the default it would
 #: have been "running", and a run nobody ever closes would have sat on the orb
 #: for ever saying it was working.
-NODE_STATE = {"starting": "running", "running": "running", "saving": "running",
+NODE_STATE = {"queued": "running", "starting": "running", "running": "running", "saving": "running",
               "waiting": "waiting",
               "idle": "done", "done": "done", "failed": "failed", "lost": "lost",
               "killed": "lost", "reaped": "done"}
@@ -1335,6 +1337,15 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
         # A run of the program says what it is doing itself, and whether a
         # terminal has it open is the program's to answer.
         out["terminal"] = (live or {}).get("terminal")
+    if status == "queued":
+        # What it waits for, in words, and the runs it waits behind by number and name,
+        # so every list says it rather than a bare "Starting" (task 207).
+        from . import one_queue
+
+        detail = row.detail or ""
+        at = detail.find("Queued - ")     # a run of Codex says who pays for it first
+        out["queued_because"] = detail[at + len("Queued - "):] if at >= 0 else ""
+        out["queued_behind"] = one_queue.behind_of(row.id)
     return out
 
 
@@ -1461,10 +1472,14 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
             return None
         elif ended is None and now - (row.updated_at or row.started_at) > window:
             return None
-    elif now - (row.updated_at or row.started_at) > window and not open_below:
+    elif now - (row.updated_at or row.started_at) > window and not open_below \
+            and not _queued(row):
         # Open, and not heard from for a quarter of an hour. `crew.tree_events`
         # has always stopped drawing one of these rather than leaving a line on
-        # the orb for ever.
+        # the orb for ever. Never a run waiting its turn: it says nothing while it
+        # waits, because it is not doing anything yet, and until 1 December 2026
+        # every queued run fell off the orb's list after fifteen minutes, so the
+        # count there went from five to three with none of them started (task 207).
         return None
 
     node: dict[str, Any] = {
@@ -1487,7 +1502,7 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
         node["ms"] = int(max(0.0, ended - row.started_at) * 1000)
     if state == "waiting" and row.question:
         node["asking"] = row.question[:400]
-    if str(row.phase or "").strip().lower() == "queued" and row.ended_at is None:
+    if _queued(row):
         # Waiting its turn, not working and not waiting on the person: the open orb lists it
         # apart, with what it waits behind and since when (`rouh/one_queue.py`).
         from . import one_queue
@@ -1506,6 +1521,11 @@ def _node(row: objects.Run, twigs: Mapping[str, list], now: float, prune_after: 
         node.update({k: v for k, v in _task_of_cached(row, now).items() if k != "task_id"})
         node.update(model_words(row))
     return node
+
+
+def _queued(row: objects.Run) -> bool:
+    """Whether a run of the program is waiting its turn and has not ended."""
+    return str(row.phase or "").strip().lower() == "queued" and row.ended_at is None
 
 
 def model_words(row: objects.Run) -> dict:

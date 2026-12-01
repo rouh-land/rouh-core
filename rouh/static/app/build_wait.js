@@ -105,7 +105,8 @@ function draw(box, id, tool) {
   reached[id] = stage;
   var word = finished ? 'Finished' : stopped ? 'Stopped' : asking ? 'Waiting for you'
     : status === 'saving' ? 'Going live'
-    : status === 'starting' ? (/^Queued/.test(detail) ? 'Waiting its turn' : 'Starting')
+    : status === 'queued' || (status === 'starting' && /^Queued/.test(detail)) ? 'Waiting its turn'
+    : status === 'starting' ? 'Starting'
     : (tool === 'improve_myself' ? 'Building' : 'Working');
   var start = when(rec.created_at) || rec.at || Date.now();
   var end = (finished || stopped) ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
