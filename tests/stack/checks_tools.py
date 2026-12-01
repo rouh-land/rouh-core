@@ -154,7 +154,14 @@ def tool_watch_list(s: Stack) -> None:
     got = fine("watch_list", s.tool("watch_list", {"action": "rate", "title": "stack test film", "my_rating": 8}))
     expect("8/10" in got, f"watch_list rate out of 10: {got[:400]}")
     got = fine("watch_list", s.tool("watch_list", {"action": "again", "title": "stack test film"}))
-    expect("back in Up next" in got and "once" in got, f"watch_list again: {got[:400]}")
+    expect("first in Up next, to watch again" in got, f"watch_list again: {got[:400]}")
+    # Watched stays on, as they have seen it, and it is first in Up next (step 202-06, ead6c81e: watched
+    # is a switch, no longer a count of watches, so "once" is not said any more).
+    code, body, _ = s.get("/api/watch")
+    items = json.loads(body).get("items") or [] if code == 200 else []
+    film = [i for i in items if i.get("title") == "Stack Test Film"]
+    expect(film and film[0].get("up_next") is True and film[0].get("watched") is True,
+           f"/api/watch after watch again: {code} {json.dumps(film)[:300] if film else body[:300]}")
 
 
 @check("tool.payments")

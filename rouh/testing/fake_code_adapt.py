@@ -24,18 +24,18 @@ def answer(body: dict) -> str:
     if purpose == "Stack release 1":
         local = context["local_files"]["README.md"]
         return json.dumps({"reason": "Kept this Rouh's own title and added the release's purpose below it.",
-                           "files": {"docs/stack-release-1.md": "New in release 1.\n"},
+                           "files": {"tests/stack/updates/release-1.md": "New in release 1.\n"},
                            "edits": {"README.md": [{"before": local.splitlines()[0],
                                                    "after": local.splitlines()[0] + "\n\nRelease 1 words, fitted to this Rouh."}]},
                            "proof": "from pathlib import Path\n"
                                     "s=Path('README.md').read_text()\n"
                                     "assert s.startswith('# Rouh (this Rouh own words)')\n"
                                     "assert 'Release 1 words, fitted' in s\n"
-                                    "assert 'New in release 1' in Path('docs/stack-release-1.md').read_text()\n"})
+                                    "assert 'New in release 1' in Path('tests/stack/updates/release-1.md').read_text()\n"})
     if purpose == "Stack release 3":
         return json.dumps({"reason": "Closed the access hole while keeping the local greeting.",
-                           "files": {"rouh/stack_access.py": "GREETING = 'local greeting'\ndef allowed(name):\n return name == 'owner'\n"},
-                           "proof": "import json\nfrom rouh.stack_access import allowed,GREETING\n"
+                           "files": {"rouh/testing/stack_access.py": "GREETING = 'local greeting'\ndef allowed(name):\n return name == 'owner'\n"},
+                           "proof": "import json\nfrom rouh.testing.stack_access import allowed,GREETING\n"
                                     "assert GREETING == 'local greeting'\nv=allowed('stranger')\n"
                                     "print('ROUH-SECURITY '+json.dumps({'vulnerable':v,'checks':['stranger denied','local greeting kept']}))\n"
                                     "raise SystemExit(1 if v else 0)\n"})
