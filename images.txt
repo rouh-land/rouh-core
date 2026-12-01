@@ -1,0 +1,3 @@
+ghcr.io/rouh-land/rouh-guard:<none> 210MB
+ghcr.io/rouh-land/rouh-base:<none> 2.87GB
+pgvector/pgvector:<none> 702MB

@@ -1,0 +1,400 @@
+2026-12-01T09:05:19.210512639Z   Applying rouh.0276_trial_not_a_problem_to_wont_fix... OK
+2026-12-01T09:05:19.223881395Z   Applying rouh.0277_llm_request_source... OK
+2026-12-01T09:05:19.228837119Z   Applying rouh.0278_llm_call_makeup... OK
+2026-12-01T09:05:19.234509344Z   Applying rouh.0279_chat_summary... OK
+2026-12-01T09:05:19.242876763Z   Applying rouh.0280_rule_tier_turn... OK
+2026-12-01T09:05:19.297256102Z   Applying rouh.0281_chat_app_links... OK
+2026-12-01T09:05:19.304175814Z   Applying rouh.0282_notice_details... OK
+2026-12-01T09:05:19.312277217Z   Applying rouh.0283_watch_items... OK
+2026-12-01T09:05:19.318550879Z   Applying sessions.0001_initial... OK
+2026-12-01T09:05:21.443816062Z core: making the empty workspace, first start only
+2026-12-01T09:05:23.874760502Z 2026-12-01 09:05:23,874 INFO rouh.memory moved 1 thread(s) and 0 turn(s) onto the object model
+2026-12-01T09:05:24.228522643Z 226 objects imported automatically (use -v 2 for details).
+2026-12-01T09:05:24.228543434Z 
+2026-12-01T09:05:24.239144773Z workspace: /data/workspace
+2026-12-01T09:05:24.530637315Z core: the workspace's main is made, for Rouh and its runs
+2026-12-01T09:05:26.283518896Z core: this Rouh has no owner yet. Set it up: rouh setup on a Linux server, Rouh for Mac on a Mac, or open the address python manage.py setup_link prints
+2026-12-01T09:05:30.856140834Z INFO:     Started server process [112]
+2026-12-01T09:05:30.856167737Z INFO:     Waiting for application startup.
+2026-12-01T09:05:31.882429980Z 2026-12-01 09:05:31,882 INFO rouh jarvis 1.2.0+0cf1971 starting, at 0cf1971, committed 1 Dec 2026
+2026-12-01T09:05:31.890177217Z 2026-12-01 09:05:31,889 INFO rouh.workerkey made the key the worker shows Rouh, in /run/one/rouh-worker.json
+2026-12-01T09:05:31.898013816Z 2026-12-01 09:05:31,897 INFO rouh.requester_share requester share: sharing every task made for somebody outside with them
+2026-12-01T09:05:31.932003239Z 2026-12-01 09:05:31,931 INFO rouh accounts=0, dropped 0 expired sign-in(s)
+2026-12-01T09:05:31.932107137Z 2026-12-01 09:05:31,932 WARNING rouh no accounts yet: nobody can sign in. Make one with: python manage.py account add <username> --generate
+2026-12-01T09:05:31.946106370Z 2026-12-01 09:05:31,943 INFO rouh models: The mode is Balanced [balanced]: the router (OpenAI's Decisions API, or without an OpenAI key a plain easy-or-hard question to the cheapest model) reads each chat message and Cheaper answers only when it is at least 90% sure the message is easy; otherwise Smart. The modes are best, balanced and saver. This Rouh can ask no provider at all (a provider is asked only with a key; Google's, xAI's and OpenRouter's are typed into Anatomy, Behaviour, Models, and so is the address of a server of the organisation's own, such as Ollama; their models are written openrouter/<id> and local/<id>). Each tier is an ordered list of models across providers, and a use asks the first one on its list it has a key for. The service's standard is 2026-11-18.1. Models (tiers) is on Auto: it follows the Rouh model service, except what is locked, and cannot be changed until its Auto is off. Each use (uses) is on Auto: it follows the Rouh model service, except what is locked, and cannot be changed until its Auto is off. Anonymous daily totals are shared with rouh.land; blind comparisons are off. Cheaper [cheaper]: Luna (gpt-6-luna), then Haiku 4.5 (claude-haiku-4-5), then Gemini 3.5 Flash-Lite (gemini-3.5-flash-lite), then Grok 4.3 (grok-4.3); asked here: none, no key for any of them. Smart [smart]: Opus 5.5 (claude-opus-5-5), then GPT-6.1 Sol (gpt-6.1-sol), then Gemini 4 Argon (gemini-4-argon), then Grok 4.7 (grok-4.7); asked here: none, no key for any of them. Each use of a model: Adapting master updates [code_adapt]: Smart, but no model on its list can be asked here, so it does not run; Updating Rouh [code_update_run]: Smart, so Opus 5.5 at medium; Rouh [general]: picked per message by the router: Cheaper when it is sure the message is easy, else Smart; Every other chat [chats]: picked per message by the router: Cheaper when it is sure the message is easy, else Smart; Choosing the model in Balanced [router_decisions]: Custom, but no model on its list can be asked here, so it does not run; Choosing the model without OpenAI [router_question]: Cheaper, but no model on its list can be asked here, so it does not run; General's running summary [general_summary]: Cheaper, but no model on its list can be asked here, so it does not run; Chats' running summaries [chat_summary]: Cheaper, but no model on its list can be asked here, so it does not run; Chat titles [chat_title]: Cheaper, but no model on its list can be asked here, so it does not run; Picture descriptions [picture_prompt]: Cheaper, but no model on its list can be asked here, so it does not run; Contact pictures [contact_picture]: Cheaper, but no model on its list can be asked here, so it does not run; Task icons [task_icon]: Cheaper, but no model on its list can be asked here, so it does not run; Filing new tasks [filing]: Cheaper, but no model on its list can be asked here, so it does not run; Clockwork titles [reminder_title]: Cheaper, but no model on its list can be asked here, so it does not run; Reading Clockwork's words [reminder_words]: Cheaper, but no model on its list can be asked here, so it does not run; Wake-up check [heartbeat_check]: off; Beat job [heartbeat_decide]: Smart, so Opus 5.5 at medium; Checking Anthropic still fails [provider_check_anthropic]: Cheaper, but no model on its list can be asked here, so it does not run; Checking OpenAI still fails [provider_check_openai]: Cheaper, but no model on its list can be asked here, so it does not run; Checking a new Anthropic key [key_check_anthropic]: Cheaper, but no model on its list can be asked here, so it does not run; Checking a new OpenAI key [key_check_openai]: Cheaper, but no model on its list can be asked here, so it does not run; Code runs [code_runs]: Smart, so Opus 5.5 at medium; Merging a clash [merge_pass]: Smart, so Opus 5.5 at medium; Codex runs [codex_runs]: Smart, so GPT-6.1 Sol at high; Nightly feature run [nightly_feature_run]: Smart, so Opus 5.5 at medium; Nightly refactoring run [nightly_refactor_run]: Smart, so Opus 5.5 at medium; Background workers [workers]: Smart, so Opus 5.5 at medium; Reading Gene therapy (no longer used) [triage]: Smart, but no model on its list can be asked here, so it does not run; Run summaries [run_summary]: Cheaper, but no model on its list can be asked here, so it does not run; What a job asks Rouh for [job_request]: Cheaper, but no model on its list can be asked here, so it does not run; Whether you already asked for this [his_word]: Smart, but no model on its list can be asked here, so it does not run; Helpers [subagent]: Smart, but no model on its list can be asked here, so it does not run; Ask AI [askai]: Smart, but no model on its list can be asked here, so it does not run; Answering page comments [comment_pass]: Smart, but no model on its list can be asked here, so it does not run; Defining a passage [page_define]: Cheaper, but no model on its list can be asked here, so it does not run; A Rouh at work in a live shared space [link_space_work]: Smart, but no model on its list can be asked here, so it does not run; Narrating a page [page_listen]: Cheaper, but no model on its list can be asked here, so it does not run; Checking a page's sources [source_check]: Smart, but no model on its list can be asked here, so it does not run; Questions about a gene [gene_question]: Smart, but no model on its list can be asked here, so it does not run; Writing the gene log [gene_writer]: Cheaper, but no model on its list can be asked here, so it does not run; How useful a gene is [gene_eval]: Smart, but no model on its list can be asked here, so it does not run; Scoring the Incubator's ideas [incubator_score]: Smart, but no model on its list can be asked here, so it does not run; Summing up the Incubator's ideas [incubator_gist]: Smart, but no model on its list can be asked here, so it does not run; Trials tester [trial_tester]: Smart, but no model on its list can be asked here, so it does not run; Trials: the same problem again [trial_matcher]: Smart, but no model on its list can be asked here, so it does not run; Trials: writing a new tester [trial_writer]: Smart, but no model on its list can be asked here, so it does not run; Trials: talking a problem over [trial_discuss]: Smart, but no model on its list can be asked here, so it does not run; Trials: naming each step [trial_step_names]: Cheaper, but no model on its list can be asked here, so it does not run; Genes for you from the Gene Pool [gene_match]: Smart, but no model on its list can be asked here, so it does not run; A Rouh's second name [second_name]: Smart, but no model on its list can be asked here, so it does not run; Fixing a false alarm [case_fix_run]: Smart, so Opus 5.5 at medium; Reading an email or message from somebody else [case_read]: Smart, but no model on its list can be asked here, so it does not run; Questions about a mail case [case_ask]: Smart, but no model on its list can be asked here, so it does not run; Promises in Slack [slack_promises]: Cheaper, but no model on its list can be asked here, so it does not run; Decisions in a linked channel [slack_decisions]: Smart, but no model on its list can be asked here, so it does not run; Splitting a goal into steps [goal_split]: Smart, but no model on its list can be asked here, so it does not run; Rewriting a goal's step [goal_revise]: Smart, but no model on its list can be asked here, so it does not run; Morning brief [morning_brief]: Smart, but no model on its list can be asked here, so it does not run; What to raise before a meeting [meeting_brief]: Smart, but no model on its list can be asked here, so it does not run; Reading which profile a meeting guest is [meeting_pick_words]: Cheaper, but no model on its list can be asked here, so it does not run; Work to start after a meeting [meeting_next]: Smart, but no model on its list can be asked here, so it does not run; Questions you already answered in a chat [answered_in_chat]: Cheaper, but no model on its list can be asked here, so it does not run; Whether a question needs you [decision_gate]: Smart, but no model on its list can be asked here, so it does not run; Reviewing a pull request [contribution_review]: Smart, but no model on its list can be asked here, so it does not run; Whether it is something only you can do [action_reader]: Smart, but no model on its list can be asked here, so it does not run; Questions about something you have to do [action_ask]: Cheaper, but no model on its list can be asked here, so it does not run; Cluster names and headlines [control_room]: Smart, but no model on its list can be asked here, so it does not run; Synapse's helper [synapse_helper]: Cheaper, but no model on its list can be asked here, so it does not run; Synapse's answers [synapse_answer]: Cheaper, but no model on its list can be asked here, so it does not run; Synapse's decision backend [synapse_decision]: Custom, but no model on its list can be asked here, so it does not run; OpenAI's Decisions API [synapse_decisions_api]: Cheaper, but no model on its list can be asked here, so it does not run; Automatic recall's first reader [synapse_recall_first]: Custom, but no model on its list can be asked here, so it does not run; Automatic recall's second reader [synapse_recall_second]: Custom, but no model on its list can be asked here, so it does not run; Judging Synapse's answers [synapse_judge]: Smart, but no model on its list can be asked here, so it does not run; Dreaming [synapse_dream]: Cheaper, but no model on its list can be asked here, so it does not run; Judging double calls [double_judge]: Cheaper, but no model on its list can be asked here, so it does not run. Nothing that Reset to defaults would change.
+2026-12-01T09:05:31.953135177Z 2026-12-01 09:05:31,953 INFO rouh luna=not offered: no OPENAI_API_KEY in this service's environment
+2026-12-01T09:05:31.953260634Z 2026-12-01 09:05:31,953 INFO rouh run_command runs in the worker, in its box (one/shell.py)
+2026-12-01T09:05:32.066398865Z 2026-12-01 09:05:32,065 INFO rouh tools=show_on_screen, what_was_on_screen, show_again, read_card, recall_result, read_rouh_link, revise_on_screen, make_a_task, move_task, rename_task, move_step, pin, decisions, actions, delegate, rename_this_chat, model_defaults, update_rouh, gene_offer, gene_draft, ask_for_location, set_panels, remember, forget, list_memory, import_agent, agent_instructions, capture_thought, thoughts, incubator_list, incubator_read, incubator_add, incubator_edit, incubator_status, incubator_merge, incubator_link, incubator_score, trials, new_box, open_box, watch_list, print_page, send_telegram, what_is_running, answer_conflict, show_the_gaps, look_into, one_runs, one_start, one_say, one_stop, one_answer, one_take, one_give, robot_bluetooth, robot_volume, run_command, assistant_job, check_tasks, improve_myself, worker_outbox, read_recent_mail, read_mail, read_mail_attachment, mail_alerts, handle_email_again, send_mail, forward_mail, forward_thread, draft_mail, modify_mail, show_inbox, search_drive, list_drive_folder, list_shared_drives, create_shared_drive, add_shared_drive_members, write_drive_file, upload_drive_file, create_drive_folder, manage_drive_file, share_drive_file, list_drive_permissions, open_files, take_off_files, read_doc, doc_changes, reply_to_doc_comment, comment_on_doc, comments_by, page_asks, page_comments, edit_sheet, copy_drive_file, block_my_time, to_answer, reply_times, no_company, same_contact, contact_card, contact_changes, contact_relationships, between_us, unread_lists, promised_to_you, when_free, read_calendar_link, public_holidays, meeting_hours, edit_slides, find_slides, create_doc, edit_doc, list_calendars, list_calendar_events, read_calendar_event, create_calendar_event, update_calendar_event, delete_calendar_event, restore_calendar_event, add_shared_calendar, create_calendar, share_calendar, search_contacts, show_contact, update_contact_profile, save_pet, save_contact, delete_contact, link_person, meeting_people, youtube_transcript, youtube_search, reddit_search, browser, schedule, upcoming, change_scheduled, set_goal, plan_goal, goal_step, goals, goal_control, heartbeat, quest, long_work, payments, shipping, stripe, job_status, server_health, read_rouh_log, connection_status, cloudflare, slack_channels, slack_read, slack_search, slack_join, slack_send, slack_link, hue, vacuum, mcp_servers, read_workspace, show_workspace_page, edit_page, read_page_source, show_canvas, publish_task, check_task_sharing, share_with_person, web_search, web_fetch, meeting_search, meeting_read
+2026-12-01T09:05:32.068109723Z 2026-12-01 09:05:32,068 WARNING rouh not configured: ANTHROPIC_API_KEY, ELEVENLABS_API_KEY, ROUH_VOICE_ID
+2026-12-01T09:05:32.086058658Z 2026-12-01 09:05:32,085 INFO rouh.saving what Rouh makes in the workspace is saved to main, from /data/rouh/workspace-saves
+2026-12-01T09:05:32.086853259Z 2026-12-01 09:05:32,086 INFO rouh.workspace_follow Rouh's workspace follows its main
+2026-12-01T09:05:32.110949645Z 2026-12-01 09:05:32,110 INFO rouh.uploads uploaded files: 0 searchable, 0 taken in now, 0 gone, in 0.0s
+2026-12-01T09:05:32.113626342Z 2026-12-01 09:05:32,113 INFO rouh.objecttree the content index is empty, so it is being built from /data/workspace
+2026-12-01T09:05:32.139930078Z 2026-12-01 09:05:32,139 INFO rouh the one program: attached as the voice, at /run/one/one.sock
+2026-12-01T09:05:32.180960267Z 2026-12-01 09:05:32,180 INFO rouh.objecttree the content index: 0 file(s) under 3 object(s)
+2026-12-01T09:05:32.182575403Z 2026-12-01 09:05:32,182 INFO rouh the contacts beat is running every 15 minute(s)
+2026-12-01T09:05:32.185580249Z 2026-12-01 09:05:32,185 INFO rouh the mail alerts beat is running every 60 minute(s), and every new message is handed to Rouh ()
+2026-12-01T09:05:32.185748695Z 2026-12-01 09:05:32,185 INFO rouh the Gene therapy beat is running every 5 minute(s), only to settle runs already going
+2026-12-01T09:05:32.262765909Z INFO:     Application startup complete.
+2026-12-01T09:05:32.268855644Z INFO:     Uvicorn running on http://0.0.0.0:8021 (Press CTRL+C to quit)
+2026-12-01T09:05:32.307451186Z 2026-12-01 09:05:32,307 INFO rouh.telegram_chat telegram: not set up (/data/secrets/rouh_telegram.json), so nothing is read
+2026-12-01T09:05:33.867921029Z INFO:     127.0.0.1:59284 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:05:37.398352529Z 2026-12-01 09:05:37,397 INFO httpx HTTP Request: GET https://rouh.land/rules/defaults.json?schema=1 "HTTP/1.1 200 OK"
+2026-12-01T09:05:37.620890800Z 2026-12-01 09:05:37,620 INFO rouh.ruledefaults rule defaults 2026-11-25.004ed316 fetched from https://rouh.land/rules/defaults.json: 60 rules
+2026-12-01T09:05:44.669920263Z INFO:     172.20.0.4:45820 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:05:48.985797233Z INFO:     127.0.0.1:44278 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:05:49.047592819Z INFO:     172.23.0.1:35212 - "GET /setup/api/state HTTP/1.1" 200 OK
+2026-12-01T09:05:49.096564595Z 2026-12-01 09:05:49,096 INFO rouh.tasklist wrote /data/workspace/_tasks.md again out of the database
+2026-12-01T09:05:49.392532526Z 2026-12-01 09:05:49,392 INFO rouh.saving saved to main at d75b12f: the task list, made again out of the database
+2026-12-01T09:05:49.422369565Z 2026-12-01 09:05:49,422 INFO rouh.workspace_follow the workspace: moved onto main at d75b12f
+2026-12-01T09:05:59.707244581Z INFO:     172.20.0.4:32936 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:04.102743960Z INFO:     127.0.0.1:38048 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:14.751574756Z INFO:     172.20.0.4:41162 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:19.221249428Z INFO:     127.0.0.1:34320 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:29.785480081Z INFO:     172.20.0.4:60764 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:34.343347443Z INFO:     127.0.0.1:49432 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:44.828377993Z INFO:     172.20.0.4:33194 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:49.461034412Z INFO:     127.0.0.1:56360 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:06:51.313238304Z INFO:     172.23.0.1:37678 - "GET /setup/api/password HTTP/1.1" 200 OK
+2026-12-01T09:06:59.860928413Z INFO:     172.20.0.4:54608 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:02.512375917Z 2026-12-01 09:07:02,512 INFO httpx HTTP Request: GET https://rouh.land/models/standard.json?schema=4 "HTTP/1.1 200 OK"
+2026-12-01T09:07:02.518916150Z 2026-12-01 09:07:02,518 INFO rouh.modelstandard model standard 2026-11-18.1 fetched from https://rouh.land/models/standard.json
+2026-12-01T09:07:04.580155721Z INFO:     127.0.0.1:56486 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:14.907295679Z INFO:     172.20.0.4:46772 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:16.369644920Z INFO:     172.23.0.1:50742 - "POST /setup/api/password HTTP/1.1" 200 OK
+2026-12-01T09:07:19.698931021Z INFO:     127.0.0.1:34788 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:26.467930061Z organisation: My organisation
+2026-12-01T09:07:26.626358535Z account: tess@example.test, made, manages the organisation
+2026-12-01T09:07:26.637332065Z time zone: Europe/Sofia
+2026-12-01T09:07:26.662408253Z 2026-12-01 09:07:26,662 INFO rouh.synapse.master Synapse Master made for org-default/1
+2026-12-01T09:07:26.665149742Z Rouh calls them: Tess (Tess, Tess's)
+2026-12-01T09:07:26.665154341Z default time zone for new people: UTC
+2026-12-01T09:07:26.665155541Z still blank in this installation's environment: ROUH_MAIL_FROM, ROUH_OWN_MAILBOXES (deploy/installation.env.example says what each is; until then, what needs one says so and does nothing)
+2026-12-01T09:07:26.665164837Z not connected: Google (Rouh's own mailbox, calendar and Drive), the owner's own mailboxes, Telegram, Slack, Apple contacts, Philips Hue, Dreame, Stripe, payment cards, shipping addresses, Cloudflare, the meeting library. Each is connected in Settings by the owner.
+2026-12-01T09:07:26.820725287Z 2026-12-01 09:07:26,820 INFO rouh.signin account 1 signs in with a new address now (setup)
+2026-12-01T09:07:26.826084759Z 2026-12-01 09:07:26,825 INFO rouh.setup_api setup api: the owner tess@example.test was made from the terminal (independent)
+2026-12-01T09:07:26.839213075Z INFO:     172.23.0.1:50324 - "POST /setup/api/you HTTP/1.1" 200 OK
+2026-12-01T09:07:26.880832172Z 2026-12-01 09:07:26,880 INFO rouh.synapse.improvements backfilled 15 Synapse attempts for org-default/1 from task 85's notes
+2026-12-01T09:07:26.890558478Z 2026-12-01 09:07:26,890 INFO rouh.synapse.nightly the nightly Synapse run is scheduled for org-default/1 at 02:00 on their clock (reminder 1)
+2026-12-01T09:07:26.898039931Z 2026-12-01 09:07:26,897 INFO rouh.synapse.dreaming the nightly dream is scheduled for org-default/1 at 01:00 on their clock (reminder 2, paused)
+2026-12-01T09:07:26.906634782Z 2026-12-01 09:07:26,906 INFO rouh.nightly_feature the nightly feature run is scheduled for org-default/1 at 04:30 (reminder 3)
+2026-12-01T09:07:26.913211864Z 2026-12-01 09:07:26,913 INFO rouh.nightly_refactor the nightly refactoring run is scheduled for org-default/1 at 03:00 (reminder 4)
+2026-12-01T09:07:26.920658710Z 2026-12-01 09:07:26,920 INFO rouh.controlroom the control room's nightly naming is scheduled for org-default/1 at 04:30 (reminder 5)
+2026-12-01T09:07:29.958634975Z INFO:     172.20.0.4:50444 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:32.242375984Z 2026-12-01 09:07:32,242 INFO rouh no weekly off-site copy is set up (Anatomy, Connections, Keys)
+2026-12-01T09:07:32.916143232Z INFO:     172.23.0.1:52978 - "POST /setup/api/born HTTP/1.1" 200 OK
+2026-12-01T09:07:34.827870242Z INFO:     127.0.0.1:53602 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:45.012047791Z INFO:     172.20.0.4:33632 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:49.954569053Z INFO:     127.0.0.1:38270 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:07:52.284443932Z 2026-12-01 09:07:52,284 INFO httpx HTTP Request: GET https://www.youtube.com/feeds/videos.xml?channel_id=UChpleBmo18P08aKCIgti38g "HTTP/1.1 200 OK"
+2026-12-01T09:07:52.285551635Z 2026-12-01 09:07:52,285 INFO httpx HTTP Request: GET https://www.youtube.com/feeds/videos.xml?channel_id=UCawZsQWqfGSbCI5yjkdVkTA "HTTP/1.1 200 OK"
+2026-12-01T09:07:52.286326773Z 2026-12-01 09:07:52,286 INFO httpx HTTP Request: GET https://www.youtube.com/feeds/videos.xml?channel_id=UCbY9xX3_jW5c2fjlZVBI4cg "HTTP/1.1 200 OK"
+2026-12-01T09:07:52.333933686Z 2026-12-01 09:07:52,333 INFO httpx HTTP Request: GET https://feeds.bbci.co.uk/news/world/rss.xml "HTTP/1.1 200 OK"
+2026-12-01T09:07:52.365549235Z 2026-12-01 09:07:52,365 INFO httpx HTTP Request: GET https://www.reddit.com/r/dadjokes/top/.rss?t=week&limit=50 "HTTP/1.1 404 Not Found"
+2026-12-01T09:07:52.366316190Z 2026-12-01 09:07:52,366 WARNING rouh.morning_brief the morning brief could not read r/dadjokes: Client error '404 Not Found' for url 'https://www.reddit.com/r/dadjokes/top/.rss?t=week&limit=50'
+2026-12-01T09:07:52.366321813Z For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+2026-12-01T09:07:52.404374824Z 2026-12-01 09:07:52,404 INFO httpx HTTP Request: GET https://www.youtube.com/watch?v=buOTDWCIoQg "HTTP/1.1 200 OK"
+2026-12-01T09:07:52.941101423Z 2026-12-01 09:07:52,940 WARNING rouh.morning_brief the morning brief could not fetch the transcript of buOTDWCIoQg: YouTube refused us: Sign in to confirm you’re not a bot
+2026-12-01T09:07:52.952142597Z 2026-12-01 09:07:52,951 INFO rouh.notices notice 1 (brief): ☀️ Your morning brief, Tuesday 1 December
+2026-12-01T09:07:52.957091530Z 2026-12-01 09:07:52,956 INFO rouh.morning_brief made the morning brief for 1 and sent the link to the phone
+2026-12-01T09:08:00.064196434Z INFO:     172.20.0.4:54720 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:05.091063776Z INFO:     127.0.0.1:43618 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:08.462687465Z 2026-12-01 09:08:08,462 INFO httpx HTTP Request: GET http://host.docker.internal:18080/v1/models "HTTP/1.0 200 OK"
+2026-12-01T09:08:08.488924576Z 2026-12-01 09:08:08,488 INFO rouh.notices notice 2 (rouh): Your spending limit
+2026-12-01T09:08:08.497837115Z 2026-12-01 09:08:08,497 INFO httpx HTTP Request: POST http://host.docker.internal:18080/v1/messages "HTTP/1.0 200 OK"
+2026-12-01T09:08:08.555153556Z 2026-12-01 09:08:08,554 INFO rouh.setup_api setup api: a pasted Anthropic key came back ok
+2026-12-01T09:08:08.564164441Z 2026-12-01 09:08:08,563 INFO rouh.firstrun first run: a working Anthropic key was kept
+2026-12-01T09:08:09.207586575Z INFO:     172.23.0.1:36136 - "POST /setup/api/key HTTP/1.1" 200 OK
+2026-12-01T09:08:15.111892237Z INFO:     172.20.0.4:54570 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:20.219727922Z INFO:     127.0.0.1:51416 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:30.168354930Z INFO:     172.20.0.4:55740 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:35.347920744Z INFO:     127.0.0.1:53714 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:39.317546733Z 2026-12-01 09:08:39,317 INFO rouh.setup_api setup api: the owner chose to run the agents without a plan
+2026-12-01T09:08:39.546246276Z INFO:     172.23.0.1:51910 - "POST /setup/api/plan HTTP/1.1" 200 OK
+2026-12-01T09:08:39.777946931Z INFO:     172.23.0.1:51918 - "GET /setup/api/state HTTP/1.1" 200 OK
+2026-12-01T09:08:40.050459299Z 2026-12-01 09:08:40,050 INFO rouh.setup_api setup api: the first run is over (Rouh for Mac)
+2026-12-01T09:08:40.273459968Z INFO:     172.23.0.1:51934 - "POST /setup/api/done HTTP/1.1" 200 OK
+2026-12-01T09:08:40.510556097Z INFO:     172.23.0.1:51948 - "GET /setup/api/state HTTP/1.1" 200 OK
+2026-12-01T09:08:40.516735121Z INFO:     172.23.0.1:51954 - "POST /setup/api/open HTTP/1.1" 200 OK
+2026-12-01T09:08:42.167607028Z 2026-12-01 09:08:42,167 INFO rouh.firstrun first run: the owner tess@example.test signed in with the setup code from 172.23.0.1
+2026-12-01T09:08:42.172585251Z INFO:     172.23.0.1:51968 - "GET /setup?code=<hidden> HTTP/1.1" 303 See Other
+2026-12-01T09:08:42.216809469Z INFO:     172.23.0.1:51968 - "GET / HTTP/1.1" 302 Found
+2026-12-01T09:08:42.376069944Z INFO:     172.23.0.1:51968 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01T09:08:42.421528994Z INFO:     172.23.0.1:51968 - "GET /a/ba8e698566/xterm.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.441840396Z INFO:     172.23.0.1:45120 - "GET /a/7abeecb378/synapse.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.441870130Z INFO:     172.23.0.1:45088 - "GET /a/16a5392aca/menu.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.443071124Z INFO:     172.23.0.1:45100 - "GET /a/3daa758788/app.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.443824784Z INFO:     172.23.0.1:45108 - "GET /a/a9079800c8/controlroom.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.447609572Z INFO:     172.23.0.1:45128 - "GET /a/84e0ec7268/personlinks.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.453984769Z INFO:     172.23.0.1:51968 - "GET /a/6dc32bc2e6/personaddresses.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.472347420Z INFO:     172.23.0.1:45120 - "GET /a/88f0a15b12/briefpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.472713159Z INFO:     172.23.0.1:45088 - "GET /a/9812bc5e7c/personrelations.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.472898364Z INFO:     172.23.0.1:45108 - "GET /a/47fb3ec91e/heartbeatpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.473419853Z INFO:     172.23.0.1:45100 - "GET /a/cec832d11a/paymentspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.476444037Z INFO:     172.23.0.1:45128 - "GET /a/a50d3ae684/shippingpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.480077274Z INFO:     172.23.0.1:51968 - "GET /a/2b063a1f58/signupspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.492828276Z INFO:     172.23.0.1:45108 - "GET /a/c50a944858/cloudflarepage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.494480068Z INFO:     172.23.0.1:45120 - "GET /a/4456f2aa93/chatappspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.500400955Z INFO:     172.23.0.1:45088 - "GET /a/9b12489c39/keyspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.502313356Z INFO:     172.23.0.1:45100 - "GET /a/e540634566/phonepage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.504400058Z INFO:     172.23.0.1:45128 - "GET /a/6d0bd0e9a4/changespage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.510843899Z INFO:     172.23.0.1:51968 - "GET /a/d79e4f09bd/slackpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.515380643Z INFO:     172.23.0.1:45108 - "GET /a/e09faa534d/huepage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.516820279Z INFO:     172.23.0.1:45120 - "GET /a/11e0d17fc9/dreamepage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.518318744Z INFO:     172.23.0.1:45088 - "GET /a/29df96dcc6/mcppage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.521102558Z INFO:     172.23.0.1:45100 - "GET /a/84fc4dd656/draftedits.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.528219272Z INFO:     172.23.0.1:51968 - "GET /a/b98e6b603b/genespage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.528623073Z INFO:     172.23.0.1:45128 - "GET /a/1b7f63901c/silospage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.536112213Z INFO:     172.23.0.1:45088 - "GET /a/bbd9c51792/backupspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.536138955Z INFO:     172.23.0.1:45120 - "GET /a/a0aeb2ee33/keepspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.536989290Z INFO:     172.23.0.1:45108 - "GET /a/d935c850b5/servicespage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.544668507Z INFO:     172.23.0.1:45100 - "GET /a/9e8c5176c4/gatespage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.547653957Z INFO:     172.23.0.1:51968 - "GET /a/2f381c1713/birthpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.548644675Z INFO:     172.23.0.1:45128 - "GET /a/6cb8dcbad7/permissionspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.554799357Z INFO:     172.23.0.1:45088 - "GET /a/76ff18dc06/landaccountpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.557239407Z INFO:     172.23.0.1:45108 - "GET /a/82c8354e6c/decision.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.558619791Z INFO:     172.23.0.1:45120 - "GET /a/f392006f36/statspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.561965108Z INFO:     172.23.0.1:45100 - "GET /a/50691612fd/decisionspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.568311251Z INFO:     172.23.0.1:45128 - "GET /a/e7d4467cfd/handholdingpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.569773157Z INFO:     172.23.0.1:51968 - "GET /a/650fa19ea3/actionspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.574908451Z INFO:     172.23.0.1:45088 - "GET /a/974d54ef1e/notices.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.577200381Z INFO:     172.23.0.1:45108 - "GET /a/71d23b3f90/receiptspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.579085271Z INFO:     172.23.0.1:45120 - "GET /a/7df814d437/homepage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.581084331Z INFO:     172.23.0.1:45100 - "GET /a/3194c04169/homevacuum.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.586154668Z INFO:     172.23.0.1:45128 - "GET /a/be9bbcd030/approvalspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.589555486Z INFO:     172.23.0.1:51968 - "GET /a/e3000aa52c/sourcespage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.595384787Z INFO:     172.23.0.1:45088 - "GET /a/d23b0b0810/link/live.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.597229079Z INFO:     172.23.0.1:45100 - "GET /a/c06b8f3841/labels.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.599002856Z INFO:     172.23.0.1:45120 - "GET /a/13d9a26fa3/genelogpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.600073562Z INFO:     172.23.0.1:45108 - "GET /a/4ff6fcc3d8/evolutionpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.602531811Z INFO:     172.23.0.1:45128 - "GET /a/12e2a99b98/incubatorpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.611689086Z INFO:     172.23.0.1:51968 - "GET /a/a70c10a011/trialspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.616474463Z INFO:     172.23.0.1:45088 - "GET /a/fbab059c97/thoughtspage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.616494198Z INFO:     172.23.0.1:45120 - "GET /a/1224ac6fb6/boxpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.618788241Z INFO:     172.23.0.1:45100 - "GET /a/e81bb6eac5/noticespage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.619879473Z INFO:     172.23.0.1:45108 - "GET /a/9268e5160a/watchlistpage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.620947115Z INFO:     172.23.0.1:45128 - "GET /a/273507a962/offline.css HTTP/1.1" 200 OK
+2026-12-01T09:08:42.632077283Z INFO:     172.23.0.1:51968 - "GET /a/dc919391fd/app.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.634060272Z INFO:     172.23.0.1:45088 - "GET /a/32af1dec2d/app/address.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.636406775Z INFO:     172.23.0.1:45120 - "GET /a/317bde0a2f/app/attachments.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.646780587Z INFO:     172.23.0.1:45128 - "GET /a/42fa297622/app/build_faster.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.646940202Z INFO:     172.23.0.1:45108 - "GET /a/171e760f98/app/build_more.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.647648097Z INFO:     172.23.0.1:45100 - "GET /a/85fc7ef15e/app/build_flow.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.655357736Z INFO:     172.23.0.1:51968 - "GET /a/7a1f1c0dd5/app/build_proof.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.656039720Z INFO:     172.23.0.1:45120 - "GET /a/2020fd75ea/app/cards.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.659304139Z INFO:     172.23.0.1:45088 - "GET /a/2e5318d4bd/app/cardblocks.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.664923275Z INFO:     172.23.0.1:45128 - "GET /a/564a975f2a/app/chats.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.665462244Z INFO:     172.23.0.1:45108 - "GET /a/ac3b8b7673/app/compare.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.666327346Z INFO:     172.23.0.1:45100 - "GET /a/c35c4b64f8/app/composer_extras.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.673580812Z INFO:     172.23.0.1:51968 - "GET /a/969211d5c7/app/controls.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.677596858Z INFO:     172.23.0.1:45120 - "GET /a/391b477c10/app/demo.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.680813207Z INFO:     172.23.0.1:45088 - "GET /a/65cae69d97/app/easy_start.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.683773810Z INFO:     172.23.0.1:45128 - "GET /a/18c585b390/app/feedback.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.687867180Z INFO:     172.23.0.1:45100 - "GET /a/2bb381c826/app/first_steps.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.689260091Z INFO:     172.23.0.1:45108 - "GET /a/c0247f00e6/app/first_help.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.696859897Z INFO:     172.23.0.1:45120 - "GET /a/51366e58ef/app/firsttips.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.696990433Z INFO:     172.23.0.1:45088 - "GET /a/994d1dd21a/app/focus.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.697915595Z INFO:     172.23.0.1:51968 - "GET /a/4fae390f80/app/first_week.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.704470982Z INFO:     172.23.0.1:45128 - "GET /a/b13e5a2209/app/help_spots.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.708058237Z INFO:     172.23.0.1:45108 - "GET /a/0bed041f82/app/mode_intro.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.708603253Z INFO:     172.23.0.1:45100 - "GET /a/a7ab0d3963/app/helpers.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.715522754Z INFO:     172.23.0.1:45120 - "GET /a/651d42e3f3/app/new_here.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.715740550Z INFO:     172.23.0.1:45088 - "GET /a/58f0b9e9b7/app/navgroups.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.719098138Z INFO:     172.23.0.1:51968 - "GET /a/5951dd6f35/app/new_owner.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.729679107Z INFO:     172.23.0.1:45128 - "GET /a/8ff8ca51ae/app/newcomer.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.730401617Z INFO:     172.23.0.1:45108 - "GET /a/6b042b5528/app/nightly_first.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.732542060Z INFO:     172.23.0.1:45100 - "GET /a/42d1e4ed5d/app/notices.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.738064291Z INFO:     172.23.0.1:45120 - "GET /a/4bbe8ac8a1/app/offlineview.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.738179028Z INFO:     172.23.0.1:45088 - "GET /a/433210c5f1/app/offline.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.740322143Z INFO:     172.23.0.1:51968 - "GET /a/c84b415dfd/app/offsite_ask.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.748090171Z INFO:     172.23.0.1:45108 - "GET /a/9134161e7f/app/orb3d.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.748409320Z INFO:     172.23.0.1:45100 - "GET /a/42cb1e1589/app/orb_cornfield.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.749646113Z INFO:     172.23.0.1:45128 - "GET /a/116636b6f8/app/orb.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.756897322Z INFO:     172.23.0.1:45120 - "GET /a/ca9cb62bf8/app/orb_panel.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.757841779Z INFO:     172.23.0.1:51968 - "GET /a/a7bdb397fd/app/orb_sound.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.761318337Z INFO:     172.23.0.1:45088 - "GET /a/ebe2c3b812/app/orb_costs.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.767739483Z INFO:     172.23.0.1:45108 - "GET /a/63f7f3371c/app/reading.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.769831762Z INFO:     172.23.0.1:45100 - "GET /a/dea5d8db2b/app/playback.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.769854176Z INFO:     172.23.0.1:45128 - "GET /a/365b8f66de/app/runs.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.778520360Z INFO:     172.23.0.1:45120 - "GET /a/e8819d08fb/app/search.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.779204360Z INFO:     172.23.0.1:51968 - "GET /a/75ce09d561/app/settings.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.781920594Z INFO:     172.23.0.1:45088 - "GET /a/7c353940fd/app/shared.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.789259527Z INFO:     172.23.0.1:45108 - "GET /a/74ad8c9872/app/socket.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.790983658Z INFO:     172.23.0.1:45100 - "GET /a/f5dfa92cbe/app/subscriptions.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.791525731Z INFO:     172.23.0.1:45128 - "GET /a/03f3ec67fe/app/stars.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.801456001Z INFO:     172.23.0.1:45120 - "GET /a/6e692241d3/app/tasks.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.804273061Z INFO:     172.23.0.1:51968 - "GET /a/b34dccb827/app/tips.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.807158589Z INFO:     172.23.0.1:45088 - "GET /a/365229a5f9/app/transcript.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.813127418Z INFO:     172.23.0.1:45100 - "GET /a/d999703f92/app/welcome.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.814036837Z INFO:     172.23.0.1:45108 - "GET /a/eddea9accc/app/turnline.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.814520105Z INFO:     172.23.0.1:45128 - "GET /a/07eaa542f4/app/voice.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.822743210Z INFO:     172.23.0.1:45120 - "GET /a/c4e6337381/csrf.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.825405303Z INFO:     172.23.0.1:51968 - "GET /a/582b9256ef/track.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.826672893Z INFO:     172.23.0.1:45088 - "GET /a/1f991ac3b4/xterm.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.833382919Z INFO:     172.23.0.1:45100 - "GET /a/3e9ae6f696/xterm-fit.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.834740440Z INFO:     172.23.0.1:45128 - "GET /a/e370942a00/press.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.835888309Z INFO:     172.23.0.1:45108 - "GET /a/2b50ee683a/menu.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.842342709Z INFO:     172.23.0.1:51968 - "GET /a/8b8f26b586/personrelations.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.843008423Z INFO:     172.23.0.1:45120 - "GET /a/3ae33af6e8/personaddresses.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.845750271Z INFO:     172.23.0.1:45088 - "GET /a/ef99547a2e/decision.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.851172763Z INFO:     172.23.0.1:45100 - "GET /a/f36c2eba87/controlroom.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.854090514Z INFO:     172.23.0.1:45128 - "GET /a/b1c98f49b6/personlinks.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.854900346Z INFO:     172.23.0.1:45108 - "GET /a/ccc95cb425/synapse.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.863564778Z INFO:     172.23.0.1:51968 - "GET /a/a751e4564d/briefpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.865873052Z INFO:     172.23.0.1:45088 - "GET /a/5f5a8e3b3d/heartbeatpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.866228719Z INFO:     172.23.0.1:45120 - "GET /a/da327cc28e/briefdoodle.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.874291506Z INFO:     172.23.0.1:45100 - "GET /a/84f2f710a0/beatspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.875181094Z INFO:     172.23.0.1:45128 - "GET /a/a4430e23a2/paymentspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.878201494Z INFO:     172.23.0.1:45108 - "GET /a/6caa1c2fc0/shippingpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.888656446Z INFO:     172.23.0.1:45088 - "GET /a/cacef0206a/signupspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.893049382Z INFO:     172.23.0.1:45120 - "GET /a/02549f2afe/cloudflarepage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.898609490Z INFO:     172.23.0.1:45100 - "GET /a/f5ad4c9690/keyspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.900462903Z INFO:     172.23.0.1:45128 - "GET /a/08fd7545d1/three/three.module.min.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.900663499Z INFO:     172.23.0.1:45108 - "GET /a/80efaadea4/three/addons/controls/OrbitControls.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.903806692Z INFO:     172.23.0.1:51968 - "GET /api/demo HTTP/1.1" 200 OK
+2026-12-01T09:08:42.921955892Z INFO:     172.23.0.1:45130 - "WebSocket /one/ws" [accepted]
+2026-12-01T09:08:42.922505900Z INFO:     connection open
+2026-12-01T09:08:42.924160539Z INFO:     172.23.0.1:45120 - "GET /a/6847f9beb5/three/addons/postprocessing/RenderPass.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.924671325Z INFO:     172.23.0.1:45088 - "GET /a/298725adf1/three/addons/postprocessing/EffectComposer.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.929153985Z INFO:     172.23.0.1:45100 - "GET /a/ee6b7b7538/three/addons/postprocessing/UnrealBloomPass.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.931793887Z INFO:     172.23.0.1:45128 - "GET /a/43b3e05abb/orb-branching.json HTTP/1.1" 200 OK
+2026-12-01T09:08:42.936819794Z INFO:     172.23.0.1:45108 - "GET /a/b3c6128340/three/addons/postprocessing/Pass.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.948703039Z INFO:     172.23.0.1:45144 - "WebSocket /ws" [accepted]
+2026-12-01T09:08:42.949976493Z 2026-12-01 09:08:42,949 INFO rouh tab connected as tess@example.test (1 open)
+2026-12-01T09:08:42.951114587Z INFO:     connection open
+2026-12-01T09:08:42.952482219Z INFO:     172.23.0.1:45100 - "GET /a/ffcc5dddff/chatappspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.953948533Z INFO:     172.23.0.1:45120 - "GET /a/dac90c0f85/changespage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.954661228Z INFO:     172.23.0.1:45088 - "GET /a/9c9fd5f8b7/phonepage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.957954748Z INFO:     172.23.0.1:45128 - "GET /a/be9160f174/slackpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.974224737Z INFO:     172.23.0.1:45100 - "GET /a/682bd31ced/huepage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.977486324Z INFO:     172.23.0.1:45120 - "GET /a/00850fd963/mcppage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.979405668Z INFO:     172.23.0.1:45088 - "GET /a/e71793059a/dreamepage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.983072910Z INFO:     172.23.0.1:45128 - "GET /a/679030c008/draftedits.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.990635190Z INFO:     172.23.0.1:45108 - "GET /api/brief/one-thing?only=chosen HTTP/1.1" 200 OK
+2026-12-01T09:08:42.995464725Z INFO:     172.23.0.1:45120 - "GET /a/d08364c0c2/genespage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.995577935Z INFO:     172.23.0.1:45100 - "GET /a/47abe8c223/silospage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.999228714Z INFO:     172.23.0.1:45088 - "GET /a/054beb464e/servicespage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:42.999766939Z INFO:     172.23.0.1:45128 - "GET /a/d9046cbc89/keepspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.002802898Z INFO:     172.23.0.1:45108 - "GET /a/cffc931d2c/backupspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.010553983Z INFO:     172.23.0.1:45120 - "GET /a/57387745fe/gatespage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.011090472Z INFO:     172.23.0.1:45100 - "GET /a/81102ff627/permissionspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.018306124Z INFO:     172.23.0.1:45088 - "GET /a/39498ad3f8/landaccountpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.023593480Z INFO:     172.23.0.1:45128 - "GET /a/e718faff29/birthpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.029489265Z INFO:     172.23.0.1:45108 - "GET /a/86529f417f/signinpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.041101029Z 2026-12-01 09:08:43,040 INFO rouh.clock user 1 is on UTC time now
+2026-12-01T09:08:43.041276635Z INFO:     172.23.0.1:45100 - "GET /a/e7bf58aac8/three/addons/postprocessing/ShaderPass.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.041799372Z INFO:     172.23.0.1:45120 - "GET /a/4e3346db19/three/addons/shaders/CopyShader.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.050828831Z INFO:     172.23.0.1:45088 - "GET /a/92608c0690/three/addons/postprocessing/MaskPass.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.059522693Z INFO:     172.23.0.1:45128 - "GET /a/9f4866f9ab/three/addons/shaders/LuminosityHighPassShader.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.099169249Z INFO:     172.23.0.1:45100 - "GET /a/445ead00d6/statspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.100266297Z INFO:     172.23.0.1:45120 - "GET /a/ce224d27b7/questspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.108357915Z INFO:     172.23.0.1:45108 - "GET /api/canvas/cards?limit=10&chat=conversation HTTP/1.1" 200 OK
+2026-12-01T09:08:43.113857331Z INFO:     172.23.0.1:45088 - "GET /a/d40959a66e/decisionspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.119377705Z INFO:     172.23.0.1:45128 - "GET /a/9922fbbc8c/actionspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.138854908Z INFO:     172.23.0.1:45120 - "GET /a/df2fa46687/receiptspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.138880858Z INFO:     172.23.0.1:45100 - "GET /a/6e55596f17/handholdingpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.151107035Z INFO:     172.23.0.1:45088 - "GET /a/9587e85470/homevacuum.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.152092097Z INFO:     172.23.0.1:45108 - "GET /a/3a15b16486/homepage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.157554155Z INFO:     172.23.0.1:45128 - "GET /a/b51260d381/approvalspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.172310840Z INFO:     172.23.0.1:45120 - "GET /a/d8bef0bd47/link/live.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.175769399Z INFO:     172.23.0.1:45100 - "GET /a/df4344727c/sourcespage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.189781456Z INFO:     172.23.0.1:45108 - "GET /a/bc7d94d3c3/genelogpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.192121855Z INFO:     172.23.0.1:45088 - "GET /a/977daaa1a8/genepoolpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.202781403Z INFO:     172.23.0.1:45128 - "GET /a/5862d66ad5/labels.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.215259941Z INFO:     172.23.0.1:45120 - "GET /a/1b791040c5/incubatorpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.230011866Z INFO:     172.23.0.1:45100 - "GET /a/25fc9531cf/nightlyrunpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.234558137Z INFO:     172.23.0.1:51968 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01T09:08:43.234617982Z INFO:     172.23.0.1:45108 - "GET /a/ff1805673a/trialspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.235770955Z INFO:     172.23.0.1:45088 - "GET /a/3cc7319e7c/evolutionpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.240867626Z INFO:     172.23.0.1:45128 - "GET /a/546cb12921/thoughtspage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.245776604Z INFO:     172.23.0.1:45120 - "GET /a/3fd7ac41e3/noticespage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.248932613Z INFO:     172.23.0.1:45100 - "GET /a/3698c673da/boxpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.250018165Z INFO:     172.23.0.1:51968 - "GET /a/b5f510935c/watchlistpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.318866238Z INFO:     172.23.0.1:51968 - "GET /api/demo HTTP/1.1" 200 OK
+2026-12-01T09:08:43.357586681Z INFO:     172.23.0.1:51968 - "GET /api/offline/outbox?since=0 HTTP/1.1" 200 OK
+2026-12-01T09:08:43.374323707Z INFO:     172.23.0.1:51968 - "GET /sw.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.447222080Z INFO:     172.23.0.1:45100 - "GET /api/handholding HTTP/1.1" 200 OK
+2026-12-01T09:08:43.463923412Z INFO:     172.23.0.1:45120 - "GET /a/1001727023/icon-192.png HTTP/1.1" 200 OK
+2026-12-01T09:08:43.491121917Z INFO:     172.23.0.1:45120 - "GET /a/18ff76f0d8/new_here_signin.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.513337016Z INFO:     172.23.0.1:45120 - "GET /a/1b9d69d943/taskicon.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.517575345Z INFO:     172.23.0.1:45100 - "GET /a/1f0398a26f/taskbrowser.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.529336053Z INFO:     172.23.0.1:45120 - "GET /a/242940890b/projectpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.611851330Z INFO:     172.23.0.1:45120 - "GET /a/3be39a6f0a/folderpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.636463866Z INFO:     172.23.0.1:45120 - "GET /a/40e3ba34ff/reader.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.666032817Z INFO:     172.23.0.1:45120 - "GET /a/4f9ce33b2b/password-rules.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.692647611Z INFO:     172.23.0.1:45120 - "GET /a/610cc5d4f7/icon-512.png HTTP/1.1" 200 OK
+2026-12-01T09:08:43.787040670Z INFO:     172.23.0.1:45100 - "GET /a/74742186dd/taskbrowser.css HTTP/1.1" 200 OK
+2026-12-01T09:08:43.795165885Z INFO:     172.23.0.1:45120 - "GET /a/731ad12000/projector-orb.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.855073062Z INFO:     172.23.0.1:45100 - "GET /a/821e3eb2b0/mailcasepage.css HTTP/1.1" 200 OK
+2026-12-01T09:08:43.855768037Z INFO:     172.23.0.1:45120 - "GET /a/81cd736446/manifest.webmanifest HTTP/1.1" 200 OK
+2026-12-01T09:08:43.857785480Z 2026-12-01 09:08:43,857 INFO rouh.ruledefaults rule defaults 2026-11-25.004ed316 taken into Master 01a230db-e336-7597-9e89-6af266fa70f7: 60 added, 0 updated, 0 kept aside
+2026-12-01T09:08:43.861821549Z INFO:     172.23.0.1:45088 - "GET /a/82fdfa341a/taskpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:43.909895511Z INFO:     172.23.0.1:51968 - "GET /api/reading?chat=conversation HTTP/1.1" 200 OK
+2026-12-01T09:08:44.006836509Z INFO:     172.23.0.1:51968 - "GET /a/99c431f1ed/icon.svg HTTP/1.1" 200 OK
+2026-12-01T09:08:44.036836203Z INFO:     172.23.0.1:51968 - "GET /a/9f22d48bcd/vad.js HTTP/1.1" 200 OK
+2026-12-01T09:08:44.049925649Z INFO:     172.23.0.1:45088 - "GET /a/a45c79de65/mailcasepage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:44.087025026Z INFO:     172.23.0.1:45088 - "GET /a/b29694d1a1/projectorsetup.js HTTP/1.1" 200 OK
+2026-12-01T09:08:44.103823472Z INFO:     172.23.0.1:51968 - "GET /a/b8410cf0aa/mic-worklet.js HTTP/1.1" 200 OK
+2026-12-01T09:08:44.108822677Z INFO:     172.23.0.1:45088 - "GET /a/b6ec5e06d9/projectorsetup.css HTTP/1.1" 200 OK
+2026-12-01T09:08:44.144820622Z INFO:     172.23.0.1:45088 - "GET /a/c4c3013da0/icon-180.png HTTP/1.1" 200 OK
+2026-12-01T09:08:44.173917576Z INFO:     172.23.0.1:45088 - "GET /a/cc987ae404/projector.css HTTP/1.1" 200 OK
+2026-12-01T09:08:44.237786923Z INFO:     172.23.0.1:45088 - "GET /a/dc1bf70fd3/goalpage.js HTTP/1.1" 200 OK
+2026-12-01T09:08:44.249093937Z INFO:     172.23.0.1:45088 - "GET /a/dfa95ffc55/projector.js HTTP/1.1" 200 OK
+2026-12-01T09:08:44.327209406Z INFO:     172.23.0.1:45088 - "GET / HTTP/1.1" 302 Found
+2026-12-01T09:08:44.396894855Z INFO:     172.23.0.1:45088 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01T09:08:44.931426456Z 2026-12-01 09:08:44,931 INFO rouh.silos silos: 1/org-default starts with Work and Personal and 6 rules
+2026-12-01T09:08:44.937672316Z INFO:     172.23.0.1:45088 - "GET /api/quests HTTP/1.1" 200 OK
+2026-12-01T09:08:44.940751609Z INFO:     172.23.0.1:45100 - "GET /api/actions HTTP/1.1" 200 OK
+2026-12-01T09:08:44.942480636Z INFO:     172.23.0.1:45120 - "GET /api/reminders HTTP/1.1" 200 OK
+2026-12-01T09:08:44.947195490Z INFO:     172.23.0.1:45128 - "GET /api/goals HTTP/1.1" 200 OK
+2026-12-01T09:08:45.002138100Z INFO:     172.23.0.1:51968 - "GET /api/decisions HTTP/1.1" 200 OK
+2026-12-01T09:08:45.211920914Z INFO:     172.20.0.4:32770 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:45.465015367Z INFO:     172.23.0.1:51968 - "GET /api/evolution/nightly/first HTTP/1.1" 200 OK
+2026-12-01T09:08:45.894244809Z INFO:     172.23.0.1:51968 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01T09:08:47.844135649Z INFO:     172.23.0.1:51968 - "POST /api/events HTTP/1.1" 202 Accepted
+2026-12-01T09:08:48.867350536Z INFO:     172.23.0.1:51968 - "GET /api/offline/pack/calendar?device=laptop HTTP/1.1" 200 OK
+2026-12-01T09:08:48.892273098Z INFO:     172.23.0.1:51968 - "GET /api/offline/pack/decisions?device=laptop HTTP/1.1" 200 OK
+2026-12-01T09:08:48.904442936Z INFO:     172.23.0.1:45128 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01T09:08:48.915672414Z INFO:     172.23.0.1:51968 - "GET /api/reminders HTTP/1.1" 200 OK
+2026-12-01T09:08:48.933316083Z INFO:     172.23.0.1:51968 - "GET /api/goals HTTP/1.1" 200 OK
+2026-12-01T09:08:48.952501373Z INFO:     172.23.0.1:51968 - "GET /api/quests HTTP/1.1" 200 OK
+2026-12-01T09:08:48.997544171Z INFO:     172.23.0.1:51968 - "GET /api/offline/pack/tasks?device=laptop HTTP/1.1" 200 OK
+2026-12-01T09:08:49.067142033Z INFO:     172.23.0.1:51968 - "GET /workspace/?framed=1&hosted=1 HTTP/1.1" 200 OK
+2026-12-01T09:08:49.070299896Z INFO:     172.23.0.1:45128 - "GET /api/workspace/index HTTP/1.1" 200 OK
+2026-12-01T09:08:49.113916170Z INFO:     172.23.0.1:45120 - "GET /api/control HTTP/1.1" 200 OK
+2026-12-01T09:08:49.183053018Z INFO:     172.23.0.1:45100 - "GET /api/decisions HTTP/1.1" 200 OK
+2026-12-01T09:08:49.213463035Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/chats?device=laptop HTTP/1.1" 200 OK
+2026-12-01T09:08:49.231851188Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/mail?device=laptop HTTP/1.1" 200 OK
+2026-12-01T09:08:49.249591356Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/mail?device=laptop&page=1 HTTP/1.1" 200 OK
+2026-12-01T09:08:49.266948130Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/mail?device=laptop&page=2 HTTP/1.1" 200 OK
+2026-12-01T09:08:49.283481632Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/mail?device=laptop&page=3 HTTP/1.1" 200 OK
+2026-12-01T09:08:49.299552889Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/mail?device=laptop&page=4 HTTP/1.1" 200 OK
+2026-12-01T09:08:49.316156011Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/mail?device=laptop&page=5 HTTP/1.1" 200 OK
+2026-12-01T09:08:49.333924489Z INFO:     172.23.0.1:45100 - "GET /api/offline/pack/contacts?device=laptop HTTP/1.1" 200 OK
+2026-12-01T09:08:49.349789847Z INFO:     172.23.0.1:45100 - "GET / HTTP/1.1" 302 Found
+2026-12-01T09:08:49.489348701Z INFO:     172.23.0.1:45100 - "GET /guide HTTP/1.1" 200 OK
+2026-12-01T09:08:50.476221425Z INFO:     127.0.0.1:39018 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-01T09:08:51.896193298Z INFO:     172.23.0.1:45100 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01T09:08:54.895843108Z INFO:     172.23.0.1:45100 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01T09:08:57.895379086Z INFO:     172.23.0.1:45100 - "GET /api/machine/load HTTP/1.1" 200 OK
+2026-12-01T09:08:59.051734281Z 2026-12-01 09:08:59,051 INFO httpx HTTP Request: POST http://host.docker.internal:18080/v1/messages "HTTP/1.0 200 OK"
+2026-12-01T09:08:59.058153827Z 2026-12-01 09:08:59,057 INFO rouh.modelrouter balanced in conversation: smart (claude-opus-5-5) in 51 ms, fallen back: Haiku 4.5 gave no answer it could read, so Smart answered.
+2026-12-01T09:08:59.085756492Z 2026-12-01 09:08:59,085 INFO rouh.brain a general turn in conversation, with the newest 2 messages of history, on claude-opus-5-5
+2026-12-01T09:08:59.105073791Z 2026-12-01 09:08:59,104 INFO rouh.synapse.messageseeds seeds for conversation: looked up in 1 ms (named tasks 0, vector 1, search 0; 0 ms waiting for a thread, 5 ms finding Master), the turn's own work 34 ms, back before it; no key for voyage-4 on this machine: words only
+2026-12-01T09:08:59.116237637Z 2026-12-01 09:08:59,116 INFO httpx HTTP Request: POST http://host.docker.internal:18080/v1/messages "HTTP/1.0 200 OK"
+2026-12-01T09:08:59.209601273Z 2026-12-01 09:08:59,209 INFO httpx HTTP Request: POST http://host.docker.internal:18080/v1/messages "HTTP/1.0 200 OK"
+2026-12-01T09:08:59.221456230Z 2026-12-01 09:08:59,221 INFO rouh.synapse.autorecall recall: neither model could read the message, so nothing was looked up (claude-haiku-4-5: its answer was not in the shape asked for; claude-haiku-4-5: its answer was not in the shape asked for)
+2026-12-01T09:08:59.492124486Z 2026-12-01 09:08:59,491 INFO httpx HTTP Request: POST http://host.docker.internal:18080/v1/messages "HTTP/1.0 200 OK"
+2026-12-01T09:08:59.516974463Z 2026-12-01 09:08:59,516 INFO rouh.brain request 1 of the turn: 5 in (0 read from the cache, 0 written to it, 5 uncached) / 1 out
+2026-12-01T09:08:59.531325171Z 2026-12-01 09:08:59,531 INFO rouh.brain turn cost: 5 in / 1 out, 0% cached, 0.00c
+2026-12-01T09:08:59.531476282Z 2026-12-01 09:08:59,531 INFO rouh.brain turn timing: model=claude-opus-5-5 search=regex requests=1 input=5 cache_read=0 cache_write=0 output=1 first_token=0.15s first_text=0.44s first_word=- loaded=-
+2026-12-01T09:08:59.544658811Z 2026-12-01 09:08:59,544 INFO rouh.synapse.autorecall recall for conversation: 162 ms (read by nobody in 142 ms: claude-haiku-4-5 139 ms failed (its answer was not in the shape asked for) $0.00001; claude-haiku-4-5 139 ms failed (its answer was not in the shape asked for) $0.00001), 0 looked up (neither model could read the message, so nothing was looked up); 0 items, 0 tokens
+2026-12-01T09:08:59.545847965Z 2026-12-01 09:08:59,545 INFO rouh.synapse.autorecall recall reading for conversation by claude-haiku-4-5 (anthropic, pick0): failed, started at 0 ms, 139 ms, $0.00001 (its answer was not in the shape asked for), answer -
+2026-12-01T09:08:59.546283652Z 2026-12-01 09:08:59,546 INFO rouh.synapse.autorecall recall reading for conversation by claude-haiku-4-5 (anthropic, pick1): failed, started at 0 ms, 139 ms, $0.00001 (its answer was not in the shape asked for), answer -
+2026-12-01T09:08:59.548800594Z 2026-12-01 09:08:59,548 INFO rouh turn turn-c620703acc4d finished: 0.6s total, first words at voice off
+2026-12-01T09:08:59.601697282Z 2026-12-01 09:08:59,601 INFO httpx HTTP Request: POST http://host.docker.internal:18080/v1/messages "HTTP/1.0 200 OK"
+2026-12-01T09:08:59.634644483Z 2026-12-01 09:08:59,634 INFO rouh named chat conversation '💬 Here is my first answer: I can read your mail, keep your c'
+2026-12-01T09:08:59.934820212Z INFO:     connection closed
+2026-12-01T09:08:59.934841619Z INFO:     connection closed
+2026-12-01T09:08:59.934843259Z 2026-12-01 09:08:59,934 INFO rouh tab gone (0 open)
+2026-12-01T09:09:00.269246027Z INFO:     172.20.0.4:33316 - "GET /healthz HTTP/1.1" 200 OK
