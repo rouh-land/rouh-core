@@ -386,8 +386,21 @@ def sign_in_form(page, user: str, password: str) -> None:
     page.get_by_role("button", name="Sign in").click()
 
 
+def open_first(page, url: str) -> None:
+    """The first page, opened again once when it is slow to answer: three tries of 197-09 on 2 December ended
+    "Page.goto: Timeout 30000ms exceeded" on github.com while twenty browsers opened it at once, and it answered
+    in a second soon after."""
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=30000)
+    except Exception as exc:  # noqa: BLE001 - only a time-out is tried again
+        if "Timeout" not in type(exc).__name__ + str(exc)[:80]:
+            raise
+        page.wait_for_timeout(5000)
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+
+
 def sign_in(page, url: str, user: str, password: str) -> None:
-    page.goto(url, wait_until="domcontentloaded", timeout=30000)
+    open_first(page, url)
     settle(page)
     if "/login" not in page.url or not user:
         return
@@ -467,7 +480,7 @@ def run(a) -> int:
             page = ctx.new_page()
             if a.signed_out:
                 # The tester signs in themselves, with what they were given: a first time is the thing tried.
-                page.goto(a.url, wait_until="domcontentloaded", timeout=30000)
+                open_first(page, a.url)
             else:
                 sign_in(page, a.url, a.user, a.password)
             note = ""

@@ -9,8 +9,13 @@ When it needs a skill it does not have, it writes that into its own code.
 Every change it makes to itself is tested before it goes live, listed for you to see, and can be taken back.
 It drafts; you send. Anything that sends, publishes or deletes in your name waits for your yes.
 
-Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`). Mac and Linux; Windows soon.
-Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](https://rouh.land/docs/).
+Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`). Self-hosted, in Docker: your data stays on your machine, and only what a request needs goes to the AI company you choose.
+
+**In one minute:** a Mac app, or `curl -fsSL https://rouh.land/install.sh | sh` on Linux ([install](#install)); Windows soon.
+$0 for Rouh; you bring an Anthropic or OpenAI key, and can add a model of your own (Ollama, LM Studio, vLLM) after setup.
+The key is prepaid; answers stop at a limit you set ($20 a day to start), and on a key alone each build stops at $50.
+The nightly run that builds new features by itself is on in a new install; you can turn it off, or change its time, on its own page.
+Docs: [rouh.land/docs](https://rouh.land/docs/).
 
 ## What really happened, on our test install (1 December 2026)
 
@@ -32,16 +37,16 @@ Alex Morgan is a made-up owner; the install, the builds, the numbers and the cos
 
 You do not have to take our word for any of it. Everything below is in this repository.
 
-- **One change, line by line.** On 25 November a video on a page would not play. Rouh found why, changed 5 files (212 lines added, 10 taken out), proved it in a real browser, and shipped it: commit [`67f47e40`](https://github.com/rouh-land/rouh-core/commit/67f47e40). Its message is the job's own report. [rouh.land/docs/changes](https://rouh.land/docs/changes/) walks through it step by step.
+- **One change, line by line.** On 25 November its owner said a video on a page would not play. Rouh found why, changed 5 files (212 lines added, 10 taken out), proved it in a real browser, and shipped it: commit [`67f47e40`](https://github.com/rouh-land/rouh-core/commit/67f47e40). Its message is the job's own report. [rouh.land/docs/changes](https://rouh.land/docs/changes/) walks through it step by step.
 - **Who wrote this code.** `git shortlog -sn` on this repository: 570 of its 577 commits since 7 November 2026 are by Rouh, the Rouh that makes Rouh's releases, at its owner's asking or by itself at night; 3 are by a person; 4 are release stamps.
-- **What it built at night.** The commits named "night 52" to "night 61" are its nightly feature run, one commit a night, each about eight small features from its list of ideas, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
+- **What it built at night, with nobody asking.** The commits named "night 52" to "night 61" are its nightly feature run, which picks the work itself from its owner's list of ideas: one commit a night, about eight small features each, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
 - **What it cannot change.** The checks every change must pass live in the protected core, [`guard/`](guard/README.md), a separate signed image the Rouh cannot edit: 15 frozen security checks, such as "somebody else's email can never send, forward or post" and "the browser never presses pay, book or submit by itself".
 - **How a change is taken back.** Each change that goes live is an undo point. Take it back on the change's run starts a short run, about three minutes, that puts the code back. Meta, Changes can put back any earlier point.
 
 ## Three plain answers
 
 - **Which computer?** A Mac, or Linux (a small rented server from about $10 a month works, opened from any browser or phone). It runs as a few Docker containers on your own hardware ([deploy/stack/compose.yml](deploy/stack/compose.yml)); nothing is hosted for you. Windows: the installer is built and waits to be signed, so: soon.
-- **What does it cost?** Rouh itself is $0. Its thinking comes from Anthropic or OpenAI, paid to them: a key for quick answers (about $20 of credit to start; a busy first day on our test install cost $7.24) and, recommended, a Claude or ChatGPT plan for the heavy work. One small change on our test install ("show today's date under the chat's name") took 28 minutes and $0.26 of AI. It stops at a limit you set: $20 a day and $300 a month of quick answers to start ([rouh/spending_limit.py](rouh/spending_limit.py)). Background jobs, the nightly build included, cost nothing extra on a plan; a job that pays by the token is stopped at $50 ([one/costcap.py](one/costcap.py)).
+- **What does it cost?** Rouh itself is $0. Its thinking comes from Anthropic or OpenAI, paid to them: a key for quick answers, prepaid (you buy about $20 of credit and nothing more is charged unless you top it up; a busy first day on our test install cost $7.24), and, recommended, a Claude or ChatGPT plan, on which building new features costs nothing extra. Chats, briefs and other answers stop at a daily and monthly limit ($20 a day and $300 a month to start, [rouh/spending_limit.py](rouh/spending_limit.py)); build runs are not in it: on a key alone each build stops at $50 ([one/costcap.py](one/costcap.py)); on our test install they cost $1 to $14 each.
 - **Your data, and your clients' data?** It stays on your own computer or server. Only what a request needs goes to the AI company you chose, under your key. rouh.land never sees it. Rouh sends no telemetry, analytics or crash reports anywhere.
 
 Coming from OpenClaw or Hermes? [Bring your setup with you](#coming-from-openclaw-or-hermes).
