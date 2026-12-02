@@ -105,6 +105,17 @@ def what_built(subject: str) -> str:
     return _cut(text[:1].upper() + text[1:]) if text else ""
 
 
+
+#: "gene" is Rouh's own word for one feature it built; the page is the owner's, so a commit's subject says
+#: "feature" (task 197, step 197-43: Daniel read "eight genes about mail" as jargon twice). The Gene Pool,
+#: the gene log and gene therapy keep their names, and the owner's own edits are never touched.
+_GENE = re.compile(r"\b([Gg])ene(s?)\b(?!\s+(?:[Pp]ool|[Ll]og|[Tt]herapy))")
+
+
+def _plain(text: str) -> str:
+    return _GENE.sub(lambda m: ("F" if m.group(1) == "G" else "f") + "eature" + m.group(2), text or "")
+
+
 def entries(who, month: str) -> list[dict]:
     """The month's entries, newest first: {"id", "kind": "asked"|"overnight", "words", "built", "more",
     "genes", "at", "day", "run", "commits"}, with the person's own edits in place of Rouh's words."""
@@ -169,7 +180,7 @@ def entries(who, month: str) -> list[dict]:
             if g["kind"] == "asked":
                 r = briefs.get(g["run"])
                 words = owners_words(r["brief"], r["title"]) if r else _cut(g["said"])
-            subjects = g["subjects"] or ["A change to Rouh"]
+            subjects = [_plain(x) for x in g["subjects"]] or ["A change to Rouh"]
             e = {"id": g["id"], "kind": g["kind"], "words": words, "built": subjects[0], "more": subjects[1:12],
                  "genes": g["genes"][:GENES_MOST], "at": g["at"], "day": clock.moment(g["at"]).day if clock.moment(g["at"]) else 1,
                  "run": g["run"], "commits": g["commits"][:20], "shared": g["id"] in shared, "edited": False}
