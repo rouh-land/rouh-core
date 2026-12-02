@@ -127,12 +127,15 @@ LINK_COMMAND = "docker compose exec core python manage.py setup_link"
 #: tells the story every other place tells (the line, the line under it and the safety line, decided in
 #: step 197-15, "computer or server" as Petar asked in step 176-19), says plainly what waits for the
 #: owner's yes (a change to Rouh's own code does not), and offers a first reminder, which needs nothing
-#: connected, before the connections (the rule ``new-rouh``, version 3).
+#: connected, before the connections (the rule ``new-rouh``, version 3). On 2 December 2026 (step 197-43) its
+#: words follow the story as decided again in 197-39: "sets that up", "can be taken back", "I draft; you send",
+#: and no "pays" (with a card saved, the nightly run may pay for a service without asking).
 GREETING = ("Hey, {name}, I am Rouh, the assistant that rewrites its own code. I am your personal assistant "
             "for your mail, calendar and tasks, here on your own computer or server. Tell me what you wish I "
-            "did, like \"chase my late invoices\", and I build that into myself. Every change I make to myself "
-            "is tested before it goes live, listed for you to see, and one press takes it back; anything that "
-            "sends, pays, publishes, shares, deletes or cannot be undone waits for your yes.\n\n"
+            "did, like \"chase my late invoices\", and I set that up; when I need a skill I do not have, I write "
+            "it into my own code. Every change I make to myself is tested before it goes live, listed for you to "
+            "see, and can be taken back. I draft; you send: anything that sends, publishes, shares or deletes "
+            "in your name waits for your yes.\n\n"
             "Let's start with something that works right now, with nothing to connect: tell me one thing you "
             "keep meaning to do this week, and when, and I will remind you. After that we can connect your "
             "Gmail and calendar, Telegram and your phone, one step at a time.")

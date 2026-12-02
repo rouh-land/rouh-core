@@ -48,18 +48,17 @@ STEPS: dict[str, dict] = {
         "where": "https://platform.claude.com/", "site": "the Claude Console",
         "steps": [
             "Make an account: open the Claude Console and press Continue with Google, or type your email.",
-            "Buy $20 of credit: Settings, Billing, Buy credits.",
-            "Turn on auto reload on the same page: when the balance reaches $5, bring it back up to $20.",
-            "Set a monthly limit: Settings, Workspaces, Create workspace, name it Rouh, then Spend limits, $50.",
-            "Make the key: Settings, API keys, Create key, in the Rouh workspace.",
+            "Buy $20 of credit: Settings, Billing, Buy credits. It is prepaid: leave auto-reload off and "
+            "nothing more is ever charged; when it runs out, Rouh stops and tells you.",
+            "Make the key: Settings, API keys, Create key.",
             "Copy it now: it starts with sk-ant- and is shown only once. Paste it in the box above.",
         ]},
     "openai": {
         "where": "https://platform.openai.com/api-keys", "site": "the OpenAI Platform",
         "steps": [
             "Make an account: open the OpenAI Platform and sign up or sign in.",
-            "Buy $20 of credit: Settings, Billing, Add to credit balance.",
-            "Turn on auto recharge: when the balance falls below $5, recharge it to $20, at most $50 a month.",
+            "Buy $20 of credit: Settings, Billing, Add to credit balance. It is prepaid: leave auto recharge "
+            "off and nothing more is ever charged; when it runs out, Rouh stops and tells you.",
             "Make the key: Settings, API keys, Create new secret key.",
             "Copy it now: it starts with sk- and is shown only once. Paste it in the box above.",
         ]},

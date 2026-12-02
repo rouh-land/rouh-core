@@ -8,7 +8,7 @@
    choice and the key screen open to two columns on a desk. The birth service is named by
    its address (`firstrun.service_name`), so an installation with its own shows its own. Nobody types or sees a setup code: it came in the address, which
    the page takes it out of at once, and without it the page says in one line how to open it.{% endcomment %}
-{% block title %}{% if screen == "voice" %}Give {{ name }} a voice{% elif screen == "brain" or screen == "key" %}Give {{ name }} a brain{% elif screen == "born" and born %}{{ name }} is born{% elif screen == "email" %}Check your email{% elif screen == "born" %}Your {{ independent }} is ready{% elif screen == "connect" %}Connected Rouh or {{ independent }}{% else %}Set up Rouh{% endif %}{% endblock %}
+{% block title %}{% if screen == "voice" %}Give {{ name }} a voice{% elif screen == "brain" or screen == "key" %}Choose the AI {{ name }} thinks with{% elif screen == "born" and born %}{{ name }} is born{% elif screen == "email" %}Check your email{% elif screen == "born" %}Your {{ independent }} is ready{% elif screen == "connect" %}Connected Rouh or {{ independent }}{% else %}Set up Rouh{% endif %}{% endblock %}
 {% block main_attrs %}{% if screen == "connect" or screen == "key" or screen == "voice" %} class="wide"{% endif %}{% endblock %}
 {% block body %}
  <style>
@@ -291,7 +291,7 @@
  </form>
 
 {% elif screen == "brain" %}
- <h2>Give <span class="rn">{{ name }}</span> a brain</h2>
+ <h2>Choose the AI <span class="rn">{{ name }}</span> thinks with</h2>
  <p class="lead">Choose a company and paste its key. One is enough.</p>
  <div class="tiles">
   <a class="tile{% if keys.anthropic == 'ok' %} ok{% endif %}" href="/setup/brain/anthropic">{% if keys.anthropic == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
@@ -370,7 +370,7 @@
     <button type="submit"{% if state == "no_credit" %} class="second"{% endif %}>Check it</button>
    </form>
    <div class="checking" id="checking" role="status" hidden><span class="spin" aria-hidden="true"></span><p>Checking with {{ c.name }}…</p></div>
-   <p class="small">This step can't be skipped: without a key <span class="rn">{{ name }}</span> has no brain.</p>
+   <p class="small"><span class="rn">{{ name }}</span> needs a key to think and answer you, so this step can't be skipped.</p>
    <a class="back" href="/setup/brain">Back</a>
   </section>
   <section aria-labelledby="howHead">
@@ -378,17 +378,14 @@
  {% if company == "anthropic" %}
    <ol class="guide">
     <li><b>Make an account.</b> Open the Claude Console and press <i>Continue with Google</i>, or type your email.<br><a class="out" href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">Open the Console <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg></a></li>
-    <li><b>Buy $20 of credit.</b> Settings → Billing → <i>Buy credits</i> → 20.</li>
-    <li><b>Turn on auto reload.</b> On the same page: <i>Set up auto-reload</i>. When the balance reaches <b>$5</b>, bring it back up to <b>$20</b>. Press <i>Turn on</i>.</li>
-    <li><b>Set a monthly limit.</b> Settings → Workspaces → <i>Create workspace</i>, name it "Rouh". Open it → <i>Spend limits</i> → Monthly limit <b>$50</b>. Keys in that workspace can never spend more than this in a month.</li>
-    <li><b>Make the key.</b> Settings → API keys → <i>Create key</i>. Name: <span class="rn">{{ name }}</span>. Workspace: Rouh.</li>
+    <li><b>Buy $20 of credit.</b> Settings → Billing → <i>Buy credits</i> → 20. It is prepaid: leave auto-reload off and nothing more is ever charged. When it runs out, <span class="rn">{{ name }}</span> stops and tells you.</li>
+    <li><b>Make the key.</b> Settings → API keys → <i>Create key</i>. Name: <span class="rn">{{ name }}</span>.</li>
     <li><b>Copy it now.</b> It starts with sk-ant- and is shown only once. Paste it in the box.</li>
    </ol>
  {% else %}
    <ol class="guide">
     <li><b>Make an account.</b> Open the OpenAI Platform and sign up or sign in.<br><a class="out" href="https://platform.openai.com/" target="_blank" rel="noopener noreferrer">Open the Platform <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg></a></li>
-    <li><b>Buy $20 of credit.</b> Settings → Billing → <i>Add to credit balance</i> → 20.</li>
-    <li><b>Turn on auto recharge.</b> When the balance falls below <b>$5</b>, recharge it to <b>$20</b>. Set the monthly recharge limit to <b>$50</b>.</li>
+    <li><b>Buy $20 of credit.</b> Settings → Billing → <i>Add to credit balance</i> → 20. It is prepaid: leave auto recharge off and nothing more is ever charged. When it runs out, <span class="rn">{{ name }}</span> stops and tells you.</li>
     <li><b>Make the key.</b> Settings → API keys → <i>Create new secret key</i>. Name: <span class="rn">{{ name }}</span>.</li>
     <li><b>Copy it now.</b> It starts with sk- and is shown only once. Paste it in the box.</li>
    </ol>
