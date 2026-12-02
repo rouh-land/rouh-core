@@ -1025,6 +1025,8 @@ function notify(words, how) {
   // Everything under its overview, shown once the card is opened (a slow screen's call and timings).
   if (how.details) n.details = String(how.details);
   NT.local.unshift(n);
+  // Told of every notice the page says itself, such as for a run's brief (`rouh/build_brisk.py`, brief_notices).
+  if (ON_SAID.hear) { try { ON_SAID.hear(title, body, tone); } catch (err) { /* never in the notice's way */ } }
   // Only this tab's last few are kept: the oldest that have been read go first.
   var extra = NT.local.length - SAID.keep;
   for (var i = NT.local.length - 1; i >= 0 && extra > 0; i--) {
@@ -1202,4 +1204,7 @@ window.RouhNoticesKit = {
  *  @type {{offer: ((title: string, body: string) => ({label: string, run: () => void} | null)) | null}} */
 var ON_ERROR = { offer: null };
 
-export { notify, noteBuild, noticesHeard, ON_ERROR };
+/** Told of each notice the page says itself (`rouh/build_brisk.py`). @type {{hear: ((title: string, body: string, tone: string) => void) | null}} */
+var ON_SAID = { hear: null };
+
+export { notify, noteBuild, noticesHeard, ON_ERROR, ON_SAID };

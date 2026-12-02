@@ -5255,6 +5255,159 @@
     "rouh/genes/manifests/built-for-you.json",
     "designs/built-for-you/**"
    ]
+  },
+  "n61-brief-notices": {
+   "name": "What the screen told you, in a run's brief",
+   "what": "Start a run on Rouh's code from a screen carries the notices that screen showed in the last half hour, so a run is not told again what the screen already said.",
+   "switch": "brief_notices",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code from a screen and its brief was given the notices that screen had shown you"
+    }
+   },
+   "files": [
+    "rouh/build_brisk.py",
+    "rouh/web/build_brisk.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/notices.js"
+   ]
+  },
+  "n61-faint-text": {
+   "name": "Words too faint to read say so, with Fix it",
+   "what": "Words on one of Rouh's screens too close in colour to what is behind them are said once for that screen, naming the words and both colours, with Fix it, which opens Start a run on Rouh's code with it written.",
+   "switch": "faint_text",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on a notice that words on a screen are too faint to read"
+    }
+   },
+   "files": [
+    "rouh/build_brisk.py",
+    "rouh/web/build_brisk.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n61-screen-check": {
+   "name": "Check this screen, in Start a run",
+   "what": "Start a run on Rouh's code has Check this screen, which lists what the screen behind breaks of Rouh's design rules (no name, no label, no words for a picture, too small to press on a phone, too faint), with Put it in the brief.",
+   "switch": "screen_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check this screen in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_brisk.py",
+    "rouh/web/build_brisk.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n61-alt-fix": {
+   "name": "Alt-press a part to fix it",
+   "what": "Holding Alt (Option on a Mac) and pressing a part of one of Rouh's screens opens Start a run on Rouh's code with that part written in.",
+   "switch": "alt_fix",
+   "signals": {
+    "events": {
+     "pressed": "You held Alt and pressed a part of a screen, and Start a run opened with it written in"
+    }
+   },
+   "files": [
+    "rouh/build_brisk.py",
+    "rouh/web/build_brisk.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n61-links-press": {
+   "name": "Numbers and addresses in an answer can be pressed",
+   "what": "A phone number or an email address in one of Rouh's answers is a link: a number rings, an address opens a new email.",
+   "switch": "links_press",
+   "signals": {
+    "events": {
+     "pressed": "You pressed a phone number or an email address in one of Rouh's answers"
+    }
+   },
+   "files": [
+    "rouh/first_calm.py",
+    "rouh/web/first_calm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n61-key-caught": {
+   "name": "A key in your message is caught before it is sent",
+   "what": "Words in the chat's box that look like a key or a password are said over the box before they are sent, with Take it out, Open Keys and Send anyway.",
+   "switch": "key_caught",
+   "signals": {
+    "events": {
+     "taken_out": "You pressed Take it out on a key or password caught in your message"
+    }
+   },
+   "files": [
+    "rouh/first_calm.py",
+    "rouh/web/first_calm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n61-my-questions": {
+   "name": "Your questions in this chat",
+   "what": "A chat with four questions or more has Your questions over it, listing what you asked, newest first; pressing one goes back to it.",
+   "switch": "my_questions",
+   "signals": {
+    "events": {
+     "jumped": "You pressed one of your questions in Your questions and went back to it"
+    }
+   },
+   "files": [
+    "rouh/first_calm.py",
+    "rouh/web/first_calm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n61-tab-told": {
+   "name": "Answered while you were away, in the tab's name",
+   "what": "An answer that finishes while Rouh's tab is in the background puts Answered at the front of the tab's name, until you come back.",
+   "switch": "tab_told",
+   "signals": {
+    "events": {
+     "came_back": "You came back to Rouh's tab after its name said Answered"
+    }
+   },
+   "files": [
+    "rouh/first_calm.py",
+    "rouh/web/first_calm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

@@ -13006,6 +13006,35 @@ html.pointing-at, html.pointing-at * { cursor: crosshair !important; }
 @keyframes kept-flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .turn.kept-flash { animation: none; outline: 2px solid var(--accent); } }
 
+/* Check this screen and the Alt-press tip, in Start a run (`rouh/build_brisk.py`, screen_check, alt_fix). */
+.brisk-check { flex: 1 1 100%; display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.brisk-check[hidden] { display: none; }
+.brisk-check-say { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text); }
+.brisk-check-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+.brisk-check .ctl { justify-self: start; min-height: 44px; }
+.brisk-tip .brief-where-say { font-size: 12px; }
+/* A phone number or an address in an answer, pressable (`rouh/first_calm.py`, links_press). */
+.calm-link { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+/* A key caught in the chat's box (key_caught): said over the box, with what to do. */
+.calm-key { flex: none; display: grid; gap: 8px; margin: 0 0 8px; padding: 10px 12px; border: 1px solid var(--warn);
+  border-radius: var(--radius-s); background: var(--panel); }
+.calm-key[hidden] { display: none; }
+.calm-key-say { margin: 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.calm-key-say b { color: var(--text); font-weight: 600; }
+.calm-key-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.calm-key-acts .ctl { min-height: 44px; }
+/* Your questions in this chat (my_questions). */
+.calm-myq { flex: none; position: relative; display: flex; justify-content: flex-end; padding: 4px 12px; border-bottom: 1px solid var(--line-soft); }
+.calm-myq[hidden] { display: none; }
+.calm-myq > .ctl { min-height: 44px; }
+.calm-myq-list { position: absolute; z-index: 30; top: calc(100% - 2px); right: 12px; width: min(420px, calc(100vw - 24px));
+  max-height: min(60vh, 420px); overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow); }
+.calm-myq-list[hidden] { display: none; }
+.calm-q { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; font: inherit; font-size: 13px;
+  line-height: 1.4; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; overflow-wrap: anywhere; }
+.calm-q:hover, .calm-q:focus-visible { background: var(--accent-soft); }
+
 /* Settings, Made by Rouh (app/runs.js, madeLoad): two plain ticks, a finger's height each. */
 .made-checks { display: grid; gap: 4px; }
 .made-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13px; cursor: pointer; }

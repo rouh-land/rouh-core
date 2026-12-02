@@ -23,6 +23,7 @@
  * - steps_one: One at a time under an answer with numbered steps walks them, Back and Next.
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
+import { goToAddress } from 'app/cards.js';
 import { $, el } from 'app/helpers.js';
 
 /** @type {{on: string[]}} */
@@ -1079,6 +1080,378 @@ if (easeOn('dates_plain') || easeOn('answer_keep')) {
       ease.timer = window.setTimeout(drawEase, 700);
     }).observe(easeTr, { childList: true, subtree: true });
     window.setTimeout(drawEase, 700);
+  }
+}
+
+/* ---------- night 61: rouh/first_calm.py ---------- */
+
+/** @type {{on: string[]}} */
+var CALM = (function () {
+  try {
+    var node = document.getElementById('rouhFirstCalm');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function calmOn(name) { return CALM.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function calmUsed(name, event, detail) {
+  fetch('/api/first-calm', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* links_press */
+
+/** An email address, or a phone number written as one is dialled: with its country (+359 88 123 4567) or as (555) 123-4567. */
+var REACH = /([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})|((?:\+\d{1,3}[\s.-]?)(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d{2,4}|\(\d{3}\)\s?\d{3}[\s.-]\d{4})(?![\d@])/g;
+
+/** Where a number or an address is left as it is. */
+var REACH_SKIP = 'code, pre, a, kbd, samp, button, textarea, .calm-link, .plain-date, .rouh-word, .tap-choices, .cites, sup';
+
+/** @param {Element} turn @returns {number} how many were made pressable */
+function reachIn(turn) {
+  var n = 0;
+  answerBodies(turn).forEach(function (body) {
+    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    /** @type {Text[]} */
+    var texts = [];
+    for (var t = walk.nextNode(); t; t = walk.nextNode()) {
+      var up = t.parentElement;
+      if (up && !up.closest(REACH_SKIP) && /@|\+\d|\(\d{3}\)/.test(String(t.nodeValue || ''))) texts.push(/** @type {Text} */ (t));
+    }
+    texts.forEach(function (text) {
+      var data = text.data, last = 0, m;
+      var frag = document.createDocumentFragment();
+      REACH.lastIndex = 0;
+      while ((m = REACH.exec(data))) {
+        var said = m[0].replace(/[\s.-]+$/, '');
+        var href = '';
+        if (m[1]) href = 'mailto:' + said;
+        else {
+          var digits = said.replace(/[^\d+]/g, '');
+          var count = digits.replace(/\D/g, '').length;
+          if (count < 8 || count > 15) continue;
+          href = 'tel:' + (said.charAt(0) === '+' ? digits : digits.replace(/^\+?/, ''));
+        }
+        frag.appendChild(document.createTextNode(data.slice(last, m.index)));
+        var a = /** @type {HTMLAnchorElement} */ (el('a', 'calm-link', said));
+        a.href = href;
+        a.dataset.reach = m[1] ? 'email' : 'phone';
+        a.title = m[1] ? 'Write to ' + said : 'Call ' + said;
+        frag.appendChild(a);
+        last = m.index + said.length;
+        n += 1;
+      }
+      if (!last) return;
+      frag.appendChild(document.createTextNode(data.slice(last)));
+      if (text.parentNode) text.parentNode.replaceChild(frag, text);
+    });
+  });
+  return n;
+}
+
+function reachDraw() {
+  answersDone().forEach(function (turn) {
+    var h = /** @type {HTMLElement} */ (turn);
+    if (h.dataset.calmReach) return;
+    h.dataset.calmReach = '1';
+    reachIn(turn);
+  });
+}
+
+if (calmOn('links_press')) {
+  document.addEventListener('click', function (e) {
+    var a = e.target instanceof Element ? e.target.closest('a.calm-link') : null;
+    if (a) calmUsed('links_press', 'pressed', /** @type {HTMLElement} */ (a).dataset.reach || '');
+  }, true);
+}
+
+/* key_caught */
+
+/** What looks like a key or a password, by its shape, and what it is called. */
+var KEY_SHAPES = [
+  { re: /\bsk-ant-[A-Za-z0-9_-]{20,}/, what: 'an Anthropic key' },
+  { re: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}/, what: 'an OpenAI key' },
+  { re: /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/, what: 'a GitHub token' },
+  { re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/, what: 'a Slack token' },
+  { re: /\bAKIA[0-9A-Z]{16}\b/, what: 'an Amazon key' },
+  { re: /\bAIza[0-9A-Za-z_-]{35}\b/, what: 'a Google key' },
+  { re: /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/, what: 'a Telegram bot\'s token' },
+  { re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, what: 'a sign-in token' },
+  { re: /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/, what: 'a Stripe key' },
+  { re: /(?:password|passwd|pwd|passcode|парола|пароль)\s*(?:is|:|=)\s*\S{4,}/i, what: 'a password' }
+];
+
+var KEYC = { anyway: '', said: '' };
+
+/** The first key or password in the words, or null. @param {string} words */
+function keyIn(words) {
+  for (var i = 0; i < KEY_SHAPES.length; i++) {
+    var m = KEY_SHAPES[i].re.exec(words);
+    if (m) return { what: KEY_SHAPES[i].what, found: m[0], at: m.index };
+  }
+  return null;
+}
+
+function keyPanel() {
+  var have = $('calmKey');
+  if (have) return have;
+  // Inside the chat's box, over the words: the corner's menu button sits above the box and would hide it.
+  var holder = document.querySelector('#composer .composer-box') || $('composer');
+  if (!holder) return null;
+  var p = el('div', 'calm-key');
+  p.id = 'calmKey';
+  p.setAttribute('role', 'alert');
+  p.hidden = true;
+  holder.insertBefore(p, holder.firstChild);
+  return p;
+}
+
+function keyHide() { var p = $('calmKey'); if (p) p.hidden = true; KEYC.said = ''; }
+
+/** @param {{what: string, found: string, at: number}} got */
+function keySay(got) {
+  var p = keyPanel();
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!p || !box) return;
+  KEYC.said = got.found;
+  p.textContent = '';
+  var say = el('p', 'calm-key-say');
+  say.appendChild(el('b', null, 'This looks like ' + got.what + '. '));
+  say.appendChild(document.createTextNode('A chat keeps every word in its history, where it can be read again. '
+    + (got.what === 'a password' ? 'Rouh never needs your passwords.' : 'Keys are kept sealed in Keys, never in a chat.')));
+  p.appendChild(say);
+  var acts = el('div', 'calm-key-acts');
+  var out = el('button', 'ctl small primary', 'Take it out');
+  out.type = 'button';
+  out.addEventListener('click', function () {
+    var now = keyIn(box.value);
+    if (now) {
+      box.value = (box.value.slice(0, now.at) + box.value.slice(now.at + now.found.length)).replace(/[ \t]{2,}/g, ' ');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    calmUsed('key_caught', 'taken_out', got.what);
+    box.focus();
+    var next = keyIn(box.value);
+    if (next) keySay(next); else keyHide();
+  });
+  acts.appendChild(out);
+  if (got.what !== 'a password') {
+    var keys = el('button', 'ctl small', 'Open Keys');
+    keys.type = 'button';
+    keys.addEventListener('click', function () { goToAddress('/anatomy/connections/keys'); });
+    acts.appendChild(keys);
+  }
+  var anyway = el('button', 'ctl small', 'Send anyway');
+  anyway.type = 'button';
+  anyway.addEventListener('click', function () {
+    KEYC.anyway = got.found;
+    keyHide();
+    var form = /** @type {HTMLFormElement | null} */ ($('composer'));
+    if (form) { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }
+  });
+  acts.appendChild(anyway);
+  p.appendChild(acts);
+  p.hidden = false;
+  keyClearOrb(p);
+  // The box grows with the panel, and the corner's button moves with it: measured again once it has.
+  window.setTimeout(function () { keyClearOrb(p); }, 350);
+}
+
+/** The corner's menu button floats over the bottom left: the panel's words and buttons start past it. @param {HTMLElement} p */
+function keyClearOrb(p) {
+  p.style.paddingLeft = '';
+  var r = p.getBoundingClientRect();
+  var right = 0;
+  document.querySelectorAll('#orbLayer .orb-box, #orbLayer button').forEach(function (n) {
+    var o = n.getBoundingClientRect();
+    if (!o.width || o.right <= r.left || o.left >= r.right || o.bottom <= r.top || o.top >= r.bottom) return;
+    right = Math.max(right, o.right);
+  });
+  if (right) p.style.paddingLeft = Math.round(right - r.left + 10) + 'px';
+}
+
+function keyLook() {
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box) return null;
+  var got = keyIn(box.value);
+  if (!got || got.found === KEYC.anyway) { keyHide(); return null; }
+  if (got.found !== KEYC.said) keySay(got);
+  return got;
+}
+
+if (calmOn('key_caught')) {
+  (function () {
+    var box = $('input');
+    if (!box) return;
+    var timer = 0;
+    box.addEventListener('input', function () { window.clearTimeout(timer); timer = window.setTimeout(keyLook, 250); });
+    /** Held back before it goes, while a key is in it: in capture, before the chat's own sending. @param {Event} e */
+    var hold = function (e) {
+      if (!keyLook()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var first = /** @type {HTMLElement | null} */ (document.querySelector('#calmKey button'));
+      if (first) first.focus();
+    };
+    document.addEventListener('submit', function (e) { if (e.target === $('composer')) hold(e); }, true);
+    document.addEventListener('click', function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      if (t && t.closest('#forkBtn')) hold(e);
+    }, true);
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) hold(e); }, true);
+    var again = 0;
+    window.addEventListener('resize', function () {
+      window.clearTimeout(again);
+      again = window.setTimeout(function () { var p = $('calmKey'); if (p && !p.hidden) keyClearOrb(p); }, 400);
+    });
+  }());
+}
+
+/* my_questions */
+
+var MYQ_FEWEST = 4;
+
+/** The questions asked in this chat, as drawn, oldest first. */
+function myQuestions() {
+  var t = $('transcript');
+  if (!t) return [];
+  return Array.prototype.slice.call(t.querySelectorAll('.turn.user:not(.steered):not(.waiting)')).map(function (/** @type {Element} */ turn) {
+    var words = Array.prototype.map.call(turn.querySelectorAll('.turn-body'), function (/** @type {HTMLElement} */ b) {
+      return String(b.innerText || b.textContent || '');
+    }).join(' ').replace(/\s+/g, ' ').trim();
+    return { turn: turn, words: words.length > 90 ? words.slice(0, 90).replace(/\s+\S*$/, '') + '…' : words };
+  }).filter(function (q) { return q.words; });
+}
+
+function myqClose() {
+  var list = $('myQuestionsList');
+  var b = $('myQuestionsBtn');
+  if (list) list.hidden = true;
+  if (b) b.setAttribute('aria-expanded', 'false');
+}
+
+function myqDraw() {
+  var bar = $('myQuestions');
+  if (!bar) return;
+  var all = myQuestions();
+  bar.hidden = all.length < MYQ_FEWEST;
+  var b = $('myQuestionsBtn');
+  if (b) b.textContent = 'Your questions (' + all.length + ')';
+  if (bar.hidden) myqClose();
+}
+
+function myqOpen() {
+  var list = $('myQuestionsList');
+  var b = $('myQuestionsBtn');
+  if (!list || !b) return;
+  if (!list.hidden) { myqClose(); return; }
+  list.textContent = '';
+  myQuestions().reverse().slice(0, 40).forEach(function (q) {
+    var li = el('li');
+    var go = el('button', 'calm-q', q.words);
+    go.type = 'button';
+    go.addEventListener('click', function () {
+      myqClose();
+      q.turn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      q.turn.classList.remove('kept-flash');
+      void (/** @type {HTMLElement} */ (q.turn)).offsetWidth;
+      q.turn.classList.add('kept-flash');
+      calmUsed('my_questions', 'jumped', q.words.slice(0, 60));
+    });
+    li.appendChild(go);
+    list.appendChild(li);
+  });
+  list.hidden = false;
+  b.setAttribute('aria-expanded', 'true');
+  var first = /** @type {HTMLElement | null} */ (list.querySelector('button'));
+  if (first) first.focus();
+}
+
+if (calmOn('my_questions')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentNode) return;
+    var bar = el('div', 'calm-myq');
+    bar.id = 'myQuestions';
+    bar.hidden = true;
+    var b = el('button', 'ctl small', 'Your questions');
+    b.type = 'button';
+    b.id = 'myQuestionsBtn';
+    b.title = 'What you asked in this chat: press one to go back to it';
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-controls', 'myQuestionsList');
+    b.addEventListener('click', myqOpen);
+    var list = el('ul', 'calm-myq-list');
+    list.id = 'myQuestionsList';
+    list.setAttribute('aria-label', 'Your questions in this chat, newest first');
+    list.hidden = true;
+    bar.append(b, list);
+    tr.parentNode.insertBefore(bar, tr);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !list.hidden) { myqClose(); b.focus(); } });
+    document.addEventListener('pointerdown', function (e) {
+      if (!list.hidden && e.target instanceof Node && !bar.contains(e.target)) myqClose();
+    });
+    var timer = 0;
+    new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(myqDraw, 600); })
+      .observe(tr, { childList: true });
+    window.setTimeout(myqDraw, 700);
+  }());
+}
+
+/* tab_told */
+
+var TOLD = { base: -1, on: false, word: 'Answered · ' };
+
+function toldPaint() {
+  if (!TOLD.on) return;
+  if (document.title.indexOf(TOLD.word) !== 0) document.title = TOLD.word + document.title;
+}
+
+if (calmOn('tab_told')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { TOLD.base = answersDone().length; return; }
+      if (TOLD.on) {
+        TOLD.on = false;
+        if (document.title.indexOf(TOLD.word) === 0) document.title = document.title.slice(TOLD.word.length);
+        calmUsed('tab_told', 'came_back', document.title.slice(0, 60));
+      }
+      TOLD.base = -1;
+    });
+    new MutationObserver(function () {
+      if (!document.hidden || TOLD.base < 0) return;
+      if (answersDone().length > TOLD.base) { TOLD.on = true; toldPaint(); }
+    }).observe(tr, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    // The tab's name is set again as the address moves: put the word back while the tab is away.
+    window.setInterval(function () { if (document.hidden) toldPaint(); }, 2000);
+  }());
+}
+
+if (calmOn('links_press')) {
+  var calm = { timer: 0 };
+  var calmTr = $('transcript');
+  if (calmTr) {
+    new MutationObserver(function (changes) {
+      var ours = changes.every(function (c) {
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
+          return n instanceof Text || n instanceof Element && (n.classList.contains('calm-link') || n.classList.contains('plain-date')
+            || n.classList.contains('act-keep') || n.classList.contains('rouh-word') || n.classList.contains('act-steps-one')
+            || n.classList.contains('act-reply') || n.classList.contains('act-reader') || n.classList.contains('step-tick'));
+        });
+      });
+      if (ours) return;
+      window.clearTimeout(calm.timer);
+      calm.timer = window.setTimeout(reachDraw, 750);
+    }).observe(calmTr, { childList: true, subtree: true });
+    window.setTimeout(reachDraw, 750);
   }
 }
 

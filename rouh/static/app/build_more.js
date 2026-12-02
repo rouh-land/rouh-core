@@ -35,7 +35,7 @@
  */
 import { sbSet } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
-import { notify } from 'app/notices.js';
+import { notify, ON_SAID } from 'app/notices.js';
 import { ONE, oneOpen, oneStartOpen } from 'app/runs.js';
 import { S } from 'app/socket.js';
 
@@ -1605,6 +1605,386 @@ if (keenOn('select_fix') && KEEN.code && !FRAMED) {
   });
   window.addEventListener('scroll', fixHide, true);
   window.addEventListener('resize', fixHide);
+}
+
+/* ---------- night 61: rouh/build_brisk.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var BRISK = (function () {
+  try {
+    var node = document.getElementById('rouhBuildBrisk');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function briskOn(name) { return BRISK.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function briskUsed(name, event, detail) {
+  realFetch('/api/build-brisk', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A brief opened in Start a run on Rouh's code, its caret at the end. @param {string} brief */
+function briskStart(brief) {
+  oneStartOpen({ brief: brief, space: BRISK.code, agent: 'claude' });
+  window.setTimeout(function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }, 60);
+}
+
+/** Words added to Start a run's brief, as if typed. @param {string} words */
+function briskAdd(words) {
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+  if (!box) return;
+  box.value = box.value.replace(/\s+$/, '') + (box.value.trim() ? '\n\n' : '') + words + '\n';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
+
+/** A row of Start a run's dialog, under the brief, shown only while the run is on Rouh's code.
+ * @param {string} id @returns {HTMLElement | null} */
+function briskRow(id) {
+  var box = $('oneStartBrief');
+  var dlg = $('oneStartDialog');
+  if (!box || !dlg) return null;
+  var row = el('div', 'brief-where brisk-row');
+  row.id = id;
+  row.hidden = true;
+  var at = box.closest('.field, label') || box;
+  if (!at.parentNode) return null;
+  var after = $('pointAtRow') && $('pointAtRow').parentNode === at.parentNode ? $('pointAtRow') : at;
+  at.parentNode.insertBefore(row, /** @type {Element} */ (after).nextSibling);
+  var draw = function () { row.hidden = spaceNow() !== BRISK.code; };
+  new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) { draw(); window.setTimeout(draw, 400); } })
+    .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  var pick = $('oneStartSpace');
+  if (pick) pick.addEventListener('change', draw);
+  return row;
+}
+
+/* brief_notices */
+
+/** The notices this page showed, oldest first. @type {{at: number, tone: string, said: string}[]} */
+var SAID_HERE = [];
+var SAID_KEPT = 6;
+var SAID_FOR = 30 * 60 * 1000;
+
+/** The notices, as a brief is told them; "" when there are none. */
+function saidLine() {
+  var now = Date.now();
+  var kept = SAID_HERE.filter(function (c) { return now - c.at < SAID_FOR; });
+  if (!kept.length) return '';
+  return ['What the screen told you:'].concat(kept.map(function (c) {
+    return '- ' + clock(c.at) + ' ' + c.tone + ': ' + c.said;
+  })).join('\n');
+}
+
+if (briskOn('brief_notices') && BRISK.code && !FRAMED) {
+  ON_SAID.hear = function (title, body, tone) {
+    var said = (String(title || '') + (body ? ' ' + String(body) : '')).replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!said) return;
+    var last = SAID_HERE[SAID_HERE.length - 1];
+    if (last && last.said === said) { last.at = Date.now(); return; }
+    SAID_HERE.push({ at: Date.now(), tone: tone === 'error' ? 'error' : tone === 'warning' ? 'warning' : 'notice', said: said });
+    if (SAID_HERE.length > SAID_KEPT) SAID_HERE.shift();
+  };
+  // Into the brief as it is sent, from the screen it was started on: in capture, so before Start a run reads it.
+  document.addEventListener('submit', function (e) {
+    var form = $('oneStartForm');
+    if (!form || e.target !== form || spaceNow() !== BRISK.code) return;
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    var line = saidLine();
+    if (!box || !line || !box.value.trim() || box.value.indexOf('What the screen told you:') >= 0) return;
+    box.value = box.value.replace(/\s+$/, '') + '\n\n' + line;
+    briskUsed('brief_notices', 'started', (line.split('\n').length - 1) + ' notices on ' + location.pathname);
+  }, true);
+}
+
+/* faint_text, and screen_check's words */
+
+/** @param {string} c @returns {number[] | null} red, green, blue and alpha */
+function rgbaOf(c) {
+  var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/.exec(String(c || ''));
+  if (!m) return null;
+  var a = m[4] === undefined ? 1 : m[4].slice(-1) === '%' ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+  return [+m[1], +m[2], +m[3], a];
+}
+
+/** @param {number[]} top @param {number[]} under */
+function blend(top, under) {
+  var a = top[3];
+  return [top[0] * a + under[0] * (1 - a), top[1] * a + under[1] * (1 - a), top[2] * a + under[2] * (1 - a), 1];
+}
+
+/** @param {number[]} c */
+function lum(c) {
+  var f = function (/** @type {number} */ v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+}
+
+/** The colour behind a part, as solid, or null where a picture or a gradient is behind it. @param {Element} n */
+function colourBehind(n) {
+  /** @type {number[][]} */
+  var layers = [];
+  for (var at = /** @type {Element | null} */ (n); at; at = at.parentElement) {
+    var cs = getComputedStyle(at);
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+    var bg = rgbaOf(cs.backgroundColor);
+    if (bg && bg[3] > 0) { layers.push(bg); if (bg[3] >= 1) break; }
+  }
+  var base = [255, 255, 255, 1];
+  if (!layers.length || layers[layers.length - 1][3] < 1) {
+    var root = rgbaOf(getComputedStyle(document.documentElement).backgroundColor);
+    if (root && root[3] >= 1) base = root;
+  }
+  for (var i = layers.length - 1; i >= 0; i--) base = blend(layers[i], base);
+  return base;
+}
+
+/** @param {number[]} c */
+function hexOf(c) {
+  return '#' + c.slice(0, 3).map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join('');
+}
+
+/** Words on the screen too faint against what is behind them, faintest first: at most `most`.
+ * @param {number} most @param {Element | null} [skip] @returns {{node: Element, ratio: number, fg: string, bg: string}[]} */
+function faintFind(most, skip) {
+  /** @type {{node: Element, ratio: number, fg: string, bg: string}[]} */
+  var got = [];
+  var seen = new Set();
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (var t = walk.nextNode(); t && seen.size < 1500; t = walk.nextNode()) {
+    if (!/\p{L}{2}/u.test(String(t.nodeValue || ''))) continue;
+    var n = t.parentElement;
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    if (skip && skip.contains(n)) continue;
+    if (n.closest('[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, :disabled, '
+      + '[aria-disabled="true"], .composer-tip, .notice, #pointAtBar, .xterm, .one-term-wrap, iframe')) continue;
+    var r = n.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
+    var cs = getComputedStyle(n);
+    if (cs.visibility !== 'visible' || parseFloat(cs.fontSize) < 6) continue;
+    var fg = rgbaOf(cs.color);
+    if (!fg) continue;
+    var op = 1;
+    for (var up = /** @type {Element | null} */ (n); up; up = up.parentElement) op *= parseFloat(getComputedStyle(up).opacity) || 0;
+    if (op < 0.05) continue;
+    var bg = colourBehind(n);
+    if (!bg) continue;
+    var shown = blend([fg[0], fg[1], fg[2], fg[3] * op], bg);
+    var a = lum(shown), b = lum(bg);
+    var ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < 3) got.push({ node: n, ratio: ratio, fg: hexOf(shown), bg: hexOf(bg) });
+  }
+  got.sort(function (x, y) { return x.ratio - y.ratio; });
+  return got.slice(0, most);
+}
+
+var FAINT = { timer: 0, path: '' };
+
+function faintLook() {
+  var path = location.pathname;
+  try { if (sessionStorage.getItem('rouh.faint.' + path)) return; } catch (err) { /* said in this page only */ }
+  var dlg = document.querySelector('dialog[open]');
+  if (dlg) return;
+  var got = faintFind(1)[0];
+  if (!got) return;
+  try { sessionStorage.setItem('rouh.faint.' + path, '1'); } catch (err) { /* said in this page only */ }
+  var ratio = Math.round(got.ratio * 10) / 10;
+  var part = partSaid(got.node);
+  var theme = document.documentElement.dataset.theme
+    || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  var words = String(/** @type {HTMLElement} */ (got.node).innerText || got.node.textContent || '').replace(/\s+/g, ' ').trim();
+  if (words.length > 60) words = words.slice(0, 60).replace(/\s+\S*$/, '') + '…';
+  var brief = [
+    'Words on a screen of Rouh\'s are too faint to read, and the screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in the ' + theme + ' theme, '
+      + part + ' is ' + got.fg + ' on ' + got.bg + ', ' + ratio + ' to 1, where words need 4.5 to 1 (3 to 1 when large).',
+    '',
+    'Make them readable in both themes with the screen\'s own colour tokens, show it at 390 and 1440, and land it.'
+  ].join('\n');
+  notify('Some words here are too faint to read.', {
+    tone: 'warning', kind: 'faint_text',
+    body: 'On ' + screenName() + ', "' + words + '" is ' + got.fg + ' on ' + got.bg + ', ' + ratio + ' to 1 where words need 4.5. '
+      + (BRISK.code ? 'Fix it starts a run to make them readable.' : 'Tell whoever looks after this Rouh.'),
+    action: BRISK.code ? {
+      label: 'Fix it',
+      run: function () { briskUsed('faint_text', 'fixed', path + ' ' + ratio); briskStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+function faintSoon() {
+  window.clearTimeout(FAINT.timer);
+  FAINT.timer = window.setTimeout(faintLook, 2500);
+}
+
+if (briskOn('faint_text') && !FRAMED) {
+  window.addEventListener('load', faintSoon);
+  faintSoon();
+  window.setInterval(function () {
+    if (location.pathname !== FAINT.path) { FAINT.path = location.pathname; faintSoon(); }
+  }, 1000);
+}
+
+/* screen_check */
+
+/** A part's name, as a screen reader says it. @param {Element} n */
+function nameOf(n) {
+  var label = n.getAttribute('aria-label') || n.getAttribute('title') || '';
+  if (label.trim()) return label.trim();
+  var by = n.getAttribute('aria-labelledby');
+  if (by) {
+    var said = by.split(/\s+/).map(function (id) { var o = document.getElementById(id); return o ? o.textContent || '' : ''; }).join(' ').trim();
+    if (said) return said;
+  }
+  var words = String(/** @type {HTMLElement} */ (n).innerText || '').trim();
+  if (words) return words;
+  var img = n.querySelector('img[alt]:not([alt=""]), svg title');
+  return img ? (img.getAttribute('alt') || img.textContent || '').trim() : '';
+}
+
+/** @param {Element} n */
+function shownNow(n) {
+  if (n.closest('[hidden], [aria-hidden="true"], dialog:not([open]), template, .brisk-check')) return false;
+  var r = n.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  var cs = getComputedStyle(n);
+  return cs.visibility === 'visible' && cs.display !== 'none';
+}
+
+/** What the screen behind Start a run breaks of Rouh's design rules: a line for each, at most 12. */
+function checkScreen() {
+  var dlg = $('oneStartDialog');
+  /** The same rule broken by the same kind of part (a button on every message) is one line, counted.
+   * @type {{line: string, what: string, same: string, more: number}[]} */
+  var rows = [];
+  /** @param {string} what @param {Element} n */
+  var add = function (what, n) {
+    var same = what + '|' + n.tagName + '|' + (n.getAttribute('aria-label') || n.getAttribute('title')
+      || String(/** @type {HTMLElement} */ (n).innerText || '').trim().slice(0, 40));
+    for (var i = 0; i < rows.length; i++) if (rows[i].same === same) { rows[i].more += 1; return; }
+    if (rows.length < 12) rows.push({ line: partSaid(n), what: what, same: same, more: 0 });
+  };
+  /** @param {string} sel */
+  var all = function (sel) {
+    return Array.prototype.slice.call(document.querySelectorAll(sel)).filter(function (/** @type {Element} */ n) {
+      return !(dlg && dlg.contains(n)) && shownNow(n);
+    });
+  };
+  all('button, a[href], [role="button"], [role="link"], [role="tab"], [role="menuitem"]').forEach(function (n) {
+    if (!nameOf(n)) add('A button or link with no name', n);
+  });
+  all('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]), select, textarea').forEach(function (n) {
+    var id = n.id;
+    var labelled = n.getAttribute('aria-label') || n.getAttribute('aria-labelledby') || n.getAttribute('title')
+      || n.closest('label') || (id && document.querySelector('label[for="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'));
+    if (!labelled) add('A box with no label' + (n.getAttribute('placeholder') ? ' (only a placeholder, which goes as it is typed in)' : ''), n);
+  });
+  all('img:not([alt])').forEach(function (n) { add('A picture with no words for who cannot see it', n); });
+  var phone = window.innerWidth <= 600;
+  if (phone) {
+    all('button, [role="button"], input[type="checkbox"], input[type="radio"], select, summary').forEach(function (n) {
+      var r = n.getBoundingClientRect();
+      if (r.width < 44 - 0.5 || r.height < 44 - 0.5) add('Smaller than 44 by 44 px to press on a phone', n);
+    });
+  }
+  faintFind(3, dlg).forEach(function (f) {
+    if (rows.length < 12) rows.push({ line: partSaid(f.node), what: 'Words too faint, ' + f.fg + ' on ' + f.bg + ', ' + (Math.round(f.ratio * 10) / 10) + ' to 1', same: '', more: 0 });
+  });
+  var found = rows.map(function (r) {
+    return r.what + (r.more ? ', ' + (r.more + 1) + ' like this one' : '') + ': ' + r.line;
+  });
+  return { found: found, phone: phone };
+}
+
+if (briskOn('screen_check') && BRISK.code && !FRAMED) {
+  (function () {
+    var row = briskRow('screenCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Check the screen behind against Rouh\'s design rules, and put what is wrong in the brief.'));
+    var go = el('button', 'ctl small', 'Check this screen');
+    go.type = 'button';
+    go.id = 'screenCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'screenCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var got = checkScreen();
+      out.textContent = '';
+      out.hidden = false;
+      var where = screenName() + ' (' + location.pathname + ')';
+      briskUsed('screen_check', 'checked', location.pathname + ' ' + got.found.length + ' found');
+      if (!got.found.length) {
+        out.appendChild(el('p', 'brisk-check-say', 'Nothing on ' + where + ' breaks the rules it checks.'
+          + (got.phone ? '' : ' Targets of 44 px are checked at a phone\'s width.')));
+        return;
+      }
+      out.appendChild(el('p', 'brisk-check-say', got.found.length + (got.found.length === 12 ? ' or more' : '')
+        + ' things on ' + where + ' break Rouh\'s design rules' + (got.phone ? '' : ' (targets of 44 px are checked at a phone\'s width)') + ':'));
+      var ul = el('ul', 'brisk-check-list');
+      // On the screen, without the part's place in the page's code, which is for the run.
+      got.found.forEach(function (f) { ul.appendChild(el('li', null, f.replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+$/, ''))); });
+      out.appendChild(ul);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd(['What Check this screen found on ' + where + ', in a window ' + window.innerWidth + ' by ' + window.innerHeight + ':']
+          .concat(got.found.map(function (f) { return '- ' + f; })).join('\n')
+          + '\n\nMake each of them meet the rule, at 390 and 1440, in both themes, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* alt_fix */
+
+if (briskOn('alt_fix') && BRISK.code && !FRAMED) {
+  (function () {
+    var row = briskRow('altFixRow');
+    if (row && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+      row.classList.add('brisk-tip');
+      row.appendChild(el('p', 'brief-where-say', 'Next time: hold ' + (/Mac/.test(navigator.platform) ? 'Option' : 'Alt')
+        + ' and press any part of a screen, and a run starts here with that part written in.'));
+    } else if (row) row.remove();
+    /** @param {Event} e */
+    var ours = function (e) {
+      var m = /** @type {MouseEvent} */ (e);
+      if (!m.altKey || m.button !== 0 || POINT.on) return null;
+      var t = e.target instanceof Element ? e.target : null;
+      if (!t || t.closest('dialog[open], input, textarea, select, [contenteditable="true"], .xterm, .one-term-wrap, iframe')) return null;
+      return t;
+    };
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (type) {
+      document.addEventListener(type, function (e) { if (ours(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+    });
+    document.addEventListener('click', function (e) {
+      if (!ours(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var n = pointUnder(e.clientX, e.clientY);
+      if (!n) return;
+      briskUsed('alt_fix', 'pressed', location.pathname + ' ' + n.tagName.toLowerCase());
+      briskStart(['On ' + screenName() + ' (' + location.pathname + '), this part: ' + partSaid(n) + '.', '', 'What is wrong with it: '].join('\n'));
+    }, true);
+  }());
 }
 
 export { troubleOpen };

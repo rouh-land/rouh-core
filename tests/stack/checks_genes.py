@@ -4314,3 +4314,34 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"answer_keep", "dates_plain", "hold_tip", "why_disabled"' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first ease genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-brisk")
+def build_brisk(s: Stack) -> None:
+    """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
+    wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_brisk
+page = build_brisk.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
+    "counted": build_brisk.used(who, "screen_check", "checked", "/models 3 found"),
+    "refused": build_brisk.used(who, "alt_fix", "checked", "x")}))
+"""))
+    expect('"alt_fix", "brief_notices", "faint_text", "screen_check"' in out and '"code": "rouh"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build brisk genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-calm")
+def first_calm(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_calm
+page = first_calm.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_calm.used(who, "my_questions", "jumped", "a question"),
+    "refused": first_calm.used(who, "tab_told", "jumped", "x")}))
+"""))
+    expect('"key_caught", "links_press", "my_questions", "tab_told"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first calm genes did not do what they should: {out[-600:]}")
