@@ -13819,9 +13819,8 @@ class ToolRegistry:
         source = "" if args.get("source") in (None, "", "all") else str(args["source"])
         job_no = args.get("job_number") or None
         team = str(args.get("team") or "").strip()
+        # A list, or the same written out as text ("Vesela, Boris", '["Vesela", "Boris"]'): `_testers_named` reads both.
         members = args.get("members") or []
-        if isinstance(members, str):
-            members = [members]
         try:
             # A team asked for by name is known before anything is read, so a wrong name is said at once.
             if team and action not in ("team_create",):

@@ -660,8 +660,18 @@ def team_line(t: dict) -> str:
 
 
 def _testers_named(who, names) -> list:
+    """The testers named, from a list or from words: ["Vesela", "Boris"], "Vesela, Boris", "Helia & Hades", or a list
+    written out as text, which is how a tool's caller can hand it over."""
     if isinstance(names, str):
-        names = [n for n in re.split(r"\s*(?:,|&|\+|\band\b)\s*", names) if n.strip()]
+        try:
+            got = json.loads(names)
+            names = got if isinstance(got, list) else [names]
+        except ValueError:
+            names = [names]
+    words = []
+    for n in names or []:
+        words += [w.strip(" \"'[]") for w in re.split(r"\s*(?:,|&|\+|\band\b)\s*", str(n or ""))]
+    names = [w for w in words if w]
     out = []
     for n in names or []:
         r = _tester(who, n, archived=False)
