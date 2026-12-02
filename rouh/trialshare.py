@@ -126,7 +126,10 @@ def owner_of(share: dict) -> _Whose:
 def title_of(t: dict) -> str:
     """How the run is named wherever it is shared: "Testing run 63: Vesela on <what was tried>"."""
     on = t.get("job_name") or t.get("subject") or "a page of Rouh"
-    return f"Testing run {t['number']}: {t.get('persona_name') or 'a tester'} on {on}"[:200]
+    who = t.get("persona_name") or "a tester"
+    if t.get("team_name"):
+        who += f" (team {t['team_name']})"
+    return f"Testing run {t['number']}: {who} on {on}"[:200]
 
 
 def forget(who, number) -> int:
@@ -346,7 +349,8 @@ def view(share: dict, base: str, *, owner: str, can_note: bool = False, home: st
     top = (f'<p class="shared-by">Shared by {_e(owner or "somebody")} &middot; {may}'
            + (f' &middot; <a href="{_e(home)}">Everything shared with you</a>' if home else "")
            + "</p>")
-    head = (f'<header class="ohead"><h1>Testing run {int(t["number"])}: {_e(name)}, a made-up tester, on '
+    head = (f'<header class="ohead"><h1>Testing run {int(t["number"])}: {_e(name)}'
+            + (f' (team {_e(t["team_name"])})' if t.get("team_name") else "") + f', a made-up tester, on '
             f'{_e(t.get("job_name") or t.get("subject") or "a page of Rouh")}</h1>'
             f'<p class="when">{_e(trials.MODE_NAMES.get(t.get("mode") or "auto", ""))}, '
             f'{_e(_day(t.get("created_at")))}</p></header>')
