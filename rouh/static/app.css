@@ -3864,7 +3864,7 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bo
 .tasks-body.loading .tasks-wait {
   display: block; position: absolute; inset: 0; margin: 0;
   padding-top: 28px; text-align: center;
-  font-size: 13px; color: var(--dimmer);
+  font-size: 13px; color: var(--dim);
   opacity: 0; animation: boot-in .2s ease-out .35s forwards;
 }
 /* A step Rouh filed itself, which the workspace has built no page for: its
