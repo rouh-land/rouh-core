@@ -1861,7 +1861,7 @@
     return bar;
   }
 
-  /* The step map (Petar, 22 November 2026, third round): a row of miniature phone screens, each the step's own
+  /* The step map (Petar, 22 November 2026, third round): a row of miniature screens, each the step's own
      screenshot with its number, and under it the icon of every problem met there, all of them, wrapping as they
      need. The step where the tester was stopped has a red outline. The row scrolls sideways when it is wider than
      the page; a press goes to that step's block. */
@@ -1877,7 +1877,16 @@
       b.setAttribute('aria-label', 'Go to step ' + s.n + ', ' + stepTitle(s) + ': ' + plural(n, 'problem') + (s.n === stuckAt ? ', stopped here' : ''));
       b.title = 'Step ' + s.n + ': ' + stepTitle(s);
       b.setAttribute('data-n', String(s.n));
-      var ph = el('span', 'tr-mini-phone');
+      // The room it keeps while it loads is the trial's device; the picture's own size then sets its shape
+      // (a whole-page picture taller than a phone is cut at the bottom rather than drawn as a long strip).
+      var ph = el('span', 'tr-mini-shot');
+      var shape = function (w, h) {
+        var wide = w > h;
+        ph.style.setProperty('--ar', w + ' / ' + Math.min(h, Math.round(w * 2.4)));
+        ph.classList.toggle('is-wide', wide);
+        b.classList.toggle('is-wide', wide);
+      };
+      if (t.device === 'desk') { shape(1440, 900); }
       if (s.shot) {
         var img = el('img');
         img.src = shotUrl(t.number, t.key, s.n);
@@ -1885,6 +1894,7 @@
         img.loading = 'lazy';
         img.decoding = 'async';
         img.addEventListener('error', function () { ph.classList.add('is-none'); img.remove(); });
+        img.addEventListener('load', function () { if (img.naturalWidth && img.naturalHeight) { shape(img.naturalWidth, img.naturalHeight); } });
         ph.appendChild(img);
       } else { ph.classList.add('is-none'); }
       b.appendChild(ph);
@@ -1966,6 +1976,7 @@
       // The left column is the screenshot alone, whole and uncropped at the column's width (Petar, 22 November
       // 2026); a press still opens it larger. The three answers lead the right column, above Saw, Said and Did.
       var left = el('div', 'tr-sleft');
+      if (t.device === 'desk') { left.style.setProperty('--shot-ar', '1440 / 900'); }
       if (s.shot) { left.appendChild(shot(shotUrl(t.number, t.key, s.n), 'What ' + name + ' saw at step ' + s.n, 'tr-sshot')); }
       else { left.appendChild(el('p', 'tr-noshot', 'No picture was kept of this step.')); }
       grid.appendChild(left);

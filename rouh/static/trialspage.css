@@ -246,21 +246,25 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-banner p { flex: 1 1 220px; }
 .tr-live-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); display: inline-block; animation: tr-pulse 1.2s infinite; }
 @keyframes tr-pulse { 50% { opacity: .25; } }
-/* The step map (Petar, 22 November 2026, third round): a row of miniature phone screens, each its step's
-   screenshot with its number and every problem icon under it, wrapping; it scrolls sideways when it is wider. */
-.tr-strip { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; padding: 4px 2px 8px; scroll-snap-type: x proximity; }
-.tr-strip-b { flex: 0 0 76px; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px 4px 6px;
+/* The step map (Petar, 22 November 2026, third round): a row of miniature screens, each its step's
+   screenshot with its number and every problem icon under it, wrapping; it scrolls sideways (only) when it is wider. */
+.tr-strip { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; overflow-y: hidden; padding: 4px 2px 8px; scroll-snap-type: x proximity; }
+.tr-strip-b { flex: 0 0 auto; min-width: 76px; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px 4px 6px;
   border: 1.5px solid transparent; background: none; border-radius: 12px; cursor: pointer; color: var(--ink); font: inherit; scroll-snap-align: start; }
-.tr-strip-b:hover .tr-mini-phone { border-color: var(--accent); }
-.tr-mini-phone { display: block; width: 64px; aspect-ratio: 390 / 844; overflow: hidden; border-radius: 10px; border: 2px solid var(--line-strong);
-  background: var(--surface); position: relative; }
-.tr-mini-phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.tr-mini-phone.is-none { border-style: dashed; border-color: var(--line); }
-.tr-mini-phone.is-none::after { content: "No picture"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px;
+.tr-strip-b:hover .tr-mini-shot { border-color: var(--accent); }
+/* Each miniature takes its own screenshot's shape (Petar, 2 December 2026: a desktop trial was drawn as phones):
+   the trial's device sets the room while the picture loads, and the picture's own size sets it once it has. */
+.tr-mini-shot { --ar: 390 / 844; display: block; width: 64px; aspect-ratio: var(--ar); overflow: hidden; border-radius: 10px;
+  border: 2px solid var(--line-strong); background: var(--surface); position: relative; }
+.tr-mini-shot.is-wide { width: 136px; border-radius: 6px; }
+.tr-mini-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.tr-mini-shot.is-none { border-style: dashed; border-color: var(--line); }
+.tr-mini-shot.is-none::after { content: "No picture"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px;
   line-height: 1.2; color: var(--ink-2); text-align: center; padding: 4px; }
 .tr-strip-n { font-weight: 700; font-size: 13px; line-height: 1.2; }
 .tr-strip-marks { justify-content: center; gap: 2px; max-width: 68px; }
-.tr-strip-b.is-stuck .tr-mini-phone { border-color: var(--s-blocked); outline: 2px solid var(--s-blocked); outline-offset: 1px; }
+.tr-strip-b.is-wide .tr-strip-marks { max-width: 132px; }
+.tr-strip-b.is-stuck .tr-mini-shot { border-color: var(--s-blocked); outline: 2px solid var(--s-blocked); outline-offset: 1px; }
 .tr-strip-b.is-stuck .tr-strip-n { color: var(--s-blocked); }
 .tr-strip-b[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .tr-banner.is-stuck .tr-live-dot { display: none; }
@@ -548,7 +552,7 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-sgrid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .tr-sleft, .tr-sright { display: grid; gap: 12px; }
 /* The whole screenshot, never cropped, as wide as its column; its room is kept while it loads. */
-.tr-sshot img { width: 100%; height: auto; aspect-ratio: auto 390 / 844; background: var(--surface); }
+.tr-sshot img { width: 100%; height: auto; aspect-ratio: auto var(--shot-ar, 390 / 844); background: var(--surface); }
 .tr-noshot { display: grid; place-items: center; min-height: 140px; max-width: 360px; border: 1.5px dashed var(--line); border-radius: 10px;
   color: var(--ink-2); font-size: 14px; padding: 12px; text-align: center; }
 .tr-sright .tr-kv { grid-template-columns: 44px minmax(0, 1fr); gap: 10px 12px; }
@@ -625,8 +629,9 @@ a.tr-stat:hover { border-color: var(--ink-2); }
   .tr-stripw { padding: 4px 0 6px; }
   .tr-strip { gap: 4px; padding-right: 24px;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-  .tr-strip-b { flex-basis: 64px; }
-  .tr-mini-phone { width: 54px; }
+  .tr-strip-b { min-width: 64px; }
+  .tr-mini-shot { width: 54px; }
+  .tr-mini-shot.is-wide { width: 112px; }
   .tr-tomap-w { display: none; }
   .tr-tomap { min-width: 44px; justify-content: center; }
   /* One full-width button that carries its own count: the words beside it would run under Rouh's orb. */
