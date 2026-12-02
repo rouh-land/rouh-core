@@ -936,6 +936,79 @@ def trials_one_request_one_job() -> None:
         models.UserSetting.objects.filter(user_id=who.user_id).delete()
 
 
+@check("own", "a number taken out is never given again, and a deleted run leaves nothing behind",
+       "taking out the newest test run takes its steps, pictures, sightings and the problems only it found with "
+       "it, and the next run, journey and job get numbers higher than any given before, with a pictures folder "
+       "of their own and nothing in it", needs_db=True)
+def trials_numbers_never_reused() -> None:
+    """2 December 2026: Helia's try 479 was taken out and her new try was given 479 again, because the next number
+    was the highest left plus one, and a browser that had kept the old 479's pictures showed them on the new one.
+    Petar: "make sure you never reuse an old number/old run for new one". This starts a run with a picture and a
+    problem, takes it out, checks nothing of it is left, then starts another and checks its numbers are new."""
+    import time as _time
+    import uuid
+
+    from rouh import models, trials
+
+    who = trials._Whose("selfcheck-org", f"selfcheck-{uuid.uuid4().hex[:8]}")
+    mine = {"org_id": who.org_id, "user_id": who.user_id}
+    goal = "You want to see what the homepage offers you."
+    folders = []
+    try:
+        tester = [t["id"] for t in trials.testers(who)][0]
+        kept = trials.start(who, persona_id=tester, goal=goal + " (kept)", job_name="Kept journey", by="selfcheck",
+                            mode="review")
+        first = trials.start(who, persona_id=tester, goal=goal, job_name="Numbers check", by="selfcheck", mode="review")
+        t = models.Trial.objects.get(**mine, number=first["number"])
+        folder = trials.shots_dir(who, t.id)
+        folders.append(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "1.jpg").write_bytes(b"\xff\xd8 a picture")
+        models.TrialStep.objects.create(**mine, trial_id=t.id, n=1, at=_time.time(), url="https://rouh.land/",
+                                        screen=trials.screen_key("https://rouh.land/"), title="Home", shot="1.jpg")
+        p = trials._new_problem(who, what="Says nothing of the price", screen="rouh.land/", screen_name="Home",
+                                how_bad="confused", source="persona", personas=[tester])
+        models.TrialSighting.objects.create(**mine, problem_id=p.id, trial_id=t.id, step=1, quote="what does it cost?",
+                                            how_bad="confused", persona=tester, at=_time.time())
+        models.Trial.objects.filter(id=t.id).update(state="failed")
+        old_try, old_journey, old_problem = t.number, first["job"], p.number
+        expect(old_try == kept["number"] + 1, f"the newest run was {old_try} after {kept['number']}")
+
+        gone = trials.delete_try(who, old_try)
+        expect(gone["journey_gone"] == old_journey, f"its journey {old_journey}, which had no other run, did not go")
+        expect(not models.Trial.objects.filter(id=t.id).exists(), "the run's record is still there")
+        expect(not models.TrialStep.objects.filter(trial_id=t.id).exists(), "the run's steps are still there")
+        expect(not models.TrialSighting.objects.filter(trial_id=t.id).exists(), "the run's sightings are still there")
+        expect(not models.TrialProblem.objects.filter(id=p.id).exists(), "the problem only it found is still there")
+        expect(not folder.exists(), f"its pictures are still in {folder}")
+
+        again = trials.start(who, persona_id=tester, goal=goal, job_name="Numbers check", by="selfcheck", mode="review")
+        expect(again["number"] > old_try, f"the next run was given {again['number']}, after {old_try} was taken out")
+        expect(again["job"] > old_journey, f"the next journey was given {again['job']}, after {old_journey} went")
+        new_job = (again.get("request") or {}).get("number")
+        # A job left with another run stays and may take the new one; one taken out is never numbered again.
+        expect(not gone["job_gone"] or not new_job or new_job > gone["job_gone"],
+               f"the next job was given {new_job}, after {gone['job_gone']} went")
+        t2 = models.Trial.objects.get(**mine, number=again["number"])
+        expect(t2.id != t.id, "the new run took the old run's record")
+        folder2 = trials.shots_dir(who, t2.id)
+        folders.append(folder2)
+        expect(not folder2.exists() or not any(folder2.iterdir()), f"the new run has files it did not make in {folder2}")
+        expect(trials.shot_path(who, again["number"], 1) is None, "the new run shows a picture of step 1 it never took")
+        p2 = trials._new_problem(who, what="Another", screen="/", screen_name="Home", how_bad="minor", source="owner",
+                                 personas=[])
+        expect(p2.number > old_problem, f"the next problem was given {p2.number}, after {old_problem} went")
+    finally:
+        import shutil
+
+        for f in folders:
+            shutil.rmtree(f, ignore_errors=True)
+        for name in ("Trial", "TrialStep", "TrialSighting", "TrialProblem", "TrialProblemNumber", "TrialJob",
+                     "TrialRequest", "TrialTester", "TrialCounter"):
+            getattr(models, name).objects.filter(**mine).delete()
+        models.UserSetting.objects.filter(user_id=who.user_id).delete()
+
+
 @check("own", "a job is Codex only when the person's own words ask for it",
        "the brief Rouh writes never makes a job Codex: a file name, a quoted run history or a model bar in "
        "it is not a request (Petar, 11 November 2026), while the person saying \"with openai astra\" or "

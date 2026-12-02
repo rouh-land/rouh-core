@@ -353,3 +353,21 @@ class TrialProblemNumber(models.Model):
         constraints = [models.UniqueConstraint(fields=["trial_id", "problem_id"], name="trial_problem_number_one"),
                        models.UniqueConstraint(fields=["trial_id", "n"], name="trial_problem_number_n_once")]
         indexes = [models.Index(fields=["org_id", "user_id", "problem_id"], name="trial_problem_number_whose")]
+
+
+class TrialCounter(models.Model):
+    """The last number given out of one kind (a try, a journey, a job or a problem) for one person. It only ever
+    goes up, and a number is taken from it, never worked out from the rows left: Petar, 2 December 2026, after a new
+    try of Helia's got the deleted 479's number and showed its pictures: "make sure you never reuse an old number".
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    #: The model whose number it is: Trial, TrialJob, TrialRequest or TrialProblem.
+    kind = models.TextField()
+    last = models.IntegerField(default=0)
+
+    class Meta:
+        db_table = "trial_counters"
+        constraints = [models.UniqueConstraint(fields=["org_id", "user_id", "kind"], name="trial_counter_one")]

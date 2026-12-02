@@ -690,43 +690,55 @@ def _json_in(text: str) -> dict | None:
     return best
 
 
-def _retired_path(who) -> Path:
-    """Where the highest number ever given out is kept for each kind of row taken out for good."""
-    from rouh.config import config
-
-    org = re.sub(r"[^\w.-]", "_", str(who.org_id))
-    return Path(config.data_dir) / "trials" / org / f"numbers-{re.sub(r'[^\w.-]', '_', str(who.user_id))}.json"
-
-
-def _retired(who) -> dict:
-    try:
-        got = json.loads(_retired_path(who).read_text())
-        return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def _retire_numbers(who, **highest) -> None:
-    """Keep the numbers of rows taken out, {model name: number}, so they are never given out again."""
-    have = _retired(who)
-    for k, n in highest.items():
-        if n:
-            have[k] = max(int(have.get(k) or 0), int(n))
-    path = _retired_path(who)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(have))
-    tmp.replace(path)
+#: The kinds of row numbered from a counter: a try, a journey, a job and a problem.
+COUNTED = ("Trial", "TrialJob", "TrialRequest", "TrialProblem")
 
 
 def _number_next(model, who) -> int:
-    """The next number of a try, a journey, a job or a problem. A number is never given out twice, even after its
-    row was taken out (Petar, 2 December 2026: a new try of Helia's got 479 again, and a browser that had kept the
-    old 479's screenshots showed those on the new one)."""
+    """The next number of a try, a journey, a job or a problem, taken from its counter (`TrialCounter`), which only
+    ever goes up. A number is never given out twice, even after its row was taken out (Petar, 2 December 2026: a
+    new try of Helia's got 479 again, the number of a deleted try, and showed that try's pictures; "make sure you
+    never reuse an old number/old run for new one"). A counter used for the first time starts from the highest
+    number there is; after that the rows left never lower it."""
+    from django.db import IntegrityError, transaction
     from django.db.models import Max
 
-    top = int(model.objects.filter(**_whose(who)).aggregate(n=Max("number"))["n"] or 0)
-    return max(top, int(_retired(who).get(model.__name__) or 0)) + 1
+    M = _m()
+    kind = model.__name__
+    for _ in range(3):
+        try:
+            with transaction.atomic():
+                row = M.TrialCounter.objects.select_for_update().filter(**_whose(who), kind=kind).first()
+                if row is None:
+                    top = int(model.objects.filter(**_whose(who)).aggregate(n=Max("number"))["n"] or 0)
+                    row = M.TrialCounter.objects.create(**_whose(who), kind=kind, last=top)
+                # A row numbered by hand (a merge, a self-check) never lets the counter fall behind it.
+                top = int(model.objects.filter(**_whose(who), number__gt=row.last).aggregate(n=Max("number"))["n"] or 0)
+                row.last = max(row.last, top) + 1
+                row.save(update_fields=["last"])
+                return row.last
+        except IntegrityError:
+            continue  # two first uses at once: the other made the counter, so take from it
+    raise RuntimeError(f"no number could be taken for a {kind}")
+
+
+def _retire_numbers(who, **highest) -> None:
+    """The numbers of rows taken out, {kind: number}: their counters are made to be past them, so they are never
+    given out again, even by a counter that had never been used before they went."""
+    from django.db.models import Max
+
+    M = _m()
+    models_of = {"Trial": M.Trial, "TrialJob": M.TrialJob, "TrialRequest": M.TrialRequest, "TrialProblem": M.TrialProblem}
+    for kind, n in highest.items():
+        if not n or kind not in models_of:
+            continue
+        row = M.TrialCounter.objects.select_for_update().filter(**_whose(who), kind=kind).first()
+        if row is None:
+            top = int(models_of[kind].objects.filter(**_whose(who)).aggregate(n=Max("number"))["n"] or 0)
+            M.TrialCounter.objects.create(**_whose(who), kind=kind, last=max(top, int(n)))
+        elif row.last < int(n):
+            row.last = int(n)
+            row.save(update_fields=["last"])
 
 
 # --- what is shown ------------------------------------------------------------------------------
@@ -2109,6 +2121,11 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
                                            round=round_no, first_id=first_id, state="queued" if not by else "running",
                                            by=_cut(by, 120), run_id=_cut(run_id, 80), created_at=now,
                                            started_at=now if by else None)
+            # A new try starts with a pictures folder of its own and nothing in it: one left from anything before
+            # under the same id is never shown as this try's (Petar, 2 December 2026).
+            import shutil
+
+            shutil.rmtree(shots_dir(who, t.id), ignore_errors=True)
             return trial_dict(t)
         except IntegrityError:
             continue
