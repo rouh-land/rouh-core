@@ -327,7 +327,7 @@ function showMorning(d) {
     line.appendChild(el('strong', null, 'Rouh does this every night at ' + (d.at || '04:30') + '. '));
     line.appendChild(document.createTextNode(d.spend || ''));
     every.appendChild(line);
-    every.appendChild(el('p', null, 'You can pause it here, or at any time on the Nightly run page in Evolution.'));
+    every.appendChild(el('p', null, 'You can pause it here, or any time later on its Nightly run page.'));
     list.appendChild(every);
   }
   form.appendChild(list);
@@ -335,8 +335,8 @@ function showMorning(d) {
   said.setAttribute('role', 'status');
   said.hidden = true;
   var acts = el('div', 'one-actions nightly-first-actions');
-  acts.appendChild(el('p', 'nightly-morning-once', 'Shown once: closed any way, it does not come back on any device. Mutations keeps everything it built.'));
-  var open = /** @type {HTMLAnchorElement} */ (el('a', 'nightly-first-open', 'Open Mutations'));
+  acts.appendChild(el('p', 'nightly-morning-once', 'Shown once: closed any way, it does not come back on any device. Everything it built stays listed on one page, where each can be taken out.'));
+  var open = /** @type {HTMLAnchorElement} */ (el('a', 'nightly-first-open', 'See everything it built'));
   open.href = '/evolution/mutations';
   acts.appendChild(open);
   if (d.first && d.state !== 'paused') {

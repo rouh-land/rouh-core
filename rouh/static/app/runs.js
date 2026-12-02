@@ -2786,7 +2786,7 @@ function oneStartOpen(given) {
   fillPolicies();
   oneAgentShow();
   var want = given ? given.space : (kept.space || '');
-  oneFillSpaces().then(function () {
+  var filled = oneFillSpaces().then(function () {
     var pick = /** @type {HTMLSelectElement} */ ($('oneStartSpace'));
     // Kept only counts where it changed the pick: the first workspace is offered anyway.
     if (!want || pick.value === want) return;
@@ -2801,6 +2801,8 @@ function oneStartOpen(given) {
   });
   $('oneStartDialog').showModal();
   box.focus();
+  // Resolved once the workspace is picked, so a caller can start it at once (Take it back, one press).
+  return filled;
 }
 $('oneStart').addEventListener('click', function () { oneStartOpen(); });
 $('oneStartBrief').addEventListener('input', function () {

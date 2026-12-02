@@ -2,7 +2,8 @@
  *
  * Outside the chain, like app/build_proof.js, and imported by app.js after it. The page is told which
  * are on, and the workspace of Rouh's own code, in `#rouhBuildFaster`. Each opens Start a run with
- * its brief written; nothing starts until the person presses Start.
+ * its brief written; nothing starts until the person presses Start, except Take it back, whose press
+ * is the ask and starts the revert at once.
  *
  * - error_fix: a red error notice with nothing to press offers Fix it (`ON_ERROR` in
  *   app/notices.js): the error's words, the screen's address and the page's last script errors.
@@ -43,10 +44,11 @@ function openStart(by, brief, space, what) {
   OPENED.by = by;
   OPENED.what = what;
   fasterUsed(by, 'opened', what);
-  oneStartOpen({ brief: brief, space: space || FASTER.code, agent: 'claude' });
+  var filled = oneStartOpen({ brief: brief, space: space || FASTER.code, agent: 'claude' });
   var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
   // The cursor after the last line, where the person's own words go.
   if (box) { box.selectionStart = box.selectionEnd = box.value.length; box.scrollTop = box.scrollHeight; }
+  return filled;
 }
 
 /** The line a brief ends with, left for the person's own words. */
@@ -149,7 +151,13 @@ window.addEventListener('rouh:run-head', function (e) {
   if (!b) return;
   b.addEventListener('click', function () {
     if (!HEAD || !HEAD.landed) return;
-    openStart('run_undo', undoBrief(HEAD), String(HEAD.space || ''), String(HEAD.id));
+    // One press (task 197, run 7903659e): the press is the ask, so the revert starts at once rather
+    // than waiting on Start; the run's own head then shows it going, with Stop.
+    var started = openStart('run_undo', undoBrief(HEAD), String(HEAD.space || ''), String(HEAD.id));
+    b.disabled = true;
+    Promise.resolve(started).then(function () {
+      /** @type {HTMLFormElement} */ ($('oneStartForm')).requestSubmit();
+    }).finally(function () { b.disabled = false; });
   });
 }());
 

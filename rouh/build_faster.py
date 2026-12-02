@@ -17,12 +17,14 @@ helps build Rouh faster. Each has its own switch:
   the screen's address and the page's recent script errors already in the brief.
 - **Take it back** (`run_undo`, you ask for it). A run that landed something unwanted was undone by
   finding its commit and writing a revert brief. Now a landed run's head has Take it back, which
-  opens Start a run in its workspace with that brief written.
+  starts a run in its workspace with that brief written, at once: the press is the ask (one press,
+  task 197, run 7903659e; it opened Start a run and waited on Start before).
 - **Make it a run** (`chat_to_run`, changes how you work). What the person dictates in the chat
   about changing Rouh was typed again into Start a run. Now each of their own messages has Make it
   a run, which opens Start a run on Rouh's own code with the message as the brief.
 
-Nothing starts by itself: the three on the page open Start a run, and the person presses Start.
+Nothing starts by itself: Fix it and Make it a run open Start a run and the person presses Start;
+Take it back starts on its own press.
 The page is told which are on in `#rouhBuildFaster` (`for_page`); each reports its use through
 ``POST /api/build-faster`` (`rouh/web/build_faster.py`), and `world_ready` from the brief. No model
 is asked, and nothing is kept here.

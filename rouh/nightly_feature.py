@@ -313,8 +313,10 @@ def spending_said(who) -> str:
 
     s = spending(who)
     if not s["card"]:
-        return (f"It cannot spend anything: no card is in the vault. With one, it may pay up to "
-                f"{whole(NIGHT_CAP)} a night for services the genes it builds need.")
+        # Said plainly, without a dollar figure a newcomer reads as a bill (task 197, run 7903659e:
+        # testers read "may pay up to $100 a night" as a red flag). The cap is on the Payments page.
+        return ("It spends no money on its own: you have not saved a card in Rouh. If you ever save one, "
+                "the Payments page says exactly what it may pay, and you can change that there.")
     month = (f"at most {whole(s['month'])} a month, the card's own cap" if s["month_is_card"]
              else f"at most {whole(s['month'])} in a month of {MONTH_NIGHTS} nights")
     return f"Up to {whole(s['night'])} a night with the {s['card']}, {month}."
