@@ -283,7 +283,31 @@ def settle(page) -> None:
     page.wait_for_timeout(900)
 
 
-def look(page) -> dict:
+def _moving(exc: Exception) -> bool:
+    """A page that was still going to another page when it was read (a tap on a link to a busy site such as
+    github.com, which never goes quiet within settle's six seconds): task 197, 2 December 2026, eleven of twenty
+    tries ended "Execution context was destroyed" on the step after a tap."""
+    words = str(exc)
+    return "Execution context was destroyed" in words or "because of a navigation" in words or "is navigating" in words
+
+
+def look(page, tries: int = 4) -> dict:
+    """What the tester sees. Read again, once the new page has loaded, when the page moved on while it was read."""
+    for i in range(tries):
+        try:
+            return _look(page)
+        except Exception as exc:  # noqa: BLE001 - only a page still on its way is read again
+            if i == tries - 1 or not _moving(exc):
+                raise
+            try:
+                page.wait_for_load_state("domcontentloaded", timeout=15000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1200)
+    raise RuntimeError("unreachable")
+
+
+def _look(page) -> dict:
     seen = page.evaluate(LOOK)
     clean = page.screenshot(type="jpeg", quality=62)
     page.evaluate(BADGES, seen["marks"])
