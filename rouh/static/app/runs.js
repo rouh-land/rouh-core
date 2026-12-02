@@ -4651,8 +4651,14 @@ var WS = { tasks: [] };
    page's own title, read out of its markup as it arrived. `chats` is the
    chats a task's page lists as they were when it loaded
    (`canvasChatsFollow`). `follow` is the task the chat on screen became while Anatomy was open,
-   {chat, task}, whose page goes on the canvas once Anatomy is closed (`ownerFollow`). */
-var CANVAS = { mode: 'now', at: '', task: '', step: '', redraw: false,
+   {chat, task}, whose page goes on the canvas once Anatomy is closed (`ownerFollow`).
+
+   `page` is the file the server said `at` is (`X-Rouh-Page`, `pages.clean_file`), which is not
+   `at` when a page was asked for by its clean address: an explainer's pages link to each other
+   without `.html`, so `.../petars-app` is `.../petars-app.html`. Share, PDF and the Google Doc
+   are of that file, and with only `at` to go on they hid themselves on every page of an
+   explainer but its first (Petar, 2 December 2026: "the share button is hidden"). */
+var CANVAS = { mode: 'now', at: '', page: '', task: '', step: '', redraw: false,
                taskData: null, stepData: null, title: '', chats: '', follow: null };
 
 function applyWorkspace(list) {
@@ -6170,6 +6176,7 @@ function canvasStep(rel) {
   if (!rel) return;
   CANVAS.mode = 'tasks';
   CANVAS.at = '';
+  CANVAS.page = '';
   CANVAS.step = rel;
   CANVAS.task = stepTask(rel);
   CANVAS.stepData = null;
@@ -6199,6 +6206,7 @@ function canvasLoad(url) {
   if (at.indexOf(WORKSPACE_ROUTE) !== 0) return;
   CANVAS.mode = 'tasks';
   CANVAS.at = at;
+  CANVAS.page = '';
   CANVAS.title = '';
   var place = placeOf(at);
   CANVAS.task = place.task;
@@ -6263,6 +6271,8 @@ function canvasLoad(url) {
       CANVAS.task = landedIn.task || CANVAS.task;
       CANVAS.step = landedIn.step;
     }
+    // The file the server served, which a clean address does not name (`CANVAS.page`).
+    if (got && got.page && got.page.indexOf(WORKSPACE_ROUTE) === 0) CANVAS.page = got.page.split('?')[0];
     if (got && got.title) { CANVAS.title = got.title; addrTouch(); }
     drawCrumb();
     // The keyboard goes into the frame once there is a page in it to take
@@ -6378,6 +6388,7 @@ function tasksClose() {
   if (!tasksViewing()) return;
   CANVAS.mode = 'now';
   CANVAS.at = '';
+  CANVAS.page = '';
   CANVAS.task = '';
   CANVAS.step = '';
   CANVAS.stepData = null;
@@ -8163,6 +8174,8 @@ function shareRel() {
     return /^\d+[.-]/.test(folder.split('/').pop() || '') ? SHARE_TASK + folder : '';
   }
   if (at.indexOf(WORKSPACE_ROUTE) !== 0) return '';
+  // The file itself, when the address was its clean one (`CANVAS.page`).
+  if (CANVAS.page) at = CANVAS.page;
   var rest = at.slice(WORKSPACE_ROUTE.length);
   if (!rest || !/\.html$/i.test(rest)) return '';
   try { return decodeURIComponent(rest); } catch (err) { return ''; }

@@ -3568,7 +3568,7 @@ function browserOfflineSay() {
  * @param {HTMLIFrameElement} frame
  * @param {string} href
  * @returns {Promise<{ok: boolean, status?: number, text?: string, title?: string,
- *                    landed?: string, why?: string}>}
+ *                    landed?: string, page?: string, why?: string}>}
  */
 function frameLoad(frame, href) {
   var u = frameAddress(href, frame === tasksFrame());
@@ -3629,6 +3629,7 @@ function frameLoad(frame, href) {
         frameWrite(frame, frameSays('That page could not be read: the server said ' + got.status + '.'));
       else frameWrite(frame, frameSays('That page could not be read: ' + (got.why || 'no answer')));
       return { ok: got.ok, status: got.status, landed: got.landed || '',
+               page: got.ok ? got.page || '' : '',
                title: got.ok ? frameTitle(got.text) : '' };
     });
 }
