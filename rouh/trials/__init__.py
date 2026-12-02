@@ -161,7 +161,7 @@ def page_of(page) -> str:
 GUIDANCE = """\
 ## How to do this
 
-- Think out loud as yourself. At every step, say what you see and what you think, in your own words, in English, the way you would say it to a friend sitting next to you.
+- Speak as yourself. At every step, say what you see and your opinion of it, in your own words, in English, the way you would say it to a friend sitting next to you.
 - Say when you are unsure. Never guess what a word means: if you do not know a word, say that you do not know it.
 - Behave like yourself, with your own patience, attention and skills. Read as much as you would really read. If you would give up at this point, give up.
 - You can only look at the screen and use it, the way a person does: tap something, type into a box, scroll, or go back. You cannot see anything that is not on the screen.
@@ -179,7 +179,7 @@ Answer with one JSON object and nothing else:
 {
   "step_name": "a short name for what you are doing at this step, 2 to 6 words, such as: Looking for the memory link",
   "see": "what you see, in a sentence or two",
-  "think": "what you think about it, out loud, as yourself",
+  "opinion": "your opinion of it, as yourself",
   "new_screen": true or false,
   "answers": {"what": "What is this?", "how": "What do I do here?", "then": "What happens when I do it?", "clear": [true or false, true or false, true or false]} or null when the screen is not new,
   "problems": [{"what": "the problem in one short line about the app, not about you, such as: The round button has no words", "said": "your own words about it", "expected": "what you expected to happen or to see, in a sentence", "happened": "what happened or what you saw instead, in a sentence", "how_bad": "blocked, confused, annoyed or minor"}],
@@ -2538,6 +2538,11 @@ async def step(who, number, obs: dict) -> dict:
         clear = answers.get("clear") if isinstance(answers.get("clear"), list) else []
         answers = {"what": _cut(answers.get("what"), 600), "how": _cut(answers.get("how"), 600),
                    "then": _cut(answers.get("then"), 600), "clear": [bool(c) for c in clear[:3]] + [True] * (3 - len(clear[:3]))}
+    # The tester's own words. The field was "think" until 2 December 2026 (task 212, step 212-02): Opus 5.5's
+    # safety filter read "Think out loud" with a field named think as an attempt to copy its hidden reasoning
+    # and refused (reason code reasoning_extraction), so it is "opinion" now; an answer in the old shape
+    # still reads. It is kept in the step's `think` column as before.
+    opinion = got.get("opinion") or got.get("think")
     found = []
     for p in got.get("problems") or []:
         if isinstance(p, dict) and _cut(p.get("what"), 300):
@@ -2549,7 +2554,7 @@ async def step(who, number, obs: dict) -> dict:
     if answers and not all(answers["clear"]) and not found:
         which = [q for q, ok in zip(("What is this?", "What do I do here?", "What happens when I do it?"),
                                     answers["clear"]) if not ok]
-        found.append({"what": "Could not answer: " + " ".join(which), "said": _cut(got.get("think"), 800),
+        found.append({"what": "Could not answer: " + " ".join(which), "said": _cut(opinion, 800),
                       "how_bad": "confused"})
     url = _cut(obs.get("url"), 1000)
 
@@ -2557,7 +2562,7 @@ async def step(who, number, obs: dict) -> dict:
         _m().TrialStep.objects.create(
             **_whose(who), trial_id=t.id, n=n, at=_now(), url=url, screen=screen_key(url),
             title=_cut(obs.get("title"), 200), shot=shot, see=_cut(got.get("see"), 1500),
-            think=_cut(got.get("think"), THINK_KEPT), does=_cut(got.get("doing"), 600), action=do, answers=answers or {},
+            think=_cut(opinion, THINK_KEPT), does=_cut(got.get("doing"), 600), action=do, answers=answers or {},
             found=found, name=_step_name(got.get("step_name")), model=model[:80], refused=refused[:20],
             refusals=_kept_refusals(refusals))
         key = screen_key(url)
@@ -2567,7 +2572,7 @@ async def step(who, number, obs: dict) -> dict:
         _m().Trial.objects.filter(id=t.id).update(steps=n, model=model[:80], screens=screens_seen)
 
     await asyncio.to_thread(write)
-    out = {"ok": True, "step": n, "do": do, "doing": _cut(got.get("doing"), 600), "think": _cut(got.get("think"), 600),
+    out = {"ok": True, "step": n, "do": do, "doing": _cut(got.get("doing"), 600), "think": _cut(opinion, 600),
            "model": model, "refused": refused}
     if action in ("done", "give_up"):
         ending = got.get("ending") if isinstance(got.get("ending"), dict) else {}

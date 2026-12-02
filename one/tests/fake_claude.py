@@ -101,7 +101,7 @@ def print_mode(args):
             stop = "refusal"
         else:
             said = json.dumps({
-                "step_name": "Looking at the page", "see": "A page.", "think": "I can see what this is.",
+                "step_name": "Looking at the page", "see": "A page.", "opinion": "I can see what this is.",
                 "new_screen": False, "answers": None, "problems": [], "doing": "I am done.",
                 "do": {"action": "done"},
                 "ending": {"managed": "yes", "nearly_gave_up": "", "how_it_went": "I looked and I understood it."}})
@@ -116,7 +116,7 @@ def print_mode(args):
         why = {"type": "refusal", "category": "reasoning_extraction",
                "explanation": "This request was blocked as it seems to violate the provider's terms."}
         print(json.dumps({"type": "assistant", "message": {"id": "msg_fake_1", "model": model, "stop_reason": None,
-                                                           "content": [{"type": "text", "text": '{"step_name": "First look", "see": "A page.", "think": "Going through my checklist. 1 Goal:'}]}}))
+                                                           "content": [{"type": "text", "text": '{"step_name": "First look", "see": "A page.", "opinion": "Going through my checklist. 1 Goal:'}]}}))
         print(json.dumps({"type": "system", "subtype": "model_refusal_no_fallback", "original_model": model,
                           "request_id": "req_fake_refusal", "api_refusal_category": why["category"],
                           "api_refusal_explanation": why["explanation"]}))

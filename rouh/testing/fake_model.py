@@ -612,7 +612,7 @@ def tester_refuses(body: dict) -> bool:
 def a_trial_step(body: dict) -> str:
     """A tester who looks once and is done, so a try goes from its first step to its ending."""
     return json.dumps({
-        "step_name": "Looking at the page", "see": "A page.", "think": "I can see what this is.",
+        "step_name": "Looking at the page", "see": "A page.", "opinion": "I can see what this is.",
         "new_screen": False, "answers": None, "problems": [], "doing": "I am done.",
         "do": {"action": "done"},
         "ending": {"managed": "yes", "nearly_gave_up": "", "how_it_went": "I looked and I understood it."}})
