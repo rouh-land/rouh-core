@@ -147,7 +147,18 @@
   /* A step's screenshot, by its try's number and its try's own key: a number can be given again after a try is
      taken out, and the key keeps a browser from showing the old try's pictures on the new one. */
   function shotUrl(number, key, step) { return API + '/' + number + '/shot/' + step + (key ? '?k=' + encodeURIComponent(key) : ''); }
-  function screenOf(t) { return t.device_name || (t.device === 'desk' ? 'Desktop' : 'Phone'); }
+  function screenOf(t) {
+    var d = DEVICES[t.device] ? t.device : 'phone';
+    return DEVICES[d].name + ', ' + DEVICES[d].size;
+  }
+  /* The three screens a test is made on, as `rouh-trial run` opens them (rouh.trials.DEVICE_SIZES), and how a
+     tester's usual one is said (a tablet since Petar, 2 December 2026). */
+  var DEVICES = {
+    phone: { name: 'Phone', pick: 'Mobile', size: '390 × 844', usual: 'a phone' },
+    tablet: { name: 'Tablet', pick: 'Tablet', size: '820 × 1180', usual: 'a tablet' },
+    desk: { name: 'Desktop', pick: 'Desktop', size: '1440 × 900', usual: 'a desktop' }
+  };
+  function usualOf(t) { return DEVICES[t && t.device] ? t.device : 'phone'; }
   function tryName(n, mode) {
     if (mode === 'review') { return 'Review you asked for'; }
     return n >= 3 ? 'Third and last test run' : n === 2 ? 'Second test run, after fixes' : 'First test run';
@@ -1484,7 +1495,39 @@
     }
     if (!testers.length) { pickT.appendChild(el('p', 'tr-empty', 'There are no testers yet. Add one on Testers first.')); }
     f.appendChild(pickT);
-    f.appendChild(el('p', 'tr-dim', 'Each tester has seen nothing before and tests it on a phone. You get the whole walk-through and what ' +
+    // The screen it is tested on (Petar, 2 December 2026): each tester's usual one unless another is picked here.
+    var pickS = el('fieldset', 'tr-pick tr-pick-size');
+    pickS.appendChild(el('legend', 'tr-label', 'Screen size'));
+    [['', "Tester's default", 'Each their own']].concat(['phone', 'tablet', 'desk'].map(function (k) {
+      return [k, DEVICES[k].pick, DEVICES[k].size];
+    })).forEach(function (o) {
+      var l = el('label');
+      var r = el('input');
+      r.type = 'radio'; r.name = 'device'; r.value = o[0];
+      r.checked = !o[0];
+      l.appendChild(r);
+      l.appendChild(el('b', '', o[1]));
+      l.appendChild(el('span', 'tr-dim', o[2]));
+      pickS.appendChild(l);
+    });
+    var sizeSays = el('p', 'tr-dim tr-size-says');
+    sizeSays.setAttribute('aria-live', 'polite');
+    pickS.appendChild(sizeSays);
+    f.appendChild(pickS);
+    function sayScreens() {
+      var dev = (f.querySelector('input[name=device]:checked') || {}).value || '';
+      var ticked = testers.filter(function (t) { var c = f.querySelector('input[name=tester][value="' + t.key + '"]'); return c && c.checked; });
+      if (dev) { sizeSays.textContent = (ticked.length > 1 ? 'Every tester' : 'The tester') + ' tests it on ' + DEVICES[dev].usual + ', ' + DEVICES[dev].size + '.'; return; }
+      if (!ticked.length) { sizeSays.textContent = 'Each tester tests it on their usual screen.'; return; }
+      var by = {};
+      ticked.forEach(function (t) { var u = usualOf(t); (by[u] = by[u] || []).push(t.first); });
+      sizeSays.textContent = ['phone', 'tablet', 'desk'].filter(function (k) { return by[k]; }).map(function (k) {
+        return by[k].join(', ') + ' on ' + DEVICES[k].usual;
+      }).join('; ') + '.';
+    }
+    f.addEventListener('change', sayScreens);
+    sayScreens();
+    f.appendChild(el('p', 'tr-dim', 'Each tester has seen nothing before. You get the whole walk-through and what ' +
       'they found; nothing is fixed until you choose what. It runs whether automatic testing is on or off.'));
     var err = el('p', 'tr-err-words');
     err.setAttribute('role', 'alert');
@@ -1513,6 +1556,7 @@
       e.preventDefault();
       var goal = what.value.trim();
       var keys = [].slice.call(f.querySelectorAll('input[name=tester]:checked')).map(function (c) { return c.value; });
+      var device = (f.querySelector('input[name=device]:checked') || {}).value || '';
       if (!goal) { err.textContent = 'Say what needs testing first.'; what.focus(); return; }
       if (!keys.length) { err.textContent = 'Tick at least one tester.'; return; }
       // A page named in the words is where it begins; otherwise Rouh's first screen, and the run reads the words.
@@ -1524,7 +1568,7 @@
       keys.reduce(function (p, k) {
         return p.then(function () {
           // Every tester ticked in one press is one job (`started` ties them together).
-          return call('/new', { goal: goal, page: page, subject: subject, persona: k, started: startedAt }).then(function (j) { started.push(j); });
+          return call('/new', { goal: goal, page: page, subject: subject, persona: k, started: startedAt, device: device }).then(function (j) { started.push(j); });
         });
       }, Promise.resolve()).then(function () {
         shut();
@@ -2101,7 +2145,7 @@
         ph.classList.toggle('is-wide', wide);
         b.classList.toggle('is-wide', wide);
       };
-      if (t.device === 'desk') { shape(1440, 900); }
+      if (t.device === 'desk') { shape(1440, 900); } else if (t.device === 'tablet') { shape(820, 1180); }
       if (s.shot) {
         var img = el('img');
         img.src = shotUrl(t.number, t.key, s.n);
@@ -2192,6 +2236,7 @@
       // 2026); a press still opens it larger. The three answers lead the right column, above Saw, Said and Did.
       var left = el('div', 'tr-sleft');
       if (t.device === 'desk') { left.style.setProperty('--shot-ar', '1440 / 900'); }
+      else if (t.device === 'tablet') { left.style.setProperty('--shot-ar', '820 / 1180'); }
       if (s.shot) { left.appendChild(shot(shotUrl(t.number, t.key, s.n), 'What ' + name + ' saw at step ' + s.n, 'tr-sshot')); }
       else { left.appendChild(el('p', 'tr-noshot', 'No picture was kept of this step.')); }
       grid.appendChild(left);
@@ -3759,7 +3804,7 @@
     if (t.team_name) { chips.appendChild(chip('Team ' + t.team_name, 'slate')); }
     if (t.archived) { chips.appendChild(chip('Removed', 'slate')); }
     if (!t.archived && (t.paused || t.paused_all)) { chips.appendChild(chip(t.paused_all && !t.paused ? 'Automatic testing off' : 'Not running', 'amber')); }
-    chips.appendChild(chip(t.device === 'desk' ? 'Mostly on a computer' : 'Mostly on a phone', 'slate'));
+    chips.appendChild(chip('Usually tests on ' + DEVICES[usualOf(t)].usual, 'slate'));
     chips.appendChild(chip(plural(t.tries_count, 'test run') + ' · ' + plural(t.problems, 'problem') + ' found', 'slate'));
     hw.appendChild(chips);
     por.appendChild(hw);
@@ -3914,6 +3959,7 @@
           ['name', 'age', 'job', 'city', 'short', 'them', 'device', 'profile'].forEach(function (k) {
             if (g[k] != null && g[k] !== '') { F[k] = g[k]; }
           });
+          F.device = /desk|computer|laptop/i.test(String(F.device)) ? 'desk' : /tablet|ipad/i.test(String(F.device)) ? 'tablet' : 'phone';
           F.written = true;
           S.said = 'Rouh wrote the profile below. Read it and change anything, then press Save.';
           draw();
@@ -3945,7 +3991,7 @@
     var pick = el('div', 'tr-two');
     pick.appendChild(choose('Call them', F.them, [['her', 'she / her'], ['him', 'he / him'], ['them', 'they / them']],
       function (v) { F.them = v; }));
-    pick.appendChild(choose('Mostly uses', F.device, [['phone', 'A phone'], ['desk', 'A computer']],
+    pick.appendChild(choose('Usually tests on', F.device, [['phone', 'Mobile, 390 × 844'], ['tablet', 'Tablet, 820 × 1180'], ['desk', 'Desktop, 1440 × 900']],
       function (v) { F.device = v; }));
     f.appendChild(pick);
     bind('Everything about them, written to them (“You are…”), a heading for each part', 'profile', 'textarea',

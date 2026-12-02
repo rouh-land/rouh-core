@@ -427,6 +427,9 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-pick b { overflow-wrap: anywhere; }
 .tr-pick .tr-pick-t { flex-direction: row; align-items: center; gap: 10px; }
 .tr-pick .is-off { opacity: .55; cursor: not-allowed; }
+/* The screen size a test is made on: four side by side, two by two on a phone. */
+.tr-pick.tr-pick-size { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tr-pick .tr-size-says { grid-column: 1 / -1; margin: 2px 0 0; }
 .tr-dlg-foot { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 12px 0 2px; border-top: 1.5px solid var(--line); }
 
 /* How it works, and the foot */
@@ -498,6 +501,7 @@ a.tr-stat:hover { border-color: var(--ink-2); }
   .tr-decbar-in .tr-primary { grid-column: 1 / -1; }
   .tr-toast { bottom: 196px; }
   .tr-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tr-pick.tr-pick-size { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tr-hist a { grid-template-columns: 50px minmax(0, 1fr); }
   .tr-hist a > .tr-chip { grid-column: 2; justify-self: start; }
   .tr-choose { max-width: none; }

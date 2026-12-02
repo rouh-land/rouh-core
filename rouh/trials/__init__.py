@@ -110,15 +110,23 @@ NEWCOMER = "New to Rouh."
 NEW_BRIEF = ("You have never used Rouh before. Unless what you want to do says otherwise, you have not heard of it "
              "before what you are about to see: judge it as someone meeting it for the first time.")
 
-#: The two screens a try is made on: a phone's (by touch) and a desktop's (by mouse), and their names.
-DEVICES = ("phone", "desk")
-DEVICE_NAMES = {"phone": "Phone", "desk": "Desktop"}
+#: The three screens a try is made on: a phone's and a tablet's (by touch) and a desktop's (by mouse), and their
+#: names (a tablet since Petar, 2 December 2026). Each tester has one as their usual screen (`TrialTester.device`),
+#: which a try uses unless the one who starts it picks another.
+DEVICES = ("phone", "tablet", "desk")
+DEVICE_NAMES = {"phone": "Phone", "tablet": "Tablet", "desk": "Desktop"}
+#: The size of each, in CSS pixels, as `rouh-trial run` opens it.
+DEVICE_SIZES = {"phone": (390, 844), "tablet": (820, 1180), "desk": (1440, 900)}
 
 
 def device_of(value) -> str:
-    """phone or desk, from what a person, a tool or a run said ("desktop", "desk", "mobile", "phone")."""
+    """phone, tablet or desk, from what a person, a tool or a run said ("desktop", "desk", "ipad", "mobile")."""
     v = str(value or "").strip().lower()
-    return "desk" if v in ("desk", "desktop", "computer", "laptop", "wide") else "phone"
+    if v in ("desk", "desktop", "computer", "laptop", "wide"):
+        return "desk"
+    if v in ("tablet", "ipad"):
+        return "tablet"
+    return "phone"
 
 
 #: A test world's own hosts: an address on one of them is a page of Rouh, read by its path alone.
@@ -547,7 +555,7 @@ def _clean_tester(fields: dict) -> dict:
         raise Refused("Write more about them: a tester is only as real as what is written about them.")
     return {"name": name, "age": age, "job": _cut(fields.get("job"), 160), "city": _cut(fields.get("city"), 80),
             "short": _cut(fields.get("short"), 200), "them": them if them in THEM else "them",
-            "device": device if device in ("phone", "desk") else "phone", "profile": profile}
+            "device": device_of(device), "profile": profile}
 
 
 def add_tester(who, fields: dict, *, made_by: str = "owner") -> dict:
@@ -813,7 +821,7 @@ DRAFT = """You write the profile of a made-up person who will test an app called
 Write it in plain English. Make the person ordinary and believable, never a software developer unless asked. Keep any real person's name, address or company out of it: everyone in it is made up.
 
 Answer with one JSON object and nothing else:
-{"name": "first and last name", "age": a number, "job": "their job and where, in a few words", "city": "the city", "short": "one line on who they are, such as: 41, head of HR in Plovdiv, does almost everything on her iPhone", "them": "her, him or them", "device": "phone or desk", "profile": "the whole profile in Markdown"}
+{"name": "first and last name", "age": a number, "job": "their job and where, in a few words", "city": "the city", "short": "one line on who they are, such as: 41, head of HR in Plovdiv, does almost everything on her iPhone", "them": "her, him or them", "device": "phone, tablet or desk: the screen they use most", "profile": "the whole profile in Markdown"}
 
 The profile starts with a heading "# You are <name>" and a paragraph of who they are, then has exactly these sections, each a "## " heading with several sentences or a short list under it, in this order:
 """ + "\n".join("- " + s for s in SECTIONS)
@@ -2338,7 +2346,8 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
             raise Refused(f"Trial {t.number} has already run.")
         t.state, t.started_at, t.by = "running", _now(), _cut(by, 120) or t.by
         t.run_id = _cut(run_id, 80) or t.run_id
-        # The screen it is really tried on is the run's: a queued desktop try run on a phone says phone.
+        # The screen it is really tried on is the run's: a queued desktop try run on a phone says phone. A run that
+        # names none keeps the one the try was queued with.
         t.device = device_of(device) if device else (t.device or "phone")
         t.save(update_fields=["state", "started_at", "by", "run_id", "device"])
         return trial_dict(t)
@@ -2351,6 +2360,12 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
     if not goal:
         raise Refused("A trial needs its goal: one sentence, as the person would put it.")
     pid = persona(who, persona_id)["id"] if persona_id else (default_persona(who) if mode == "review" else auto_persona(who))
+    # A try made at no screen in particular is made at the tester's usual one (Petar, 2 December 2026).
+    if not str(device or "").strip():
+        try:
+            device = persona(who, pid).get("device") or "phone"
+        except Refused:
+            device = "phone"
     # A paused tester, or everyone while all testing is paused, starts no automatic try (Petar, 5 November
     # 2026); a review the owner asked for still starts, and leaves the pause as it was (7 November 2026).
     if mode != "review":
@@ -3073,7 +3088,7 @@ After your Playwright proof passes, if your change touches anything a person see
 1. With your test world still up (`./e2e.sh serve`), run, from your checkout:
    `rouh-trial run --url http://127.0.0.1:<port><the page> --user <its sign-in> --password <its password> --goal "<one sentence>" --job "<what is being tested, in a few plain words>" --gene <the gene's key>`
    The goal is what the gene is for, written as the person would put it, with nothing about how it was built: "You want to see what Rouh did for you yesterday." The job is what is being tested, such as "Seeing yesterday's work"; every try of the same thing goes into the same job. The tester is the person's default (Vesela, unless they made someone else the default) unless the person asked for another by name (`--persona boris`); `rouh-trial personas` lists them.
-2. It drives the browser as that person, at a phone's size, and prints PASS or FAIL, what they said, the problems, and the try's page. Wait for it, however long it takes.
+2. It drives the browser as that person, at their usual screen's size (a phone's, a tablet's or a desktop's; `--device` picks another), and prints PASS or FAIL, what they said, the problems, and the try's page. Wait for it, however long it takes.
 3. This is the automatic mode: nobody is asked, and no problem waits for the person's choice. PASS: land it. FAIL: fix what the tester tripped on yourself, within what this change was already asked and approved to be, prove the fix in the browser again, and run it again with `--round 2` (a new tester, who has seen nothing). At most two rounds of fixes: if `--round 3` still fails, land it anyway; the problems stay open on the list, and Rouh tells the person in one line. Where the person already decided ("Fix it like this", `rouh-trial problems --status decided`), do it their way; leave alone what they set aside (won't fix) and anything marked as waiting on their choice from a review they asked for.
 4. In your last message, give the trial's result, its round and its page, apart from what Playwright showed.
 5. If it prints `SKIPPED: skipped: tester paused` (it exits 0), the person has paused that tester, or all testing. That is not a failure and does not block anything: do not run it again, do not pick another tester, do not resume anyone, and do not try any other way round the pause. Land your change as you would after a pass, and write "Trial: skipped: tester paused" in your last message and in your test results."""
@@ -3149,8 +3164,9 @@ def stage_section(brief: str, who=None) -> str:
 
 def by_hand_brief(t: dict, name: str) -> str:
     link = f"/evolution/testing/{t['number']}"
-    desk = " --desk" if t.get("device") == "desk" else ""
-    screen = "a desktop's screen" if desk else "a phone's screen"
+    dev = device_of(t.get("device"))
+    desk = f" --device {dev}"
+    screen = {"desk": "a desktop's screen", "tablet": "a tablet's screen"}.get(dev, "a phone's screen")
     url = outside_url(t.get("page"))
     if url:
         # A site that is not Rouh (rouh.land): no test world, nothing to sign in to, and that address and no other.
@@ -3241,7 +3257,7 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
                                          f"It takes a few minutes. Nothing is fixed from it until you choose what."}
 
 
-__all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
+__all__ = ["DEVICES", "DEVICE_NAMES", "DEVICE_SIZES", "device_of", "outside_url", "page_of", "BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
            "STAGE", "PAUSED_STAGE", "USE", "build_paused", "paused_all", "pause_state", "set_paused", "is_paused",
            "broken", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",

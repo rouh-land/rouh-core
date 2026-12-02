@@ -197,7 +197,9 @@ async def new(request: HttpRequest):
                                        page=str(b.get("page") or "").strip() or "/", subject=str(b.get("subject") or ""),
                                        request={"number": b.get("request") or None, "source": "form",
                                                 "key": f"form:{b.get('started') or ''}" if b.get("started") else "",
-                                                "title": str(b.get("subject") or ""), "prompt": goal})
+                                                "title": str(b.get("subject") or ""), "prompt": goal},
+                                       # The screen picked on the form; none is the tester's usual one.
+                                       device=str(b.get("device") or ""))
     except trials.Refused as exc:
         return refuse(str(exc), 400)
     return answer({"ok": True, "trial": got, "said": got.get("said", "")}, headers=NO_STORE)

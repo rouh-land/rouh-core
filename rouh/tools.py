@@ -2338,9 +2338,10 @@ class ToolRegistry:
                 "page": {"type": "string", "description": "For run: the address in Rouh to begin at, such as "
                                                           "/evolution/testing, or a public site's whole URL, such as "
                                                           "https://rouh.land, which is opened as it is."},
-                "device": {"type": "string", "enum": ["phone", "desktop"],
-                           "description": "For run: the screen it is tried on, a phone's (the default) or a desktop's. "
-                                          "For list: only tries on this screen."},
+                "device": {"type": "string", "enum": ["phone", "tablet", "desktop"],
+                           "description": "For run: the screen it is tried on, a phone's, a tablet's or a desktop's; "
+                                          "leave it out for each tester's usual one. For list: only tries on this "
+                                          "screen. For tester_add and tester_edit: the screen they usually use."},
                 "gene": {"type": "string", "description": "For run: a gene's key, when the trial is of its page."},
                 "goal": {"type": "string", "description": "For run: what the tester wants to do there, in one "
                                                           "sentence, as they would put it: \"You want to see what "
@@ -14069,7 +14070,7 @@ class ToolRegistry:
             if action in ("tester_add", "tester_edit"):
                 fields = {"name": args.get("name"), "age": args.get("age"), "job": args.get("job_title"),
                           "city": args.get("city"), "short": args.get("short"), "them": args.get("them"),
-                          "profile": args.get("profile")}
+                          "profile": args.get("profile"), "device": args.get("device")}
                 fields = {k: v for k, v in fields.items() if v not in (None, "")}
                 if action == "tester_add" and args.get("describe") and not fields.get("profile"):
                     draft = await _trials.draft_tester(who, str(args["describe"]))

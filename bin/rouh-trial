@@ -3,7 +3,7 @@
 
     rouh-trial run --url http://127.0.0.1:57425/evolution/testing --user alex --password ... \\
                    --goal "You want to see what Rouh did for you yesterday." --job "Seeing yesterday's work" \\
-                   [--gene trials] [--persona boris] [--round 2] [--trial 12] [--desk]
+                   [--gene trials] [--persona boris] [--round 2] [--trial 12] [--device phone|tablet|desk]
                    [--signed-out --given "Your email is ... and your password is ..."] [--review]
                                                 automatic by default: a test while building, which its builder
                                                 fixes for at most two rounds and then ships; --review only when
@@ -17,7 +17,7 @@
     rouh-trial delete 477 479                   take tries out for good, only on the person's own words: their
                                                 steps, pictures, and the problems only they found; the journey stays
     rouh-trial queue --page /evolution/testing | --page https://rouh.land | --gene trials --goal "You want to ..."
-                     [--persona boris] [--desk] [--job-number 152]
+                     [--persona boris] [--device phone|tablet|desk] [--job-number 152]
                      [--subject "..."] [--wait]   Rouh starts a run that stands a test world up and runs it
     rouh-trial list [--persona vesela]          the trials, newest first
     rouh-trial read 12                          one trial: every step, the three answers on each new screen,
@@ -41,7 +41,8 @@
     rouh-trial tester-remove mila               take a tester off the list, only on the person's own words
     rouh-trial default boris                    who tries every change, only on the person's own words
 
-`run` drives a real headless browser at a phone's size (`--desk` for a desk's) at the page given, signs in
+`run` drives a real headless browser at the tester's usual screen, a phone's, a tablet's or a desktop's (`--device`
+overrides it, and `--desk` is `--device desk`), at the page given, signs in
 with the test world's own account first when it lands on the sign-in page (a person who has had Rouh for
 two weeks is signed in already), and then, step by step, shows Rouh's tester only what a person sees: a
 picture of the screen, the words on it, and a number beside each thing that can be pressed or typed in,
@@ -78,8 +79,26 @@ from pathlib import Path
 LOCAL = "http://127.0.0.1:8021"
 PHONE = {"width": 390, "height": 844}
 DESK = {"width": 1440, "height": 900}
+TABLET = {"width": 820, "height": 1180}
+#: Each screen a try is made on (rouh.trials.DEVICES): its size, and whether it is a touch screen held in the hand.
+SCREENS = {"phone": PHONE, "tablet": TABLET, "desk": DESK}
+SCREEN_WORDS = {"phone": "a phone", "tablet": "a tablet", "desk": "a desktop"}
+IPAD_UA = ("Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+           "Version/18.1 Mobile/15E148 Safari/604.1")
 IPHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
              "Version/18.1 Mobile/15E148 Safari/604.1")
+
+
+def device_asked(a) -> str:
+    """The screen asked for on the command line, or "" for the tester's own usual one."""
+    said = str(getattr(a, "device", "") or "").strip().lower()
+    if said in ("desk", "desktop", "computer"):
+        return "desk"
+    if said in ("tablet", "ipad"):
+        return "tablet"
+    if said in ("phone", "mobile"):
+        return "phone"
+    return "desk" if getattr(a, "desk", False) else ""
 
 
 def fail(message: str, code: int = 2) -> None:
@@ -397,7 +416,7 @@ def run(a) -> int:
     goal = ("New to Rouh. " + a.goal) if getattr(a, "newcomer", False) and a.goal else a.goal
     started = call({"action": "start", "persona": a.persona, "goal": goal, "subject": a.subject, "gene": a.gene,
                     "page": where(a.url), "job": a.job, "job_no": a.job_number,
-                    "mode": "review" if a.review else "auto", "device": "desk" if a.desk else "phone",
+                    "mode": "review" if a.review else "auto", "device": device_asked(a),
                     "round": a.round, "first": a.first, "trial": a.trial,
                     "run": os.environ.get("ONE_RUN", "") or os.environ.get("ROUH_JOB", "")})
     if started.get("skipped"):
@@ -408,15 +427,18 @@ def run(a) -> int:
     print(f"Trial {t['number']}: {name} tries {t.get('job_name') or t['subject'] or a.url} (job {t.get('job')}), "
           f"round {t['round']}.")
     print(f"Goal: {t['goal']}")
-    print(f"Screen: {'a desktop' if a.desk else 'a phone'}, beginning at {a.url}")
-    size = DESK if a.desk else PHONE
+    # The screen is the try's: what was asked for, else the queued try's, else the tester's usual one.
+    device = t.get("device") if t.get("device") in SCREENS else "phone"
+    size = SCREENS[device]
+    hand = device != "desk"
+    print(f"Screen: {SCREEN_WORDS[device]}, {size['width']} x {size['height']}, beginning at {a.url}")
     finished = None
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             ctx = browser.new_context(
-                viewport=size, device_scale_factor=2 if not a.desk else 1, is_mobile=not a.desk,
-                has_touch=not a.desk, user_agent=IPHONE_UA if not a.desk else None, locale="en-GB",
+                viewport=size, device_scale_factor=2 if hand else 1, is_mobile=hand,
+                has_touch=hand, user_agent=(IPAD_UA if device == "tablet" else IPHONE_UA) if hand else None, locale="en-GB",
                 timezone_id="Europe/Sofia")
             page = ctx.new_page()
             if a.signed_out:
@@ -543,7 +565,9 @@ def main(argv=None) -> None:
     r.add_argument("--first", type=int, default=None, help="the trial of round 1 this one follows")
     r.add_argument("--trial", type=int, default=None, help="a trial already waiting for this run")
     r.add_argument("--steps", type=int, default=0)
-    r.add_argument("--desk", action="store_true", help="a desk's screen instead of a phone's")
+    r.add_argument("--desk", action="store_true", help="a desktop's screen: the same as --device desk")
+    r.add_argument("--device", default="", choices=["", "phone", "mobile", "tablet", "desk", "desktop"],
+                   help="the screen it is tried on; the tester's usual one when not said")
     r.add_argument("--job", default="", help="what is being tested, in a few plain words: the job it goes into")
     r.add_argument("--job-number", dest="job_number", type=int, default=None, help="a job already on the list")
     r.add_argument("--signed-out", dest="signed_out", action="store_true",
@@ -569,7 +593,9 @@ def main(argv=None) -> None:
     q = sub.add_parser("queue")
     for name in ("page", "gene", "goal", "persona", "subject", "job"):
         q.add_argument("--" + name, default="")
-    q.add_argument("--desk", action="store_true", help="a desktop's screen instead of a phone's")
+    q.add_argument("--desk", action="store_true", help="a desktop's screen: the same as --device desk")
+    q.add_argument("--device", default="", choices=["", "phone", "mobile", "tablet", "desk", "desktop"],
+                   help="the screen it is tried on; the tester's usual one when not said")
     q.add_argument("--job-number", dest="job_number", type=int, default=None, help="the journey it is a try of")
     q.add_argument("--wait", action="store_true", help="wait for its result")
     w = sub.add_parser("wait")
@@ -664,7 +690,7 @@ def main(argv=None) -> None:
             fail("say where and what: --page /some/page (or --gene <key>) and --goal \"You want to ...\"", 1)
         got = call({"action": "queue", "page": a.page, "gene": a.gene, "goal": a.goal, "persona": a.persona,
                     "subject": a.subject, "job": a.job, "job_no": a.job_number,
-                    "device": "desk" if a.desk else "phone"}, timeout=120)
+                    "device": device_asked(a)}, timeout=120)
         if got.get("skipped"):
             sys.exit(skipped(got))
         t = got["trial"]
