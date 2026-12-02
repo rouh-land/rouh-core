@@ -110,6 +110,46 @@ NEWCOMER = "New to Rouh."
 NEW_BRIEF = ("You have never used Rouh before. Unless what you want to do says otherwise, you have not heard of it "
              "before what you are about to see: judge it as someone meeting it for the first time.")
 
+#: The two screens a try is made on: a phone's (by touch) and a desktop's (by mouse), and their names.
+DEVICES = ("phone", "desk")
+DEVICE_NAMES = {"phone": "Phone", "desk": "Desktop"}
+
+
+def device_of(value) -> str:
+    """phone or desk, from what a person, a tool or a run said ("desktop", "desk", "mobile", "phone")."""
+    v = str(value or "").strip().lower()
+    return "desk" if v in ("desk", "desktop", "computer", "laptop", "wide") else "phone"
+
+
+#: A test world's own hosts: an address on one of them is a page of Rouh, read by its path alone.
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "0.0.0.0", "::1")
+
+
+def outside_url(page) -> str:
+    """The whole address when a try begins on a site that is not Rouh (https://rouh.land), else "". Petar,
+    2 December 2026: Helia's two tries of https://rouh.land opened Rouh's own Guide, because the address was cut
+    to its path, "/", and her run was told to begin at Rouh's first screen in a test world."""
+    p = str(page or "").strip()
+    m = re.match(r"^(https?)://([^/?#\s]+)", p, flags=re.I)
+    if not m:
+        return ""
+    host = m.group(2).rsplit("@", 1)[-1]
+    host = host.strip("[]") if host.startswith("[") else host.split(":")[0]
+    return "" if host.lower() in LOCAL_HOSTS else p
+
+
+def page_of(page) -> str:
+    """Where a try begins, as it is kept: an outside site's whole address, or a page of Rouh by its path."""
+    p = str(page or "").strip()
+    if not p:
+        return ""
+    if outside_url(p):
+        return outside_url(p)
+    if not p.startswith("/"):
+        p = "/" + re.sub(r"^[a-z]+://[^/]+/?", "", p, flags=re.I)
+    return p
+
+
 GUIDANCE = """\
 ## How to do this
 
@@ -702,7 +742,9 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
            "seconds": round(t.seconds or 0), "problems": t.problems, "why": t.why, "by": t.by, "run_id": t.run_id,
            "model": t.model, "created_at": t.created_at, "started_at": t.started_at, "ended_at": t.ended_at,
            "job": None, "job_name": "", "mode": t.mode or "auto",
-           "mode_name": MODE_NAMES.get(t.mode or "auto", t.mode)}
+           "mode_name": MODE_NAMES.get(t.mode or "auto", t.mode),
+           "device": device_of(getattr(t, "device", "")), "device_name": DEVICE_NAMES[device_of(getattr(t, "device", ""))],
+           "outside": bool(outside_url(t.page))}
     if t.job_id:
         j = _m().TrialJob.objects.filter(id=t.job_id, org_id=t.org_id, user_id=t.user_id).first()
         if j is not None:
@@ -920,6 +962,7 @@ def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
         # Each attempt in a line: who, its result and how many problems it found (the dashboard's journeys).
         d["attempts"] = [{"number": t.number, "persona": t.persona, "persona_name": names.get(t.persona) or t.persona.title(),
                           "state": t.state, "mode": t.mode or "auto", "created_at": t.created_at,
+                          "device": device_of(t.device), "device_name": DEVICE_NAMES[device_of(t.device)],
                           "found_n": found_n.get(t.id, 0)} for t in reversed(mine)]
         out.append(d)
     out.sort(key=lambda d: -(d["last_at"] or d["updated_at"] or 0))
@@ -1147,6 +1190,7 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
             jd["attempts"] = [{"number": t.number, "persona": t.persona,
                                "persona_name": names.get(t.persona) or t.persona.title(), "state": t.state,
                                "managed": t.managed, "mode": t.mode or "auto", "created_at": t.created_at,
+                               "device": device_of(t.device), "device_name": DEVICE_NAMES[device_of(t.device)],
                                "started_at": t.started_at, "found_n": len(per_try.get(t.id, ())),
                                # Its own problems where they stand now, for the small ring on its row.
                                "tally": tally({"found": 0, "fixed": 0, "set_aside": 0, "resolved": 0, "decided": 0,
@@ -1744,8 +1788,8 @@ def line_for_model(t: dict) -> str:
     return (f"Trial {t['number']} ({when}): {t['persona_name']} tried {t['job_name'] or t['subject'] or 'a page'}"
             f"{' (journey ' + str(t['job']) + (', job ' + str(t['request']['number']) if t.get('request') else '') + ')' if t.get('job') else ''}"
             f", round {t['round']} of "
-            f"{ROUNDS}, {state}; managed it: {t['managed'] or '-'}; {t['steps']} steps; {t['problems']} problems. "
-            f"Goal: {t['goal']}  Page: /evolution/testing/{t['number']}")
+            f"{ROUNDS}, on a {(t.get('device_name') or 'Phone').lower()}, {state}; managed it: {t['managed'] or '-'}; {t['steps']} steps; {t['problems']} problems. "
+            f"Goal: {t['goal']}" + (f"  Began at: {t['page']}" if t.get("outside") else "") + f"  Page: /evolution/testing/{t['number']}")
 
 
 def problem_line(p: dict) -> str:
@@ -1769,7 +1813,8 @@ def problem_line(p: dict) -> str:
 
 def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene: str = "", page: str = "",
           round_no: int = 1, first: int | None = None, number: int | None = None, by: str = "",
-          run_id: str = "", job_no=None, job_name: str = "", mode: str = "auto", request: dict | None = None) -> dict:
+          run_id: str = "", job_no=None, job_name: str = "", mode: str = "auto", request: dict | None = None,
+          device: str = "") -> dict:
     """A new trial (an attempt), running, or a queued one taken up by the run that came for it (`number`). It belongs
     to the journey named (`job_no`, or one called `job_name`), its first round's journey, or a journey made for it;
     a journey with no job yet goes into the one `request` describes ({"number"?, "key", "title", "prompt",
@@ -1781,9 +1826,12 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
             raise Refused(f"Trial {t.number} has already run.")
         t.state, t.started_at, t.by = "running", _now(), _cut(by, 120) or t.by
         t.run_id = _cut(run_id, 80) or t.run_id
-        t.save(update_fields=["state", "started_at", "by", "run_id"])
+        # The screen it is really tried on is the run's: a queued desktop try run on a phone says phone.
+        t.device = device_of(device) if device else (t.device or "phone")
+        t.save(update_fields=["state", "started_at", "by", "run_id", "device"])
         return trial_dict(t)
     mode = mode if mode in MODES else "auto"
+    page = page_of(page)
     # Room for a goal that asks questions, such as Petar's ten (1 December 2026: 400 letters squeezed them).
     goal = _cut(goal, 1500)
     if not goal and job_no:
@@ -1838,7 +1886,7 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
 
             with transaction.atomic():
                 t = M.Trial.objects.create(**_whose(who), number=_number_next(M.Trial, who), persona=pid, goal=goal,
-                                           job_id=j.id, mode=mode,
+                                           job_id=j.id, mode=mode, device=device_of(device),
                                            subject=_cut(subject, 160), gene=_cut(gene, 80), page=_cut(page, 400),
                                            round=round_no, first_id=first_id, state="queued" if not by else "running",
                                            by=_cut(by, 120), run_id=_cut(run_id, 80), created_at=now,
@@ -2584,6 +2632,26 @@ def stage_section(brief: str, who=None) -> str:
 
 def by_hand_brief(t: dict, name: str) -> str:
     link = f"/evolution/testing/{t['number']}"
+    desk = " --desk" if t.get("device") == "desk" else ""
+    screen = "a desktop's screen" if desk else "a phone's screen"
+    url = outside_url(t.get("page"))
+    if url:
+        # A site that is not Rouh (rouh.land): no test world, nothing to sign in to, and that address and no other.
+        return "\n".join([
+            f"‹Owner› asked for a review: a made-up person, {name}, tries {t['job_name'] or t['subject'] or url} the "
+            f"way a real person would, on {screen}, with this goal: \"{t['goal']}\". {BY_HAND} It is a report for "
+            "‹owner› to read and decide on: change no code, commit nothing, and fix nothing, whatever the tester finds.",
+            "",
+            f"It is a public site, not a page of Rouh: begin at {url} exactly, never at a test world or any page of "
+            "Rouh's own, and stand no test world up.",
+            f"1. Run `rouh-trial run --review --trial {t['number']} --url {url} --signed-out{desk}` from your checkout. "
+            f"It drives the browser as {name} and asks Rouh's tester at every step. Wait for it to finish, however "
+            "long it takes.",
+            f"2. Read its first step with `rouh-trial read {t['number']}`: it must be on {url}. If it is not, say so "
+            "plainly in your last message.",
+            f"3. In your last message say, in two plain sentences, whether {name} managed it and what tripped them up, "
+            f"give the review's page, {link}, and say that nothing is fixed until ‹owner› chooses what on that page.",
+        ])
     return "\n".join([
         f"‹Owner› asked for a review: a made-up person, {name}, tries {t['job_name'] or t['subject'] or t['page'] or 'a page of Rouh'} the "
         f"way a real person would, with this goal: \"{t['goal']}\". {BY_HAND} It is a report for ‹owner› to read "
@@ -2594,7 +2662,7 @@ def by_hand_brief(t: dict, name: str) -> str:
         *([f"It begins at Rouh's first screen, {t['page'] or '/'}, unless the goal names another page of Rouh: then begin "
            "there, in step 2's --url, and say so."] if (t['page'] or '/') == '/' else []),
         f"2. Run `rouh-trial run --review --trial {t['number']} --url http://127.0.0.1:<port>{t['page'] or '/'} --user <its "
-        "sign-in> --password <its password>` from your checkout. It drives the browser as "
+        f"sign-in> --password <its password>{desk}` from your checkout. It drives the browser as "
         f"{name} and asks Rouh's tester at every step. Wait for it to finish, however long it takes.",
         "3. Stop the world by its process id.",
         f"4. In your last message say, in two plain sentences, whether {name} managed it and what tripped them up, "
@@ -2603,7 +2671,8 @@ def by_hand_brief(t: dict, name: str) -> str:
 
 
 async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = "", subject: str = "",
-                      gene: str = "", again: int | None = None, job_no=None, request: dict | None = None) -> dict:
+                      gene: str = "", again: int | None = None, job_no=None, request: dict | None = None,
+                      device: str = "") -> dict:
     """A trial the person asked for ("trial this page with Boris", or Run trial again on a trial's page):
     queued here, and run by a run that stands a test world up for it."""
     import asyncio
@@ -2615,6 +2684,7 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
         persona_id = persona_id or was["persona"]
         goal, page, subject, gene = goal or was["goal"], page or was["page"], subject or was["subject"], gene or was["gene"]
         job_no = job_no or was.get("job")
+        device = device or was.get("device") or ""
     if job_no:
         j = await asyncio.to_thread(_job, who, job_no)
         goal, page, gene = goal or j.goal, page or j.page, gene or j.gene
@@ -2624,15 +2694,15 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
         page = await asyncio.to_thread(page_of_gene, gene)
         if not page:
             raise Refused(f"The gene {gene} has no page of its own: say the address to begin at.")
-    if page and not page.startswith("/"):
-        page = "/" + re.sub(r"^[a-z]+://[^/]+/?", "", page, flags=re.I)
+    page = page_of(page)
     if not goal:
         raise Refused("Say what the person is trying to do there, in one sentence, as they would put it.")
     if not page:
         raise Refused("Say where the trial begins: a page's address in Rouh, or the gene whose page it is.")
     # A trial the owner asked for in their own words is a review: a report to read, never fixed by itself.
     t = await asyncio.to_thread(lambda: start(who, persona_id=persona_id, goal=goal, page=page, subject=subject,
-                                              gene=gene, job_no=job_no, mode="review", request=request))
+                                              gene=gene, job_no=job_no, mode="review", request=request,
+                                              device=device))
     name = t["persona_name"]
     try:
         if nightly_feature.hooks.start is None:
@@ -2648,11 +2718,13 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
         raise Refused(f"The trial could not be started ({str(exc).strip().rstrip('.') or type(exc).__name__}).") from None
     run = str(got.get("id") or "")
     await asyncio.to_thread(lambda: _m().Trial.objects.filter(**_whose(who), number=t["number"]).update(run_id=run))
-    return {**t, "run_id": run, "said": f"Test run {t['number']} is starting: {name} will go through {t['job_name'] or t['subject'] or 'it'}. "
+    return {**t, "run_id": run, "said": f"Test run {t['number']} is starting: {name} will go through {t['job_name'] or t['subject'] or 'it'}"
+                                         f" on a {t['device_name'].lower()}"
+                                         + (f", at {t['page']}" if t.get("outside") else "") + ". "
                                          f"It takes a few minutes. Nothing is fixed from it until you choose what."}
 
 
-__all__ = ["BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
+__all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
            "STAGE", "PAUSED_STAGE", "USE", "build_paused", "paused_all", "pause_state", "set_paused", "is_paused",
            "broken", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",

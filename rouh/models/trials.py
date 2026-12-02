@@ -53,6 +53,9 @@ class Trial(models.Model):
     #: shipped, with nobody asked. review: one the owner asked for in their own words ("Have Vesela test
     #: this"): a report to read and discuss, and nothing is fixed until the owner chooses what.
     mode = models.TextField(default="auto")
+    #: The screen it was tried on: phone (a phone's size, by touch) or desk (a desktop's, by mouse). Petar,
+    #: 2 December 2026: one review by two testers, one on a phone and one on a desktop.
+    device = models.TextField(default="phone")
     created_at = models.FloatField()
     started_at = models.FloatField(null=True, blank=True)
     ended_at = models.FloatField(null=True, blank=True)

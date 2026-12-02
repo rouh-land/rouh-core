@@ -14,7 +14,8 @@
     rouh-trial jobs [--persona vesela]          what is being tested, the one tried most lately first
     rouh-trial job 3                            one job, with its tries and who did each
     rouh-trial job-edit 3 [--name ...] [--goal ...] [--covers "what it covers"]
-    rouh-trial queue --page /evolution/testing | --gene trials --goal "You want to ..." [--persona boris]
+    rouh-trial queue --page /evolution/testing | --page https://rouh.land | --gene trials --goal "You want to ..."
+                     [--persona boris] [--desk] [--job-number 152]
                      [--subject "..."] [--wait]   Rouh starts a run that stands a test world up and runs it
     rouh-trial list [--persona vesela]          the trials, newest first
     rouh-trial read 12                          one trial: every step, the three answers on each new screen,
@@ -376,10 +377,13 @@ def with_playwright() -> None:
 
 
 def where(url: str) -> str:
-    """The page's own address, without the test world's host and port."""
+    """The page's own address, without the test world's host and port; a public site's (https://rouh.land) whole,
+    so the try says which site it was and a run queued again opens the same one."""
     from urllib.parse import urlsplit
 
     u = urlsplit(url)
+    if u.scheme in ("http", "https") and (u.hostname or "") not in ("127.0.0.1", "localhost", "0.0.0.0", "::1"):
+        return url.strip()
     return (u.path or "/") + (f"?{u.query}" if u.query else "")
 
 
@@ -391,7 +395,7 @@ def run(a) -> int:
     goal = ("New to Rouh. " + a.goal) if getattr(a, "newcomer", False) and a.goal else a.goal
     started = call({"action": "start", "persona": a.persona, "goal": goal, "subject": a.subject, "gene": a.gene,
                     "page": where(a.url), "job": a.job, "job_no": a.job_number,
-                    "mode": "review" if a.review else "auto",
+                    "mode": "review" if a.review else "auto", "device": "desk" if a.desk else "phone",
                     "round": a.round, "first": a.first, "trial": a.trial,
                     "run": os.environ.get("ONE_RUN", "") or os.environ.get("ROUH_JOB", "")})
     if started.get("skipped"):
@@ -402,6 +406,7 @@ def run(a) -> int:
     print(f"Trial {t['number']}: {name} tries {t.get('job_name') or t['subject'] or a.url} (job {t.get('job')}), "
           f"round {t['round']}.")
     print(f"Goal: {t['goal']}")
+    print(f"Screen: {'a desktop' if a.desk else 'a phone'}, beginning at {a.url}")
     size = DESK if a.desk else PHONE
     finished = None
     try:
@@ -560,6 +565,8 @@ def main(argv=None) -> None:
     q = sub.add_parser("queue")
     for name in ("page", "gene", "goal", "persona", "subject", "job"):
         q.add_argument("--" + name, default="")
+    q.add_argument("--desk", action="store_true", help="a desktop's screen instead of a phone's")
+    q.add_argument("--job-number", dest="job_number", type=int, default=None, help="the journey it is a try of")
     q.add_argument("--wait", action="store_true", help="wait for its result")
     w = sub.add_parser("wait")
     w.add_argument("trial")
@@ -646,7 +653,8 @@ def main(argv=None) -> None:
         if not a.goal or not (a.page or a.gene):
             fail("say where and what: --page /some/page (or --gene <key>) and --goal \"You want to ...\"", 1)
         got = call({"action": "queue", "page": a.page, "gene": a.gene, "goal": a.goal, "persona": a.persona,
-                    "subject": a.subject, "job": a.job}, timeout=120)
+                    "subject": a.subject, "job": a.job, "job_no": a.job_number,
+                    "device": "desk" if a.desk else "phone"}, timeout=120)
         if got.get("skipped"):
             sys.exit(skipped(got))
         t = got["trial"]
@@ -708,7 +716,9 @@ def answered_by(s: dict) -> str:
 def story(t: dict) -> int:
     """One trial as text: every step, the three answers on a new screen, and how it ended."""
     name = t.get("persona_name") or t.get("persona")
-    print(f"Trial {t['number']}: {name} tries {t.get('subject') or t.get('page')}, round {t['round']}. Goal: {t['goal']}")
+    print(f"Trial {t['number']}: {name} tries {t.get('subject') or t.get('page')}, round {t['round']}, on a "
+          f"{(t.get('device_name') or 'Phone').lower()}" + (f", beginning at {t['page']}" if t.get("outside") else "")
+          + f". Goal: {t['goal']}")
     for s in t.get("walk") or []:
         print(f"{s['n']}. [{s.get('title') or s.get('screen')}] saw: {s['see']}" + answered_by(s))
         print(f"   thought: {s['think']}")

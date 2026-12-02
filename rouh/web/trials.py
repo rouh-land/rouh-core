@@ -137,7 +137,8 @@ async def again(request: HttpRequest, number: int):
         return refuse("Sign in first.", 401)
     b = body_of(request)
     try:
-        got = await trials.run_by_hand(me, again=number, persona_id=str(b.get("persona") or ""))
+        got = await trials.run_by_hand(me, again=number, persona_id=str(b.get("persona") or ""),
+                                       device=str(b.get("device") or ""))
     except trials.Refused as exc:
         return refuse(str(exc), 404 if isinstance(exc, trials.NotFound) else 400)
     return answer({"ok": True, "trial": got, "said": got.get("said", "")}, headers=NO_STORE)
@@ -423,7 +424,8 @@ async def _internal(me, b, action: str, by: str):
             subject=str(b.get("subject") or ""), gene=str(b.get("gene") or ""), page=str(b.get("page") or ""),
             round_no=int(b.get("round") or 1), first=b.get("first") or None, number=b.get("trial") or None,
             by=by, run_id=str(b.get("run") or ""), job_no=b.get("job_no") or None,
-            job_name=str(b.get("job") or ""), mode="review" if b.get("mode") == "review" else "auto"))
+            job_name=str(b.get("job") or ""), mode="review" if b.get("mode") == "review" else "auto",
+            device=str(b.get("device") or "")))
         return answer({"ok": True, "trial": got, "most_steps": trials.MOST_STEPS,
                        "persona": trials.persona(me, got["persona"])})
     if action == "step":
@@ -502,7 +504,8 @@ async def _internal(me, b, action: str, by: str):
         got = await trials.run_by_hand(me, persona_id=str(b.get("persona") or ""), goal=str(b.get("goal") or ""),
                                        page=str(b.get("page") or ""), subject=str(b.get("job") or b.get("subject") or ""),
                                        gene=str(b.get("gene") or ""), job_no=b.get("job_no") or None,
-                                       request={"source": "run", "key": f"by:{by}"} if run else None)
+                                       request={"source": "run", "key": f"by:{by}"} if run else None,
+                                       device=str(b.get("device") or ""))
         return answer({"ok": True, "trial": got, "said": got.get("said", "")})
     return answer({"ok": False, "error": "action is start, step, finish, broken, list, read, problems, problem, "
                                          "record, sighting, reopen, personas, persona, default, queue, jobs, job, "

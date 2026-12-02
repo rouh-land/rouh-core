@@ -2296,8 +2296,11 @@ class ToolRegistry:
                                           "the owner's own words, persona with persona for a tester's."},
                 "screen": {"type": "string", "description": "For problems: only those on this page, by its address. "
                                                             "For record: the page it happened on, when known."},
-                "page": {"type": "string", "description": "For run: the address in Rouh or a URL to begin at, such "
-                                                          "as /evolution/testing."},
+                "page": {"type": "string", "description": "For run: the address in Rouh to begin at, such as "
+                                                          "/evolution/testing, or a public site's whole URL, such as "
+                                                          "https://rouh.land, which is opened as it is."},
+                "device": {"type": "string", "enum": ["phone", "desktop"],
+                           "description": "For run: the screen it is tried on, a phone's (the default) or a desktop's."},
                 "gene": {"type": "string", "description": "For run: a gene's key, when the trial is of its page."},
                 "goal": {"type": "string", "description": "For run: what the tester wants to do there, in one "
                                                           "sentence, as they would put it: \"You want to see what "
@@ -13852,7 +13855,8 @@ class ToolRegistry:
                 got = await _trials.run_by_hand(who, persona_id=persona, goal=str(args.get("goal") or ""),
                                                 page=str(args.get("page") or ""),
                                                 subject=str(args.get("job") or args.get("subject") or ""),
-                                                gene=str(args.get("gene") or ""), job_no=job_no, request=request)
+                                                gene=str(args.get("gene") or ""), job_no=job_no, request=request,
+                                                device=str(args.get("device") or ""))
                 r = got.get("request") or {}
                 return (got["said"] + f" It is attempt {got['number']} (a review) of journey {got.get('job')}"
                         + (f", in job {r.get('number')} ({r.get('title')}, /evolution/testing/job/{r.get('number')})" if r else "") + f": /evolution/testing/{got['number']}. "

@@ -138,6 +138,9 @@
   function foundN(t) { return t.found_n != null ? t.found_n : (t.problems || 0); }
   function upper(text) { text = String(text || ''); return text.charAt(0).toUpperCase() + text.slice(1); }
   /* Which try it is. A review has no rounds: nothing is fixed between its tries until the owner chooses. */
+  /* The screen a test run was made on, Phone or Desktop (Petar, 2 December 2026): runs made before it was kept
+     were all on a phone. */
+  function screenOf(t) { return t.device_name || (t.device === 'desk' ? 'Desktop' : 'Phone'); }
   function tryName(n, mode) {
     if (mode === 'review') { return 'Review you asked for'; }
     return n >= 3 ? 'Third and last test run' : n === 2 ? 'Second test run, after fixes' : 'First test run';
@@ -1134,7 +1137,7 @@
         a.appendChild(face(testerOf(t.persona) || { key: t.persona, name: t.persona_name }, 'xs'));
         var ww = el('span', 'tr-att-w');
         ww.appendChild(el('strong', '', t.persona_name));
-        ww.appendChild(el('span', 'tr-dim', 'Test run ' + t.number + ' · ' + day(t.created_at)));
+        ww.appendChild(el('span', 'tr-dim', 'Test run ' + t.number + ' · ' + screenOf(t) + ' · ' + day(t.created_at)));
         a.appendChild(ww);
         var res = el('span', 'tr-att-res');
         // An ended test run shows its own problems as a small ring, with no word for how far the tester got
@@ -1629,11 +1632,21 @@
     var head = el('section', 'tr-panel tr-over');
     head.setAttribute('aria-label', 'How the test run went');
     var h = el('h1', 'tr-h1', 'Test run ' + t.number + ': ' + name + ' on ' + (t.job_name || upper(t.subject) || 'a page of Rouh'));
-    h.appendChild(el('small', '', tryName(t.round, t.mode) + ' · ' + day(t.created_at)));
+    h.appendChild(el('small', '', tryName(t.round, t.mode) + ' · ' + screenOf(t) + ' · ' + day(t.created_at)));
     head.appendChild(h);
     var cols = el('div', 'tr-over-cols');
     var left = el('div', 'tr-over-l');
     left.appendChild(el('p', 'tr-goalq', '“' + t.goal + '”'));
+    if (t.outside && t.page) {
+      // A site that is not Rouh (rouh.land): the address it began at, so nobody has to guess which page was tried.
+      var began = el('p', 'tr-dim', 'Began at ');
+      var ba = el('a', 'tr-a', t.page);
+      ba.href = t.page;
+      ba.target = '_blank';
+      ba.rel = 'noopener';
+      began.appendChild(ba);
+      left.appendChild(began);
+    }
     if (!going) {
       var facts = el('div', 'tr-facts');
       [[String(t.steps), plural(t.steps, 'step').replace(/^\d+ /, '')], [String(foundN(t)), 'problems found' + (t.open ? ', ' + t.open + ' not fixed' : '')],
@@ -3148,7 +3161,7 @@
       a.appendChild(el('span', 'tr-dim', 'Test run ' + x.number));
       var mid = el('span', 'tr-hist-mid');
       mid.appendChild(el('span', 'tr-strong', x.job_name || upper(x.subject) || 'A page of Rouh'));
-      mid.appendChild(el('span', 'tr-dim', day(x.created_at) + ' · ' + tryName(x.round, x.mode) + ' · ' +
+      mid.appendChild(el('span', 'tr-dim', day(x.created_at) + ' · ' + tryName(x.round, x.mode) + ' · ' + screenOf(x) + ' · ' +
         (foundN(x) ? plural(foundN(x), 'problem') : 'No problems')));
       a.appendChild(mid);
       a.appendChild(result(x.state));
