@@ -32,6 +32,14 @@
     POST /api/trials/testers/<key>/default    the tester who tries every change
     POST /api/trials/testers/<key>/pause      {"on": true|false}: pause or resume one tester, at once
     POST /api/trials/pause                    {"on": true|false}: the switch that pauses every tester
+    GET  /api/trials/teams                    every team with its testers, and every live tester
+    POST /api/trials/teams/new                {"name", "members"?: [keys]}: a new team
+    GET  /api/trials/teams/<key>              one team, with every live tester (to add from)
+    POST /api/trials/teams/<key>              {"name"}: the team renamed (its key, and so its address, changes)
+    POST /api/trials/teams/<key>/add          {"members": [keys]}: testers put on it (moved off any other team)
+    POST /api/trials/teams/<key>/remove       {"members": [keys]}: testers taken off it, onto no team
+    POST /api/trials/teams/<key>/delete       the team taken away; its testers stay, on no team
+    POST /api/trials/teams/<key>/pause        {"on": true|false}: every tester on it paused or resumed at once
 
     POST /internal/trials                     the same from a run on this machine or in the worker
                                               (`bin/rouh-trial`)
@@ -393,6 +401,64 @@ async def pause_all(request: HttpRequest):
     from rouh import trials
 
     return await _do(request, _sync(lambda me, b: {"pause": trials.set_paused(me, "", _on(b))}))
+
+
+# --- teams (Petar, 2 December 2026: "team management in an easy manner") -----------------------
+
+
+def _teams_page(me) -> dict:
+    from rouh import trials
+
+    return {"teams": trials.teams(me), "testers": trials.testers(me), "paused_all": trials.paused_all(me) is not None}
+
+
+@only("GET")
+async def teams(request: HttpRequest):
+    return await _do(request, _sync(lambda me, b: _teams_page(me)))
+
+
+@only("POST")
+async def team_new(request: HttpRequest):
+    from rouh import trials
+
+    return await _do(request, _sync(lambda me, b: {"team": trials.team_create(me, str(b.get("name") or ""), b.get("members") or [])}))
+
+
+@only("GET", "POST")
+async def one_team(request: HttpRequest, key: str):
+    from rouh import trials
+
+    if request.method == "POST":
+        return await _do(request, _sync(lambda me, b: {"team": trials.team_rename(me, key, str(b.get("name") or ""))}))
+    return await _do(request, _sync(lambda me, b: {"team": trials.team(me, key), **_teams_page(me)}))
+
+
+@only("POST")
+async def team_add(request: HttpRequest, key: str):
+    from rouh import trials
+
+    return await _do(request, _sync(lambda me, b: {"team": trials.team_add(me, key, b.get("members") or [])}))
+
+
+@only("POST")
+async def team_remove(request: HttpRequest, key: str):
+    from rouh import trials
+
+    return await _do(request, _sync(lambda me, b: {"team": trials.team_remove(me, key, b.get("members") or [])}))
+
+
+@only("POST")
+async def team_delete(request: HttpRequest, key: str):
+    from rouh import trials
+
+    return await _do(request, _sync(lambda me, b: {"gone": trials.team_delete(me, key)}))
+
+
+@only("POST")
+async def team_pause(request: HttpRequest, key: str):
+    from rouh import trials
+
+    return await _do(request, _sync(lambda me, b: {"team": trials.set_team_paused(me, key, _on(b))}))
 
 
 # --- rouh-trial, from a run ---------------------------------------------------------------------

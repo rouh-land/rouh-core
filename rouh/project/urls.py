@@ -434,6 +434,13 @@ urlpatterns = [
     path("api/trials/testers/<str:key>/team", trials_web.tester_team),
     path("api/trials/testers/<str:key>/pause", trials_web.pause_tester),
     path("api/trials/pause", trials_web.pause_all),
+    path("api/trials/teams", trials_web.teams),
+    path("api/trials/teams/new", trials_web.team_new),
+    path("api/trials/teams/<str:key>", trials_web.one_team),
+    path("api/trials/teams/<str:key>/add", trials_web.team_add),
+    path("api/trials/teams/<str:key>/remove", trials_web.team_remove),
+    path("api/trials/teams/<str:key>/delete", trials_web.team_delete),
+    path("api/trials/teams/<str:key>/pause", trials_web.team_pause),
     path("api/trials/<int:number>", trials_web.trial),
     path("api/trials/<int:number>/again", trials_web.again),
     path("api/trials/<int:number>/fix", trials_web.fix),
@@ -1127,7 +1134,7 @@ urlpatterns = [
     # Tuning's address while it was called Parameters, until 21 November 2026.
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/parameters/?$", evolution_tuning_old_address),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/testing/(?:\d{1,6}|(?:job|journey|jobs)/\d{1,6}|problem/\d{1,6}|testers|testers/new"
-            r"|tester/[a-z0-9]{1,40}(?:/edit)?|how)$", views.index),
+            r"|tester/[a-z0-9]{1,40}(?:/edit)?|teams|team/[a-z0-9-]{1,40}|how)$", views.index),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/") + r"/incubator/(?:INC-)?\d{1,6}$", views.index),
     re_path(r"^" + addressing.EVOLUTION.lstrip("/")
             + r"/mutations/(?:changes|new|trial|passed|failed|unused|month|genome|out|review|rouh|off|rejected|week|deck|log|log/\d+"

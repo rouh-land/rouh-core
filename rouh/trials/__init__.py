@@ -660,6 +660,11 @@ def team_dict(who, t, *, members: list | None = None) -> dict:
             "created_at": t.created_at, "updated_at": t.updated_at}
 
 
+def team(who, ref) -> dict:
+    """One team with its testers, by its key or its name: a team's own page."""
+    return team_dict(who, _team(who, ref))
+
+
 def teams(who) -> list[dict]:
     """Every team with its testers, in the order they were made, and the testers on no team."""
     rows = list(_m().TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id"))
@@ -672,7 +677,7 @@ def teams(who) -> list[dict]:
 
 def team_line(t: dict) -> str:
     return (f"Team {t['name']} ({t['key']}): " + (", ".join(m["first"] for m in t["members"]) or "nobody yet")
-            + f". Page: /evolution/testing/testers#team-{t['key']}")
+            + f". Page: /evolution/testing/team/{t['key']}")
 
 
 def _testers_named(who, names) -> list:
@@ -782,6 +787,19 @@ def set_tester_team(who, pid: str, ref: str) -> dict:
     r.updated_at = _now()
     r.save(update_fields=["team", "updated_at"])
     return tester_read(who, r.key)
+
+
+def set_team_paused(who, ref, on: bool) -> dict:
+    """Every tester on a team paused or resumed at once, from the header's Who runs (Petar, 2 December 2026: the row
+    of a tick for every tester was "too many now"). The others are untouched."""
+    t = _team(who, ref)
+    now = _now()
+    q = _m().TrialTester.objects.filter(**_whose(who), team=t.key, archived_at__isnull=True)
+    if on:
+        q.filter(paused_at__isnull=True).update(paused_at=now, updated_at=now)
+    else:
+        q.update(paused_at=None, updated_at=now)
+    return team_dict(who, t)
 
 
 def team_keys(who, ref) -> list[str]:
@@ -3200,5 +3218,5 @@ __all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BR
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
            "draft_tester", "jobs", "job", "edit_job", "delete_try", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
-           "fix_chosen", "chosen", "teams", "team_dict", "team_line", "is_team_name", "is_tester_name", "team_members", "team_keys", "team_create",
+           "fix_chosen", "chosen", "teams", "team", "team_dict", "team_line", "set_team_paused", "is_team_name", "is_tester_name", "team_members", "team_keys", "team_create",
            "team_rename", "team_add", "team_remove", "team_delete", "set_tester_team"]

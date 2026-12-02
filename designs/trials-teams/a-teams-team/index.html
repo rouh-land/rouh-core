@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing: teams</title>
+<style>
+:root {
+  --bg: #161827; --surface: #1F2236; --surface-2: #292D46; --ink: #E7E9F3; --ink-2: #A9AFC8; --line: #383D5A;
+  --line-strong: #C9CDE0; --accent: #A796FF; --accent-ink: #15122B; --accent-soft: #2E2A55; --warn: #F6D57A;
+  --head: "Helvetica Neue", "Segoe UI", Roboto, "Liberation Sans", Arial, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme: dark;
+}
+/* Testing is dark only (Rouh's page), so the light scheme draws the same tokens. */
+@media (prefers-color-scheme: light) { :root:not([data-theme="x"]) { --bg: #161827; } }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+.tr { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+h1, h2, h3 { font-family: var(--head); font-weight: 800; letter-spacing: -.03em; line-height: 1.12; margin: 0; }
+.h1 { font-size: 30px; } .h2 { font-size: 20px; }
+.dim { color: var(--ink-2); font-size: 14px; }
+.lede { color: var(--ink-2); font-size: 16px; margin-top: 8px; max-width: 70ch; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px;
+  border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+  font: 600 15px/1.2 var(--body); text-decoration: none; }
+.btn:hover { border-color: var(--ink-2); background: var(--surface-2); }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.primary:hover { background: var(--accent); filter: brightness(1.08); }
+.quiet { border-color: transparent; background: transparent; color: var(--accent); }
+.danger { color: #FF5C7A; border-color: #6b3047; }
+.s { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 0; border-bottom: 1.5px solid var(--line); position: relative; }
+.nav { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 12px; }
+.nav a { display: flex; align-items: center; min-height: 40px; padding: 6px 13px; border-radius: 9px; color: var(--ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.nav a[aria-current] { background: var(--ink); color: var(--bg); }
+.auto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-left: auto; position: relative; }
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 8px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: 600 15px/1.2 var(--body); cursor: pointer; }
+.track { width: 40px; height: 24px; border-radius: 999px; background: var(--accent); position: relative; }
+.track::after { content: ""; position: absolute; top: 3.5px; left: 19px; width: 17px; height: 17px; border-radius: 999px; background: var(--accent-ink); }
+.who { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 10px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px/1.2 var(--body); cursor: pointer; }
+.who[aria-expanded="true"] { border-color: var(--accent); }
+.faces { display: inline-flex; }
+.faces .face + .face { margin-left: -7px; }
+.chev { transition: transform .15s; }
+.who[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 380px; max-width: calc(100vw - 32px);
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
+.panel-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 4px 8px; }
+.trow { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+.trow label { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px; cursor: pointer; }
+.trow label b { overflow-wrap: anywhere; }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+.more { min-height: 44px; min-width: 44px; border: 0; background: transparent; color: var(--ink-2); border-radius: 10px; cursor: pointer; font: 600 13px/1 var(--body); padding: 0 8px; }
+.more:hover { background: var(--surface-2); color: var(--ink); }
+.mem { padding: 0 0 6px 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+.mem label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.face { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px; flex: none;
+  font: 700 11px/1 var(--body); color: #fff; background: hsl(var(--hue) 45% 38%); border: 2px solid var(--surface); }
+.face.l { width: 44px; height: 44px; font-size: 15px; }
+.face.p { position: relative; }
+.face.p::after { content: ""; position: absolute; right: -4px; top: -4px; width: 10px; height: 10px; border-radius: 999px; background: var(--warn); border: 2px solid var(--surface); }
+.state { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+/* page */
+main { padding: 22px 0 80px; display: flex; flex-direction: column; gap: 18px; }
+.tabs { display: inline-flex; gap: 4px; border-bottom: 1.5px solid var(--line); align-self: flex-start; }
+.tabs a { display: flex; align-items: center; min-height: 44px; padding: 6px 14px; color: var(--ink-2); font-weight: 700; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+.tabs a[aria-current] { color: var(--ink); border-color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 14px; color: var(--ink-2); }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.card h2 a { color: var(--ink); text-decoration: none; }
+.card h2 a:hover { text-decoration: underline; }
+.names { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--surface-2); font-size: 14px; font-weight: 600; }
+.empty { padding: 14px 16px; border: 1.5px dashed var(--line); border-radius: 12px; color: var(--ink-2); font-size: 14px; }
+.form { background: var(--surface); border: 1.5px solid var(--accent); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
+.label { color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.input, select { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font: 15px var(--body); }
+.grp { border: 0; margin: 0; padding: 0; }
+.grp legend { padding: 0; margin-bottom: 6px; }
+.pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 8px; }
+.pick label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border-radius: 10px; border: 1.5px solid var(--line); cursor: pointer; }
+.pick label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.pick small { display: block; color: var(--ink-2); font-size: 13px; font-weight: 400; }
+.members { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; }
+.members li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; }
+.members li + li { border-top: 1px solid var(--line); }
+.members .who-l { flex: 1 1 220px; display: flex; gap: 12px; align-items: center; }
+.members .who-l a { color: var(--ink); font-weight: 700; }
+.tick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pcard-top { display: flex; gap: 12px; align-items: center; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 12px; display: flex; gap: 12px; align-items: center; font-weight: 600; max-width: calc(100vw - 32px); }
+.toast button { background: transparent; border: 0; color: #4a3fb0; font: 700 15px var(--body); min-height: 36px; cursor: pointer; }
+.team-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 10px; }
+.team-h a { color: var(--ink); text-decoration: none; } .team-h a:hover { text-decoration: underline; }
+@media (max-width: 640px) {
+  .auto { margin-left: 0; width: 100%; }
+  .panel { left: 0; right: auto; width: 100%; max-width: none; }
+  .h1 { font-size: 25px; }
+  .mem { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="tr" id="app"></div>
+<script>
+var VIEW = 'team';
+var DATA = {
+  autoOn: true,
+  teams: [ { key: 'rouh-product', name: 'Rouh Product' }, { key: 'rouh-launch', name: 'Rouh Launch' },
+           { key: 'bigbongo-icp', name: 'BigBongo ICP' }, { key: 'ux', name: 'UX' } ],
+  testers: [
+    ['vesela','Vesela Dimitrova','rouh-product','41, head of HR, does almost everything on her phone'],
+    ['boris','Boris Stoyanov','rouh-product','29, car sales manager, quick on the phone'],
+    ['daniel','Daniel Stone','rouh-launch','35, shop owner'],['maya','Maya Lind','rouh-launch','33, teacher'],
+    ['jonas','Jonas Berg','rouh-launch','47, accountant'],['david','David Moreno','bigbongo-icp','52, agency founder'],
+    ['lauren','Lauren Hale','bigbongo-icp','38, operations lead'],['marcus','Marcus Reed','bigbongo-icp','44, sales director'],
+    ['jenna','Jenna Park','bigbongo-icp','31, marketing manager'],['gary','Gary Fox','bigbongo-icp','58, consultant', true],
+    ['kevin','Kevin Shaw','bigbongo-icp','40, finance lead'],['helia','Helia Moss','ux','27, designer'],['hades','Hades Grey','ux','30, researcher']
+  ].map(function (r) { return { key: r[0], name: r[1], first: r[1].split(' ')[0], team: r[2], short: r[3], paused: !!r[4] }; })
+};
+function teamOf(k) { return DATA.teams.filter(function (t) { return t.key === k; })[0]; }
+function members(k) { return DATA.testers.filter(function (t) { return t.team === k; }); }
+function running() { return DATA.testers.filter(function (t) { return !t.paused; }); }
+function hue(s) { var h = 7; for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i) * 97) % 9973; } return (h * 137) % 360; }
+function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function face(t, big) { var f = el('span', 'face' + (big ? ' l' : '') + (t.paused ? ' p' : ''), t.name.split(' ').map(function (w) { return w[0]; }).join('')); f.style.setProperty('--hue', hue(t.key)); f.setAttribute('aria-hidden', 'true'); return f; }
+function names(list) { var n = list.map(function (t) { return t.first; }); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
+function btn(cls, text) { var b = el('button', 'btn ' + (cls || ''), text); b.type = 'button'; return b; }
+var openWho = VIEW === 'teams', openTeams = {}, adding = VIEW === 'team', toastT = '';
+
+function header() {
+  var top = el('header', 'top');
+  var nav = el('nav', 'nav'); nav.setAttribute('aria-label', 'Testing');
+  ['Dashboard', 'Fix list', 'Testers', 'How it works'].forEach(function (n) { var a = el('a', '', n); a.href = '#'; if (n === 'Testers') a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
+  top.appendChild(nav);
+  var auto = el('div', 'auto');
+  var sw = el('button', 'switch'); sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', 'true');
+  var tr = el('span', 'track'); tr.setAttribute('aria-hidden', 'true'); sw.appendChild(tr); sw.appendChild(el('span', '', 'Automatic testing')); sw.appendChild(el('b', 'state', 'ON'));
+  auto.appendChild(sw);
+  var run = running();
+  var who = el('button', 'who'); who.type = 'button'; who.setAttribute('aria-expanded', openWho ? 'true' : 'false'); who.setAttribute('aria-controls', 'whopanel');
+  var fs = el('span', 'faces'); run.slice(0, 3).forEach(function (t) { fs.appendChild(face(t)); }); who.appendChild(fs);
+  who.appendChild(el('span', '', 'Who runs: ' + (run.length === DATA.testers.length ? 'all ' + run.length : run.length + ' of ' + DATA.testers.length)));
+  var ch = el('span', 'chev', '▾'); ch.setAttribute('aria-hidden', 'true'); who.appendChild(ch);
+  who.addEventListener('click', function () { openWho = !openWho; draw(); });
+  auto.appendChild(who);
+  if (openWho) auto.appendChild(whoPanel());
+  top.appendChild(auto);
+  var ts = btn('', 'Test something'); ts.style.borderColor = 'var(--accent)'; ts.style.color = 'var(--accent)'; ts.style.background = 'transparent';
+  top.appendChild(ts);
+  return top;
+}
+function whoPanel() {
+  var p = el('div', 'panel'); p.id = 'whopanel'; p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Who runs in automatic testing');
+  var h = el('div', 'panel-h'); h.appendChild(el('b', '', 'Who runs, by team')); h.appendChild(el('span', 'dim', 'Saved at once'));
+  p.appendChild(h);
+  DATA.teams.forEach(function (tt) {
+    var ms = members(tt.key); if (!ms.length) return;
+    var on = ms.filter(function (t) { return !t.paused; }).length;
+    var row = el('div', 'trow'); var lab = el('label');
+    var c = el('input'); c.type = 'checkbox'; c.checked = on === ms.length; c.indeterminate = on > 0 && on < ms.length;
+    c.addEventListener('change', function () { ms.forEach(function (t) { t.paused = !c.checked; }); toastT = 'Team ' + tt.name + (c.checked ? ' runs' : ' does not run') + ' in automatic testing.'; draw(); });
+    lab.appendChild(c); var w = el('span'); w.appendChild(el('b', '', 'Team ' + tt.name)); lab.appendChild(w);
+    lab.appendChild(el('span', 'state', on === ms.length ? 'all ' + ms.length + ' run' : on + ' of ' + ms.length + ' run'));
+    row.appendChild(lab);
+    var m = el('button', 'more', openTeams[tt.key] ? 'Hide people' : 'Show people'); m.type = 'button'; m.setAttribute('aria-expanded', openTeams[tt.key] ? 'true' : 'false');
+    m.setAttribute('aria-label', (openTeams[tt.key] ? 'Hide' : 'Show') + ' the people of team ' + tt.name);
+    m.addEventListener('click', function () { openTeams[tt.key] = !openTeams[tt.key]; draw(); });
+    row.appendChild(m); p.appendChild(row);
+    if (openTeams[tt.key]) {
+      var mem = el('div', 'mem');
+      ms.forEach(function (t) { var l = el('label'); var x = el('input'); x.type = 'checkbox'; x.checked = !t.paused;
+        x.addEventListener('change', function () { t.paused = !x.checked; draw(); });
+        l.appendChild(x); l.appendChild(face(t)); l.appendChild(el('span', '', t.first)); mem.appendChild(l); });
+      p.appendChild(mem);
+    }
+  });
+  return p;
+}
+function tabs(on) {
+  var t = el('nav', 'tabs'); t.setAttribute('aria-label', 'Testers');
+  [['People', 'people'], ['Teams', 'teams']].forEach(function (x) { var a = el('a', '', x[0]); a.href = '#'; if (x[1] === on) a.setAttribute('aria-current', 'page'); t.appendChild(a); });
+  return t;
+}
+function teamsView(m) {
+  m.appendChild(tabs('teams'));
+  var h = el('div'); var loose = DATA.testers.filter(function (t) { return !teamOf(t.team); }).length; h.appendChild(el('h1', 'h1', DATA.teams.length + ' teams, ' + DATA.testers.length + ' testers, ' + (loose ? loose + ' on no team.' : 'everyone on a team.')));
+  h.appendChild(el('p', 'lede', 'Ask for a test by team, such as “team UX should test the onboarding”, and each of its testers tries it. A tester is on one team at most.'));
+  m.appendChild(h);
+  var r = el('div', 'row'); var nb = btn('primary', '+ New team'); r.appendChild(nb); m.appendChild(r);
+  var ul = el('ul', 'cards');
+  DATA.teams.forEach(function (tt) {
+    var ms = members(tt.key), on = ms.filter(function (t) { return !t.paused; }).length;
+    var li = el('li', 'card'); var h2 = el('h2', 'h2'); var a = el('a', '', 'Team ' + tt.name); a.href = '#'; h2.appendChild(a); li.appendChild(h2);
+    li.appendChild(el('p', 'dim', ms.length + ' testers · ' + (on === ms.length ? 'all run' : on + ' run') + ' in automatic testing'));
+    var ns = el('div', 'names'); ms.forEach(function (t) { var p = el('span', 'pill'); p.appendChild(face(t)); p.appendChild(el('span', '', t.first)); ns.appendChild(p); });
+    li.appendChild(ns);
+    var o = el('a', 'btn s', 'Open team ' + tt.name); o.href = '#'; o.style.alignSelf = 'flex-start'; li.appendChild(o);
+    ul.appendChild(li);
+  });
+  m.appendChild(ul);
+}
+function teamView(m) {
+  var tt = DATA.teams[3], ms = members(tt.key);
+  var c = el('nav', 'crumbs'); var a1 = el('a', '', 'Testers'); a1.href = '#'; var a2 = el('a', '', 'Teams'); a2.href = '#';
+  c.appendChild(a1); c.appendChild(el('span', '', '›')); c.appendChild(a2); c.appendChild(el('span', '', '›')); c.appendChild(el('span', '', 'Team ' + tt.name)); m.appendChild(c);
+  m.appendChild(el('h1', 'h1', 'Team ' + tt.name + ': ' + names(ms) + '.'));
+  var r = el('div', 'row'); var add = btn('primary', '+ Add people'); add.setAttribute('aria-expanded', adding ? 'true' : 'false');
+  add.addEventListener('click', function () { adding = !adding; draw(); });
+  r.appendChild(add); r.appendChild(btn('', 'Test something with team ' + tt.name)); r.appendChild(btn('quiet', 'Rename')); r.appendChild(btn('quiet danger', 'Delete the team'));
+  m.appendChild(r);
+  if (adding) {
+    var f = el('form', 'form'); f.appendChild(el('h2', 'h2', 'Add people to team ' + tt.name));
+    f.appendChild(el('p', 'dim', 'A tester is on one team, so someone on another team moves here.'));
+    DATA.teams.filter(function (x) { return x.key !== tt.key; }).forEach(function (o) {
+      var ms2 = members(o.key); if (!ms2.length) return;
+      var g = el('fieldset', 'grp'); g.appendChild(el('legend', 'label', 'On team ' + o.name + ' now, moves here'));
+      var pick = el('div', 'pick');
+      ms2.forEach(function (t) { var l = el('label'); var x = el('input'); x.type = 'checkbox'; x.checked = t.key === 'maya'; l.appendChild(x); l.appendChild(face(t)); l.appendChild(el('b', '', t.first)); pick.appendChild(l); });
+      g.appendChild(pick); f.appendChild(g);
+    });
+    var fr = el('div', 'row'); fr.appendChild(btn('primary', 'Add Maya to team ' + tt.name)); fr.appendChild(btn('', 'Cancel')); f.appendChild(fr);
+    m.appendChild(f);
+  }
+  var ul = el('ul', 'members');
+  ms.forEach(function (t) { var li = el('li'); var w = el('div', 'who-l'); w.appendChild(face(t, true)); var ww = el('div'); var a = el('a', '', t.name); a.href = '#'; ww.appendChild(a); ww.appendChild(el('p', 'dim', t.short)); w.appendChild(ww); li.appendChild(w);
+    var tk = el('label', 'tick'); var x = el('input'); x.type = 'checkbox'; x.checked = !t.paused; tk.appendChild(x); tk.appendChild(el('span', '', 'Runs in automatic testing')); li.appendChild(tk);
+    li.appendChild(btn('s', 'Take ' + t.first + ' off the team')); ul.appendChild(li); });
+  m.appendChild(ul);
+}
+function peopleView(m) {
+  m.appendChild(tabs('people'));
+  var run = running(), held = DATA.testers.filter(function (t) { return t.paused; });
+  m.appendChild(el('h1', 'h1', run.length + ' of ' + DATA.testers.length + ' testers run in automatic testing. ' + names(held) + ' does not.'));
+  var r = el('div', 'row'); r.appendChild(btn('primary', '+ Add a tester')); r.appendChild(btn('', '+ New team')); m.appendChild(r);
+  DATA.teams.slice(0, 2).forEach(function (tt) {
+    var ms = members(tt.key); var h = el('div', 'team-h'); var h2 = el('h2', 'h2'); var a = el('a', '', 'Team ' + tt.name); a.href = '#'; h2.appendChild(a); h.appendChild(h2);
+    h.appendChild(el('span', 'dim', ms.length + ' testers')); var o = el('a', '', 'Open the team'); o.href = '#'; h.appendChild(o); m.appendChild(h);
+    var ul = el('ul', 'cards');
+    ms.forEach(function (t) { var li = el('li', 'card'); var tp = el('div', 'pcard-top'); tp.appendChild(face(t, true)); var w = el('div'); var h3 = el('h2', 'h2'); var aa = el('a', '', t.name); aa.href = '#'; h3.appendChild(aa); w.appendChild(h3); w.appendChild(el('p', 'dim', t.short)); tp.appendChild(w); li.appendChild(tp);
+      var row = el('div', 'row'); var fl = el('label', 'field'); fl.appendChild(el('span', 'label', 'Team')); var s = el('select'); s.setAttribute('aria-label', 'Team of ' + t.first);
+      [['', 'On no team']].concat(DATA.teams.map(function (x) { return [x.key, 'Team ' + x.name]; })).concat([['+', 'New team…']]).forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; if (o[0] === t.team) op.selected = true; s.appendChild(op); });
+      fl.appendChild(s); row.appendChild(fl);
+      var tk = el('label', 'tick'); var x = el('input'); x.type = 'checkbox'; x.checked = !t.paused; tk.appendChild(x); tk.appendChild(el('span', '', t.first + ' runs')); row.appendChild(tk);
+      li.appendChild(row); ul.appendChild(li); });
+    m.appendChild(ul);
+  });
+}
+function draw() {
+  var app = document.getElementById('app'); app.textContent = '';
+  app.appendChild(header());
+  var m = el('main'); app.appendChild(m);
+  ({ teams: teamsView, team: teamView, people: peopleView })[VIEW](m);
+  if (toastT) { var t = el('div', 'toast'); t.setAttribute('role', 'status'); t.appendChild(el('span', '', toastT)); var u = el('button', '', 'Undo'); u.type = 'button'; t.appendChild(u); app.appendChild(t); }
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openWho) { openWho = false; draw(); } });
+document.addEventListener('click', function (e) { if (openWho && !e.target.closest('.auto')) { openWho = false; draw(); } });
+if (VIEW === 'teams') { openTeams['bigbongo-icp'] = true; }
+draw();
+</script>
+</body>
+</html>

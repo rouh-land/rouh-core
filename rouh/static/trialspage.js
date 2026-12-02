@@ -180,6 +180,7 @@
   /* ---- the drawn marks: icons, and a shape for each kind of problem, so colour is never the only sign ---- */
 
   var ICON = {
+    chev: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5 7 9.5l4-4"/></svg>',
     pause: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/></svg>',
     play: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>',
     phone: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="1.5" width="10" height="15" rx="2.5"/><path d="M7.5 4h3"/><path d="M9 8v5M6.5 10.5h5"/></svg>',
@@ -437,6 +438,9 @@
     if (s === 'testers/new') { return { page: 'form' }; }
     if ((m = /^tester\/([a-z0-9]+)\/edit$/.exec(s))) { return { page: 'form', key: m[1] }; }
     if ((m = /^tester\/([a-z0-9]+)$/.exec(s))) { return { page: 'tester', key: m[1] }; }
+    // Teams (Petar, 2 December 2026: "team management in an easy manner"): the list, and one team's own page.
+    if (s === 'teams') { return { page: 'teams' }; }
+    if ((m = /^team\/([a-z0-9-]+)$/.exec(s))) { return { page: 'team', key: m[1] }; }
     if (s === 'how') { return { page: 'how' }; }
     return { page: 'jobs' };
   }
@@ -479,6 +483,8 @@
       else if (w.page === 'problem') { want = call('/problems/' + w.n).then(keep('problem')); }
       else if (w.page === 'testers') { want = call('/testers?archived=1').then(keep('testers')); }
       else if (w.page === 'tester') { want = call('/testers/' + w.key).then(keep('tester')); }
+      else if (w.page === 'teams') { want = call('/teams').then(keep('teams')); }
+      else if (w.page === 'team') { want = call('/teams/' + w.key).then(keep('team')); }
       else if (w.page === 'form') {
         want = w.key ? call('/testers/' + w.key).then(function (j) {
           if (seq === S.seq) { S.data.tester = j; if (!S.form || S.form.key !== w.key) { S.form = formFrom(j.tester); } }
@@ -552,15 +558,15 @@
     }
     if (S.said) { main.appendChild(el('p', 'tr-saidnow', S.said)); }
     ({ jobs: drawJobs, journey: drawRequest, request: drawRequest, 'try': drawTry, problems: drawProblems, problem: drawProblem,
-       testers: drawTesters, tester: drawTester, form: drawForm, how: drawHow })[w.page](main, w);
+       testers: drawTesters, tester: drawTester, form: drawForm, how: drawHow, teams: drawTeams, team: drawTeam })[w.page](main, w);
     // At the end of a long page, the way back to every list, so nobody has to press Back three times (trial 17).
     // Not on a try's page, which ends with its Fix bar (Petar, 22 November 2026, third round).
-    if (w.page === 'request' || w.page === 'problem' || w.page === 'tester') {
+    if (w.page === 'request' || w.page === 'problem' || w.page === 'tester' || w.page === 'team') {
       var foot = el('nav', 'tr-foot');
       foot.setAttribute('aria-label', 'Back to a list');
       foot.appendChild(el('span', 'tr-dim', 'Back to:'));
       [['The dashboard', HOME], ['The Fix list', HOME + '/problems'], ['The testers', HOME + '/testers'],
-       ['Add a tester', HOME + '/testers/new']].forEach(function (x) {
+       ['The teams', HOME + '/teams'], ['Add a tester', HOME + '/testers/new']].forEach(function (x) {
         foot.appendChild(link(x[0], x[1]));
       });
       main.appendChild(foot);
@@ -582,7 +588,7 @@
     var page = where().page;
     var on = page === 'journey' || page === 'request' || page === 'try' || page === 'jobs' ? 'jobs'
       : page === 'problem' || page === 'problems' ? 'problems'
-      : page === 'tester' || page === 'testers' || page === 'form' ? 'testers' : 'how';
+      : page === 'tester' || page === 'testers' || page === 'form' || page === 'teams' || page === 'team' ? 'testers' : 'how';
     var sh = S.shell;
     var nav = el('nav', 'tr-nav');
     nav.setAttribute('aria-label', 'Testing');
@@ -631,25 +637,113 @@
     sw.addEventListener('click', function () { setPause('', isOn, ''); });
     box.appendChild(sw);
     var live = liveTesters(sh);
-    if (live.length) {
-      var who = el('fieldset', 'tr-runs' + (isOn ? '' : ' is-off'));
-      who.appendChild(el('legend', 'tr-runs-lbl', 'Who runs'));
-      live.forEach(function (t) {
-        var l = el('label', 'tr-runs-t');
-        var c = el('input');
-        c.type = 'checkbox';
-        c.id = 'tr-runs-' + t.key;
-        c.checked = !t.paused;
-        c.addEventListener('change', function () { setPause(t.key, !c.checked, t.first); });
-        l.appendChild(c);
-        l.appendChild(face(t, 'xs'));
-        l.appendChild(el('span', '', t.first));
-        l.title = t.first + (t.paused ? ' does not run in automatic testing' : ' runs when automatic testing is on');
-        who.appendChild(l);
-      });
-      box.appendChild(who);
-    }
+    if (live.length) { box.appendChild(whoRuns(sh, live, isOn)); }
     return box;
+  }
+
+  /* Who runs (Petar, 2 December 2026, of a tick for each of 13 testers: "remove that thing, too many now"): one
+     button that says how many run, opening a small panel with a tick for each team, which can be unfolded to tick
+     its people one by one. Saved at once, as before. Escape, a press outside or the button again closes it. */
+  function whoRuns(sh, live, isOn) {
+    var wrap = el('div', 'tr-who');
+    var run = live.filter(function (t) { return !t.paused; });
+    var b = button('tr-who-b', null);
+    b.id = 'tr-who-b';
+    b.setAttribute('aria-expanded', S.whoOpen ? 'true' : 'false');
+    b.setAttribute('aria-controls', 'tr-who-panel');
+    b.appendChild(el('span', '', 'Who runs: ' + (!isOn ? 'off' : run.length === live.length ? (live.length === 1 ? run[0].first : 'all ' + live.length)
+      : run.length + ' of ' + live.length)));
+    var chv = icon('chev');
+    chv.classList.add('tr-who-chev');
+    b.appendChild(chv);
+    b.title = isOn ? 'Choose which teams and testers run in automatic testing' : 'Automatic testing is off. Choose who runs once it is on.';
+    b.addEventListener('click', function () { S.whoOpen = !S.whoOpen; drawTop(); var n = document.getElementById('tr-who-b'); if (n) { n.focus(); } });
+    wrap.appendChild(b);
+    if (!S.whoOpen) { return wrap; }
+    var p = el('div', 'tr-who-panel');
+    p.id = 'tr-who-panel';
+    p.setAttribute('role', 'group');
+    p.setAttribute('aria-label', 'Who runs in automatic testing');
+    var h = el('div', 'tr-who-h');
+    h.appendChild(el('b', '', 'Who runs, by team'));
+    h.appendChild(el('span', 'tr-dim', 'Saved at once'));
+    p.appendChild(h);
+    if (!isOn) { p.appendChild(el('p', 'tr-dim tr-who-off', 'Automatic testing is off. These ticks count once it is on.')); }
+    var groups = ((sh && sh.teams) || []).map(function (tt) {
+      return { key: tt.key, name: 'Team ' + tt.name, members: live.filter(function (t) { return t.team === tt.key; }) };
+    }).filter(function (g) { return g.members.length; });
+    var loose = live.filter(function (t) { return !groups.some(function (g) { return g.members.indexOf(t) >= 0; }); });
+    if (loose.length) { groups.push({ key: '', name: groups.length ? 'On no team' : 'Everyone', members: loose }); }
+    groups.forEach(function (g) {
+      var on = g.members.filter(function (t) { return !t.paused; }).length;
+      var id = g.key || '-';
+      var row = el('div', 'tr-who-row');
+      var lab = el('label', 'tr-who-team');
+      var c = el('input');
+      c.type = 'checkbox';
+      c.id = 'tr-who-team-' + id;
+      c.checked = on === g.members.length;
+      c.indeterminate = on > 0 && on < g.members.length;
+      c.addEventListener('change', function () { setTeamPause(g, !c.checked); });
+      lab.appendChild(c);
+      lab.appendChild(el('b', '', g.name));
+      lab.appendChild(el('span', 'tr-who-n', on === g.members.length ? (on === 1 ? 'runs' : 'all ' + on + ' run') : !on ? 'none runs' : on + ' of ' + g.members.length + ' run'));
+      row.appendChild(lab);
+      var unfold = !!(S.whoTeams && S.whoTeams[id]);
+      var more = button('tr-who-more', unfold ? 'Hide people' : 'Show people');
+      more.id = 'tr-who-more-' + id;
+      more.setAttribute('aria-expanded', unfold ? 'true' : 'false');
+      more.setAttribute('aria-label', (unfold ? 'Hide' : 'Show') + ' the people of ' + g.name);
+      more.addEventListener('click', function () {
+        S.whoTeams = S.whoTeams || {};
+        S.whoTeams[id] = !unfold;
+        drawTop();
+        var n = document.getElementById('tr-who-more-' + id);
+        if (n) { n.focus(); }
+      });
+      row.appendChild(more);
+      p.appendChild(row);
+      if (unfold) {
+        var mem = el('div', 'tr-who-mem');
+        g.members.forEach(function (t) {
+          var l = el('label', 'tr-who-p');
+          var x = el('input');
+          x.type = 'checkbox';
+          x.id = 'tr-runs-' + t.key;
+          x.checked = !t.paused;
+          x.addEventListener('change', function () { setPause(t.key, !x.checked, t.first); });
+          l.appendChild(x);
+          l.appendChild(face(t, 'xs'));
+          l.appendChild(el('span', '', t.first));
+          mem.appendChild(l);
+        });
+        p.appendChild(mem);
+      }
+    });
+    wrap.appendChild(p);
+    return wrap;
+  }
+  /* The Who runs panel closes on Escape and on a press anywhere outside it. Set once, for the life of the page. */
+  function whoListeners() {
+    if (S.whoWired) { return; }
+    S.whoWired = true;
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !S.whoOpen) { return; }
+      if (document.querySelector('dialog[open]')) { return; }
+      e.preventDefault();
+      e.stopPropagation();
+      S.whoOpen = false;
+      drawTop();
+      var b = document.getElementById('tr-who-b');
+      if (b) { b.focus(); }
+    }, true);
+    document.addEventListener('click', function (e) {
+      if (!S.whoOpen || !e.target || !e.target.closest || e.target.closest('.tr-who')) { return; }
+      // Something redrawn under the press is no longer in the page: that was a press inside, not outside.
+      if (!e.target.isConnected) { return; }
+      S.whoOpen = false;
+      drawTop();
+    }, true);
   }
 
   function choose(label, value, options, onChange) {
@@ -1290,7 +1384,7 @@
   /* Test something, from the header (Petar, 22 November 2026): say in a sentence what needs testing, pick the
      tester or testers, and Start. Each tester's test is a review, the same kind of try the old Run a trial
      started: nothing is fixed from it until you choose what. With one tester its page opens and fills in as it goes. */
-  function openStart() {
+  function openStart(only) {
     var sh = S.shell;
     var dlg = el('dialog', 'tr-dlg');
     dlg.setAttribute('aria-labelledby', 'tr-dlg-h');
@@ -1321,7 +1415,8 @@
       var l = el('label', 'tr-pick-t');
       var c = el('input');
       c.type = 'checkbox'; c.name = 'tester'; c.value = t.key;
-      c.checked = t.key === def || (testers.length === 1);
+      // Opened from a team's page, with that team's testers ticked and nobody else.
+      c.checked = only ? only.indexOf(t.key) >= 0 : t.key === def || (testers.length === 1);
       l.appendChild(c);
       l.appendChild(face(t, ''));
       var w = el('span');
@@ -2969,10 +3064,12 @@
         if (S.data.testers) { S.data.testers.paused_all = v; }
         if (S.data.tester) { S.data.tester.tester.paused_all = v; }
         if (S.shell) { S.shell.paused_all = v; }
+        if (S.data.teams) { S.data.teams.paused_all = v; }
+        if (S.data.team) { S.data.team.paused_all = v; }
         return;
       }
       [S.data.testers && S.data.testers.testers, S.data.tester && [S.data.tester.tester], S.shell && S.shell.testers,
-       S.shell && S.shell.personas].forEach(function (l) {
+       S.shell && S.shell.personas, S.data.teams && S.data.teams.testers, S.data.team && S.data.team.testers].forEach(function (l) {
         (l || []).forEach(function (t) { if ((t.key || t.id) === key) { t.paused = v; } });
       });
     }
@@ -2990,6 +3087,37 @@
       apply(!on);
       fail(e);
     });
+  }
+
+  /* A whole team ticked or unticked in Who runs: every member paused or resumed in one call, at once, with Undo.
+     The testers on no team have no team to call, so they go one by one. */
+  function setTeamPause(g, on, quiet) {
+    var keys = g.members.map(function (t) { return t.key; });
+    var was = {};
+    function apply(v) {
+      [S.data.testers && S.data.testers.testers, S.data.teams && S.data.teams.testers, S.data.team && S.data.team.testers,
+       S.data.tester && [S.data.tester.tester], S.shell && S.shell.testers, S.shell && S.shell.personas].forEach(function (l) {
+        (l || []).forEach(function (t) {
+          var k = t.key || t.id;
+          if (keys.indexOf(k) < 0) { return; }
+          if (v === null) { t.paused = was[k]; } else { if (!(k in was)) { was[k] = !!t.paused; } t.paused = v; }
+        });
+      });
+    }
+    apply(on);
+    S.error = '';
+    S.said = '';
+    draw();
+    var done = g.key ? call('/teams/' + g.key + '/pause', { on: on })
+      : Promise.all(keys.map(function (k) { return call('/testers/' + k + '/pause', { on: on }); }));
+    done.then(function () {
+      if (quiet) { return; }
+      toast(g.name + (on ? ' does not run in automatic testing now.' : ' runs in automatic testing' + (allPaused() ? ' once it is on.' : '.')), function () {
+        var back = Object.keys(was);
+        back.forEach(function (k) { setPause(k, was[k], '', true); });
+        toast(g.name + ' is back as it was.');
+      });
+    }, function (e) { apply(null); fail(e); });
   }
 
   function allPaused() {
@@ -3013,7 +3141,7 @@
   /* What automatic testing means, at the top of the testers. */
   function autoWords(off) {
     return (off ? 'Automatic testing is off, so no tester tests a change by itself. ' : 'While automatic testing is on, a ticked tester tests each change Rouh builds that you will see. ') +
-      'A test you start yourself runs either way. Turn it on or off, and tick who runs, at the top of every page here.';
+      'A test you start yourself runs either way. Turn it on or off, and choose who runs by team, at the top of every page here.';
   }
 
   /* ---- the testers (the Cast until 22 November 2026) ---- */
@@ -3029,25 +3157,33 @@
     var live = d.testers.filter(function (t) { return !t.archived; });
     var gone = d.testers.filter(function (t) { return t.archived; });
     var held = live.filter(function (t) { return t.paused; });
+    // Counts, never every name: with 13 testers the list of names filled three lines (Petar, 2 December 2026).
     var head = !live.length ? 'There are no testers.' : d.paused_all ? 'Automatic testing is off.'
       : held.length === live.length ? 'No tester is ticked to run.'
-      : held.length ? live.filter(function (t) { return !t.paused; }).map(function (t) { return t.first; }).join(' and ') + (live.length - held.length === 1 ? ' runs' : ' run') + ' in automatic testing.'
+      : held.length ? (live.length - held.length) + ' of ' + plural(live.length, 'tester') + ' run in automatic testing. ' +
+        (held.length <= 3 ? andList(held.map(function (t) { return t.first; })) + (held.length === 1 ? ' does not.' : ' do not.') : '')
       : (live.length === 1 ? 'One tester, running in automatic testing.' : 'All ' + live.length + ' testers run in automatic testing.');
     var finds = foundLine(d.testers);
-    root.appendChild(el('h1', 'tr-headline', head + (finds ? ' ' + finds : '')));
+    root.appendChild(peopleTabs('people', d.teams || []));
+    root.appendChild(el('h1', 'tr-headline', head));
+    if (finds) { root.appendChild(el('p', 'tr-dim tr-finds', finds)); }
     root.appendChild(el('p', 'tr-lede', 'The made-up people who test Rouh’s changes on their phones. Each has a whole ' +
       'life written down, and that is what they are told before every test run.'));
     var row = el('div', 'tr-flex tr-cast-acts');
     var add = link('', HOME + '/testers/new', 'tr-btn tr-primary');
     withIcon(add, 'plus', 'Add a tester');
     row.appendChild(add);
+    var nt = button('tr-btn', null);
+    withIcon(nt, 'plus', 'New team');
+    nt.addEventListener('click', function () { newTeamFor([]); });
+    row.appendChild(nt);
     root.appendChild(row);
     if (live.length) { root.appendChild(el('p', 'tr-dim tr-pause-words', autoWords(!!d.paused_all))); }
     // Grouped by team, so it is clear who is who (Petar, 2 December 2026); a team with nobody on it says so.
     var tms = d.teams || [];
     if (!tms.length) {
       var ul = el('ul', 'tr-cards');
-      live.forEach(function (t) { ul.appendChild(personCard(t, !!d.paused_all)); });
+      live.forEach(function (t) { ul.appendChild(personCard(t, !!d.paused_all, tms)); });
       root.appendChild(ul);
     } else {
       var shown = {};
@@ -3057,16 +3193,22 @@
         if (!tt.key && !mine.length) { return; }
         var sec = el('section', 'tr-team');
         if (tt.key) { sec.id = 'team-' + tt.key; }
-        var hh = el('h2', 'tr-h2 tr-team-h', tt.key ? 'Team ' + tt.name : 'On no team');
-        hh.appendChild(el('span', 'tr-dim', ' · ' + (mine.length ? plural(mine.length, 'tester') : 'nobody yet')));
+        var hrow = el('div', 'tr-team-hrow');
+        var hh = el('h2', 'tr-h2 tr-team-h');
+        if (tt.key) { hh.appendChild(link('Team ' + tt.name, HOME + '/team/' + tt.key, 'tr-team-a')); } else { hh.appendChild(document.createTextNode('On no team')); }
+        hrow.appendChild(hh);
+        hrow.appendChild(el('span', 'tr-dim', mine.length ? plural(mine.length, 'tester') : 'nobody yet'));
+        if (tt.key) { hrow.appendChild(link('Open the team', HOME + '/team/' + tt.key)); }
         sec.setAttribute('aria-label', tt.key ? 'Team ' + tt.name : 'Testers on no team');
-        sec.appendChild(hh);
+        sec.appendChild(hrow);
         if (mine.length) {
           var ulT = el('ul', 'tr-cards');
-          mine.forEach(function (t) { ulT.appendChild(personCard(t, !!d.paused_all)); });
+          mine.forEach(function (t) { ulT.appendChild(personCard(t, !!d.paused_all, tms)); });
           sec.appendChild(ulT);
         } else {
-          sec.appendChild(el('p', 'tr-empty', 'Nobody is on this team. Ask Rouh to put testers on it, or pick it on a tester’s page.'));
+          var em = el('p', 'tr-empty', 'Nobody is on this team yet. ');
+          em.appendChild(link('Add people to team ' + tt.name, HOME + '/team/' + tt.key));
+          sec.appendChild(em);
         }
         root.appendChild(sec);
       });
@@ -3085,7 +3227,400 @@
     }
   }
 
-  function personCard(t, all) {
+  /* ---- teams (Petar, 2 December 2026: "we obviously need team management in an easy manner. create, edit, add,
+     add/remove people from the people screen and from the team screens") ---- */
+
+  function andList(names) {
+    return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+  /* People and Teams, the two halves of Testers. */
+  function peopleTabs(on, teams) {
+    var t = el('nav', 'tr-ptabs');
+    t.setAttribute('aria-label', 'Testers');
+    [['people', 'People', HOME + '/testers'], ['teams', 'Teams' + (teams && teams.length ? ' (' + teams.length + ')' : ''), HOME + '/teams']].forEach(function (x) {
+      var a = link(x[1], x[2], 'tr-ptab');
+      if (x[0] === on) { a.setAttribute('aria-current', 'page'); }
+      t.appendChild(a);
+    });
+    return t;
+  }
+  /* The team picker of one tester, on their card and their page: changed at once, with Undo, or New team... */
+  function teamPicker(t, teams, onPage) {
+    var box = el('div', 'tr-team-pick');
+    var opts = [['', 'On no team']].concat(teams.map(function (x) { return [x.key, 'Team ' + x.name]; })).concat([['+new', 'New team…']]);
+    var was = t.team || '';
+    box.appendChild(choose('Team of ' + t.first, was, opts, function (v) {
+      if (v === '+new') { newTeamFor([t.key]); return; }
+      call('/testers/' + t.key + '/team', { team: v }).then(function (j) {
+        var now = j.tester.team_name;
+        var from = (teams.filter(function (x) { return x.key === was; })[0] || {}).name;
+        S.shell = null;
+        S.said = '';
+        load();
+        toast(t.first + (now ? ' is on team ' + now + ' now' : ' is on no team now') + (from ? ', off team ' + from + '.' : '.'), function () {
+          call('/testers/' + t.key + '/team', { team: was }).then(function () { S.shell = null; load(); toast(t.first + ' is back' + (from ? ' on team ' + from : ' on no team') + '.'); }, fail);
+        });
+      }, fail);
+    }));
+    var tn = (teams.filter(function (x) { return x.key === was; })[0] || {}).name;
+    var note = el('p', 'tr-dim tr-team-note');
+    if (tn) {
+      note.appendChild(document.createTextNode('Picking another team moves ' + t.first + ' off team ' + tn + '. '));
+      if (onPage) { note.appendChild(link('Open team ' + tn, HOME + '/team/' + was)); }
+    } else {
+      note.appendChild(document.createTextNode(teams.length ? t.first + ' is on no team.' : 'There are no teams yet: pick New team to make one.'));
+    }
+    box.appendChild(note);
+    return box;
+  }
+  /* The New team form, on Teams, with these testers already ticked. */
+  function newTeamFor(keys) {
+    var picked = {};
+    keys.forEach(function (k) { picked[k] = true; });
+    S.newTeam = { name: '', picked: picked, err: '' };
+    if (where().page === 'teams') { draw(); var n = document.getElementById('tr-team-name'); if (n) { n.focus(); } return; }
+    go(HOME + '/teams');
+  }
+  /* Every live tester but a team's own, ticked or not, grouped by the team they are on now: someone on another team
+     moves, and it says so before it happens. */
+  function pickPeople(testers, teams, notTeam, picked, onChange) {
+    var wrap = el('div', 'tr-tpick');
+    var groups = teams.filter(function (x) { return x.key !== notTeam; }).map(function (x) {
+      return { label: 'On team ' + x.name + ' now, moves ' + (notTeam ? 'here' : 'to the new team'), members: testers.filter(function (t) { return t.team === x.key; }) };
+    });
+    groups.push({ label: 'On no team', members: testers.filter(function (t) { return !t.team || !teams.some(function (x) { return x.key === t.team; }); }) });
+    groups.filter(function (g) { return g.members.length; }).forEach(function (g) {
+      var fs = el('fieldset', 'tr-tpick-g');
+      fs.appendChild(el('legend', 'tr-label', g.label));
+      var grid = el('div', 'tr-tpick-grid');
+      g.members.forEach(function (t) {
+        var l = el('label', 'tr-tpick-p');
+        var c = el('input');
+        c.type = 'checkbox';
+        c.id = 'tr-tpick-' + t.key;
+        c.checked = !!picked[t.key];
+        c.addEventListener('change', function () { if (c.checked) { picked[t.key] = true; } else { delete picked[t.key]; } onChange(); });
+        l.appendChild(c);
+        l.appendChild(face(t, 'xs'));
+        l.appendChild(el('b', '', t.first));
+        grid.appendChild(l);
+      });
+      fs.appendChild(grid);
+      wrap.appendChild(fs);
+    });
+    if (!wrap.childNodes.length) { wrap.appendChild(el('p', 'tr-empty', 'Every tester is on this team already. Add a tester on People first.')); }
+    return wrap;
+  }
+  function pickedNames(testers, picked) {
+    return testers.filter(function (t) { return picked[t.key]; }).map(function (t) { return t.first; });
+  }
+  function runLine(ms, off) {
+    var on = ms.filter(function (t) { return !t.paused; }).length;
+    return plural(ms.length, 'tester') + (ms.length ? ' · ' + (off ? 'automatic testing is off' : on === ms.length ? (on === 1 ? 'runs' : 'all run') + ' in automatic testing'
+      : on ? on + ' of ' + ms.length + ' run in automatic testing' : 'none runs in automatic testing') : '');
+  }
+
+  function drawTeams(root) {
+    var d = S.data.teams;
+    moved('');
+    if (!d) {
+      root.appendChild(peopleTabs('teams'));
+      root.appendChild(el('h1', 'tr-headline', 'The teams'));
+      if (!S.error) { root.appendChild(el('p', 'tr-loading', 'Opening the teams…')); }
+      return;
+    }
+    var tms = d.teams || [], live = d.testers || [];
+    var loose = live.filter(function (t) { return !t.team; });
+    root.appendChild(peopleTabs('teams', tms));
+    root.appendChild(el('h1', 'tr-headline', !tms.length ? 'No teams yet.'
+      : plural(tms.length, 'team') + ', ' + plural(live.length, 'tester') + ', ' + (loose.length ? loose.length + ' on no team.' : 'everyone on a team.')));
+    root.appendChild(el('p', 'tr-lede', 'Ask for a test by team, such as “team UX should test the onboarding”, and each tester on it tries it. ' +
+      'A tester is on one team at most.'));
+    var nt = S.newTeam;
+    var row = el('div', 'tr-flex tr-cast-acts');
+    var nb = button('tr-btn' + (nt ? '' : ' tr-primary'), null);
+    nb.id = 'tr-new-team';
+    withIcon(nb, 'plus', 'New team');
+    nb.setAttribute('aria-expanded', nt ? 'true' : 'false');
+    nb.addEventListener('click', function () { if (S.newTeam) { S.newTeam = null; draw(); } else { newTeamFor([]); } });
+    row.appendChild(nb);
+    root.appendChild(row);
+    if (nt) { root.appendChild(newTeamForm(nt, live, tms)); }
+    if (!tms.length && !nt) {
+      root.appendChild(el('p', 'tr-empty', 'There are no teams. Make one, put testers on it, and then ask for a test by team instead of naming each tester.'));
+    }
+    var ul = el('ul', 'tr-cards tr-tcards');
+    tms.forEach(function (tt) {
+      var ms = live.filter(function (t) { return t.team === tt.key; });
+      var li = el('li', 'tr-pcard tr-tcard');
+      var h = el('h2', 'tr-h2');
+      h.appendChild(link('Team ' + tt.name, HOME + '/team/' + tt.key, 'tr-pcard-name'));
+      li.appendChild(h);
+      li.appendChild(el('p', 'tr-dim', runLine(ms, !!d.paused_all)));
+      if (ms.length) {
+        var ns = el('ul', 'tr-pills');
+        ns.setAttribute('aria-label', 'On team ' + tt.name);
+        ms.forEach(function (t) {
+          var p = el('li', 'tr-pill' + (t.paused ? ' is-paused' : ''));
+          p.appendChild(face(t, 'xs'));
+          p.appendChild(el('span', '', t.first + (t.paused ? ', not running' : '')));
+          ns.appendChild(p);
+        });
+        li.appendChild(ns);
+      } else {
+        li.appendChild(el('p', 'tr-empty', 'Nobody is on this team yet.'));
+      }
+      var acts = el('div', 'tr-actions');
+      acts.appendChild(link(ms.length ? 'Open team ' + tt.name : 'Add people to team ' + tt.name, HOME + '/team/' + tt.key, 'tr-btn tr-btn-s'));
+      li.appendChild(acts);
+      ul.appendChild(li);
+    });
+    if (tms.length) { root.appendChild(ul); }
+  }
+
+  function newTeamForm(nt, live, tms) {
+    var f = el('form', 'tr-panel tr-tform');
+    f.setAttribute('aria-labelledby', 'tr-tform-h');
+    var h = el('h2', 'tr-h2', 'A new team');
+    h.id = 'tr-tform-h';
+    f.appendChild(h);
+    var fl = el('label', 'tr-field');
+    fl.appendChild(el('span', 'tr-label', 'What it is called'));
+    var name = el('input', 'tr-input');
+    name.id = 'tr-team-name';
+    name.maxLength = 60;
+    name.placeholder = 'For example: UX';
+    name.value = nt.name;
+    name.autocomplete = 'off';
+    fl.appendChild(name);
+    f.appendChild(fl);
+    f.appendChild(el('p', 'tr-label', 'Who is on it (you can add people later too)'));
+    var go2 = button('tr-btn tr-primary', null);
+    go2.type = 'submit';
+    function label() {
+      var n = pickedNames(live, nt.picked);
+      var nm = name.value.trim().replace(/^team\s+/i, '');
+      go2.textContent = 'Make team' + (nm ? ' ' + nm : '') + (n.length ? ' with ' + (n.length <= 3 ? andList(n) : n.length + ' people') : '');
+    }
+    name.addEventListener('input', function () { nt.name = name.value; label(); });
+    f.appendChild(pickPeople(live, tms, '', nt.picked, label));
+    var err = el('p', 'tr-err-words', nt.err || '');
+    err.setAttribute('role', 'alert');
+    f.appendChild(err);
+    var row = el('div', 'tr-actions');
+    row.appendChild(go2);
+    var no = button('tr-btn', 'Cancel');
+    no.addEventListener('click', function () { S.newTeam = null; draw(); var b = document.getElementById('tr-new-team'); if (b) { b.focus(); } });
+    row.appendChild(no);
+    f.appendChild(row);
+    label();
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var nm = name.value.trim();
+      if (!nm) { err.textContent = 'Give the team a name first.'; name.focus(); return; }
+      go2.disabled = true;
+      call('/teams/new', { name: nm, members: Object.keys(nt.picked) }).then(function (j) {
+        S.newTeam = null;
+        S.shell = null;
+        var ms = j.team.members || [];
+        S.carry = 'Team ' + j.team.name + ' is made' + (ms.length ? ', with ' + andList(ms.map(function (m) { return m.first; })) + ' on it.' : '. Add people to it below.');
+        go(HOME + '/team/' + j.team.key);
+      }, function (e2) { go2.disabled = false; nt.err = String((e2 && e2.message) || e2); err.textContent = nt.err; });
+    });
+    return f;
+  }
+
+  function drawTeam(root, w) {
+    var d = S.data.team;
+    if (!d || d.team.key !== w.key) {
+      root.appendChild(crumbs([['Testers', HOME + '/testers'], ['Teams', HOME + '/teams'], ['Team']]));
+      if (!S.error) { root.appendChild(el('p', 'tr-loading', 'Opening the team…')); }
+      return;
+    }
+    var tt = d.team, live = d.testers || [], tms = d.teams || [];
+    var ms = live.filter(function (t) { return t.team === tt.key; });
+    var tName = 'Team ' + tt.name, tIn = 'team ' + tt.name;
+    moved(tName);
+    root.appendChild(crumbs([['Testers', HOME + '/testers'], ['Teams', HOME + '/teams'], [tName]]));
+    root.appendChild(el('h1', 'tr-headline', ms.length ? tName + ': ' + andList(ms.map(function (t) { return t.first; })) + '.' : tName + ' has nobody on it yet.'));
+    root.appendChild(el('p', 'tr-dim tr-team-runs', runLine(ms, !!d.paused_all)));
+    var adding = S.addTo && S.addTo.key === tt.key ? S.addTo : null;
+    var acts = el('div', 'tr-actions tr-cast-acts');
+    var add = button('tr-btn' + (adding ? '' : ' tr-primary'), null);
+    add.id = 'tr-team-add';
+    withIcon(add, 'plus', 'Add people');
+    add.setAttribute('aria-expanded', adding ? 'true' : 'false');
+    add.addEventListener('click', function () {
+      S.addTo = adding ? null : { key: tt.key, picked: {} };
+      S.renaming = false;
+      S.confirm = '';
+      draw();
+      var first = document.querySelector('.tr-tpick input');
+      if (S.addTo && first) { first.focus(); }
+    });
+    acts.appendChild(add);
+    if (ms.length) {
+      var ts = button('tr-btn', null);
+      withIcon(ts, 'phone', 'Test something with ' + tIn);
+      ts.addEventListener('click', function () { openStart(ms.map(function (t) { return t.key; })); });
+      acts.appendChild(ts);
+    }
+    var rn = button('tr-btn tr-quiet', null);
+    withIcon(rn, 'pencil', 'Rename');
+    rn.addEventListener('click', function () { S.renaming = !S.renaming; S.addTo = null; S.confirm = ''; draw(); var n = document.getElementById('tr-team-rename'); if (n) { n.focus(); n.select(); } });
+    acts.appendChild(rn);
+    var del = button('tr-btn tr-quiet tr-danger', 'Delete the team');
+    del.id = 'tr-team-del';
+    del.addEventListener('click', function () { S.confirm = 'team:' + tt.key; S.addTo = null; S.renaming = false; draw(); });
+    acts.appendChild(del);
+    root.appendChild(acts);
+
+    if (S.renaming) {
+      var rf = el('form', 'tr-panel tr-tform');
+      var fl = el('label', 'tr-field');
+      fl.appendChild(el('span', 'tr-label', 'The team’s new name'));
+      var inp = el('input', 'tr-input');
+      inp.id = 'tr-team-rename';
+      inp.maxLength = 60;
+      inp.value = tt.name;
+      inp.autocomplete = 'off';
+      fl.appendChild(inp);
+      rf.appendChild(fl);
+      var rerr = el('p', 'tr-err-words');
+      rerr.setAttribute('role', 'alert');
+      rf.appendChild(rerr);
+      var rrow = el('div', 'tr-actions');
+      var save = button('tr-btn tr-primary', 'Save the name');
+      save.type = 'submit';
+      rrow.appendChild(save);
+      var rno = button('tr-btn', 'Cancel');
+      rno.addEventListener('click', function () { S.renaming = false; draw(); });
+      rrow.appendChild(rno);
+      rf.appendChild(rrow);
+      rf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nm = inp.value.trim();
+        if (!nm) { rerr.textContent = 'Say the team’s new name.'; return; }
+        if (nm === tt.name) { S.renaming = false; draw(); return; }
+        save.disabled = true;
+        call('/teams/' + tt.key, { name: nm }).then(function (j) {
+          S.renaming = false;
+          S.shell = null;
+          S.carry = tName + ' is called team ' + j.team.name + ' now.';
+          go(HOME + '/team/' + j.team.key);
+        }, function (e2) { save.disabled = false; rerr.textContent = String((e2 && e2.message) || e2); });
+      });
+      root.appendChild(rf);
+    }
+
+    if (S.confirm === 'team:' + tt.key) {
+      var c = el('div', 'tr-confirm');
+      c.setAttribute('role', 'alertdialog');
+      c.setAttribute('aria-label', 'Delete ' + tName + '?');
+      c.appendChild(el('p', '', 'Delete ' + tIn + '? ' + (ms.length ? andList(ms.map(function (t) { return t.first; })) + (ms.length === 1 ? ' stays a tester' : ' stay testers') +
+        ', on no team, and every test run they did stays as it is.' : 'Nobody is on it.')));
+      var crow = el('div', 'tr-actions');
+      var yes = button('tr-btn tr-btn-s tr-danger', 'Yes, delete ' + tIn);
+      yes.addEventListener('click', function () {
+        call('/teams/' + tt.key + '/delete', {}).then(function (j) {
+          S.confirm = '';
+          S.shell = null;
+          var freed = (j.gone && j.gone.freed) || [];
+          S.carry = tName + ' is deleted.' + (freed.length ? ' ' + andList(freed) + (freed.length === 1 ? ' is' : ' are') + ' on no team now.' : '');
+          go(HOME + '/teams');
+        }, fail);
+      });
+      var keep = button('tr-btn tr-btn-s', 'Keep ' + tIn);
+      keep.addEventListener('click', function () { S.confirm = ''; draw(); var b = document.getElementById('tr-team-del'); if (b) { b.focus(); } });
+      crow.appendChild(yes);
+      crow.appendChild(keep);
+      c.appendChild(crow);
+      root.appendChild(c);
+      setTimeout(function () { keep.focus(); }, 0);
+    }
+
+    if (adding) {
+      var af = el('form', 'tr-panel tr-tform');
+      af.setAttribute('aria-labelledby', 'tr-add-h');
+      var ah = el('h2', 'tr-h2', 'Add people to ' + tIn);
+      ah.id = 'tr-add-h';
+      af.appendChild(ah);
+      var others = live.filter(function (t) { return t.team !== tt.key; });
+      af.appendChild(el('p', 'tr-dim', 'A tester is on one team, so someone on another team moves here.'));
+      var addB = button('tr-btn tr-primary', null);
+      addB.type = 'submit';
+      var label = function () {
+        var n = pickedNames(others, adding.picked);
+        addB.textContent = n.length ? 'Add ' + (n.length <= 3 ? andList(n) : n.length + ' people') + ' to ' + tIn : 'Tick who to add';
+        addB.disabled = !n.length;
+      };
+      af.appendChild(pickPeople(others, tms, tt.key, adding.picked, label));
+      var arow = el('div', 'tr-actions');
+      arow.appendChild(addB);
+      var ano = button('tr-btn', 'Cancel');
+      ano.addEventListener('click', function () { S.addTo = null; draw(); var b = document.getElementById('tr-team-add'); if (b) { b.focus(); } });
+      arow.appendChild(ano);
+      af.appendChild(arow);
+      label();
+      if (!others.length) { addB.hidden = true; }
+      af.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var keys = Object.keys(adding.picked);
+        if (!keys.length) { return; }
+        var before = {};
+        others.forEach(function (t) { if (adding.picked[t.key]) { before[t.key] = t.team || ''; } });
+        var names = pickedNames(others, adding.picked);
+        addB.disabled = true;
+        call('/teams/' + tt.key + '/add', { members: keys }).then(function () {
+          S.addTo = null;
+          S.shell = null;
+          S.said = '';
+          load();
+          toast(andList(names) + (names.length === 1 ? ' is' : ' are') + ' on ' + tIn + ' now.', function () {
+            Promise.all(keys.map(function (k) { return call('/testers/' + k + '/team', { team: before[k] }); })).then(function () {
+              S.shell = null; load(); toast(andList(names) + (names.length === 1 ? ' is' : ' are') + ' back where they were.');
+            }, fail);
+          });
+        }, function (e2) { addB.disabled = false; fail(e2); });
+      });
+      root.appendChild(af);
+    }
+
+    if (!ms.length) {
+      root.appendChild(el('p', 'tr-empty', 'Nobody is on ' + tIn + ' yet. Press Add people to put testers on it.'));
+    } else {
+      var ul = el('ul', 'tr-members');
+      ul.setAttribute('aria-label', 'On ' + tIn);
+      ms.forEach(function (t) {
+        var li = el('li', 'tr-member' + (t.paused ? ' is-paused' : ''));
+        var who = el('div', 'tr-member-who');
+        who.appendChild(face(t, 'm', t.paused || !!d.paused_all));
+        var ww = el('div', 'tr-member-words');
+        ww.appendChild(link(t.name, HOME + '/tester/' + t.key, 'tr-member-name'));
+        if (t.short) { ww.appendChild(el('span', 'tr-dim', t.short)); }
+        who.appendChild(ww);
+        li.appendChild(who);
+        li.appendChild(runsTick(t));
+        var off = button('tr-btn', 'Take ' + t.first + ' off the team');
+        off.addEventListener('click', function () {
+          off.disabled = true;
+          call('/teams/' + tt.key + '/remove', { members: [t.key] }).then(function () {
+            S.shell = null;
+            S.said = '';
+            load();
+            toast(t.first + ' is off ' + tIn + ', on no team now.', function () {
+              call('/teams/' + tt.key + '/add', { members: [t.key] }).then(function () { S.shell = null; load(); toast(t.first + ' is back on ' + tIn + '.'); }, fail);
+            });
+          }, function (e2) { off.disabled = false; fail(e2); });
+        });
+        li.appendChild(off);
+        ul.appendChild(li);
+      });
+      root.appendChild(ul);
+    }
+  }
+
+  function personCard(t, all, teams) {
     var held = (!!t.paused || !!all) && !t.archived;
     var li = el('li', 'tr-pcard' + (held ? ' is-paused' : ''));
     var por = el('div', 'tr-portrait');
@@ -3116,6 +3651,7 @@
         all ? 'Automatic testing is off' : t.paused ? t.first + ' does not run' + (t.paused_at ? ', since ' + day(t.paused_at) : '') : t.first + ' runs in automatic testing'));
       status.appendChild(el('span', 'tr-dim', t['default'] ? 'Tests every change' : 'Tests a change when the one who tests every change is unticked, or when asked for by name'));
       li.appendChild(status);
+      if (teams) { li.appendChild(teamPicker(t, teams)); }
       var acts = el('div', 'tr-actions');
       acts.appendChild(runsTick(t));
       acts.appendChild(link('Open ' + t.first, HOME + '/tester/' + t.key, 'tr-btn tr-quiet'));
@@ -3154,19 +3690,8 @@
     por.appendChild(hw);
     leftC.appendChild(por);
     if (!t.archived) {
-      if ((t.teams || []).length) {
-        // Which team they are on: one at most, changed here at once.
-        var opts = [['', 'On no team']].concat(t.teams.map(function (x) { return [x.key, 'Team ' + x.name]; }));
-        var tp = el('div', 'tr-team-pick');
-        tp.appendChild(choose('Team', t.team || '', opts, function (v) {
-          call('/testers/' + t.key + '/team', { team: v }).then(function (j) {
-            S.data.tester = { tester: j.tester, sections: S.data.tester.sections };
-            S.said = firstName + (j.tester.team_name ? ' is on team ' + j.tester.team_name + ' now.' : ' is on no team now.');
-            S.shell = null; load();
-          }, fail);
-        }));
-        leftC.appendChild(tp);
-      }
+      // Which team they are on: one at most, changed here at once, or a new team made for them.
+      leftC.appendChild(teamPicker(t, t.teams || [], true));
       var pbox = el('div', 'tr-pausebox' + (t.paused || t.paused_all ? ' is-paused' : ''));
       var pw = el('div', 'tr-pause-text');
       pw.appendChild(el('b', '', t.paused ? firstName + ' does not run in automatic testing' : t.paused_all
@@ -3441,12 +3966,16 @@
         if (!/^(testers\/new|tester\/[a-z0-9]+\/edit)$/.test(S.sub)) { S.form = null; }
         if (S.sub === 'testers/new' && S.form && S.form.key) { S.form = null; }
         if (S.sub !== 'problems') { S.probView.all = false; }
+        // A new team being made stays open only on Teams; adding people and renaming only on the team's own page.
+        if (S.sub !== 'teams') { S.newTeam = null; }
+        S.addTo = null; S.renaming = false;
         // A try opens on the filter its address names, and on none without one.
         S.tf = /^\d+$/.test(S.sub) ? tfRead(location.search) : tfBlank();
       }
       // The dashboard opens on the kind of jobs its address names, and on All without one.
       if (!S.sub) { S.kind = kindRead(location.search); }
       S.root = el('div', 'tr');
+      whoListeners();
       wrap.appendChild(S.root);
       draw();
       load();

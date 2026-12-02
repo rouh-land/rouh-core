@@ -103,14 +103,7 @@
 .tr-switch.is-on .tr-switch-knob { transform: translateX(16px); background: var(--accent-ink); }
 .tr-switch-state { font-size: 13px; letter-spacing: .02em; color: var(--ink-2); min-width: 2.2em; }
 .tr-switch.is-on .tr-switch-state { color: var(--ink); }
-.tr-runs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 0; margin: 0; padding: 0; }
-.tr-runs-lbl { float: left; padding: 0 2px 0 0; font-size: 13px; color: var(--ink-2); }
-.tr-runs-t { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px 4px 8px; border-radius: 999px;
-  border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; font-size: 14px; font-weight: 600; }
-.tr-runs-t:has(input:checked) { border-color: var(--accent); }
-.tr-runs-t:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-.tr-runs-t input, .tr-runs-one input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.tr-runs.is-off .tr-runs-t { opacity: .7; }
+.tr-runs-one input, .tr-who input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .tr-runs-one { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; }
 .tr-runs-one.is-big { flex: none; }
 
@@ -869,3 +862,70 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 }
 .tr-team-pick { display: flex; margin: 14px 0 4px; }
 .tr-team-pick .tr-choose { flex: 0 1 280px; }
+
+/* Who runs (Petar, 2 December 2026: a tick for each of 13 testers was "too many now"): one button, and a panel under
+   it with a tick for each team that unfolds to its people. It sits over the page, below the header, until closed. */
+.tr-who { position: relative; }
+.tr-who-b { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 14px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: 600 15px/1.2 var(--body); white-space: nowrap; }
+.tr-who-b:hover { border-color: var(--ink-2); }
+.tr-who-b[aria-expanded="true"] { border-color: var(--accent); }
+.tr-who-chev { transition: transform .15s; }
+.tr-who-b[aria-expanded="true"] .tr-who-chev { transform: rotate(180deg); }
+.tr-who-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 380px; max-width: calc(100cqw - 8px);
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+.tr-who-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 2px 8px; }
+.tr-who-off { padding: 0 2px 8px; }
+.tr-who-row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+.tr-who-team { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; min-height: 48px; padding: 4px 2px; cursor: pointer; }
+.tr-who-team b { overflow-wrap: anywhere; }
+.tr-who-n { font-size: 13px; color: var(--ink-2); }
+.tr-who-team:has(input:indeterminate) .tr-who-n { color: var(--warn-t); }
+.tr-who-more { flex: none; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--accent);
+  font: 600 13px/1 var(--body); cursor: pointer; white-space: nowrap; }
+.tr-who-more:hover { background: var(--accent-soft); }
+.tr-who-mem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; padding: 0 0 6px 28px; }
+.tr-who-p { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; }
+@container tr (max-width: 640px) {
+  .tr-auto { margin-left: 0; width: 100%; }
+  .tr-who { position: static; }
+  .tr-auto { position: relative; }
+  .tr-who-panel { left: 0; right: 0; width: auto; max-width: none; }
+  .tr-who-mem { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* People and Teams, the two halves of Testers; a team's card, its page, and the forms to make and fill one. */
+.tr-ptabs { display: flex; gap: 4px; border-bottom: 1.5px solid var(--line); margin-bottom: 16px; }
+.tr-ptab { display: flex; align-items: center; min-height: 44px; padding: 6px 14px; color: var(--ink-2) !important; font-weight: 700;
+  text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+.tr-ptab:hover { color: var(--ink) !important; }
+.tr-ptab[aria-current="page"] { color: var(--ink) !important; border-bottom-color: var(--accent); }
+.tr-finds { margin-top: 6px !important; }
+.tr-team-hrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tr-team-a { color: var(--ink) !important; text-decoration: none; overflow-wrap: anywhere; }
+.tr-team-a:hover { text-decoration: underline; }
+.tr-team-pick { display: grid; gap: 4px; }
+.tr-team-pick .tr-choose { max-width: 320px; }
+.tr-team-note { font-size: 13px; }
+.tr-tcard .tr-h2, .tr .tr-headline { overflow-wrap: anywhere; }
+.tr-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tr-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--surface-2); font-size: 14px; font-weight: 600; }
+.tr-pill.is-paused { color: var(--ink-2); font-weight: 500; }
+.tr-tform { margin-top: 16px; border-color: var(--accent); }
+.tr-tform .tr-field { max-width: 420px; }
+.tr-tpick { display: grid; gap: 12px; }
+.tr-tpick-g { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tr-tpick-g legend { padding: 0; margin-bottom: 6px; }
+.tr-tpick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 8px; }
+.tr-tpick-p { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border-radius: 10px; border: 1.5px solid var(--line); cursor: pointer; }
+.tr-tpick-p:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.tr-tpick-p:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tr-tpick-p input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.tr-team-runs { margin-top: 6px !important; }
+.tr .tr-confirm { margin-top: 16px; }
+.tr-members { list-style: none; margin: 20px 0 0; padding: 0; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; }
+.tr-member { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; }
+.tr-member + .tr-member { border-top: 1px solid var(--line); }
+.tr-member-who { flex: 1 1 240px; display: flex; align-items: center; gap: 12px; }
+.tr-member-words { display: grid; }
+.tr-member-name { color: var(--ink) !important; font-weight: 700; }

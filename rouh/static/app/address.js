@@ -154,6 +154,7 @@ var ADDR = {
 /* The tab's title on a page of Testing (called Trials until 22 November 2026): the page's own name when it said one, then where it is. */
 function trialsTitle(sub, title) {
   var where = sub === 'problems' ? 'Problems' : sub === 'testers' ? 'Testers' : sub === 'testers/new' ? 'New tester'
+    : sub === 'teams' ? 'Teams' : /^team\//.test(sub) ? 'Team'
     : sub === 'how' ? 'How testing works' : /^jobs?\//.test(sub) ? 'Job ' + sub.replace(/^\w+\//, '')
     : /^journey\//.test(sub) ? 'Journey ' + sub.slice(8)
     : /^problem\//.test(sub) ? 'Problem ' + sub.slice(8) : /^tester\//.test(sub) ? 'Tester'
@@ -449,7 +450,7 @@ function addrReadPlace(path, query) {
     // A job (one request, with its journeys) is /jobs/<n> (22 November 2026).
     // Testing was called Trials, at /evolution/trials, until 22 November 2026; the server sends those on,
     // and one read here opens the same page, whose address is then written as /evolution/testing.
-    if ((parts[1] === 'testing' || parts[1] === 'trials') && /^(?:|\d{1,6}|problems|(?:job|journey|jobs)\/\d{1,6}|problem\/\d{1,6}|testers|testers\/new|tester\/[a-z0-9]{1,40}(?:\/edit)?|how)$/
+    if ((parts[1] === 'testing' || parts[1] === 'trials') && /^(?:|\d{1,6}|problems|(?:job|journey|jobs)\/\d{1,6}|problem\/\d{1,6}|testers|testers\/new|tester\/[a-z0-9]{1,40}(?:\/edit)?|teams|team\/[a-z0-9-]{1,40}|how)$/
         .test(parts.slice(2).join('/'))) {
       return { kind: '', id: '', chat: chat, evolution: { page: 'trials', sub: parts.slice(2).join('/') } };
     }

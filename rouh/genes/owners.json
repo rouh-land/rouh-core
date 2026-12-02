@@ -2516,6 +2516,7 @@
     "rouh/models/trials.py",
     "rouh/web/trials.py",
     "rouh/static/trialspage.*",
+    "designs/trials-teams/**",
     "rouh/migrations/0238_trials.py",
     "rouh/migrations/0239_trial_jobs_testers.py",
     "rouh/migrations/0240_trial_mode.py",
