@@ -810,7 +810,10 @@ async def call(scope: Scope, name: str, args) -> dict:
     if ruling.verdict == policy.PENDING:
         return await _pend(scope, name, args, why)
     try:
-        return {"ok": True, "text": await _run(scope, name, args)}
+        # The same facts in fewer tokens, as a chat is given them (`toolresults.compact`).
+        from . import toolresults
+
+        return {"ok": True, "text": toolresults.compact(name, await _run(scope, name, args))}
     except asyncio.TimeoutError:
         return {"ok": False, "text": f"{name} did not finish within {CALL_SECONDS:.0f} seconds."}
 

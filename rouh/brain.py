@@ -33,7 +33,7 @@ import anthropic
 
 from . import (attachments, chatkinds, citing, clock, context_editing, costs, demo, events,
                fetchfallback, heartbeat, keeping, key_trouble, llmlog, location, modelstandard, promptcache, replymode,
-               retrying, rouhlinks, senders, servercalls, spending_limit, telegram_chat, toolsearch, turnmarks, turntrace, untrusted,
+               retrying, rouhlinks, senders, servercalls, spending_limit, telegram_chat, toolresults, toolsearch, turnmarks, turntrace, untrusted,
                worklabel)
 from . import eastereggs
 from . import memory as memory_mod
@@ -2167,6 +2167,10 @@ class Brain:
             window = context_editing.window_tokens(final.usage)
             self._windows[session_id] = window
 
+            # How many messages the request just answered carried: every tool result among them has now
+            # been read whole once, so a later request of this reply may carry it as its stub
+            # (`toolresults.stub_seen`).
+            carried = len(messages)
             messages.append({"role": "assistant", "content": assistant_blocks})
             # What this turn sends back to the model keeps the thinking; what
             # goes in the database does not. Thinking belongs to the turn it
@@ -2238,8 +2242,11 @@ class Brain:
                 _let_it_finish(running)
                 stopped = True
                 break
-            # A file a tool showed is kept as its marker and read in on the request.
+            # Stored whole; carried as its first page when it is long, with a line saying what was left
+            # out and how to read on (`toolresults.page`). A file a tool showed is kept as its marker and
+            # read in on the request.
             stored = results
+            results = toolresults.paged(results)
             if _shows_files(stored):
                 results = attachments.hydrate([{"role": "user", "content": stored}],
                                               self.files)[0]["content"]
@@ -2283,6 +2290,10 @@ class Brain:
             # all, is trimmed now, because then the choice is a cache written
             # again or no answer. Any other chat goes on whole, and if the next
             # request is more than the model can read, the person is told.
+            # The one change between two requests of a reply that pays for itself: a large result the
+            # model has now read whole goes on as its stub, where what the next request saves by not
+            # reading it is more than writing what follows it to the cache again (`toolresults.stub_seen`).
+            messages = _stub_seen(messages, carried, begun, usage, session_id)
             ceiling = context_editing.ceiling(request["model"])
             if rules.trims and window > ceiling:
                 messages = await self._edit_context(messages, emit, rules, window=window,
@@ -2560,7 +2571,8 @@ class Brain:
             return {
                 "type": "tool_result",
                 "tool_use_id": block.id,
-                "content": _result_content(payload),
+                # The same facts in fewer tokens (`toolresults.compact`); this is what is stored and sent.
+                "content": toolresults.compact(block.name, _result_content(payload)),
                 **({"is_error": True} if not ok else {}),
             }
 
@@ -2822,6 +2834,24 @@ def _result_content(payload):
     if isinstance(payload, untrusted.Blocks):
         return list(payload)
     return payload if isinstance(payload, str) else json.dumps(payload)
+
+
+def _stub_seen(messages: list, carried: int, start: int, usage: dict, where: str = "") -> list:
+    """This reply's large results that a request has read whole, as stubs where that pays
+    (`toolresults.stub_seen`), counted on the turn's usage. Never raises: a stub not made only costs a
+    cache read."""
+    try:
+        messages, did = toolresults.stub_seen(messages, carried, start)
+    except Exception:  # noqa: BLE001 - never an answer lost to saving
+        log.exception("stubbing this reply's read results failed")
+        return messages
+    if did["results"]:
+        usage["stubbed_in_reply"] = usage.get("stubbed_in_reply", 0) + did["results"]
+        usage["stubbed_chars"] = usage.get("stubbed_chars", 0) + did["characters"]
+        log.info("stubbed in the reply, in %s: %d read result(s), %s characters out of every later request, "
+                 "%s characters after them written to the cache again", where, did["results"],
+                 f"{did['characters']:,}", f"{did['tail']:,}")
+    return messages
 
 
 def _shows_files(results) -> bool:

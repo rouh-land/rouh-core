@@ -90,9 +90,9 @@ import re
 import time
 from types import SimpleNamespace
 
-from . import (attachments, chatkinds, citing, context_editing, costs, key_trouble, llmlog, modelstandard, replymode, retrying, spending_limit,
+from . import (toolresults, attachments, chatkinds, citing, context_editing, costs, key_trouble, llmlog, modelstandard, replymode, retrying, spending_limit,
                toolsearch, turnmarks, worklabel)
-from .brain import (_first_of, _is_stopped, _let_it_finish, _said_timing, _shallow, _shows_files,
+from .brain import (_first_of, _is_stopped, _let_it_finish, _said_timing, _shallow, _shows_files, _stub_seen,
                     _split_sentences, _Stopped, _timed, _without_marks)
 from .config import OPENAI
 
@@ -1154,6 +1154,9 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
                         "ok": True, "summary": toolsearch.said_loaded(names),
                         "results": [{"title": n, "url": ""} for n in names], "where": "rouh"})
         searched_here = bool(now.client_searches)
+        # How many messages the request just answered carried, each result in them now read whole once
+        # (`toolresults.stub_seen`).
+        carried = len(messages)
         messages.append({"role": "assistant", "content": blocks, ITEMS: raw})
         kept = _without_marks(blocks)
         if kept:
@@ -1190,6 +1193,8 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
             stopped = True
             break
         as_kept = results
+        # Stored whole, carried a page at a time when long (`toolresults.page`), as for Claude.
+        results = toolresults.paged(results)
         if _shows_files(as_kept):
             # A file a tool showed is kept as its marker and read in on the request.
             results = attachments.hydrate([{"role": "user", "content": as_kept}],
@@ -1208,6 +1213,8 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
         # the next one has cached, unless the window is about to be more than
         # Luna can read at all (`context_editing.ceiling`), and only in
         # General, as for Claude.
+        # A large result Luna has read whole goes on as its stub, where that pays, as for Claude.
+        messages = _stub_seen(messages, carried, asked_at + 1, now.usage, session_id)
         ceiling = context_editing.ceiling(model)
         if rules.trims and window > ceiling:
             messages = await brain._edit_context(messages, emit, rules, window=window,

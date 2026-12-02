@@ -19,8 +19,9 @@ import re
 
 log = logging.getLogger("rouh.recall")
 
-#: The most of one result given back in one call, in characters; the rest is had with `offset`.
-PART = 100_000
+#: The most of one result given back in one call, in characters; the rest is had with `offset`. The size of
+#: the page a long result is first carried as (`toolresults.PAGE`), so reading on goes a page at a time.
+PART = 64_000
 #: The most messages read for one id.
 MOST_ROWS = 200
 #: What an id may look like: a tool call's id from either provider, or `file:` and an attachment's.
@@ -141,6 +142,11 @@ def answer(chat_id: str, which: str, offset: int = 0, store=None):
     text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
     offset = max(0, int(offset or 0))
     raw = text[offset:offset + PART]
+    if offset + PART < len(text):
+        # Cut at a line, as the first page was (`toolresults.page`), so no line is read in two halves.
+        nl = raw.rfind("\n")
+        if nl > PART // 2:
+            raw = raw[:nl + 1]
     if offset == 0 and len(text) <= PART:
         return f"{head}\n{text}"
     end = offset + len(raw)

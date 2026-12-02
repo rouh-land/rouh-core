@@ -87,6 +87,7 @@
     "rouh/retrying.py",
     "rouh/context_editing.py",
     "rouh/recall.py",
+    "rouh/toolresults.py",
     "rouh/servercalls.py",
     "rouh/subagent.py",
     "rouh/toolsearch.py",
