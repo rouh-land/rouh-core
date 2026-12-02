@@ -1250,8 +1250,11 @@ def job(who, number) -> dict:
                     count=len(trials), problems=probs)
 
 
-def edit_job(who, number, *, name=None, goal=None, covers=None) -> dict:
+def edit_job(who, number, *, name=None, goal=None, covers=None, page=None) -> dict:
     j = _job(who, number)
+    if page is not None:
+        # Where its tries begin: a page of Rouh by its path, or a public site's whole address (https://rouh.land).
+        j.page = _cut(page_of(page), 400)
     if name is not None:
         if not _cut(name, 160):
             raise Refused("A journey needs a name, such as: Sign up and sign in for the first time.")
@@ -1263,6 +1266,65 @@ def edit_job(who, number, *, name=None, goal=None, covers=None) -> dict:
     j.updated_at = _now()
     j.save()
     return job(who, number)
+
+
+def delete_try(who, number) -> dict:
+    """A try taken out for good, only on the owner's own words (Petar, 2 December 2026: Helia's two tries of
+    rouh.land that opened Rouh's Guide instead). Its steps, screenshots and sightings go with it; a problem only it
+    found goes too, and one also seen elsewhere keeps its other sightings, counted again from them. A journey left
+    with no try goes, and so does a job left with no journey. A try still going is never taken out."""
+    import shutil
+
+    M = _m()
+    t = _trial(who, number)
+    if t.state in ("queued", "running"):
+        raise Refused(f"Test run {t.number} is still going: it can be taken out once it has ended.")
+    W = _whose(who)
+    sights = list(M.TrialSighting.objects.filter(**W, trial_id=t.id))
+    pids = {x.problem_id for x in sights}
+    gone, kept = [], []
+    from django.db import transaction
+
+    with transaction.atomic():
+        M.TrialSighting.objects.filter(**W, trial_id=t.id).delete()
+        M.TrialProblemNumber.objects.filter(**W, trial_id=t.id).delete()
+        M.TrialWave.objects.filter(**W, trial_id=t.id).delete()
+        M.TrialStep.objects.filter(**W, trial_id=t.id).delete()
+        for p in M.TrialProblem.objects.filter(**W, id__in=pids):
+            rest = list(M.TrialSighting.objects.filter(**W, problem_id=p.id).order_by("at"))
+            if not rest:
+                M.TrialNote.objects.filter(**W, problem_id=p.id).delete()
+                M.TrialProblemNumber.objects.filter(**W, problem_id=p.id).delete()
+                gone.append(p.number)
+                p.delete()
+                continue
+            p.count = len(rest)
+            p.personas = sorted({x.persona for x in rest if x.persona})
+            p.how_bad = min((x.how_bad for x in rest), key=lambda h: HOW_BAD.index(h) if h in HOW_BAD else 9)
+            p.first_at, p.last_at = rest[0].at, rest[-1].at
+            p.save(update_fields=["count", "personas", "how_bad", "first_at", "last_at"])
+            kept.append(p.number)
+        job_gone = request_gone = None
+        if t.job_id and not M.Trial.objects.filter(**W, job_id=t.job_id).exclude(id=t.id).exists():
+            j = M.TrialJob.objects.filter(**W, id=t.job_id).first()
+            if j is not None:
+                job_gone = j.number
+                rid = j.request_id
+                j.delete()
+                if rid and not M.TrialJob.objects.filter(**W, request_id=rid).exists():
+                    r = M.TrialRequest.objects.filter(**W, id=rid).first()
+                    if r is not None:
+                        request_gone = r.number
+                        r.delete()
+        tid = t.id
+        t.delete()
+    shutil.rmtree(shots_dir(who, tid), ignore_errors=True)
+    said = (f"Test run {number} is taken out, with {len(gone)} problem{'s' if len(gone) != 1 else ''} only it found"
+            + (f"; {len(kept)} also seen elsewhere keep their other sightings" if kept else "")
+            + (f"; journey {job_gone} had no other try and went too" if job_gone else "")
+            + (f", and job {request_gone} with it" if request_gone else "") + ".")
+    return {"number": int(number), "problems_gone": gone, "problems_kept": kept, "journey_gone": job_gone,
+            "job_gone": request_gone, "said": said}
 
 
 def _job_for(who, *, job_no=None, name: str = "", subject: str = "", goal: str = "", page: str = "", gene: str = "",
@@ -2729,5 +2791,5 @@ __all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BR
            "broken", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
-           "draft_tester", "jobs", "job", "edit_job", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
+           "draft_tester", "jobs", "job", "edit_job", "delete_try", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
            "fix_chosen", "chosen"]

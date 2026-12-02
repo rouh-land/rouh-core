@@ -13,7 +13,9 @@
                                                 with what they were given, which is never kept
     rouh-trial jobs [--persona vesela]          what is being tested, the one tried most lately first
     rouh-trial job 3                            one job, with its tries and who did each
-    rouh-trial job-edit 3 [--name ...] [--goal ...] [--covers "what it covers"]
+    rouh-trial job-edit 3 [--name ...] [--goal ...] [--covers "what it covers"] [--page https://rouh.land]
+    rouh-trial delete 477 479                   take tries out for good, only on the person's own words: their
+                                                steps, and the problems only they found; an emptied journey too
     rouh-trial queue --page /evolution/testing | --page https://rouh.land | --gene trials --goal "You want to ..."
                      [--persona boris] [--desk] [--job-number 152]
                      [--subject "..."] [--wait]   Rouh starts a run that stands a test world up and runs it
@@ -556,8 +558,10 @@ def main(argv=None) -> None:
     j1.add_argument("job")
     je = sub.add_parser("job-edit")
     je.add_argument("job")
-    for name in ("name", "goal", "covers"):
+    for name in ("name", "goal", "covers", "page"):
         je.add_argument("--" + name, default=None)
+    dl = sub.add_parser("delete")
+    dl.add_argument("trial", nargs="+")
     ls = sub.add_parser("list")
     ls.add_argument("--persona", default="")
     rd = sub.add_parser("read")
@@ -621,8 +625,14 @@ def main(argv=None) -> None:
                   f"{t['problems']} problems ({t['open']} open)")
         return
     if a.cmd == "job-edit":
-        j = call({"action": "job_edit", "job": a.job, "name": a.name, "goal": a.goal, "covers": a.covers})["job"]
-        print(f"Job {j['number']}: {j['name']}. Covers: {j['covers'] or '-'}")
+        j = call({"action": "job_edit", "job": a.job, "name": a.name, "goal": a.goal, "covers": a.covers,
+                  "page": a.page})["job"]
+        print(f"Job {j['number']}: {j['name']}. Page: {j.get('page') or '-'}. Goal: {j.get('goal') or '-'}. "
+              f"Covers: {j['covers'] or '-'}")
+        return
+    if a.cmd == "delete":
+        for n in a.trial:
+            print(call({"action": "delete", "trial": n})["said"])
         return
     if a.cmd in ("tester-add", "tester-edit"):
         fields = {k: getattr(a, k) for k in ("name", "job", "city", "short", "them", "device") if getattr(a, k)}

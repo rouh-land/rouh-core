@@ -489,8 +489,12 @@ async def _internal(me, b, action: str, by: str):
     if action == "job_edit":
         got = await asyncio.to_thread(lambda: trials.edit_job(
             me, b.get("job"), name=b.get("name") or None, goal=b.get("goal") or None,
-            covers=b.get("covers") if b.get("covers") is not None else None))
+            covers=b.get("covers") if b.get("covers") is not None else None, page=b.get("page") or None))
         return answer({"ok": True, "job": got})
+    if action == "delete":
+        # Only on the owner's own words: a try, its steps and the problems only it found, for good.
+        got = await asyncio.to_thread(trials.delete_try, me, b.get("trial"))
+        return answer({"ok": True, **got})
     if action == "tester_remove":
         got = await asyncio.to_thread(trials.remove_tester, me, str(b.get("persona") or ""))
         return answer({"ok": True, "tester": got})
@@ -508,5 +512,5 @@ async def _internal(me, b, action: str, by: str):
                                        device=str(b.get("device") or ""))
         return answer({"ok": True, "trial": got, "said": got.get("said", "")})
     return answer({"ok": False, "error": "action is start, step, finish, broken, list, read, problems, problem, "
-                                         "record, sighting, reopen, personas, persona, default, queue, jobs, job, "
+                                         "record, sighting, reopen, personas, persona, default, queue, jobs, job, delete, "
                                          "job_edit, tester_add, tester_edit or tester_remove."}, status=400)
