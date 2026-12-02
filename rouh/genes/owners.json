@@ -2525,6 +2525,7 @@
     "rouh/migrations/0271_trial_problem_numbers.py",
     "rouh/migrations/0272_trial_problem_fixed_by_wave.py",
     "rouh/migrations/0294_trial_step_model.py",
+    "rouh/migrations/0299_trial_teams.py",
     "bin/rouh-trial"
    ]
   },

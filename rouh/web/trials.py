@@ -70,7 +70,7 @@ def _everything(me, g=None) -> dict:
     from rouh import trials
 
     g = g or {}
-    return {"ok": True, "jobs": trials.jobs(me, tester=g.get("persona", ""), result=g.get("result", "")),
+    return {"ok": True, "jobs": trials.jobs(me, tester=g.get("persona", ""), result=g.get("result", ""), team=g.get("team", "")),
             # Forty of the newest tries: enough for the Atlas's latest row, its week of bars and each job's
             # newest try against its one before (`trialspage.js`, the Page atlas design, 7 November 2026).
             "trials": trials.listing(me, limit=40), "counts": trials.counts(me), "personas": trials.personas(me),
@@ -78,6 +78,9 @@ def _everything(me, g=None) -> dict:
             # Each with its summary and whether the person (manual) or Rouh (automatic) started it.
             "requests": trials.requests(me),
             "testers": trials.testers(me), "paused_all": trials.paused_all(me) is not None,
+            # The teams, each with its testers (Petar, 2 December 2026): the Start dialog ticks a whole team at once.
+            "teams": [{"key": t["key"], "name": t["name"], "members": [m["key"] for m in t["members"]]}
+                      for t in trials.teams(me)],
             "default": trials.default_persona(me), "owner": _owner_name(me),
             "rounds": trials.ROUNDS, "verdicts": trials.VERDICTS}
 
@@ -185,9 +188,10 @@ async def problems(request: HttpRequest):
         got = await asyncio.to_thread(lambda: {
             "ok": True, "problems": trials.problems(me, status=g.get("status", ""), source=g.get("source", ""),
                                                     persona_id=g.get("persona", ""), screen=g.get("screen", ""),
-                                                    job=g.get("job") or None),
+                                                    job=g.get("job") or None, team=g.get("team", "")),
             "counts": trials.counts(me), "screens": trials.screens(me), "personas": trials.personas(me),
-            "testers": trials.testers(me, archived=True), "jobs": [{"number": j["number"], "name": j["name"]}
+            "testers": trials.testers(me, archived=True),
+            "teams": [{"key": t["key"], "name": t["name"]} for t in trials.teams(me)], "jobs": [{"number": j["number"], "name": j["name"]}
                                                                     for j in trials.jobs(me)],
             "owner": _owner_name(me), "names": trials.HOW_BAD_NAMES, "verdicts": trials.VERDICTS})
     except trials.Refused as exc:
@@ -315,6 +319,7 @@ async def testers(request: HttpRequest):
     from rouh import trials
 
     return await _do(request, _sync(lambda me, b: {"testers": trials.testers(me, archived=bool(b.get("archived"))),
+                                                   "teams": trials.teams(me),
                                                    "default": trials.default_persona(me),
                                                    "paused_all": trials.paused_all(me) is not None,
                                                    "sections": list(trials.SECTIONS)}))
@@ -352,6 +357,14 @@ async def remove_tester(request: HttpRequest, key: str):
     from rouh import trials
 
     return await _do(request, _sync(lambda me, b: {"tester": trials.remove_tester(me, key)}))
+
+
+@only("POST")
+async def tester_team(request: HttpRequest, key: str):
+    """Put one tester on a team, or on none (`team` ""), from their page."""
+    from rouh import trials
+
+    return await _do(request, _sync(lambda me, b: {"tester": trials.set_tester_team(me, key, str(b.get("team") or ""))}))
 
 
 @only("POST")

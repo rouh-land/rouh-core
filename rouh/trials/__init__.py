@@ -294,9 +294,14 @@ def _tester_rows(who, *, archived: bool = False):
     return q if archived else q.filter(archived_at__isnull=True)
 
 
-def tester_brief(row) -> dict:
-    """A tester as a list shows them, and as the old persona dicts were: {id, name, first, short, ...}."""
-    return {"id": row.key, "key": row.key, "name": row.name, "first": row.name.split()[0] if row.name else row.key,
+def tester_brief(row, team_names: dict | None = None) -> dict:
+    """A tester as a list shows them, and as the old persona dicts were: {id, name, first, short, ...}, with the team
+    they are on. `team_names` is {team key: name}, read once for a whole list."""
+    team = getattr(row, "team", "") or ""
+    if team and team_names is None:
+        team_names = _team_names(_Whose(row.org_id, row.user_id))
+    return {"team": team if team and team in (team_names or {}) else "",
+            "team_name": (team_names or {}).get(team, "") if team else "", "id": row.key, "key": row.key, "name": row.name, "first": row.name.split()[0] if row.name else row.key,
             "short": row.short, "device": row.device, "them": row.them, "age": row.age, "job": row.job,
             "city": row.city, "archived": row.archived_at is not None, "made_by": row.made_by,
             "paused": row.paused_at is not None, "paused_at": row.paused_at, "skipped": row.skipped or 0,
@@ -305,7 +310,8 @@ def tester_brief(row) -> dict:
 
 def personas(who) -> list[dict]:
     """Every tester who has not been removed, oldest first."""
-    return [tester_brief(r) for r in _tester_rows(who).order_by("created_at", "id")]
+    tn = _team_names(who)
+    return [tester_brief(r, tn) for r in _tester_rows(who).order_by("created_at", "id")]
 
 
 def _tester(who, pid: str, *, archived: bool = True):
@@ -382,7 +388,8 @@ def testers(who, *, archived: bool = False) -> list[dict]:
     counts = _tester_counts(who)
     rows = sorted(_tester_rows(who, archived=archived), key=lambda r: (r.archived_at is not None, r.key != default,
                                                                        r.created_at))
-    return [{**tester_brief(r), "default": r.key == default, "tries": counts["tries"].get(r.key, 0),
+    tn = _team_names(who)
+    return [{**tester_brief(r, tn), "default": r.key == default, "tries": counts["tries"].get(r.key, 0),
              "running": counts["running"].get(r.key, 0), "problems": counts["found"].get(r.key, 0)} for r in rows]
 
 
@@ -516,7 +523,7 @@ def tester_read(who, pid: str) -> dict:
             "running": counts["running"].get(r.key, 0), "paused_all": paused_all(who) is not None,
             "sections": profile_sections(r), "tries": tries, "tries_count": counts["tries"].get(r.key, 0),
             "problems": counts["found"].get(r.key, 0), "created_at": r.created_at, "updated_at": r.updated_at,
-            "text": r.profile}
+            "text": r.profile, "teams": [{"key": k, "name": n} for k, n in _team_names(who).items()]}
 
 
 def persona_read(who, pid: str) -> dict:
@@ -581,6 +588,180 @@ def remove_tester(who, pid: str) -> dict:
     r.archived_at = _now()
     r.save(update_fields=["archived_at"])
     return tester_brief(r)
+
+
+# --- teams ---------------------------------------------------------------------------------------
+#
+# Petar, 2 December 2026: "can we setup teams in the testing feature. I want to have separate people for separate
+# jobs and it needs to be clear who is who ... Then I want to be able to say what I want to test by team X not person
+# X." A team (`TrialTeam`) has a name and its testers; a tester is on one team at most (`TrialTester.team`), so every
+# place that names a tester can say which team they are on. Asking a team to test something starts one try for each
+# of its testers, all in one job.
+
+
+def _team_key(name: str) -> str:
+    words = re.sub(r"^\s*team\s+", "", str(name or ""), flags=re.I)
+    return re.sub(r"[^a-z0-9]+", "-", words.lower()).strip("-")[:40] or "team"
+
+
+def _team_names(who) -> dict:
+    """{team key: its name} for every team of this person, in the order they were made."""
+    return dict(_m().TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id").values_list("key", "name"))
+
+
+def _tester_teams(who) -> dict:
+    """{tester key: team name} for every tester on a team, the removed ones too, so an old try says the team."""
+    tn = _team_names(who)
+    return {k: tn[t] for k, t in _m().TrialTester.objects.filter(**_whose(who)).exclude(team="").values_list("key", "team")
+            if t in tn}
+
+
+def _team(who, ref):
+    """A team by its key or its name, with or without the word team: "UX", "team ux", "Rouh Launch", "rouh-launch"."""
+    want = str(ref or "").strip()
+    if not want:
+        raise NotFound("Say which team.")
+    rows = list(_m().TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id"))
+    key = _team_key(want)
+    for r in rows:
+        if r.key == key or r.name.lower() == want.lower() or _team_key(r.name) == key:
+            return r
+    raise NotFound(f"There is no team called {want}: there are "
+                   + (", ".join(r.name for r in rows) or "none yet") + ".")
+
+
+def team_members(who, ref, *, paused_too: bool = True) -> list[dict]:
+    """The testers on a team, oldest first, the removed ones left out."""
+    t = _team(who, ref)
+    tn = {t.key: t.name}
+    rows = _tester_rows(who).filter(team=t.key).order_by("created_at", "id")
+    return [tester_brief(r, tn) for r in rows if paused_too or r.paused_at is None]
+
+
+def team_dict(who, t, *, members: list | None = None) -> dict:
+    members = members if members is not None else team_members(who, t.key)
+    return {"key": t.key, "name": t.name, "members": members, "count": len(members),
+            "created_at": t.created_at, "updated_at": t.updated_at}
+
+
+def teams(who) -> list[dict]:
+    """Every team with its testers, in the order they were made, and the testers on no team."""
+    rows = list(_m().TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id"))
+    tn = {t.key: t.name for t in rows}
+    by: dict = {}
+    for r in _tester_rows(who).order_by("created_at", "id"):
+        by.setdefault(r.team if r.team in tn else "", []).append(tester_brief(r, tn))
+    return [team_dict(who, t, members=by.get(t.key, [])) for t in rows]
+
+
+def team_line(t: dict) -> str:
+    return (f"Team {t['name']} ({t['key']}): " + (", ".join(m["first"] for m in t["members"]) or "nobody yet")
+            + f". Page: /evolution/testing/testers#team-{t['key']}")
+
+
+def _testers_named(who, names) -> list:
+    if isinstance(names, str):
+        names = [n for n in re.split(r"\s*(?:,|&|\+|\band\b)\s*", names) if n.strip()]
+    out = []
+    for n in names or []:
+        r = _tester(who, n, archived=False)
+        if r not in out:
+            out.append(r)
+    return out
+
+
+def team_create(who, name: str, members=None) -> dict:
+    """A new team, with the testers named on it (each moved off any team they were on)."""
+    name = _cut(name, 60)
+    name = re.sub(r"^\s*team\s+", "", name, flags=re.I).strip()
+    if not name:
+        raise Refused("A team needs a name, such as UX.")
+    key = _team_key(name)
+    if key in ("new", "none"):
+        raise Refused(f"A team cannot be called {name}.")
+    M = _m()
+    if M.TrialTeam.objects.filter(**_whose(who), key=key).exists():
+        raise Refused(f"There is a team called {name} already.")
+    rows = _testers_named(who, members)
+    now = _now()
+    M.TrialTeam.objects.create(**_whose(who), key=key, name=name, created_at=now, updated_at=now)
+    for r in rows:
+        r.team, r.updated_at = key, now
+        r.save(update_fields=["team", "updated_at"])
+    return team_dict(who, _team(who, key))
+
+
+def team_rename(who, ref, name: str) -> dict:
+    """A team called something else. Its key, and so its address, changes with it; its testers come along."""
+    t = _team(who, ref)
+    name = re.sub(r"^\s*team\s+", "", _cut(name, 60), flags=re.I).strip()
+    if not name:
+        raise Refused("Say the team's new name.")
+    key = _team_key(name)
+    M = _m()
+    if key != t.key and M.TrialTeam.objects.filter(**_whose(who), key=key).exists():
+        raise Refused(f"There is a team called {name} already.")
+    from django.db import transaction
+
+    with transaction.atomic():
+        M.TrialTester.objects.filter(**_whose(who), team=t.key).update(team=key, updated_at=_now())
+        t.key, t.name, t.updated_at = key, name, _now()
+        t.save(update_fields=["key", "name", "updated_at"])
+    return team_dict(who, t)
+
+
+def team_add(who, ref, members) -> dict:
+    """Testers put on a team. A tester is on one team, so one already on another moves."""
+    t = _team(who, ref)
+    rows = _testers_named(who, members)
+    if not rows:
+        raise Refused("Say which testers to put on the team.")
+    now = _now()
+    for r in rows:
+        r.team, r.updated_at = t.key, now
+        r.save(update_fields=["team", "updated_at"])
+    return team_dict(who, t)
+
+
+def team_remove(who, ref, members) -> dict:
+    """Testers taken off a team: they stay testers, on no team."""
+    t = _team(who, ref)
+    rows = _testers_named(who, members)
+    if not rows:
+        raise Refused("Say which testers to take off the team.")
+    off = [r for r in rows if r.team == t.key]
+    if not off:
+        raise Refused(", ".join(r.name.split()[0] for r in rows) + f" {'is' if len(rows) == 1 else 'are'} not on team {t.name}.")
+    now = _now()
+    for r in off:
+        r.team, r.updated_at = "", now
+        r.save(update_fields=["team", "updated_at"])
+    return team_dict(who, t)
+
+
+def team_delete(who, ref) -> dict:
+    """A team taken away. Its testers stay testers, on no team, and their old tries are untouched."""
+    t = _team(who, ref)
+    M = _m()
+    names = [r.name.split()[0] for r in _tester_rows(who, archived=True).filter(team=t.key)]
+    M.TrialTester.objects.filter(**_whose(who), team=t.key).update(team="", updated_at=_now())
+    t.delete()
+    return {"key": t.key, "name": t.name, "freed": names}
+
+
+def set_tester_team(who, pid: str, ref: str) -> dict:
+    """One tester's team, from their page: a team's key, or "" for none."""
+    r = _tester(who, pid, archived=False)
+    r.team = _team(who, ref).key if str(ref or "").strip() else ""
+    r.updated_at = _now()
+    r.save(update_fields=["team", "updated_at"])
+    return tester_read(who, r.key)
+
+
+def team_keys(who, ref) -> list[str]:
+    """The keys of a team's testers, the removed ones too, for narrowing a list to what the team did."""
+    t = _team(who, ref)
+    return list(_m().TrialTester.objects.filter(**_whose(who), team=t.key).values_list("key", flat=True))
 
 
 DRAFT = """You write the profile of a made-up person who will test an app called Rouh, a personal assistant on the phone and computer. The person is played by a model, so the profile is written TO them, in the second person ("You are ...", "You live ..."), and it must be detailed and concrete enough that they behave like a real, particular person: their patience, how they read, which words they know and which they do not, what annoys them.
@@ -797,10 +978,11 @@ def shot_key(t) -> str:
     return str(t.id)
 
 
-def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
+def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: dict | None = None) -> dict:
     who = _Whose(t.org_id, t.user_id)
     names = names if names is not None else _names(who)
     out = {"number": t.number, "persona": t.persona, "persona_name": names.get(t.persona) or t.persona.title(),
+           "team_name": (teams_of if teams_of is not None else _tester_teams(who)).get(t.persona, ""),
            "goal": t.goal, "subject": t.subject or t.page or "", "gene": t.gene, "page": t.page,
            "round": t.round, "first": None, "state": t.state, "passed": t.state == "passed",
            "managed": t.managed, "nearly_gave_up": t.nearly_gave_up, "ending": t.ending, "steps": t.steps,
@@ -864,17 +1046,20 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
     return out
 
 
-def listing(who, *, persona_id: str = "", since: float | None = None, limit: int = 200, job: int | None = None) -> list[dict]:
+def listing(who, *, persona_id: str = "", since: float | None = None, limit: int = 200, job: int | None = None,
+            team: str = "") -> list[dict]:
     settle_waves(who)
     q = _m().Trial.objects.filter(**_whose(who))
     if persona_id:
         q = q.filter(persona=_tester(who, persona_id).key)
+    if team:
+        q = q.filter(persona__in=team_keys(who, team))
     if since:
         q = q.filter(created_at__gte=since)
     if job:
         q = q.filter(job_id=_job(who, job).id)
-    names = _names(who)
-    return [trial_dict(t, names=names) for t in q.order_by("-created_at", "-number")[:limit]]
+    names, teams_of = _names(who), _tester_teams(who)
+    return [trial_dict(t, names=names, teams_of=teams_of) for t in q.order_by("-created_at", "-number")[:limit]]
 
 
 def _trial(who, number):
@@ -998,7 +1183,7 @@ def job_dict(j, *, tries: list | None = None, latest=None, count: int = 0, probl
     return out
 
 
-def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
+def jobs(who, *, tester: str = "", result: str = "", team: str = "") -> list[dict]:
     """Every job, the one tried most lately first, with its latest result, its tries and its open problems.
     Who tried each is not said here: only once a job is opened."""
     M = _m()
@@ -1012,6 +1197,8 @@ def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
     probs = {p.id: p for p in M.TrialProblem.objects.filter(
         **_whose(who), id__in=set().union(*pids.values()) if pids else []).only("id", "status", "verdict")}
     key = _tester(who, tester).key if tester else ""
+    crew = set(team_keys(who, team)) if team else set()
+    teams_of = _tester_teams(who)
     reqs = {r.id: r for r in M.TrialRequest.objects.filter(**_whose(who), id__in={j.request_id for j in rows if j.request_id})}
     names = _names(who)
     # A job with no title of its own is named from its journeys: all of them are in `rows` already.
@@ -1028,6 +1215,8 @@ def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
         mine = by_job.get(j.id, [])
         if key and not any(t.persona == key for t in mine):
             continue
+        if team and not any(t.persona in crew for t in mine):
+            continue
         latest = mine[-1] if mine else None
         if result and (latest.state if latest else "none") != result:
             continue
@@ -1035,6 +1224,7 @@ def jobs(who, *, tester: str = "", result: str = "") -> list[dict]:
                      request=reqs.get(j.request_id) or False, request_names=journeys_of.get(j.request_id, []))
         # Each attempt in a line: who, its result and how many problems it found (the dashboard's journeys).
         d["attempts"] = [{"number": t.number, "persona": t.persona, "persona_name": names.get(t.persona) or t.persona.title(),
+                          "team_name": teams_of.get(t.persona, ""),
                           "state": t.state, "mode": t.mode or "auto", "created_at": t.created_at,
                           "device": device_of(t.device), "device_name": DEVICE_NAMES[device_of(t.device)],
                           "found_n": found_n.get(t.id, 0)} for t in reversed(mine)]
@@ -1228,6 +1418,7 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
         per_j.setdefault(t_job[tid], set()).add(pid)
         per_req.setdefault(j_req[t_job[tid]], set()).add(pid)
     names = _names(who) if attempts else {}
+    teams_of = _tester_teams(who) if attempts else {}
 
     def tally(d: dict, ids) -> dict:
         for pid in ids:
@@ -1263,7 +1454,7 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
                             per_j.get(j.id, ())))
             jd["attempts"] = [{"number": t.number, "persona": t.persona,
                                "persona_name": names.get(t.persona) or t.persona.title(), "state": t.state,
-                               "managed": t.managed, "mode": t.mode or "auto", "created_at": t.created_at,
+                               "team_name": teams_of.get(t.persona, ""), "managed": t.managed, "mode": t.mode or "auto", "created_at": t.created_at,
                                "device": device_of(t.device), "device_name": DEVICE_NAMES[device_of(t.device)],
                                "started_at": t.started_at, "found_n": len(per_try.get(t.id, ())),
                                # Its own problems where they stand now, for the small ring on its row.
@@ -1475,13 +1666,15 @@ STATE_WORDS = {"passed": "passed", "failed": "did not pass", "running": "running
 
 
 def tries_index(who, *, persona_id: str = "", job: int | None = None, request: int | None = None,
-                state: str = "", device: str = "", since: float | None = None) -> list[dict]:
+                state: str = "", device: str = "", since: float | None = None, team: str = "") -> list[dict]:
     """Every try that matches, newest first, as the few fields of its line in the index: never cut, read in a
     handful of queries whatever their number."""
     M = _m()
     q = M.Trial.objects.filter(**_whose(who))
     if persona_id:
         q = q.filter(persona=_tester(who, persona_id).key)
+    if team:
+        q = q.filter(persona__in=team_keys(who, team))
     if job:
         q = q.filter(job_id=_job(who, job).id)
     if request:
@@ -1501,11 +1694,11 @@ def tries_index(who, *, persona_id: str = "", job: int | None = None, request: i
                .values("id", "number", "name", "request_id")}
     reqs = dict(M.TrialRequest.objects.filter(**_whose(who), id__in={j["request_id"] for j in jobs_by.values()
                                                                      if j["request_id"]}).values_list("id", "number"))
-    names = _names(who)
+    names, teams_of = _names(who), _tester_teams(who)
     out = []
     for r in rows:
         j = jobs_by.get(r["job_id"]) or {}
-        out.append({"number": r["number"], "persona": r["persona"],
+        out.append({"number": r["number"], "persona": r["persona"], "team_name": teams_of.get(r["persona"], ""),
                     "persona_name": names.get(r["persona"]) or r["persona"].title(), "state": r["state"],
                     "device_name": DEVICE_NAMES[device_of(r["device"])], "mode": r["mode"] or "auto",
                     "created_at": r["created_at"], "job": j.get("number"), "job_name": j.get("name") or "",
@@ -1516,7 +1709,7 @@ def tries_index(who, *, persona_id: str = "", job: int | None = None, request: i
 def try_index_line(t: dict) -> str:
     """One try in the index: number, date, tester, journey, job, screen, result."""
     when = time.strftime("%Y-%m-%d", time.localtime(t["created_at"]))
-    return (f"Try {t['number']} | {when} | {t['persona_name']} | "
+    return (f"Try {t['number']} | {when} | {t['persona_name']}" + (f" ({t['team_name']})" if t.get("team_name") else "") + " | "
             + (f"journey {t['job']}" if t.get("job") else "no journey")
             + (f" | job {t['request']}" if t.get("request") else "")
             + f" | {t['device_name'].lower()} | {STATE_WORDS.get(t['state'], t['state'])}"
@@ -1591,7 +1784,9 @@ def problem_dict(p, *, sightings: bool = True, notes: bool = False, names: dict 
     nums = (numbers if numbers is not None else _numbers_of(who, [p.id])).get(p.id, [])
     brief = (problem_brief(p, notes=pre["notes"], reviewed=pre["reviewed"], waves=pre["waves"]) if pre
              else problem_brief(p, notes=_note_counts(who, [p.id])))
+    tt = pre["teams_of"] if pre and "teams_of" in pre else _tester_teams(who)
     out = {**brief, "numbers": nums, "home": nums[0] if nums else None,
+           "persona_teams": {k: tt[k] for k in (p.personas or []) if tt.get(k)},
            "gene": p.gene, "closed_at": p.closed_at,
            "closed_by": None, "closed_note": p.closed_note, "first_at": p.first_at, "last_at": p.last_at,
            "verdict_at": p.verdict_at}
@@ -1604,6 +1799,7 @@ def problem_dict(p, *, sightings: bool = True, notes: bool = False, names: dict 
                 "number", flat=True).first()
     if sightings:
         names = names if names is not None else _names(who)
+        teams_of = tt
         if pre:
             rows = pre["sightings"].get(p.id, [])
             trials, jobs_of = pre["trials"], pre["jobs"]
@@ -1628,6 +1824,7 @@ def problem_dict(p, *, sightings: bool = True, notes: bool = False, names: dict 
             out["sightings"].append({
                 "quote": r.quote, "how_bad": r.how_bad, "source": r.source, "persona": r.persona,
                 "persona_name": names.get(r.persona) or r.persona.title(), "trial": t.number if t else None,
+                "team_name": teams_of.get(r.persona, "") if r.persona else "",
                 "trial_key": shot_key(t) if t else None,
                 "round": t.round if t else None, "mode": (t.mode or "auto") if t else "", "job": j.number if j else None,
                 "job_name": j.name if j else "",
@@ -1665,7 +1862,7 @@ def _rank(p) -> tuple:
 
 
 def problems(who, *, status: str = "", source: str = "", persona_id: str = "", screen: str = "",
-             since: float | None = None, job: int | None = None, trial: int | None = None) -> list[dict]:
+             since: float | None = None, job: int | None = None, trial: int | None = None, team: str = "") -> list[dict]:
     """The list: open first, then decided, set aside and fixed; within each the worst and the most seen first.
     `status` is where they stand (open, decided, fixed, set_aside, all; closed is fixed)."""
     status = "fixed" if status == "closed" else status
@@ -1690,6 +1887,9 @@ def problems(who, *, status: str = "", source: str = "", persona_id: str = "", s
     if persona_id:
         pid = _tester(who, persona_id).key
         rows = [p for p in rows if pid in (p.personas or [])]
+    if team:
+        crew = set(team_keys(who, team))
+        rows = [p for p in rows if crew & set(p.personas or [])]
     if since:
         rows = [p for p in rows if p.last_at >= since]
     rows.sort(key=_rank)
@@ -1705,6 +1905,7 @@ def problem_dicts(who, rows: list) -> list[dict]:
     M, W = _m(), _whose(who)
     ids = [p.id for p in rows]
     names = _names(who)
+    teams_of = _tester_teams(who)
     numbers = _numbers_of(who, ids)
     notes = _note_counts(who, ids)
     reviewed = _reviewed_ids(who, ids)
@@ -1726,7 +1927,7 @@ def problem_dicts(who, rows: list) -> list[dict]:
         "trial_id", "n")) if shot_trials else set()
     waves = {i: (w, trials_by[w.trial_id].number if w.trial_id in trials_by else None) for i, w in waves.items()}
     pre = {"notes": notes, "reviewed": reviewed, "sightings": sights, "trials": trials_by, "jobs": jobs_of,
-           "shots": shots, "waves": waves}
+           "shots": shots, "waves": waves, "teams_of": teams_of}
     return [problem_dict(p, names=names, numbers=numbers, pre=pre) for p in rows]
 
 
@@ -2021,7 +2222,7 @@ def line_for_model(t: dict) -> str:
     state = {"passed": "passed", "failed": "did not pass", "running": "running now", "queued": "waiting to start",
              "broken": "could not finish"}.get(t["state"], t["state"])
     when = time.strftime("%Y-%m-%d", time.localtime(t["created_at"]))
-    return (f"Trial {t['number']} ({when}): {t['persona_name']} tried {t['job_name'] or t['subject'] or 'a page'}"
+    return (f"Trial {t['number']} ({when}): {t['persona_name']}" + (f" of team {t['team_name']}" if t.get("team_name") else "") + f" tried {t['job_name'] or t['subject'] or 'a page'}"
             f"{' (journey ' + str(t['job']) + (', job ' + str(t['request']['number']) if t.get('request') else '') + ')' if t.get('job') else ''}"
             f", round {t['round']} of "
             f"{ROUNDS}, on a {(t.get('device_name') or 'Phone').lower()}, {state}; managed it: {t['managed'] or '-'}; {t['steps']} steps; {t['problems']} problems. "
@@ -2029,7 +2230,9 @@ def line_for_model(t: dict) -> str:
 
 
 def problem_line(p: dict) -> str:
-    who = p["source"] == "owner" and "the owner" or ", ".join(x.title() for x in p["personas"]) or "a tester"
+    tt = p.get("persona_teams") or {}
+    who = p["source"] == "owner" and "the owner" or ", ".join(
+        x.title() + (f" ({tt[x]})" if tt.get(x) else "") for x in p["personas"]) or "a tester"
     quote = (p.get("sightings") or [{}])[0].get("quote", "")
     stand = {"open": "open", "decided": "decided", "fixed": "fixed", "set_aside": "set aside"}[p.get("standing") or "open"]
     if p.get("awaiting_choice"):
@@ -2971,4 +3174,5 @@ __all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BR
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
            "draft_tester", "jobs", "job", "edit_job", "delete_try", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
-           "fix_chosen", "chosen"]
+           "fix_chosen", "chosen", "teams", "team_dict", "team_line", "team_members", "team_keys", "team_create",
+           "team_rename", "team_add", "team_remove", "team_delete", "set_tester_team"]

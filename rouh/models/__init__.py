@@ -17,7 +17,7 @@ from .evolution import EvolutionSetting, GeneMutation, GeneQuestion, MutationsGe
 from .incubator import IncubatorEvent, IncubatorIdea
 from .watchlist import WatchAway, WatchEntry, WatchItem, WatchList, WatchMark
 from .changes import FeedbackOutbox, RouhChange
-from .trials import Trial, TrialCounter, TrialJob, TrialNote, TrialRequest, TrialProblem, TrialProblemNumber, TrialSighting, TrialStep, TrialTester, TrialWave
+from .trials import Trial, TrialCounter, TrialJob, TrialNote, TrialRequest, TrialProblem, TrialProblemNumber, TrialSighting, TrialStep, TrialTeam, TrialTester, TrialWave
 from .builtforyou import BuiltMonth
 from .genelog import (GeneEval, GeneLogCommit, GeneLogEvent, GeneLogGene, GeneMark, GeneUseDaily,
                       PoolMembership)
@@ -83,7 +83,7 @@ __all__ = [
     "WatchItem",
     "WatchList",
     "WatchMark",
-    "Trial", "TrialCounter", "TrialJob", "TrialNote", "TrialRequest", "TrialProblem", "TrialProblemNumber", "TrialSighting", "TrialStep", "TrialTester", "TrialWave",
+    "Trial", "TrialCounter", "TrialJob", "TrialNote", "TrialRequest", "TrialProblem", "TrialProblemNumber", "TrialSighting", "TrialStep", "TrialTeam", "TrialTester", "TrialWave",
     "DemoApproval", "DemoEvent", "DemoState",
     "CapabilityGrant", "CapabilityGrantEvent", "CapabilityUse",
     "AgentInstruction", "AgentInstructionChange", "AgentInstructionGroup", "AgentInstructionIssue",

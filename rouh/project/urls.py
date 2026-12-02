@@ -431,6 +431,7 @@ urlpatterns = [
     path("api/trials/testers/<str:key>", trials_web.one_tester),
     path("api/trials/testers/<str:key>/remove", trials_web.remove_tester),
     path("api/trials/testers/<str:key>/default", trials_web.default_tester),
+    path("api/trials/testers/<str:key>/team", trials_web.tester_team),
     path("api/trials/testers/<str:key>/pause", trials_web.pause_tester),
     path("api/trials/pause", trials_web.pause_all),
     path("api/trials/<int:number>", trials_web.trial),

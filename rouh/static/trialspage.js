@@ -130,6 +130,9 @@
   function slashBreaks(path) { return String(path).replace(/\//g, '/\u200b').replace(/^\/\u200b/, '/'); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function chip(text, tone) { return el('span', 'tr-chip tr-tone-' + tone, text); }
+  /* A tester's name with their team, so it is always clear who is who (Petar, 2 December 2026). */
+  function tm(name, team) { return name + (team ? ' (team ' + team + ')' : ''); }
+  function teamOfKey(k) { var t = testerOf(k); return (t && t.team_name) || ''; }
   function result(state, t) {
     if (t && stuck(t)) { return chip('Stuck since ' + dayShort(t.started_at || t.created_at), 'rose'); }
     var r = RESULT[state] || ['Not tried yet', 'slate']; return chip(r[0], r[1]);
@@ -518,7 +521,9 @@
   function loadProblems(seq) {
     var f = S.probFilter, q = [];
     q.push('status=' + (f.status === 'again' ? 'decided' : f.status || 'all'));
-    if (f.who === 'owner') { q.push('source=owner'); } else if (f.who) { q.push('persona=' + encodeURIComponent(f.who)); }
+    if (f.who === 'owner') { q.push('source=owner'); }
+    else if (f.who && f.who.indexOf('team:') === 0) { q.push('team=' + encodeURIComponent(f.who.slice(5))); }
+    else if (f.who) { q.push('persona=' + encodeURIComponent(f.who)); }
     if (f.job) { q.push('job=' + encodeURIComponent(f.job)); }
     return call('/problems?' + q.join('&')).then(function (j) { if (seq === S.seq) { S.data.problems = j; } });
   }
@@ -763,7 +768,7 @@
     var t3 = stat('Tested lately');
     t3.appendChild(el('div', 'tr-big-n', plural(recent.length, 'test run')));
     var who = {};
-    recent.forEach(function (t) { who[t.persona_name] = (who[t.persona_name] || 0) + 1; });
+    recent.forEach(function (t) { var k = tm(t.persona_name, t.team_name); who[k] = (who[k] || 0) + 1; });
     var whoLine = Object.keys(who).map(function (k) { return k + ' ' + who[k]; }).join(', ');
     t3.appendChild(el('p', 'tr-cap', recent.length ? 'In the last 7 days, by ' + whoLine + '.' : 'None in the last 7 days.'));
     if (recent.length) {
@@ -1140,7 +1145,7 @@
         var a = link('', HOME + '/' + t.number, 'tr-att-r');
         a.appendChild(face(testerOf(t.persona) || { key: t.persona, name: t.persona_name }, 'xs'));
         var ww = el('span', 'tr-att-w');
-        ww.appendChild(el('strong', '', t.persona_name));
+        ww.appendChild(el('strong', '', tm(t.persona_name, t.team_name)));
         ww.appendChild(el('span', 'tr-dim', 'Test run ' + t.number + ' · ' + screenOf(t) + ' · ' + day(t.created_at)));
         a.appendChild(ww);
         var res = el('span', 'tr-att-res');
@@ -1312,7 +1317,7 @@
     var pickT = el('fieldset', 'tr-pick');
     pickT.appendChild(el('legend', 'tr-label', 'Who tests it'));
     var def = sh && sh['default'];
-    testers.forEach(function (t) {
+    function testerBox(t) {
       var l = el('label', 'tr-pick-t');
       var c = el('input');
       c.type = 'checkbox'; c.name = 'tester'; c.value = t.key;
@@ -1323,8 +1328,48 @@
       w.appendChild(el('b', '', t.first));
       if (t.short) { w.appendChild(el('span', 'tr-dim', ' ' + t.short)); }
       l.appendChild(w);
-      pickT.appendChild(l);
-    });
+      return l;
+    }
+    // By team (Petar, 2 December 2026: "say what I want to test by team X not person X"): one tick takes a whole
+    // team, and each tester can still be ticked on their own.
+    var groups = ((sh && sh.teams) || []).map(function (tt) {
+      return { name: 'Team ' + tt.name, key: tt.key, members: testers.filter(function (t) { return t.team === tt.key; }) };
+    }).filter(function (g) { return g.members.length; });
+    var loose = testers.filter(function (t) { return !groups.some(function (g) { return g.members.indexOf(t) >= 0; }); });
+    if (!groups.length) { testers.forEach(function (t) { pickT.appendChild(testerBox(t)); }); }
+    else {
+      if (loose.length) { groups.push({ name: 'On no team', key: '', members: loose }); }
+      groups.forEach(function (g) {
+        var box = el('div', 'tr-pick-team');
+        var boxes = [];
+        var whole = null;
+        if (g.key) {
+          var hl = el('label', 'tr-pick-team-h');
+          whole = el('input');
+          whole.type = 'checkbox'; whole.name = 'team'; whole.value = g.key;
+          hl.appendChild(whole);
+          var hw = el('span');
+          hw.appendChild(el('b', '', g.name));
+          hw.appendChild(el('span', 'tr-dim', ' · the whole team, ' + g.members.map(function (t) { return t.first; }).join(', ')));
+          hl.appendChild(hw);
+          box.appendChild(hl);
+        } else {
+          box.appendChild(el('p', 'tr-pick-team-h tr-label', g.name));
+        }
+        g.members.forEach(function (t) { var l = testerBox(t); boxes.push(l.querySelector('input')); box.appendChild(l); });
+        if (whole) {
+          var sync = function () {
+            var n = boxes.filter(function (c) { return c.checked; }).length;
+            whole.checked = n === boxes.length;
+            whole.indeterminate = n > 0 && n < boxes.length;
+          };
+          whole.addEventListener('change', function () { boxes.forEach(function (c) { c.checked = whole.checked; }); sync(); });
+          boxes.forEach(function (c) { c.addEventListener('change', sync); });
+          sync();
+        }
+        pickT.appendChild(box);
+      });
+    }
     if (!testers.length) { pickT.appendChild(el('p', 'tr-empty', 'There are no testers yet. Add one on Testers first.')); }
     f.appendChild(pickT);
     f.appendChild(el('p', 'tr-dim', 'Each tester has seen nothing before and tests it on a phone. You get the whole walk-through and what ' +
@@ -1373,7 +1418,7 @@
         shut();
         S.shell = null;
         if (started.length === 1) { S.carry = started[0].said || 'Starting.'; go(HOME + '/' + started[0].trial.number); return; }
-        S.carry = started.length + ' tests are starting: ' + started.map(function (j) { return j.trial.persona_name + ' in test run ' + j.trial.number; }).join(', ') +
+        S.carry = started.length + ' tests are starting: ' + started.map(function (j) { return tm(j.trial.persona_name, j.trial.team_name) + ' in test run ' + j.trial.number; }).join(', ') +
           '. Each takes a few minutes, and shows under its job.';
         if (where().page === 'jobs') { S.said = S.carry; S.carry = ''; load(); } else { go(HOME); }
       }, function (e2) {
@@ -1632,7 +1677,7 @@
      third round): on the left the goal and the numbers under it; on the right the tester, where they nearly gave
      up, and their conclusive words. On a phone the two stack. */
   function tryOverview(t, going, stuckAt) {
-    var name = t.persona_name;
+    var name = tm(t.persona_name, t.team_name);
     var head = el('section', 'tr-panel tr-over');
     head.setAttribute('aria-label', 'How the test run went');
     var h = el('h1', 'tr-h1', 'Test run ' + t.number + ': ' + name + ' on ' + (t.job_name || upper(t.subject) || 'a page of Rouh'));
@@ -2527,7 +2572,8 @@
     right.appendChild(el('p', 'tr-rule', RULE));
     var bar = el('div', 'tr-filters');
     var people = [['', 'Everyone']];
-    (d.testers || []).forEach(function (p) { people.push([p.key, p.first + (p.archived ? ' (removed)' : '')]); });
+    (d.teams || []).forEach(function (tt) { people.push(['team:' + tt.key, 'Team ' + tt.name]); });
+    (d.testers || []).forEach(function (p) { people.push([p.key, tm(p.first, p.team_name) + (p.archived ? ' (removed)' : '')]); });
     people.push(['owner', 'You']);
     bar.appendChild(choose('Found by', f.who, people, function (x) { S.probFilter.who = x; reloadProblems(); }));
     var jobs = [['', 'Every journey']];
@@ -2613,7 +2659,7 @@
   function names(keys, testers) {
     return (keys || []).map(function (k) {
       var t = (testers || []).filter(function (x) { return x.key === k; })[0];
-      return t ? t.first : upper(k);
+      return t ? tm(t.first, t.team_name) : upper(k);
     }).join(' and ') || 'a tester';
   }
 
@@ -2652,7 +2698,7 @@
     if (latest && latest.quote) {
       story.appendChild(el('p', 'tr-quote', latest.quote));
       var by = el('p', 'tr-dim');
-      by.appendChild(document.createTextNode((latest.source === 'owner' ? 'You' : latest.persona_name) + ', ' + day(latest.at)));
+      by.appendChild(document.createTextNode((latest.source === 'owner' ? 'You' : tm(latest.persona_name, latest.team_name)) + ', ' + day(latest.at)));
       if (latest.trial) { by.appendChild(document.createTextNode(' · ')); by.appendChild(link('test run ' + latest.trial + ', step ' + latest.step, HOME + '/' + latest.trial)); }
       story.appendChild(by);
     }
@@ -2665,7 +2711,7 @@
       open.addEventListener('click', function () { S.step[withShot.trial] = withShot.step; }, true);
       wh.appendChild(open);
       whereB.appendChild(wh);
-      if (withShot.job_name) { whereB.appendChild(el('p', 'tr-dim', withShot.job_name + ' · ' + withShot.persona_name)); }
+      if (withShot.job_name) { whereB.appendChild(el('p', 'tr-dim', withShot.job_name + ' · ' + tm(withShot.persona_name, withShot.team_name))); }
       whereB.appendChild(shot(shotUrl(withShot.trial, withShot.trial_key, withShot.step), 'The screen when ' + withShot.persona_name + ' ran into it', 'tr-where-shot'));
       story.appendChild(whereB);
     }
@@ -2714,7 +2760,7 @@
       var ww = el('div', 'tr-sight-words');
       ww.appendChild(el('p', 'tr-think', '“' + s.quote + '”'));
       var from = el('p', 'tr-dim');
-      from.appendChild(document.createTextNode((s.source === 'owner' ? 'You said this' : s.persona_name) + ', ' + day(s.at)));
+      from.appendChild(document.createTextNode((s.source === 'owner' ? 'You said this' : tm(s.persona_name, s.team_name)) + ', ' + day(s.at)));
       if (s.trial) {
         from.appendChild(document.createTextNode(' · '));
         from.appendChild(link((s.job_name ? s.job_name + ', ' : '') + 'test run ' + s.trial + ', step ' + s.step, HOME + '/' + s.trial));
@@ -2997,9 +3043,34 @@
     row.appendChild(add);
     root.appendChild(row);
     if (live.length) { root.appendChild(el('p', 'tr-dim tr-pause-words', autoWords(!!d.paused_all))); }
-    var ul = el('ul', 'tr-cards');
-    live.forEach(function (t) { ul.appendChild(personCard(t, !!d.paused_all)); });
-    root.appendChild(ul);
+    // Grouped by team, so it is clear who is who (Petar, 2 December 2026); a team with nobody on it says so.
+    var tms = d.teams || [];
+    if (!tms.length) {
+      var ul = el('ul', 'tr-cards');
+      live.forEach(function (t) { ul.appendChild(personCard(t, !!d.paused_all)); });
+      root.appendChild(ul);
+    } else {
+      var shown = {};
+      tms.concat([{ key: '', name: '' }]).forEach(function (tt) {
+        var mine = live.filter(function (t) { return tt.key ? t.team === tt.key : !shown[t.key]; });
+        mine.forEach(function (t) { shown[t.key] = true; });
+        if (!tt.key && !mine.length) { return; }
+        var sec = el('section', 'tr-team');
+        if (tt.key) { sec.id = 'team-' + tt.key; }
+        var hh = el('h2', 'tr-h2 tr-team-h', tt.key ? 'Team ' + tt.name : 'On no team');
+        hh.appendChild(el('span', 'tr-dim', ' · ' + (mine.length ? plural(mine.length, 'tester') : 'nobody yet')));
+        sec.setAttribute('aria-label', tt.key ? 'Team ' + tt.name : 'Testers on no team');
+        sec.appendChild(hh);
+        if (mine.length) {
+          var ulT = el('ul', 'tr-cards');
+          mine.forEach(function (t) { ulT.appendChild(personCard(t, !!d.paused_all)); });
+          sec.appendChild(ulT);
+        } else {
+          sec.appendChild(el('p', 'tr-empty', 'Nobody is on this team. Ask Rouh to put testers on it, or pick it on a tester’s page.'));
+        }
+        root.appendChild(sec);
+      });
+    }
     if (!live.length) { root.appendChild(el('p', 'tr-empty', 'There are no testers. Add one, and they test every change.')); }
     if (gone.length) {
       var det = el('details', 'brown-toggle');
@@ -3074,6 +3145,7 @@
     if (t.short) { hw.appendChild(el('p', 'tr-dim', t.short)); }
     var chips = el('div', 'tr-chips');
     if (t['default']) { chips.appendChild(chip('Tests every change', 'green')); }
+    if (t.team_name) { chips.appendChild(chip('Team ' + t.team_name, 'slate')); }
     if (t.archived) { chips.appendChild(chip('Removed', 'slate')); }
     if (!t.archived && (t.paused || t.paused_all)) { chips.appendChild(chip(t.paused_all && !t.paused ? 'Automatic testing off' : 'Not running', 'amber')); }
     chips.appendChild(chip(t.device === 'desk' ? 'Mostly on a computer' : 'Mostly on a phone', 'slate'));
@@ -3082,6 +3154,19 @@
     por.appendChild(hw);
     leftC.appendChild(por);
     if (!t.archived) {
+      if ((t.teams || []).length) {
+        // Which team they are on: one at most, changed here at once.
+        var opts = [['', 'On no team']].concat(t.teams.map(function (x) { return [x.key, 'Team ' + x.name]; }));
+        var tp = el('div', 'tr-team-pick');
+        tp.appendChild(choose('Team', t.team || '', opts, function (v) {
+          call('/testers/' + t.key + '/team', { team: v }).then(function (j) {
+            S.data.tester = { tester: j.tester, sections: S.data.tester.sections };
+            S.said = firstName + (j.tester.team_name ? ' is on team ' + j.tester.team_name + ' now.' : ' is on no team now.');
+            S.shell = null; load();
+          }, fail);
+        }));
+        leftC.appendChild(tp);
+      }
       var pbox = el('div', 'tr-pausebox' + (t.paused || t.paused_all ? ' is-paused' : ''));
       var pw = el('div', 'tr-pause-text');
       pw.appendChild(el('b', '', t.paused ? firstName + ' does not run in automatic testing' : t.paused_all

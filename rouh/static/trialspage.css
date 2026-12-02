@@ -852,3 +852,20 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-share-said:empty { display: none; }
 .tr-share-said { font-size: 14px; overflow-wrap: anywhere; }
 .tr-share .tr-h3 { margin-top: 10px; }
+
+/* Teams (Petar, 2 December 2026): the testers grouped by team, and a whole team ticked at once in Test something. */
+.tr-team { margin-top: 28px; scroll-margin-top: 80px; }
+.tr-team-h { margin: 0; }
+.tr-team-h .tr-dim { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.tr-team .tr-cards { margin-top: 12px; }
+.tr-pick .tr-pick-team { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.tr-pick .tr-pick-team + .tr-pick-team { margin-top: 8px; }
+.tr-pick .tr-pick-team-h { grid-column: 1 / -1; }
+.tr-pick label.tr-pick-team-h { display: block; }
+.tr-pick p.tr-pick-team-h { margin: 4px 0 0; }
+.tr-pick label.tr-pick-team-h:has(input:indeterminate) { border-color: var(--accent); border-style: dashed; }
+@media (max-width: 640px) {
+  .tr-pick .tr-pick-team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.tr-team-pick { display: flex; margin: 14px 0 4px; }
+.tr-team-pick .tr-choose { flex: 0 1 280px; }

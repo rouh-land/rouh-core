@@ -2286,14 +2286,30 @@ class ToolRegistry:
             "change, so resume puts everything back as it was. A build that meets a pause skips its trial, which "
             "is not a failure. personas says who is paused. fix_chosen (number: a review's try): start one "
             "run that fixes the problems the owner chose from that review (decided, with how), only on their own "
-            "words; nothing else from it is touched. Link a journey as /evolution/testing/journey/<n>, a try "
+            "words; nothing else from it is touched. Teams: testers are grouped into teams, each tester on one at "
+            "most, and every list says each tester's team. When the owner asks a team to test something (\"have team "
+            "UX test the onboarding\", \"Rouh Launch, try the sign-up\"), call run once with team (never persona): "
+            "every tester on that team tries it, one try each, all in one job. list, jobs, problems, pause and "
+            "resume take team too, for what that team's testers did, or to pause or resume all of them; a person "
+            "named still means that one person. teams: the teams and who is on each. team_create (team: its name, "
+            "members: testers' first names), team_rename (team, name: the new name), team_add and team_remove "
+            "(team, members), team_delete (team; its testers stay, on no team): change them, on the owner's own words. "
+            "Link a journey as /evolution/testing/journey/<n>, a try "
             "as /evolution/testing/<n>, a problem as /evolution/testing/problem/<n>, a tester as "
             "/evolution/testing/tester/<name>, and the lists as /evolution/testing/problems and /evolution/testing/testers.",
             {"type": "object", "properties": {
                 "action": {"type": "string", "enum": ["run", "jobs", "job", "list", "read", "problems", "problem",
                                                       "record", "sighting", "reopen", "decide", "personas", "persona",
                                                       "tester_add", "tester_edit", "tester_remove", "default",
-                                                      "fix_chosen", "pause", "resume"]},
+                                                      "fix_chosen", "pause", "resume", "teams", "team_create",
+                                                      "team_rename", "team_add", "team_remove", "team_delete"]},
+                "team": {"type": "string", "description": "A team's name, such as UX or Rouh Launch. For run: every "
+                                                          "tester on it tries, one try each, in one job. For list, "
+                                                          "jobs and problems: only what its testers did. For pause and "
+                                                          "resume: all its testers. For tester_add: the team they "
+                                                          "join. For the team actions: which team."},
+                "members": {"type": "array", "items": {"type": "string"},
+                            "description": "For team_create, team_add and team_remove: testers' first names."},
                 "number": {"type": "integer", "description": "For read, problem, sighting, reopen and decide: the try's "
                                                              "or problem's number."},
                 "job_number": {"type": "integer", "description": "For job, run and problems: the journey's number."},
@@ -2337,7 +2353,9 @@ class ToolRegistry:
                 "verdict": {"type": "string", "enum": ["wont_fix", "decided", "none"]},
                 "decision": {"type": "string", "description": "For decide with decided: how to fix it."},
                 "reason": {"type": "string", "description": "For decide with wont_fix: why it won't be fixed, in the owner's words."},
-                "name": {"type": "string"}, "age": {"type": "integer"}, "job_title": {"type": "string",
+                "name": {"type": "string", "description": "For tester_add and tester_edit: their name. For "
+                                                          "team_rename: the team's new name."},
+                "age": {"type": "integer"}, "job_title": {"type": "string",
                                                                                    "description": "For tester_add and tester_edit: their job."},
                 "city": {"type": "string"}, "short": {"type": "string"},
                 "them": {"type": "string", "enum": ["her", "him", "them"]},
@@ -13800,16 +13818,47 @@ class ToolRegistry:
         persona = str(args.get("persona") or "")
         source = "" if args.get("source") in (None, "", "all") else str(args["source"])
         job_no = args.get("job_number") or None
+        team = str(args.get("team") or "").strip()
+        members = args.get("members") or []
+        if isinstance(members, str):
+            members = [members]
         try:
+            # A team asked for by name is known before anything is read, so a wrong name is said at once.
+            if team and action not in ("team_create",):
+                team = (await asyncio.to_thread(_trials._team, who, team)).name
             # The lists are an index, a short line each, page by page (Petar, 2 December 2026): the whole of one
             # try is read, and of one journey job; nothing is cut without the page saying where the rest is.
             result = "" if args.get("result") in (None, "", "all") else str(args["result"])
             req_no = args.get("request_number") or None
             offset = int(args.get("offset") or 0)
             most = int(args.get("limit") or (50 if action == "problems" else 100))
-            narrowed = " that match" if (persona or since or job_no or req_no or result or args.get("device")) else ""
+            narrowed = " that match" if (persona or team or since or job_no or req_no or result or args.get("device")) else ""
+            if action == "teams":
+                got = await asyncio.to_thread(_trials.teams, who)
+                every = await asyncio.to_thread(_trials.personas, who)
+                loose = [p["first"] for p in every if not p.get("team")]
+                if not got:
+                    return "There are no teams yet. team_create makes one."
+                return "\n".join([_trials.team_line(t) for t in got]
+                                 + ([f"On no team: {', '.join(loose)}."] if loose else []))
+            if action in ("team_create", "team_rename", "team_add", "team_remove", "team_delete"):
+                if action == "team_create":
+                    t = await asyncio.to_thread(_trials.team_create, who, team or str(args.get("name") or ""), members)
+                    return "Made: " + _trials.team_line(t)
+                if action == "team_rename":
+                    t = await asyncio.to_thread(_trials.team_rename, who, team, str(args.get("name") or ""))
+                    return "Renamed: " + _trials.team_line(t)
+                if action == "team_add":
+                    t = await asyncio.to_thread(_trials.team_add, who, team, members)
+                    return "Now " + _trials.team_line(t)
+                if action == "team_remove":
+                    t = await asyncio.to_thread(_trials.team_remove, who, team, members)
+                    return "Now " + _trials.team_line(t)
+                got = await asyncio.to_thread(_trials.team_delete, who, team)
+                return (f"Team {got['name']} is gone" + (f"; {', '.join(got['freed'])} stay testers, on no team." if got["freed"] else ".")
+                        + " Their old tries are untouched.")
             if action == "jobs":
-                got = await asyncio.to_thread(_trials.jobs, who, tester=persona, result=result)
+                got = await asyncio.to_thread(_trials.jobs, who, tester=persona, result=result, team=team)
                 if req_no:
                     got = [j for j in got if (j.get("request") or {}).get("number") == int(req_no)]
                 if not got:
@@ -13834,11 +13883,12 @@ class ToolRegistry:
             if action == "list":
                 got = await asyncio.to_thread(lambda: _trials.tries_index(
                     who, persona_id=persona, job=job_no, request=req_no, state=result,
-                    device=str(args.get("device") or ""), since=since))
+                    device=str(args.get("device") or ""), since=since, team=team))
                 if not got:
                     return "No tries" + (narrowed + "." if narrowed else " yet.")
                 by_state = collections.Counter(t["state"] for t in got)
-                by_tester = collections.Counter(t["persona_name"] for t in got)
+                by_tester = collections.Counter(t["persona_name"] + (f" ({t['team_name']})" if t.get("team_name") else "")
+                                                for t in got)
                 page, where = _trials.page_of_index([_trials.try_index_line(t) for t in got], offset=offset, most=most)
                 shown = {t["job"]: t["job_name"] for t in got[offset:offset + most] if t.get("job")}
                 head = [f"{len(got)} tries{narrowed}, newest first: "
@@ -13872,9 +13922,9 @@ class ToolRegistry:
                 screen = _trials.screen_key(args["screen"]) if args.get("screen") else ""
                 got = await asyncio.to_thread(lambda: _trials.problems(
                     who, status="" if status == "all" else status, source=source, persona_id=persona, screen=screen,
-                    since=since, job=job_no))
+                    since=since, job=job_no, team=team))
                 if not got:
-                    return "No problems on the list" + (" that match." if (persona or since or screen or source or job_no) else ".")
+                    return "No problems on the list" + (" that match." if (persona or team or since or screen or source or job_no) else ".")
                 page, where = _trials.page_of_index([_trials.problem_line(p) for p in got], offset=offset, most=most)
                 return "\n".join([f"{len(got)} problems. problem opens one whole: every sighting, its discussion and the decision."]
                                  + page + ([where] if where else []))
@@ -13907,6 +13957,38 @@ class ToolRegistry:
                 words = said[0] if said else ""
                 request = {"source": "chat", "prompt": words, "title": str(args.get("request_title") or ""),
                            "key": ("chat:" + chat + ":" + hashlib.sha256(words.encode()).hexdigest()[:16]) if chat and words else ""}
+                if team and not persona:
+                    # A team asked for: every tester on it tries, one try each, all in this one job and journey
+                    # (Petar, 2 December 2026: "say what I want to test by team X not person X").
+                    crew = await asyncio.to_thread(_trials.team_members, who, team)
+                    if not crew:
+                        return f"Team {team} has nobody on it yet: team_add puts testers on it."
+                    if not request.get("key"):
+                        request["key"] = f"team:{team}:{time.time():.3f}"
+                    request["title"] = request.get("title") or str(args.get("job") or "")
+                    done, failed, jn = [], [], job_no
+                    for m in crew:
+                        try:
+                            one_try = await _trials.run_by_hand(
+                                who, persona_id=m["key"], goal=str(args.get("goal") or ""), page=str(args.get("page") or ""),
+                                subject=str(args.get("job") or args.get("subject") or ""), gene=str(args.get("gene") or ""),
+                                job_no=jn, request=request, device=str(args.get("device") or ""))
+                        except _trials.Refused as exc:
+                            failed.append(f"{m['first']}: {exc}")
+                            continue
+                        done.append(one_try)
+                        # The same journey for every member, so their tries sit side by side.
+                        jn = jn or one_try.get("job")
+                    if not done:
+                        return f"No try started for team {team}. " + " ".join(failed)
+                    r = done[0].get("request") or {}
+                    return (f"Team {team}: {len(done)} tries are starting, one each: "
+                            + ", ".join(f"{t['persona_name']} in try {t['number']} (/evolution/testing/{t['number']})" for t in done)
+                            + f". All are journey {done[0].get('job')}"
+                            + (f", in job {r.get('number')} ({r.get('title')}, /evolution/testing/job/{r.get('number')})" if r else "")
+                            + ". Each takes a few minutes; their results come back when their runs finish. Tell the owner "
+                            "what each found, and fix nothing until they choose what."
+                            + (" Not started: " + " ".join(failed) if failed else ""))
                 got = await _trials.run_by_hand(who, persona_id=persona, goal=str(args.get("goal") or ""),
                                                 page=str(args.get("page") or ""),
                                                 subject=str(args.get("job") or args.get("subject") or ""),
@@ -13935,7 +14017,8 @@ class ToolRegistry:
             if action == "personas":
                 got = await asyncio.to_thread(_trials.testers, who)
                 everyone = await asyncio.to_thread(_trials.paused_all, who)
-                lines = [f"{p['first']} ({p['id']}): {'Paused' if p['paused'] or everyone else 'Active'}; {p['short']}; "
+                lines = [f"{p['first']} ({p['id']}" + (f", team {p['team_name']}" if p.get("team_name") else ", no team")
+                         + f"): {'Paused' if p['paused'] or everyone else 'Active'}; {p['short']}; "
                          f"{p['tries']} tries, {p['problems']} problems found; "
                          + ("tries every change" if p["default"] else "only when asked for by name")
                          + (f"; {p['running']} try going now" if p.get("running") else "")
@@ -13945,6 +14028,17 @@ class ToolRegistry:
                 return "\n".join(head + lines) or "There are no testers."
             if action in ("pause", "resume"):
                 on = action == "pause"
+                if team and not persona:
+                    crew = await asyncio.to_thread(_trials.team_members, who, team)
+                    if not crew:
+                        return f"Team {team} has nobody on it."
+                    for m in crew:
+                        await asyncio.to_thread(_trials.set_paused, who, m["key"], on)
+                    everyone = await asyncio.to_thread(_trials.paused_all, who)
+                    return (f"Team {team} is {'paused' if on else 'resumed'}: " + ", ".join(m["first"] for m in crew)
+                            + (". No automatic try starts for them; a review you ask for still runs." if on else ".")
+                            + (" All testing is still paused too." if everyone and not on else "")
+                            + " Page: /evolution/testing/testers")
                 got = await asyncio.to_thread(_trials.set_paused, who, persona, on)
                 if got.get("everyone"):
                     return ("All testing is paused: no tester starts an automatic try until you resume it; a review "
@@ -13955,7 +14049,9 @@ class ToolRegistry:
                         f"Page: /evolution/testing/tester/{got['key']}")
             if action == "persona":
                 t = await asyncio.to_thread(_trials.tester_read, who, persona)
-                return f"{t['name']}, {t['age'] or '?'}, {t['job']}, {t['city']}: /evolution/testing/tester/{t['key']}\n\n{t['profile']}"
+                return (f"{t['name']}, {t['age'] or '?'}, {t['job']}, {t['city']}"
+                        + (f", team {t['team_name']}" if t.get("team_name") else "")
+                        + f": /evolution/testing/tester/{t['key']}\n\n{t['profile']}")
             if action in ("tester_add", "tester_edit"):
                 fields = {"name": args.get("name"), "age": args.get("age"), "job": args.get("job_title"),
                           "city": args.get("city"), "short": args.get("short"), "them": args.get("them"),
@@ -13966,6 +14062,9 @@ class ToolRegistry:
                     fields = {**{k: v for k, v in draft.items() if v not in (None, "")}, **fields}
                 if action == "tester_add":
                     t = await asyncio.to_thread(_trials.add_tester, who, fields, made_by="rouh")
+                    if team:
+                        await asyncio.to_thread(_trials.team_add, who, team, [t["key"]])
+                        t = await asyncio.to_thread(_trials.tester_read, who, t["key"])
                 else:
                     t = await asyncio.to_thread(_trials.edit_tester, who, persona, fields)
                 return (f"{'Added' if action == 'tester_add' else 'Changed'}: {t['name']}, {t['short']}. Their page: "
@@ -13982,7 +14081,8 @@ class ToolRegistry:
         except _trials.Refused as exc:
             return str(exc)
         return ("action is run, jobs, job, list, read, problems, problem, record, sighting, reopen, decide, personas, "
-                "persona, tester_add, tester_edit, tester_remove, default, fix_chosen, pause or resume.")
+                "persona, tester_add, tester_edit, tester_remove, default, fix_chosen, pause, resume, teams, team_create, "
+                "team_rename, team_add, team_remove or team_delete.")
 
     async def _incubator_list(self, args, emit):
         who = await self._incubator_who()

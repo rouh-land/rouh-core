@@ -210,6 +210,9 @@ class TrialTester(models.Model):
     profile = models.TextField(blank=True, default="")
     #: seed (one of the two every Rouh starts with), owner, or rouh (written by Rouh from a sentence).
     made_by = models.TextField(blank=True, default="owner")
+    #: The key of the team they are on (`TrialTeam.key`), or "" for none. One team each, so it is always clear who
+    #: is who (Petar, 2 December 2026: "I want to have separate people for separate jobs").
+    team = models.TextField(blank=True, default="")
     #: When the owner paused them, or null: a paused tester starts no new try of any kind, and stays on the
     #: list and as the one who tries every change (Petar, 5 November 2026).
     paused_at = models.FloatField(null=True, blank=True)
@@ -371,3 +374,25 @@ class TrialCounter(models.Model):
     class Meta:
         db_table = "trial_counters"
         constraints = [models.UniqueConstraint(fields=["org_id", "user_id", "kind"], name="trial_counter_one")]
+
+
+class TrialTeam(models.Model):
+    """A team of testers, asked for together: "have team UX test this" starts one try for each member, in one job.
+
+    Petar, 2 December 2026: "can we setup teams in the testing feature. I want to have separate people for separate
+    jobs and it needs to be clear who is who ... Then I want to be able to say what I want to test by team X not
+    person X." A tester is on one team at most (`TrialTester.team`); a team removed leaves its testers on none."""
+
+    id = models.BigAutoField(primary_key=True)
+    org_id = models.TextField()
+    user_id = models.TextField()
+    #: Short and lower case, such as "ux" or "rouh-product": how a tool and an address name it.
+    key = models.TextField()
+    #: What it is called, as the owner said it, such as "Rouh Product".
+    name = models.TextField()
+    created_at = models.FloatField()
+    updated_at = models.FloatField()
+
+    class Meta:
+        db_table = "trial_teams"
+        constraints = [models.UniqueConstraint(fields=["org_id", "user_id", "key"], name="trial_team_key_once")]
