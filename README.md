@@ -34,9 +34,9 @@ You do not have to take our word for any of it. Everything below is in this repo
 
 - **One change, line by line.** On 25 November a video on a page would not play. Rouh found why, changed 5 files (212 lines added, 10 taken out), proved it in a real browser, and shipped it: commit [`67f47e40`](https://github.com/rouh-land/rouh-core/commit/67f47e40). Its message is the job's own report. [rouh.land/docs/changes](https://rouh.land/docs/changes/) walks through it step by step.
 - **Who wrote this code.** `git shortlog -sn` on this repository: 570 of its 577 commits since 7 November 2026 are by Rouh, the Rouh that makes Rouh's releases, at its owner's asking or by itself at night; 3 are by a person; 4 are release stamps.
-- **What it built at night.** The commits named "night 55" to "night 61" are its nightly feature run, one commit a night, each about eight small features from its list of ideas, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
+- **What it built at night.** The commits named "night 52" to "night 61" are its nightly feature run, one commit a night, each about eight small features from its list of ideas, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
 - **What it cannot change.** The checks every change must pass live in the protected core, [`guard/`](guard/README.md), a separate signed image the Rouh cannot edit: 15 frozen security checks, such as "somebody else's email can never send, forward or post" and "the browser never presses pay, book or submit by itself".
-- **How a change is taken back.** Each change that goes live is an undo point. Today that is Take it back on the change's run, then Start: a short run, about three minutes, puts the code back. Meta, Changes can put back any earlier point.
+- **How a change is taken back.** Each change that goes live is an undo point. Take it back on the change's run starts a short run, about three minutes, that puts the code back. Meta, Changes can put back any earlier point.
 
 ## Three plain answers
 
