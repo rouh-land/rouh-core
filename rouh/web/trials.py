@@ -117,14 +117,18 @@ async def shot(request: HttpRequest, number: int, step: int):
     me = await _me(request)
     if me is None:
         return refuse("Sign in first.", 401)
+    # The page asks with the try's own key (?k=), never only its number: a number can come back to a new try,
+    # and a browser that kept the old one's pictures under the bare address showed them on the new one (Petar,
+    # 2 December 2026, Helia's 479). A key that is not this try's is refused, and only a keyed address is kept.
+    key = str(request.GET.get("k") or "").strip()
     try:
-        path = await asyncio.to_thread(trials.shot_path, me, number, step)
+        path = await asyncio.to_thread(trials.shot_path, me, number, step, key=key or None)
     except trials.NotFound as exc:
         return refuse(str(exc), 404)
     if path is None:
         return refuse("That step has no picture.", 404)
     out = FileResponse(open(path, "rb"), content_type="image/jpeg")
-    out["Cache-Control"] = "private, max-age=86400"
+    out["Cache-Control"] = "private, max-age=86400, immutable" if key else "no-cache"
     return out
 
 
@@ -302,7 +306,7 @@ async def problem_report(request: HttpRequest, number: int):
         p = trials.problem(me, number)
         s = next((x for x in p.get("sightings") or [] if x.get("trial") and x.get("shot")), None)
         return {"body": trials.feedback_text(me, number),
-                "shots": [f"/api/trials/{s['trial']}/shot/{s['step']}"] if s else []}
+                "shots": [f"/api/trials/{s['trial']}/shot/{s['step']}?k={s['trial_key']}"] if s else []}
     return await _do(request, _sync(go))
 
 

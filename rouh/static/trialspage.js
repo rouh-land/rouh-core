@@ -136,10 +136,14 @@
   }
   /* How many different problems a try found: the same unit as "not fixed". */
   function foundN(t) { return t.found_n != null ? t.found_n : (t.problems || 0); }
-  function upper(text) { text = String(text || ''); return text.charAt(0).toUpperCase() + text.slice(1); }
+  /* A capital first letter, but never on an address (https://rouh.land read "Https://rouh.land"). */
+  function upper(text) { text = String(text || ''); return /^(?:[a-z]+:\/\/|\/)/i.test(text) ? text : text.charAt(0).toUpperCase() + text.slice(1); }
   /* Which try it is. A review has no rounds: nothing is fixed between its tries until the owner chooses. */
   /* The screen a test run was made on, Phone or Desktop (Petar, 2 December 2026): runs made before it was kept
      were all on a phone. */
+  /* A step's screenshot, by its try's number and its try's own key: a number can be given again after a try is
+     taken out, and the key keeps a browser from showing the old try's pictures on the new one. */
+  function shotUrl(number, key, step) { return API + '/' + number + '/shot/' + step + (key ? '?k=' + encodeURIComponent(key) : ''); }
   function screenOf(t) { return t.device_name || (t.device === 'desk' ? 'Desktop' : 'Phone'); }
   function tryName(n, mode) {
     if (mode === 'review') { return 'Review you asked for'; }
@@ -1876,7 +1880,7 @@
       var ph = el('span', 'tr-mini-phone');
       if (s.shot) {
         var img = el('img');
-        img.src = API + '/' + t.number + '/shot/' + s.n;
+        img.src = shotUrl(t.number, t.key, s.n);
         img.alt = '';
         img.loading = 'lazy';
         img.decoding = 'async';
@@ -1962,7 +1966,7 @@
       // The left column is the screenshot alone, whole and uncropped at the column's width (Petar, 22 November
       // 2026); a press still opens it larger. The three answers lead the right column, above Saw, Said and Did.
       var left = el('div', 'tr-sleft');
-      if (s.shot) { left.appendChild(shot(API + '/' + t.number + '/shot/' + s.n, 'What ' + name + ' saw at step ' + s.n, 'tr-sshot')); }
+      if (s.shot) { left.appendChild(shot(shotUrl(t.number, t.key, s.n), 'What ' + name + ' saw at step ' + s.n, 'tr-sshot')); }
       else { left.appendChild(el('p', 'tr-noshot', 'No picture was kept of this step.')); }
       grid.appendChild(left);
       var right = el('div', 'tr-sright');
@@ -2651,7 +2655,7 @@
       wh.appendChild(open);
       whereB.appendChild(wh);
       if (withShot.job_name) { whereB.appendChild(el('p', 'tr-dim', withShot.job_name + ' · ' + withShot.persona_name)); }
-      whereB.appendChild(shot(API + '/' + withShot.trial + '/shot/' + withShot.step, 'The screen when ' + withShot.persona_name + ' ran into it', 'tr-where-shot'));
+      whereB.appendChild(shot(shotUrl(withShot.trial, withShot.trial_key, withShot.step), 'The screen when ' + withShot.persona_name + ' ran into it', 'tr-where-shot'));
       story.appendChild(whereB);
     }
     var eh = el('div', 'tr-eh');
@@ -2695,7 +2699,7 @@
     var ul = el('ul', 'tr-sights');
     sights.forEach(function (s) {
       var li = el('li', 'tr-sight');
-      if (s.shot && s.trial) { li.appendChild(shot(API + '/' + s.trial + '/shot/' + s.step, 'The screen at that moment', 'tr-thumb')); }
+      if (s.shot && s.trial) { li.appendChild(shot(shotUrl(s.trial, s.trial_key, s.step), 'The screen at that moment', 'tr-thumb')); }
       var ww = el('div', 'tr-sight-words');
       ww.appendChild(el('p', 'tr-think', '“' + s.quote + '”'));
       var from = el('p', 'tr-dim');

@@ -129,6 +129,17 @@ def title_of(t: dict) -> str:
     return f"Testing run {t['number']}: {t.get('persona_name') or 'a tester'} on {on}"[:200]
 
 
+def forget(who, number) -> int:
+    """Take out every link to a testing run that is itself taken out for good: the public link and each person's,
+    so none of them is left to open whatever run is given that number later. How many were taken out."""
+    from rouh.models import PageGuest, PublicPage
+
+    rel = rel_of(number)
+    gone, _ = PublicPage.objects.filter(user_id=who.user_id, org_id=who.org_id, rel=rel).delete()
+    people, _ = PageGuest.objects.filter(user_id=who.user_id, org_id=who.org_id, rel=rel).delete()
+    return gone + people
+
+
 def shareable(who, rel: str) -> tuple[str, str]:
     """The run `rel` names and what it is called, or `pages.Refused` saying why not: only one of
     the owner's own runs, asked by organisation and account together."""

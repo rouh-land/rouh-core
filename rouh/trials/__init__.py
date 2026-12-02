@@ -651,10 +651,18 @@ def screen_name(title: str, key: str = "") -> str:
 
 def screen_key(url: str) -> str:
     """Which screen an address is, the same for every one of its kind: the path, with every number
-    in it taken out (`/evolution/testing/12` is `/evolution/testing/#`), and no query."""
-    path = re.sub(r"^[a-z]+://[^/]+", "", str(url or "").strip(), flags=re.I).split("?", 1)[0].split("#", 1)[0]
+    in it taken out (`/evolution/testing/12` is `/evolution/testing/#`), and no query. A page of a site that is
+    not Rouh keeps its site in front (`rouh.land/`, `rouh.land/synapse`): Petar, 2 December 2026, Helia's try of
+    https://rouh.land said "(/)" at every step, and its problems were filed with those of Rouh's own first screen."""
+    raw = str(url or "").strip()
+    host = ""
+    if outside_url(raw):
+        host = re.match(r"^[a-z]+://([^/?#\s]+)", raw, flags=re.I).group(1).rsplit("@", 1)[-1].lower()
+        host = re.sub(r"^www\.", "", host)
+    path = re.sub(r"^[a-z]+://[^/?#]+", "", raw, flags=re.I).split("?", 1)[0].split("#", 1)[0]
     path = re.sub(r"(?<=/)(?:[A-Z]{2,5}-)?\d+(?=/|$)", "#", path or "/")
-    return path.rstrip("/") or "/"
+    path = path.rstrip("/") or "/"
+    return host + path if host else path
 
 
 def shots_dir(who, trial_id: int) -> Path:
@@ -682,10 +690,43 @@ def _json_in(text: str) -> dict | None:
     return best
 
 
+def _retired_path(who) -> Path:
+    """Where the highest number ever given out is kept for each kind of row taken out for good."""
+    from rouh.config import config
+
+    org = re.sub(r"[^\w.-]", "_", str(who.org_id))
+    return Path(config.data_dir) / "trials" / org / f"numbers-{re.sub(r'[^\w.-]', '_', str(who.user_id))}.json"
+
+
+def _retired(who) -> dict:
+    try:
+        got = json.loads(_retired_path(who).read_text())
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _retire_numbers(who, **highest) -> None:
+    """Keep the numbers of rows taken out, {model name: number}, so they are never given out again."""
+    have = _retired(who)
+    for k, n in highest.items():
+        if n:
+            have[k] = max(int(have.get(k) or 0), int(n))
+    path = _retired_path(who)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(have))
+    tmp.replace(path)
+
+
 def _number_next(model, who) -> int:
+    """The next number of a try, a journey, a job or a problem. A number is never given out twice, even after its
+    row was taken out (Petar, 2 December 2026: a new try of Helia's got 479 again, and a browser that had kept the
+    old 479's screenshots showed those on the new one)."""
     from django.db.models import Max
 
-    return int(model.objects.filter(**_whose(who)).aggregate(n=Max("number"))["n"] or 0) + 1
+    top = int(model.objects.filter(**_whose(who)).aggregate(n=Max("number"))["n"] or 0)
+    return max(top, int(_retired(who).get(model.__name__) or 0)) + 1
 
 
 # --- what is shown ------------------------------------------------------------------------------
@@ -732,6 +773,12 @@ def _names(who) -> dict:
     return {r.key: (r.name.split() or [r.key])[0] for r in _tester_rows(who, archived=True)}
 
 
+def shot_key(t) -> str:
+    """What makes a try's screenshot addresses its own: its row's id, which no other try ever has, even one given
+    the same number after it was taken out."""
+    return str(t.id)
+
+
 def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
     who = _Whose(t.org_id, t.user_id)
     names = names if names is not None else _names(who)
@@ -744,7 +791,7 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
            "job": None, "job_name": "", "mode": t.mode or "auto",
            "mode_name": MODE_NAMES.get(t.mode or "auto", t.mode),
            "device": device_of(getattr(t, "device", "")), "device_name": DEVICE_NAMES[device_of(getattr(t, "device", ""))],
-           "outside": bool(outside_url(t.page))}
+           "outside": bool(outside_url(t.page)), "key": shot_key(t)}
     if t.job_id:
         j = _m().TrialJob.objects.filter(id=t.job_id, org_id=t.org_id, user_id=t.user_id).first()
         if j is not None:
@@ -759,6 +806,12 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None) -> dict:
     # How many different problems it found, the same unit as "open": `problems` is what the try wrote
     # down, where one problem can be counted twice (the Trials pages, 7 November 2026).
     out["found_n"] = len(rows)
+    # One count of problems wherever a try is read, the page's: the different problems it found. What the tester
+    # said, with one problem told twice, is kept as "problems_said" (Petar, 2 December 2026: Helia's 479 said 106
+    # problems on its page and 139 to Rouh).
+    out["problems_said"] = t.problems
+    if rows or t.state not in ("queued", "running"):
+        out["problems"] = len(rows)
     if t.first_id:
         out["first"] = _m().Trial.objects.filter(id=t.first_id, org_id=t.org_id, user_id=t.user_id).values_list(
             "number", flat=True).first()
@@ -868,8 +921,11 @@ def _numbers_of(who, ids) -> dict:
     return out
 
 
-def shot_path(who, number, step: int) -> Path | None:
+def shot_path(who, number, step: int, *, key: str | None = None) -> Path | None:
+    """One step's screenshot. With `key`, only when it is that try's own key (`trial_dict`'s "key")."""
     t = _trial(who, number)
+    if key is not None and str(key) != shot_key(t):
+        return None
     s = _m().TrialStep.objects.filter(trial_id=t.id, **_whose(who), n=int(step)).first()
     if s is None or not s.shot:
         return None
@@ -1285,6 +1341,9 @@ def delete_try(who, number) -> dict:
     gone, kept = [], []
     from django.db import transaction
 
+    # Every number this takes out stays taken: the try's, and each problem, journey and job that goes with it.
+    numbers = {"Trial": t.number}
+
     with transaction.atomic():
         M.TrialSighting.objects.filter(**W, trial_id=t.id).delete()
         M.TrialProblemNumber.objects.filter(**W, trial_id=t.id).delete()
@@ -1296,6 +1355,7 @@ def delete_try(who, number) -> dict:
                 M.TrialNote.objects.filter(**W, problem_id=p.id).delete()
                 M.TrialProblemNumber.objects.filter(**W, problem_id=p.id).delete()
                 gone.append(p.number)
+                numbers["TrialProblem"] = max(numbers.get("TrialProblem", 0), p.number)
                 p.delete()
                 continue
             p.count = len(rest)
@@ -1309,16 +1369,26 @@ def delete_try(who, number) -> dict:
             j = M.TrialJob.objects.filter(**W, id=t.job_id).first()
             if j is not None:
                 job_gone = j.number
+                numbers["TrialJob"] = j.number
                 rid = j.request_id
                 j.delete()
                 if rid and not M.TrialJob.objects.filter(**W, request_id=rid).exists():
                     r = M.TrialRequest.objects.filter(**W, id=rid).first()
                     if r is not None:
                         request_gone = r.number
+                        numbers["TrialRequest"] = r.number
                         r.delete()
         tid = t.id
+        _retire_numbers(who, **numbers)
         t.delete()
     shutil.rmtree(shots_dir(who, tid), ignore_errors=True)
+    # Its share links name it by number, so they go with it rather than open whatever is given that number next.
+    try:
+        from rouh import trialshare
+
+        trialshare.forget(who, t.number)
+    except Exception:  # noqa: BLE001 - the try is gone either way; a link left over opens "not there any more"
+        log.exception("the share links of test run %s could not be taken out", t.number)
     said = (f"Test run {number} is taken out, with {len(gone)} problem{'s' if len(gone) != 1 else ''} only it found"
             + (f"; {len(kept)} also seen elsewhere keep their other sightings" if kept else "")
             + (f"; journey {job_gone} had no other try and went too" if job_gone else "")
@@ -1540,6 +1610,7 @@ def problem_dict(p, *, sightings: bool = True, notes: bool = False, names: dict 
             out["sightings"].append({
                 "quote": r.quote, "how_bad": r.how_bad, "source": r.source, "persona": r.persona,
                 "persona_name": names.get(r.persona) or r.persona.title(), "trial": t.number if t else None,
+                "trial_key": shot_key(t) if t else None,
                 "round": t.round if t else None, "mode": (t.mode or "auto") if t else "", "job": j.number if j else None,
                 "job_name": j.name if j else "",
                 "step": r.step, "shot": bool(shots.get((r.trial_id, r.step))), "chat": r.chat, "at": r.at})
