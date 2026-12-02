@@ -496,9 +496,13 @@ async def _internal(me, b, action: str, by: str):
         got = await asyncio.to_thread(trials.set_default_persona, me, str(b.get("persona") or ""))
         return answer({"ok": True, "default": got})
     if action == "queue":
+        # The reviews one run queues are one job, one tester or several (Petar, 2 December 2026), as its own tries
+        # are (`start`, keyed by the run): without a request each queued tester made a job of their own.
+        run = by.startswith(("run ", "job "))
         got = await trials.run_by_hand(me, persona_id=str(b.get("persona") or ""), goal=str(b.get("goal") or ""),
                                        page=str(b.get("page") or ""), subject=str(b.get("job") or b.get("subject") or ""),
-                                       gene=str(b.get("gene") or ""), job_no=b.get("job_no") or None)
+                                       gene=str(b.get("gene") or ""), job_no=b.get("job_no") or None,
+                                       request={"source": "run", "key": f"by:{by}"} if run else None)
         return answer({"ok": True, "trial": got, "said": got.get("said", "")})
     return answer({"ok": False, "error": "action is start, step, finish, broken, list, read, problems, problem, "
                                          "record, sighting, reopen, personas, persona, default, queue, jobs, job, "

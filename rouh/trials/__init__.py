@@ -960,6 +960,21 @@ def request_title(r, names: list | None = None) -> str:
     return _titled(names)
 
 
+def _one_at_a_time(who) -> None:
+    """Hold this person's trials lock until the transaction around the call ends: whoever finds or makes a job or a
+    journey does it alone, so two tries of one request never both find nothing and make two. PostgreSQL's
+    transaction-level advisory lock, keyed on the person; nothing is held on another database (none is run here)."""
+    from django.db import connection
+
+    if connection.vendor != "postgresql":
+        return
+    import zlib
+
+    key = zlib.crc32(f"trials:{who.org_id}:{who.user_id}".encode("utf-8"))
+    with connection.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", [7307, key - (1 << 31)])
+
+
 def _request_for(who, *, key: str = "", title: str = "", prompt: str = "", source: str = "", number=None,
                  kind: str = ""):
     """The job a new journey goes into: the one named by number, one being started with the same key in the last
@@ -995,6 +1010,65 @@ def _request_for(who, *, key: str = "", title: str = "", prompt: str = "", sourc
         except IntegrityError:
             continue
     raise Refused("The job could not be numbered just now; try again.")
+
+
+def merge_duplicates(who, *, dry: bool = False, models=None) -> dict:
+    """Put back together what tries started side by side made twice, before `_one_at_a_time` held them apart:
+    jobs of one request (the same key, the later made within twelve hours of the first, as `_request_for` would
+    have found it) become the first of them, and journeys in one job with the same name and goal become the first of
+    those. Every attempt, and so every finding and verdict, moves with its journey; only the emptied duplicates go.
+    Says what it merged: {"jobs": [[kept, [merged, ...]], ...], "journeys": [...]}, by their numbers. Migration
+    0295 runs it once for every person with `models` its own (`Trial`, `TrialJob` and `TrialRequest`)."""
+    from django.db import transaction
+
+    M = models or _m()
+    out: dict = {"jobs": [], "journeys": []}
+    with transaction.atomic():
+        _one_at_a_time(who)
+        firsts: dict = {}
+        for r in M.TrialRequest.objects.filter(**_whose(who)).exclude(key="").order_by("created_at", "number"):
+            first = firsts.get(r.key)
+            if first is None or r.created_at - first.created_at > 12 * 3600:
+                firsts[r.key] = r
+                continue
+            got = next((g for g in out["jobs"] if g[0] == first.number), None)
+            if got is None:
+                out["jobs"].append([first.number, [r.number]])
+            else:
+                got[1].append(r.number)
+            if not dry:
+                M.TrialJob.objects.filter(**_whose(who), request_id=r.id).update(request_id=first.id)
+                fill = {k: getattr(r, k) for k in ("title", "prompt") if getattr(r, k) and not getattr(first, k)}
+                M.TrialRequest.objects.filter(id=first.id).update(updated_at=max(first.updated_at, r.updated_at), **fill)
+                for k, v in fill.items():
+                    setattr(first, k, v)
+                r.delete()
+        # Journeys: with the jobs above already together (or, on a dry look, as they would be).
+        into = {}
+        for kept, gone in out["jobs"]:
+            for n in gone:
+                into[n] = kept
+        numbers = dict(M.TrialRequest.objects.filter(**_whose(who)).values_list("id", "number"))
+        held: dict = {}
+        for j in M.TrialJob.objects.filter(**_whose(who)).exclude(request_id=None).order_by("number"):
+            job_no = numbers.get(j.request_id)
+            job_no = into.get(job_no, job_no)
+            k = (job_no, (j.name or "").strip().lower(), (j.goal or "").strip())
+            first = held.get(k)
+            if first is None:
+                held[k] = j
+                continue
+            got = next((g for g in out["journeys"] if g[0] == first.number), None)
+            if got is None:
+                out["journeys"].append([first.number, [j.number]])
+            else:
+                got[1].append(j.number)
+            if not dry:
+                M.Trial.objects.filter(**_whose(who), job_id=j.id).update(job_id=first.id)
+                fill = {f: getattr(j, f) for f in ("page", "gene", "covers") if getattr(j, f) and not getattr(first, f)}
+                M.TrialJob.objects.filter(id=first.id).update(updated_at=max(first.updated_at, j.updated_at), **fill)
+                j.delete()
+    return out
 
 
 #: Who started a job (Petar, 22 November 2026): manual is testing the person started (the start form, or asked for in
@@ -1730,19 +1804,29 @@ def start(who, *, persona_id: str = "", goal: str = "", subject: str = "", gene:
         else:
             earlier = M.Trial.objects.filter(**_whose(who), persona=pid, goal=goal, round=1).order_by("-created_at").first()
             first_id = earlier.id if earlier else None
-    j = _job_for(who, job_no=job_no, name=job_name, subject=subject, goal=goal, page=page, gene=gene, first_id=first_id)
+    # One request is one job, however many testers it names and however fast their tries are started. The job and
+    # the journey are found or made under one lock per person, so tries started side by side (a chat's turn calling
+    # the tool once for each tester at the same moment) queue here, and the second finds what the first made. Without
+    # it each looked, found nothing, and made its own: Jobs 13 and 14 on 23 November 2026 and Jobs 23 and 24 on
+    # 2 December, each pair made 3 ms apart from one request (Petar: "this duplication is driving me crazy").
+    from django.db import transaction
+
+    with transaction.atomic():
+        _one_at_a_time(who)
+        j = _job_for(who, job_no=job_no, name=job_name, subject=subject, goal=goal, page=page, gene=gene,
+                     first_id=first_id)
+        if not j.request_id:
+            req = dict(request or {})
+            if not req.get("key") and not req.get("number"):
+                src = "run" if str(by).startswith("run ") else (req.get("source") or ("form" if mode == "review" else "run"))
+                req = {**req, "source": src, "key": f"by:{_cut(by, 120)}" if by else f"journey:{j.id}"}
+            r = _request_for(who, key=str(req.get("key") or ""), title=str(req.get("title") or ""),
+                             prompt=str(req.get("prompt") or ""), source=str(req.get("source") or ""),
+                             number=req.get("number"), kind=kind_of(str(req.get("source") or ""), mode))
+            _m().TrialJob.objects.filter(id=j.id).update(request_id=r.id)
+            j.request_id = r.id
     if not subject:
         subject = j.name
-    if not j.request_id:
-        req = dict(request or {})
-        if not req.get("key") and not req.get("number"):
-            src = "run" if str(by).startswith("run ") else (req.get("source") or ("form" if mode == "review" else "run"))
-            req = {**req, "source": src, "key": f"by:{_cut(by, 120)}" if by else f"journey:{j.id}"}
-        r = _request_for(who, key=str(req.get("key") or ""), title=str(req.get("title") or ""),
-                         prompt=str(req.get("prompt") or ""), source=str(req.get("source") or ""), number=req.get("number"),
-                         kind=kind_of(str(req.get("source") or ""), mode))
-        _m().TrialJob.objects.filter(id=j.id).update(request_id=r.id)
-        j.request_id = r.id
     _m().TrialRequest.objects.filter(id=j.request_id, **_whose(who)).update(updated_at=_now())
     now = _now()
     M.TrialJob.objects.filter(id=j.id).update(updated_at=now, **({"goal": goal} if not j.goal else {}),
@@ -2573,5 +2657,5 @@ __all__ = ["BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotF
            "broken", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
-           "draft_tester", "jobs", "job", "edit_job", "requests", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
+           "draft_tester", "jobs", "job", "edit_job", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
            "fix_chosen", "chosen"]

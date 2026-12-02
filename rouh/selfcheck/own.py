@@ -851,6 +851,91 @@ def trials_pause_holds_back_only_automatic() -> None:
         models.UserSetting.objects.filter(user_id=who.user_id).delete()
 
 
+@check("own", "testers started side by side for one request make one job",
+       "a request that names several testers is one job: tries started for each at the same moment, as a chat's turn "
+       "calls the tool once for each tester, go into the one job and the one journey, each try with its own tester, "
+       "and duplicates made before are merged with every try kept",
+       needs_db=True)
+def trials_one_request_one_job() -> None:
+    """2 December 2026: Petar asked for "one run with each" of Hades and Helia, and got Jobs 23 and 24, the same
+    request made 3 ms apart, as Jobs 13 and 14 had been on 23 November after he first asked for one job: the job was
+    looked for and then made, so two tries started at once both found nothing. His words: "those need to be one job
+    ... this duplication is driving me crazy". This starts one try for each of two testers on threads of their own,
+    held to begin together, and then merges two duplicates made the old way."""
+    import threading
+    import uuid
+
+    from django.db import connections
+
+    from rouh import models, trials
+
+    who = trials._Whose("selfcheck-org", f"selfcheck-{uuid.uuid4().hex[:8]}")
+    mine = {"org_id": who.org_id, "user_id": who.user_id}
+    goal = "You want to see what the homepage offers you."
+    request = {"source": "chat", "prompt": "make one run with each", "title": "Homepage: two testers",
+               "key": f"chat:selfcheck:{uuid.uuid4().hex[:16]}"}
+    try:
+        testers = [t["id"] for t in trials.testers(who)][:2]
+        expect(len(testers) == 2, f"two testers were wanted, and there are {len(testers)}")
+        rounds, made, errors = 3, [], []
+        for n in range(rounds):
+            gate = threading.Barrier(len(testers))
+            req = {**request, "key": request["key"] + f":{n}"}
+
+            def one(pid, req=req, gate=gate, n=n):
+                try:
+                    gate.wait(timeout=20)
+                    made.append(trials.start(who, persona_id=pid, goal=f"{goal} ({n})", job_name=f"Homepage look {n}",
+                                             by="selfcheck", mode="review", request=req))
+                except Exception as exc:  # noqa: BLE001 - said below
+                    errors.append(f"{type(exc).__name__}: {exc}")
+                finally:
+                    connections.close_all()
+
+            threads = [threading.Thread(target=one, args=(pid,)) for pid in testers]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=60)
+        expect(not errors, f"a try could not start: {errors[:2]}")
+        jobs = list(models.TrialRequest.objects.filter(**mine))
+        expect(len(jobs) == rounds, f"{rounds} requests of two testers each made {len(jobs)} jobs")
+        journeys = list(models.TrialJob.objects.filter(**mine))
+        expect(len(journeys) == rounds, f"{rounds} requests of one journey each made {len(journeys)} journeys")
+        for j in jobs:
+            whole = trials.job_whole(who, j.number)
+            got = sorted(a.get("persona") for jr in whole["journeys"] for a in jr.get("attempts") or [])
+            expect(got == sorted(testers), f"job {j.number}'s tries were by {got}, not one by each of {testers}")
+
+        # Duplicates made before the lock: two jobs of one key and two journeys of one name and goal.
+        models.Trial.objects.filter(**mine).delete()
+        models.TrialJob.objects.filter(**mine).delete()
+        models.TrialRequest.objects.filter(**mine).delete()
+        now = trials._now()
+        reqs = [models.TrialRequest.objects.create(**mine, number=n, title="Homepage: two testers", key="chat:x:1",
+                                                   source="chat", kind="manual", created_at=now + n / 1000,
+                                                   updated_at=now) for n in (1, 2)]
+        for n, (r, pid) in enumerate(zip(reqs, testers), start=1):
+            j = models.TrialJob.objects.create(**mine, number=n, name="Homepage first look", goal=goal,
+                                               request_id=r.id, created_at=now, updated_at=now)
+            models.Trial.objects.create(**mine, number=n, persona=pid, goal=goal, job_id=j.id, mode="review",
+                                        state="failed", created_at=now)
+        got = trials.merge_duplicates(who)
+        expect(got == {"jobs": [[1, [2]]], "journeys": [[1, [2]]]}, f"the merge said {got}")
+        expect(models.TrialRequest.objects.filter(**mine).count() == 1, "the duplicate job is still there")
+        expect(models.TrialJob.objects.filter(**mine).count() == 1, "the duplicate journey is still there")
+        kept = models.TrialJob.objects.get(**mine)
+        expect(sorted(models.Trial.objects.filter(**mine, job_id=kept.id).values_list("persona", flat=True))
+               == sorted(testers), "a try was lost in the merge")
+        expect(trials.merge_duplicates(who) == {"jobs": [], "journeys": []}, "a second merge found more to merge")
+    finally:
+        models.Trial.objects.filter(**mine).delete()
+        models.TrialJob.objects.filter(**mine).delete()
+        models.TrialRequest.objects.filter(**mine).delete()
+        models.TrialTester.objects.filter(**mine).delete()
+        models.UserSetting.objects.filter(user_id=who.user_id).delete()
+
+
 @check("own", "a job is Codex only when the person's own words ask for it",
        "the brief Rouh writes never makes a job Codex: a file name, a quoted run history or a model bar in "
        "it is not a request (Petar, 11 November 2026), while the person saying \"with openai astra\" or "
