@@ -3,21 +3,50 @@
 **The assistant that rewrites its own code.**
 
 A personal assistant for your mail, calendar and tasks, on your own computer or server.
-Tell it what you wish it did, like "chase my late invoices", and it builds that into itself.
+Tell it what you wish it did, like "chase my late invoices", and it sets that up.
+When it needs a skill it does not have, it writes that into its own code.
 
-Every change it makes to itself is tested before it goes live, listed for you to see, and one press takes it back.
+Every change it makes to itself is tested before it goes live, listed for you to see, and can be taken back.
+It drafts; you send. Anything that sends, publishes or deletes in your name waits for your yes.
 
-> You say "I wish you chased my late invoices." The next morning, it does, and the change is on the list with an Undo button.
+Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`). Mac and Linux; Windows soon.
+Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](https://rouh.land/docs/).
 
-You talk to it or type; it answers out loud and puts anything worth reading on a screen beside the conversation.
+## What really happened, on our test install (1 December 2026)
+
+**The wish.** Alex typed "I wish you chased my late invoices." Rouh asked one question (where the invoices are kept). Under twenty minutes later there was an Invoices page and a check every morning at 8: two invoices late, $2,490 owed, and a polite chase email drafted for each. Nothing was sent.
+
+![Three frames from the recording: the wish typed in the chat; the Invoices page saying two invoices are late, $2,490.00 owed; the chase email to Northwind Traders, drafted and not sent](docs/images/late-invoices-three-stills.jpg)
+
+That one needed no new code: Rouh set it up with what it already had (a page and a morning job), for $2.76 of AI.
+
+**The code change.** Asked to copy the five OpenClaw features it lacked, Rouh wrote them into its own code in 47 minutes: skills inside chats, webhooks, voice notes, and /help, /status and /stop on Discord, Signal and WhatsApp. Tested, live, listed as a change, and it can be taken back. On its own the next night, it added "Where your work stands" to the morning brief.
+
+![Three frames from the recording: the request "Look at OpenClaw and let's implement the top 5 features it has"; Rouh's list of what it built, five features; a door sensor calling its new webhook, which Rouh notes and never takes orders from](docs/images/openclaw-five-three-stills.jpg)
+
+That change was 23 files, 1,109 lines added and 30 taken out, $13.53 of AI on a key with no Claude or ChatGPT plan.
+Alex Morgan is a made-up owner; the install, the builds, the numbers and the costs are real.
+[Watch both, with captions, on rouh.land](https://rouh.land/#demo).
+
+## Check it yourself, in two minutes
+
+You do not have to take our word for any of it. Everything below is in this repository.
+
+- **One change, line by line.** On 25 November a video on a page would not play. Rouh found why, changed 5 files (212 lines added, 10 taken out), proved it in a real browser, and shipped it: commit [`67f47e40`](https://github.com/rouh-land/rouh-core/commit/67f47e40). Its message is the job's own report. [rouh.land/docs/changes](https://rouh.land/docs/changes/) walks through it step by step.
+- **Who wrote this code.** `git shortlog -sn` on this repository: 570 of its 577 commits since 7 November 2026 are by Rouh, the Rouh that makes Rouh's releases, at its owner's asking or by itself at night; 3 are by a person; 4 are release stamps.
+- **What it built at night.** The commits named "night 55" to "night 61" are its nightly feature run, one commit a night, each about eight small features from its list of ideas, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
+- **What it cannot change.** The checks every change must pass live in the protected core, [`guard/`](guard/README.md), a separate signed image the Rouh cannot edit: 15 frozen security checks, such as "somebody else's email can never send, forward or post" and "the browser never presses pay, book or submit by itself".
+- **How a change is taken back.** Each change that goes live is an undo point. Today that is Take it back on the change's run, then Start: a short run, about three minutes, puts the code back. Meta, Changes can put back any earlier point.
+
+## Three plain answers
+
+- **Which computer?** A Mac, or Linux (a small rented server from about $10 a month works, opened from any browser or phone). It runs as a few Docker containers on your own hardware ([deploy/stack/compose.yml](deploy/stack/compose.yml)); nothing is hosted for you. Windows: the installer is built and waits to be signed, so: soon.
+- **What does it cost?** Rouh itself is $0. Its thinking comes from Anthropic or OpenAI, paid to them: a key for quick answers (about $20 of credit to start; a busy first day on our test install cost $7.24) and, recommended, a Claude or ChatGPT plan for the heavy work. One small change on our test install ("show today's date under the chat's name") took 28 minutes and $0.26 of AI. It stops at a limit you set.
+- **Your data, and your clients' data?** It stays on your own computer or server. Only what a request needs goes to the AI company you chose, under your key. rouh.land never sees it. Rouh sends no telemetry, analytics or crash reports anywhere.
+
 Coming from OpenClaw or Hermes? [Bring your setup with you](#coming-from-openclaw-or-hermes).
 
-Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`).
-Website and downloads: [rouh.land](https://rouh.land/). Docs: [rouh.land/docs](https://rouh.land/docs/): install, the first week, [how a change is tested, kept or undone](https://rouh.land/docs/changes/), costs, privacy, and [coming from OpenClaw or Hermes](https://rouh.land/coming-from/).
-
-[![Said at night, built by morning: watch Rouh rewrite its own code to chase late invoices, a 90-second demo video](docs/images/rouh-demo-video.jpg)](https://rouh.land/#demo)
-
-*The demo, a minute and a half, with captions: you wish it chased your late invoices, and the next morning it does, tested, with an Undo button; then your day, voice, a background job and a task page. Recorded in Rouh's own test world, with an invented person. [Watch it on rouh.land](https://rouh.land/#demo).*
+You talk to it or type; it answers out loud and puts anything worth reading on a screen beside the conversation.
 
 ![A card Rouh drew on its canvas: open tasks, three things that need you this week, and a small calendar table](docs/images/rouh-desk.png)
 
@@ -43,7 +72,7 @@ Run it as a normal user with sudo, not as root.
 It says what it will install before it changes anything, installs Docker if it is missing, checks Rouh's release against its signature, starts it, and then sets Rouh up right there in the terminal.
 The whole guide, with every `rouh` command, updates, backups and reaching it from a phone: [deploy/container/INSTALL-LINUX.md](deploy/container/INSTALL-LINUX.md).
 
-**Windows** is not ready yet.
+**Windows**: soon. The installer is built and waits to be signed.
 
 ### Connected or Independent
 
@@ -80,7 +109,7 @@ Read this before you install. It is the honest list.
 **It does not do yet:**
 
 - **WhatsApp, Discord or Signal.** Coming; today it is Telegram, Slack and email.
-- **Windows.** Mac and Linux only for now.
+- **Windows.** Soon: the installer is built and waits to be signed. Mac and Linux today.
 - **A hosted version.** There is no "sign up and use it in the browser" Rouh. You run your own.
 
 **What an Independent Rouh still reads from rouh.land.**
@@ -118,8 +147,8 @@ A Rouh changes its own program, screens and connections included: it writes the 
 - **The conversation and the canvas.** You talk or type in the conversation; tables, charts, pages and pictures go on the canvas beside it.
 - **Jobs.** Anything longer than an answer becomes a job: Claude Code or Codex in a checkout of its own, which reports back when it is done. Work is kept as tasks and steps in your own workspace, a git repository separate from this code.
 - **Memory.** Synapse keeps your tasks, files, chats, contacts and the mail and calendar you connect, and finds them by meaning.
-- **It asks first.** Anything that sends, buys, publishes, shares or deletes in your name waits for your yes.
-- **It changes itself.** Ask for a new ability and Rouh writes it into its own code as a gene. Every change passes the protected core's checks (`guard/`), which Rouh cannot edit, and every change can be undone.
+- **It drafts; you send.** Anything that sends, publishes, shares or deletes in your name waits for your yes. It pays for nothing, with one exception you choose: with a payment card in its vault, the nightly build may pay up to $100 a night for a service a new feature needs.
+- **It changes itself.** Ask for a new ability and Rouh writes it into its own code as a gene. Every change passes the protected core's checks (`guard/`), which Rouh cannot edit, and every change can be taken back.
 - **Models are settings, not code.** Which model answers each use is set on the Models page, from the model standard published on rouh.land.
 
 ## Running it from this repository
