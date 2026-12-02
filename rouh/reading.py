@@ -1002,14 +1002,29 @@ def _case_items(chat_id: str) -> list[Item]:
                  tokens=max(1, got["short_tokens"] + got["whole_tokens"]))]
 
 
-def chat_name(chat_id: str) -> str:
-    """A chat's name as the strip's panel says it: its title, with the chat mark when it has none."""
-    from . import conversations
+#: What the chats with a fixed place are called, whatever their own titles say: the same words the page puts
+#: on them (`threadName` in rouh/static/app/runs.js).
+GENERAL_NAME = "\N{SPEECH BALLOON} General Chat"
+ROBOT_NAME = "\N{ROBOT FACE} Robot Chat"
 
+
+def chat_name(chat_id: str) -> str:
+    """A chat's name as the strip's panel says it: its title, with the chat mark when it has none.
+
+    General is always General Chat and the Robot chat always Robot Chat, never their stored titles. Those are
+    the model's own summary of the latest talk in them (`ChatNames`), and on 2 December 2026 a fork of General
+    said "Forked from \N{ROCKET} Deploy service restart issue", General's title that week, and Petar read it
+    as the fork having come off another chat."""
+    from . import conversations, robotchat
+
+    if chat_id == conversations.GENERAL:
+        return GENERAL_NAME
+    if robotchat.is_robot(chat_id):
+        return ROBOT_NAME
     chat = conversations.store().get_chat(chat_id)
     name = (chat.title if chat and chat.title else "").strip()
     if not name or conversations.is_untitled(name):
-        name = "General" if chat_id == conversations.GENERAL else "Untitled chat"
+        name = "Untitled chat"
     return name if not name[:1].isalnum() else f"\N{SPEECH BALLOON} {name}"
 
 

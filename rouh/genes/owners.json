@@ -545,7 +545,8 @@
    "name": "Conversation forks",
    "what": "Lets a chat be forked into a side conversation that stays linked to its source, with its own table, never shown in the chat lists.",
    "files": [
-    "rouh/forks.py"
+    "rouh/forks.py",
+    "rouh/selfcheck/fork_names.py"
    ]
   },
   "models": {
