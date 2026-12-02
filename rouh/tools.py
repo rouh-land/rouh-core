@@ -18,6 +18,7 @@ named in the config, so turning one on is a decision someone made on purpose.
 from __future__ import annotations
 
 import asyncio
+import collections
 import contextlib
 import hashlib
 import json
@@ -2253,9 +2254,18 @@ class ToolRegistry:
             "the journey's name in a few words; or job_number to try a journey again. Every run called after the "
             "same words of the owner's is one job: give request_title, the whole request in a few words, the same on "
             "each. It answers with the try's number; "
-            "its result comes back when its run finishes. jobs and job: the journeys, each with its job, and one "
-            "journey with its attempts and who did each. list and read: the tries, and one with every step, the answers to What is this? "
-            "What do I do here? What happens when I do it?, and its ending. problems and problem: the list (status "
+            "its result comes back when its run finishes. "
+            "The lists are a short index, one line each, newest first, 100 lines a page (offset for the next page, "
+            "limit for another size), and each says how many match: drill down by number rather than reading "
+            "everything. list: the tries, one line each (try number, date, tester, journey, job, phone or desktop, "
+            "result), about 25 tokens a line, so the whole list is a few thousand tokens; persona, job_number "
+            "(journey), request_number (job), result, device and days narrow it. read (number): one try whole, with "
+            "its goal, round, how it managed, every step, the answers to What is this? What do I do here? What "
+            "happens when I do it?, its ending and its problems, often 10,000 to 25,000 tokens, so read only the "
+            "tries you need. jobs: the journeys, one line each (number, name, job, attempts, latest result and "
+            "date, open problems), about 35 tokens a line; persona, request_number and result narrow it. job "
+            "(job_number): one journey whole, its goal, page and every attempt with who did it, a few hundred to a "
+            "few thousand tokens. problems and problem: the list, about 80 tokens a line and 50 a page (status "
             "open, decided, fixed, set_aside or all; persona, job_number, screen, source owner or persona, days "
             "narrow it), and one with every time it was seen, its discussion and the owner's decision. record: put a "
             "problem on the list by hand, such as something the owner found confusing, in their words. sighting: one "
@@ -2290,6 +2300,15 @@ class ToolRegistry:
                 "persona": {"type": "string", "description": "A tester's first name, such as vesela or boris. For "
                                                              "pause and resume, leave it out for all testing."},
                 "days": {"type": "integer", "description": "For list and problems: only the last this many days."},
+                "request_number": {"type": "integer", "description": "For list and jobs: only this job's (the "
+                                                                    "owner's request, such as job 23)."},
+                "result": {"type": "string", "enum": ["passed", "failed", "running", "queued", "broken", "all"],
+                           "description": "For list: only tries with this result; for jobs: only journeys whose "
+                                          "latest attempt had it. failed is did not pass, broken could not finish."},
+                "offset": {"type": "integer", "description": "For list, jobs and problems: the line to start at, "
+                                                            "for the next page of a long index."},
+                "limit": {"type": "integer", "description": "For list, jobs and problems: lines a page (100, and "
+                                                           "50 for problems, when not said)."},
                 "status": {"type": "string", "enum": ["open", "decided", "fixed", "set_aside", "closed", "all"]},
                 "source": {"type": "string", "enum": ["persona", "owner", "all"],
                            "description": "For problems: who found them. For record and sighting: owner when it is "
@@ -2300,7 +2319,8 @@ class ToolRegistry:
                                                           "/evolution/testing, or a public site's whole URL, such as "
                                                           "https://rouh.land, which is opened as it is."},
                 "device": {"type": "string", "enum": ["phone", "desktop"],
-                           "description": "For run: the screen it is tried on, a phone's (the default) or a desktop's."},
+                           "description": "For run: the screen it is tried on, a phone's (the default) or a desktop's. "
+                                          "For list: only tries on this screen."},
                 "gene": {"type": "string", "description": "For run: a gene's key, when the trial is of its page."},
                 "goal": {"type": "string", "description": "For run: what the tester wants to do there, in one "
                                                           "sentence, as they would put it: \"You want to see what "
@@ -13781,19 +13801,52 @@ class ToolRegistry:
         source = "" if args.get("source") in (None, "", "all") else str(args["source"])
         job_no = args.get("job_number") or None
         try:
+            # The lists are an index, a short line each, page by page (Petar, 2 December 2026): the whole of one
+            # try is read, and of one journey job; nothing is cut without the page saying where the rest is.
+            result = "" if args.get("result") in (None, "", "all") else str(args["result"])
+            req_no = args.get("request_number") or None
+            offset = int(args.get("offset") or 0)
+            most = int(args.get("limit") or (50 if action == "problems" else 100))
+            narrowed = " that match" if (persona or since or job_no or req_no or result or args.get("device")) else ""
             if action == "jobs":
-                got = await asyncio.to_thread(_trials.jobs, who, tester=persona)
-                return (f"{len(got)} jobs, the one tried most lately first:\n" + "\n".join(_trials.job_line(j) for j in got)
-                        if got else "No jobs yet: nothing has been tried.")
+                got = await asyncio.to_thread(_trials.jobs, who, tester=persona, result=result)
+                if req_no:
+                    got = [j for j in got if (j.get("request") or {}).get("number") == int(req_no)]
+                if not got:
+                    return "No journeys" + (narrowed + "." if narrowed else " yet: nothing has been tried.")
+                titles: dict = {}
+                for j in got:
+                    if j.get("request"):
+                        titles.setdefault(j["request"]["number"], j["request"]["title"])
+                page, where = _trials.page_of_index([_trials.journey_index_line(j) for j in got], offset=offset, most=most)
+                head = [f"{len(got)} journeys{narrowed}, the one tried most lately first. job opens one journey whole: "
+                        "its goal, page and every attempt with who did it."]
+                if titles:
+                    head.append("Their jobs: " + "; ".join(f"job {n}: {t}" for n, t in sorted(titles.items())))
+                return "\n".join(head + page + ([where] if where else []))
             if action == "job":
                 j = await asyncio.to_thread(_trials.job, who, job_no or args.get("number"))
-                lines = [_trials.job_line(j)] + [("  " + _trials.line_for_model(t)) for t in j["tries"][:30]]
+                lines = [_trials.job_line(j)]
+                if j.get("covers"):
+                    lines.append(f"Covers: {j['covers']}")
+                lines += [f"{len(j['tries'])} attempts, newest first:"] + [("  " + _trials.line_for_model(t)) for t in j["tries"]]
                 return "\n".join(lines)
             if action == "list":
-                got = await asyncio.to_thread(_trials.listing, who, persona_id=persona, since=since, job=job_no)
+                got = await asyncio.to_thread(lambda: _trials.tries_index(
+                    who, persona_id=persona, job=job_no, request=req_no, state=result,
+                    device=str(args.get("device") or ""), since=since))
                 if not got:
-                    return "No tries yet" + (" in that time." if since else ".")
-                return f"{len(got)} tries, newest first:\n" + "\n".join(_trials.line_for_model(t) for t in got[:40])
+                    return "No tries" + (narrowed + "." if narrowed else " yet.")
+                by_state = collections.Counter(t["state"] for t in got)
+                by_tester = collections.Counter(t["persona_name"] for t in got)
+                page, where = _trials.page_of_index([_trials.try_index_line(t) for t in got], offset=offset, most=most)
+                shown = {t["job"]: t["job_name"] for t in got[offset:offset + most] if t.get("job")}
+                head = [f"{len(got)} tries{narrowed}, newest first: "
+                        + ", ".join(f"{n} {_trials.STATE_WORDS.get(s, s)}" for s, n in by_state.most_common())
+                        + ". By tester: " + ", ".join(f"{p} {n}" for p, n in by_tester.most_common())
+                        + ". read opens one try whole: its goal, every step, its ending and its problems."]
+                tail = ["Journeys on this page: " + "; ".join(f"{n}: {name}" for n, name in sorted(shown.items()))] if shown else []
+                return "\n".join(head + page + tail + ([where] if where else []))
             if action == "read":
                 t = await asyncio.to_thread(_trials.one, who, args.get("number"))
                 lines = [_trials.line_for_model(t)]
@@ -13822,7 +13875,9 @@ class ToolRegistry:
                     since=since, job=job_no))
                 if not got:
                     return "No problems on the list" + (" that match." if (persona or since or screen or source or job_no) else ".")
-                return f"{len(got)} problems:\n" + "\n".join(_trials.problem_line(p) for p in got[:60])
+                page, where = _trials.page_of_index([_trials.problem_line(p) for p in got], offset=offset, most=most)
+                return "\n".join([f"{len(got)} problems. problem opens one whole: every sighting, its discussion and the decision."]
+                                 + page + ([where] if where else []))
             if action == "problem":
                 p = await asyncio.to_thread(_trials.problem, who, args.get("number"))
                 lines = [_trials.problem_line(p)]
