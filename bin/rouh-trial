@@ -533,7 +533,7 @@ def main(argv=None) -> None:
     r.add_argument("--url", required=True, help="the page to begin at, in the test world")
     r.add_argument("--goal", default="", help="one sentence, as the person would put it")
     r.add_argument("--newcomer", action="store_true",
-                   help="the tester has never used Rouh (a launch page, an email, a post), not two weeks in")
+                   help="the tester has never used Rouh (an email, a post), not two weeks in; a try beginning on a site that is not Rouh is always one")
     r.add_argument("--user", default="")
     r.add_argument("--password", default="")
     r.add_argument("--persona", default="")

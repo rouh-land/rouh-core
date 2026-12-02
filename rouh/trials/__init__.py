@@ -11,7 +11,7 @@ person can use it. Their reports are kept apart, and a gene passes both.
 asked one step at a time through the LLM service, which asks Claude Code on the subscription for
 every use of Trials and never the per-use API (Petar, 1 December 2026: "can you move testing trials
 to claude code please?", `Use.claude_code`, `one/claude_ask.py`). Its whole context is its tester's profile (a row,
-`TrialTester`, the person's own, written in the second person; the first two come from `personas/`), a short brief of what Rouh is to them (`BRIEF`), the goal in the
+`TrialTester`, the person's own, written in the second person; the first two come from `personas/`), a short brief of what Rouh is to them (`BRIEF`, or `NEW_BRIEF` for a newcomer and for every try that begins on a site that is not Rouh, such as https://rouh.land), the goal in the
 persona's own words, and how to test (`GUIDANCE`). It sees what a person sees and nothing else: the
 screen as a picture, the words on it, and a number beside each thing that can be pressed or typed
 in, with the words on that thing (`bin/rouh-trial`, which drives the browser). It never sees code,
@@ -612,12 +612,18 @@ async def draft_tester(who, sentence: str) -> dict:
     return out
 
 
-def system_for(who, pid: str, goal: str) -> str:
-    """The tester's whole context: their profile, the brief, the goal and how to test. Nothing else."""
+def system_for(who, pid: str, goal: str, page: str = "") -> str:
+    """The tester's whole context: their profile, the brief, the goal and how to test. Nothing else.
+
+    A try that begins on a site that is not Rouh (https://rouh.land, a post, a shop) is always a newcomer's:
+    there the tester does not have Rouh and has never seen it. Petar, 2 December 2026: Helia read rouh.land
+    "as someone who already has Rouh" (try 479), and Hades as a beginner "whose friend set it up" (478),
+    because only a goal beginning "New to Rouh." kept BRIEF's two weeks and the friend from them."""
     goal = goal.strip()
     new = goal.startswith(NEWCOMER)
     if new:
         goal = goal[len(NEWCOMER):].strip()
+    new = new or bool(outside_url(page))
     return "\n\n".join([persona_text(who, pid), "## Rouh\n\n" + (NEW_BRIEF if new else BRIEF),
                         "## What you want to do now\n\n" + goal, GUIDANCE])
 
@@ -2192,7 +2198,7 @@ async def step(who, number, obs: dict) -> dict:
             log.exception("a trial's screenshot could not be kept")
             shot = ""
     history = await asyncio.to_thread(_history, t)
-    system = await asyncio.to_thread(system_for, who, t.persona, t.goal)
+    system = await asyncio.to_thread(system_for, who, t.persona, t.goal, t.page or "")
     image = obs.get("marked") or raw
     got, said, model, usage = None, "", "", {}
     #: Each model that refused on the way to this step's answer, in order.
@@ -2282,7 +2288,7 @@ async def _ending_now(who, t) -> dict:
     import asyncio
 
     history = await asyncio.to_thread(_history, t)
-    system = await asyncio.to_thread(system_for, who, t.persona, t.goal)
+    system = await asyncio.to_thread(system_for, who, t.persona, t.goal, t.page or "")
     try:
         answer = await llm.ask(USE, system=system, messages=[{"role": "user", "content": history + ENDING_NOW}],
                                max_tokens=4000, who=who, subject=f"trial {t.number}, ending", timeout=120,
