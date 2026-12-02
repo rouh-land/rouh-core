@@ -415,6 +415,9 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
             # model on the Models page's list is asked, still on the subscription: never the per-use
             # API (Petar, 1 December 2026; Opus 5.5's safeguards stop the tester, Sonnet 5 answers).
             gone = [got.model]
+            # What each refused model wrote before it was stopped, and why (`one/claude_ask.py`): kept with
+            # the answer, so a trial's step can say it (Petar, 2 December 2026).
+            refusals = [(got.usage or {}).get("refusal") or {"model": got.model}]
             nxt = modeldefaults.next_claude_model(got.model)
             if nxt:
                 log.info("%s: %s refused on Claude Code, so %s is asked", use, got.model, nxt)
@@ -423,7 +426,8 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
                                             messages=messages, timeout=timeout, use=use, subject=subject)
                 if refused(got):
                     gone.append(got.model)
-            got.usage = {**(got.usage or {}), "refused": gone}
+                    refusals.append((got.usage or {}).get("refusal") or {"model": got.model})
+            got.usage = {**(got.usage or {}), "refused": gone, "refusals": refusals}
         return got
     said = {"purpose": purpose or use}
     if session_id:
@@ -465,6 +469,17 @@ async def ask_claude_code(model: str, effort: str, *, system: str = "", messages
         raise Cannot(str(exc))
     usage = dict(said.get("usage") or {})
     usage.update(plan="claude_code", list_usd=float(said.get("list_usd") or 0))
+    refusal = said.get("refusal")
+    if isinstance(refusal, dict):
+        # A refusal keeps what the model had written before its safeguards stopped it, and why
+        # (`one/claude_ask.py`), and says it in the log, which before kept only the tokens.
+        refusal = {**refusal, "model": model}
+        usage["refusal"] = refusal
+        written = [w for w in refusal.get("written") or [] if w]
+        log.warning("%s%s: %s refused on Claude Code (%s, request %s, %s safety stops): %s", use,
+                    f" ({subject})" if subject else "", model, refusal.get("category") or "no category",
+                    refusal.get("request_id") or "-", refusal.get("safety_stops"),
+                    (" | ".join(w[:400] for w in written) or "it wrote nothing before it was stopped").replace("\n", " "))
     log.info("%s%s: Claude Code on the subscription, %s, %s ms, %s in / %s out, $%.4f at list prices",
              use, f" ({subject})" if subject else "", model, said.get("ms"), usage.get("input_tokens"),
              usage.get("output_tokens"), usage["list_usd"])

@@ -1927,6 +1927,8 @@
       facts.appendChild(res);
       left.appendChild(facts);
     }
+    var wa = whoAnswered(t.walk || []);
+    if (wa) { left.appendChild(el('p', 'tr-dim tr-models', wa)); }
     cols.appendChild(left);
     var right = el('div', 'tr-over-r');
     var who = el('div', 'tr-who');
@@ -2201,6 +2203,63 @@
 
   /* One step whole: its name, the screen and the three answers, what they saw, said and did, and the
      problems met there. With s null it is the block for the problems met at no step. */
+  /* ---- which model answered (Petar, 2 December 2026, task 212) ----
+     A tester's step is asked of the model on the Models page; when its safeguards stop it, the next model answers.
+     The page says which answered each step, and keeps what a refused model wrote before it was stopped, and why. */
+  function modelName(id) {
+    var m = /^claude-([a-z]+)-(\d+(?:-\d+)?)/.exec(String(id || ''));
+    if (m) { return upper(m[1]) + ' ' + m[2].replace('-', '.'); }
+    return String(id || 'an unknown model');
+  }
+  var REFUSAL_WHY = {
+    reasoning_extraction: 'its safeguards read the question as an attempt to copy out its own hidden reasoning'
+  };
+  function refusalWhy(r) {
+    var c = String((r && r.category) || '');
+    return REFUSAL_WHY[c] || (c ? 'its safeguards stopped it (' + c.replace(/_/g, ' ') + ')' : 'its safeguards stopped it, without saying why');
+  }
+  function answeredBy(s) {
+    var gone = (s.refused || []).filter(function (m, i, a) { return a.indexOf(m) === i; });
+    if (!s.model && !gone.length) { return ''; }
+    return 'Answered by ' + (s.model ? modelName(s.model) : 'no model') +
+      (gone.length ? ' · ' + gone.map(modelName).join(', ') + ' refused' : '');
+  }
+  function whoAnswered(walk) {
+    var by = {}, order = [], refusedN = {};
+    walk.forEach(function (s) {
+      var m = s.model || '';
+      if (!m) { return; }
+      if (!by[m]) { by[m] = 0; order.push(m); }
+      by[m] += 1;
+      (s.refused || []).filter(function (x, i, a) { return a.indexOf(x) === i; }).forEach(function (x) { refusedN[x] = (refusedN[x] || 0) + 1; });
+    });
+    if (!order.length) { return ''; }
+    var parts = order.map(function (m) { return modelName(m) + ' answered ' + by[m] + ' of ' + walk.length; });
+    var refs = Object.keys(refusedN).map(function (m) { return modelName(m) + ' refused ' + plural(refusedN[m], 'step'); });
+    return parts.join(', ') + (refs.length ? '. ' + refs.join(', ') + ', so the next model answered.' : '.');
+  }
+  function refusalBlock(s) {
+    var list = s.refusals || [];
+    if (!list.length) { return null; }
+    var det = el('details', 'tr-refusal');
+    var models = list.map(function (r) { return modelName(r.model); }).filter(function (m, i, a) { return a.indexOf(m) === i; });
+    det.appendChild(el('summary', '', 'Why ' + models.join(' and ') + ' refused this step'));
+    var body = el('div', 'tr-refusal-body');
+    list.forEach(function (r) {
+      var asked = r.safety_stops || 1;
+      body.appendChild(el('p', '', modelName(r.model) + ' was asked ' + (asked === 1 ? 'once' : asked + ' times') + ', and each time ' +
+        refusalWhy(r) + '.' + (r.request_id ? ' Its request: ' + r.request_id + '.' : '')));
+      var words = (r.written || []).filter(function (w) { return w; });
+      if (!words.length) { body.appendChild(el('p', 'tr-dim', 'It wrote nothing before it was stopped.')); return; }
+      words.forEach(function (w, i) {
+        body.appendChild(el('p', 'tr-label', words.length > 1 ? 'What it wrote before it was stopped, time ' + (i + 1) : 'What it wrote before it was stopped'));
+        body.appendChild(el('pre', 'tr-refusal-text', w));
+      });
+    });
+    det.appendChild(body);
+    return det;
+  }
+
   function stepBlock(t, s, found, isStuck, total, going) {
     var name = t.persona_name;
     var box = el('section', 'tr-sblock' + (isStuck ? ' is-stuck' : ''));
@@ -2219,7 +2278,11 @@
     hrow.appendChild(up);
     head.appendChild(hrow);
     var meta = el('p', 'tr-sblock-meta');
-    if (s) { meta.appendChild(el('span', '', (s.name && s.title ? s.title + ' · ' : '') + 'step ' + s.n + ' of ' + total)); }
+    if (s) {
+      meta.appendChild(el('span', '', (s.name && s.title ? s.title + ' · ' : '') + 'step ' + s.n + ' of ' + total));
+      var ab = answeredBy(s);
+      if (ab) { meta.appendChild(el('span', 'tr-byline' + ((s.refused || []).length ? ' is-refused' : ''), ab)); }
+    }
     else { meta.appendChild(el('span', '', 'Problems ' + name + ' named that belong to no one step')); }
     if (isStuck) { var sw = el('span', 'tr-stuckword'); sw.appendChild(shape('blocked', 10)); sw.appendChild(el('span', '', 'Stopped here')); meta.appendChild(sw); }
     var marks = el('span', 'tr-marks');
@@ -2260,6 +2323,8 @@
         kv.appendChild(el('dd', x[0] === 'Said' ? 'tr-think' : '', x[1]));
       });
       right.appendChild(kv);
+      var rb = refusalBlock(s);
+      if (rb) { right.appendChild(rb); }
       grid.appendChild(right);
       box.appendChild(grid);
     }

@@ -20,6 +20,12 @@ What comes back is the words, the model that said them, why it stopped (a refusa
 ``stop_reason`` "refusal" with no words, not as an error, so the core can ask another model), the
 tokens, and what the same call would have cost at list prices (Claude Code's own
 ``total_cost_usd``), which is what a subscription does not charge.
+
+A refusal also hands back what the model had written before its safeguards stopped it, each time it
+was asked, and why it was stopped (``refusal``: the category, such as "reasoning_extraction", the
+provider's explanation and its request id). Petar, 2 December 2026: "find out why opus refuses ...
+see what it responded". Until then the words were thrown away with the transcript, and nobody could
+say why Opus 5.5 stopped 25 of Helia's 27 steps on rouh.land (task 212).
 """
 from __future__ import annotations
 
@@ -27,6 +33,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -40,6 +47,8 @@ from .claude_signin import claude_binary
 MOST_SECONDS = 600
 #: The levels Claude Code's ``--effort`` takes.
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+#: How much of what a refused model wrote is kept, each time it was asked.
+WRITTEN_KEPT = 12000
 
 
 def find_claude(configured: str = "") -> str:
@@ -82,6 +91,10 @@ def read_answer(out: str) -> dict[str, Any]:
     result: dict[str, Any] = {}
     stop = ""
     model = ""
+    #: What the model itself wrote in each message, by the message's id, in order: on a refusal, the words it
+    #: had written before it was stopped, once for each time Claude Code asked it.
+    written: dict[str, str] = {}
+    why: dict[str, Any] = {}
     for line in out.splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -92,8 +105,20 @@ def read_answer(out: str) -> dict[str, Any]:
             continue
         if event.get("type") == "assistant":
             message = event.get("message") or {}
-            model = str(message.get("model") or model)
+            said_by = str(message.get("model") or "")
+            if said_by and not said_by.startswith("<"):
+                model = said_by or model
+                mid = str(message.get("id") or len(written))
+                written[mid] = written.get(mid, "") + _text_of(message.get("content"))
             stop = str(message.get("stop_reason") or stop)
+            details = message.get("stop_details") or {}
+            if isinstance(details, dict) and details.get("type") == "refusal":
+                why.setdefault("category", str(details.get("category") or ""))
+                why.setdefault("explanation", str(details.get("explanation") or ""))
+        elif event.get("type") == "system" and event.get("subtype") == "model_refusal_no_fallback":
+            why["category"] = str(event.get("api_refusal_category") or why.get("category") or "")
+            why["explanation"] = str(event.get("api_refusal_explanation") or why.get("explanation") or "")
+            why["request_id"] = str(event.get("request_id") or "")
         elif event.get("type") == "result":
             result = event
     if not result:
@@ -114,11 +139,23 @@ def read_answer(out: str) -> dict[str, Any]:
     if refused:
         # The model's own safeguards stopped it (Opus 5.5 on a trial's tester, 1 December 2026), after
         # Claude Code had already tried again by itself (`safety_stops`): said as a refusal with no
-        # words, as the API says it, so the caller can ask another model.
+        # words, as the API says it, so the caller can ask another model. What it had written before
+        # each stop, and why it was stopped, go with it (`refusal`).
         tokens["stop_reason"] = "refusal"
         tokens["safety_stops"] = int(result.get("safety_stops") or 0)
+        said = str(result.get("result") or "")
+        if not why.get("category"):
+            found = re.search(r"Details: `\[([^\]]+)\]`", said)
+            why["category"] = found.group(1) if found else ""
+        if not why.get("request_id"):
+            found = re.search(r"Request ID: (\S+)", said)
+            why["request_id"] = found.group(1) if found else ""
+        refusal = {"model": model, "safety_stops": tokens["safety_stops"], "category": why.get("category") or "",
+                   "explanation": (why.get("explanation") or "")[:600], "request_id": why.get("request_id") or "",
+                   "said": said.strip().splitlines()[0][:300] if said.strip() else "",
+                   "written": [w[:WRITTEN_KEPT] for w in written.values()]}
         return {"text": "", "model": model, "usage": tokens, "list_usd": float(result.get("total_cost_usd") or 0),
-                "ms": int(result.get("duration_ms") or 0)}
+                "ms": int(result.get("duration_ms") or 0), "refusal": refusal}
     return {"text": str(result.get("result") or ""), "model": model, "usage": tokens,
             "list_usd": float(result.get("total_cost_usd") or 0), "ms": int(result.get("duration_ms") or 0)}
 

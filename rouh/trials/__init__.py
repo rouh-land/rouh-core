@@ -1072,7 +1072,7 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
         out["walk"] = [{"n": s.n, "at": s.at, "url": s.url, "screen": s.screen, "title": screen_name(s.title, s.screen),
                         "name": s.name,
                         "shot": bool(s.shot), "see": s.see, "think": s.think, "does": s.does,
-                        "model": s.model, "refused": s.refused or [],
+                        "model": s.model, "refused": s.refused or [], "refusals": s.refusals or [],
                         "answers": s.answers or None, "found": s.found or []} for s in walk]
         seen = list(_m().TrialSighting.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id).order_by("at"))
         probs = {p.id: p for p in rows}
@@ -2492,8 +2492,10 @@ async def step(who, number, obs: dict) -> dict:
     system = await asyncio.to_thread(system_for, who, t.persona, t.goal, t.page or "")
     image = obs.get("marked") or raw
     got, said, model, usage = None, "", "", {}
-    #: Each model that refused on the way to this step's answer, in order.
+    #: Each model that refused on the way to this step's answer, in order, and what each wrote before it was
+    #: stopped and why (`llm.ask`, `usage["refusals"]`).
     refused: list = []
+    refusals: list = []
     for tries in range(3):
         if tries:
             await asyncio.sleep(3 * tries)
@@ -2516,6 +2518,7 @@ async def step(who, number, obs: dict) -> dict:
                                who=who, subject=f"trial {t.number}, step {n}", timeout=180, past_refusal=True)
         said, model, usage = answer.text, answer.model, answer.usage
         refused += usage.get("refused") or []
+        refusals += [r for r in usage.get("refusals") or [] if isinstance(r, dict)]
         got = _json_in(said)
         if got:
             break
@@ -2555,7 +2558,8 @@ async def step(who, number, obs: dict) -> dict:
             **_whose(who), trial_id=t.id, n=n, at=_now(), url=url, screen=screen_key(url),
             title=_cut(obs.get("title"), 200), shot=shot, see=_cut(got.get("see"), 1500),
             think=_cut(got.get("think"), THINK_KEPT), does=_cut(got.get("doing"), 600), action=do, answers=answers or {},
-            found=found, name=_step_name(got.get("step_name")), model=model[:80], refused=refused[:20])
+            found=found, name=_step_name(got.get("step_name")), model=model[:80], refused=refused[:20],
+            refusals=_kept_refusals(refusals))
         key = screen_key(url)
         screens_seen = list(t.screens or [])
         if key not in screens_seen:
@@ -2569,6 +2573,17 @@ async def step(who, number, obs: dict) -> dict:
         ending = got.get("ending") if isinstance(got.get("ending"), dict) else {}
         out["ending"] = ending
         out["finished"] = await finish(who, t.number, ending=ending, gave_up=action == "give_up")
+    return out
+
+
+def _kept_refusals(refusals: list) -> list:
+    """What a step keeps of each refusal on the way to its answer: who, why, and what was written before each stop."""
+    out = []
+    for r in refusals[:6]:
+        out.append({"model": _cut(r.get("model"), 80), "category": _cut(r.get("category"), 80),
+                    "explanation": _cut(r.get("explanation"), 600), "request_id": _cut(r.get("request_id"), 120),
+                    "safety_stops": int(r.get("safety_stops") or 0), "said": _cut(r.get("said"), 300),
+                    "written": [w[:THINK_KEPT] for w in (r.get("written") or [])[:4] if isinstance(w, str)]})
     return out
 
 

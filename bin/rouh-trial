@@ -746,7 +746,9 @@ def answered_by(s: dict) -> str:
     """Which model answered a step, said only when one refused it first (stop_reason "refusal")."""
     if not s.get("refused"):
         return ""
-    return f"  (refused by {', '.join(s['refused'])}; answered by {s.get('model') or 'nobody'})"
+    why = sorted({r.get("category") for r in s.get("refusals") or [] if r.get("category")})
+    return (f"  (refused by {', '.join(s['refused'])}" + (f", {', '.join(why)}" if why else "")
+            + f"; answered by {s.get('model') or 'nobody'})")
 
 
 def story(t: dict) -> int:

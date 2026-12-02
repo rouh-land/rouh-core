@@ -97,6 +97,10 @@ class TrialStep(models.Model):
     #: in order: a refused answer is asked again once, then of the next provider on the use's list.
     model = models.TextField(blank=True, default="")
     refused = models.JSONField(default=list, blank=True)
+    #: For each refusal on the way, what the model had written before its safeguards stopped it and why:
+    #: [{"model", "category", "explanation", "request_id", "safety_stops", "said", "written": [text, ...]}]
+    #: (`one/claude_ask.py`; Petar, 2 December 2026, task 212: "find out why opus refuses").
+    refusals = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "trial_steps"

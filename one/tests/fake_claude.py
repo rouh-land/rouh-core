@@ -110,6 +110,25 @@ def print_mode(args):
     else:
         said = "I read: " + words[:200]
     model = arg_value(args, "--model") or "claude-opus-5-5"
+    if stop == "refusal":
+        # As Claude Code 2.1.316 says a refusal (2 December 2026, task 212): the words the model wrote before its
+        # safeguards stopped it, asked once more, then why, and an error as the result.
+        why = {"type": "refusal", "category": "reasoning_extraction",
+               "explanation": "This request was blocked as it seems to violate the provider's terms."}
+        print(json.dumps({"type": "assistant", "message": {"id": "msg_fake_1", "model": model, "stop_reason": None,
+                                                           "content": [{"type": "text", "text": '{"step_name": "First look", "see": "A page.", "think": "Going through my checklist. 1 Goal:'}]}}))
+        print(json.dumps({"type": "system", "subtype": "model_refusal_no_fallback", "original_model": model,
+                          "request_id": "req_fake_refusal", "api_refusal_category": why["category"],
+                          "api_refusal_explanation": why["explanation"]}))
+        print(json.dumps({"type": "assistant", "message": {"id": "synthetic", "model": "<synthetic>",
+                                                           "stop_reason": "refusal", "stop_details": why,
+                                                           "content": [{"type": "text", "text": ""}]}}))
+        said = ("API Error: the model's safeguards flagged this message.\n\nDetails: `[reasoning_extraction]`\n\n"
+                "Request ID: req_fake_refusal")
+        print(json.dumps({"type": "result", "subtype": "success", "is_error": True, "result": said, "safety_stops": 2,
+                          "stop_reason": "refusal", "total_cost_usd": 0.01, "duration_ms": 5,
+                          "modelUsage": {model: {"inputTokens": 100, "outputTokens": 20}}}))
+        sys.exit(0)
     print(json.dumps({"type": "assistant", "message": {"model": model, "stop_reason": stop,
                                                        "content": [{"type": "text", "text": said}]}}))
     print(json.dumps({"type": "result", "subtype": "success", "is_error": stop == "refusal", "result": said,
