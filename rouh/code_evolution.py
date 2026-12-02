@@ -131,7 +131,21 @@ def reconcile_ledger() -> None:
     if not doc:
         return
     head = u._git("rev-parse", "HEAD", cwd=u.code_dir()).stdout.strip()
-    if not head or head == doc.get("last_running"):
+    if not head:
+        return
+    # Unstuck (guard/rouh_guard/unstuck.py) laid a whole release over this Rouh and started it again:
+    # the changes up to that release are here, and the record says so at this start, not at the next
+    # update's walk. Until then Meta, Changes went on saying "Your Rouh is stuck" with 107 changes
+    # waiting on a Rouh that was already on the newest release (Alex Morgan's test Rouh, 2 December
+    # 2026), and only a press of Update to the newest Rouh put the record right.
+    if master_repo().exists() and any(r.get("status") not in TAKEN for r in doc.get("changes", [])):
+        b = u.base()
+        was = [r.get("status") for r in doc["changes"]]
+        caught_up(doc, b, master_repo())
+        if [r.get("status") for r in doc["changes"]] != was:
+            doc["through"] = _through(doc)
+            save(doc)
+    if head == doc.get("last_running"):
         return
     if doc.get("history") and doc.get("installed") and \
             u._git("merge-base", "--is-ancestor", doc["installed"], head, cwd=u.code_dir()).returncode:
