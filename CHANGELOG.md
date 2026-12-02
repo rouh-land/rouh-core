@@ -6,6 +6,30 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.5.0 - 2 December 2026
+
+Commit `67dbd419ba68`. Changes the database: a Rouh saves a copy of it first.
+
+- Trials: one request is one job, however many testers it names, and the doubled jobs merged
+- Genes: rule_tiers_week.py belongs with the tiered rules
+- Rouh: rule_tiers week - a read-only week check of the tiered rules for jobs
+
+## Rouh 1.4.2 - 2 December 2026
+
+Commit `4e4bf5f37652`.
+
+- Rouh: night 61 - notices in a run's brief, faint words say so, Check this screen, Alt-press a part to fix it; numbers and addresses pressable, a key caught before it is sent, Your questions, Answered in the tab's name
+- Rouh's updates: after Unstuck, the record counts the whole release as taken at the next start
+- Changelog: Rouh 1.4.0 [skip ci]
+- Code releases: the Creator reads rouh.land's signed pass record before GitHub's API
+
+## Rouh 1.4.1 - 2 December 2026
+
+Commit `388a731131c0`.
+
+- Releases of Rouh's code: push the release's tag with the deploy key, then make the Release on it
+- Tests on main: two real causes behind the stack test's on-and-off failures
+
 ## Rouh 1.4.0 - 1 December 2026
 
 Commit `4ca030b66657`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
