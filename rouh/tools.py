@@ -2287,9 +2287,12 @@ class ToolRegistry:
             "is not a failure. personas says who is paused. fix_chosen (number: a review's try): start one "
             "run that fixes the problems the owner chose from that review (decided, with how), only on their own "
             "words; nothing else from it is touched. Teams: testers are grouped into teams, each tester on one at "
-            "most, and every list says each tester's team. When the owner asks a team to test something (\"have team "
-            "UX test the onboarding\", \"Rouh Launch, try the sign-up\"), call run once with team (never persona): "
-            "every tester on that team tries it, one try each, all in one job. list, jobs, problems, pause and "
+            "most, and every list says each tester's team. The owner asks for a test either way, both equally: by "
+            "person (\"Vesela should test the onboarding\": run with persona, that one tester only, exactly as "
+            "always) or by team (\"Team UX should test the onboarding\", \"Rouh Launch, try the sign-up\": run "
+            "once with team, and every tester on it tries, one try each, all in one job). Give whichever the owner "
+            "named; a name given in the other field is still understood. Every try says who did it and their team. "
+            "list, jobs, problems, pause and "
             "resume take team too, for what that team's testers did, or to pause or resume all of them; a person "
             "named still means that one person. teams: the teams and who is on each. team_create (team: its name, "
             "members: testers' first names), team_rename (team, name: the new name), team_add and team_remove "
@@ -2313,7 +2316,8 @@ class ToolRegistry:
                 "number": {"type": "integer", "description": "For read, problem, sighting, reopen and decide: the try's "
                                                              "or problem's number."},
                 "job_number": {"type": "integer", "description": "For job, run and problems: the journey's number."},
-                "persona": {"type": "string", "description": "A tester's first name, such as vesela or boris. For "
+                "persona": {"type": "string", "description": "A tester's first name, such as vesela or boris: for run, "
+                                                             "the one person asked for (\"Vesela should test it\"). For "
                                                              "pause and resume, leave it out for all testing."},
                 "days": {"type": "integer", "description": "For list and problems: only the last this many days."},
                 "request_number": {"type": "integer", "description": "For list and jobs: only this job's (the "
@@ -13822,6 +13826,17 @@ class ToolRegistry:
         # A list, or the same written out as text ("Vesela, Boris", '["Vesela", "Boris"]'): `_testers_named` reads both.
         members = args.get("members") or []
         try:
+            # A test is asked for by person or by team, both equally (Petar, 2 December 2026: "I would like to be
+            # able to say either Team X should test or Person X should test. both Options."). A name in the other
+            # field is still understood: persona "UX" is the team, team "Vesela" is the person.
+            if action in ("run", "list", "jobs", "problems", "pause", "resume") and bool(persona) != bool(team):
+                said_name = persona or team
+                is_tester = await asyncio.to_thread(_trials.is_tester_name, who, said_name)
+                is_team = await asyncio.to_thread(_trials.is_team_name, who, said_name)
+                if persona and not is_tester and is_team:
+                    persona, team = "", said_name
+                elif team and not is_team and is_tester:
+                    persona, team = said_name, ""
             # A team asked for by name is known before anything is read, so a wrong name is said at once.
             if team and action not in ("team_create",):
                 team = (await asyncio.to_thread(_trials._team, who, team)).name

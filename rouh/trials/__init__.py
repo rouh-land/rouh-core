@@ -630,6 +630,22 @@ def _team(who, ref):
                    + (", ".join(r.name for r in rows) or "none yet") + ".")
 
 
+def is_team_name(who, ref) -> bool:
+    try:
+        _team(who, ref)
+        return True
+    except NotFound:
+        return False
+
+
+def is_tester_name(who, ref) -> bool:
+    try:
+        _tester(who, ref, archived=False)
+        return True
+    except NotFound:
+        return False
+
+
 def team_members(who, ref, *, paused_too: bool = True) -> list[dict]:
     """The testers on a team, oldest first, the removed ones left out."""
     t = _team(who, ref)
@@ -3184,5 +3200,5 @@ __all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BR
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
            "draft_tester", "jobs", "job", "edit_job", "delete_try", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
-           "fix_chosen", "chosen", "teams", "team_dict", "team_line", "team_members", "team_keys", "team_create",
+           "fix_chosen", "chosen", "teams", "team_dict", "team_line", "is_team_name", "is_tester_name", "team_members", "team_keys", "team_create",
            "team_rename", "team_add", "team_remove", "team_delete", "set_tester_team"]
