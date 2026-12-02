@@ -6,6 +6,38 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.4.0 - 1 December 2026
+
+Commit `4ca030b66657`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
+
+- Rouh-land: a run that landed its own change is landed, so Take it back shows on every install
+- A finished build says Finished: pauses on its own commands end once its work is saved
+- Trials: a newcomer's try, room for a goal's questions, the end of a page said
+- Trials: keep a tester's whole thought and closing answers
+- Trials: every model call runs on Claude Code on the subscription, never the per-use API
+- Rouh: a run waiting on its own background work stays on the orb
+- Chat Options: which messages of a chat are read answers in a third of the time behind a busy turn
+- Rouh: the tab and home-screen icon is rouh.land's mark
+- Design check: only a new script, style sheet or template is a new screen file
+- Trials: the list of problems reads each kind of row once, not about ten queries per problem
+- Rouh: a run waiting its turn is shown as queued, with what it waits for, everywhere
+- Trials: a refused tester answer is asked again once, then of the next provider on the use's list
+- And 101 smaller changes
+
+## Rouh 1.3.0 - 28 November 2026
+
+Commit `2fbf9e36ba24`. Changes the database: a Rouh saves a copy of it first.
+
+- Watch list: a screen of its own in the navigation, with lookups, progress, ratings and Tonight
+- Rouh: night 57 - a run's brief carries the screen's errors, a failed request says so, What went wrong here, the marks of a good brief; a refused key kept in its box, Caps Lock is on, Show the password, answer with a press
+- Changelog: Rouh 1.2.0 [skip ci]
+- Projector: the wall keeps the card, what Rouh heard and its answer up five minutes
+- 122-30: an Echo can talk to Rouh through Petar's own Alexa skill
+- Unrestricted: a handled trip never fires again after a restart, and his own Clockwork runs are his
+- Github: protect-main.sh's check of GitHub's workflows no longer fails on its own early exit
+- Changelog: Rouh 1.1.4 [skip ci]
+- Github: the workflows move main with a deploy key, so main's review rule can go on
+
 ## Rouh 1.2.0 - 27 November 2026
 
 Commit `1a0f986aff5d`. Changes an installation's settings.
