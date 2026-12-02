@@ -84,7 +84,8 @@ OWNER_ONLY = frozenset({DATABASE_READ})
 
 #: The core's commands a job may name that only read: run at once, for the owner's and Rouh's
 #: own jobs.
-CORE_READS = frozenset({"table_sizes", "scrub_status", "code_release_status", "rule_tiers_status"})
+CORE_READS = frozenset({"table_sizes", "scrub_status", "code_release_status", "rule_tiers_status",
+                        "rule_tiers_week"})
 #: The core's maintenance commands the owner has already agreed to (the scrub of private
 #: reasoning, 11 November 2026): started in the core's background, for the owner's and Rouh's
 #: own jobs. Each is idempotent and carries on from where it got to.

@@ -77,6 +77,13 @@ COMMANDS = {
                 "moved rule's tools and topics (manage.py rule_tiers status). Only reads.",
         "manage": ["rule_tiers", "status"],
     },
+    "rule_tiers_week": {
+        "what": "The week since the built-in rules went into tiers against the week before, from the model log: "
+                "the cached instructions' size, cache read and write tokens and cost per call and per chat message, "
+                "cold and warm, and the messages flagged as touching a topic with none of its rules, by topic, with "
+                "the newest flagged turns cut short (manage.py rule_tiers week). Only reads.",
+        "manage": ["rule_tiers", "week"],
+    },
     "rule_tiers_apply": {
         "what": "Move this Rouh's built-in rules into their three tiers (always, with their tool, with a message "
                 "about them), keeping where each was so it can be taken back in one step (manage.py rule_tiers "
