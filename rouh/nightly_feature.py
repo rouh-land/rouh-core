@@ -311,6 +311,15 @@ def spending_said(who) -> str:
         said = dollars(value)
         return said[:-3] if said.endswith(".00") else said
 
+    from .web import claude_signin
+
+    # Said wherever the money line is (task 197, step 197-43), in the containers, where the guard is.
+    plan = (" On its own it builds only on a Claude or ChatGPT plan; on an API key alone the scheduled night "
+            "waits, so it never costs by the token unasked." if claude_signin.enabled() else "")
+    return _spending_line(who, whole) + plan
+
+
+def _spending_line(who, whole) -> str:
     s = spending(who)
     if not s["card"]:
         # Said plainly, without a dollar figure a newcomer reads as a bill (task 197, run 7903659e:
@@ -918,6 +927,35 @@ def _pool_for(who) -> str:
         return ""
 
 
+#: Why a night waits for a plan (task 197, step 197-43). Rouh's spending limit counts chats, not runs, and a run
+#: on an API key alone may cost up to its own cap (ONE_RUN_COST_MAX, $50) every night with no monthly ceiling:
+#: the top reason testers, and the owners they stand for, gave for not installing. A run the owner asks for is
+#: theirs to start on a key; one nobody asked for starts only where it costs nothing by the token.
+KEY_ALONE = ("Rouh's runs are signed in with an API key, not a Claude or ChatGPT plan, so a night could cost up to "
+             "$50 on the key with no monthly limit. The nightly run waits until a plan is signed in (Anatomy, "
+             "Connections); nothing was started and nothing was spent.")
+
+
+async def on_key_alone(agent: str) -> str:
+    """KEY_ALONE when, in the containers, the night's agent is signed in on an API key rather than a plan;
+    "" when it is on a plan, when this is not the containers, or when the sign-in cannot be read (the night
+    then starts as it always did)."""
+    from .web import claude_signin
+
+    if not claude_signin.enabled():
+        return ""
+    try:
+        from .web import subscriptions
+
+        card = await subscriptions.card("codex" if agent == "codex" else "claude")
+    except Exception:  # noqa: BLE001 - not known: start as before
+        log.info("the night's sign-in could not be read; the night starts as before", exc_info=True)
+        return ""
+    if card.get("on_plan") or not card.get("signed_in"):
+        return ""
+    return KEY_ALONE
+
+
 async def start(who, *, trying: bool = False) -> str:
     """Tonight's night: its row, then its run. Returns the line the Reminders page shows."""
     if hooks.start is None:
@@ -928,6 +966,11 @@ async def start(who, *, trying: bool = False) -> str:
     busy = await asyncio.to_thread(
         lambda: m.NightlyFeatureNight.objects.filter(**_whose(who), state="running")
         .order_by("-number").first())
+    # Before its row, so a night that waits for a plan does not use up a new Rouh's first nights.
+    # Start a night now (``trying``) is the owner's own ask, and starts on a key too.
+    plan_why = "" if trying else await on_key_alone(await asyncio.to_thread(engine, who))
+    if plan_why:
+        return f"tonight's night did not start: {plan_why}"
     row = await asyncio.to_thread(_new_night, who, _free_port())
     if busy is not None:
         await asyncio.to_thread(_fail, row, f"Night {busy.number}'s run {busy.run_id} was still "
