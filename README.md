@@ -14,7 +14,7 @@ Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`). Self-ho
 **In one minute:** a Mac app, or `curl -fsSL https://rouh.land/install.sh | sh` on Linux ([install](#install)); Windows soon.
 $0 for Rouh; you bring an Anthropic or OpenAI key, and can add a model of your own (Ollama, LM Studio, vLLM) after setup.
 The key is prepaid; answers stop at a limit you set ($20 a day to start), and on a key alone each build stops at $50.
-The nightly run that builds new features by itself is on in a new install; you can turn it off, or change its time, on its own page.
+The nightly run that builds new features by itself builds on its own only on a Claude or ChatGPT plan: on an API key alone the scheduled night waits, so it never costs by the token unasked (in Rouh's code since 2 December; new installs get it with the next signed release). You can turn it off, or change its time, on its own page.
 Docs: [rouh.land/docs](https://rouh.land/docs/).
 
 ## What really happened, on our test install (1 December 2026)
@@ -72,6 +72,8 @@ It installs what it needs, starts Rouh, and opens it in your browser. It updates
 ```bash
 curl -fsSL https://rouh.land/install.sh | sh
 ```
+
+Or read it before it runs: `curl -fsSL https://rouh.land/install.sh -o install.sh && less install.sh && sh install.sh`.
 
 Run it as a normal user with sudo, not as root.
 It says what it will install before it changes anything, installs Docker if it is missing, checks Rouh's release against its signature, starts it, and then sets Rouh up right there in the terminal.
