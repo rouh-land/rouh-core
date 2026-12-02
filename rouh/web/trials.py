@@ -11,6 +11,8 @@
     POST /api/trials/jobs/<n>/run             {"persona"?}: a new try of it, in a run of its own
     GET  /api/trials/<n>                      one try whole: its walk-through, step by step, its problems and ending
     GET  /api/trials/<n>/shot/<step>          one step's screenshot
+    POST /api/trials/<n>/delete               the test run and everything of it, for good; a run still going is
+                                              stopped first, its journey stays (`trials.delete_run`)
     POST /api/trials/<n>/again                the same try again, by a new tester, in a run of its own (a review)
     POST /api/trials/<n>/fix                  Fix the ones I chose: one run fixes what the owner ticked, a wave of fixes
     POST /api/trials/<n>/names                each step with no name yet named once, by a model call, and kept
@@ -119,6 +121,23 @@ async def trial(request: HttpRequest, number: int):
     return answer({"ok": True, "trial": got, "owner": _owner_name(me), "rounds": trials.ROUNDS,
                    "personas": await asyncio.to_thread(trials.personas, me), "names": trials.HOW_BAD_NAMES},
                   headers=NO_STORE)
+
+
+@only("POST")
+async def delete(request: HttpRequest, number: int):
+    """Delete on a test run's page or its row in its journey's list: the run, and everything of it, for good."""
+    from rouh import trials
+
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    try:
+        got = await trials.delete_run(me, number)
+    except trials.NotFound as exc:
+        return refuse(str(exc), 404)
+    except trials.Refused as exc:
+        return refuse(str(exc), 409)
+    return answer({"ok": True, **got}, headers=NO_STORE)
 
 
 @only("GET")
@@ -576,7 +595,7 @@ async def _internal(me, b, action: str, by: str):
         return answer({"ok": True, "job": got})
     if action == "delete":
         # Only on the owner's own words: a try, its steps and the problems only it found, for good.
-        got = await asyncio.to_thread(trials.delete_try, me, b.get("trial"))
+        got = await trials.delete_run(me, b.get("trial"))
         return answer({"ok": True, **got})
     if action == "tester_remove":
         got = await asyncio.to_thread(trials.remove_tester, me, str(b.get("persona") or ""))

@@ -938,8 +938,8 @@ def trials_one_request_one_job() -> None:
 
 @check("own", "a number taken out is never given again, and a deleted run leaves nothing behind",
        "taking out the newest test run takes its steps, pictures, sightings and the problems only it found with "
-       "it, and the next run, journey and job get numbers higher than any given before, with a pictures folder "
-       "of their own and nothing in it", needs_db=True)
+       "it, keeps its journey, opens again what it closed, and the next run and problem get numbers higher than "
+       "any given before, with a pictures folder of their own and nothing in it", needs_db=True)
 def trials_numbers_never_reused() -> None:
     """2 December 2026: Helia's try 479 was taken out and her new try was given 479 again, because the next number
     was the highest left plus one, and a browser that had kept the old 479's pictures showed them on the new one.
@@ -974,8 +974,21 @@ def trials_numbers_never_reused() -> None:
         old_try, old_journey, old_problem = t.number, first["job"], p.number
         expect(old_try == kept["number"] + 1, f"the newest run was {old_try} after {kept['number']}")
 
+        # A problem the run got past, seen by the kept run, is open again once the run is gone.
+        kt = models.Trial.objects.get(**mine, number=kept["number"])
+        q = trials._new_problem(who, what="Kept problem", screen="/", screen_name="Home", how_bad="minor",
+                                source="persona", personas=[tester])
+        models.TrialSighting.objects.create(**mine, problem_id=q.id, trial_id=kt.id, step=1, quote="hm",
+                                            how_bad="minor", persona=tester, at=_time.time())
+        models.TrialProblem.objects.filter(id=q.id).update(status="closed", closed_at=_time.time(), closed_by=t.id)
+
         gone = trials.delete_try(who, old_try)
-        expect(gone["journey_gone"] == old_journey, f"its journey {old_journey}, which had no other run, did not go")
+        # Petar, 2 December 2026: deleting a journey's last run keeps the journey, with no run in it.
+        expect(gone["journey"] == old_journey, f"it named journey {gone['journey']}, not its own {old_journey}")
+        expect(models.TrialJob.objects.filter(**mine, number=old_journey).exists(),
+               f"its journey {old_journey} went with its last run")
+        expect(models.TrialProblem.objects.get(id=q.id).status == "open",
+               "a problem the run had closed by getting past it is still closed")
         expect(not models.Trial.objects.filter(id=t.id).exists(), "the run's record is still there")
         expect(not models.TrialStep.objects.filter(trial_id=t.id).exists(), "the run's steps are still there")
         expect(not models.TrialSighting.objects.filter(trial_id=t.id).exists(), "the run's sightings are still there")
@@ -984,11 +997,7 @@ def trials_numbers_never_reused() -> None:
 
         again = trials.start(who, persona_id=tester, goal=goal, job_name="Numbers check", by="selfcheck", mode="review")
         expect(again["number"] > old_try, f"the next run was given {again['number']}, after {old_try} was taken out")
-        expect(again["job"] > old_journey, f"the next journey was given {again['job']}, after {old_journey} went")
-        new_job = (again.get("request") or {}).get("number")
-        # A job left with another run stays and may take the new one; one taken out is never numbered again.
-        expect(not gone["job_gone"] or not new_job or new_job > gone["job_gone"],
-               f"the next job was given {new_job}, after {gone['job_gone']} went")
+        expect(again["job"] == old_journey, f"the next run of the kept journey went to {again['job']}, not {old_journey}")
         t2 = models.Trial.objects.get(**mine, number=again["number"])
         expect(t2.id != t.id, "the new run took the old run's record")
         folder2 = trials.shots_dir(who, t2.id)

@@ -1176,6 +1176,7 @@ def _nightly_hooks() -> None:
                                    if google_auth is not None else None)
     nightly_feature.hooks.say = lambda run_id, words: tools._reply_to_task(
         {"id": run_id, "answer": words}, Hub.broadcast)
+    nightly_feature.hooks.stop = lambda run_id, why: tools._stop_task({"id": run_id, "why": why}, Hub.broadcast)
     nightly_feature.hooks.phone = tools.telegram
     nightly_feature.hooks.public_url = config.public_url
 

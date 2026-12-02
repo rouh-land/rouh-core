@@ -151,6 +151,8 @@ class Hooks:
     #: async (run_id, words) -> said: a message put to the night's run at its prompt, which
     #: carries it on, the way `reply_to_task` does (`watch`).
     say = None
+    #: async (run_id, why) -> said: the run stopped, as Stop on it does (a test run deleted while it is going).
+    stop = None
     #: (who) -> the person's Gmail client for Rouh's own mailbox, or None.
     gmail = None
     #: The phone (`telegram.Telegram`), for the card's message.

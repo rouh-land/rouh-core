@@ -1577,16 +1577,21 @@ def edit_job(who, number, *, name=None, goal=None, covers=None, page=None) -> di
     return job(who, number)
 
 
-def delete_try(who, number) -> dict:
-    """A try taken out for good, only on the owner's own words (Petar, 2 December 2026: Helia's two tries of
-    rouh.land that opened Rouh's Guide instead). Its steps, screenshots and sightings go with it; a problem only it
-    found goes too, and one also seen elsewhere keeps its other sightings, counted again from them. A journey left
-    with no try goes, and so does a job left with no journey. A try still going is never taken out."""
+def delete_try(who, number, *, stopped: bool = False) -> dict:
+    """A try taken out for good, as if it never happened, only on the owner's own words (Petar, 2 December 2026:
+    Helia's two tries of rouh.land that opened Rouh's Guide instead; the same day, Delete on a test run's page and
+    on each run in its journey's list: "make sure when I press delete nothing is left"). Its steps, screenshots,
+    sightings, waves of fixes, share links and notices go with it; a problem only it found goes too, and one also
+    seen elsewhere keeps its other sightings, counted again from them. A problem it closed by getting past it is
+    open again, as it was before it. Its journey and job stay, with no try of it left if it was the last one (Petar
+    did not ask for journeys to go): their counts are read from the tries there are, so they are right at once.
+    A try still going is taken out only once its run has been stopped (`delete_run`, which says `stopped`).
+    Its number is never given out again (`_retire_numbers`)."""
     import shutil
 
     M = _m()
     t = _trial(who, number)
-    if t.state in ("queued", "running"):
+    if t.state in ("queued", "running") and not stopped:
         raise Refused(f"Test run {t.number} is still going: it can be taken out once it has ended.")
     W = _whose(who)
     sights = list(M.TrialSighting.objects.filter(**W, trial_id=t.id))
@@ -1594,10 +1599,11 @@ def delete_try(who, number) -> dict:
     gone, kept = [], []
     from django.db import transaction
 
-    # Every number this takes out stays taken: the try's, and each problem, journey and job that goes with it.
+    # Every number this takes out stays taken: the try's, and each problem that goes with it.
     numbers = {"Trial": t.number}
 
     with transaction.atomic():
+        waves = list(M.TrialWave.objects.filter(**W, trial_id=t.id).values_list("id", flat=True))
         M.TrialSighting.objects.filter(**W, trial_id=t.id).delete()
         M.TrialProblemNumber.objects.filter(**W, trial_id=t.id).delete()
         M.TrialWave.objects.filter(**W, trial_id=t.id).delete()
@@ -1617,20 +1623,14 @@ def delete_try(who, number) -> dict:
             p.first_at, p.last_at = rest[0].at, rest[-1].at
             p.save(update_fields=["count", "personas", "how_bad", "first_at", "last_at"])
             kept.append(p.number)
-        job_gone = request_gone = None
-        if t.job_id and not M.Trial.objects.filter(**W, job_id=t.job_id).exclude(id=t.id).exists():
-            j = M.TrialJob.objects.filter(**W, id=t.job_id).first()
-            if j is not None:
-                job_gone = j.number
-                numbers["TrialJob"] = j.number
-                rid = j.request_id
-                j.delete()
-                if rid and not M.TrialJob.objects.filter(**W, request_id=rid).exists():
-                    r = M.TrialRequest.objects.filter(**W, id=rid).first()
-                    if r is not None:
-                        request_gone = r.number
-                        numbers["TrialRequest"] = r.number
-                        r.delete()
+        # What it closed is open again, as before it: a problem it got past, and one a wave of its own fixed.
+        M.TrialProblem.objects.filter(**W, status="closed", closed_by=t.id).update(
+            status="open", closed_at=None, closed_by=None, closed_wave=None, closed_note="")
+        if waves:
+            M.TrialProblem.objects.filter(**W, status="closed", closed_wave__in=waves).update(
+                status="open", closed_at=None, closed_by=None, closed_wave=None, closed_note="")
+        # A later try that named it as the first of its rounds names nothing now.
+        M.Trial.objects.filter(**W, first_id=t.id).update(first_id=None)
         tid = t.id
         _retire_numbers(who, **numbers)
         t.delete()
@@ -1642,12 +1642,41 @@ def delete_try(who, number) -> dict:
         trialshare.forget(who, t.number)
     except Exception:  # noqa: BLE001 - the try is gone either way; a link left over opens "not there any more"
         log.exception("the share links of test run %s could not be taken out", t.number)
-    said = (f"Test run {number} is taken out, with {len(gone)} problem{'s' if len(gone) != 1 else ''} only it found"
-            + (f"; {len(kept)} also seen elsewhere keep their other sightings" if kept else "")
-            + (f"; journey {job_gone} had no other try and went too" if job_gone else "")
-            + (f", and job {request_gone} with it" if request_gone else "") + ".")
-    return {"number": int(number), "problems_gone": gone, "problems_kept": kept, "journey_gone": job_gone,
-            "job_gone": request_gone, "said": said}
+    # A notice that pointed at it (Shipped anyway) goes too, rather than open a page that is not there.
+    try:
+        from rouh import notices
+
+        notices._model().objects.filter(user_id=str(who.user_id), org_id=str(who.org_id), kind="trials",
+                                        link__endswith=f"/evolution/testing/{t.number}").delete()
+    except Exception:  # noqa: BLE001 - the try is gone either way
+        log.exception("the notices of test run %s could not be taken out", t.number)
+    said = (f"Test run {number} is deleted, with {len(gone)} problem{'s' if len(gone) != 1 else ''} only it found"
+            + (f"; {len(kept)} also seen in other runs {'keeps its' if len(kept) == 1 else 'keep their'} other sightings"
+               if kept else "") + ".")
+    return {"number": int(number), "problems_gone": gone, "problems_kept": kept, "journey": _job_no(t.job_id),
+            "said": said}
+
+
+def _job_no(job_id) -> int | None:
+    return _m().TrialJob.objects.filter(id=job_id).values_list("number", flat=True).first() if job_id else None
+
+
+async def delete_run(who, number) -> dict:
+    """Delete on a test run (its page, or its row in its journey's list): a run still going is stopped first, and
+    then everything of it is taken out (`delete_try`). Only the run that was started for it alone (Run again, a
+    review asked for by hand) is stopped; a build's own run that is testing itself goes on without the try."""
+    import asyncio
+
+    from rouh import nightly_feature
+
+    t = await asyncio.to_thread(_trial, who, number)
+    going = t.state in ("queued", "running")
+    if going and t.run_id and nightly_feature.hooks.stop is not None:
+        try:
+            await nightly_feature.hooks.stop(t.run_id, f"Test run {t.number} was deleted")
+        except Exception:  # noqa: BLE001 - the run's further steps find no try and end; the try still goes
+            log.exception("the run of test run %s could not be stopped", t.number)
+    return await asyncio.to_thread(delete_try, who, number, stopped=going)
 
 
 def _job_for(who, *, job_no=None, name: str = "", subject: str = "", goal: str = "", page: str = "", gene: str = "",
@@ -3217,6 +3246,6 @@ __all__ = ["DEVICES", "DEVICE_NAMES", "device_of", "outside_url", "page_of", "BR
            "broken", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
-           "draft_tester", "jobs", "job", "edit_job", "delete_try", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
+           "draft_tester", "jobs", "job", "edit_job", "delete_try", "delete_run", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
            "fix_chosen", "chosen", "teams", "team", "team_dict", "team_line", "set_team_paused", "is_team_name", "is_tester_name", "team_members", "team_keys", "team_create",
            "team_rename", "team_add", "team_remove", "team_delete", "set_tester_team"]

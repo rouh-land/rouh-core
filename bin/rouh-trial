@@ -15,7 +15,7 @@
     rouh-trial job 3                            one job, with its tries and who did each
     rouh-trial job-edit 3 [--name ...] [--goal ...] [--covers "what it covers"] [--page https://rouh.land]
     rouh-trial delete 477 479                   take tries out for good, only on the person's own words: their
-                                                steps, and the problems only they found; an emptied journey too
+                                                steps, pictures, and the problems only they found; the journey stays
     rouh-trial queue --page /evolution/testing | --page https://rouh.land | --gene trials --goal "You want to ..."
                      [--persona boris] [--desk] [--job-number 152]
                      [--subject "..."] [--wait]   Rouh starts a run that stands a test world up and runs it

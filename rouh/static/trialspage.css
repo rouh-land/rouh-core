@@ -929,3 +929,17 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-member-who { flex: 1 1 240px; display: flex; align-items: center; gap: 12px; }
 .tr-member-words { display: grid; }
 .tr-member-name { color: var(--ink) !important; font-weight: 700; }
+
+/* Delete on a test run (Petar, 2 December 2026): beside Share on its page, and at the end of each run's row in its
+   journey's list. It reads as a danger, quietly: the red of a blocking problem, no fill until it is pressed. */
+.tr-try-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tr-try-acts .tr-btn { min-height: 44px; }
+.tr-quiet.tr-danger { border-color: transparent; }
+.tr-quiet.tr-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--s-blocked) 10%, transparent); border-color: transparent; }
+.tr-danger:focus-visible { outline: 2px solid var(--s-blocked); outline-offset: 2px; }
+.tr-att-row { display: flex; align-items: stretch; gap: 4px; }
+.tr-att-row > a.tr-att-r { flex: 1 1 auto; min-width: 0; }
+.tr-btn.tr-att-del { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.tr-del-confirm { margin: 6px 0 4px; background: var(--surface); }
+.tr-del-confirm p { margin: 0; font-size: 14px; line-height: 1.45; }
+.tr-try-bar + .tr-del-confirm { margin: 0 0 16px; }

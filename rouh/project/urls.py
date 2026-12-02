@@ -442,6 +442,7 @@ urlpatterns = [
     path("api/trials/teams/<str:key>/delete", trials_web.team_delete),
     path("api/trials/teams/<str:key>/pause", trials_web.team_pause),
     path("api/trials/<int:number>", trials_web.trial),
+    path("api/trials/<int:number>/delete", trials_web.delete),
     path("api/trials/<int:number>/again", trials_web.again),
     path("api/trials/<int:number>/fix", trials_web.fix),
     path("api/trials/<int:number>/names", trials_web.names),

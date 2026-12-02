@@ -41,7 +41,7 @@
             poll: 0, shell: null, open: null, kind: '', jOpen: {}, jEdit: null, focusJourney: 0,
             probFilter: { status: 'open', who: '', job: '' }, probView: { screen: null, bad: '', group: false, all: false },
             tryBad: '', confirm: '', editJob: false, deciding: false, draft: null, form: null, carry: '',
-            sayDraft: null, step: {}, toast: null };
+            sayDraft: null, step: {}, toast: null, deleting: 0, delErr: '' };
 
   var RESULT = {
     passed: ['Passed', 'green'], failed: ['Did not pass', 'rose'], running: ['Trying now', 'amber'],
@@ -199,6 +199,7 @@
     person: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5" r="2.8"/><path d="M2.5 14.5c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/></svg>',
     cog: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6.9 1.5h2.2l.4 1.9 1.3.6 1.7-1 1.5 1.5-1 1.7.6 1.3 1.9.4v2.2l-1.9.4-.6 1.3 1 1.7-1.5 1.5-1.7-1-1.3.6-.4 1.9H6.9l-.4-1.9-1.3-.6-1.7 1-1.5-1.5 1-1.7-.6-1.3-1.9-.4V6.9l1.9-.4.6-1.3-1-1.7 1.5-1.5 1.7 1 1.3-.6z"/><circle cx="8" cy="8" r="2.2"/></svg>',
     plus: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+    bin: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.8v4M9.2 6.8v4"/></svg>',
     pencil: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5-7.8 7.8-3.2.7.7-3.2z"/><path d="M9.3 4.2l2.5 2.5"/></svg>'
   };
   /* Each type's icon says what it is (Petar, 22 November 2026): a stop sign for Couldn't continue, a question
@@ -1251,7 +1252,23 @@
           a.title = 'Test run ' + t.number + ': ' + ringTitle(tl);
         } else { res.appendChild(el('span', 'tr-att-how is-' + (stuck(t) ? 'stuck' : t.state), runWords(t))); }
         a.appendChild(res);
-        ali.appendChild(a);
+        var arow = el('div', 'tr-att-row');
+        arow.appendChild(a);
+        arow.appendChild(deleteButton(t, 'tr-btn tr-quiet tr-danger tr-att-del', ''));
+        ali.appendChild(arow);
+        if (S.confirm === 'run:' + t.number) {
+          ali.appendChild(deleteConfirm(t, t.state === 'queued' || t.state === 'running', function (got) {
+            // Out of the list where it was, at once; then the job read again, so every count is the runs left.
+            (j.attempts || []).splice((j.attempts || []).indexOf(t), 1);
+            draw();
+            toast(got.said || 'Test run ' + t.number + ' is deleted.');
+            var focusTo = document.getElementById('journey-' + j.number); if (focusTo) { focusTo.focus({ preventScroll: true }); }
+            var seq = S.seq;
+            Promise.all([call('/requests/' + d.number), loadAll()]).then(function (got2) {
+              if (seq === S.seq && got2[0] && got2[0].request) { S.data.request = got2[0].request; draw(); }
+            }, function () {});
+          }));
+        }
         ul.appendChild(ali);
       });
       if (!(j.attempts || []).length) { ul.appendChild(el('li', 'tr-dim', 'Nobody has gone through it yet.')); }
@@ -1545,10 +1562,14 @@
     bar.appendChild(crumbs(t.job ? [['Dashboard', HOME]].concat(t.request ? [['Job ' + t.request.number + ': ' + t.request.title, HOME + '/job/' + t.request.number]] : [])
         .concat([['Journey: ' + t.job_name, HOME + (t.request ? '/job/' + t.request.number : '/journey/' + t.job)], ['Test run ' + t.number]])
       : [['Dashboard', HOME], ['Test run ' + t.number]]));
-    bar.appendChild(shareButton(t));
+    var going = t.state === 'queued' || t.state === 'running';
+    var bacts = el('div', 'tr-try-acts');
+    bacts.appendChild(shareButton(t));
+    bacts.appendChild(deleteButton(t, 'tr-btn tr-btn-s tr-quiet tr-danger tr-del-b', 'Delete'));
+    bar.appendChild(bacts);
     root.appendChild(bar);
     if (S.share && S.share.n === t.number) { root.appendChild(sharePanel(t)); }
-    var going = t.state === 'queued' || t.state === 'running';
+    if (S.confirm === 'run:' + t.number) { root.appendChild(deleteConfirm(t, going)); }
     var walk = t.walk || [];
     var found = t.found || [];
     var foundAt = {};
@@ -1587,6 +1608,60 @@
     // Asking for another review is the start form's, on the dashboard (Petar, 22 November 2026, third round).
     if (!going && found.length) { root.appendChild(fixBar(t)); }
     setTimeout(markHere, 0);
+  }
+
+  /* ---- deleting a test run (Petar, 2 December 2026) ----
+     "please add 'delete' to the test runs ... make sure when I press delete nothing is left. as if it never
+     happened." On the run's own page, beside Share, and on each run in its journey's list. One question first,
+     in place, saying it cannot be undone; then the run and everything of it go (`trials.delete_run`): from its
+     own page back to its journey, from the list it leaves the list where it was. The journey stays. */
+  function deleteButton(t, cls, text) {
+    var b = button(cls, null);
+    b.id = 'tr-del-' + t.number;
+    if (text) { withIcon(b, 'bin', text); } else { b.appendChild(icon('bin')); }
+    b.setAttribute('aria-label', 'Delete test run ' + t.number);
+    b.title = 'Delete test run ' + t.number;
+    b.setAttribute('aria-expanded', S.confirm === 'run:' + t.number ? 'true' : 'false');
+    b.addEventListener('click', function () {
+      S.confirm = S.confirm === 'run:' + t.number ? '' : 'run:' + t.number;
+      S.delErr = ''; S.share = null; draw();
+      var k = document.getElementById('tr-del-keep-' + t.number); if (k) { k.focus(); }
+    });
+    return b;
+  }
+  function deleteConfirm(t, going, done) {
+    var n = t.number, busy = S.deleting === n;
+    var c = el('div', 'tr-confirm tr-del-confirm');
+    c.setAttribute('role', 'alertdialog');
+    c.setAttribute('aria-label', 'Delete test run ' + n + '?');
+    c.appendChild(el('p', '', 'Delete test run ' + n + '? Its steps, its pictures and the problems only it found go for good, ' +
+      'as if it never ran. ' + (going ? 'It is still going, so it is stopped first. ' : '') + 'This cannot be undone.'));
+    if (S.delErr) { var er = el('p', 'tr-err-words', S.delErr); er.setAttribute('role', 'alert'); c.appendChild(er); }
+    var row = el('div', 'tr-actions');
+    var yes = button('tr-btn tr-btn-s tr-danger', busy ? 'Deleting…' : 'Delete test run ' + n);
+    yes.id = 'tr-del-yes-' + n;
+    yes.disabled = busy;
+    yes.addEventListener('click', function () {
+      S.deleting = n; S.delErr = ''; draw();
+      call('/' + n + '/delete', {}).then(function (j) {
+        S.deleting = 0; S.confirm = ''; S.shell = null;
+        if (S.data['try'] && S.data['try'].trial && S.data['try'].trial.number === n) { S.data['try'] = null; }
+        if (done) { done(j); return; }
+        S.carry = j.said || 'Test run ' + n + ' is deleted.';
+        go(j.journey ? HOME + '/journey/' + j.journey : HOME);
+      }, function (e) { S.deleting = 0; S.delErr = String((e && e.message) || e); draw(); });
+    });
+    var keep = button('tr-btn tr-btn-s', 'Keep it');
+    keep.id = 'tr-del-keep-' + n;
+    keep.disabled = busy;
+    keep.addEventListener('click', function () {
+      S.confirm = ''; S.delErr = ''; draw();
+      var b = document.getElementById('tr-del-' + n); if (b) { b.focus(); }
+    });
+    row.appendChild(yes);
+    row.appendChild(keep);
+    c.appendChild(row);
+    return c;
   }
 
   /* ---- sharing a test run (`rouh/trialshare.py`), the way a task is shared ----
