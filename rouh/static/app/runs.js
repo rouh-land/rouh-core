@@ -5598,7 +5598,9 @@ function runsOpen(kind) {
   runsShowing();
   renderTasks();
   runsChatsShow();
-  jobWordsLoad();
+  // Its number on the closed toggle; its list too, only when it was left open.
+  var words = /** @type {HTMLDetailsElement | null} */ ($('jobWords'));
+  if (words && words.open) jobWordsLoad(); else jobWordsCountLoad();
   if (!narrow()) $('runsView').focus({ preventScroll: true });
 }
 
@@ -5685,16 +5687,17 @@ function jobAsksPaint(got) {
 
 /* "Done on your word" (Petar, 2 November 2026; `rouh/his_word.py`): what background jobs
    had Rouh do without asking, because his own words for the job already asked for it. Each
-   line names the job, the call, the words that covered it, why, and how to undo it. Read
-   from /api/job-requests whenever Metabolism opens. */
+   line names the job, the call, the words that covered it, why, and how to undo it. Its list is
+   read when it is opened (?part=words); Metabolism opening reads only the number on its closed
+   toggle (?part=count), in the lane for small readings that are not first: the whole of
+   /api/job-requests on every opening took 13 s behind a busy chat turn (3 December 2026). */
 /** @param {any} got */
 function jobWordsPaint(got) {
   var body = $('jobWordsBody');
   if (!body) return;
   body.textContent = '';
   var done = (got && got.on_word) || [];
-  var count = $('jobWordsCount');
-  if (count) count.textContent = done.length ? String(done.length) : '';
+  jobWordsCountPaint(done.length);
   if (!done.length) {
     body.appendChild(el('p', 'job-asks-none', 'Nothing has run on your word without asking yet.'));
     return;
@@ -5716,11 +5719,25 @@ function jobWordsPaint(got) {
   });
 }
 
+/** @param {number} n */
+function jobWordsCountPaint(n) {
+  var count = $('jobWordsCount');
+  if (count) count.textContent = n ? String(n) : '';
+}
+
+function jobWordsCountLoad() {
+  fetch('/api/job-requests?part=count', { credentials: 'same-origin', cache: 'no-store',
+                                          headers: { 'X-Rouh-Later': 'now' } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (got) { if (got) jobWordsCountPaint(Number(got.on_word_count) || 0); })
+    .catch(function () { /* the number stays as it was */ });
+}
+
 function jobWordsLoad() {
   var body = $('jobWordsBody');
   if (!body) return;
   if (!body.childNodes.length) body.appendChild(el('p', 'job-asks-none', 'Reading\u2026'));
-  fetch('/api/job-requests', { credentials: 'same-origin', cache: 'no-store' })
+  fetch('/api/job-requests?part=words', { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (got) {
       if (got) jobWordsPaint(got);
@@ -5732,7 +5749,7 @@ function jobWordsLoad() {
 function jobAsksLoad() {
   var body = $('jobAsksBody');
   if (body && !body.childNodes.length) body.appendChild(el('p', 'job-asks-none', 'Reading…'));
-  fetch('/api/job-requests', { credentials: 'same-origin', cache: 'no-store' })
+  fetch('/api/job-requests?part=asks', { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (got) {
       if (got) jobAsksPaint(got);
@@ -5745,6 +5762,10 @@ function jobAsksLoad() {
   var box = $('jobAsks');
   if (box) box.addEventListener('toggle', function () {
     if (/** @type {HTMLDetailsElement} */ (box).open) jobAsksLoad();
+  });
+  var words = $('jobWords');
+  if (words) words.addEventListener('toggle', function () {
+    if (/** @type {HTMLDetailsElement} */ (words).open) jobWordsLoad();
   });
 })();
 

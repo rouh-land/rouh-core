@@ -1311,28 +1311,39 @@ async def _tell(run_id: str, text: str) -> None:
 # --- what keeps being asked ------------------------------------------------------------------
 
 
-def recent(who, most: int = 200) -> dict:
-    """The asks of the last weeks, by gap, the most asked first, for the Metabolism page."""
+def recent(who, most: int = 200, part: str = "") -> dict:
+    """The asks of the last weeks, by gap, the most asked first, for the Metabolism page.
+
+    `part` reads only what one box shows (2 December 2026: Metabolism read all of it, every
+    time it opened, for one number on a closed toggle): "count" how many ran on the owner's
+    word, for that number, in one query; "words" that list ("Done on your word"); "asks" the
+    rest (the brown toggle of what jobs asked for). Left out, all of it."""
     from django.db.models import Count, Max, Sum
 
     from .models import JobRequest
 
     mine = JobRequest.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id or ""))
-    # What ran on the owner's own word is its own list, "Done on your word" (`his_word`).
-    on_word = list(mine.filter(outcome="word").order_by("-created_at")[:most].values(
-        "id", "job_id", "job_title", "tool", "need", "why", "words", "judged", "undo", "answer",
-        "created_at"))
-    rows = mine.exclude(outcome="word")
-    groups = list(rows.exclude(gap="", tool="").values("kind", "gap", "tool")
-                  .annotate(n=Count("id"), last=Max("created_at"), cost=Sum("cost_usd"))
-                  .order_by("-n", "-last")[:40])
-    latest = list(rows.order_by("-created_at")[:most].values(
-        "id", "job_id", "job_title", "scope", "kind", "tool", "need", "why", "meanwhile", "gap",
-        "outcome", "answer", "approval_id", "model", "cost_usd", "created_at"))
-    total = rows.aggregate(n=Count("id"), cost=Sum("cost_usd"))
-    return {"total": total["n"] or 0, "cost": total["cost"] or 0.0, "gaps": [
-        {"kind": g["kind"], "gap": g["gap"] or g["tool"], "n": g["n"], "last": g["last"],
-         "cost": g["cost"] or 0.0} for g in groups], "asks": latest, "on_word": on_word}
+    if part == "count":
+        return {"on_word_count": mine.filter(outcome="word").count()}
+    out: dict = {}
+    if part in ("", "words"):
+        # What ran on the owner's own word is its own list, "Done on your word" (`his_word`).
+        out["on_word"] = list(mine.filter(outcome="word").order_by("-created_at")[:most].values(
+            "id", "job_id", "job_title", "tool", "need", "why", "words", "judged", "undo",
+            "answer", "created_at"))
+    if part in ("", "asks"):
+        rows = mine.exclude(outcome="word")
+        groups = list(rows.exclude(gap="", tool="").values("kind", "gap", "tool")
+                      .annotate(n=Count("id"), last=Max("created_at"), cost=Sum("cost_usd"))
+                      .order_by("-n", "-last")[:40])
+        out["asks"] = list(rows.order_by("-created_at")[:most].values(
+            "id", "job_id", "job_title", "scope", "kind", "tool", "need", "why", "meanwhile",
+            "gap", "outcome", "answer", "approval_id", "model", "cost_usd", "created_at"))
+        total = rows.aggregate(n=Count("id"), cost=Sum("cost_usd"))
+        out.update({"total": total["n"] or 0, "cost": total["cost"] or 0.0, "gaps": [
+            {"kind": g["kind"], "gap": g["gap"] or g["tool"], "n": g["n"], "last": g["last"],
+             "cost": g["cost"] or 0.0} for g in groups]})
+    return out
 
 
 __all__ = ["DUTY", "NATIVE_TOOLS", "Scope", "USE", "act", "answered", "call", "covered_by_rule",

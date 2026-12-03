@@ -2461,13 +2461,24 @@ async def job_tools_tool(request: HttpRequest):
 
 @only("GET")
 async def job_requests(request: HttpRequest):
-    """What background jobs asked Rouh for, by gap, for the Metabolism page (`job_gateway.recent`)."""
+    """What background jobs asked Rouh for, by gap, for the Metabolism page (`job_gateway.recent`).
+
+    `?part=count|words|asks` reads only what one box of the page shows. Who is asking and the
+    reading are one hand-off to a thread, not two: behind a busy chat turn each hand-off waits
+    its own turn for a thread."""
     from rouh import job_gateway
 
-    me = await asyncio.to_thread(who, request)
-    if me is None:
+    part = request.GET.get("part", "")
+    if part not in ("", "count", "words", "asks"):
+        return answer({"ok": False, "reason": "part is count, words or asks."}, status=400)
+
+    def read():
+        me = who(request)
+        return None if me is None else job_gateway.recent(me, part=part)
+
+    got = await asyncio.to_thread(read)
+    if got is None:
         return answer({"ok": False, "reason": "Sign in first."}, status=401)
-    got = await asyncio.to_thread(job_gateway.recent, me)
     return answer({"ok": True, **got}, headers={"Cache-Control": "no-store"})
 
 
