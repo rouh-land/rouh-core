@@ -5562,9 +5562,29 @@ function runsKindHere() {
   return id && taskRecs[id] ? runKind(taskRecs[id]) : 'everyday';
 }
 
-/** @param {string} [kind] 'mutation' or 'everyday'; left out, `runsKindHere` */
+/* Which tab a name means: 'mutation', 'chats' (the third, the Claude Code sessions behind Free Chat,
+   there only while Free Chat is), or 'everyday'.
+   @param {string} kind @returns {string} */
+function runsKindOf(kind) {
+  if (kind === 'chats') return $('runsTabChats') ? 'chats' : 'everyday';
+  return kind === 'mutation' ? 'mutation' : 'everyday';
+}
+
+/* The Chats tab shows its own list in the place of the runs', and the runs' own controls step aside
+   (`.runs-view.on-chats` in app.css). What the list holds is app/freechat.js's, told by an event, so
+   this file does not reach into Free Chat. */
+function runsChatsShow() {
+  var on = RUNSVIEW.open && RUNSVIEW.kind === 'chats';
+  var view = $('runsView');
+  if (view) view.classList.toggle('on-chats', on);
+  var box = $('runsChats');
+  if (box) box.hidden = !on;
+  document.dispatchEvent(new CustomEvent('rouh:runs-chats', { detail: { on: on, open: RUNSVIEW.open } }));
+}
+
+/** @param {string} [kind] 'mutation', 'everyday' or 'chats'; left out, `runsKindHere` */
 function runsOpen(kind) {
-  var want = kind === 'mutation' || kind === 'everyday' ? kind : runsKindHere();
+  var want = kind === 'mutation' || kind === 'everyday' || kind === 'chats' ? runsKindOf(kind) : runsKindHere();
   if (RUNSVIEW.open) {
     if (want !== RUNSVIEW.kind) runsTab(want);
     return;
@@ -5577,14 +5597,16 @@ function runsOpen(kind) {
   runsRowPaint();
   runsShowing();
   renderTasks();
+  runsChatsShow();
   jobWordsLoad();
   if (!narrow()) $('runsView').focus({ preventScroll: true });
 }
 
-/** One of the two tabs, by the person's press or by an address. @param {string} kind */
+/** One of the tabs, by the person's press or by an address. @param {string} kind */
 function runsTab(kind) {
-  RUNSVIEW.kind = kind === 'mutation' ? 'mutation' : 'everyday';
+  RUNSVIEW.kind = runsKindOf(kind);
   renderTasks();
+  runsChatsShow();
   if (RUNSVIEW.open) addrTouch();
 }
 
@@ -5596,6 +5618,7 @@ function runsClose() {
   showLayer(null);
   runsRowPaint();
   runsShowing();
+  runsChatsShow();
 }
 
 /* What background jobs asked Rouh for (`rouh/job_gateway.py`), on Metabolism in a
@@ -5740,15 +5763,17 @@ function runsRowPaint() {
     });
   }
   if ($('runsClose')) $('runsClose').addEventListener('click', function () { runsClose(); });
-  ['runsTabEveryday', 'runsTabMutation'].forEach(function (id) {
+  var tabIds = ['runsTabEveryday', 'runsTabMutation', 'runsTabChats'].filter(function (id) { return !!$(id); });
+  tabIds.forEach(function (id, at) {
     var tab = $(id);
     if (!tab) return;
     tab.addEventListener('click', function () { runsTab(tab.getAttribute('data-kind') || ''); });
-    // The two are one control: the arrow keys move between them, as a tab list's do.
+    // The tabs are one control: the arrow keys move between them, as a tab list's do.
     tab.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
-      var other = $(id === 'runsTabEveryday' ? 'runsTabMutation' : 'runsTabEveryday');
+      var step = e.key === 'ArrowRight' ? 1 : tabIds.length - 1;
+      var other = $(tabIds[(at + step) % tabIds.length]);
       if (!other) return;
       other.focus();
       runsTab(other.getAttribute('data-kind') || '');

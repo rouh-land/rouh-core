@@ -345,8 +345,9 @@ function addrReadPlace(path, query) {
   // it was opened from Evolution or over a mutation's run (`runsOpen`).
   if ('/' + parts[0] === ADDR_RUNS || '/' + parts[0] === ADDR_RUNS_OLD) {
     if (parts.length === 1) return { kind: '', id: '', chat: chat, runs: '' };
-    if (parts.length === 2 && (parts[1] === 'mutations' || parts[1] === 'everyday')) {
-      return { kind: '', id: '', chat: chat, runs: parts[1] === 'mutations' ? 'mutation' : 'everyday' };
+    if (parts.length === 2 && (parts[1] === 'mutations' || parts[1] === 'everyday' || parts[1] === 'chats')) {
+      return { kind: '', id: '', chat: chat,
+               runs: parts[1] === 'mutations' ? 'mutation' : parts[1] === 'chats' ? 'chats' : 'everyday' };
     }
   }
   if (parts.length === 1 && '/' + parts[0] === ADDR_BRIEF) {
@@ -646,7 +647,7 @@ function addrOnCanvas() {
   if (goalsViewing()) return ADDR_GOALS;
   if (controlViewing()) return ADDR_CONTROL;
   if (synapseViewing()) return ADDR_SYNAPSE + (SYNAPSE.ds ? '/' + SYNAPSE.ds : '');
-  if (runsViewing()) return ADDR_RUNS + (RUNSVIEW.kind === 'mutation' ? '/mutations' : '');
+  if (runsViewing()) return ADDR_RUNS + (RUNSVIEW.kind === 'mutation' ? '/mutations' : RUNSVIEW.kind === 'chats' ? '/chats' : '');
   if (briefViewing()) return ADDR_BRIEF + (BRIEF.view ? '/' + BRIEF.view : '');
   if (workViewing()) return ADDR_WORK + (WORK.id ? '/' + WORK.id : '');
   if (decisionsViewing()) return ADDR_DECISIONS + (DECIDE.id ? '/' + DECIDE.id : '');
@@ -844,7 +845,8 @@ function addrName() {
   if (goalsViewing()) return 'Goals';
   if (controlViewing()) return 'Control room';
   if (synapseViewing()) return SYNAPSE.ds && SYNAPSE.name ? SYNAPSE.name + ' - Synapse' : 'Synapse';
-  if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations - Metabolism' : 'Metabolism';
+  if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations - Metabolism'
+    : RUNSVIEW.kind === 'chats' ? 'Chats - Metabolism' : 'Metabolism';
   if (briefViewing()) {
     if (BRIEF.view === 'past') return 'Past briefs';
     if (!BRIEF.view) return 'Morning brief';

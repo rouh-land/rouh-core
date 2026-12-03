@@ -29,7 +29,7 @@
  * like app/reading.js, and imported by app.js after it.
  */
 import { CHATS, chatById, chatShow, showCrumb } from 'app/chats.js';
-import { sidebarDone } from 'app/controls.js';
+import { canvasIsWanted, narrow, sidebarDone } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
 
 /** @typedef {{ id: string, name: string, hint?: string }} Choice */
@@ -611,6 +611,168 @@ if (link || strip) {
       FREE.chat = '';
       load(chat);
     }, 3000);
+  });
+}
+
+/* ---------- Metabolism's Chats tab ------------------------------------------------------ */
+
+/* Petar, 3 December 2026: "I don't see this claude code in metabolism. can you add another category "Chats"
+   next to "everyday work", "Mutations". I want to see it listed there." So Metabolism has a third tab, and
+   on it the Claude Code session behind each of the person's free chats, the way runs are listed beside it:
+   a dot for what it is doing (answering now, quiet at its prompt, not started), the chat's name, the
+   session's id as words the browser's find reaches, the model and how hard it thinks, and how many turns
+   it has answered and when. Pressing one opens its chat in the conversation column, where it is carried
+   on. Read from GET /api/freechat while Metabolism is open, never behind it; whether one is answering is
+   the chats being answered the server tells every tab (`rouh:answering`, app/chats.js). */
+
+/** @typedef {{ id: string, title: string, at: number, session: boolean, session_id?: string, model?: string,
+ *              model_name?: string, effort?: string, turns?: number, created?: number }} FreeRow */
+
+var TAB = {
+  /** Metabolism is open (any tab), and so the list may be read. */
+  open: false,
+  /** The Chats tab is the one showing. */
+  on: false,
+  /** @type {FreeRow[] | null} */
+  rows: null,
+  failed: false,
+  asked: 0,
+  /** @type {number} */
+  again: 0
+};
+var tabBtn = $('runsTabChats');
+var tabList = $('runsChatsList');
+var tabHead = $('runsChatsHead');
+
+/** @param {string} id */
+function answeringNow(id) { return !!(CHATS && CHATS.answering && CHATS.answering.indexOf(id) >= 0); }
+
+function chatsRead() {
+  var asked = ++TAB.asked;
+  fetch('/api/freechat', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (asked !== TAB.asked) return;
+      TAB.failed = !d;
+      if (d) TAB.rows = d.chats || [];
+      chatsPaint();
+    })
+    .catch(function () { if (asked === TAB.asked) { TAB.failed = true; chatsPaint(); } });
+}
+
+/** @param {number} at @returns {string} */
+function ago(at) {
+  var w = when(at);
+  return w === 'now' ? 'just now' : /^\d/.test(w) ? w + ' ago' : w;
+}
+
+/** @param {FreeRow} c */
+function chatRow(c) {
+  var going = answeringNow(c.id);
+  var state = going ? 'running' : c.session ? 'idle' : 'queued';
+  var word = going ? 'Answering now' : c.session ? 'Quiet, waiting for your next message' : 'Not started: no message yet';
+  var a = /** @type {HTMLAnchorElement} */ (el('a', 'task fc-session s-' + state));
+  a.href = '/chat/' + encodeURIComponent(c.id);
+  if (c.id === currentChat()) a.setAttribute('aria-current', 'true');
+  var top = el('div', 'task-top');
+  var dot = el('span', 'task-dot');
+  dot.setAttribute('role', 'img');
+  dot.setAttribute('aria-label', word);
+  dot.title = word;
+  top.appendChild(dot);
+  top.appendChild(el('div', 'task-title', c.title || 'New free chat'));
+  a.appendChild(top);
+  var ids = el('div', 'task-ids');
+  var sid = c.session_id || '';
+  var idWord = el('span', 'task-id', sid ? sid.slice(0, 8) : 'no session yet');
+  idWord.title = sid ? 'Its Claude Code session: ' + sid : 'Its Claude Code session starts with its first message';
+  ids.appendChild(idWord);
+  var model = (c.model_name || c.model || 'Claude') + (c.effort ? ' · ' + effortWord(c.effort) + ' thinking' : '');
+  ids.appendChild(el('span', 'task-model', model));
+  a.appendChild(ids);
+  var turns = c.turns || 0;
+  var line = going ? 'Answering now' + (turns ? ', after ' + turns + (turns === 1 ? ' turn' : ' turns') : '')
+    : c.session ? (turns === 1 ? '1 turn' : turns + ' turns') + ', last ' + ago(c.at)
+    : 'Started ' + ago(c.created || c.at) + ', nothing asked yet';
+  a.appendChild(el('div', 'fc-session-line', line));
+  a.title = 'Open this chat to carry it on';
+  a.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;   // a tab of its own is the browser's
+    e.preventDefault();
+    FREE.known[c.id] = true;
+    // Metabolism stays on the screen beside the chat, so the session can be watched answering from here.
+    if (!narrow()) canvasIsWanted();
+    chatShow(c.id);
+  });
+  return a;
+}
+
+/** @param {string} id @returns {string} */
+function effortWord(id) {
+  return ({ low: 'low', medium: 'medium', high: 'high', xhigh: 'extra high', max: 'max' })[id] || id;
+}
+
+function chatsPaint() {
+  var rows = TAB.rows || [];
+  if (tabBtn) {
+    var count = tabBtn.querySelector('.runs-tab-count');
+    var going = rows.filter(function (c) { return answeringNow(c.id); }).length;
+    if (count) { count.textContent = String(rows.length); /** @type {HTMLElement} */ (count).hidden = TAB.rows === null; }
+    tabBtn.setAttribute('aria-label', 'Chats: ' + (TAB.rows === null ? 'the Claude Code sessions behind Free Chat'
+      : rows.length + (rows.length === 1 ? ' Claude Code session' : ' Claude Code sessions')
+        + (going ? ', ' + going + ' answering now' : '')));
+  }
+  if (!TAB.on || !tabList) return;
+  var keep = tabList.scrollTop;
+  tabList.textContent = '';
+  if (TAB.rows === null) {
+    if (tabHead) tabHead.textContent = TAB.failed ? 'Your free chats could not be read.' : 'Reading your free chats…';
+    if (TAB.failed) {
+      var again = el('button', 'ctl small', 'Try again');
+      again.type = 'button';
+      again.addEventListener('click', chatsRead);
+      tabList.appendChild(again);
+    }
+    return;
+  }
+  var busy = rows.filter(function (c) { return answeringNow(c.id); }).length;
+  if (tabHead) {
+    tabHead.textContent = !rows.length ? ''
+      : (rows.length === 1 ? '1 Claude Code session' : rows.length + ' Claude Code sessions')
+        + ' behind your free chats' + (busy ? ', ' + busy + ' answering now' : ', none answering now')
+        + '. Press one to open its chat.';
+  }
+  if (!rows.length) {
+    var empty = el('div', 'fc-sessions-empty');
+    empty.appendChild(el('p', 'empty', 'No free chat yet. Each one you start runs as a Claude Code session, and is listed here.'));
+    var start = el('button', 'ctl small', 'Start a free chat');
+    start.type = 'button';
+    start.addEventListener('click', startNew);
+    empty.appendChild(start);
+    tabList.appendChild(empty);
+    return;
+  }
+  rows.forEach(function (c) { tabList && tabList.appendChild(chatRow(c)); });
+  tabList.scrollTop = keep;
+}
+
+if (tabBtn) {
+  document.addEventListener('rouh:runs-chats', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    var was = TAB.open;
+    TAB.open = !!d.open;
+    TAB.on = !!d.on;
+    if (!TAB.open) return;
+    // Read when Metabolism opens, for the tab's count, and again whenever the tab is pressed.
+    if (!was || TAB.on) chatsRead();
+    chatsPaint();
+  });
+  // A chat started or finished answering: the dot at once, and the turns and name once the server has them.
+  document.addEventListener('rouh:answering', function () {
+    if (!TAB.open) return;
+    chatsPaint();
+    clearTimeout(TAB.again);
+    TAB.again = window.setTimeout(chatsRead, 700);
   });
 }
 

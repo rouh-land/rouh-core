@@ -221,18 +221,30 @@ def start(org_id: str, user_id: str) -> str:
 
 
 def listing(org_id: str, user_id: str, limit: int = 200) -> list[dict]:
-    """This person's free chats, newest first: id, title, when last used, and whether it has a session."""
+    """This person's free chats, newest first: id, title, when last used, and whether it has a session.
+
+    With what Metabolism's Chats tab draws of each (Petar, 3 December 2026: "I don't see this claude code in
+    metabolism ... add another category "Chats""): the Claude Code session's id, the model it answers with
+    (the one Claude Code last named, else the chat's option), how hard it thinks, how many turns it has
+    answered, and when it was started. Whether one is answering this instant is the page's own, from the
+    chats it is told are being answered (`runtime._answering`)."""
     from .models.freechat import FreeChat
     from .models.objects import Chat
 
     rows = list(FreeChat.objects.filter(org_id=org_id, user_id=user_id).order_by("-last_at")[:limit])
     titles = dict(Chat.objects.filter(id__in=[r.chat_id for r in rows]).values_list("id", "title"))
+    names = {m["id"]: m["name"] for m in models()}
+    base = defaults() if rows else {}
     out = []
     for r in rows:
         if r.chat_id not in titles:
             continue        # its chat was deleted
+        opts = clean(r.options if isinstance(r.options, dict) else {}, base)
+        model = r.model or opts["model"]
         out.append({"id": r.chat_id, "title": titles.get(r.chat_id) or TITLE, "at": r.last_at,
-                    "session": bool(r.session)})
+                    "session": bool(r.session), "session_id": r.session or "", "model": model,
+                    "model_name": names.get(model) or names.get(opts["model"]) or model,
+                    "effort": opts["effort"], "turns": r.turns, "created": r.created_at})
     return out
 
 

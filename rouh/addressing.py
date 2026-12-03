@@ -238,11 +238,12 @@ SYNAPSE = "/synapse"
 #: `/runs`, until 14 October 2026, when Petar named it Metabolism and split it in
 #: two: everyday work at `/metabolism` and the runs that change Rouh itself at
 #: `/metabolism/mutations` (`METABOLISM_TABS`). The old address is sent on to the
-#: new one (`RUNS_OLD`), and `/runs/<tab>` to that tab.
+#: new one (`RUNS_OLD`), and `/runs/<tab>` to that tab. The Claude Code sessions behind
+#: Free Chat are its third tab, Chats, at `/metabolism/chats`, since 3 December 2026.
 METABOLISM = "/metabolism"
 RUNS = METABOLISM
 RUNS_OLD = "/runs"
-METABOLISM_TABS: tuple[str, ...] = ("everyday", "mutations")
+METABOLISM_TABS: tuple[str, ...] = ("everyday", "mutations", "chats")
 #: The morning brief (`rouh/morning_brief.py`): today's, made each morning,
 #: and where the link sent to the phone goes.
 BRIEF = "/brief"

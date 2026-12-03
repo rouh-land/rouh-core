@@ -1526,6 +1526,15 @@ function runsTabsPaint(all) {
     if (!r.archived && (taskClass(r.status) === 's-waiting' || r.conflict)) wait[k]++;
     else if (runWantsLook(r)) look[k]++;
   });
+  // The third tab, Chats, is not runs: its count and mark are app/freechat.js's (`chatsPaint`), and only
+  // whether it is the one showing is said here.
+  var chatsTab = $('runsTabChats');
+  if (chatsTab) {
+    var chatsOn = RUNSVIEW.kind === 'chats';
+    chatsTab.classList.toggle('on', chatsOn);
+    chatsTab.setAttribute('aria-selected', chatsOn ? 'true' : 'false');
+    chatsTab.tabIndex = chatsOn ? 0 : -1;
+  }
   [['runsTabEveryday', 'everyday', 'Everyday work'],
    ['runsTabMutation', 'mutation', 'Mutations']].forEach(function (t) {
     var tab = $(t[0]);

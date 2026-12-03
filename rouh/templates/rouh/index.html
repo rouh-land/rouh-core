@@ -4813,6 +4813,10 @@ with {% asset %}, which gives it its hashed address.
                     data-kind="mutation" aria-selected="false" aria-controls="runsBody"
                     title="Runs that change Rouh itself">Mutations<span
                     class="runs-tab-mark" hidden aria-hidden="true"></span><span class="runs-tab-count">0</span></button>
+            {% if FREE_CHAT %}<button class="runs-tab" id="runsTabChats" type="button" role="tab"
+                    data-kind="chats" aria-selected="false" aria-controls="runsBody"
+                    title="The Claude Code sessions behind your Free Chat conversations">Chats<span
+                    class="runs-tab-count" hidden>0</span></button>{% endif %}
           </div>
           <p class="runs-waiting" id="runsWaiting" role="status" hidden></p>
         </div>
@@ -4822,6 +4826,15 @@ with {% asset %}, which gives it its hashed address.
              has worked (`renderDeploy` in app.js). Petar, 3 October 2026:
              "Is this an actual code run?" {% endcomment %}
         <div id="runsDeploy" class="runs-deploy" role="status" hidden></div>
+        {% comment %} Chats, the third tab (Petar, 3 December 2026: "I don't see this claude code in
+             metabolism. can you add another category "Chats""): the Claude Code session behind each
+             of the person's free chats, answering or quiet, with its model, its turns and its id;
+             pressing one opens its chat in the conversation column (`chatsPaint` in app/freechat.js).
+             While it shows, the runs' own controls below are out of the way (`.runs-view.on-chats`). {% endcomment %}
+        {% if FREE_CHAT %}<section class="runs-chats" id="runsChats" aria-label="Free Chat sessions" hidden>
+          <p class="runs-chats-head" id="runsChatsHead"></p>
+          <div class="sb-list tasks-list" id="runsChatsList" aria-live="polite"></div>
+        </section>{% endif %}
         {% comment %} Archived runs are out of the way until this is ticked; the tick is
              remembered in this browser, the archiving itself in the one
              program. {% endcomment %}

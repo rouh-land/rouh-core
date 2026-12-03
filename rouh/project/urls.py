@@ -1091,7 +1091,7 @@ urlpatterns = [
     # Metabolism, every run, on its everyday work or its mutations, and its address
     # while it was Runs.
     path(addressing.METABOLISM.lstrip("/"), views.index),
-    re_path(r"^" + addressing.METABOLISM.lstrip("/") + r"/(?:everyday|mutations)$", views.index),
+    re_path(r"^" + addressing.METABOLISM.lstrip("/") + r"/(?:everyday|mutations|chats)$", views.index),
     path(addressing.RUNS_OLD.lstrip("/"), metabolism_old_address),
     re_path(r"^" + addressing.RUNS_OLD.lstrip("/") + r"/(?P<tab>everyday|mutations)$",
             metabolism_old_address),

@@ -311,6 +311,9 @@ async def _route(tools, who, path: str, query: dict, fragment: str) -> Got | Non
             return await _api(who, f"/api/synapse/ds/{found.group(3)}", "synapse",
                               title="a Synapse dataset")
         return await _api(who, "/api/synapse/home", "synapse", title="Synapse")
+    # Metabolism's Chats tab: the Claude Code sessions behind the speaker's own free chats.
+    if re.fullmatch(r"/metabolism/chats/?", path):
+        return await _api(who, "/api/freechat", "run", title="Free Chat's Claude Code sessions")
     if (path.rstrip("/") in (addressing.METABOLISM, addressing.RUNS_OLD)
             or re.fullmatch(r"/(?:metabolism|runs)/(?:everyday|mutations)/?", path)):
         return await _runs()

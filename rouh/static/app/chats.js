@@ -698,7 +698,12 @@ function applyChats(m) {
   if ('draft' in m) CHATS.draft = m.draft || null;
   draftMade(was);
   if (Array.isArray(m.folders)) CHATS.folders = m.folders;
-  if (Array.isArray(m.answering)) CHATS.answering = m.answering;
+  if (Array.isArray(m.answering)) {
+    var answeringWas = CHATS.answering.join(' ');
+    CHATS.answering = m.answering;
+    // Metabolism's Chats tab draws a free chat answering from this (app/freechat.js).
+    if (answeringWas !== m.answering.join(' ')) document.dispatchEvent(new CustomEvent('rouh:answering'));
+  }
   // Which chat the person is in - unless this page is at the front door,
   // which is in none. The list is still drawn from this message; which of
   // its rows is open is the one thing not taken from it (see 10g).
