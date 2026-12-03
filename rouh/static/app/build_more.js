@@ -1318,8 +1318,29 @@ if (keenOn('brief_console') && KEEN.code && !FRAMED) {
 
 var WIDE = { timer: 0, path: '' };
 
+/** Whether a part that reaches past a box's right edge can be seen there: not hidden, not faded
+ * out, and not inside a frame of its own between it and the box (a table that scrolls inside
+ * itself, a card that cuts off what it holds, a row of forks that slides by itself, a terminal put
+ * away under Read). Such a frame is a part in its own right, and is measured as one; what it cuts
+ * off makes nothing slide. Petar, 3 December 2026: the screen said it was wider than the window
+ * over parts nobody could see.
+ * @param {Element} n @param {Element} box @returns {boolean} */
+function wideSeen(n, box) {
+  for (var at = /** @type {Element | null} */ (n); at && at !== box; at = at.parentElement) {
+    var cs = getComputedStyle(at);
+    if (cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
+    if (parseFloat(cs.opacity) < 0.05) return false;
+    if (at !== n && (cs.overflowX !== 'visible' || /paint|strict|content/.test(cs.contain))) return false;
+    // A fixed layer never makes the page slide, and one parked off the edge is put away, not cut off.
+    if (cs.position === 'fixed') return false;
+  }
+  return true;
+}
+
 /** The part inside a box that runs furthest past the box's right edge, its own box or the words in
- * it: the innermost such part, since its holders run past by the same.
+ * it: the innermost such part, since its holders run past by the same. Only a part that can be
+ * seen counts (`wideSeen`), and only one that starts inside the box: one wholly past the edge is
+ * parked there (a panel slid away), and what holds it is what runs past, if anything does.
  * @param {Element} box @param {number} edge @returns {{node: Element, over: number} | null} */
 function wideCulprit(box, edge) {
   /** @type {{node: Element, over: number} | null} */
@@ -1327,15 +1348,15 @@ function wideCulprit(box, edge) {
   var all = box.querySelectorAll('*');
   for (var i = 0; i < all.length; i++) {
     var n = all[i];
-    if (n.closest('[hidden], [aria-hidden="true"], svg *, script, style')) continue;
     var r = n.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
+    if (!r.width || !r.height || r.left >= edge - 1) continue;
     var right = r.right;
     // Words that run out of their own box (a long address with nowhere to break) count from where they end.
     if (n.scrollWidth > n.clientWidth + 2 && n.clientWidth > 0 && getComputedStyle(n).overflowX === 'visible') {
       right = Math.max(right, r.left + n.scrollWidth);
     }
     if (right <= edge + 2) continue;
+    if (n.closest('[hidden], [aria-hidden="true"], svg *, script, style, template') || !wideSeen(n, box)) continue;
     var over = right - edge;
     if (!worst || over >= worst.over - 1) worst = { node: n, over: Math.max(over, worst ? worst.over : 0) };
   }
@@ -1368,11 +1389,53 @@ function wideFind() {
   return null;
 }
 
+/** The part that runs past, in words a person would use: what it is, the words or name it shows,
+ * and the area of the screen it is in ("the table that starts "Name Price", in the canvas").
+ * @param {Element} node @returns {string} */
+function widePlain(node) {
+  var tag = node.tagName.toLowerCase(), role = node.getAttribute('role') || '';
+  var words = String(/** @type {HTMLElement} */ (node).innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+  var name = node.getAttribute('aria-label') || node.getAttribute('title') || node.getAttribute('alt') || '';
+  var shown = name || words;
+  if (shown.length > 50) shown = shown.slice(0, 50).replace(/\s+\S*$/, '') + '…';
+  var what = tag === 'table' || role === 'table' ? 'a table'
+    : tag === 'pre' || tag === 'code' ? 'a block of code'
+    : tag === 'img' || tag === 'picture' || tag === 'canvas' || tag === 'svg' || tag === 'video' ? 'a picture'
+    : tag === 'button' || role === 'button' ? 'the button'
+    : tag === 'a' ? 'the link'
+    : tag === 'input' || tag === 'textarea' || tag === 'select' ? 'a box to type in'
+    : tag === 'iframe' ? 'a page shown inside it'
+    : /^h[1-6]$/.test(tag) ? 'the heading'
+    : shown ? 'the words' : 'an empty box';
+  var said = shown && what !== 'a picture' && what !== 'a box to type in' && what !== 'an empty box'
+    ? (what === 'the words' || what === 'the button' || what === 'the link' || what === 'the heading'
+      ? ' "' + shown + '"' : ' that starts "' + shown + '"') : '';
+  // The area it is in, by the name the screen gives it (Canvas, Conversation, a run, a dialog).
+  var area = '';
+  for (var up = node.parentElement; up && up !== document.body; up = up.parentElement) {
+    var label = up.getAttribute('aria-label') || '';
+    if (label && label.length <= 40 && (up.matches('section, article, aside, main, nav, dialog, [role]') || up.id)) {
+      area = ', in ' + (/^(a|an|the)\s/i.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : 'the ' + label.toLowerCase());
+      break;
+    }
+  }
+  return what + said + area;
+}
+
 function wideLook() {
   var path = location.pathname;
   try { if (sessionStorage.getItem('rouh.wide.' + path)) return; } catch (err) { /* said in this page only */ }
+  var first = wideFind();
+  if (!first) return;
+  // Something sliding in or out is past the edge for a moment: it counts only if it is still there.
+  window.setTimeout(function () { wideSay(path, first.node); }, 900);
+}
+
+/** @param {string} path @param {Element} was */
+function wideSay(path, was) {
+  if (location.pathname !== path) return;
   var got = wideFind();
-  if (!got) return;
+  if (!got || !(got.node === was || got.node.contains(was) || was.contains(got.node))) return;
   try { sessionStorage.setItem('rouh.wide.' + path, '1'); } catch (err) { /* said in this page only */ }
   var part = partSaid(got.node);
   var over = Math.round(got.over);
@@ -1380,13 +1443,13 @@ function wideLook() {
     'A screen of Rouh\'s is wider than the window, and the screen said so:',
     '',
     '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight
-      + (window.innerWidth <= 600 ? ', a phone' : '') + ', a part runs ' + over + ' px past the right edge: ' + part + '.',
+      + (window.innerWidth <= 600 ? ', a phone' : '') + ', ' + widePlain(got.node) + ' runs ' + over + ' px past the right edge: ' + part + '.',
     '',
     'Make it fit the window at this width and at 390 and 1440, with nothing sliding sideways and no words cut, show it, and land it.'
   ].join('\n');
   notify('This screen is wider than the window.', {
     tone: 'warning', kind: 'wide_screen',
-    body: 'A part of ' + screenName() + ' runs ' + over + ' px past the right edge, so the screen may slide sideways or cut words off. '
+    body: 'On ' + screenName() + ', ' + widePlain(got.node) + ' runs ' + over + ' px past the right edge, so the screen may slide sideways or cut words off. '
       + (KEEN.code ? 'Fix it starts a run to make it fit.' : 'Tell whoever looks after this Rouh.'),
     action: KEEN.code ? {
       label: 'Fix it',

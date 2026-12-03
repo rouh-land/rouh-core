@@ -5703,6 +5703,12 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   width: calc(100% - 24px); height: 70%; min-height: 0;
   visibility: hidden; pointer-events: none;
 }
+/* The size it keeps is held in its style (oneShowTab), and the view can get
+   narrower meanwhile (a chat opened beside the canvas): it is never wider than
+   the view, or the view slid sideways over nothing (3 December 2026). What
+   the terminal draws keeps its own size inside it, cut off out of sight, so
+   the run is not resized either. */
+.run-view.reading > .one-term-wrap { max-width: calc(100% - 24px); }
 
 .one-read { flex: 1 0 auto; min-width: 0; }
 .rd-list {
