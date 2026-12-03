@@ -116,8 +116,9 @@ INSTRUCTIONS = (
     "carry on with the rest of the work. notify_owner is how a job emails the person: it "
     "queues the text, and Rouh sends it after asking them.")
 
-#: How long a call through the gateway is waited for: Rouh may read a large file whole.
-GATEWAY_SECONDS = 180.0
+#: How long a call through the gateway is waited for: Rouh may read a large file whole, and a chat on
+#: Claude Code's call may wait on the person's yes as any chat's does (`rouh/claude_code_chats.py`).
+GATEWAY_SECONDS = 900.0
 
 
 #: The nightly feature run's tools (`rouh/nightly_feature.py`), each a Rouh action.

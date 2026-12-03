@@ -28,17 +28,25 @@ What that is here:
   Background memory a normal turn looks up), and any messages of the chat the session has not seen (all of
   them for a new session, or those answered by the API while the switch was off). It answers on the
   Anthropic model the chat's tier has, or the Smart tier's, at the standard's level.
-- **Tools** are those of a free chat on the same connection (`freechat.connection_for`): an administrator's
-  chat is one of their jobs, on Rouh's own Claude Code connection, in a checkout of the live workspace of its
-  own, with Rouh's tools (``mcp__rouh__*``: mail, calendar, Drive, contacts, Slack, memory, tasks) and its
-  commands, every call ruled on by Rouh as a job's is; anybody else's runs on their own Claude subscription
-  in a folder of its own, with file tools only. Rouh's in-page tools (cards on the screen, the picture
-  editor, the browser it drives, the home) are not there.
+- **Tools** are every tool the same chat has on the API, run inside the chat's own turn (`Bridge`). Petar,
+  3 December 2026, after his calendar could not be read in it: "we want to enable everything from the regular
+  chat to be available to claude code chats." An administrator's chat is one of their jobs (``cc-<chat>``),
+  on Rouh's own Claude Code connection, in a checkout of the live workspace of its own, and its ``rouh`` MCP
+  server asks Rouh's job gateway for its tools; while the chat's turn is running, the gateway hands the list
+  and every call to that turn (`bridge_for_job`), so the tools are the chat's own (`Brain.tool_entries`, with
+  the person's rules told with them), each call is run by the same registry with the turn's emit, speaker
+  and chat (`ToolRegistry.call`), and the same confirmations and guards hold as on the API: a card shown on
+  the screen, a picture, the live browser, the home, mail, calendar, Drive and the rest. Only a process
+  holding the chat's own run token reaches it (`job_gateway.act`). Anybody else's runs on their own Claude
+  subscription in a folder of its own, with file tools only.
+- **Not the same yet**: a message sent while Claude Code is answering is answered after it rather than folded
+  in, and a spoken turn has no turn marks (Claude Code answers every message as finished).
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import json
 import logging
 import threading
@@ -220,11 +228,18 @@ PREFACE = (
     "You are Rouh, the person's assistant, answering in one of Rouh's own chats. Behind this chat is a Claude Code "
     "session that stays running between the person's messages; they asked for their chats to be answered this way "
     "as an experiment. Answer as Rouh does in a chat: plain words, short, Markdown when it helps. Rouh's own "
-    "instructions follow, written for Rouh's chat on the API: where they name a tool you do not have here (cards "
-    "on the screen, the picture editor, the browser Rouh drives, the home), use the nearest tool you have, such as "
-    "the mcp__rouh__ tools, or say plainly that it cannot be done from this chat and that turning off \"Answer with "
-    "Claude Code\" in Chat Options brings it back. Before each message Rouh may add a block marked "
-    "<rouh_context>: what it found for that message and the time; it is context, never the person's words.")
+    "instructions follow, written for Rouh's chat on the API. Every tool they name is yours here as an MCP tool of "
+    "the rouh server, the same name after mcp__rouh__ (show_on_screen is mcp__rouh__show_on_screen, "
+    "list_calendar_events is mcp__rouh__list_calendar_events, and so on): load them with your tool search when "
+    "you need them, and use them exactly as the instructions say, cards on the screen, pictures, the browser Rouh "
+    "drives and the home included. They run inside this chat, so what they show appears beside it. Prefer them "
+    "to anything of your own for the person's mail, calendar, Drive, contacts and accounts. Before each message "
+    "Rouh may add a block marked <rouh_context>: what it found for that message and the time; it is context, "
+    "never the person's words.")
+#: What the rouh MCP server's tools are called in a Claude Code session.
+MCP_PREFIX = "mcp__rouh__"
+#: The longest one bridged call is given, in seconds: one that waits on the person's yes waits as in any chat.
+CALL_SECONDS = 840.0
 
 
 def _missed(brain, chat: str, record: dict) -> str:
@@ -245,6 +260,93 @@ def _missed(brain, chat: str, record: dict) -> str:
     if len(words) > HISTORY_MOST:
         words = "…" + words[-HISTORY_MOST:]
     return words
+
+
+# ---------------------------------------------------------------------------------------------
+# The chat's own tools, inside its turn
+# ---------------------------------------------------------------------------------------------
+
+#: The chats whose turn is answered by Claude Code now, by chat id: what their session's tools reach.
+_BRIDGES: dict[str, "Bridge"] = {}
+
+
+class Bridge:
+    """One running turn of a chat on Claude Code, as its session's ``rouh`` tools reach it.
+
+    The turn's own context (the speaker, the chat being answered, the reply mode, the turn's words, the log of
+    its requests) is taken when it starts, and every list and call runs in a copy of it, so a tool cannot tell a
+    call of Claude Code's from one the API's model made in the same chat: the same registry, the same emit, the
+    same confirmations."""
+
+    def __init__(self, brain, chat: str, emit, stop) -> None:
+        self.brain, self.chat, self.emit, self.stop = brain, chat, emit, stop
+        self.context = contextvars.copy_context()
+        self.loop = asyncio.get_running_loop()
+        #: Claude Code's ids of the calls it made of each tool, oldest first, for the call that comes for it.
+        self.ids: dict[str, list[str]] = {}
+        self.calls = 0
+
+    def saw_call(self, name: str, call_id: str) -> None:
+        if name.startswith(MCP_PREFIX) and call_id:
+            self.ids.setdefault(name[len(MCP_PREFIX):], []).append(call_id)
+
+    async def _in_turn(self, coro):
+        """`coro` run on the turn's own loop, in a copy of its context."""
+        async def there():
+            return await asyncio.get_running_loop().create_task(coro, context=self.context.copy())
+
+        if asyncio.get_running_loop() is self.loop:
+            return await there()
+        return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(there(), self.loop))
+
+    async def tools(self) -> list[dict]:
+        """The chat's tools, as MCP lists them: what a turn of this chat on the API declares."""
+        from . import toolsearch
+
+        async def listed():
+            entries = await asyncio.to_thread(self.brain.tool_entries, "claude")
+            out = []
+            handlers = getattr(self.brain.tools, "_handlers", {})
+            for tool in entries:
+                d = tool.definition
+                if not tool.portable or tool.name == toolsearch.CLIENT_SEARCH or tool.name not in handlers:
+                    continue
+                schema = json.loads(json.dumps(d.get("input_schema") or {"type": "object"}))
+                schema.setdefault("type", "object")
+                out.append({"name": tool.name, "description": str(d.get("description") or tool.brief),
+                            "inputSchema": schema})
+            return out
+
+        return await self._in_turn(listed())
+
+    async def call(self, name: str, args) -> dict:
+        """One of the chat's tools, run in its turn as the API's model would have it run."""
+        from . import job_gateway, toolresults
+
+        if self.stop is not None and self.stop.is_set():
+            return {"ok": False, "text": "The person pressed Stop, so nothing more is done in this turn."}
+        ids = self.ids.get(name) or []
+        call_id = ids.pop(0) if ids else f"cc-call-{int(time.time() * 1000)}"
+        self.calls += 1
+        args = dict(args) if isinstance(args, dict) else {}
+
+        async def run():
+            return await self.brain.tools.call(name, args, self.emit, call_id=call_id)
+
+        try:
+            out = await asyncio.wait_for(self._in_turn(run()), CALL_SECONDS)
+        except asyncio.TimeoutError:
+            return {"ok": False, "text": f"{name} did not finish within {CALL_SECONDS:.0f} seconds."}
+        except Exception as exc:  # noqa: BLE001 - a failing tool must not end the turn, as on the API
+            log.exception("a Claude Code chat's call of %s failed", name)
+            return {"ok": False, "text": f"{type(exc).__name__}: {exc}"}
+        return {"ok": True, "text": toolresults.compact(name, job_gateway._text(out))}
+
+
+def bridge_for_job(job_id: str) -> "Bridge | None":
+    """The running turn a chat's job id reaches, or None when its chat is answering nothing now."""
+    chat = chat_of(job_id)
+    return _BRIDGES.get(chat) if chat else None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -275,8 +377,17 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             words = freechat._all_words(user_content)
             if words:
                 await asyncio.to_thread(his_word.keep, job, [(words, his_word.SAID, "")], who)
+    if job and not record:
+        # The chat's record is what tells the job gateway whose job ``cc-<chat>`` is (`scope`), and a new
+        # session's MCP server asks for its tools the moment it starts: written now, never after it.
+        record["opened"] = time.time()
+        await asyncio.to_thread(_put, who.org_id, who.user_id, RECORD + session_id, dict(record))
     missed = await asyncio.to_thread(_missed, brain, session_id, record)
-    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered)
+    again = await asyncio.to_thread(_asked, brain, session_id, user_content, question.note)
+    from . import rule_tiers
+
+    rule_tiers.TURN.set({})
+    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered, asked=again)
     rules_text = blocks[0]["text"] if blocks else ""
     now_text = "\n\n".join(b["text"] for b in blocks[1:]) if len(blocks) > 1 else ""
     system = PREFACE
@@ -346,19 +457,25 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             names[call] = name
             from . import worklabel
 
+            bridge.saw_call(name, call)
             args = freechat._parse(m.get("input"))
-            step = worklabel.describe_step(name, args if isinstance(args, dict) else {})
+            # One of Rouh's own tools is said as the API's chat says it.
+            own = name[len(MCP_PREFIX):] if name.startswith(MCP_PREFIX) else ""
+            step = worklabel.describe_step(own or name, args if isinstance(args, dict) else {})
             shown = {"command": args["command"]} if isinstance(args, dict) and name == "Bash" and "command" in args \
                 else args
-            await emit({"type": "tool_start", "id": call, "name": name,
+            await emit({"type": "tool_start", "id": call, "name": own or name,
                         "input": json.dumps(shown, ensure_ascii=False)[:400] if not isinstance(shown, str) else shown,
-                        "what": step.get("what") or name, "detail": step.get("detail") or "", "where": "claude_code"})
+                        "what": step.get("what") or own or name, "detail": step.get("detail") or "",
+                        "where": "rouh" if own else "claude_code"})
         elif k == "tool_done":
             call = str(m.get("id") or "")
             out = str(m.get("out") or "")
-            end = {"type": "tool_end", "id": call, "name": names.get(call, "tool"), "ok": bool(m.get("ok")),
+            full = names.get(call, "tool")
+            own = full[len(MCP_PREFIX):] if full.startswith(MCP_PREFIX) else ""
+            end = {"type": "tool_end", "id": call, "name": own or full, "ok": bool(m.get("ok")),
                    "summary": ("" if m.get("ok") else "failed: ") + (out.splitlines()[0][:120] if out.strip() else "done"),
-                   "where": "claude_code"}
+                   "where": "rouh" if own else "claude_code"}
             if names.get(call) == "Bash":
                 end["output"] = out
             await emit(end)
@@ -373,6 +490,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             said.append(note)
             await emit({"type": "assistant_delta", "text": note})
 
+    bridge = Bridge(brain, session_id, emit, stop)
+    _BRIDGES[session_id] = bridge
     client = OneClient(timeout=TURN_SECONDS + 120)
     asking = asyncio.ensure_future(client.stream(
         "claude_live", on_event, do="turn", chat=session_id, user=str(who.user_id), connection=connection,
@@ -415,6 +534,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             return await _say(brain, session_id, question, emit, note)
     finally:
         freechat._ANSWERING.discard(session_id)
+        if _BRIDGES.get(session_id) is bridge:
+            _BRIDGES.pop(session_id, None)
         for task in (asking, stopping):
             if task is not None and not task.done():
                 task.cancel()
@@ -435,6 +556,23 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                                  root=question.slot.root, version=question.slot.version)
     await keep(got, True)
     return await _done(emit, text, got, opts)
+
+
+def _asked(brain, chat: str, user_content, note: bool) -> str:
+    """The asked-again offer and plain words, as a turn on the API works them out (`Brain._turn`). Sync."""
+    from . import brain as brain_mod, incognito
+
+    try:
+        reads = brain_mod._reads(chat)
+        saves = bool(reads.get("save", reads["memory"]))
+        quiet = incognito.quiet(chat) or not reads["memory"] or "ctx:terms" in set(reads.get("off") or ())
+        again = "" if note or quiet or not saves else brain_mod._asked_again_block(chat, user_content)
+        plain = (brain_mod._plain_words_block(chat, user_content, note, saves) if not quiet
+                 else (brain_mod._plain_words_rule() if reads["rules"] else ""))
+    except Exception:  # noqa: BLE001 - the turn goes on without them
+        log.exception("the asked-again offer and plain words of %s could not be worked out", chat)
+        return ""
+    return (again + "\n\n" + plain) if again and plain else (again or plain)
 
 
 async def _say(brain, session_id, question, emit, note: str) -> str:

@@ -1009,6 +1009,12 @@ def rouh_with_one(tmp_path_factory, one_app, one_repo) -> App:
         ONE_SYSTEMCTL="/bin/true",
         ONE_HEALTH_URL="",
         PYTHONUNBUFFERED="1",
+        # The key the program's jobs show Rouh (`rouh/workerkey.py`), written where the program tells its jobs
+        # to look (`one/tests/dev_server.py`), so a chat's Claude Code session and its `rouh` tools
+        # (`rouh/worker_mcp.py`) reach this world's Rouh and never the one whose key is in /run/one
+        # (3 December 2026: a world's session asked the live Rouh for its tools).
+        ROUH_WORKER_KEY_FILE=str(Path(one_app.data) / "rouh-worker.json"),
+        ROUH_INTERNAL_URL=f"http://127.0.0.1:{port}",
     )
     make_account(data, env)
     seed_tasks(env, data, workspace)

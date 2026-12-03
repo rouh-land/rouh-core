@@ -862,6 +862,17 @@ async def act(job: str, action: str, tool: str = "", args=None, run_token: str =
         if checked == "unchecked":
             return {"ok": False, "text": "Rouh could not check this job's run token with the one "
                                          "program just now. Try again in a minute."}
+        if checked == "ok" and action in ("list", "call"):
+            # A chat answered by Claude Code, while its turn runs: its session's tools are the chat's own,
+            # run in that turn as the API's model would have them run (`claude_code_chats.Bridge`), never a
+            # job's. Only with the chat's own run token, which only its own Claude Code process can show.
+            from . import claude_code_chats
+
+            bridge = claude_code_chats.bridge_for_job(job)
+            if bridge is not None:
+                if action == "list":
+                    return {"ok": True, "scope": "chat", "tools": await bridge.tools()}
+                return await bridge.call(str(tool or ""), args)
         scope, why = await asyncio.to_thread(scope_of, job)
         if scope is None:
             return {"ok": False, "text": why}
