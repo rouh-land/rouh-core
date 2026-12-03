@@ -84,6 +84,12 @@ def world(folder: Path, port: int) -> Settings:
     codex.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE_CODEX} \"$@\"\n")
     codex.chmod(0o755)
     os.environ["ONE_ASUSER_HOME"] = str(home)
+    # The key and address of a Rouh, for Rouh's tools (`rouh/worker_mcp.py`) and commands in every run and
+    # free chat this program starts, which are handed this variable as it is (`agent_environment.PASSED_ON`).
+    # This world's own, never the worker's shared /run/one/rouh-worker.json, which is the live Rouh's: on
+    # 3 December 2026 a world's chat sessions called the live Rouh with this program's run tokens, and its
+    # tripwire switched the owner to Restricted twice.
+    os.environ["ROUH_WORKER_KEY_FILE"] = str(folder / "rouh-worker.json")
     s = Settings()
     s.data, s.socket = folder / "data", str(folder / "s.sock")
     s.http_host, s.http_port, s.base_path = "127.0.0.1", port, "/one"

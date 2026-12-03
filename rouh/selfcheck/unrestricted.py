@@ -643,6 +643,38 @@ def another_runs_token() -> None:
            f"a call with another run's token was not refused: {got}")
 
 
+@check("unrestricted", "a test world's session never trips the tripwire, a real job's name still does",
+       "a token none of the program's runs holds, for a job Rouh never had (a throwaway test world's "
+       "session, 3 December 2026), is refused and leaves the mode Unrestricted; the same token naming "
+       "a run Rouh has, or another live run's token, is refused and switches to Restricted",
+       needs_db=True)
+def test_world_token_does_not_trip() -> None:
+    from rouh import job_gateway, run_access, unrestricted
+    from rouh.models import PermissionModeFlip
+
+    who = _owner()
+    _run("check-real-run", who)
+    real = run_access.verify
+    try:
+        for verdict, job, trips in (("stranger", "check-never-a-job", False),
+                                    ("stranger", "check-real-run", True),
+                                    ("other", "check-never-a-job", True)):
+            async def said(_job, _token, verdict=verdict):
+                return verdict
+
+            run_access.verify = said
+            _set_mode(who, "unrestricted", "permanent")
+            flips = PermissionModeFlip.objects.filter(by="the tripwire").count()
+            got = asyncio.run(job_gateway.act(job, "list", run_token="check-a-test-worlds-token"))
+            expect(not got.get("ok"), f"{verdict} for {job} was served: {got}")
+            tripped = PermissionModeFlip.objects.filter(by="the tripwire").count() > flips
+            expect(tripped == trips and unrestricted.current(who).unrestricted != trips,
+                   f"{verdict} for {job}: tripped {tripped}, expected {trips}")
+    finally:
+        run_access.verify = real
+        _set_mode(who, "restricted")
+
+
 @check("unrestricted", "the owner's own Clockwork item's run is his, and nobody else's is",
        "a run a Clockwork item started on the owner's own words stored with it, and a run it started "
        "in turn, are the owner's and free while Unrestricted; one with no words of his stored, one "

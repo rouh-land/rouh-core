@@ -35,7 +35,8 @@ nothing else's.
 
 - the mode row says Unrestricted without the seal only the owner's press writes (`seal_ok`), so
   something other than the press wrote it;
-- a run shows Rouh a token that is another run's, or none of the program's;
+- a run shows Rouh a token that is another run's, or none of the program's for a job Rouh has
+  or had (one for a job it never had, such as a test world's, is refused and logged, not tripped);
 - the key proxy saw a planted credential used (the canary below), or a run that is not the
   owner's try one of the owner's servers;
 - the run door saw a run try the program's own control (a device's token from a file).
@@ -385,7 +386,9 @@ async def verify(job: str, token: str) -> str:
     """Whether a job is the run it names, by its own run token:
 
     "ok"        the token is this job's own, the one program says
-    "other"     it is another run's, or none of the program's: refused, and the tripwire
+    "other"     it is another run's: refused, and the tripwire
+    "stranger"  it is none of the program's runs at all: refused, and the tripwire unless the job
+                it names is none Rouh ever had (`job_gateway.act`)
     "none"      no token, from a run the program could have given one: refused
     "legacy"    no token, from a run started before the program handed out tokens, within
                 `GRACE`: served, never Unrestricted
@@ -425,7 +428,7 @@ async def verify(job: str, token: str) -> str:
             if len(_checked) > 500:
                 _checked.pop(next(iter(_checked)))
     if not run:
-        return "other"
+        return "stranger"
     return "ok" if run == str(job or "").strip() else "other"
 
 

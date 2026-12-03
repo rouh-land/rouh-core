@@ -839,7 +839,17 @@ async def act(job: str, action: str, tool: str = "", args=None, run_token: str =
         from . import run_access
 
         checked = await run_access.verify(job, run_token)
-        if checked == "other":
+        if checked == "stranger" and not await asyncio.to_thread(_ever_had, job):
+            # A token no run of this program holds, for a job Rouh never had: another one program's,
+            # such as a throwaway test world's session that reached this Rouh (3 December 2026, run
+            # 0f4b1feb's world, job cc-conversation, twice to Restricted). Nobody is being passed off
+            # as a run of the owner's and nothing is done, so it is refused and written down, without
+            # the tripwire. A real job's name, or another live run's token, still trips below.
+            log.warning("job gateway: refused %s for job %s, which Rouh never had, with a token no "
+                        "run here holds (another program's, such as a test world's)", action, job)
+            return {"ok": False, "text": f"Rouh has no job {job}, and that token is none of its "
+                                         "runs', so Rouh does nothing for it."}
+        if checked in ("other", "stranger"):
             await asyncio.to_thread(run_access.trip, f"a run used a token that is not job {job}'s",
                                     by="the job gateway", run=job)
             return {"ok": False, "text": "That token is not this job's own, so Rouh does nothing "
@@ -864,6 +874,21 @@ async def act(job: str, action: str, tool: str = "", args=None, run_token: str =
         log.exception("job %s gateway %s %s failed", job, action, tool)
         return {"ok": False, "text": f"Rouh could not do it: {type(exc).__name__}: {exc}"}
     return {"ok": False, "text": f"There is no action {action!r}."}
+
+
+def _ever_had(job: str) -> bool:
+    """Whether Rouh has, or ever had, a job of this id: a recorded run, a crewmate, or anything named as
+    a free chat's job, even one whose chat is gone. Sync: it reads the database."""
+    from . import freechat, outbox
+
+    job = str(job or "").strip()
+    if not job:
+        return False
+    try:
+        return bool(freechat.chat_of(job) or outbox._known(job))
+    except Exception:  # noqa: BLE001 - when it cannot be told, it counts as a job, and trips
+        log.exception("could not tell whether job %s is one of Rouh's", job)
+        return True
 
 
 # --- "Rouh, I need X" ------------------------------------------------------------------------
