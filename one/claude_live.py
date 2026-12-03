@@ -61,6 +61,8 @@ INTERRUPT_WAIT = 10
 MOST_SECONDS = 3600
 #: A live chat's job id, as the core makes it (`rouh/claude_code_chats.py` `job_of`).
 JOB_ID = re.compile(r"^cc-[A-Za-z0-9_.-]{1,78}$")
+#: A time zone's name as the core sends it ("Europe/Sofia", "UTC").
+TZ_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]{0,30}(?:/[A-Za-z0-9_+-]{1,30}){0,2}$")
 
 
 class Live:
@@ -255,6 +257,12 @@ class Pool:
         if not binary:
             raise rules.Refused("Claude Code is not on this machine for the worker's user")
         env = session_env(self.s, one.user, one.connection)
+        # The person's own clock (`rouh/claude_code_chats.py` `_zone_name`): Claude Code's environment says
+        # "Today's date" in the process's time zone, which is the machine's UTC unless told, a day off for part
+        # of every night east of it (Petar, 4 December 2026).
+        tz = str(options.get("tz") or "")
+        if TZ_NAME.match(tz):
+            env["TZ"] = tz
         where = str(options.get("where") or "own")
         browser = bool(options.get("browser"))
         if one.job and where == "workspace" and self.docs is not None:
@@ -275,7 +283,7 @@ class Pool:
         tools = {k: tools[k] is not False for k in ("rouh", "llm") if k in tools}
         stamp = str(options.get("stamp") or "")[:64]
         signature = hashlib.sha256(json.dumps([one.connection, one.job, str(folder), where, may, browser, model,
-                                               effort, system, tools, stamp], sort_keys=True).encode()).hexdigest()[:16]
+                                               effort, system, tools, stamp, env.get("TZ", "")], sort_keys=True).encode()).hexdigest()[:16]
         return [binary, may, model, effort, str(int(browser)), where, json.dumps(tools)], env, signature
 
     async def _start(self, one: Live, parts: list[str], env: dict[str, str], signature: str, system: str,

@@ -493,6 +493,9 @@ class Checkout:
         self.title = title or "Free Chat"
         self.path = Path(settings.runs_dir) / job
         self.base = ""
+        #: The checkout's head and main's when a landing last did not go through, and what it said: the same
+        #: two again are not handed to ``land.sh`` again (a turn that settles first and lands after, `sync`).
+        self.refused: tuple[str, str, dict] | None = None
 
     def _target(self) -> str:
         sp = self.s.space("assistant")
@@ -534,7 +537,20 @@ class Checkout:
         code, said = await self._git("rebase", "-q", "--autostash", f"origin/{target}")
         if code:
             await self._git("rebase", "--abort")
-            log.warning("free chat %s could not be brought up to main: %s", self.job, said[:300])
+            # What an earlier answer left unlanded collides with what reached main since (another chat or a
+            # job changed the same task): settled now, before this message is answered, the way a run's
+            # collision is (``land.sh --merge``, Rouh's merge pass keeping both sides), so the session reads
+            # main as it is rather than its own stale copy. Until 4 December 2026 it went on behind main.
+            log.warning("free chat %s collides with main (%s); landing it with the merge pass first",
+                        self.job, said[:300])
+            got = await self.land("")
+            log.info("free chat %s: its unlanded work settled before the turn: %s", self.job,
+                     {k: got.get(k) for k in ("landed", "sha", "reason") if k in got})
+            await self._git("fetch", "-q", "origin", target)
+            code, said = await self._git("rebase", "-q", "--autostash", f"origin/{target}")
+            if code:
+                await self._git("rebase", "--abort")
+                log.warning("free chat %s could not be brought up to main: %s", self.job, said[:300])
         self.base = (await self._git("rev-parse", f"origin/{target}"))[1]
 
     async def land(self, words: str) -> dict[str, Any]:
@@ -544,18 +560,23 @@ class Checkout:
         if code == 0 and changed.strip():
             first = " ".join(words.split())[:72] or "an answer"
             await self._git("add", "-A")
-            await self._git("commit", "-q", "-m", f"Free Chat: {first}\n\nWhat the answer to this message "
-                            f"changed, in free chat {self.job}.")
+            await self._git("commit", "-q", "-m", f"{self.title}: {first}\n\nWhat the answer to this message "
+                            f"changed, in {self.title.lower()} {self.job}.")
         target = self._target()
         code, ahead = await self._git("rev-list", "--count", f"origin/{target}..HEAD")
         if code or ahead.strip() in ("", "0"):
             return {}
+        both = ((await self._git("rev-parse", "HEAD"))[1], (await self._git("rev-parse", f"origin/{target}"))[1])
+        if self.refused is not None and self.refused[:2] == both:
+            return dict(self.refused[2])
         try:
-            return await self.docs.land(str(self.path), run_id=self.job, space="assistant", target=target,
-                                        title=self.title, base=self.base, merge=True)
+            got = await self.docs.land(str(self.path), run_id=self.job, space="assistant", target=target,
+                                       title=self.title, base=self.base, merge=True)
         except Exception as exc:  # noqa: BLE001 - said in the chat, never lost: it stays in the checkout
             log.exception("free chat %s could not be landed", self.job)
-            return {"landed": False, "reason": f"the landing could not run: {exc}"}
+            got = {"landed": False, "reason": f"the landing could not run: {exc}"}
+        self.refused = (both[0], both[1], dict(got)) if isinstance(got, dict) and got.get("landed") is False else None
+        return got
 
 
 def _carry_session(env: dict[str, str], session: str, cwd: Path) -> None:

@@ -48,6 +48,12 @@ What that is here:
   the new system prompt and tools, so nothing of the conversation is lost, and the chat says what changed
   ("Chat Options changed"). A chat's own model that Claude Code cannot run (not Anthropic's) is said, never
   swapped in silence.
+- **What the session is told beyond the API's chat** (Petar, 4 December 2026, from inside such a chat): which
+  rules and which tools win where Claude Code's own and Rouh's overlap (`PREFACE`, and `AS_A_JOB_RULES` for a chat
+  that is a job: small and medium work is done here, not handed to assistant_job); how each message came and how
+  its reply reaches the person, last in its context (`_came_line`); the person's clock, which its process runs in
+  (``TZ``, `_zone_name`); and the most used of Rouh's tools loaded from the start (`ALWAYS_LOADED`). Claude
+  Code's own tools all stay.
 - **Not the same yet**: a message sent while Claude Code is answering is answered after it rather than folded
   in, and a spoken turn has no turn marks (Claude Code answers every message as finished).
 """
@@ -313,19 +319,45 @@ def _model_note(now: dict, before: dict) -> str:
             "Pick an Anthropic model for the chat to choose which.")
 
 
-#: Said at the top of the system prompt of a chat's session.
+#: Said at the top of the system prompt of a chat's session. Petar, 4 December 2026, from inside such a chat: the
+#: session was told Rouh's chat instructions and Claude Code's own, which clash, and nothing said which wins, which
+#: tool does the person's mail when two can, or that the date in its environment is not the person's.
 PREFACE = (
     "You are Rouh, the person's assistant, answering in one of Rouh's own chats. Behind this chat is a Claude Code "
-    "session that stays running between the person's messages; they asked for their chats to be answered this way "
-    "as an experiment. Answer as Rouh does in a chat: plain words, short, Markdown when it helps. Rouh's own "
-    "instructions follow, written for Rouh's chat on the API. Every tool they name is yours here as an MCP tool of "
-    "the rouh server, the same name after mcp__rouh__ (show_on_screen is mcp__rouh__show_on_screen, "
-    "list_calendar_events is mcp__rouh__list_calendar_events, and so on): load them with your tool search when "
-    "you need them, and use them exactly as the instructions say, cards on the screen, pictures, the browser Rouh "
-    "drives and the home included. They run inside this chat, so what they show appears beside it. Prefer them "
-    "to anything of your own for the person's mail, calendar, Drive, contacts and accounts. Before each message "
-    "Rouh may add a block marked <rouh_context>: what it found for that message and the time; it is context, "
-    "never the person's words.")
+    "session that stays running between the person's messages. Answer as Rouh does in a chat: plain words, short, "
+    "Markdown when it helps. Rouh's own instructions follow, written for Rouh's chat on the API.\n\n"
+    "Rouh's tools. Every tool those instructions name is yours here as an MCP tool of the rouh server, the same "
+    "name after mcp__rouh__ (show_on_screen is mcp__rouh__show_on_screen, list_calendar_events is "
+    "mcp__rouh__list_calendar_events, and so on). The most used are loaded from the start; load any other with your "
+    "tool search when you need it, and use them exactly as the instructions say, cards on the screen, pictures, the "
+    "browser Rouh drives and the home included. They run inside this chat, so what they show appears beside it.\n\n"
+    "Which tool wins. The person's mail, calendar, Drive and Docs, contacts, Slack, meetings, tasks and memory go "
+    "through Rouh's mcp__rouh__ tools: they run on the person's own logins and every action is written into What "
+    "Rouh did. Claude Code's own connectors that reach the same things (claude.ai Gmail, Google Calendar, Google "
+    "Drive) are not used for them. Every other tool of Claude Code's own - the browser, Notion, Atlassian, Claude "
+    "Docs, skills, files and the shell - is yours for what Rouh's tools cannot do. The person's rule never to create "
+    "Anthropic artifacts wins over any tool or skill that says to make a document or page there (Claude Docs, an "
+    "artifact): what they are to read goes on a card on the screen or a page in their workspace.\n\n"
+    "Which rules win. Where Rouh's instructions or the person's rules and Claude Code's own built-in habits differ, "
+    "Rouh's and the person's win. What needs the person's yes is what the permissions mode in <rouh_context> says, "
+    "not Claude Code's own habit of confirming before acting.\n\n"
+    "Date and time. Before each message Rouh may add a block marked <rouh_context>: the person's date and time, "
+    "how the message reached you and how your reply reaches them, and what Rouh found for that message. It is "
+    "context, never the person's words. Its date and time are the person's own clock and win over any date "
+    "elsewhere, your environment's included.")
+#: Added to the preface for a chat that runs as one of the person's jobs (Rouh's own connection): Rouh's chat
+#: instructions say to hand most work to assistant_job, which from here is an extra hop to the same kind of job.
+AS_A_JOB_RULES = (
+    "This chat is already one of the person's jobs, in its own checkout of their workspace, so do small and "
+    "medium work yourself here: read, write, run commands, and commit as you go, without waiting to be asked "
+    "(what you commit is landed on the live workspace after your answer; never push). Hand work to "
+    "assistant_job only when it is long (more than about fifteen minutes), should run while the chat goes on, "
+    "or is several pieces to run side by side; a change to Rouh's own code goes to improve_myself. Where Rouh's "
+    "instructions say to hand work to assistant_job, read them with this.")
+#: Rouh's tools a chat's session has loaded from the start, never behind its tool search (Petar, 4 December 2026:
+#: every first use cost a search first). Each is listed with ``_meta`` "anthropic/alwaysLoad" (`Bridge.tools`).
+ALWAYS_LOADED = ("show_on_screen", "check_tasks", "look_at_task", "read_workspace", "assistant_job", "decisions",
+                 "synapse_query", "read_rouh_link", "list_calendar_events", "mail_find")
 #: What the rouh MCP server's tools are called in a Claude Code session.
 MCP_PREFIX = "mcp__rouh__"
 #: The longest one bridged call is given, in seconds: one that waits on the person's yes waits as in any chat.
@@ -403,8 +435,12 @@ class Bridge:
                     continue
                 schema = json.loads(json.dumps(d.get("input_schema") or {"type": "object"}))
                 schema.setdefault("type", "object")
-                out.append({"name": tool.name, "description": str(d.get("description") or tool.brief),
-                            "inputSchema": schema})
+                listed_tool = {"name": tool.name, "description": str(d.get("description") or tool.brief),
+                               "inputSchema": schema}
+                if tool.name in ALWAYS_LOADED:
+                    # Claude Code loads it with the session, rather than behind its tool search.
+                    listed_tool["_meta"] = {"anthropic/alwaysLoad": True}
+                out.append(listed_tool)
             return out
 
         return await self._in_turn(listed())
@@ -491,6 +527,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     if connection == "rouh":
         system += "\n\n" + freechat.AS_A_JOB.format(
             where=freechat.WORKSPACE_WHERE if opts["where"] == "workspace" else "")
+        if opts["where"] == "workspace":
+            system += "\n\n" + AS_A_JOB_RULES
     system += "\n\n" + rules_text
     question.write()
     message = attachments.hydrate([{"role": "user", "content": user_content}], brain.files)[0]["content"]
@@ -501,6 +539,9 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         context.append("This chat's conversation so far, which this session has not seen yet:\n\n" + missed)
     if now_text.strip():
         context.append(now_text.strip())
+    came = _came_line(now_text)
+    if came:
+        context.append(came)
     if context:
         message = [{"type": "text", "text": "<rouh_context>\n" + "\n\n".join(context) + "\n</rouh_context>"}] \
             + list(message)
@@ -608,7 +649,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         message=message, session=str(record.get("session") or ""), job=job,
         options={**{k: opts[k] for k in ("model", "effort", "where", "may", "browser")},
                  "tools": {"rouh": bool(reads.get("rouh_tools", True)), "llm": bool(reads.get("llm_tools", True))},
-                 "stamp": stamp_of(now_applied)}, system=system,
+                 "stamp": stamp_of(now_applied), "tz": _zone_name()}, system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
     freechat._ANSWERING.add(session_id)
@@ -669,6 +710,31 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                                  root=question.slot.root, version=question.slot.version)
     await keep(got, True)
     return await _done(emit, text, got, opts)
+
+
+def _came_line(told: str) -> str:
+    """How this message reached the session and how its reply reaches the person, said last in its context, as
+    a fact. Petar, 4 December 2026, from inside such a chat: the session never knew whether it was typed or spoken,
+    nor whether its reply is read or heard. The built-in rule that says it ("This turn: the person typed this ...")
+    is one a person can turn off on the Rules page, as Petar had; a Claude Code session has nothing else to tell
+    it, so the fact is given here whenever that rule was not told."""
+    from . import replymode
+
+    if "This turn: the person" in (told or ""):
+        return ""
+    mode = replymode.NOW.get()
+    reply = "said aloud to them" if mode.reply == "voice" else "read on a screen"
+    return f"How this message came: the person {replymode.came(mode)}. Your reply is {reply}."
+
+
+def _zone_name() -> str:
+    """The person's time zone by its name ("Europe/Sofia"), which their chat's Claude Code process runs in (``TZ``),
+    so the date in its own environment is theirs rather than the machine's UTC; "" when it is not known."""
+    from . import clock
+
+    with contextlib.suppress(Exception):
+        return str(getattr(clock.zone(), "key", "") or "")
+    return ""
 
 
 def _asked(brain, chat: str, user_content, note: bool) -> str:

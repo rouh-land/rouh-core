@@ -83,6 +83,60 @@ _LEAD = re.compile(r"^(?:the|a|an)\s+(?=\S)", re.I)
 _POINTING = re.compile(r"^(?:this|that|these|those|това|този|тази|тези)\b", re.I)
 
 
+# Petar, 4 December 2026: the list had caught "it a sample of", "yellow", "fix", "left to be done", "in time",
+# "status on this", "our options", "next steps", "deleted" and "mode" - questions about the conversation or the
+# screen ("what is it a sample of", "what is yellow" of a colour on a page), never a word he did not know. A term is
+# a name of something (CVE, WIPO, 66(a), stewardship, speaker program): so a phrase that starts or ends with a
+# word that only joins (a pronoun, a preposition, an auxiliary), or holds one in the middle, is a question about
+# something else, and a single everyday word is one he knows.
+#: Words that only join or point: a "term" holding one is a piece of a question, not a name.
+_GLUE = frozenset("""
+a an the it its it's this that these those they them their there here we us our ours you your yours i me my
+he him his she her hers who whom whose which what when where why how
+is are was were be been being am do does did done doing have has had having will would shall should can could
+may might must to of in on at for from with by about into onto over under after before between through up down
+out off as than then so if or and but not no nor any some all each every much many more most other another such
+left next new same different own just also still yet again ever only very really
+mean means meant represent represents stand stands
+""".split())
+#: Everyday single words a question names when it is about the screen or the conversation, never a term.
+_EVERYDAY = frozenset("""
+fix mode modes time status option options step steps plan problem issue error bug change changes update version
+button page card link list view menu tab screen panel box chat task run job thing things part way point idea
+answer question reason result results number name word words text line row column file folder note notes
+yellow red green blue orange purple pink black white grey gray brown gold silver colour color
+good bad wrong right done deleted gone missing broken new old next last first second
+""".split())
+
+
+def is_term(term: str) -> bool:
+    """Whether a phrase a question asked the meaning of is a term, worth explaining from then on, rather than
+    a question about the conversation or the screen (the note above)."""
+    words = [w.strip("\"'“”‘’`.,()") for w in str(term or "").split()]
+    words = [w for w in words if w]
+    if not words or len(words) > MOST_WORDS:
+        return False
+    low = [w.lower() for w in words]
+    if any(w in _GLUE for w in low):
+        return False
+    if len(words) == 1:
+        w, raw = low[0], words[0]
+        # An abbreviation or a reference (CVE, SOC2, 66(a), ISO-27001) is always a term.
+        if re.search(r"\d", raw) or (raw.isupper() and len(raw) > 1) or "-" in raw:
+            return True
+        if w in _EVERYDAY or len(w) < 3:
+            return False
+        # "deleted", "moving": a verb's form is a question about what happened, not a name.
+        if re.fullmatch(r"[a-z]+(?:ed|ing)", w) and len(w) > 5:
+            return False
+        return True
+    # A phrase: never one with a verb's -ing form inside it ("white bar moving represent", where "machine
+    # learning" ends in one), an adverb ("practically"), or of everyday words alone.
+    if any(w.endswith("ing") for w in low[:-1]) or any(w.endswith("ly") for w in low):
+        return False
+    return not all(w in _EVERYDAY for w in low)
+
+
 def on(org_id=None) -> bool:
     from . import switches
 
@@ -115,7 +169,7 @@ def asked_terms(text: str) -> list[str]:
                 if re.fullmatch(r"[a-zа-я]+", term):
                     break
             if (term and len(term) <= MOST_CHARS and len(term.split()) <= MOST_WORDS
-                    and term.lower() not in _NOT_TERMS and re.search(r"\w", term)
+                    and term.lower() not in _NOT_TERMS and re.search(r"\w", term) and is_term(term)
                     and term.lower() not in (t.lower() for t in out)):
                 out.append(term)
             break
@@ -137,7 +191,10 @@ def _held(user_id: str, org_id: str) -> list[dict]:
         held = json.loads(value) if value else []
     except (TypeError, ValueError):
         held = []
-    return [h for h in held if isinstance(h, dict) and h.get("term")] if isinstance(held, list) else []
+    # Kept before the filter was this strict, a phrase that is no term is left out wherever the list is read
+    # (`is_term`), and taken out of the setting the next time a term is kept (`notice`).
+    return [h for h in held if isinstance(h, dict) and h.get("term") and is_term(h["term"])] \
+        if isinstance(held, list) else []
 
 
 def _put(user_id: str, org_id: str, held: list[dict]) -> None:
@@ -212,7 +269,7 @@ def for_runs(org: str) -> str:
                 got = json.loads(value) if value else []
             except (TypeError, ValueError):
                 continue
-            held.extend(h for h in got if isinstance(h, dict) and h.get("term"))
+            held.extend(h for h in got if isinstance(h, dict) and h.get("term") and is_term(h["term"]))
         for h in sorted(held, key=lambda h: -(h.get("at") or 0)):
             if h["term"].lower() not in seen:
                 seen.add(h["term"].lower())
@@ -225,4 +282,5 @@ def for_runs(org: str) -> str:
         return ""
 
 
-__all__ = ["KEPT", "RULE", "SWITCH", "TITLE", "asked_term", "asked_terms", "block", "for_runs", "notice", "on"]
+__all__ = ["KEPT", "RULE", "SWITCH", "TITLE", "asked_term", "asked_terms", "block", "for_runs", "is_term", "notice",
+           "on"]
