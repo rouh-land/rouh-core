@@ -38,6 +38,12 @@ What that is here:
   now draw from your extra usage" is said in the chat as Claude Code said it, and never tried again on
   another account. Only an administrator's free chats may work in the workspace (`may_use_workspace`):
   it is the organisation's, not each person's.
+- **Rouh's own connection for its administrators** (Petar, the same afternoon: "I already have put my key and
+  signed in. we are using the claude code for the code runs, that should be connected through the same
+  thing"). An administrator signs Rouh's Claude Code in under Anatomy, Connections, for every code run
+  (`improve_myself`, `delegate_task`, the one program's runs) and the Trials; their free chats run on that
+  very connection, as the runs do (`connection_for`), and are never asked to connect again. Everybody
+  else's run on their own subscription, as above.
 - **A demo, behind one switch.** `ROUH_FREE_CHAT=0` in the installation's settings takes the link off
   and refuses the routes (`enabled`), until Petar says whether it stays.
 """
@@ -284,6 +290,12 @@ def may_use_workspace(user_id: str) -> bool:
     return False
 
 
+def connection_for(user_id: str) -> str:
+    """Which Claude Code connection this person's free chats run on: Rouh's own (Anatomy, Connections, which
+    only an administrator signs in and which the code runs use) for an administrator, their own otherwise."""
+    return "rouh" if may_use_workspace(user_id) else "own"
+
+
 async def account(user_id: str, do: str = "status", line: str = "") -> dict:
     """This person's own Claude subscription, through the one program (`one/claude_chat.py` `Account`).
     `line` is what they typed at Claude Code's prompt: passed on to it and to nothing else, never kept or
@@ -291,7 +303,9 @@ async def account(user_id: str, do: str = "status", line: str = "") -> dict:
     from .one_client import OneClient, OneRefused, OneUnavailable
 
     try:
-        return await OneClient(timeout=150).ask("claude_account", user=str(user_id), do=do, line=line)
+        connection = await asyncio.to_thread(connection_for, str(user_id))
+        return await OneClient(timeout=150).ask("claude_account", user=str(user_id), do=do, line=line,
+                                                connection=connection)
     except OneUnavailable as exc:
         return {"connected": False, "unavailable": True, "why": str(exc)}
     except OneRefused as exc:
@@ -388,6 +402,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
         raise RuntimeError("This free chat has no owner any more.")
     if opts["where"] == "workspace" and not await asyncio.to_thread(may_use_workspace, row.user_id):
         opts["where"] = "own"
+    connection = await asyncio.to_thread(connection_for, row.user_id)
     question.write()
     with contextlib.suppress(Exception):
         await asyncio.to_thread(_name_it, session_id, user_content)
@@ -442,7 +457,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
 
     client = OneClient(timeout=TURN_SECONDS + 60)
     asking = asyncio.ensure_future(client.stream(
-        "claude_chat", on_event, chat=session_id, user=row.user_id, message=message, session=(row.session if row else "") or "",
+        "claude_chat", on_event, chat=session_id, user=row.user_id, connection=connection, message=message, session=(row.session if row else "") or "",
         options={k: opts[k] for k in ("model", "effort", "where", "may", "browser")}, system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
@@ -460,6 +475,19 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
         except (OneUnavailable, OneRefused) as exc:
             words = str(exc)
             log.warning("a free chat's turn could not be answered: %s", words)
+            if words.startswith("not-connected-rouh"):
+                note = ("Rouh's Claude Code connection is not signed in, so neither Free Chat nor the code runs can "
+                        "use it. Sign it in under **Anatomy, Connections**, then send this again.")
+                said.append(note)
+                await emit({"type": "assistant_delta", "text": note})
+                brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": note}],
+                                         root=question.slot.root, version=question.slot.version)
+                usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "cache_write_1h": 0,
+                         "calls": [], "model": ""}
+                spent = costs.summarise(usage, "")
+                spent.update(cost=0.0, priced=True, money=costs.money(0.0))
+                await emit({"type": "assistant_done", "text": note, "usage": usage, "spent": spent})
+                return note
             if words.startswith("not-connected"):
                 # Their own Claude Code is not signed in: said in the chat, with where to connect it.
                 why = words.split("Free Chat.", 1)[1].strip() if "Free Chat." in words else ""

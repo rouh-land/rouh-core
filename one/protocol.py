@@ -605,6 +605,7 @@ class Client:
 
         options = m.get("options") if isinstance(m.get("options"), dict) else {}
         return await claude_chat.chat(self.p.settings, chat_id=str(m.get("chat") or ""), user=str(m.get("user") or ""),
+                                      connection=str(m.get("connection") or "own"),
                                       message=m.get("message"),
                                       session=str(m.get("session") or ""), options=options,
                                       system=str(m.get("system") or ""), push=push,
@@ -620,7 +621,8 @@ class Client:
         account = getattr(self.p, "_claude_accounts", None)
         if account is None:
             account = self.p._claude_accounts = claude_chat.Account(self.p.settings)
-        return await account.handle(str(m.get("user") or ""), str(m.get("do") or "status"), str(m.get("line") or ""))
+        return await account.handle(str(m.get("user") or ""), str(m.get("do") or "status"), str(m.get("line") or ""),
+                                    connection=str(m.get("connection") or "own"))
 
     async def _do_codex_signin(self, m):
         """Rouh's page signs Codex in with a ChatGPT plan, in the containers (one/codex_signin.py).

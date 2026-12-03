@@ -68,6 +68,16 @@ NEVER_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_", "AWS_BEARER_TOKEN_BEDROCK")
 USAGE_WORDS = re.compile(r"extra usage|usage limit|rate.?limit|\b429\b|third-party apps|overage", re.I)
 #: Said when the person's own Claude Code is not signed in; the core reads the start of it.
 NOT_CONNECTED = "not-connected: Connect your Claude subscription to use Free Chat."
+#: Said when Rouh's own Claude Code connection (Anatomy, Connections) is not signed in.
+ROUH_NOT_CONNECTED = "not-connected-rouh: Rouh's Claude Code connection is not signed in."
+#: The two connections a free chat can run on: Rouh's own, the one its code runs use and its administrator
+#: signs in under Anatomy, Connections; or the person's own, in a folder of their own.
+CONNECTIONS = ("rouh", "own")
+#: What another Claude Code leaves in the environment of what it starts, which would say something untrue about
+#: who is calling: taken off on either connection. A credential is not among them.
+MARKERS = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
+           "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_EXECPATH", "CLAUDE_CODE_MESSAGING_SOCKET",
+           "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_PID", "CLAUDE_EFFORT")
 
 
 def config_dir(settings, user: str) -> Path:
@@ -82,9 +92,17 @@ def config_dir(settings, user: str) -> Path:
     return folder
 
 
-def session_env(settings, user: str) -> dict[str, str]:
-    """The environment a free chat's Claude Code runs with: this program's, less every Anthropic key and
-    token and every mark of another Claude Code, with the person's own folder as its configuration."""
+def session_env(settings, user: str, connection: str = "own") -> dict[str, str]:
+    """The environment a free chat's Claude Code runs with.
+
+    On Rouh's own connection, exactly what the program's runs and Claude questions have (`claude_ask`): this
+    program's environment and the worker's own Claude Code folder, where the administrator signed it in
+    under Connections, less only what another Claude Code left that would misname the caller. On the
+    person's own: less every Anthropic key and token too, with their own folder as its configuration."""
+    if connection == "rouh":
+        env = {k: v for k, v in os.environ.items() if k not in MARKERS and k != "CLAUDE_CONFIG_DIR"}
+        env["DISABLE_AUTOUPDATER"] = "1"
+        return env
     env = {k: v for k, v in os.environ.items()
            if k not in NEVER and not k.startswith(NEVER_PREFIXES)}
     env["CLAUDE_CONFIG_DIR"] = str(config_dir(settings, user))
@@ -111,6 +129,11 @@ def limit_event(info: dict) -> str:
     with contextlib.suppress(TypeError, ValueError, OverflowError, OSError):
         at = " It resets " + time.strftime("%a %d %b, %H:%M UTC", time.gmtime(int(reset))) + "."
     window = str(info.get("rateLimitType") or "").replace("_", " ")
+    if info.get("isUsingOverage") or str(info.get("overageStatus") or "") == "allowed":
+        # The plan's own limit is reached and the answer goes on out of extra usage, which the person's own
+        # account is billed for: said as exactly that.
+        return (f"The plan's {window + ' ' if window else ''}limit is reached ({status}), so this answer draws from "
+                f"extra usage, which Anthropic bills to the account Claude Code is signed in with.{at}")
     return f"Your Claude subscription is rate limited ({status}{', ' + window if window else ''}).{at}"
 
 log = logging.getLogger("one.claude_chat")
@@ -221,8 +244,10 @@ def _said(content: Any) -> str:
 class Reading:
     """Claude Code's stream-json output, line by line, as the events the core draws."""
 
-    def __init__(self, push: Callable[[dict], Awaitable[None] | None]) -> None:
+    def __init__(self, push: Callable[[dict], Awaitable[None] | None], own: bool = True) -> None:
         self.push = push
+        #: On the person's own connection, anything but their subscription stops the turn (`line`).
+        self.own = own
         self.session = ""
         self.model = ""
         self.result: dict[str, Any] = {}
@@ -254,7 +279,7 @@ class Reading:
             # Claude Code says what it is signed in with. Anything but the person's own subscription
             # ("none": no API key) and the turn stops here, before a word is asked.
             source = str(event.get("apiKeySource") or "none")
-            if source != "none":
+            if self.own and source != "none":
                 self.foreign = source
                 return
             self.session = str(event.get("session_id") or self.session)
@@ -346,8 +371,8 @@ class Reading:
 
 
 async def _one_try(argv: list[str], cwd: Path, content: list[dict], push, timeout: float,
-                   env: dict[str, str]) -> tuple[Reading, int, str]:
-    reading = Reading(push)
+                   env: dict[str, str], own: bool = True) -> tuple[Reading, int, str]:
+    reading = Reading(push, own=own)
     proc = await asyncio.create_subprocess_exec(
         *argv, cwd=str(cwd), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE, env=env, limit=32 << 20)
@@ -402,7 +427,8 @@ def _browser_config(folder: Path) -> str:
     return str(path)
 
 
-async def chat(settings, *, chat_id: str, user: str, message: Any, session: str = "", options: dict | None = None,
+async def chat(settings, *, chat_id: str, user: str, message: Any, connection: str = "own", session: str = "",
+               options: dict | None = None,
                system: str = "", push: Callable[[dict], Any], timeout: float = 1800) -> dict[str, Any]:
     """One turn of a free chat: Claude Code asked with the person's message, its session carried on.
     Pushes every event as it comes; answers the whole turn (`Reading.answer`), with ``fresh`` when a
@@ -412,10 +438,13 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, session: str 
     if not binary:
         raise rules.Refused("Claude Code is not on this machine for the worker's user")
     content = content_of(message)
-    env = session_env(settings, user)
-    # The person's own Claude Code, signed in by them, or nothing: never the worker's, never another's.
-    if not (await status(binary, env)).get("connected"):
-        raise rules.Refused(NOT_CONNECTED)
+    if connection not in CONNECTIONS:
+        raise rules.Refused("a free chat runs on Rouh's connection or the person's own")
+    env = session_env(settings, user, connection)
+    # Rouh's own connection, as its runs use it; or the person's own Claude Code, signed in by them, and
+    # then never the worker's or anybody else's.
+    if not (await status(binary, env, connection)).get("connected"):
+        raise rules.Refused(ROUH_NOT_CONNECTED if connection == "rouh" else NOT_CONNECTED)
     folder = folder_for(settings, chat_id, str(options.get("where") or "own"), user)
     session = session if SESSION_ID.match(session or "") else ""
     browser = bool(options.get("browser"))
@@ -431,7 +460,7 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, session: str 
     for attempt in (1, 2):
         argv = argv_for(binary, model=model, effort=effort, may=may, system=system, session=session,
                         browser={"on": True} if browser else None, mcp_file=mcp_file)
-        reading, code, said = await _one_try(argv, folder, content, push, wait, env)
+        reading, code, said = await _one_try(argv, folder, content, push, wait, env, own=connection == "own")
         if reading.foreign:
             raise rules.Refused(f"{NOT_CONNECTED} Claude Code was signed in with {reading.foreign}, not your own "
                                 "subscription, so nothing was asked.")
@@ -467,9 +496,11 @@ ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\r")
 SIGN_IN_WAITS = 15 * 60
 
 
-async def status(binary: str, env: dict[str, str]) -> dict[str, Any]:
+async def status(binary: str, env: dict[str, str], connection: str = "own") -> dict[str, Any]:
     """Whether this folder's Claude Code is signed in, from ``claude auth status``: how, and to which
-    plan. Never a credential: Claude Code's own status has none."""
+    plan. Never a credential: Claude Code's own status has none. On Rouh's own connection any way it was
+    signed in under Connections counts (a subscription, its token, or the installation's key), as it does
+    for the runs."""
     proc = await asyncio.create_subprocess_exec(binary, "auth", "status", "--json", env=env,
                                                 stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
                                                 stderr=asyncio.subprocess.DEVNULL)
@@ -484,8 +515,8 @@ async def status(binary: str, env: dict[str, str]) -> dict[str, Any]:
         got = json.loads(out.decode("utf-8", "replace") or "{}")
     method = str(got.get("authMethod") or "none")
     # Only a person's own sign-in counts: an API key in this folder is not a subscription.
-    connected = bool(got.get("loggedIn")) and method not in ("none", "api_key", "apiKey")
-    return {"connected": connected, "method": method,
+    connected = bool(got.get("loggedIn")) and (connection == "rouh" or method not in ("none", "api_key", "apiKey"))
+    return {"connected": connected, "method": method, "connection": connection,
             **{k: str(got[k]) for k in ("subscriptionType",) if got.get(k)}}
 
 
@@ -499,10 +530,15 @@ class Account:
         #: user -> {"proc", "screen", "timer"}
         self.open: dict[str, dict[str, Any]] = {}
 
-    async def handle(self, user: str, do: str, line: str = "") -> dict[str, Any]:
+    async def handle(self, user: str, do: str, line: str = "", connection: str = "own") -> dict[str, Any]:
         binary = find_claude(self.settings.claude)
         if not binary:
             raise rules.Refused("Claude Code is not on this machine for the worker's user")
+        if connection == "rouh":
+            # Rouh's own connection is signed in and out under Anatomy, Connections, and only said here.
+            if do != "status":
+                raise rules.Refused("Rouh's Claude Code connection is managed under Anatomy, Connections")
+            return await status(binary, session_env(self.settings, user, "rouh"), "rouh")
         env = session_env(self.settings, user)
         if do == "status":
             return await self._said(user, binary, env)

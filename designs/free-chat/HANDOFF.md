@@ -19,6 +19,8 @@ One direction, `a-*` (the states of one prototype, built by `build.py` from `pro
 
 ## Each person's own subscription, and how sign-in works
 
+- **An administrator's free chats run on Rouh's own Claude Code connection** (Petar: "we are using the claude code for the code runs, that should be connected through the same thing"): the one signed in under Anatomy, Connections, which the code runs and the Trials use, in the worker's own Claude Code folder, whatever way it was signed in (a subscription, its token, or the installation's key). They are never asked to connect again; the panel says "Using Rouh's Claude Code connection", with a link to Connections. Everybody else's run on their own subscription, as below.
+
 - Every Rouh user has their own Claude Code folder on the worker (`<one data>/free-chat/users/<user id>/claude`, mode 700), given to Claude Code as `CLAUDE_CONFIG_DIR`. Their free chats run only there, and their chats' own folders are under their id too.
 - Before every turn the one program asks that folder's `claude auth status --json`. Not signed in, or signed in with an API key rather than a subscription, and the turn does not run: the chat says "Connect your Claude subscription". There is no fallback to the worker's, the owner's or another user's sign-in.
 - A session's environment has no `ANTHROPIC_*` variable, no `CLAUDE_CODE_OAUTH_TOKEN` and no `CLAUDE_CODE_*` marker inherited from another Claude Code: it can be nobody's sign-in but the folder's, and it says nothing untrue about who is calling.

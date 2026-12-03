@@ -144,7 +144,7 @@ function paintStrip() {
   var d = FREE.data;
   if (!what || !d) return;
   what.textContent = '';
-  var off = ACCOUNT.known && !ACCOUNT.said.connected;
+  var off = ACCOUNT.known && !ACCOUNT.said.connected && ACCOUNT.said.connection !== 'rouh';
   var dot = el('span', 'fc-dot' + (off || !d.session ? ' fc-dot-new' : ''));
   dot.setAttribute('aria-hidden', 'true');
   what.appendChild(dot);
@@ -398,6 +398,18 @@ function accountPaint() {
   if (!ACCOUNT.known) { f.appendChild(el('p', 'fc-hint', 'Asking Claude Code whether you are connected…')); return f; }
   if (a.unavailable) {
     f.appendChild(el('p', 'fc-hint', 'Claude Code cannot be reached right now: ' + (a.why || 'the program that runs it is not answering')));
+    return f;
+  }
+  if (a.connection === 'rouh') {
+    // An administrator's free chats run on Rouh's own Claude Code connection, the one the code runs use.
+    var rl = el('div', 'fc-session');
+    rl.appendChild(el('span', '', a.connected
+      ? 'Using Rouh\'s Claude Code connection, the same one your code runs use.'
+      : 'Rouh\'s Claude Code connection is not signed in.'));
+    var toConn = /** @type {HTMLAnchorElement} */ (el('a', 'fc-btn', a.connected ? 'Connections' : 'Sign it in under Connections'));
+    toConn.href = '/anatomy/connections';
+    rl.appendChild(toConn);
+    f.appendChild(rl);
     return f;
   }
   if (a.connected) {
