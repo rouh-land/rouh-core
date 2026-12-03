@@ -501,6 +501,15 @@ def run(a) -> int:
                 if a.given and "/login" in page.url:
                     obs["given"] = a.given
                 got = call({"action": "step", "trial": t["number"], "observation": obs}, timeout=1500, soft=True)
+                waited = 0
+                while not got.get("ok") and "could not be reached" in str(got.get("error") or "") \
+                        and "refused" in str(got.get("error") or "").lower() and waited < 600:
+                    # Rouh's core is restarting (a deploy): the step never reached it, so it is sent again rather
+                    # than throwing the try away (197-49, 3 Dec 2026: four deploys in an hour broke six whole-site
+                    # tries at 18 to 35 steps each). Up to ten minutes.
+                    time.sleep(15)
+                    waited += 15
+                    got = call({"action": "step", "trial": t["number"], "observation": obs}, timeout=1500, soft=True)
                 if not got.get("ok") and "said nothing" in str(got.get("error") or ""):
                     # The tester's model stopped answering (trial 17, a refusal at step 19): the try ends
                     # there and keeps every problem found so far, rather than being thrown away as broken.
