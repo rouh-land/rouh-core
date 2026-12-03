@@ -1344,6 +1344,12 @@ class Brain:
         rules_mod.TURN_WORDS.set(_plain(user_content))
         question = Question(self.memory, session_id, user_content, taken, slot, note=note,
                             spoken=mode.spoken_in)
+        # A free chat is answered by its Claude Code session, before anything is looked up or any
+        # model is asked (`rouh/freechat.py`).
+        from . import freechat
+
+        if freechat.is_free(session_id):
+            return await freechat.turn(self, session_id, question, user_content, emit, stop)
         # The cheap seed lookup in Synapse Master, started now so that it runs
         # beside everything the turn does before its first request (D84).
         # Neither on the stage in demo mode, which is told nothing of the person's memory (`rouh/demo.py`).

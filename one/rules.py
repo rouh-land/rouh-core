@@ -126,9 +126,15 @@ ALLOWED: dict[str, frozenset[str]] = {
     # "claude_ask" is one question asked of Claude Code on the worker's own Claude sign-in, for a
     # use the Models page runs on Claude Code (one/claude_ask.py, Trials, 1 December 2026): only
     # Rouh's own connection may, because it spends the person's subscription.
+    # "claude_chat" is one turn of a free chat on a Claude Code session of its own
+    # (one/claude_chat.py, Free Chat, 3 December 2026): only Rouh's own connection may, for the same
+    # reason, and because the session may work in the workspace.
+    # "claude_account" is a Rouh user's own Claude Code sign-in for Free Chat, done by Claude Code itself
+    # in that user's own folder (one/claude_chat.py `Account`): only Rouh's own connection may, which
+    # names the user from its own sign-in, never from what a page says.
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
-        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask",
+        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "claude_chat", "claude_account",
         "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "run_doors", "run_token_check", "door_attempts", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),

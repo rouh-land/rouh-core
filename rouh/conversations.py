@@ -393,6 +393,10 @@ def all_chats(*, limit: int = 300) -> list[dict]:
     from . import incognito
 
     forked |= incognito.ids()
+    # And a free chat, which is listed only in Free Chat's own list (`rouh/freechat.py`).
+    from . import freechat
+
+    forked |= freechat.ids()
     counted = bool(limit) and limit > 0
     wanted = limit + len(forked) if counted else limit
     rows = [row for row in st.list_chats(limit=wanted) if row.id not in forked]

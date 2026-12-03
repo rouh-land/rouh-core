@@ -119,6 +119,38 @@ class OneClient:
             with contextlib.suppress(Exception):
                 writer.close()
 
+    async def stream(self, t: str, on_event: Callable[[dict], Any], **fields: Any) -> dict[str, Any]:
+        """Send one message whose answer comes in pieces first (``claude_chat``, `rouh/freechat.py`):
+        each ``<t>_event`` the program pushes for it goes to ``on_event`` as it arrives, and the
+        program's answer is returned at the end. Raises on a refusal. Cancelling this closes the
+        connection, which is how the program is told to stop."""
+        reader, writer = await self._open()
+        try:
+            await _send(writer, {"t": t, "id": 1, **fields})
+
+            async def read() -> dict:
+                while True:
+                    line = await reader.readline()
+                    if not line:
+                        raise OneUnavailable("The one program closed the connection.")
+                    message = json.loads(line)
+                    if message.get("re") == 1:
+                        if message.get("t") == "err":
+                            raise OneRefused(str(message.get("why") or "it said no"))
+                        return message
+                    if message.get("t") == f"{t}_event" and message.get("for") == 1:
+                        got = on_event(message)
+                        if asyncio.iscoroutine(got):
+                            await got
+
+            try:
+                return await asyncio.wait_for(read(), self.timeout)
+            except asyncio.TimeoutError:
+                raise OneUnavailable("The one program did not answer in time.")
+        finally:
+            with contextlib.suppress(Exception):
+                writer.close()
+
     async def watch(self, *, on_tree: Callable[[dict], Any] | None = None,
                     on_questions: Callable[[list], Awaitable[None] | None] | None = None,
                     on_runs: Callable[[list, bool], Awaitable[None] | None] | None = None,

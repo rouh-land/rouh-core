@@ -103,6 +103,10 @@ def world(folder: Path, port: int) -> Settings:
     # A stand-in answers its SessionStart at once, so a real handshake's minute
     # is a minute of a test waiting for nothing.
     s.codex_handshake = 20
+    if os.environ.get("E2E_CLAUDE"):
+        # The real Claude Code, on this user's own sign-in, for what only it can show: a free chat answered
+        # by a real session (`one/claude_chat.py`). Runs still get the stand-in's model name otherwise.
+        s.claude = os.environ["E2E_CLAUDE"]
     # Not the machine's processor and memory: this program's two runs have
     # nothing to do with what the rest of the machine is busy with, and
     # reading them made a run wait for a reason that had nothing to do with

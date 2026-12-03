@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Chat</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --sb-bg: #06080c; --panel: #12161c; --panel-2: #171c24;
+  --line: #232a34; --line-soft: #1b2129; --text: #e7ecf3; --dim: #8d9aac; --dimmer: #7c8898;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94,194,255,.14);
+  --bad: #ff7a70; --bad-soft: rgba(255,122,112,.1); --good: #57d9a3;
+  --lab: #c9a7ff; --lab-soft: rgba(201,167,255,.13); --lab-line: rgba(201,167,255,.4);
+  --radius: 14px; --radius-s: 9px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f5f6f8; --sb-bg: #eceef2; --panel: #ffffff; --panel-2: #f1f3f6;
+    --line: #d6dbe2; --line-soft: #e4e7ec; --text: #161a20; --dim: #4f5a68; --dimmer: #5e6976;
+    --accent: #0a6fb0; --accent-ink: #ffffff; --accent-soft: rgba(10,111,176,.1);
+    --bad: #b3261e; --bad-soft: rgba(179,38,30,.08); --good: #17784c;
+    --lab: #6b3fc0; --lab-soft: rgba(107,63,192,.09); --lab-line: rgba(107,63,192,.45);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 100vh; }
+/* navigation */
+.sb { background: var(--sb-bg); display: flex; flex-direction: column; min-width: 0; }
+.sb-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 14px; }
+.brand { display: flex; align-items: center; gap: 7px; font-weight: 650; margin-right: auto; }
+.brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.sb-tool { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--dim); border-radius: var(--radius-s); }
+.sb-tool:hover { color: var(--text); background: var(--panel); }
+.fc-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 9px 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; background: var(--panel); white-space: nowrap; flex: none; }
+.fc-link:hover { border-color: var(--dim); }
+.fc-link[aria-current="page"] { border-color: var(--accent); }
+.demo-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lab);
+  border: 1px solid var(--lab-line); border-radius: 5px; padding: 0 4px; line-height: 15px; }
+.sb-body { flex: 1; padding: 14px; color: var(--dimmer); font-size: 13px; }
+.sb-body p { margin: 0 0 10px; }
+/* conversation */
+.conv { display: flex; flex-direction: column; min-width: 0; margin: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); position: relative; }
+.head { padding: 12px 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }
+.fc-what { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); font-size: 13px; min-width: 0; }
+.fc-what b { color: var(--text); font-weight: 600; }
+.fc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); flex: none; }
+.fc-dot.off { background: transparent; border: 1.5px solid var(--dimmer); }
+.fc-acts { margin-left: auto; display: flex; gap: 6px; position: relative; }
+.ctl { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.ctl:hover { border-color: var(--dim); }
+.ctl.connect { border-color: var(--accent); color: var(--accent); }
+.term { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); margin: 6px 0 8px; overflow: hidden; }
+.term pre { margin: 0; padding: 8px 10px; font: 12px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.term pre a { color: var(--accent); }
+.term form { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--line-soft); }
+.term input { flex: 1; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 0 8px; font-family: var(--mono); }
+.steps { margin: 6px 0 8px; padding-left: 20px; font-size: 13px; }
+.account { grid-column: 1 / -1; border-bottom: 1px solid var(--line-soft); padding-bottom: 10px; }
+.ctl.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.log { flex: 1; overflow: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.msg { max-width: 760px; }
+.msg.me { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px 14px 4px 14px; padding: 9px 13px; }
+.msg.it p { margin: 0 0 8px; }
+.tools { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 10px; }
+.tool { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--dim); font-family: var(--mono); }
+.tool .ok { color: var(--good); } .tool .run { color: var(--accent); }
+.stopped { font-size: 13px; color: var(--dim); border-top: 1px dashed var(--line); padding-top: 6px; }
+.note { font-size: 13px; color: var(--dim); }
+.err { border: 1px solid var(--bad); background: var(--bad-soft); border-radius: var(--radius-s); padding: 10px 12px; max-width: 640px; }
+.err b { color: var(--bad); }
+.empty { margin: auto; text-align: center; max-width: 420px; color: var(--dim); }
+.empty h2 { color: var(--text); font-size: 18px; margin: 0 0 6px; }
+.composer { border-top: 1px solid var(--line-soft); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.box { min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 11px 12px; color: var(--text); background: var(--bg); resize: none; width: 100%; }
+.box::placeholder { color: var(--dimmer); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.note-box { border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--radius-s); padding: 9px 12px; font-size: 13px; color: var(--text); max-width: 640px; }
+.opts-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+.opts-foot .ctl { margin-left: auto; }
+fieldset + fieldset { margin-top: 6px; }
+.seg { margin-bottom: 2px; }
+.bar { display: flex; gap: 6px; align-items: center; }
+.bar .end { margin-left: auto; display: flex; gap: 6px; }
+.icon-btn { width: 44px; height: 44px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--panel-2); color: var(--dim); display: grid; place-items: center; }
+.send { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.stop { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* pops */
+.pop { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.list-pop { top: calc(100% + 6px); right: 0; width: 320px; max-height: 340px; display: flex; flex-direction: column; }
+.list-pop h3, .opts h3 { margin: 0; font-size: 13px; padding: 12px 14px 6px; color: var(--dim); font-weight: 600; }
+.rows { overflow: auto; padding: 0 6px 8px; }
+.list-pop::after { content: ""; display: block; height: 1px; background: var(--line); }
+.row { display: flex; width: 100%; text-align: left; gap: 10px; align-items: center; min-height: 44px; padding: 6px 8px; border: 0; background: none; border-radius: var(--radius-s); }
+.row:hover, .row[aria-current="true"] { background: var(--panel-2); }
+.row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .w { color: var(--dimmer); font-size: 12px; flex: none; }
+.opts { bottom: calc(100% - 2px); left: 12px; right: 12px; max-height: min(560px, 70vh); }
+.opts-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; }
+.opts-head h3 { padding: 0; font-size: 15px; color: var(--text); margin-right: auto; }
+.opts { display: flex; flex-direction: column; }
+.opts-grid { overflow: auto; }
+.opts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 4px 18px; padding: 4px 14px 14px; }
+fieldset { border: 0; margin: 0; padding: 8px 0; min-width: 0; }
+legend { font-size: 12px; color: var(--dim); font-weight: 600; padding: 0 0 6px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; }
+.seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: var(--dim); }
+.seg input:checked + span { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { font-size: 12px; color: var(--dimmer); margin: 5px 0 0; }
+.sw { display: flex; align-items: center; gap: 10px; min-height: 44px; width: 100%; border: 0; background: none; text-align: left; padding: 0; }
+.sw .k { width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; flex: none; }
+.sw .k::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: left .15s; }
+.sw[aria-checked="true"] .k { background: var(--accent); }
+.sw[aria-checked="true"] .k::after { left: 17px; background: var(--accent-ink); }
+textarea { width: 100%; min-height: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 8px 10px; resize: vertical; }
+.session { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.session code { font-family: var(--mono); color: var(--text); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 700px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sb-body { display: none; }
+  .conv { margin: 0 8px 8px; }
+  .fc-acts { margin-left: 0; width: 100%; }
+  .list-pop { left: 0; right: auto; width: min(320px, calc(100vw - 40px)); }
+  .opts { left: 0; right: 0; bottom: calc(100% + 4px); max-height: 52vh; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="sb" aria-label="Navigation">
+    <div class="sb-head">
+      <div class="brand"><span class="brand-dot" aria-hidden="true"></span>Rouh</div>
+      <a class="fc-link" href="#free" aria-current="page" title="Free Chat: a chat on Claude Code, a demo feature">
+        Free Chat <span class="demo-tag">Demo</span>
+      </a>
+      <button class="sb-tool" type="button" aria-label="Turn on demo mode">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 20L20 4"/></svg>
+      </button>
+      <a class="sb-tool" href="#home" aria-label="Home">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      </a>
+    </div>
+    <div class="sb-body"><p>The rest of the navigation, unchanged.</p></div>
+  </nav>
+
+  <main class="conv" aria-label="Conversation">
+    <div class="head">
+      <div class="title" id="title"></div>
+      <div class="fc-strip">
+        <span class="fc-what" id="what"></span>
+        <div class="fc-acts">
+          <button class="ctl connect" type="button" id="connectBtn" hidden>Connect</button>
+          <button class="ctl" type="button" id="listBtn" aria-haspopup="true" aria-expanded="false">Free chats
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4.5l3 3 3-3"/></svg></button>
+          <button class="ctl" type="button" id="newBtn">New</button>
+          <div class="pop list-pop" id="listPop" hidden>
+            <h3 id="listHead"></h3>
+            <div class="rows" id="rows"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="composer">
+      <div class="pop opts" id="opts" role="dialog" aria-labelledby="optsHead" hidden></div>
+      <label class="vh" for="box">Message to Claude Code</label>
+      <textarea class="box" id="box" rows="1" placeholder="Message to Claude Code"></textarea>
+      <div class="bar">
+        <button class="icon-btn" type="button" aria-label="Attach files">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M21 11.5l-8.4 8.4a5 5 0 0 1-7.1-7.1l8.5-8.5a3.5 3.5 0 0 1 5 5l-8.5 8.4a2 2 0 0 1-2.8-2.8l7.8-7.8"/></svg>
+        </button>
+        <button class="ctl" type="button" id="optsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="opts">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+          <span id="optsWord"></span>
+        </button>
+        <div class="end">
+          <button class="icon-btn" type="button" id="sendBtn" aria-label="Send"></button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+var STATE = 'chat';
+var DATA = {
+  models: [{ id: 'opus', name: 'Opus 5.5' }, { id: 'sonnet', name: 'Sonnet 5.5' }, { id: 'haiku', name: 'Haiku 5.5' }, { id: 'fable', name: 'Fable 5.1' }],
+  efforts: ['Low', 'Medium', 'High', 'Extra high', 'Max'],
+  places: [{ id: 'own', name: 'Its own folder', hint: 'An empty folder kept for this chat.' },
+           { id: 'workspace', name: 'The workspace', hint: 'Your tasks and notes, read and written.' }],
+  may: [{ id: 'read', name: 'Read only', hint: 'Reads and searches; changes nothing.' },
+        { id: 'edit', name: 'Edit files', hint: 'Also writes files in its folder.' },
+        { id: 'all', name: 'Everything', hint: 'Also runs commands, with no asking.' }],
+  options: { model: 'opus', effort: 'High', place: 'own', may: 'edit', context: true, browser: false, extra: '' },
+  session: '3f2a9c1e-7b44-4d0e-9a61-2c5be0f81d77',
+  freshSession: '8d41b07a-2e19-4c5f-b3a8-91f0c6d2e455',
+  chats: [
+    { title: 'Rename the photo folders', when: 'now' },
+    { title: 'Draft a reply to the landlord', when: '2 h' },
+    { title: 'Compare two backup plans', when: 'yesterday' },
+    { title: 'Read the lease and list what is due each month, with the dates and the amounts', when: 'Mon' },
+    { title: 'Why the scanner stopped', when: '28 Nov' },
+    { title: 'Packing list for Lisbon', when: '26 Nov' },
+    { title: 'Tidy the recipes file', when: '24 Nov' },
+    { title: 'Explain the electricity bill', when: '21 Nov' },
+    { title: 'Plan the garden beds', when: '19 Nov' }, { title: 'Find the warranty for the oven', when: '18 Nov' },
+    { title: 'Sort the tax receipts', when: '16 Nov' }, { title: 'Write a birthday poem', when: '15 Nov' },
+    { title: 'Check the car insurance renewal', when: '12 Nov' }, { title: 'Summarise the school newsletter', when: '10 Nov' },
+    { title: 'Compare three running shoes', when: '8 Nov' }, { title: 'Draft the club meeting agenda', when: '6 Nov' },
+    { title: 'Clean up the downloads folder', when: '4 Nov' }, { title: 'Translate the rental notice', when: '2 Nov' },
+    { title: 'Tidy the music library', when: '30 Oct' }, { title: 'Weekend trip ideas', when: '28 Oct' },
+    { title: 'Read the router manual', when: '25 Oct' }, { title: 'Budget for December', when: '22 Oct' },
+    { title: 'Fix the shelf drawing', when: '20 Oct' }, { title: 'Name the new project folder', when: '17 Oct' }
+  ],
+  messages: [
+    { me: 'List the folders in here and suggest better names for the photo ones.' },
+    { tools: [['done', 'Bash', 'ls -la'], ['done', 'Glob', '**/*.jpg']],
+      text: ['There are 6 folders. Three hold photos: IMG_2024_a, misc pics and phone dump.',
+             'Better names would be 2024-summer, 2024-family and 2025-phone, by the dates inside them.'] },
+    { me: 'Rename them that way, and keep a list of what moved.' },
+    { tools: [['done', 'Bash', 'mv "IMG_2024_a" 2024-summer'], ['run', 'Write', 'moved.md']],
+      text: ['Renamed the first one. Writing the list of what moved'], streaming: true }
+  ]
+};
+var $ = function (id) { return document.getElementById(id); };
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function modelName(id) { for (var i = 0; i < DATA.models.length; i++) if (DATA.models[i].id === id) return DATA.models[i].name; return id; }
+var o = DATA.options;
+var SESSION = STATE === 'lost' ? DATA.freshSession : STATE === 'empty' ? '' : DATA.session;
+var chat = STATE === 'empty' ? { title: 'New free chat' } : DATA.chats[0];
+$('title').textContent = chat.title;
+var what = $('what');
+function paintStrip() {
+  what.textContent = '';
+  var dot = el('span', 'fc-dot' + (STATE === 'empty' ? ' off' : ''));
+  if (STATE === 'down') dot.style.background = 'var(--bad)';
+  dot.setAttribute('aria-hidden', 'true');
+  what.appendChild(dot);
+  var w = el('span');
+  w.appendChild(el('b', '', 'Claude Code'));
+  var off = STATE === 'connect';
+  $('connectBtn').hidden = !off;
+  if (off) { dot.className = 'fc-dot off'; w.appendChild(document.createTextNode(' · Your Claude subscription is not connected')); what.appendChild(w); return; }
+  w.appendChild(document.createTextNode(' · ' + modelName(o.model) + ' · ' +
+    (STATE === 'empty' ? 'Starts with your first message' : STATE === 'down' ? 'Not reachable' :
+     STATE === 'lost' ? 'Fresh session ' + SESSION.slice(0, 8) : STATE === 'started' ? 'Session ' + SESSION.slice(0, 8) + ' started' : 'Session ' + SESSION.slice(0, 8) + ' carried on')));
+  what.appendChild(w);
+}
+paintStrip();
+$('optsWord').textContent = 'Options';
+var stopping = STATE === 'chat';
+var sb = $('sendBtn');
+sb.type = 'button';
+sb.className = 'icon-btn ' + (stopping ? 'stop' : 'send');
+sb.setAttribute('aria-label', stopping ? 'Stop' : 'Send');
+sb.innerHTML = stopping ? '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'
+  : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+
+var log = $('log');
+if (STATE === 'off') {
+  document.querySelector('.head').hidden = true;
+  document.querySelector('.composer').hidden = true;
+  document.querySelector('.fc-link').hidden = true;
+  var off = el('div', 'empty');
+  off.appendChild(el('h2', '', 'Free Chat is switched off'));
+  off.appendChild(el('p', '', 'This Rouh has the Free Chat demo turned off for this Rouh, so there is nothing to open here. Whoever runs this Rouh can turn it on. Your normal chats are unchanged.'));
+  var back = el('a', 'ctl primary', 'Go to General'); back.href = '#general'; back.style.textDecoration = 'none'; off.appendChild(back);
+  log.appendChild(off);
+} else if (STATE === 'empty') {
+  var e = el('div', 'empty');
+  e.appendChild(el('h2', '', 'A chat on Claude Code'));
+  e.appendChild(el('p', '', 'Answers come from a Claude Code session on your Claude plan, not the API. Your first message starts it; every message after carries it on.'));
+  log.appendChild(e);
+} else {
+  DATA.messages.forEach(function (m, i) {
+    if (STATE === 'down' && i > 1) return;
+    if (m.me) { log.appendChild(el('div', 'msg me', m.me)); return; }
+    var it = el('div', 'msg it');
+    var tl = el('div', 'tools');
+    m.tools.forEach(function (t) {
+      var r = el('div', 'tool');
+      r.appendChild(el('span', t[0] === 'done' ? 'ok' : 'run', t[0] === 'done' ? '✓' : '•'));
+      r.appendChild(el('span', '', t[1] + ' · ' + t[2]));
+      tl.appendChild(r);
+    });
+    it.appendChild(tl);
+    m.text.forEach(function (p) { it.appendChild(el('p', '', p + (m.streaming && STATE === 'chat' ? '…' : ''))); });
+    log.appendChild(it);
+  });
+  if (STATE === 'stopped' || STATE === 'lost') {
+    var runs = log.querySelectorAll('.tool .run');
+    for (var q = 0; q < runs.length; q++) { runs[q].className = ''; runs[q].textContent = '–'; runs[q].nextSibling.textContent += ' (stopped)'; }
+  }
+  if (STATE === 'stopped') {
+    log.lastChild.appendChild(el('div', 'stopped', 'Stopped. The session keeps what was done so far.'));
+    log.appendChild(el('div', 'msg me', 'Only rename the summer one for now.'));
+    var nx = el('div', 'msg it'); nx.appendChild(el('p', '', 'Done: only 2024-summer is renamed, and moved.md lists it.')); log.appendChild(nx);
+  }
+  if (STATE === 'lost') {
+    var n = el('div', 'note-box', 'The earlier session could not be carried on, so this answer started a fresh one. It does not remember the messages above, only what you say from here.');
+    n.setAttribute('role', 'status');
+    log.insertBefore(n, log.lastChild);
+    var lastIt = log.lastChild; lastIt.textContent = '';
+    lastIt.appendChild(el('p', '', 'I am starting fresh and cannot see the earlier messages. Which folders should I rename, and to what?'));
+  }
+  if (STATE === 'limit') {
+    var lastA = log.lastChild; lastA.textContent = '';
+    lastA.appendChild(el('p', '', 'Renamed the first one.'));
+    var lim = el('p'); lim.appendChild(el('b', '', 'Claude subscription: ')); lim.appendChild(document.createTextNode('Your Claude subscription is rate limited (rejected, five hour). It resets Fri 04 Dec, 19:00 UTC.'));
+    lastA.appendChild(lim);
+  }
+  if (STATE === 'connect') {
+    log.textContent = '';
+    log.appendChild(el('div', 'msg me', 'Rename the photo folders.'));
+    var c = el('div', 'msg it'); c.appendChild(el('p', '', 'Connect your Claude subscription to use Free Chat: press Connect beside Claude Code at the top of this chat. Free Chat runs on your own Claude subscription, never anybody else\'s.')); log.appendChild(c);
+  }
+  if (STATE === 'down') {
+    log.appendChild(el('div', 'msg me', 'Rename them that way, and keep a list of what moved.'));
+    var er = el('div', 'err');
+    er.appendChild(el('b', '', 'Claude Code could not be reached. '));
+    er.appendChild(document.createTextNode('Either the program that runs it is not answering, or Claude Code is not signed in. Nothing was changed: send the message again in a minute, or '));
+    var a = el('a', '', 'check Claude Code\'s sign-in'); a.href = '#connections'; a.style.color = 'inherit'; er.appendChild(a); er.appendChild(document.createTextNode('.'));
+    log.appendChild(er);
+  }
+}
+
+/* the list */
+var listPop = $('listPop');
+$('listHead').textContent = DATA.chats.length + ' free chats, newest first · scroll for more';
+var rows = $('rows');
+var nb = el('button', 'row'); nb.type = 'button'; nb.appendChild(el('span', 't', '+ New free chat')); rows.appendChild(nb);
+DATA.chats.forEach(function (c, i) {
+  var r = el('button', 'row'); r.type = 'button';
+  if (i === 0 && STATE !== 'empty') r.setAttribute('aria-current', 'true');
+  r.appendChild(el('span', 't', c.title)); r.appendChild(el('span', 'w', c.when));
+  rows.appendChild(r);
+});
+function openList(on) { listPop.hidden = !on; $('listBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); }
+$('listBtn').addEventListener('click', function () { openList(listPop.hidden); });
+
+/* the options */
+var opts = $('opts');
+function seg(name, items, now, label) {
+  var f = el('fieldset'); f.appendChild(el('legend', '', label));
+  var s = el('div', 'seg');
+  items.forEach(function (it) {
+    var id = typeof it === 'string' ? it : it.id, nm = typeof it === 'string' ? it : it.name;
+    var l = el('label'); var inp = el('input'); inp.type = 'radio'; inp.name = name; inp.value = id; inp.checked = id === now;
+    inp.addEventListener('change', function () { o[name] = id; paintOpts(); paintStrip(); });
+    l.appendChild(inp); l.appendChild(el('span', '', nm)); s.appendChild(l);
+  });
+  f.appendChild(s);
+  var cur = items.filter(function (it) { return it.id === now; })[0];
+  if (cur && cur.hint) f.appendChild(el('p', 'hint', cur.hint));
+  return f;
+}
+function sw(key, label, sub) {
+  var b = el('button', 'sw'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', o[key] ? 'true' : 'false');
+  b.appendChild(el('span', 'k'));
+  var t = el('span'); t.appendChild(el('span', '', label)); t.appendChild(el('span', 'hint', ' ' + sub)); b.appendChild(t);
+  b.addEventListener('click', function () { o[key] = !o[key]; paintOpts(); });
+  return b;
+}
+function paintOpts() {
+  opts.textContent = '';
+  var h = el('div', 'opts-head'); var hh = el('h3', '', 'Free Chat options'); hh.id = 'optsHead'; h.appendChild(hh);
+  var x = el('button', 'ctl', 'Defaults'); x.type = 'button'; x.addEventListener('click', function () { o.model = 'opus'; o.effort = 'High'; o.place = 'own'; o.may = 'edit'; o.context = true; o.browser = false; paintOpts(); paintStrip(); }); h.appendChild(x);
+  opts.appendChild(h);
+  var g = el('div', 'opts-grid');
+  var acc = el('fieldset', 'account'); acc.appendChild(el('legend', '', 'Your Claude subscription'));
+  if (STATE === 'connect') {
+    acc.appendChild(el('p', '', 'Connect your Claude subscription'));
+    acc.appendChild(el('p', 'hint', 'Free Chat runs on your own Claude subscription, in Claude Code, Anthropic\'s own program. You sign in to it yourself; Rouh never sees your Claude login and keeps nothing of it.'));
+    var ol = el('ol', 'steps');
+    ['Press Open Claude Code\'s sign-in. Claude Code starts and shows its own words below.', 'Open the link it prints and sign in to Claude with your own account.', 'Claude then shows a code: type it at Claude Code\'s prompt below and press Enter.'].forEach(function (t) { ol.appendChild(el('li', '', t)); });
+    acc.appendChild(ol);
+    var openB = el('button', 'ctl connect', 'Open Claude Code\'s sign-in'); openB.type = 'button'; acc.appendChild(openB);
+    var term = el('div', 'term'); term.hidden = true; var pre = el('pre');
+    pre.appendChild(document.createTextNode('Opening browser to sign in...\nIf the browser didn\'t open, visit: '));
+    var ln = el('a', '', 'https://claude.example/oauth/authorize?code=true'); ln.href = '#'; pre.appendChild(ln);
+    pre.appendChild(document.createTextNode('\nPaste code here if prompted >'));
+    term.appendChild(pre);
+    var fm = el('form'); var lb = el('label', 'hint', 'Type to Claude Code'); lb.htmlFor = 'term'; var ti = el('input'); ti.id = 'term';
+    var en = el('button', 'ctl', 'Enter'); en.type = 'submit'; fm.appendChild(lb); fm.appendChild(ti); fm.appendChild(en);
+    fm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      pre.appendChild(document.createTextNode(' ' + ti.value + '\n' + (ti.value.trim() ? 'Login successful.' : 'Login failed: no code')));
+      if (ti.value.trim()) { STATE = 'empty'; SESSION = ''; paintStrip(); setTimeout(function () { paintOpts(); }, 900); }
+      ti.value = '';
+    });
+    term.appendChild(fm); acc.appendChild(term);
+    var cx = el('button', 'ctl', 'Cancel'); cx.type = 'button'; cx.hidden = true; acc.appendChild(cx);
+    openB.addEventListener('click', function () { term.hidden = false; cx.hidden = false; openB.hidden = true; ti.focus(); });
+    cx.addEventListener('click', function () { term.hidden = true; cx.hidden = true; openB.hidden = false; });
+  } else {
+    var sl = el('div', 'session'); sl.appendChild(el('span', '', 'Connected to your Claude Pro plan.'));
+    var dc = el('button', 'ctl', 'Disconnect'); dc.type = 'button'; sl.appendChild(dc); acc.appendChild(sl);
+  }
+  g.appendChild(acc);
+  var left = el('div'), right = el('div');
+  left.appendChild(seg('model', DATA.models, o.model, 'Model'));
+  left.appendChild(seg('effort', DATA.efforts, o.effort, 'Thinking'));
+  left.appendChild(seg('place', DATA.places, o.place, 'Works in'));
+  left.appendChild(seg('may', DATA.may, o.may, 'May'));
+  var f = el('fieldset'); f.appendChild(el('legend', '', 'Tells it'));
+  f.appendChild(sw('context', 'Who I am and Rouh\'s rules', 'your name, the time, your agent rules'));
+  f.appendChild(sw('browser', 'A headless browser', 'to read and test web pages'));
+  right.appendChild(f);
+  var f2 = el('fieldset'); var lg = el('legend'); var lab = el('label', '', 'Extra instructions'); lab.htmlFor = 'extra'; lg.appendChild(lab); f2.appendChild(lg);
+  var ta = el('textarea'); ta.id = 'extra'; ta.placeholder = 'Anything it should always keep to in this chat'; ta.value = o.extra;
+  ta.addEventListener('input', function () { o.extra = ta.value; }); f2.appendChild(ta);
+  right.appendChild(f2);
+  var f3 = el('fieldset'); f3.appendChild(el('legend', '', 'Session'));
+  var s = el('div', 'session');
+  if (STATE === 'empty') s.appendChild(el('span', '', 'None yet: your first message starts one.'));
+  else { var c = el('code', '', DATA.session.slice(0, 8)); s.appendChild(document.createTextNode('Carried on: ')); s.appendChild(c);
+    var fr = el('button', 'ctl', 'Start a fresh session'); fr.type = 'button'; s.appendChild(fr); }
+  f3.appendChild(s);
+  f3.appendChild(el('p', 'hint', 'A change here applies from your next message.'));
+  right.appendChild(f3);
+  g.appendChild(left); g.appendChild(right);
+  opts.appendChild(g);
+  var foot = el('div', 'opts-foot');
+  foot.appendChild(el('span', '', 'Saved as you choose'));
+  var dn = el('button', 'ctl', 'Done'); dn.type = 'button'; dn.addEventListener('click', function () { openOpts(false); }); foot.appendChild(dn);
+  opts.appendChild(foot);
+}
+function openOpts(on) { opts.hidden = !on; $('optsBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) paintOpts(); }
+$('optsBtn').addEventListener('click', function () { openOpts(opts.hidden); });
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  if (!opts.hidden || !listPop.hidden) { openOpts(false); openList(false); return; }
+  stopIt();
+});
+var running = stopping;
+function paintSend() {
+  sb.className = 'icon-btn ' + (running ? 'stop' : 'send');
+  sb.setAttribute('aria-label', running ? 'Stop' : 'Send');
+  sb.innerHTML = running ? '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+}
+function stopIt() {
+  if (!running) return;
+  running = false;
+  var last = log.lastElementChild;
+  if (last) last.appendChild(el('div', 'stopped', 'Stopped. The session keeps what was done so far.'));
+  paintSend();
+}
+function newId() { var h = '0123456789abcdef', o = ''; for (var i = 0; i < 8; i++) o += h[Math.floor(Math.random() * 16)]; return o; }
+function sendIt() {
+  var box = $('box'), t = box.value.trim();
+  if (!t) { box.focus(); return; }
+  var em = log.querySelector('.empty'); if (em) em.remove();
+  log.appendChild(el('div', 'msg me', t)); box.value = '';
+  var it = el('div', 'msg it'); var para = el('p', '', 'Thinking…'); it.appendChild(para); log.appendChild(it);
+  log.scrollTop = log.scrollHeight;
+  if (STATE === 'empty') { STATE = 'started'; SESSION = newId() + '-0000-4000-8000-000000000000'; paintStrip(); }
+  running = true; paintSend();
+  var words = ('Here is my answer to: ' + t).split(' '), n = 0;
+  var tick = setInterval(function () {
+    if (!running) { clearInterval(tick); return; }
+    n += 1; para.textContent = words.slice(0, n).join(' ');
+    if (n >= words.length) { clearInterval(tick); running = false; paintSend(); if (STATE === 'started') { STATE = 'chat'; } }
+  }, 120);
+}
+sb.addEventListener('click', function () { if (running) stopIt(); else sendIt(); });
+$('box').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendIt(); } });
+function fresh(title) {
+  log.textContent = '';
+  var e = el('div', 'empty');
+  e.appendChild(el('h2', '', 'A chat on Claude Code'));
+  e.appendChild(el('p', '', 'Answers come from a Claude Code session on your Claude plan, not the API. Your first message starts it; every message after carries it on.'));
+  log.appendChild(e);
+  $('title').textContent = title || 'New free chat';
+  STATE = 'empty'; SESSION = ''; paintStrip();
+  running = false; paintSend(); openList(false); $('box').focus();
+}
+$('newBtn').addEventListener('click', function () { fresh(); });
+rows.addEventListener('click', function (e) {
+  var r = e.target.closest('.row'); if (!r) return;
+  var cur = rows.querySelector('[aria-current]'); if (cur) cur.removeAttribute('aria-current');
+  if (r === rows.firstChild) { fresh(); return; }
+  r.setAttribute('aria-current', 'true');
+  var title = r.querySelector('.t').textContent;
+  $('title').textContent = title; openList(false);
+  log.textContent = '';
+  log.appendChild(el('div', 'msg me', title + ', please.'));
+  var ans = el('div', 'msg it'); ans.appendChild(el('p', '', 'Done. This is the earlier conversation about: ' + title.toLowerCase() + '.')); log.appendChild(ans);
+  STATE = 'chat'; SESSION = newId() + '-1111-4000-8000-000000000000'; running = false; paintSend(); paintStrip();
+});
+opts.addEventListener('click', function (e) {
+  if (e.target.textContent === 'Start a fresh session') { e.target.textContent = 'Fresh from your next message'; e.target.disabled = true; }
+});
+if (STATE === 'options' || STATE === 'connect') openOpts(true);
+$('connectBtn').addEventListener('click', function () { openOpts(true); });
+if (STATE === 'empty') openList(true);
+</script>
+</body>
+</html>

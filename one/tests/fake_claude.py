@@ -137,7 +137,100 @@ def print_mode(args):
     sys.exit(0)
 
 
+def free_chat(args):
+    """A free chat's turn, as the program's ``claude_chat`` asks it (one/claude_chat.py): a session that
+    starts, or carries on with ``--resume`` and remembers what it was told before (kept beside the
+    session, in the folder it runs in), its words streamed as deltas, and one tool call. "SLOW" in the
+    message streams it slowly, for Stop; an unknown ``--resume`` is refused as Claude Code refuses it."""
+    import time
+
+    asked = json.loads(sys.stdin.readline() or "{}").get("message") or {}
+    words = " ".join(p.get("text", "") for p in asked.get("content") or [] if isinstance(p, dict)).strip()
+    resume = arg_value(args, "--resume") or ""
+    kept = os.path.join(os.getcwd(), ".fake-sessions.json")
+    try:
+        with open(kept) as fh:
+            sessions = json.load(fh)
+    except (OSError, ValueError):
+        sessions = {}
+    if resume and resume not in sessions:
+        print(f"No conversation found with session ID: {resume}", file=sys.stderr)
+        sys.exit(1)
+    session = resume or str(uuid.uuid4())
+    before = sessions.get(session, [])
+    model = arg_value(args, "--model") or "claude-opus-5-5"
+    out = lambda event: (print(json.dumps(event)), sys.stdout.flush())
+    out({"type": "system", "subtype": "init", "session_id": session, "model": model, "cwd": os.getcwd()})
+    if "LIMIT" in words:
+        # A subscription at its limit, as Claude Code says it: the rate-limit event, then the limit as the result.
+        out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1796410800,
+                                                             "rateLimitType": "five_hour"}})
+        out({"type": "assistant", "message": {"id": "msg_limit", "model": "<synthetic>", "content": [
+            {"type": "text", "text": "Claude AI usage limit reached|1796410800"}]}})
+        out({"type": "result", "subtype": "success", "is_error": True, "result": "Claude AI usage limit reached|1796410800",
+             "session_id": session, "num_turns": 1, "total_cost_usd": 0, "duration_ms": 5, "modelUsage": {}})
+        sys.exit(0)
+    out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_1", "model": model}}})
+    out({"type": "assistant", "message": {"id": "msg_1", "model": model, "content": [
+        {"type": "tool_use", "id": "toolu_fake_1", "name": "Bash", "input": {"command": "ls -la"}}]}})
+    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake_1",
+                                                  "content": "total 0\nnotes.md", "is_error": False}]}})
+    said = f"You said: {words[:200]}."
+    said += f" Before that you said: {before[-1][:200]}." if before else " This is the start of our session."
+    out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2", "model": model}}})
+    for piece in said.split(" "):
+        out({"type": "stream_event", "event": {"type": "content_block_delta",
+                                               "delta": {"type": "text_delta", "text": piece + " "}}})
+        if "SLOW" in words:
+            time.sleep(1.0)
+    out({"type": "assistant", "message": {"id": "msg_2", "model": model, "content": [{"type": "text", "text": said}]}})
+    sessions[session] = before + [words]
+    with open(kept, "w") as fh:
+        json.dump(sessions, fh)
+    out({"type": "result", "subtype": "success", "is_error": False, "result": said, "session_id": session,
+         "num_turns": 2, "total_cost_usd": 0.02, "duration_ms": 5,
+         "modelUsage": {model: {"inputTokens": 100, "outputTokens": 20}}})
+    sys.exit(0)
+
+
+def auth(args):
+    """``claude auth status --json`` and ``claude auth login --claudeai``, as Claude Code does them, in the
+    folder ``CLAUDE_CONFIG_DIR`` names (one/claude_chat.py `Account`): the login prints an address and waits
+    at "Paste code here", and the code FAKE-CODE signs that folder in to a made-up Pro plan. Nothing else
+    does, and no folder but that one is touched."""
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    mark = os.path.join(home, ".fake-signed-in")
+    if args[1:2] == ["status"]:
+        on = os.path.exists(mark)
+        print(json.dumps({"loggedIn": on, "authMethod": "claude.ai" if on else "none",
+                          **({"email": "pat@example.test", "subscriptionType": "pro"} if on else {}),
+                          "configDirectory": home}))
+        sys.exit(0 if on else 1)
+    if args[1:2] == ["logout"]:
+        if os.path.exists(mark):
+            os.remove(mark)
+        print("Successfully logged out from your Anthropic account.")
+        sys.exit(0)
+    if args[1:2] == ["login"]:
+        print("Opening browser to sign in...")
+        print("If the browser didn't open, visit: https://claude.example.test/oauth/authorize?code=true&client_id=fake")
+        print("Paste code here if prompted > ", end="", flush=True)
+        got = sys.stdin.readline().strip()
+        if got == "FAKE-CODE":
+            os.makedirs(home, exist_ok=True)
+            open(mark, "w").close()
+            print("\nLogin successful.")
+            sys.exit(0)
+        print("\nLogin failed: invalid code")
+        sys.exit(1)
+    sys.exit(2)
+
+
 ARGS = sys.argv[1:]
+if ARGS[:1] == ["auth"]:
+    auth(ARGS)
+if "-p" in ARGS and arg_value(ARGS, "--input-format") == "stream-json" and "--include-partial-messages" in ARGS:
+    free_chat(ARGS)
 if "-p" in ARGS and arg_value(ARGS, "--input-format") == "stream-json":
     print_mode(ARGS)
 SETTINGS = json.load(open(arg_value(ARGS, "--settings")))

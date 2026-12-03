@@ -5414,6 +5414,20 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "free-chat": {
+   "name": "Free Chat",
+   "what": "Chats answered by a Claude Code session on the person's plan instead of the API: the link beside the eye, the strip, the options and the one program's claude_chat.",
+   "files": [
+    "rouh/freechat.py",
+    "rouh/web/freechat.py",
+    "rouh/models/freechat.py",
+    "rouh/static/app/freechat.js",
+    "rouh/templates/rouh/free_off.html",
+    "one/claude_chat.py",
+    "rouh/genes/manifests/free-chat.json",
+    "designs/free-chat/**"
+   ]
   }
  }
 }

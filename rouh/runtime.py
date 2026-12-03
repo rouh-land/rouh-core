@@ -3844,6 +3844,10 @@ class ChatNames:
 
         if incognito.quiet(chat_id):   # its words go to no model but the one answering in it
             return
+        from . import freechat
+
+        if freechat.is_free(chat_id):  # named after its first message, by nobody (`freechat._name_it`)
+            return
         cls.working.add(chat_id)
         try:
             task = asyncio.ensure_future(cls._name(chat_id))
@@ -5320,7 +5324,13 @@ class Turns:
         # Cheap, Smart or Auto when the chat is set to one beside the composer, or starts on one
         # (`chatkinds.choice_now`): Smart and Cheap answer on their tier with no router, Auto always routes.
         own = "" if tier else await asyncio.to_thread(chatkinds.choice_now, chat)
-        if tier:
+        # A free chat's model is its own option, and no router is asked (`rouh/freechat.py`).
+        from . import freechat
+
+        free = await asyncio.to_thread(freechat.model_of, chat)
+        if free:
+            model = free
+        elif tier:
             model = await asyncio.to_thread(chatkinds.tier_model, chat, tier, config)
         elif own in chatkinds.CHOICE_TIER:
             model = await asyncio.to_thread(chatkinds.tier_model, chat, chatkinds.CHOICE_TIER[own], config)
@@ -8041,6 +8051,14 @@ async def startup() -> None:
         await asyncio.to_thread(incognito.sweep)
     except Exception:  # noqa: BLE001 - the next start tries again
         log.exception("the incognito chats left from before could not be deleted")
+    # The free chats, read once off the loop, so a turn on it knows which chats Claude Code answers
+    # (`rouh/freechat.py`).
+    try:
+        from rouh import freechat
+
+        await asyncio.to_thread(freechat.ids)
+    except Exception:  # noqa: BLE001 - read again on the first look off the loop
+        log.exception("the free chats could not be read")
     # Every task made for somebody outside, shared with them to edit once: the ones made
     # before this at the first pass, each new one as it is taken in (`rouh/requester_share.py`),
     # and every task under what is ticked on a contact's page, to read (`rouh/task_access.py`).

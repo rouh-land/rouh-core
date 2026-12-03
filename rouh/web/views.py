@@ -1319,6 +1319,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),
+        # Free Chat, the demo beside the eye: chats answered by a Claude Code session (`rouh/freechat.py`).
+        "FREE_CHAT": _free_chat(),
         # Whether Rouh can hear and speak here: an ElevenLabs key. Without one the voice popup says
         # what voice needs and what it costs, with one button to set it up, its three controls are
         # not there, and the empty chat says to type (task 98, gap G13).
@@ -2510,6 +2512,12 @@ def not_found(request: HttpRequest, exception=None):
     except Exception:  # noqa: BLE001 - the egg never turns a 404 into a 500
         log.exception("the page that does not exist yet could not be drawn")
         return plain
+
+
+def _free_chat() -> bool:
+    from rouh import freechat
+
+    return freechat.enabled()
 
 
 def server_error(request: HttpRequest):

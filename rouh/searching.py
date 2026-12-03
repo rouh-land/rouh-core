@@ -223,6 +223,10 @@ def search(query: str, *, kind: str = ALL, limit: int = LIMIT, places=None, shar
     from . import incognito
 
     secret = incognito.ids()
+    # Nor a free chat, which is found only in Free Chat's own list (`rouh/freechat.py`).
+    from . import freechat
+
+    secret = secret | freechat.ids()
     if secret:
         found = [hit for hit in found if not (hit.get("type") == "chat" and hit.get("id") in secret)]
     try:

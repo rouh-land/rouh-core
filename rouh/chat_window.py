@@ -132,6 +132,11 @@ def _applies(chat_id: str) -> bool:
         row = reading._chat_row(chat_id)
         if row is None or row.incognito:
             return False
+        # A free chat is remembered by its Claude Code session, and its words go to no API (`rouh/freechat.py`).
+        from . import freechat
+
+        if freechat.is_free(chat_id):
+            return False
         # A fork that carries a chat it came off; a chat started beside another carries nothing, and is
         # summarised like any other (`forks.carried_chain`).
         if forks.carried_chain(chat_id):

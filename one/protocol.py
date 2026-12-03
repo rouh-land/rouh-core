@@ -57,7 +57,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof", "claude_ask"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof", "claude_ask", "claude_chat", "claude_account"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 
@@ -122,6 +122,9 @@ class Client:
         self._sender = asyncio.create_task(self._drain())
         #: Answers still being worked out (IN_ITS_OWN_TIME).
         self._slow: set[asyncio.Task] = set()
+        #: The free chats' turns this connection is waiting on (`one/claude_chat.py`): the core
+        #: stops one by closing its connection, and they end with it.
+        self._chats: set[asyncio.Task] = set()
         self.closed = False
 
     @property
@@ -172,6 +175,9 @@ class Client:
             task = asyncio.create_task(self._answer(kind, message))
             self._slow.add(task)
             task.add_done_callback(self._slow.discard)
+            if kind == "claude_chat":
+                self._chats.add(task)
+                task.add_done_callback(self._chats.discard)
             return
         await self._answer(kind, message)
 
@@ -578,6 +584,44 @@ class Client:
                                     model=str(m.get("model") or ""), effort=str(m.get("effort") or ""),
                                     timeout=float(m.get("timeout") or 300), claude=self.p.settings.claude)
 
+    async def _do_claude_chat(self, m):
+        """One turn of a free chat, on a Claude Code session of its own (one/claude_chat.py, Petar,
+        3 December 2026: Free Chat).
+
+        ``chat`` (the chat's id, which names its folder), ``user`` (the Rouh user whose own Claude
+        Code folder and subscription it runs on, never anybody else's), ``message`` (Anthropic's content, words
+        and pictures), ``session`` (the id to carry on, or none), ``options`` (model, effort, where,
+        may, browser), ``system`` (words added to Claude Code's system prompt) and ``timeout``.
+        Every word, tool call and tool's end is pushed as ``claude_chat_event`` with ``for`` this
+        message's id while it runs; answers the whole turn: ``session``, ``text``, ``model``,
+        ``usage``, ``list_usd``, ``fresh``, ``lost``.
+        """
+        from . import claude_chat
+
+        rid = m.get("id")
+
+        def push(event: dict) -> None:
+            self.push({"t": "claude_chat_event", "for": rid, **event})
+
+        options = m.get("options") if isinstance(m.get("options"), dict) else {}
+        return await claude_chat.chat(self.p.settings, chat_id=str(m.get("chat") or ""), user=str(m.get("user") or ""),
+                                      message=m.get("message"),
+                                      session=str(m.get("session") or ""), options=options,
+                                      system=str(m.get("system") or ""), push=push,
+                                      timeout=float(m.get("timeout") or 1800))
+
+    async def _do_claude_account(self, m):
+        """A Rouh user's own Claude subscription for Free Chat (one/claude_chat.py `Account`): ``do`` is
+        status, start (Claude Code's own ``claude auth login`` in their own folder), send (one line
+        typed at its prompt), cancel or logout. Answers whether it is connected, to which plan, and what
+        Claude Code printed. Nothing that passes through is logged or kept."""
+        from . import claude_chat
+
+        account = getattr(self.p, "_claude_accounts", None)
+        if account is None:
+            account = self.p._claude_accounts = claude_chat.Account(self.p.settings)
+        return await account.handle(str(m.get("user") or ""), str(m.get("do") or "status"), str(m.get("line") or ""))
+
     async def _do_codex_signin(self, m):
         """Rouh's page signs Codex in with a ChatGPT plan, in the containers (one/codex_signin.py).
 
@@ -817,6 +861,9 @@ class Client:
         if self.closed:
             return
         self.closed = True
+        # A free chat's turn ends with the connection that asked for it: that is how it is stopped.
+        for task in list(self._chats):
+            task.cancel()
         self.p.transcripts.forget(self)
         for run_id in list(self.attached):
             with contextlib.suppress(Exception):

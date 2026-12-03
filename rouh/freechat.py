@@ -1,0 +1,515 @@
+"""Free Chat: a chat that looks like any other and is answered by a Claude Code session.
+
+Petar, 3 December 2026: "I want to try something new. Can I have an experimental chat that doesn't use
+API for messages but uses claude code run. i want users though to have the same interface as normal
+chat, but behind it should run as a claude code session. we need a separate section for that. a link
+should say "Free Chat" and we can put it all the way up next to the eye, demo feature in the navigation
+until we confirm it works or not. basically we should be able to pass context, options etc."
+
+What that is here:
+
+- **A free chat is a chat.** Its messages, its tool lines, the composer, Stop and Escape, a reload in
+  the middle of an answer: all of it is the ordinary chat's (`runtime.Turn`, `memory`), because only
+  the turn is different. `Brain.run_turn` hands a free chat's turn here before it looks anything up
+  or asks any model (`turn`), and `runtime.Turn.start` gives it its own model, so no router is asked.
+- **Its turn is a Claude Code session.** The one program runs Claude Code in print mode on the
+  worker's own Claude sign-in (`one/claude_chat.py`, the message ``claude_chat``), streaming every
+  word and tool call back here, where they become the same ``assistant_delta``, ``tool_start`` and
+  ``tool_end`` messages a normal turn sends. The first turn starts a session; its id is kept on the
+  chat (`FreeChat.session`) and every later turn carries it on with ``--resume``, so it remembers,
+  after a reload and on another device too. A session that cannot be carried on is started again
+  once, and the chat says so.
+- **Its options** (`OPTIONS`, the Options panel beside the box): the model and how hard it thinks
+  (the person's Smart tier's Anthropic model and its standard level to begin with, as a chat on Smart),
+  where it works (a folder of the chat's own, or the workspace), what it may do (read only, edit
+  files, everything), a headless browser, whether it is told who the person is and Rouh's rules for
+  agents (`context`), and the chat's own extra instructions. A change applies from the next message.
+- **Kept apart.** Free chats are in no list of chats and no search (`hidden`, as an incognito chat is);
+  they are listed only in their own section (`listing`, the strip's Free chats). Nothing of them is
+  sent to the API: not titled by a model (titled from the first message instead), never summarised,
+  no memory looked up.
+- **Each person's own Claude subscription** (Petar, the same day: "I want other people to put their own
+  subscriptions to use it for their purposes"). Every Rouh user's free chats run on their own Claude
+  Code, signed in by them to their own subscription, in a folder of their own on the worker
+  (`one/claude_chat.py`: ``CLAUDE_CONFIG_DIR``, no Anthropic key or token in its environment, no
+  fallback to anybody else's sign-in). Signing in is Claude Code's own ``claude auth login``, shown to
+  the person as Claude Code prints it (`account`, the strip's Connect); Rouh only asks it whether it is
+  signed in, and never sees, keeps or passes on a Claude credential. A usage limit or "Third-party apps
+  now draw from your extra usage" is said in the chat as Claude Code said it, and never tried again on
+  another account. Only an administrator's free chats may work in the workspace (`may_use_workspace`):
+  it is the organisation's, not each person's.
+- **A demo, behind one switch.** `ROUH_FREE_CHAT=0` in the installation's settings takes the link off
+  and refuses the routes (`enabled`), until Petar says whether it stays.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import os
+import threading
+import time
+
+log = logging.getLogger("rouh.freechat")
+
+TITLE = "New free chat"
+#: How long one turn may take at most, in seconds.
+TURN_SECONDS = 1800
+
+#: The levels Claude Code's ``--effort`` takes, with the words the panel says.
+EFFORTS = (("low", "Low"), ("medium", "Medium"), ("high", "High"), ("xhigh", "Extra high"), ("max", "Max"))
+WHERE = (("own", "Its own folder", "An empty folder kept for this chat."),
+         ("workspace", "The workspace", "Your tasks and notes, read and written."))
+MAY = (("read", "Read only", "Reads and searches; changes nothing."),
+       ("edit", "Edit files", "Also writes files in its folder."),
+       ("all", "Everything", "Also runs commands, with no asking."))
+#: The options a free chat keeps, and what each may be.
+OPTIONS = ("model", "effort", "where", "may", "context", "browser", "extra")
+EXTRA_MOST = 4000
+
+_LOCK = threading.Lock()
+_IDS: set[str] = set()
+_LOADED = False
+
+
+def enabled() -> bool:
+    """Whether Free Chat is on in this installation (`ROUH_FREE_CHAT`, on unless it says 0)."""
+    return os.environ.get("ROUH_FREE_CHAT", "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+# ---------------------------------------------------------------------------------------------
+# Which chats are free chats
+# ---------------------------------------------------------------------------------------------
+
+def _load() -> None:
+    """The free chats, read once. Never from the event loop, where Django refuses a query: there the
+    set is whatever was read already (at the first look off the loop, and on every `start`)."""
+    global _LOADED
+    if _LOADED:
+        return
+    try:
+        asyncio.get_running_loop()
+        return
+    except RuntimeError:
+        pass
+    from .models.freechat import FreeChat
+
+    with _LOCK:
+        if not _LOADED:
+            try:
+                _IDS.update(FreeChat.objects.values_list("chat_id", flat=True))
+            except Exception:  # noqa: BLE001 - asked again next time
+                log.debug("the free chats could not be read", exc_info=True)
+                return
+            _LOADED = True
+
+
+def ids() -> set[str]:
+    _load()
+    return set(_IDS)
+
+
+def is_free(chat_id: str | None) -> bool:
+    """Whether this chat is a free chat, answered by Claude Code."""
+    if not chat_id:
+        return False
+    _load()
+    return chat_id in _IDS
+
+
+def forget(chat_id: str) -> None:
+    with _LOCK:
+        _IDS.discard(chat_id)
+
+
+# ---------------------------------------------------------------------------------------------
+# Options
+# ---------------------------------------------------------------------------------------------
+
+def models() -> list[dict]:
+    """The models a free chat may be answered by: Anthropic's, which are the ones Claude Code runs."""
+    from .config import ANTHROPIC_CHOICES
+
+    return [{"id": mid, "name": name} for mid, name in ANTHROPIC_CHOICES]
+
+
+def defaults() -> dict:
+    """What a new free chat starts on: as a chat set to Smart, on the Smart tier's Anthropic model at
+    its standard level, in a folder of its own, allowed to edit files there, and told who the person is."""
+    model = ""
+    try:
+        from . import chatkinds
+        from .config import config, provider_of, ANTHROPIC
+
+        model = chatkinds.tier_model(chatkinds.GENERAL, "smart", config) or ""
+        if provider_of(model) != ANTHROPIC:
+            model = ""
+    except Exception:  # noqa: BLE001 - the first of the list then
+        log.debug("the Smart tier's model could not be read", exc_info=True)
+    known = [m["id"] for m in models()]
+    if model not in known:
+        model = known[0]
+    effort = ""
+    with contextlib.suppress(Exception):
+        from . import modelstandard
+
+        effort = modelstandard.effort(model) or ""
+    if effort not in dict(EFFORTS):
+        effort = "high"
+    return {"model": model, "effort": effort, "where": "own", "may": "edit", "context": True,
+            "browser": False, "extra": ""}
+
+
+def clean(changes: dict, now: dict | None = None) -> dict:
+    """These changes put onto these options, each checked. Anything unknown is left as it was."""
+    out = dict(now or defaults())
+    if not isinstance(changes, dict):
+        return out
+    if changes.get("model") in [m["id"] for m in models()]:
+        out["model"] = changes["model"]
+    if changes.get("effort") in dict(EFFORTS):
+        out["effort"] = changes["effort"]
+    if changes.get("where") in [w[0] for w in WHERE]:
+        out["where"] = changes["where"]
+    if changes.get("may") in [m[0] for m in MAY]:
+        out["may"] = changes["may"]
+    for key in ("context", "browser"):
+        if isinstance(changes.get(key), bool):
+            out[key] = changes[key]
+    if isinstance(changes.get("extra"), str):
+        out["extra"] = changes["extra"][:EXTRA_MOST]
+    return out
+
+
+def options_of(row) -> dict:
+    return clean(row.options if row is not None and isinstance(row.options, dict) else {}, defaults())
+
+
+# ---------------------------------------------------------------------------------------------
+# The rows
+# ---------------------------------------------------------------------------------------------
+
+def _row(chat_id: str):
+    from .models.freechat import FreeChat
+
+    return FreeChat.objects.filter(chat_id=chat_id).first()
+
+
+def start(org_id: str, user_id: str) -> str:
+    """A new free chat for this person, and its id."""
+    from . import conversations
+    from .models.freechat import FreeChat
+
+    # Made loose, not as one of General's (`conversations.new_chat`, `fork`): a free chat belongs to
+    # its own section and to no other chat.
+    chat_id = conversations.new_chat(TITLE, fork=True)
+    now = time.time()
+    FreeChat.objects.create(chat_id=chat_id, org_id=org_id, user_id=user_id, options=defaults(),
+                            created_at=now, last_at=now)
+    _load()
+    with _LOCK:
+        _IDS.add(chat_id)
+    log.info("a free chat was started: %s", chat_id)
+    return chat_id
+
+
+def listing(org_id: str, user_id: str, limit: int = 200) -> list[dict]:
+    """This person's free chats, newest first: id, title, when last used, and whether it has a session."""
+    from .models.freechat import FreeChat
+    from .models.objects import Chat
+
+    rows = list(FreeChat.objects.filter(org_id=org_id, user_id=user_id).order_by("-last_at")[:limit])
+    titles = dict(Chat.objects.filter(id__in=[r.chat_id for r in rows]).values_list("id", "title"))
+    out = []
+    for r in rows:
+        if r.chat_id not in titles:
+            continue        # its chat was deleted
+        out.append({"id": r.chat_id, "title": titles.get(r.chat_id) or TITLE, "at": r.last_at,
+                    "session": bool(r.session)})
+    return out
+
+
+def latest(org_id: str, user_id: str) -> str:
+    got = listing(org_id, user_id, limit=1)
+    return got[0]["id"] if got else ""
+
+
+def view(org_id: str, user_id: str, chat_id: str) -> dict | None:
+    """What the page draws for one free chat: its options, its session, and the choices there are."""
+    from .models.freechat import FreeChat
+
+    row = FreeChat.objects.filter(chat_id=chat_id, org_id=org_id, user_id=user_id).first()
+    if row is None:
+        return None
+    from .models.objects import Chat
+
+    title = Chat.objects.filter(id=chat_id).values_list("title", flat=True).first() or TITLE
+    opts = options_of(row)
+    workspace = may_use_workspace(user_id)
+    if not workspace:
+        opts["where"] = "own"
+    return {"chat": chat_id, "title": title, "options": opts, "session": row.session or "",
+            "model_used": row.model or "", "turns": row.turns,
+            "choices": {"models": models(), "efforts": [{"id": k, "name": n} for k, n in EFFORTS],
+                        "where": [{"id": k, "name": n, "hint": h} for k, n, h in WHERE if workspace or k == "own"],
+                        "may": [{"id": k, "name": n, "hint": h} for k, n, h in MAY]},
+            "defaults": defaults()}
+
+
+def change(org_id: str, user_id: str, chat_id: str, changes: dict) -> dict | None:
+    """Options changed from the panel, or the session started again (``fresh``)."""
+    from .models.freechat import FreeChat
+
+    row = FreeChat.objects.filter(chat_id=chat_id, org_id=org_id, user_id=user_id).first()
+    if row is None:
+        return None
+    if changes.get("fresh"):
+        row.session = ""
+    if changes.get("reset"):
+        row.options = defaults()
+    else:
+        row.options = clean(changes, options_of(row))
+    row.save(update_fields=["session", "options"])
+    return view(org_id, user_id, chat_id)
+
+
+def may_use_workspace(user_id: str) -> bool:
+    """Whether this person's free chats may work in the workspace: only an administrator's."""
+    with contextlib.suppress(Exception):
+        from .runtime import tenancy
+
+        who = tenancy.identity_of(str(user_id))
+        return bool(who is not None and who.is_admin)
+    return False
+
+
+async def account(user_id: str, do: str = "status", line: str = "") -> dict:
+    """This person's own Claude subscription, through the one program (`one/claude_chat.py` `Account`).
+    `line` is what they typed at Claude Code's prompt: passed on to it and to nothing else, never kept or
+    logged here."""
+    from .one_client import OneClient, OneRefused, OneUnavailable
+
+    try:
+        return await OneClient(timeout=150).ask("claude_account", user=str(user_id), do=do, line=line)
+    except OneUnavailable as exc:
+        return {"connected": False, "unavailable": True, "why": str(exc)}
+    except OneRefused as exc:
+        return {"connected": False, "why": str(exc)}
+
+
+def model_of(chat_id: str) -> str:
+    """The model this free chat answers with, or "" when it is not a free chat. Its turn's model, so
+    the turn needs no router (`runtime.Turn.start`)."""
+    if not is_free(chat_id):
+        return ""
+    row = _row(chat_id)
+    return options_of(row)["model"] if row is not None else ""
+
+
+def context(row, opts: dict) -> str:
+    """What is added to Claude Code's system prompt for this chat."""
+    parts = ["You are answering in Rouh's Free Chat: a chat in Rouh, the person's assistant, whose answers come "
+             "from this Claude Code session. Write as you would in a chat: plain words, Markdown when it helps."]
+    # The chat's own instructions first, where nothing long can bury them: they are what the person set for
+    # this chat, and they win over everything after them.
+    if str(opts.get("extra") or "").strip():
+        parts.append("The person's own instructions for this chat, which come before anything below:\n"
+                     + str(opts["extra"]).strip())
+    if opts.get("context"):
+        with contextlib.suppress(Exception):
+            from . import clock, owner
+
+            who = owner.of(row.user_id) if row is not None else None
+            if who is not None:
+                name = who.full_name or who.name
+                parts.append(f"The person you are talking to is {name}" + (f", of {who.company}" if who.company else "")
+                             + ".")
+            now = clock.now()
+            parts.append(f"It is {now.strftime('%A %d %B %Y, %H:%M')} ({now.tzname() or 'local time'}) for them.")
+        with contextlib.suppress(Exception):
+            from . import agent_instructions
+
+            rules = agent_instructions.assemble(row.org_id if row is not None else "")
+            if rules.strip():
+                parts.append("Rouh's standing rules for the agents it starts follow. In this chat they apply where the "
+                             "person asks for the kind of work they cover; a question or a conversation is answered as one.\n\n"
+                             + rules.strip())
+    return "\n\n".join(parts)
+
+
+# ---------------------------------------------------------------------------------------------
+# A turn
+# ---------------------------------------------------------------------------------------------
+
+def _first_words(content) -> str:
+    if isinstance(content, str):
+        text = content
+    else:
+        text = " ".join(str(b.get("text") or "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text")
+    words = " ".join(text.split())
+    if len(words) > 52:
+        words = words[:51].rsplit(" ", 1)[0] + "…"
+    return words
+
+
+def _name_it(chat_id: str, content) -> None:
+    """A free chat is named after its first message, by nobody: no model is asked (`Namer` leaves it). Only
+    while it still has the name it was made with, so a name the person gave it stays."""
+    from . import conversations
+    from .models.objects import Chat
+
+    words = _first_words(content)
+    if not words:
+        return
+    title = Chat.objects.filter(id=chat_id).values_list("title", flat=True).first() or ""
+    if title.strip() and not title.strip().endswith(TITLE):
+        return
+    conversations.rename(chat_id, words)
+
+
+def _parse(text):
+    if not isinstance(text, str):
+        return text
+    with contextlib.suppress(ValueError):
+        return json.loads(text)
+    return text
+
+
+async def turn(brain, session_id: str, question, user_content, emit, stop) -> str:
+    """One turn of a free chat, answered by its Claude Code session (module docstring). What
+    `Brain._turn` is for a chat on the API."""
+    from . import attachments, costs, runtime, worklabel
+    from .one_client import OneClient, OneRefused, OneUnavailable
+
+    row = await asyncio.to_thread(_row, session_id)
+    opts = options_of(row)
+    if row is None:
+        raise RuntimeError("This free chat has no owner any more.")
+    if opts["where"] == "workspace" and not await asyncio.to_thread(may_use_workspace, row.user_id):
+        opts["where"] = "own"
+    question.write()
+    with contextlib.suppress(Exception):
+        await asyncio.to_thread(_name_it, session_id, user_content)
+        await runtime.announce_chats()
+    message = attachments.hydrate([{"role": "user", "content": user_content}], brain.files)[0]["content"]
+    system = await asyncio.to_thread(context, row, opts)
+    said: list[str] = []
+    names: dict[str, str] = {}
+
+    async def keep_session(session: str) -> None:
+        if session and row is not None and session != row.session:
+            row.session = session
+            await asyncio.to_thread(row.save, update_fields=["session"])
+
+    async def on_event(m: dict) -> None:
+        k = m.get("k")
+        if k == "text":
+            said.append(str(m.get("text") or ""))
+            await emit({"type": "assistant_delta", "text": str(m.get("text") or "")})
+        elif k == "tool":
+            name, call = str(m.get("name") or "tool"), str(m.get("id") or "")
+            names[call] = name
+            args = _parse(m.get("input"))
+            step = worklabel.describe_step(name, args if isinstance(args, dict) else {})
+            shown = {"command": args["command"]} if isinstance(args, dict) and name == "Bash" and "command" in args \
+                else args
+            await emit({"type": "tool_start", "id": call, "name": name,
+                        "input": json.dumps(shown, ensure_ascii=False)[:400] if not isinstance(shown, str) else shown,
+                        "what": step.get("what") or name, "detail": step.get("detail") or "", "where": "claude_code"})
+        elif k == "tool_done":
+            call = str(m.get("id") or "")
+            out = str(m.get("out") or "")
+            end = {"type": "tool_end", "id": call, "name": names.get(call, "tool"), "ok": bool(m.get("ok")),
+                   "summary": ("" if m.get("ok") else "failed: ") + (out.splitlines()[0][:120] if out.strip() else "done"),
+                   "where": "claude_code"}
+            if names.get(call) == "Bash":
+                end["output"] = out
+            await emit(end)
+        elif k == "session":
+            await keep_session(str(m.get("session") or ""))
+        elif k == "limit":
+            # The person's subscription is limited, or Claude Code is trying again: in the answer, plainly.
+            note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + "**Claude subscription:** " \
+                + str(m.get("text") or "") + "\n\n"
+            said.append(note)
+            await emit({"type": "assistant_delta", "text": note})
+        elif k == "lost":
+            note = ("The earlier session could not be carried on, so this answer starts a fresh one: it does not "
+                    "remember the messages above.\n\n")
+            said.append(note)
+            await emit({"type": "assistant_delta", "text": note})
+
+    client = OneClient(timeout=TURN_SECONDS + 60)
+    asking = asyncio.ensure_future(client.stream(
+        "claude_chat", on_event, chat=session_id, user=row.user_id, message=message, session=(row.session if row else "") or "",
+        options={k: opts[k] for k in ("model", "effort", "where", "may", "browser")}, system=system,
+        timeout=TURN_SECONDS))
+    stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
+    try:
+        waiting = {asking} | ({stopping} if stopping is not None else set())
+        done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+        if asking not in done:
+            # Stopped: the connection closes, and the program ends the session's process with it.
+            asking.cancel()
+            with contextlib.suppress(BaseException):
+                await asking
+            return await brain._abandon(session_id, said, said, emit, question.slot)
+        try:
+            got = asking.result()
+        except (OneUnavailable, OneRefused) as exc:
+            words = str(exc)
+            log.warning("a free chat's turn could not be answered: %s", words)
+            if words.startswith("not-connected"):
+                # Their own Claude Code is not signed in: said in the chat, with where to connect it.
+                note = ("Connect your Claude subscription to use Free Chat: press **Connect** beside Claude Code "
+                        "at the top of this chat. Free Chat runs on your own Claude subscription, never anybody "
+                        "else's.")
+                said.append(note)
+                await emit({"type": "assistant_delta", "text": note})
+                brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": note}],
+                                         root=question.slot.root, version=question.slot.version)
+                usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0, "cache_write_1h": 0,
+                         "calls": [], "model": ""}
+                spent = costs.summarise(usage, "")
+                spent.update(cost=0.0, priced=True, money=costs.money(0.0))
+                await emit({"type": "assistant_done", "text": note, "usage": usage, "spent": spent})
+                return note
+            await emit({"type": "error", "fatal": False, "lasting": True,
+                        "message": "Claude Code could not answer: " + words[:300]})
+            text = "".join(said).strip()
+            if text:
+                brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                                         root=question.slot.root, version=question.slot.version)
+            return text
+    finally:
+        for task in (asking, stopping):
+            if task is not None and not task.done():
+                task.cancel()
+    await keep_session(str(got.get("session") or ""))
+    text = "".join(said).strip() or str(got.get("text") or "").strip()
+    if got.get("error") and str(got["error"]).strip() not in text:
+        # A usage limit, a 429, "Third-party apps now draw from your extra usage": as Claude Code said it,
+        # after whatever was written before it, and never tried again on another account.
+        error = ("\n\n" if text else "") + "**Claude Code stopped:** " + str(got["error"]).strip()
+        text += error
+        await emit({"type": "assistant_delta", "text": error})
+    if text:
+        brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                                 root=question.slot.root, version=question.slot.version)
+    model = str(got.get("model") or opts["model"])
+    with contextlib.suppress(Exception):
+        from .models.freechat import FreeChat
+
+        await asyncio.to_thread(lambda: FreeChat.objects.filter(chat_id=session_id).update(
+            model=model, turns=(row.turns + 1) if row else 1, last_at=time.time()))
+    tokens = got.get("usage") or {}
+    usage = {"input": int(tokens.get("input_tokens") or 0), "output": int(tokens.get("output_tokens") or 0),
+             "cache_read": 0, "cache_write": 0, "cache_write_1h": 0, "calls": [], "model": model,
+             "plan": "claude_code", "list_usd": float(got.get("list_usd") or 0)}
+    spent = costs.summarise(usage, "")
+    spent.update(cost=0.0, priced=True, money=costs.money(0.0))
+    log.info("a free chat's turn on Claude Code: %s, %s ms, %s tool calls, $%.4f at list prices, on the plan",
+             model, got.get("ms"), got.get("tools"), usage["list_usd"])
+    await emit({"type": "assistant_done", "text": text, "usage": usage, "spent": spent})
+    return text

@@ -51,6 +51,7 @@ from .rest import (AppleConnection, AskEdit, AskMessage, AskThread,
 from .silos import Silo, SiloRule
 from .relations import ContactRelation, RelationType
 from .demo import DemoApproval, DemoEvent, DemoState
+from .freechat import FreeChat
 from .dreame import DreameConnection
 from .servicekeys import ServiceCheck, ServiceKey
 from .lean import LeanApplied, LeanChoice, LeanState

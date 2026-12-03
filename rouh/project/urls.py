@@ -160,6 +160,7 @@ handler404 = "rouh.web.views.not_found"
 handler500 = "rouh.web.views.server_error"
 
 from rouh.web import chat_apps as chat_apps_web  # noqa: E402
+from rouh.web import freechat as freechat_web  # noqa: E402
 from rouh.web import apps_hosting as apps_web  # noqa: E402
 
 urlpatterns = [
@@ -573,6 +574,11 @@ urlpatterns = [
     # --- Google: the organisation's client, and each person's connection ----------------
     path("api/reading", reading.reading_api),
     path("api/incognito", reading.incognito_api),
+    # Free Chat: chats answered by a Claude Code session, a demo feature (`rouh/freechat.py`).
+    path("free", freechat_web.page),
+    path("api/freechat", freechat_web.chats),
+    path("api/freechat/account", freechat_web.account),
+    path("api/freechat/<str:chat>", freechat_web.one),
     path("api/settings/location", location.settings_location),
     path("api/settings/location/forget", location.forget),
     path("api/settings/location/place", location.typed_place),

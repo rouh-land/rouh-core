@@ -437,6 +437,12 @@ with {% asset %}, which gives it its hashed address.
            2026: "the demo toggle should be ... at the top, next to the house". One press turns
            it on, on every device; while it is on it is a purple "Demo" pill, and a press opens
            its menu, where turning it off is asked twice. {% endcomment %}
+      {% comment %} Free Chat, beside the eye (`rouh/freechat.py`, app/freechat.js). Petar, 3 December 2026:
+           "a link should say "Free Chat" and we can put it all the way up next to the eye, demo feature in
+           the navigation until we confirm it works or not". It opens the newest free chat, or a new one;
+           a link, so Cmd-click opens /free in a tab of its own. Gone while `ROUH_FREE_CHAT=0`. {% endcomment %}
+      {% if FREE_CHAT %}<a id="freeChatBtn" class="fc-link" href="/free"
+         title="Free Chat: a chat answered by Claude Code on your plan. A demo feature."><span class="fc-link-word">Free Chat</span><span class="fc-demo">Demo</span></a>{% endif %}
       <button id="demoBtn" class="sb-tool sb-demo" type="button" aria-pressed="false"
               aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
               aria-label="Turn on demo mode" title="Demo mode">
@@ -1114,6 +1120,24 @@ with {% asset %}, which gives it its hashed address.
         </span>
       </button>
       <div class="reading-pop content-pop" id="contentPop" role="dialog" aria-labelledby="contentHead" hidden></div>
+      {% comment %} A free chat's strip, in the strip's place (app/freechat.js, `rouh/freechat.py`): that Claude
+           Code answers here, with which model and whether its session is carried on, and the section's own
+           list of free chats and New. Only in a free chat. {% endcomment %}
+      {% if FREE_CHAT %}<div class="fc-strip" id="freeStrip" hidden>
+        <p class="fc-what" id="freeWhat"></p>
+        <div class="fc-acts">
+          {# Each person's own Claude subscription (`rouh/freechat.py`): shown while theirs is not connected. #}
+          <button class="fc-btn fc-connect" type="button" id="freeConnectBtn" hidden>Connect</button>
+          <button class="fc-btn" type="button" id="freeListBtn" aria-haspopup="true" aria-expanded="false"
+                  aria-controls="freeList">Free chats<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none"
+                  stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3 3 3-3"/></svg></button>
+          <button class="fc-btn" type="button" id="freeNewBtn">New</button>
+          <div class="fc-list" id="freeList" role="group" aria-labelledby="freeListHead" hidden>
+            <p class="fc-list-head" id="freeListHead">Free chats</p>
+            <div class="fc-rows" id="freeRows"></div>
+          </div>
+        </div>
+      </div>{% endif %}
       <div class="content-back" id="contentBack" hidden></div>
       {% comment %} Chat is not set up yet (review 51, problems 330 and 335, Petar, 22 November
            2026): while no AI service is connected, the standard chat says so here, in plain words,
@@ -1180,6 +1204,8 @@ with {% asset %}, which gives it its hashed address.
              accept="{{ATTACH_ACCEPT}}" data-max="{{ATTACH_MAX}}" aria-hidden="true" tabindex="-1">
 
       <div class="reading-pop" id="readingPop" role="dialog" aria-labelledby="readingHead" hidden></div>
+      {# A free chat's options, opened by Chat Options in a free chat (app/freechat.js). #}
+      {% if FREE_CHAT %}<div class="reading-pop fc-pop" id="freePop" role="dialog" aria-labelledby="freePopHead" hidden></div>{% endif %}
       {% comment %} Everything this chat is told, full screen, opened from the foot of Chat Options
            (Petar, 16 November 2026): the same switches, every rule and piece of context with its whole
            text and the switch it follows, filters, a search, a switch for each item, and Reset to defaults

@@ -1,0 +1,37 @@
+{
+  "id": "free-chat",
+  "name": "Free Chat",
+  "title": "Free Chat: a chat that looks like any other, answered by a Claude Code session on your Claude plan instead of the API, with its own options; a demo beside the eye",
+  "aliases": [
+    "free chat",
+    "claude code chat",
+    "chat on claude code",
+    "chat on my plan",
+    "chat without the api",
+    "experimental chat"
+  ],
+  "group": "work",
+  "route": "/free",
+  "icon": "<path d=\"M4 5.5h16v10H9l-5 4z\"/><path d=\"M8.5 9.5l2 1.5-2 1.5M12.5 12.5h3\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "each free chat's message is answered by a Claude Code session the one program runs on the worker's own Claude sign-in, which spends the Claude plan rather than API credit",
+      "the session works in a folder kept for the chat, or in the workspace when the chat's options say so, and may read, edit files or run commands as its options allow",
+      "with Who I am on, the session is told the person's name, the time and Rouh's rules for agents"
+    ],
+    "accounts": [
+      "the worker's Claude Code sign-in"
+    ],
+    "tables": [
+      "free_chat"
+    ],
+    "jobs": [],
+    "remove": "Set ROUH_FREE_CHAT=0 to turn it off. To take it out: delete rouh/freechat.py, rouh/web/freechat.py, rouh/models/freechat.py, rouh/static/app/freechat.js, rouh/templates/rouh/free_off.html, one/claude_chat.py and this manifest; take out the Free Chat section of app.css, the import in app.js, the freeChatBtn link, freeStrip and freePop in index.html, FREE_CHAT in rouh/web/views.py, the /free and /api/freechat routes, the free chat lines in rouh/brain.py, rouh/runtime.py, rouh/conversations.py, rouh/searching.py and rouh/chat_window.py, OneClient.stream in rouh/one_client.py, claude_chat in one/protocol.py and one/rules.py; drop the free_chat table with a migration."
+  }
+}
