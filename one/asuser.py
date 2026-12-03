@@ -879,6 +879,21 @@ def follow(args) -> int:
         return _out({"ok": False, "reason": err.strip() or "not a git repository"})
     gitdir = gitdir.strip()
     code, branch, _ = _git("symbolic-ref", "--short", "-q", "HEAD", cwd=repo)
+    if code == 0 and branch.strip() and branch.strip() != args.target:
+        # A run that switched the shared copy onto its own branch and left it there: from 20 November
+        # to 3 December 2026 the copy sat on run 7f5ada42's branch, nothing followed main, and what
+        # read it (Free Chat, Rouh's read-only shell) saw a workspace eleven days old. The branch keeps
+        # that run's commits whatever happens here, so with nothing uncommitted the copy goes back to
+        # main, where it belongs; anything uncommitted and it is left as it is, and says so.
+        code, dirty, _ = _git("status", "--porcelain", "--untracked-files=no", cwd=repo)
+        if code or dirty.strip():
+            return _out({"ok": False, "reason": f"the copy is on {branch.strip()}, not {args.target}, "
+                                                "with changes nobody committed"})
+        code, _, err = _git("switch", "-q", args.target, cwd=repo)
+        if code:
+            return _out({"ok": False, "reason": f"the copy is on {branch.strip()}, not {args.target}, "
+                                                f"and could not go back: {err.strip()[:200]}"})
+        code, branch = 0, args.target
     if code or branch.strip() != args.target:
         return _out({"ok": False, "reason": f"the copy is not on {args.target}"})
     lock = os.path.join(gitdir, "sync.lock")

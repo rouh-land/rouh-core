@@ -198,6 +198,15 @@ def scope_of(job_id: str):
                       "whom it works for and does nothing for it.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", job_id):
         return None, "That is not a job id."
+    from . import freechat
+
+    free = freechat.scope(job_id) if freechat.chat_of(job_id) else None
+    if free is not None:
+        # An administrator's free chat: one of their own jobs, on their own words in it
+        # (`rouh/freechat.py`). Never a contact's or a process's.
+        row, who = free
+        return Scope(policy.OWNER, who, job_id, "Free Chat", (inboxes.ROUH, inboxes.PERSON),
+                     frozenset(), "", [job_id], None), ""
     if not outbox._known(job_id):
         return None, f"Rouh has no job {job_id}, so it does nothing for it."
     chain = _chain(job_id)

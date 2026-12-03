@@ -608,6 +608,8 @@ class Client:
                                       connection=str(m.get("connection") or "own"),
                                       message=m.get("message"),
                                       session=str(m.get("session") or ""), options=options,
+                                      job=str(m.get("job") or ""), docs=self.p.documents,
+                                      holders=self.p.free_chat_holders,
                                       system=str(m.get("system") or ""), push=push,
                                       timeout=float(m.get("timeout") or 1800))
 

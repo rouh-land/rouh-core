@@ -529,8 +529,13 @@ LIVE = ("running", "waiting", "idle", "starting", "queued")
 
 
 def _live(run_id: str) -> bool:
+    from . import freechat
     from .models import Crewmate, Run
 
+    chat = freechat.chat_of(run_id)
+    if chat:
+        # A free chat's job is live while one of its answers is being written (`freechat.turn`).
+        return freechat.answering(chat)
     state = Run.objects.filter(id=run_id).values_list("state", flat=True).first()
     if state is not None:
         return state in LIVE

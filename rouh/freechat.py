@@ -44,6 +44,17 @@ What that is here:
   (`improve_myself`, `delegate_task`, the one program's runs) and the Trials; their free chats run on that
   very connection, as the runs do (`connection_for`), and are never asked to connect again. Everybody
   else's run on their own subscription, as above.
+- **An administrator's free chat is one of their jobs** (Petar, the same evening: "the free chat doesn't
+  have access to everything. is it in another workspace? should have access to the same things, no?").
+  It works in a checkout of the live workspace of its own, brought up to main before every message and
+  landed after every answer through `land.sh`, as a run's is (`one/claude_chat.py`, `Checkout`), never in
+  the worker's shared copy, which was eleven days behind; it starts with what a run starts with (the
+  machine's MCP servers, Rouh's own tools among them, the workspace's settings, CLAUDE.md and skills,
+  and the runs' permission mode); and Rouh knows it as a job of the owner's (`job_of`, `scope`), with
+  the person's messages kept as their words for it (`his_word`), so `rouh-task`, `read_rouh_link` and
+  every other tool of Rouh's answer it as they answer a run, Unrestricted when the owner's switch is.
+  A new chat of theirs starts in the workspace allowed everything; one made before keeps its choices
+  unless they were the old defaults (`options_of`).
 - **A demo, behind one switch.** `ROUH_FREE_CHAT=0` in the installation's settings takes the link off
   and refuses the routes (`enabled`), until Petar says whether it stays.
 """
@@ -72,6 +83,12 @@ MAY = (("read", "Read only", "Reads and searches; changes nothing."),
        ("all", "Everything", "Also runs commands, with no asking."))
 #: The options a free chat keeps, and what each may be.
 OPTIONS = ("model", "effort", "where", "may", "context", "browser", "extra")
+#: Which version of the defaults a chat's options were made on: 2 since an administrator's free chat
+#: starts in the workspace allowed everything (`options_of`).
+VERSION = 2
+#: What a free chat's id is prefixed with to be the id of the job its Claude Code session is
+#: (`job_of`): what `ONE_RUN` says in its environment, and what Rouh's tools are asked for.
+JOB_PREFIX = "free-"
 EXTRA_MOST = 4000
 
 _LOCK = threading.Lock()
@@ -140,9 +157,10 @@ def models() -> list[dict]:
     return [{"id": mid, "name": name} for mid, name in ANTHROPIC_CHOICES]
 
 
-def defaults() -> dict:
+def defaults(user_id: str | None = None) -> dict:
     """What a new free chat starts on: as a chat set to Smart, on the Smart tier's Anthropic model at
-    its standard level, in a folder of its own, allowed to edit files there, and told who the person is."""
+    its standard level, told who the person is; an administrator's in the workspace, allowed everything,
+    as their runs are, and anybody else's in a folder of its own, allowed to edit files there."""
     model = ""
     try:
         from . import chatkinds
@@ -163,8 +181,9 @@ def defaults() -> dict:
         effort = modelstandard.effort(model) or ""
     if effort not in dict(EFFORTS):
         effort = "high"
-    return {"model": model, "effort": effort, "where": "own", "may": "edit", "context": True,
-            "browser": False, "extra": ""}
+    admin = bool(user_id) and may_use_workspace(str(user_id))
+    return {"model": model, "effort": effort, "where": "workspace" if admin else "own",
+            "may": "all" if admin else "edit", "context": True, "browser": False, "extra": "", "v": VERSION}
 
 
 def clean(changes: dict, now: dict | None = None) -> dict:
@@ -185,11 +204,20 @@ def clean(changes: dict, now: dict | None = None) -> dict:
             out[key] = changes[key]
     if isinstance(changes.get("extra"), str):
         out["extra"] = changes["extra"][:EXTRA_MOST]
+    out["v"] = VERSION
     return out
 
 
 def options_of(row) -> dict:
-    return clean(row.options if row is not None and isinstance(row.options, dict) else {}, defaults())
+    """A chat's options, each checked. An administrator's chat made before `VERSION` 2 that was still on
+    the old defaults (its own folder, editing files) is on the new ones: the workspace, allowed everything."""
+    raw = row.options if row is not None and isinstance(row.options, dict) else {}
+    user = str(row.user_id) if row is not None else None
+    out = clean(raw, defaults(user))
+    if row is not None and int(raw.get("v") or 1) < VERSION and raw.get("where", "own") == "own" \
+            and raw.get("may", "edit") == "edit" and may_use_workspace(user or ""):
+        out["where"], out["may"] = "workspace", "all"
+    return out
 
 
 # ---------------------------------------------------------------------------------------------
@@ -211,7 +239,7 @@ def start(org_id: str, user_id: str) -> str:
     # its own section and to no other chat.
     chat_id = conversations.new_chat(TITLE, fork=True)
     now = time.time()
-    FreeChat.objects.create(chat_id=chat_id, org_id=org_id, user_id=user_id, options=defaults(),
+    FreeChat.objects.create(chat_id=chat_id, org_id=org_id, user_id=user_id, options=defaults(user_id),
                             created_at=now, last_at=now)
     _load()
     with _LOCK:
@@ -234,7 +262,7 @@ def listing(org_id: str, user_id: str, limit: int = 200) -> list[dict]:
     rows = list(FreeChat.objects.filter(org_id=org_id, user_id=user_id).order_by("-last_at")[:limit])
     titles = dict(Chat.objects.filter(id__in=[r.chat_id for r in rows]).values_list("id", "title"))
     names = {m["id"]: m["name"] for m in models()}
-    base = defaults() if rows else {}
+    base = defaults(user_id) if rows else {}
     out = []
     for r in rows:
         if r.chat_id not in titles:
@@ -272,7 +300,7 @@ def view(org_id: str, user_id: str, chat_id: str) -> dict | None:
             "choices": {"models": models(), "efforts": [{"id": k, "name": n} for k, n in EFFORTS],
                         "where": [{"id": k, "name": n, "hint": h} for k, n, h in WHERE if workspace or k == "own"],
                         "may": [{"id": k, "name": n, "hint": h} for k, n, h in MAY]},
-            "defaults": defaults()}
+            "defaults": defaults(user_id)}
 
 
 def change(org_id: str, user_id: str, chat_id: str, changes: dict) -> dict | None:
@@ -285,7 +313,7 @@ def change(org_id: str, user_id: str, chat_id: str, changes: dict) -> dict | Non
     if changes.get("fresh"):
         row.session = ""
     if changes.get("reset"):
-        row.options = defaults()
+        row.options = defaults(user_id)
     else:
         row.options = clean(changes, options_of(row))
     row.save(update_fields=["session", "options"])
@@ -306,6 +334,63 @@ def connection_for(user_id: str) -> str:
     """Which Claude Code connection this person's free chats run on: Rouh's own (Anatomy, Connections, which
     only an administrator signs in and which the code runs use) for an administrator, their own otherwise."""
     return "rouh" if may_use_workspace(user_id) else "own"
+
+
+# ---------------------------------------------------------------------------------------------
+# An administrator's free chat as one of their jobs
+# ---------------------------------------------------------------------------------------------
+
+#: The free chats whose turn is being answered now, by chat id: their job is live only then
+#: (`unrestricted._live`).
+_ANSWERING: set[str] = set()
+
+
+def job_of(chat_id: str) -> str:
+    """The job a free chat's Claude Code session is, as Rouh's tools know it (`ONE_RUN`)."""
+    return JOB_PREFIX + str(chat_id or "")
+
+
+def chat_of(job_id: str) -> str:
+    """The free chat a job id names, or "" when it names none."""
+    job_id = str(job_id or "").strip()
+    return job_id[len(JOB_PREFIX):] if job_id.startswith(JOB_PREFIX + "chat-") else ""
+
+
+def answering(chat_id: str) -> bool:
+    return chat_id in _ANSWERING
+
+
+def scope(job_id: str):
+    """(the free chat's row, the identity it works for) when this job id is an administrator's free chat,
+    else None: only those run on Rouh's own connection with Rouh's tools, as a job of theirs. Sync."""
+    chat = chat_of(job_id)
+    if not chat:
+        return None
+    row = _row(chat)
+    if row is None or not may_use_workspace(str(row.user_id)):
+        return None
+    from .runtime import tenancy
+
+    who = tenancy.identity_of(str(row.user_id))
+    return (row, who) if who is not None else None
+
+
+def _keep_words(job: str, row, content) -> None:
+    """The person's message, kept as their own words for this chat's job (`his_word.SAID`), so what it
+    does for them is judged on what they asked, as a run's calls are. Sync."""
+    from . import his_word
+    from .runtime import tenancy
+
+    words = _all_words(content)
+    if words:
+        his_word.keep(job, [(words, his_word.SAID, "")], tenancy.identity_of(str(row.user_id)))
+
+
+def _all_words(content) -> str:
+    if isinstance(content, str):
+        return content.strip()
+    return "\n".join(str(b.get("text") or "") for b in content or []
+                     if isinstance(b, dict) and b.get("type") == "text").strip()
 
 
 async def account(user_id: str, do: str = "status", line: str = "") -> dict:
@@ -333,6 +418,26 @@ def model_of(chat_id: str) -> str:
     return options_of(row)["model"] if row is not None else ""
 
 
+#: What an administrator's free chat is told about where it works and what it has, as a run is told its
+#: brief's "How this run works" (`one/agents.py`): kept short, because the chat's own words come first.
+AS_A_JOB = (
+    "You work as one of the person's own jobs, with everything a job of theirs has. "
+    "{where}"
+    "Rouh's commands are on your PATH and answer without asking: `rouh-task` (a task's status, summary and "
+    "meta), `rouh-files`, and `rouh objecttree` to make or move a task or a step. Rouh's own tools are your "
+    "`mcp__rouh__*` tools, run by Rouh with its own logins: mail, calendar, Drive, contacts, Slack, meetings, "
+    "memory, and `read_rouh_link`, which reads any of Rouh's own pages (a rouh.is task, step, chat or card "
+    "link) as the signed-in person, so never open those in a browser, where they ask for a login. "
+    "A call that sends, shares, pays or deletes is ruled on by Rouh against what the person asked here; "
+    "anything waiting for their yes comes back pending, and you carry on.")
+WORKSPACE_WHERE = (
+    "Your working folder is your own checkout of the person's live workspace, brought up to its main "
+    "before each of their messages, so it holds every task and step there is now. Read and change it as a "
+    "job does, following its AGENTS.md. Whatever you change in it is committed and landed on the live "
+    "workspace after your answer, the way a job's work is, so commit as you go with a message that says "
+    "what changed, and never push yourself. ")
+
+
 def context(row, opts: dict) -> str:
     """What is added to Claude Code's system prompt for this chat."""
     parts = ["You are answering in Rouh's Free Chat: a chat in Rouh, the person's assistant, whose answers come "
@@ -342,6 +447,10 @@ def context(row, opts: dict) -> str:
     if str(opts.get("extra") or "").strip():
         parts.append("The person's own instructions for this chat, which come before anything below:\n"
                      + str(opts["extra"]).strip())
+    if row is not None and connection_for(str(row.user_id)) == "rouh":
+        parts.append(AS_A_JOB.format(where=WORKSPACE_WHERE if opts.get("where") == "workspace" else
+                                     "Your working folder is this chat's own; the workspace is the person's "
+                                     "other choice under Options. "))
     if opts.get("context"):
         with contextlib.suppress(Exception):
             from . import clock, owner
@@ -402,6 +511,26 @@ def _parse(text):
     return text
 
 
+def landed_words(got) -> str:
+    """One line on what a turn in the workspace changed there (`one/claude_chat.py` `Checkout.land`), or ""
+    when it changed nothing."""
+    if not isinstance(got, dict) or not got:
+        return ""
+    if got.get("landed"):
+        sha = str(got.get("sha") or "")[:8]
+        files = got.get("files") or []
+        what = f"{len(files)} file{'' if len(files) == 1 else 's'}" if files else "its changes"
+        if got.get("deployed") is False:
+            return (f"_Saved {what} to the workspace's main at {sha}, but it is not live yet: "
+                    f"{str(got.get('deploy_reason') or got.get('reason') or 'no reason given')[:300]}_")
+        return f"_Saved {what} to the live workspace ({sha})._"
+    if got.get("reason") in ("", None, "nothing new to land"):
+        return ""
+    return ("_What this answer changed in the workspace is not saved yet: "
+            f"{str(got.get('reason'))[:300]}. It stays in this chat's checkout and is tried again after the "
+            "next answer._")
+
+
 async def turn(brain, session_id: str, question, user_content, emit, stop) -> str:
     """One turn of a free chat, answered by its Claude Code session (module docstring). What
     `Brain._turn` is for a chat on the API."""
@@ -415,6 +544,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
     if opts["where"] == "workspace" and not await asyncio.to_thread(may_use_workspace, row.user_id):
         opts["where"] = "own"
     connection = await asyncio.to_thread(connection_for, row.user_id)
+    # An administrator's chat is one of their jobs (module docstring): its id is the job's, and what they
+    # asked is kept as their words for it before anything is done for it.
+    job = job_of(session_id) if connection == "rouh" else ""
+    if job:
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(_keep_words, job, row, user_content)
     question.write()
     with contextlib.suppress(Exception):
         await asyncio.to_thread(_name_it, session_id, user_content)
@@ -469,10 +604,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
 
     client = OneClient(timeout=TURN_SECONDS + 60)
     asking = asyncio.ensure_future(client.stream(
-        "claude_chat", on_event, chat=session_id, user=row.user_id, connection=connection, message=message, session=(row.session if row else "") or "",
+        "claude_chat", on_event, chat=session_id, user=row.user_id, connection=connection, message=message,
+        session=(row.session if row else "") or "", job=job,
         options={k: opts[k] for k in ("model", "effort", "where", "may", "browser")}, system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
+    _ANSWERING.add(session_id)
     try:
         waiting = {asking} | ({stopping} if stopping is not None else set())
         done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
@@ -524,11 +661,18 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
                                          root=question.slot.root, version=question.slot.version)
             return text
     finally:
+        _ANSWERING.discard(session_id)
         for task in (asking, stopping):
             if task is not None and not task.done():
                 task.cancel()
     await keep_session(str(got.get("session") or ""))
     text = "".join(said).strip() or str(got.get("text") or "").strip()
+    landed = landed_words(got.get("landed"))
+    if landed:
+        # What it changed in the workspace and whether that is live, as a job's report says it.
+        landed = ("\n\n" if text else "") + landed
+        text += landed
+        await emit({"type": "assistant_delta", "text": landed})
     if got.get("error") and str(got["error"]).strip() not in text:
         # A usage limit, a 429, "Third-party apps now draw from your extra usage": as Claude Code said it,
         # after whatever was written before it, and never tried again on another account.

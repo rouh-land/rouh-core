@@ -103,6 +103,9 @@ class Program:
         #: {pid: start time} of the commands the owner's chat runs now in Unrestricted (one/shell.py
         #: `run_free`): each is a holder of `peers.CHAT` while it runs.
         self.chat_holders: dict[int, int] = {}
+        #: {pid: (job, start time)} of the free chats' Claude Code sessions that run as an administrator's
+        #: jobs now (one/claude_chat.py): each is a holder of its job while it runs.
+        self.free_chat_holders: dict[int, tuple[str, int]] = {}
         self.started_at = time.time()
         self._tree_dirty = True
         self._tree_sent: str | None = None
@@ -170,6 +173,8 @@ class Program:
             self._holder_starts.pop(pid, None)
         for pid, start in list(self.chat_holders.items()):
             out[int(pid)] = (peers.CHAT, start)
+        for pid, held in list(self.free_chat_holders.items()):
+            out[int(pid)] = held
         return out
 
     async def _open_door(self) -> None:

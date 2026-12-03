@@ -190,12 +190,19 @@ def content_of(message: Any) -> list[dict]:
 
 
 def argv_for(binary: str, *, model: str, effort: str, may: str, system: str, session: str,
-             browser: dict | None, mcp_file: str = "") -> list[str]:
-    """Claude Code's command line for one turn."""
-    # Only the person's own settings (their folder's): a project's or the workspace's settings could
-    # otherwise bring in an API key, a key helper or ANTHROPIC_* variables of somebody else's.
+             browser: dict | None, mcp_file: str = "", as_job: bool = False) -> list[str]:
+    """Claude Code's command line for one turn.
+
+    ``as_job`` is an administrator's chat on Rouh's own connection, which starts as a run of theirs does
+    (`runs.py` `_launch_agent`): every setting of the folder it works in (the workspace's CLAUDE.md, its
+    skills and settings), and the machine's MCP servers merged with the folder's own (``mcp_file``,
+    `Documents.seed_trust`), Rouh's tools among them."""
     argv = [binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--include-partial-messages", "--strict-mcp-config", "--setting-sources", "user"]
+            "--include-partial-messages"]
+    if not as_job:
+        # Only the person's own settings (their folder's): a project's or the workspace's settings could
+        # otherwise bring in an API key, a key helper or ANTHROPIC_* variables of somebody else's.
+        argv += ["--strict-mcp-config", "--setting-sources", "user"]
     if model:
         argv += ["--model", model]
     if effort in EFFORTS:
@@ -206,9 +213,12 @@ def argv_for(binary: str, *, model: str, effort: str, may: str, system: str, ses
         tools = list(EDIT_TOOLS if may == "edit" else READ_TOOLS)
         if browser:
             tools.append("mcp__playwright")
+        if as_job:
+            # Rouh's own tools, which Rouh rules on itself, call by call.
+            tools.append("mcp__rouh")
         argv += ["--permission-mode", "acceptEdits" if may == "edit" else "default",
                  "--allowedTools", ",".join(tools)]
-    if browser and mcp_file:
+    if mcp_file and (browser or as_job):
         argv += ["--mcp-config", mcp_file]
     if system.strip():
         argv += ["--append-system-prompt", system]
@@ -371,11 +381,19 @@ class Reading:
 
 
 async def _one_try(argv: list[str], cwd: Path, content: list[dict], push, timeout: float,
-                   env: dict[str, str], own: bool = True) -> tuple[Reading, int, str]:
+                   env: dict[str, str], own: bool = True, job: str = "",
+                   holders: dict | None = None) -> tuple[Reading, int, str]:
     reading = Reading(push, own=own)
     proc = await asyncio.create_subprocess_exec(
         *argv, cwd=str(cwd), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE, env=env, limit=32 << 20)
+    if job and holders is not None:
+        # The session is its job's while it runs, as a run's holder is its run's: the run door and the
+        # control socket know its every process by this (`Program.door_holders`), so Rouh's tools get the
+        # job's own token and its way out is the job's.
+        from . import peers
+
+        holders[proc.pid] = (job, peers.started(proc.pid))
     err_lines: list[str] = []
 
     async def errors() -> None:
@@ -409,6 +427,8 @@ async def _one_try(argv: list[str], cwd: Path, content: list[dict], push, timeou
             await asyncio.wait_for(proc.wait(), 10)
         raise
     finally:
+        if holders is not None:
+            holders.pop(proc.pid, None)
         with contextlib.suppress(Exception):
             await asyncio.wait_for(eating, 2)
     return reading, int(proc.returncode or 0), "\n".join(err_lines)
@@ -427,12 +447,118 @@ def _browser_config(folder: Path) -> str:
     return str(path)
 
 
+#: A free chat's job id, as the core makes it (`rouh/freechat.py` `job_of`).
+JOB_ID = re.compile(r"^free-chat-[A-Za-z0-9_.-]{1,70}$")
+
+
+class Checkout:
+    """An administrator's free chat's own checkout of the live workspace, as a run's is (Petar, 3 December
+    2026: "the free chat doesn't have access to everything. is it in another workspace?").
+
+    Until then a chat "in the workspace" worked in the worker's shared copy, ``settings.workspace``, which
+    was on another run's branch and eleven days behind main, so a step made that day was not there, and
+    nothing it changed reached the live workspace. Now it is a worktree of its own, made the way a run's
+    is (`Documents.make_checkout`), at ``<runs>/<job>`` so its Claude Code session is found there turn
+    after turn; brought up to main before every turn (`sync`); and landed after every turn through
+    ``land.sh`` (`land`), which moves the live workspace Rouh serves."""
+
+    def __init__(self, settings, docs, job: str, title: str = "") -> None:
+        self.s, self.docs, self.job = settings, docs, job
+        self.title = title or "Free Chat"
+        self.path = Path(settings.runs_dir) / job
+        self.base = ""
+
+    def _target(self) -> str:
+        sp = self.s.space("assistant")
+        return sp.target if sp.target not in ("", "auto") else "main"
+
+    async def _git(self, *args: str, timeout: float = 120) -> tuple[int, str]:
+        proc = await asyncio.create_subprocess_exec(
+            "git", *args, cwd=str(self.path), stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout)
+        except asyncio.TimeoutError:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            return 124, "git took too long"
+        return int(proc.returncode or 0), out.decode("utf-8", "replace").strip()
+
+    async def ready(self) -> Path:
+        """The checkout, made if it is not there yet, and brought up to main."""
+        if not (self.path / ".git").exists():
+            got = await self.docs.make_checkout(self.job, "free chat", "assistant")
+            self.path = Path(got["cwd"])
+            self.base = str(got.get("base_sha") or "")
+            if self.base:
+                return self.path
+        await self.sync()
+        return self.path
+
+    async def sync(self) -> None:
+        """Main as it is now, under whatever this chat has not landed yet: a replay, never a merge, and
+        nothing lost. A replay that collides is put back as it was, and said in the log."""
+        target = self._target()
+        code, said = await self._git("fetch", "-q", "origin", target)
+        if code:
+            log.warning("free chat %s: main could not be fetched: %s", self.job, said[:200])
+        gitdir = (await self._git("rev-parse", "--absolute-git-dir"))[1]
+        if any(os.path.isdir(os.path.join(gitdir, n)) for n in ("rebase-merge", "rebase-apply")):
+            await self._git("rebase", "--abort")
+        code, said = await self._git("rebase", "-q", "--autostash", f"origin/{target}")
+        if code:
+            await self._git("rebase", "--abort")
+            log.warning("free chat %s could not be brought up to main: %s", self.job, said[:300])
+        self.base = (await self._git("rev-parse", f"origin/{target}"))[1]
+
+    async def land(self, words: str) -> dict[str, Any]:
+        """What the turn changed, committed with the person's words as its title and landed through
+        ``land.sh``, which moves the live workspace: its answer as a run's landing gives it."""
+        code, changed = await self._git("status", "--porcelain")
+        if code == 0 and changed.strip():
+            first = " ".join(words.split())[:72] or "an answer"
+            await self._git("add", "-A")
+            await self._git("commit", "-q", "-m", f"Free Chat: {first}\n\nWhat the answer to this message "
+                            f"changed, in free chat {self.job}.")
+        target = self._target()
+        code, ahead = await self._git("rev-list", "--count", f"origin/{target}..HEAD")
+        if code or ahead.strip() in ("", "0"):
+            return {}
+        try:
+            return await self.docs.land(str(self.path), run_id=self.job, space="assistant", target=target,
+                                        title=self.title, base=self.base, merge=True)
+        except Exception as exc:  # noqa: BLE001 - said in the chat, never lost: it stays in the checkout
+            log.exception("free chat %s could not be landed", self.job)
+            return {"landed": False, "reason": f"the landing could not run: {exc}"}
+
+
+def _carry_session(env: dict[str, str], session: str, cwd: Path) -> None:
+    """A session carried on in another folder than the one it was started in (a chat moved from its own
+    folder into the workspace): its file copied to where Claude Code looks for it now, so it remembers."""
+    if not session:
+        return
+    home = Path(env.get("CLAUDE_CONFIG_DIR") or Path(env.get("HOME") or Path.home()) / ".claude")
+    projects = home / "projects"
+    here = projects / "".join(c if c.isalnum() else "-" for c in str(cwd)) / f"{session}.jsonl"
+    if here.exists():
+        return
+    with contextlib.suppress(OSError, StopIteration):
+        found = next(projects.glob(f"*/{session}.jsonl"))
+        here.parent.mkdir(parents=True, exist_ok=True)
+        here.write_bytes(found.read_bytes())
+
+
 async def chat(settings, *, chat_id: str, user: str, message: Any, connection: str = "own", session: str = "",
-               options: dict | None = None,
+               options: dict | None = None, job: str = "", docs=None, holders: dict | None = None,
                system: str = "", push: Callable[[dict], Any], timeout: float = 1800) -> dict[str, Any]:
     """One turn of a free chat: Claude Code asked with the person's message, its session carried on.
     Pushes every event as it comes; answers the whole turn (`Reading.answer`), with ``fresh`` when a
-    session was started and ``lost`` when the one asked for could not be carried on."""
+    session was started and ``lost`` when the one asked for could not be carried on.
+
+    ``job`` is given for an administrator's chat on Rouh's own connection, which then runs as one of
+    their jobs: in its own checkout of the live workspace (`Checkout`), landed after the turn
+    (``landed`` in the answer), with the machine's MCP servers and the folder's own settings
+    (`argv_for`), ``ONE_RUN`` naming the job, and its processes known as the job's (``holders``)."""
     options = options or {}
     binary = find_claude(settings.claude)
     if not binary:
@@ -440,15 +566,33 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
     content = content_of(message)
     if connection not in CONNECTIONS:
         raise rules.Refused("a free chat runs on Rouh's connection or the person's own")
+    if job and (connection != "rouh" or not JOB_ID.match(job) or job != f"free-{chat_id}"):
+        raise rules.Refused("only a free chat on Rouh's own connection runs as a job, under its own id")
     env = session_env(settings, user, connection)
     # Rouh's own connection, as its runs use it; or the person's own Claude Code, signed in by them, and
     # then never the worker's or anybody else's.
     if not (await status(binary, env, connection)).get("connected"):
         raise rules.Refused(ROUH_NOT_CONNECTED if connection == "rouh" else NOT_CONNECTED)
-    folder = folder_for(settings, chat_id, str(options.get("where") or "own"), user)
+    where = str(options.get("where") or "own")
+    checkout = None
+    if job and where == "workspace" and docs is not None:
+        checkout = Checkout(settings, docs, job)
+        folder = await checkout.ready()
+    else:
+        folder = folder_for(settings, chat_id, "own" if job else where, user)
     session = session if SESSION_ID.match(session or "") else ""
     browser = bool(options.get("browser"))
-    mcp_file = _browser_config(folder_for(settings, chat_id, "own", user)) if browser else ""
+    if job:
+        # Its job, and this program's own socket, which is where Rouh's tools and commands ask for the
+        # job's token (`rouh/worker_mcp.py` `run_token`), as a run's do.
+        env["ONE_RUN"] = job
+        env["ONE_SOCKET"] = str(settings.socket)
+        _carry_session(env, session, folder)
+        # The machine's MCP servers with the folder's own, as a run gets them (`Documents.seed_trust`).
+        mcp_file = await docs.seed_trust(str(folder), space="assistant", bypass=settings.access == "full") \
+            if docs is not None else ""
+    else:
+        mcp_file = _browser_config(folder_for(settings, chat_id, "own", user)) if browser else ""
     may = str(options.get("may") or "edit")
     if may not in ("read", "edit", "all"):
         may = "edit"
@@ -459,8 +603,9 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
     lost = False
     for attempt in (1, 2):
         argv = argv_for(binary, model=model, effort=effort, may=may, system=system, session=session,
-                        browser={"on": True} if browser else None, mcp_file=mcp_file)
-        reading, code, said = await _one_try(argv, folder, content, push, wait, env, own=connection == "own")
+                        browser={"on": True} if browser else None, mcp_file=mcp_file, as_job=bool(job))
+        reading, code, said = await _one_try(argv, folder, content, push, wait, env, own=connection == "own",
+                                             job=job, holders=holders)
         if reading.foreign:
             raise rules.Refused(f"{NOT_CONNECTED} Claude Code was signed in with {reading.foreign}, not your own "
                                 "subscription, so nothing was asked.")
@@ -479,6 +624,9 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
         raise rules.Refused(f"Claude Code could not answer: {last[:300]}")
     got = reading.answer()
     got.update(fresh=not session, lost=lost, ms=int((time.monotonic() - began) * 1000), folder=str(folder))
+    if checkout is not None:
+        words = " ".join(str(b.get("text") or "") for b in content if b.get("type") == "text")
+        got["landed"] = await checkout.land(words)
     return got
 
 

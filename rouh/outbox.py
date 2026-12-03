@@ -125,8 +125,12 @@ def _known(job_id: str) -> bool:
     says, so a note is never refused for a job that is really there.
     """
     Crewmate, Run, _ = _models()
-    return (Run.objects.filter(id=job_id).exists()
-            or Crewmate.objects.filter(id=job_id).exists())
+    if Run.objects.filter(id=job_id).exists() or Crewmate.objects.filter(id=job_id).exists():
+        return True
+    # An administrator's free chat, which is one of their jobs (`rouh/freechat.py`).
+    from . import freechat
+
+    return bool(freechat.chat_of(job_id)) and freechat.scope(job_id) is not None
 
 
 def as_dict(row) -> dict:

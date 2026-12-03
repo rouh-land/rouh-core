@@ -147,7 +147,9 @@ def free_chat(args):
     asked = json.loads(sys.stdin.readline() or "{}").get("message") or {}
     words = " ".join(p.get("text", "") for p in asked.get("content") or [] if isinstance(p, dict)).strip()
     resume = arg_value(args, "--resume") or ""
-    kept = os.path.join(os.getcwd(), ".fake-sessions.json")
+    # Beside the session, but never where it would be committed: in a checkout's own `.one/` when it has one.
+    own = os.path.join(os.getcwd(), ".one")
+    kept = os.path.join(own if os.path.isdir(own) else os.getcwd(), ".fake-sessions.json")
     try:
         with open(kept) as fh:
             sessions = json.load(fh)
@@ -176,11 +178,35 @@ def free_chat(args):
              "session_id": session, "num_turns": 1, "total_cost_usd": 0, "duration_ms": 5, "modelUsage": {}})
         sys.exit(0)
     out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_1", "model": model}}})
+    # "RUN: <command>" runs it for real, in the folder and environment the session was given, and says what
+    # it printed; "SETUP" says how the session was started (its permission mode, settings, MCP servers and
+    # the job its environment names). Anything else is the old canned "ls -la".
+    command = words.split("RUN:", 1)[1].strip() if "RUN:" in words else "ls -la"
+    if "RUN:" in words:
+        import subprocess
+
+        ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=60)
+        result = (ran.stdout + ran.stderr).strip() or f"(exit {ran.returncode})"
+    else:
+        result = "total 0\nnotes.md"
     out({"type": "assistant", "message": {"id": "msg_1", "model": model, "content": [
-        {"type": "tool_use", "id": "toolu_fake_1", "name": "Bash", "input": {"command": "ls -la"}}]}})
+        {"type": "tool_use", "id": "toolu_fake_1", "name": "Bash", "input": {"command": command}}]}})
     out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake_1",
-                                                  "content": "total 0\nnotes.md", "is_error": False}]}})
+                                                  "content": result, "is_error": False}]}})
     said = f"You said: {words[:200]}."
+    if "RUN:" in words:
+        said += " It printed: " + " | ".join(result.splitlines()[:12])[:900] + " ."
+    if "SETUP" in words:
+        mcp = arg_value(args, "--mcp-config") or ""
+        try:
+            with open(mcp) as fh:
+                servers = sorted(json.load(fh).get("mcpServers") or {})
+        except (OSError, ValueError):
+            servers = []
+        said += (f" Permission mode {arg_value(args, '--permission-mode') or 'default'};"
+                 f" settings from {arg_value(args, '--setting-sources') or 'every source'};"
+                 f" MCP servers {', '.join(servers) or 'none'}; job {os.environ.get('ONE_RUN') or 'none'};"
+                 f" folder {os.getcwd()} .")
     said += f" Before that you said: {before[-1][:200]}." if before else " This is the start of our session."
     out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2", "model": model}}})
     for piece in said.split(" "):
