@@ -462,9 +462,10 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
             log.warning("a free chat's turn could not be answered: %s", words)
             if words.startswith("not-connected"):
                 # Their own Claude Code is not signed in: said in the chat, with where to connect it.
+                why = words.split("Free Chat.", 1)[1].strip() if "Free Chat." in words else ""
                 note = ("Connect your Claude subscription to use Free Chat: press **Connect** beside Claude Code "
                         "at the top of this chat. Free Chat runs on your own Claude subscription, never anybody "
-                        "else's.")
+                        "else's." + (" " + why if why else ""))
                 said.append(note)
                 await emit({"type": "assistant_delta", "text": note})
                 brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": note}],

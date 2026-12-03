@@ -161,6 +161,11 @@ def free_chat(args):
     model = arg_value(args, "--model") or "claude-opus-5-5"
     out = lambda event: (print(json.dumps(event)), sys.stdout.flush())
     out({"type": "system", "subtype": "init", "session_id": session, "model": model, "cwd": os.getcwd()})
+    if "EXTRA" in words:
+        # Drawing from extra usage, with Claude Code's own notice of it.
+        out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True,
+                                                             "resetsAt": 1796410800}})
+        out({"type": "system", "subtype": "notice", "message": "Third-party apps now draw from your extra usage"})
     if "LIMIT" in words:
         # A subscription at its limit, as Claude Code says it: the rate-limit event, then the limit as the result.
         out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1796410800,

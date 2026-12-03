@@ -64,6 +64,8 @@ USER_ID = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 #: something untrue about who is calling.
 NEVER = ("CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "CLAUDECODE")
 NEVER_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_", "AWS_BEARER_TOKEN_BEDROCK")
+#: Words in Claude Code's own notices that are about usage or billing, which are always shown.
+USAGE_WORDS = re.compile(r"extra usage|usage limit|rate.?limit|\b429\b|third-party apps|overage", re.I)
 #: Said when the person's own Claude Code is not signed in; the core reads the start of it.
 NOT_CONNECTED = "not-connected: Connect your Claude subscription to use Free Chat."
 
@@ -167,8 +169,10 @@ def content_of(message: Any) -> list[dict]:
 def argv_for(binary: str, *, model: str, effort: str, may: str, system: str, session: str,
              browser: dict | None, mcp_file: str = "") -> list[str]:
     """Claude Code's command line for one turn."""
+    # Only the person's own settings (their folder's): a project's or the workspace's settings could
+    # otherwise bring in an API key, a key helper or ANTHROPIC_* variables of somebody else's.
     argv = [binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--include-partial-messages", "--strict-mcp-config"]
+            "--include-partial-messages", "--strict-mcp-config", "--setting-sources", "user"]
     if model:
         argv += ["--model", model]
     if effort in EFFORTS:
@@ -228,6 +232,9 @@ class Reading:
         self.text: list[str] = []
         self.tools = 0
         self.limited = False
+        self.overage = False
+        #: What Claude Code said it is signed in with, when it is not the person's own subscription.
+        self.foreign = ""
 
     async def _send(self, event: dict) -> None:
         got = self.push(event)
@@ -244,6 +251,12 @@ class Reading:
             return
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":
+            # Claude Code says what it is signed in with. Anything but the person's own subscription
+            # ("none": no API key) and the turn stops here, before a word is asked.
+            source = str(event.get("apiKeySource") or "none")
+            if source != "none":
+                self.foreign = source
+                return
             self.session = str(event.get("session_id") or self.session)
             self.model = str(event.get("model") or self.model)
             await self._send({"k": "session", "session": self.session, "model": self.model})
@@ -288,10 +301,25 @@ class Reading:
                                       "out": _short(_said(block.get("content")))})
         elif kind == "rate_limit_event":
             # The person's subscription says it is limited: said in the chat, once a turn, as it is.
-            said = limit_event(event.get("rate_limit_info") or {})
+            info = event.get("rate_limit_info") or {}
+            said = limit_event(info)
+            if not said and info.get("isUsingOverage") and not self.overage:
+                # Drawing from extra usage, which the person pays for: said, not hidden.
+                self.overage = True
+                reset = info.get("resetsAt")
+                at = ""
+                with contextlib.suppress(TypeError, ValueError, OverflowError, OSError):
+                    at = " Your plan's own usage resets " + time.strftime("%a %d %b, %H:%M UTC", time.gmtime(int(reset))) + "."
+                await self._send({"k": "limit", "text": "This answer draws from your extra usage, which Anthropic bills "
+                                  "to your own account." + at})
             if said and not self.limited:
                 self.limited = True
                 await self._send({"k": "limit", "text": said})
+        elif kind == "system" and USAGE_WORDS.search(json.dumps(event)) and event.get("subtype") != "init":
+            # Anything else Claude Code says about usage or billing ("Third-party apps now draw from your extra
+            # usage", a limit): shown as it said it.
+            words = str(event.get("message") or event.get("text") or event.get("content") or event.get("subtype") or "")
+            await self._send({"k": "limit", "text": limit_words(_short(words))})
         elif kind == "system" and "retry" in str(event.get("subtype") or ""):
             # Claude Code trying a request again by itself (a 429, an overloaded API): shown, never hidden.
             await self._send({"k": "limit", "text": "Claude Code is trying again: "
@@ -339,6 +367,10 @@ async def _one_try(argv: list[str], cwd: Path, content: list[dict], push, timeou
         proc.stdin.close()
         async for raw in proc.stdout:
             await reading.line(raw.decode("utf-8", "replace"))
+            if reading.foreign:
+                with contextlib.suppress(ProcessLookupError):
+                    proc.kill()
+                break
         await proc.wait()
 
     eating = asyncio.ensure_future(errors())
@@ -400,9 +432,14 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, session: str 
         argv = argv_for(binary, model=model, effort=effort, may=may, system=system, session=session,
                         browser={"on": True} if browser else None, mcp_file=mcp_file)
         reading, code, said = await _one_try(argv, folder, content, push, wait, env)
+        if reading.foreign:
+            raise rules.Refused(f"{NOT_CONNECTED} Claude Code was signed in with {reading.foreign}, not your own "
+                                "subscription, so nothing was asked.")
         if reading.result or reading.text:
             break
-        if session and attempt == 1:
+        # Started again only when Claude Code said the session is gone: a limit, a 429 or any other failure
+        # is said as it is and never tried again.
+        if session and attempt == 1 and "no conversation found" in said.lower():
             # The session could not be carried on (its file gone, or another folder): once, fresh.
             log.warning("a free chat's session %s could not be carried on (%s); starting a fresh one",
                         session, (said.splitlines() or ["no words"])[-1][:200])
