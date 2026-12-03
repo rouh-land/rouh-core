@@ -189,14 +189,33 @@ def content_of(message: Any) -> list[dict]:
     return out
 
 
+#: What "LLM Tools" off takes from Claude Code: the model's own web, code and browser (Chat Options, `rouh/reading.py`).
+LLM_TOOLS = ("WebSearch", "WebFetch", "Bash", "mcp__playwright")
+
+
+def tools_denied(tools: dict | None) -> tuple[bool, list[str]]:
+    """What a chat's Chat Options take away from Claude Code (`rouh/claude_code_chats.py` sends ``tools``:
+    ``rouh`` Rouh Tools, ``llm`` LLM Tools, each True unless turned off): (no tool at all, the tools denied).
+    Nothing is taken when nothing is said, as a free chat's turn says nothing."""
+    tools = tools if isinstance(tools, dict) else {}
+    rouh, llm = tools.get("rouh", True) is not False, tools.get("llm", True) is not False
+    if not rouh and not llm:
+        return True, ["mcp__rouh", *LLM_TOOLS]
+    return False, ([] if llm else list(LLM_TOOLS)) + ([] if rouh else ["mcp__rouh"])
+
+
 def argv_for(binary: str, *, model: str, effort: str, may: str, system: str, session: str,
-             browser: dict | None, mcp_file: str = "", as_job: bool = False) -> list[str]:
+             browser: dict | None, mcp_file: str = "", as_job: bool = False,
+             tools: dict | None = None) -> list[str]:
     """Claude Code's command line for one turn.
 
     ``as_job`` is an administrator's chat on Rouh's own connection, which starts as a run of theirs does
     (`runs.py` `_launch_agent`): every setting of the folder it works in (the workspace's CLAUDE.md, its
     skills and settings), and the machine's MCP servers merged with the folder's own (``mcp_file``,
-    `Documents.seed_trust`), Rouh's tools among them."""
+    `Documents.seed_trust`), Rouh's tools among them.
+
+    ``tools`` is what the chat's Chat Options leave it (`tools_denied`): a side turned off is denied to
+    Claude Code whatever its permission mode, and with both off it has no built-in tool at all."""
     argv = [binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
             "--include-partial-messages"]
     if not as_job:
@@ -207,17 +226,24 @@ def argv_for(binary: str, *, model: str, effort: str, may: str, system: str, ses
         argv += ["--model", model]
     if effort in EFFORTS:
         argv += ["--effort", effort]
+    none, deny = tools_denied(tools)
     if may == "all":
         argv += ["--permission-mode", "bypassPermissions"]
     else:
-        tools = list(EDIT_TOOLS if may == "edit" else READ_TOOLS)
+        allowed = list(EDIT_TOOLS if may == "edit" else READ_TOOLS)
         if browser:
-            tools.append("mcp__playwright")
+            allowed.append("mcp__playwright")
         if as_job:
             # Rouh's own tools, which Rouh rules on itself, call by call.
-            tools.append("mcp__rouh")
-        argv += ["--permission-mode", "acceptEdits" if may == "edit" else "default",
-                 "--allowedTools", ",".join(tools)]
+            allowed.append("mcp__rouh")
+        allowed = [t for t in allowed if t not in deny]
+        argv += ["--permission-mode", "acceptEdits" if may == "edit" else "default"]
+        if allowed:
+            argv += ["--allowedTools", ",".join(allowed)]
+    if none:
+        argv += ["--tools", ""]
+    if deny:
+        argv += ["--disallowedTools", ",".join(deny)]
     if mcp_file and (browser or as_job):
         argv += ["--mcp-config", mcp_file]
     if system.strip():

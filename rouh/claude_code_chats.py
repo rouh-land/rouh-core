@@ -39,6 +39,14 @@ What that is here:
   the screen, a picture, the live browser, the home, mail, calendar, Drive and the rest. Only a process
   holding the chat's own run token reaches it (`job_gateway.act`). Anybody else's runs on their own Claude
   subscription in a folder of its own, with file tools only.
+- **Chat Options reach the session**, at its start and in the middle of a chat (Petar, 3 December 2026: "every
+  Chat Options setting ... actually takes effect"). Every option it is started with (`applied`: the switches,
+  what is turned off one by one, the model and its level) is kept with the chat's record, and its stamp goes to
+  the one program with Rouh Tools and LLM Tools, which take Claude Code's own tools away too
+  (`claude_chat.tools_denied`). A change ends the chat's process and resumes the same session in a new one told
+  the new system prompt and tools, so nothing of the conversation is lost, and the chat says what changed
+  ("Chat Options changed"). A chat's own model that Claude Code cannot run (not Anthropic's) is said, never
+  swapped in silence.
 - **Not the same yet**: a message sent while Claude Code is answering is answered after it rather than folded
   in, and a spoken turn has no turn marks (Claude Code answers every message as finished).
 """
@@ -209,18 +217,83 @@ def scope(job_id: str):
 
 def options_for(chat: str, user_id: str, cfg) -> dict:
     """What a chat's session runs with: a free chat's defaults for this person (`freechat.defaults`), on the
-    chat's own Anthropic model when its tier has one."""
+    chat's own Anthropic model when its tier has one; ``wanted`` is the chat's own model, which Claude Code
+    cannot run when it is not Anthropic's (said in the chat, `_changes`)."""
     from . import chatkinds, freechat, modelstandard
 
     opts = freechat.defaults(user_id)
+    opts["wanted"] = ""
     with contextlib.suppress(Exception):
         model = chatkinds.model_for(chat, cfg)
+        opts["wanted"] = str(model or "")
         if model in [m["id"] for m in freechat.models()]:
             opts["model"] = model
             level = modelstandard.effort(model) or ""
             if level in dict(freechat.EFFORTS):
                 opts["effort"] = level
     return opts
+
+
+#: The switches of Chat Options a chat's session is started with, and how the chat names each (`reading.py`).
+SWITCH_WORDS = (("plain", "Simple chat"), ("memory", "Recall from memory"), ("save", "Save to memory"),
+                ("rules", "your rules"), ("rouh_tools", "Rouh Tools"), ("llm_tools", "LLM Tools"))
+
+
+def applied(reads: dict, opts: dict) -> dict:
+    """Every option of the chat a Claude Code session is started with, as it is kept with the chat's record:
+    Chat Options' switches (`reading.switches`), the rules and items turned off one by one, the model and its
+    level. Its stamp goes to the one program, which carries the session on in a new process when it changes
+    (`one/claude_live.py`), whether or not the system prompt changed with it."""
+    import hashlib
+
+    got = {k: bool(reads.get(k, True)) for k, _ in SWITCH_WORDS if k != "plain"}
+    got["plain"] = bool(reads.get("plain"))
+    off = sorted(str(x) for x in reads.get("off") or [])
+    got["off"] = hashlib.sha256(json.dumps(off).encode()).hexdigest()[:12] if off else ""
+    got["off_n"] = len(off)
+    got["model"], got["effort"] = str(opts.get("model") or ""), str(opts.get("effort") or "")
+    got["wanted"] = str(opts.get("wanted") or "")
+    return got
+
+
+def stamp_of(applied_now: dict) -> str:
+    import hashlib
+
+    return hashlib.sha256(json.dumps(applied_now, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _changes(before: dict, now: dict) -> list[str]:
+    """What changed in the chat's options since its session last answered, in the chat's words; [] for a
+    session that has not answered yet (it starts with them), or when nothing did."""
+    if not before:
+        return []
+    said = []
+    for key, name in SWITCH_WORDS:
+        if key in before and bool(before[key]) != bool(now.get(key)):
+            on = bool(now.get(key))
+            if key == "rules" and not on:
+                said.append("your rules off (those about permission, privacy and safety stay)")
+            else:
+                said.append(f"{name} {'on' if on else 'off'}")
+    if before.get("off", "") != now.get("off", ""):
+        n = int(now.get("off_n") or 0)
+        said.append(f"{n} rule{'s' if n != 1 else ''} or item{'s' if n != 1 else ''} turned off one by one"
+                    if n else "nothing turned off one by one any more")
+    if before.get("model") and before.get("model") != now.get("model"):
+        said.append("the model " + now.get("model", ""))
+    elif before.get("effort") and before.get("effort") != now.get("effort"):
+        said.append("thinking " + now.get("effort", ""))
+    return said
+
+
+def _model_note(now: dict, before: dict) -> str:
+    """Said when the chat's own model is one Claude Code cannot run, the first time and whenever it changes:
+    never answered on another model in silence."""
+    wanted, model = now.get("wanted") or "", now.get("model") or ""
+    if not wanted or wanted == model or (before and before.get("wanted") == wanted and before.get("model") == model):
+        return ""
+    return (f"This chat's model, {wanted}, is not one Claude Code can run, so Claude Code answers with {model}. "
+            "Pick an Anthropic model for the chat to choose which.")
 
 
 #: Said at the top of the system prompt of a chat's session.
@@ -382,6 +455,13 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         # session's MCP server asks for its tools the moment it starts: written now, never after it.
         record["opened"] = time.time()
         await asyncio.to_thread(_put, who.org_id, who.user_id, RECORD + session_id, dict(record))
+    from .brain import _reads
+
+    reads = await asyncio.to_thread(_reads, session_id)
+    now_applied = applied(reads, opts)
+    before = record.get("applied") if record.get("session") and isinstance(record.get("applied"), dict) else {}
+    changed = _changes(before, now_applied)
+    model_note = _model_note(now_applied, before)
     missed = await asyncio.to_thread(_missed, brain, session_id, record)
     again = await asyncio.to_thread(_asked, brain, session_id, user_content, question.note)
     from . import rule_tiers
@@ -418,6 +498,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         if got.get("session"):
             new["session"] = str(got["session"])
         if done:
+            new["applied"] = now_applied
             new.update(upto=int(last or 0), pid=int(got.get("pid") or 0), turns=int(record.get("turns") or 0) + 1,
                        at=time.time(), live=bool(got.get("live")), model=str(got.get("model") or opts["model"]))
         record.clear()
@@ -490,13 +571,27 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             said.append(note)
             await emit({"type": "assistant_delta", "text": note})
 
+    if changed:
+        # A change in Chat Options since the last answer: the session is carried on in a new process told the
+        # new options (`one/claude_live.py`, the stamp), and the chat says so rather than changing in silence.
+        line = f"cc-options-{int(time.time() * 1000)}"
+        await emit({"type": "tool_start", "id": line, "name": "Chat Options", "input": "",
+                    "what": "Chat Options changed", "detail": "; ".join(changed)[:200], "where": "claude_code"})
+        await emit({"type": "tool_end", "id": line, "name": "Chat Options", "ok": True,
+                    "summary": "Carried into the Claude Code session: " + "; ".join(changed),
+                    "where": "claude_code"})
+    if model_note:
+        said.append(model_note + "\n\n")
+        await emit({"type": "assistant_delta", "text": model_note + "\n\n"})
     bridge = Bridge(brain, session_id, emit, stop)
     _BRIDGES[session_id] = bridge
     client = OneClient(timeout=TURN_SECONDS + 120)
     asking = asyncio.ensure_future(client.stream(
         "claude_live", on_event, do="turn", chat=session_id, user=str(who.user_id), connection=connection,
         message=message, session=str(record.get("session") or ""), job=job,
-        options={k: opts[k] for k in ("model", "effort", "where", "may", "browser")}, system=system,
+        options={**{k: opts[k] for k in ("model", "effort", "where", "may", "browser")},
+                 "tools": {"rouh": bool(reads.get("rouh_tools", True)), "llm": bool(reads.get("llm_tools", True))},
+                 "stamp": stamp_of(now_applied)}, system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
     freechat._ANSWERING.add(session_id)

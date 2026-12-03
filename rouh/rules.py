@@ -1218,15 +1218,24 @@ def _told(rows: list[dict], why) -> list[dict]:
     return [{"id": r["id"], "version": r.get("version", 1), "why": why(r) if callable(why) else why} for r in rows]
 
 
+#: The heading of the person's rules for every conversation when "Your rules" is off for the chat: only those about
+#: permission, privacy and safety are left, and saying so keeps a model from taking them for the whole list (a chat
+#: on Claude Code read the usual heading, "Rules you always follow, the person's own", as every rule still told).
+LOCKED_ONLY_HEADING = ("The person's rules about permission, privacy and safety, the only rules of theirs told in this "
+                       "chat: they turned their other rules off for it in Chat Options, and these stay on:\n")
+
+
 def _told_sections(everything: list[dict], *, people: list[dict], here: list[dict],
-                   about: str) -> list[tuple[str, dict]]:
-    """`_sections`, each with what it holds: (its words, {"key", "title", "why", "rules"})."""
+                   about: str, locked_only: bool = False) -> list[tuple[str, dict]]:
+    """`_sections`, each with what it holds: (its words, {"key", "title", "why", "rules"}). `locked_only`: "Your
+    rules" is off for the chat, which the heading says."""
     parts: list[tuple[str, dict]] = []
     everything = [r for r in everything if not r.get("mode")]
     account = [r for r in everything if r["every_turn"]]
     if account:
-        parts.append(("Rules you always follow, the person's own (the Rules page under their name; kept in "
-                      "Synapse Master):\n" + "\n".join(f"- {_indent(r['text'])}" for r in account),
+        parts.append(((LOCKED_ONLY_HEADING if locked_only else
+                       "Rules you always follow, the person's own (the Rules page under their name; kept in "
+                       "Synapse Master):\n") + "\n".join(f"- {_indent(r['text'])}" for r in account),
                       {"key": "rules:every-turn", "title": "Your rules for every conversation",
                        "why": "rules for every conversation", "rules": _told(account, "every conversation")}))
     if people:
@@ -1441,7 +1450,8 @@ def prompt_parts(chat_id: str = "", situation=None, *, locked_only: bool = False
         here = [r for r in everything if any((f["type"] == "task" and f["id"] == task and task)
                                              or (f["type"] == "project" and f["id"] == project and project)
                                              for f in r["for"])]
-        parts += _told_sections(everything, people=people, here=here, about="this conversation")
+        parts += _told_sections(everything, people=people, here=here, about="this conversation",
+                                locked_only=locked_only)
     # The old memory is the person's words about themselves: with "Your rules" or Memory off it is not told.
     if not locked_only and memory:
         parts += _old_told()

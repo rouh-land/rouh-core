@@ -23,8 +23,9 @@ the core keeps it with the chat.
   starts clean. Only a process that does not answer the interrupt in `INTERRUPT_WAIT` seconds is killed,
   and the next message resumes it.
 * **A changed chat is a new process.** The options and the system prompt a process was started with are
-  its `signature`; a message whose differ (another model, Rouh's rules changed) ends the old process and
-  resumes the same session in a new one, so nothing is forgotten.
+  its `signature`; a message whose differ (another model, Rouh's rules changed, a switch of the chat's Chat
+  Options, which the core sends as ``tools`` and ``stamp``) ends the old process and resumes the same session
+  in a new one, so nothing is forgotten.
 * **The same rules as a free chat.** Who may use which Claude Code connection, its environment, its
   folder or checkout of the workspace, the job it runs as and the events it pushes are `claude_chat`'s
   own (`session_env`, `status`, `Checkout`, `Reading`, `argv_for`), unchanged.
@@ -267,13 +268,19 @@ class Pool:
         if may not in ("read", "edit", "all"):
             may = "edit"
         model, effort = str(options.get("model") or ""), str(options.get("effort") or "")
+        # What the chat's Chat Options leave Claude Code (`claude_chat.tools_denied`), and the stamp of every
+        # option the core applies (`rouh/claude_code_chats.py` `applied`): a change to either is a new process
+        # carrying the same session on, as a changed system prompt is.
+        tools = options.get("tools") if isinstance(options.get("tools"), dict) else {}
+        tools = {k: tools[k] is not False for k in ("rouh", "llm") if k in tools}
+        stamp = str(options.get("stamp") or "")[:64]
         signature = hashlib.sha256(json.dumps([one.connection, one.job, str(folder), where, may, browser, model,
-                                               effort, system], sort_keys=True).encode()).hexdigest()[:16]
-        return [binary, may, model, effort, str(int(browser)), where], env, signature
+                                               effort, system, tools, stamp], sort_keys=True).encode()).hexdigest()[:16]
+        return [binary, may, model, effort, str(int(browser)), where, json.dumps(tools)], env, signature
 
     async def _start(self, one: Live, parts: list[str], env: dict[str, str], signature: str, system: str,
                      session: str, push) -> None:
-        binary, may, model, effort, browser, where = parts
+        binary, may, model, effort, browser, where, tools = parts
         browser_on = browser == "1"
         if not (await status(binary, env, one.connection)).get("connected"):
             raise rules.Refused(ROUH_NOT_CONNECTED if one.connection == "rouh" else NOT_CONNECTED)
@@ -298,7 +305,8 @@ class Pool:
         else:
             mcp_file = _browser_config(folder_for(self.s, one.chat, "own", one.user)) if browser_on else ""
         argv = argv_for(binary, model=model, effort=effort, may=may, system="", session=session,
-                        browser={"on": True} if browser_on else None, mcp_file=mcp_file, as_job=bool(one.job))
+                        browser={"on": True} if browser_on else None, mcp_file=mcp_file, as_job=bool(one.job),
+                        tools=json.loads(tools))
         if system.strip():
             # In a file of its own, never on the command line: Rouh's whole system prompt is long, and a
             # file kept beside the chat's own Claude Code folder, never in the workspace it may commit.

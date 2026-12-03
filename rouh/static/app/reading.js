@@ -769,7 +769,8 @@ function claudeCodeSec(cc) {
       + (s.live === true ? ' · kept running' : s.live === false && s.turns ? ' · started for the last answer' : '')
     : 'No session yet: the next message starts one.';
   box.appendChild(el('p', 'reading-cc-line', line));
-  box.appendChild(el('p', 'reading-cc-line', 'Not here yet: cards on the screen, pictures, the browser Rouh drives and the home.'));
+  // Every option above reaches the live session (rouh/claude_code_chats.py `applied`): said here, so a change is never a guess.
+  box.appendChild(el('p', 'reading-cc-line', 'A change here reaches the session with your next message: it carries on with the new options and keeps the conversation.'));
   return box;
 }
 
