@@ -1,7 +1,7 @@
 {
   "id": "free-chat",
   "name": "Free Chat",
-  "title": "Free Chat: a chat that looks like any other, answered by a Claude Code session on your Claude plan instead of the API, with its own options; a demo beside the eye",
+  "title": "Free Chat: a chat that looks like any other, answered by a Claude Code session on your Claude plan instead of the API, with its own options; and Claude Code as the default answer of every chat of an administrator, with Answer with API to go back",
   "aliases": [
     "free chat",
     "claude code chat",
@@ -34,6 +34,6 @@
       "free_chat"
     ],
     "jobs": [],
-    "remove": "Set ROUH_FREE_CHAT=0 to turn it off. To take it out: delete rouh/freechat.py, rouh/web/freechat.py, rouh/models/freechat.py, rouh/static/app/freechat.js, rouh/templates/rouh/free_off.html, one/claude_chat.py and this manifest; take out the Free Chat section of app.css, the import in app.js, the freeChatBtn link, freeStrip and freePop in index.html, FREE_CHAT in rouh/web/views.py, the /free and /api/freechat routes, the free chat lines in rouh/brain.py, rouh/runtime.py, rouh/conversations.py, rouh/searching.py and rouh/chat_window.py, OneClient.stream in rouh/one_client.py, claude_chat in one/protocol.py and one/rules.py; drop the free_chat table with a migration. The switch Answer with Claude Code: delete rouh/claude_code_chats.py and one/claude_live.py; take out its lines in rouh/brain.py (run_turn), rouh/web/reading.py, rouh/static/app/reading.js (claudeCodeSec, claudeCodeTo, the button word), rouh/freechat.py (chat_of, scope), rouh/job_gateway.py, app.css (.reading-cc-line), and claude_live in one/protocol.py and one/rules.py; its rows in user_settings are named chats_on_claude_code and claude_code_session:<chat>."
+    "remove": "Set ROUH_FREE_CHAT=0 to turn it off. To take it out: delete rouh/freechat.py, rouh/web/freechat.py, rouh/models/freechat.py, rouh/static/app/freechat.js, rouh/templates/rouh/free_off.html, one/claude_chat.py and this manifest; take out the Free Chat section of app.css, the import in app.js, freeStrip and freePop in index.html, FREE_CHAT in rouh/web/views.py, the /free and /api/freechat routes, the free chat lines in rouh/brain.py, rouh/runtime.py, rouh/conversations.py, rouh/searching.py and rouh/chat_window.py, OneClient.stream in rouh/one_client.py, claude_chat in one/protocol.py and one/rules.py; drop the free_chat table with a migration. The default of Claude Code and its switch Answer with API: delete rouh/claude_code_chats.py and one/claude_live.py; take out its lines in rouh/brain.py (run_turn), rouh/web/reading.py, rouh/static/app/reading.js (claudeCodeSec, claudeCodeTo, the button word), rouh/freechat.py (chat_of, scope), rouh/job_gateway.py, app.css (.reading-cc-line), and claude_live in one/protocol.py and one/rules.py; its rows in user_settings are named chats_answer_with (claude_code or api; chats_on_claude_code before 3 December 2026) and claude_code_session:<chat>."
   }
 }

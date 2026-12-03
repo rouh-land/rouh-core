@@ -77,7 +77,8 @@ import { shared } from 'app/shared.js';
  *              tools?: Record<string, {name: string, words: string}[]>,
  *              sent?: SentView, claude_code?: ClaudeCodeView,
  *              last?: {tokens: number, cached: number, requests: number, ts: number, searched?: number} | null }} ReadView */
-/** The person's switch "Answer with Claude Code" (rouh/claude_code_chats.py), and this chat's live session.
+/** Whether the person's chats are answered by Claude Code (`on`, the default) or by the API ("Answer with API",
+    rouh/claude_code_chats.py), and this chat's live session.
     @typedef {{ on: boolean, available: boolean, applies?: boolean,
  *              session?: {session?: string, pid?: number, turns?: number, at?: number, live?: boolean, model?: string} }} ClaudeCodeView */
 /** A part of what goes with each message, or of one of its rows, with the heaviest single items of a part of the
@@ -193,23 +194,18 @@ function toldCount(d) {
 function paintBtn(d) {
   if (!btn || !btnWord) return;
   var mode = d && d.settings ? String(d.settings.mode || '') : '';
-  // Answered by Claude Code (rouh/claude_code_chats.py): the button says so, in place of the mode.
+  // Answered by Claude Code (rouh/claude_code_chats.py), the default since 3 December 2026, or by the API.
   var cc = !!(d && d.claude_code && d.claude_code.on && d.claude_code.applies);
   btn.classList.toggle('on-claude-code', cc);
   // And "Chat is not set up yet" is not said, which is about the API it does not use.
   document.body.classList.toggle('chat-cc', cc);
-  if (cc) {
-    btnWord.textContent = 'Claude Code';
-    btn.dataset.mode = mode;
-    btn.dataset.tip = 'Chat Options: answered by a live Claude Code session. Turn it off here to go back.';
-    btn.setAttribute('aria-label', 'Chat Options, answered by Claude Code');
-    return;
-  }
-  btnWord.textContent = SHORT[mode] || 'Options';
+  // The button is "Settings" whichever answers (Petar, 3 December 2026: "The button for options should be
+  // called settings no matter if claude code or api is selected"); who answers is said on its tip and label.
+  btnWord.textContent = 'Settings';
   btn.dataset.mode = mode;
-  var says = 'Chat Options: ' + (SHORT[mode] || 'what this chat uses') + '. Memory, your rules, Rouh Tools and LLM Tools';
-  btn.dataset.tip = says;
-  btn.setAttribute('aria-label', 'Chat Options, ' + (SHORT[mode] || 'loading'));
+  var who = cc ? 'answered by Claude Code' : (SHORT[mode] ? SHORT[mode] + ', answered by the API' : 'loading');
+  btn.dataset.tip = 'Chat Settings: ' + who + '. Memory, your rules, Rouh Tools and LLM Tools';
+  btn.setAttribute('aria-label', 'Chat Settings, ' + who);
 }
 
 /** The strip, from the server's words. @param {ReadView | null} d */
@@ -753,14 +749,14 @@ function paintPop(d) {
   side.appendChild(foot);
 }
 
-/** "Answer with Claude Code": the switch, and while it is on, this chat's live session and what is not there yet.
-    @param {ClaudeCodeView} cc */
+/** "Answer with API": the switch, off while Claude Code answers (the default since 3 December 2026), and while it
+    does, this chat's live session. @param {ClaudeCodeView} cc */
 function claudeCodeSec(cc) {
   var box = sec('Who answers');
   box.classList.add('reading-cc');
-  box.appendChild(row('claude_code', !!cc.on, 'Answer with Claude Code',
-    cc.on ? 'Every chat of yours is answered by a live Claude Code session. Off brings the usual answers back from the next message.'
-          : 'Experiment: a live Claude Code session answers every chat of yours. Nothing is lost when you turn it off.'));
+  box.appendChild(row('answer_api', !cc.on, 'Answer with API',
+    cc.on ? 'Off: a live Claude Code session answers every chat of yours. On, the model\'s API answers them from the next message; nothing is lost.'
+          : 'On: every chat of yours is answered by the model\'s API. Off brings the live Claude Code session back from the next message.'));
   if (!cc.on) return box;
   var s = cc.session || {};
   var line = s.session
@@ -1376,14 +1372,14 @@ function send(chat, wanted) {
     });
 }
 
-/** The switch "Answer with Claude Code" pressed: drawn at once, saved after; a save that fails puts it back.
-    @param {boolean} on */
+/** The switch "Answer with API" pressed (`on` here is Claude Code's, the switch's opposite): drawn at once,
+    saved after; a save that fails puts it back. @param {boolean} on */
 function claudeCodeTo(on) {
   var d = READ.data, chat = currentChat();
   if (!d || !d.claude_code || !chat) return;
   var was = d.claude_code.on;
   d.claude_code.on = on;
-  READ.focus = '[data-key="claude_code"]';
+  READ.focus = '[data-key="answer_api"]';
   paint(d);
   fetch('/api/reading', { method: 'POST', credentials: 'same-origin',
                           headers: { 'Content-Type': 'application/json' },
@@ -1396,15 +1392,15 @@ function claudeCodeTo(on) {
     })
     .then(function (x) {
       notify(on ? 'Your chats are answered by Claude Code from the next message.'
-                : 'Claude Code is off: your chats are answered as usual from the next message.', { tone: 'success' });
+                : 'Answer with API is on: your chats are answered by the API from the next message.', { tone: 'success' });
       if (READ.chat !== chat) return;
       READ.confirmed = x;
-      READ.focus = '[data-key="claude_code"]';
+      READ.focus = '[data-key="answer_api"]';
       paint(x);
     })
     .catch(function (err) {
       if (READ.data && READ.data.claude_code) READ.data.claude_code.on = was;
-      READ.focus = '[data-key="claude_code"]';
+      READ.focus = '[data-key="answer_api"]';
       paint(READ.data);
       notify('Not saved: ' + String(err && err.message || 'Rouh is not connected.'), { tone: 'error' });
     });
@@ -1526,7 +1522,7 @@ function pressed(t) {
   var key = t.dataset.key;
   if (!key || t.getAttribute('aria-disabled') === 'true') return;
   var on = t.getAttribute('aria-checked') !== 'true';
-  if (key === 'claude_code') { claudeCodeTo(on); return; }
+  if (key === 'answer_api') { claudeCodeTo(!on); return; }
   if (key === 'incognito') {
     if (incognitoTo) incognitoTo(on);
     else notify('Incognito is not ready on this page yet.', { tone: 'error' });

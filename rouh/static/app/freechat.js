@@ -7,8 +7,8 @@
  * the middle of an answer - is the ordinary chat's. What this file adds is only what the engine change
  * needs (the design is designs/free-chat/):
  *
- * - **The link beside the eye** (`freeChatBtn`): opens the newest free chat, or a new one, in the
- *   conversation column. A link to /free, so Cmd-click opens a tab of its own.
+ * - **No link of its own** since 3 December 2026: Claude Code became the default chat (rouh/claude_code_chats.py),
+ *   and the Free Chat link beside the eye went. /free still opens the newest free chat, or a new one.
  * - **The strip** (`freeStrip`), in the place of "Included content", only in a free chat: "Claude Code ·
  *   Opus 5.5 · Session 3f2a9c1e carried on", with the section's own list of free chats and New.
  * - **Options**: Chat Options' button opens the free chat's own options in a free chat (`freePop`): the

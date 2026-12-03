@@ -437,12 +437,9 @@ with {% asset %}, which gives it its hashed address.
            2026: "the demo toggle should be ... at the top, next to the house". One press turns
            it on, on every device; while it is on it is a purple "Demo" pill, and a press opens
            its menu, where turning it off is asked twice. {% endcomment %}
-      {% comment %} Free Chat, beside the eye (`rouh/freechat.py`, app/freechat.js). Petar, 3 December 2026:
-           "a link should say "Free Chat" and we can put it all the way up next to the eye, demo feature in
-           the navigation until we confirm it works or not". It opens the newest free chat, or a new one;
-           a link, so Cmd-click opens /free in a tab of its own. Gone while `ROUH_FREE_CHAT=0`. {% endcomment %}
-      {% if FREE_CHAT %}<a id="freeChatBtn" class="fc-link" href="/free"
-         title="Free Chat: a chat answered by Claude Code on your plan. A demo feature."><span class="fc-link-word">Free Chat</span><span class="fc-demo">Demo</span></a>{% endif %}
+      {% comment %} The Free Chat link that stood beside the eye, a demo from 3 December 2026, was taken out
+           the same day when Claude Code became the default chat (Petar: "remove the temporary free chat demo
+           on top of the navigation"; `rouh/claude_code_chats.py`): Chat opens it. /free still opens a free chat. {% endcomment %}
       <button id="demoBtn" class="sb-tool sb-demo" type="button" aria-pressed="false"
               aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
               aria-label="Turn on demo mode" title="Demo mode">
@@ -1427,15 +1424,15 @@ with {% asset %}, which gives it its hashed address.
                one word, as the model's button says Smart or Cheap (Petar, 16 November 2026: "the icon
                for those settings should show current setup. Simple or Full"). {% endcomment %}
           <div class="reading-wrap" id="readingWrap">
-            <button id="readingBtn" data-first="options" data-first-name="Chat Options"
-                    data-first-tip="How much of Rouh this chat uses. Full is everything: what Rouh remembers, your rules and its tools. Simple is plain talk with the AI. Press to change it."
+            <button id="readingBtn" data-first="options" data-first-name="Settings"
+                    data-first-tip="This chat's settings: who answers (a live Claude Code session, or the API with Answer with API), and how much of Rouh it uses: what Rouh remembers, your rules and its tools. Press to change them."
                     class="model-btn reading-btn" type="button" aria-haspopup="dialog"
-                    aria-expanded="false" aria-controls="readingPop" aria-label="Chat Options"
-                    data-tip="Chat Options: what this chat uses - memory, your rules and tools">
+                    aria-expanded="false" aria-controls="readingPop" aria-label="Chat Settings"
+                    data-tip="Chat Settings: who answers, and what this chat uses - memory, your rules and tools">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
               </svg>
-              <span class="model-btn-word" id="readingWord">Options</span>
+              <span class="model-btn-word" id="readingWord">Settings</span>
             </button>
           </div>
           {% comment %} Incognito, a button of its own beside Chat Options (Petar, 16 November 2026:

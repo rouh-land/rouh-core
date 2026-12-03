@@ -13071,27 +13071,9 @@ html.pointing-at, html.pointing-at * { cursor: crosshair !important; }
 #madeLine { color: var(--text); }
 
 /* ---------- Free Chat (rouh/freechat.py, app/freechat.js; designs/free-chat/) ----------------------
-   A chat answered by a Claude Code session: the link beside the eye, the strip in the place of
+   A chat answered by a Claude Code session (its link beside the eye went on 3 December 2026), the strip in the place of
    "Included content", the section's own list, and its options over the box. Everything else is the
    ordinary chat's. */
-.fc-link {
-  display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-height: 36px; padding: 0 8px 0 10px;
-  margin-right: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
-  color: var(--text); font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap;
-  position: relative;
-}
-/* A 44 pixel target around a quieter control, as the eye's and the house's. */
-.fc-link::after { content: ""; position: absolute; inset: -4px -2px; }
-.fc-link:hover { border-color: var(--dim); }
-.fc-link[aria-current="page"] { border-color: var(--accent); }
-.fc-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.fc-demo {
-  font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim);
-  border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; line-height: 14px;
-}
-/* The head has the focus chip, the name and the link on one row: the link gives way first. */
-.sb-head .fc-link { margin-left: auto; }
-.sb-head .fc-link ~ .sb-demo { margin-left: 0; }
 
 .fc-strip {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto;
@@ -13216,7 +13198,6 @@ body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn 
   .fc-list { right: auto; left: 0; width: min(320px, calc(100vw - 40px)); }
   .fc-seg span { min-height: 44px; }
   .fc-more { display: inline; }
-  .fc-link { min-height: 40px; }
 }
 /* On a phone the head floats over the conversation, and the strip is one row under it, as Included
    content's is (`.reading-strip` above): the words cut short, Free chats and New at its right, and the

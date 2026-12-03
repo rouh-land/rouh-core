@@ -44,7 +44,7 @@ async def reading_api(request: HttpRequest):
         if not await sync_to_async(_exists)(chat):
             return refuse("There is no such chat.", 404)
         if isinstance(sent.get("claude_code"), bool):
-            # The person's own switch, "Answer with Claude Code" (`rouh/claude_code_chats.py`): every chat of
+            # The person's own switch, Claude Code or "Answer with API" (`rouh/claude_code_chats.py`): every chat of
             # theirs, from the next message.
             try:
                 await claude_code_chats.set_on(me, sent["claude_code"])

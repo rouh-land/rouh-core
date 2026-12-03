@@ -5417,7 +5417,7 @@
   },
   "free-chat": {
    "name": "Free Chat",
-   "what": "Chats answered by a Claude Code session on the person's plan instead of the API: the link beside the eye, the strip, the options and the one program's claude_chat; and each person's switch Answer with Claude Code, which answers their ordinary chats with a live Claude Code session per chat (claude_live).",
+   "what": "Chats answered by a Claude Code session on the person's plan instead of the API: the strip, the options and the one program's claude_chat; and Claude Code as the default answer of an administrator's ordinary chats (Answer with API switches a person back), which answers them with a live Claude Code session per chat (claude_live).",
    "files": [
     "rouh/freechat.py",
     "rouh/web/freechat.py",

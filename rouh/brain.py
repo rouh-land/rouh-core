@@ -1350,7 +1350,7 @@ class Brain:
 
         if freechat.is_free(session_id):
             return await freechat.turn(self, session_id, question, user_content, emit, stop)
-        # The person's switch "Answer with Claude Code": their ordinary chat is answered by its live Claude
+        # Claude Code answers an ordinary chat unless its person turned on "Answer with API": by its live Claude
         # Code session, after the same look-ups as any turn (`rouh/claude_code_chats.py`).
         from . import claude_code_chats
 

@@ -7,8 +7,9 @@ there. only if the session is off, then it needs time to resume, no?"
 
 What that is here:
 
-- **One switch, each person's own** (`SWITCH`, a row of `user_settings`), off until they turn it on, in every
-  chat's Chat Options ("Answer with Claude Code"). On, every ordinary chat of theirs - General and every
+- **One switch, each person's own** (`SWITCH`, a row of `user_settings`), in every chat's Chat Options. Since
+  3 December 2026 Claude Code is the default chat (Petar: "it is time, make the code run chat the default chat";
+  `default_on`), and the switch says the other way, "Answer with API". Claude Code on, every ordinary chat of theirs - General and every
   other, the same page, the same list - is answered by Claude Code instead of the API (`Brain.run_turn`
   hands the turn here, `turn`). Not an incognito chat, a free chat (which is Claude Code already), a guest's
   turn or the stage: those keep their own.
@@ -62,8 +63,12 @@ import time
 
 log = logging.getLogger("rouh.claude_code_chats")
 
-#: The person's switch, a row of `user_settings`.
-SWITCH = "chats_on_claude_code"
+#: The person's switch, a row of `user_settings`: true when their chats are answered by Claude Code, false
+#: when by the API ("Answer with API" in Chat Options). A new key since Claude Code became the default (Petar,
+#: 3 December 2026: "it is time, make the code run chat the default chat"), so a choice made while it was an
+#: experiment, off by default, does not hold it back; the old rows (`OLD_SWITCH`) are kept, never read.
+SWITCH = "chats_answer_with"
+OLD_SWITCH = "chats_on_claude_code"
 #: A chat's live session, a row of `user_settings` per chat: ``RECORD + chat id``.
 RECORD = "claude_code_session:"
 #: What a chat's job id is prefixed with (`job_of`): its own, so it is never taken for a free chat's.
@@ -82,8 +87,18 @@ FRESH = 10.0
 # The switch
 # ---------------------------------------------------------------------------------------------
 
+def default_on(user_id: str) -> bool:
+    """Whether a person who has not chosen is answered by Claude Code: an administrator is, on Rouh's own
+    Claude Code connection (`freechat.connection_for`). Anybody else's chats would run on their own Claude
+    subscription, which may not be connected, so they keep the API until they turn it on themselves."""
+    from . import freechat
+
+    return freechat.may_use_workspace(str(user_id))
+
+
 def is_on(org_id: str, user_id: str) -> bool:
-    """Whether this person's chats are answered by Claude Code. Sync: it reads the database."""
+    """Whether this person's chats are answered by Claude Code: their own choice, else the default
+    (`default_on`). Sync: it reads the database."""
     key = (str(org_id or ""), str(user_id or ""))
     if not key[1]:
         return False
@@ -95,9 +110,11 @@ def is_on(org_id: str, user_id: str) -> bool:
 
     value = UserSetting.objects.filter(user_id=key[1], org_id=key[0], name=SWITCH).values_list(
         "value", flat=True).first()
-    on = False
+    on = None
     with contextlib.suppress(ValueError, TypeError):
-        on = bool(json.loads(value)) if value else False
+        on = json.loads(value) == "claude_code" if value else None
+    if on is None:
+        on = default_on(key[1])
     with _LOCK:
         _SEEN[key] = (time.monotonic(), on)
     return on
@@ -132,7 +149,7 @@ async def set_on(who, on: bool) -> dict:
         raise ValueError("sign in")
     if on and not available():
         raise ValueError("Claude Code chats are turned off on this Rouh.")
-    await asyncio.to_thread(_put, who.org_id, who.user_id, SWITCH, bool(on))
+    await asyncio.to_thread(_put, who.org_id, who.user_id, SWITCH, "claude_code" if on else "api")
     with _LOCK:
         _SEEN[(str(who.org_id or ""), str(who.user_id))] = (time.monotonic(), bool(on))
     closed = 0
@@ -613,11 +630,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             log.warning("a chat's turn on Claude Code could not be answered: %s", words)
             if words.startswith("not-connected-rouh"):
                 note = ("Rouh's Claude Code connection is not signed in, so this chat cannot be answered by Claude Code. "
-                        "Sign it in under **Anatomy, Connections**, or turn off **Answer with Claude Code** in Chat "
-                        "Options to have it answered as usual.")
+                        "Sign it in under **Anatomy, Connections**, or turn on **Answer with API** in Chat Options "
+                        "(Settings, beside the message box) to have it answered by the API.")
             elif words.startswith("not-connected"):
                 note = ("Your Claude subscription is not connected, so this chat cannot be answered by Claude Code. "
-                        "Connect it in **Free Chat**, or turn off **Answer with Claude Code** in Chat Options.")
+                        "Connect it at /free, or turn on **Answer with API** in Chat Options (Settings, beside the "
+                        "message box).")
             else:
                 await emit({"type": "error", "fatal": False, "lasting": True,
                             "message": "Claude Code could not answer: " + words[:300]})
