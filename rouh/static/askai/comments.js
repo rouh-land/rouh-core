@@ -1258,7 +1258,15 @@ function composer(opts) {
   return {
     el: wrap, ta: ta,
     text: function () { return ta.value; },
-    focus: function () { setTimeout(function () { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); size(); }, 0); },
+    focus: function () {
+      var asked = Date.now();
+      setTimeout(function () {
+        // Not if the keyboard went somewhere else in between: framed beside
+        // Rouh's conversation, this took the letters typed there.
+        if (awayAt >= asked) return;
+        ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); size();
+      }, 0);
+    },
     busy: function (on) { wrap.classList.toggle("busy", !!on); ta.disabled = !!on; if (sendBtn) sendBtn.disabled = !!on || !ta.value.trim(); },
     error: function (words) { err.textContent = words || ""; },
     listing: function () { return !ments.hidden; },
@@ -2157,6 +2165,12 @@ function grab(pin, e) {
 }
 
 /* ------------------------------------------------------------------ keys */
+
+/* When this page last lost the keyboard to whatever is around it (Rouh's
+   conversation, when it is framed beside it). A box that asked for the
+   keyboard before then does not take it back afterwards. */
+var awayAt = 0;
+window.addEventListener("blur", function () { awayAt = Date.now(); });
 
 function typing(e) {
   var t = e.composedPath ? e.composedPath()[0] : e.target;

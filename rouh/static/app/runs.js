@@ -6222,6 +6222,13 @@ function pickThread(task) {
   // A page an address opened beside the conversation it named: that one
   // stays, and the rest of this task's pages leave it where it is too.
   if (ADDR.chatNamed) return;
+  // A fork of this task's conversation, or one laid out along a strip with
+  // it, is this task's too: another page of the task leaves it open. A fork
+  // has no task of its own, so every page loaded beside one took the person
+  // out of it and back to the task's main chat (Petar, 3 December 2026:
+  // "I change between pages of the same content ... and if I have nested
+  // conversations it takes me out of the nested conversation").
+  if (forkLineHere(task)) return;
   if (send({ type: 'open_thread', task: task })) { ADDR.thread = task; ADDR.half = ''; }
 }
 
@@ -6333,8 +6340,10 @@ function canvasLoad(url) {
     if (got && got.title) { CANVAS.title = got.title; addrTouch(); }
     drawCrumb();
     // The keyboard goes into the frame once there is a page in it to take
-    // it, so the arrows and "/" work without the reader clicking first.
-    tasksFocus();
+    // it, so the arrows and "/" work without the reader clicking first -
+    // unless it is being used in the conversation or a box beside it, which
+    // it is left in (`keyboardElsewhere`).
+    if (!keyboardElsewhere()) tasksFocus();
   });
   drawCrumb();
   orbPlace(orbWanted());
@@ -6531,6 +6540,41 @@ function tasksFocus() {
   try { if (view) view.focus(); } catch (err) {}
 }
 
+/* Whether the keyboard is somebody's elsewhere on Rouh's own page: in the
+   conversation, or in any box being typed in outside the tasks view. A page
+   arriving on the canvas then leaves it where it is.
+
+   Petar, 3 December 2026: "I click with the mouse on the chat and I can't
+   type. anything I press on the keyboard is not typed but I see some options
+   on the content page activate. for example c -> comments." Every page loaded
+   on the canvas took the keyboard into its frame when it arrived, and a page
+   is read again under the person for things they did not do: a chat of the
+   task renamed (`canvasChatsFollow`), a card filed into it (`cardWasFiled`), a
+   chat moved (`movedRedraw`), demo mode (`rouhCanvasRedraw`). So the next
+   letters typed into the conversation went to the page, and its C opened its
+   comments. */
+function keyboardElsewhere() {
+  var a = /** @type {HTMLElement|null} */ (document.activeElement);
+  if (!a || a === document.body || a === document.documentElement) return false;
+  var view = $('tasksView');
+  if (view && view.contains(a)) return false;
+  if (a.closest && a.closest('#chatCol')) return true;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || !!a.isContentEditable;
+}
+
+/* A press anywhere on Rouh's own page, outside the frame, takes the keyboard
+   back from the frame before the press does anything else. A press on the
+   page itself already does that in a browser, but not a press on a control
+   that keeps the focus where it is (the box round the message box, a button
+   that must not take the cursor out of the text), and a frame that took the
+   keyboard by itself kept it then: what was typed next went to the page
+   beside the conversation and not into it. */
+document.addEventListener('pointerdown', function (e) {
+  var held = document.activeElement;
+  if (!held || held.tagName !== 'IFRAME' || e.target === held) return;
+  try { /** @type {HTMLElement} */ (held).blur(); } catch (err) {}
+}, true);
+
 // A link followed inside the frame. Clicking a piece of content is the whole
 // of how the canvas is moved, so this is not a special case of anything: it
 // loads what was clicked.
@@ -6724,13 +6768,29 @@ function askRouhHere() {
   if (!CHATS || !CANVAS.task || !askDoc()) return;
   var open = chatById(CHATS.active);
   if (open && open.task && canvasOn(open.task)) return;
-  for (var i = 0; i < FORKS.strip.length; i++) {
-    var laid = chatById(FORKS.strip[i].id) || FORKS.strip[i];
-    if (laid.task && canvasOn(laid.task)) return;
-  }
+  if (forkLineHere('')) return;
   var task = threadHere();
   shared.THREAD_ASKED = task;
   send({ type: 'open_thread', task: task });
+}
+
+/* Whether the chat on screen is laid out along a strip of forks with a chat
+   of `task` on it, or, with no task named, of the task or subtask on the
+   canvas (`canvasOn`). */
+/** @param {string} task */
+function forkLineHere(task) {
+  if (!CHATS || !CHATS.active || FORKS.strip.length < 2) return false;
+  var on = false, i, laid, of;
+  for (i = 0; i < FORKS.strip.length; i++) if (FORKS.strip[i].id === CHATS.active) on = true;
+  if (!on) return false;
+  for (i = 0; i < FORKS.strip.length; i++) {
+    laid = chatById(FORKS.strip[i].id) || FORKS.strip[i];
+    // A task's chat says whose it is in the one link table (`owned_by`), and
+    // its `task` can be empty while it does.
+    of = laid.task || (laid.owned_by && laid.owned_by.type === 'task' ? laid.owned_by.folder || '' : '');
+    if (of && (task ? of === task : canvasOn(of))) return true;
+  }
+  return false;
 }
 
 /* A different page is loaded, so this side starts again. A conversation
@@ -8117,6 +8177,8 @@ $('tasksView').addEventListener('keydown', function (e) {
   }
   // A button or a link in the bar keeps its own Enter and its own space.
   if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, select')) return;
+  // Nor is a key typed into anything else that takes typing ever the page's.
+  if (e.target && /** @type {HTMLElement} */ (e.target).isContentEditable) return;
   if (BROWSE_KEYS.indexOf(e.key) < 0 || e.altKey || e.metaKey) return;
   e.preventDefault();
   var frame = tasksFrame();
