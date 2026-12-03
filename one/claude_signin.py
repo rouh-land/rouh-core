@@ -23,6 +23,17 @@ the proxy's ``/anthropic`` and ``apiKeyHelper`` prints a stand-in, which the
 proxy takes off. An ``apiKeyHelper`` comes before a subscription in Claude
 Code's order of credentials, so signing in with Claude takes both out again.
 
+A new credential replaces every old one (3 December 2026). Claude Code takes
+``ANTHROPIC_AUTH_TOKEN``, ``ANTHROPIC_API_KEY``, an ``apiKeyHelper`` and a
+long-lived ``CLAUDE_CODE_OAUTH_TOKEN`` before the sign-in it keeps in
+``.credentials.json``, from its settings' ``env`` or from the environment. A
+token once put into the settings by hand outlived a sign-in into another
+account, and every run and Free Chat went on using the old account, whose week
+was spent. So a sign-in, a sign-out and a switch to the API key each take all
+of those out of the settings and out of this program's environment
+(:func:`only`), and the status says which account Claude Code really uses and
+what, if anything, still wins over the sign-in (:func:`overrides`).
+
 Only where the machine says so (``ONE_CLAUDE_SIGNIN=1``, which the workers'
 image sets): on the server Claude Code is signed in by the person who runs it,
 and this program never touches it there.
@@ -50,6 +61,10 @@ STAND_IN = "via-keyproxy"
 #: How long a sign-in that was started waits for its code before it is dropped.
 WAITS_FOR_CODE = 15 * 60
 
+#: What Claude Code takes before the sign-in in ``.credentials.json``, wherever it is set
+#: (its settings' ``env`` or the environment): a bearer token, an API key, a long-lived token.
+WINS_OVER_SIGN_IN = ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+
 
 class Refused(ValueError):
     """Said back to Rouh in one sentence."""
@@ -63,8 +78,71 @@ def claude_binary() -> str:
     return os.environ.get("ONE_CLAUDE") or str(Path.home() / ".local/bin/claude")
 
 
+def config_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
 def settings_file() -> Path:
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
+    return config_dir() / "settings.json"
+
+
+def account_file() -> Path:
+    """Claude Code's own record of whom it signed in (``oauthAccount``): beside its folder, or in it."""
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        return config_dir() / ".claude.json"
+    return Path.home() / ".claude.json"
+
+
+def signed_in_as() -> str:
+    """The email of the account the sign-in in ``.credentials.json`` belongs to, or ""."""
+    account = _read_json(account_file()).get("oauthAccount") or {}
+    return str(account.get("emailAddress") or "") if isinstance(account, dict) else ""
+
+
+def overrides() -> list[str]:
+    """The names of what wins over the sign-in, never their values: each variable of
+    :data:`WINS_OVER_SIGN_IN` set in the settings' ``env`` or in this program's environment, and an
+    ``apiKeyHelper`` that is not the key proxy's (which is the API key way, chosen on purpose)."""
+    s = _read_json(settings_file())
+    env = s.get("env") if isinstance(s.get("env"), dict) else {}
+    found = [name for name in WINS_OVER_SIGN_IN if env.get(name) or os.environ.get(name)]
+    helper = s.get("apiKeyHelper")
+    if helper and helper != f"echo {STAND_IN}":
+        found.append("apiKeyHelper")
+    return found
+
+
+def only(api_key: bool) -> list[str]:
+    """Leaves Claude Code one credential: the sign-in in ``.credentials.json``, or with ``api_key`` the
+    key proxy's. Every other one is taken out of the settings and out of this program's environment, so
+    nothing older wins over it. Says the names it took out; their values are never kept or logged."""
+    path = settings_file()
+    s = _read_json(path)
+    env = dict(s.get("env") or {}) if isinstance(s.get("env"), dict) else {}
+    gone = [name for name in WINS_OVER_SIGN_IN if name in env]
+    for name in gone:
+        env.pop(name)
+    helper = s.get("apiKeyHelper")
+    if helper and (not api_key or helper != f"echo {STAND_IN}"):
+        s.pop("apiKeyHelper")
+        if helper != f"echo {STAND_IN}":
+            gone.append("apiKeyHelper")
+    if api_key:
+        s["apiKeyHelper"] = f"echo {STAND_IN}"
+        env["ANTHROPIC_BASE_URL"] = proxy_url()
+    elif env.get("ANTHROPIC_BASE_URL") == proxy_url():
+        env.pop("ANTHROPIC_BASE_URL")
+    if env:
+        s["env"] = env
+    else:
+        s.pop("env", None)
+    _write_json(path, s)
+    for name in WINS_OVER_SIGN_IN:
+        if os.environ.pop(name, None) is not None and name not in gone:
+            gone.append(name)
+    if gone:
+        log.info("claude sign-in: took out what would have won over it: %s", ", ".join(gone))
+    return gone
 
 
 def proxy_url() -> str:
@@ -123,6 +201,10 @@ class SignIn:
                 if got.get(field):
                     out[field] = str(got[field])
         out["api_key_through_proxy"] = self._api_mode()
+        # Whom the sign-in here is for, and what Claude Code uses instead of it, if anything:
+        # with a long-lived token it says no email at all, so the page must not guess one.
+        out["signed_in_as"] = signed_in_as()
+        out["overridden_by"] = overrides()
         return out
 
     async def start(self) -> dict[str, Any]:
@@ -180,9 +262,9 @@ class SignIn:
             raise Refused("Claude did not accept that code. Press Sign in with Claude again, "
                           "and paste the new code Claude shows")
         log.info("claude sign-in finished")
-        # A subscription comes after an apiKeyHelper in Claude Code's order,
-        # so the API key way is taken out, or the sign-in would do nothing.
-        self._set_api_mode(False)
+        # A subscription comes after an apiKeyHelper, an API key and a long-lived token in
+        # Claude Code's order, so every one of them is taken out, or the sign-in would do nothing.
+        only(api_key=False)
         return await self.status()
 
     async def logout(self) -> dict[str, Any]:
@@ -190,14 +272,17 @@ class SignIn:
         said = await _run(claude_binary(), "auth", "logout", timeout=30)
         if said["code"] != 0:
             raise Refused("Claude Code could not sign out. Press Sign out to try again")
-        if proxy_url():
-            self._set_api_mode(True)
+        # Signed out means no account at all: a token left behind would go on being used.
+        only(api_key=bool(proxy_url()))
         return await self.status()
 
     async def use_api_key(self, on: bool) -> dict[str, Any]:
         if on and not proxy_url():
             raise Refused("the worker has no key proxy to send Claude Code through (ROUH_MODEL_PROXY)")
-        self._set_api_mode(on)
+        if on:
+            only(api_key=True)
+        else:
+            self._set_api_mode(False)
         return await self.status()
 
     async def close(self) -> None:
@@ -225,10 +310,7 @@ class SignIn:
             s["env"] = env
         else:
             s.pop("env", None)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".json.new")
-        tmp.write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        _write_json(path, s)
 
     # -- the waiting process -----------------------------------------------------------
 
@@ -266,6 +348,16 @@ def _read_json(path: Path) -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return got if isinstance(got, dict) else {}
+
+
+def _write_json(path: Path, data: dict[str, Any]) -> None:
+    """Written beside its place and moved in, readable by its owner only: it may hold a credential."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.new")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(data, indent=2) + "\n")
+    os.replace(tmp, path)
 
 
 async def _run(*args: str, timeout: float) -> dict[str, Any]:

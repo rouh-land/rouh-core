@@ -97,6 +97,11 @@ def how_signed_in(status: dict) -> str:
     method = status.get("method") or ""
     if status.get("api_key_through_proxy") or method in ("api_key_helper", "api_key"):
         return "Claude Code uses your Anthropic API key, which Rouh adds to its requests. The worker never sees the key."
+    if status.get("overridden_by") or method == "oauth_token":
+        said = "Claude Code is using a long-lived token or key, not the account signed in here"
+        if status.get("signed_in_as"):
+            said += f" ({status['signed_in_as']})"
+        return said + ". Sign in again and it is replaced."
     who = status.get("email") or ""
     plan = status.get("subscriptionType") or ""
     said = "Claude Code is signed in with your Claude account"

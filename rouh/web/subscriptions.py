@@ -17,7 +17,7 @@ async def card(provider: str) -> dict:
     status = await ask("status", timeout=40)
     plan = status.get("plan") if provider == "codex" else status.get("subscriptionType")
     method = status.get("method", "")
-    on_plan = bool(status.get("signed_in") and method in ("chatgpt", "claude.ai", "oauth")
+    on_plan = bool(status.get("signed_in") and method in ("chatgpt", "claude.ai", "oauth", "oauth_token")
                    and not status.get("api_key_through_proxy"))
     out = {**status, "on_plan": on_plan, "reached": True}
     if provider == "claude":

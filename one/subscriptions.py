@@ -134,6 +134,11 @@ async def claude_limits() -> dict:
     import httpx
 
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    from .claude_signin import overrides
+    # These are the limits of the sign-in in .credentials.json. With a token or key winning over it,
+    # they are another account's, and showing them would hide whose limits the runs really spend.
+    if overrides():
+        return {"why": "Claude Code is using a token or key, not this sign-in, so its limits cannot be read here."}
     oauth = read(folder / ".credentials.json").get("claudeAiOauth") or {}
     token = oauth.get("accessToken")
     if not token:

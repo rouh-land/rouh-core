@@ -41,17 +41,25 @@ function show(provider, s) {
     return;
   }
   const waiting = !!(s.waiting || s.waiting_for_code);
-  const state = el('p', waiting ? 'Sign-in in progress' : s.on_plan ? 'Signed in' : 'Not signed in to a plan', 'subscription-state');
+  const overridden = Array.isArray(s.overridden_by) && s.overridden_by.length > 0;
+  const state = el('p', waiting ? 'Sign-in in progress' : overridden ? 'Signed in, but a token wins over it' :
+    s.on_plan ? 'Signed in' : 'Not signed in to a plan', 'subscription-state');
   state.setAttribute('role', 'status'); body.append(state);
   if (s.signed_in) {
     const facts = el('dl', null, 'subscription-facts');
-    fact(facts, 'Account', s.email || 'Email unavailable');
+    // The account Claude Code really uses, in its own words: a long-lived token says no email.
+    fact(facts, 'Account in use', s.email || (s.method === 'oauth_token' ? 'A long-lived token; Claude Code does not say whose' : 'Email unavailable'));
+    if (s.signed_in_as && s.signed_in_as !== s.email) fact(facts, 'Signed in here', s.signed_in_as);
     fact(facts, 'Plan and workspace', [s.plan || (s.on_plan ? 'Plan unavailable' : 'API key'),
       s.workspace, s.workspace_name && s.workspace_name !== s.workspace ? s.workspace_name : ''].filter(Boolean).join(' · '));
     if (s.account_id) fact(facts, 'Workspace ID', s.account_id);
     body.append(facts);
     // Whatever is signed in here is what jobs use; there is no workspace to choose or wait for.
-    if (s.on_plan) body.append(el('p', 'Jobs use this account. To use another, sign in with it; it replaces this one.', 'subscription-muted'));
+    const over = overridden ? s.overridden_by : [];
+    if (over.length) body.append(el('p', 'Jobs are not using the account signed in here' +
+      (s.signed_in_as ? ' (' + s.signed_in_as + ')' : '') + ': ' + over.join(', ') +
+      ' in Claude Code\'s settings or environment wins over it. Sign in again and it is taken out.', 'subscription-warning'));
+    else if (s.on_plan) body.append(el('p', 'Jobs use this account. To use another, sign in with it; it replaces this one.', 'subscription-muted'));
   }
   if (s.api_key_chosen) body.append(el('p', 'Jobs are currently billed to the OpenAI API key. Sign in to use your ChatGPT plan.', 'subscription-warning'));
   if (!s.on_plan && provider === 'claude') body.append(el('p', s.proxy ?
