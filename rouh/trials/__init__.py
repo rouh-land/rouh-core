@@ -94,7 +94,12 @@ MODE_NAMES = {"auto": "Automatic test while building", "review": "Review you ask
 #: A trial's states.
 STATES = ("queued", "running", "passed", "failed", "broken")
 #: The most steps one trial takes before the tester is asked to stop, and the most rounds there are.
-MOST_STEPS = 60
+#: 30 until 3 December 2026, 60 that morning, 90 since that afternoon (Petar: "60 might be too little.
+#: 90 steps is better"). At the last one the server writes the ending itself (`step`).
+MOST_STEPS = 90
+#: A running try with no new step for this long has lost what was driving it: its ending is written from
+#: the steps it kept (`close_stalled`). A step waits at most about ten minutes on the tester's model.
+STALLED_AFTER = 20 * 60
 #: How much of a tester's thought at one step, and of its closing answers, is kept: whole, in practice.
 THINK_KEPT = 12000
 ANSWERS_KEPT = 12000
@@ -2579,6 +2584,11 @@ async def step(who, number, obs: dict) -> dict:
         ending = got.get("ending") if isinstance(got.get("ending"), dict) else {}
         out["ending"] = ending
         out["finished"] = await finish(who, t.number, ending=ending, gave_up=action == "give_up")
+    elif n >= MOST_STEPS:
+        # The last step there is time for: the ending is written here, in the same request, rather than
+        # left to a second call from whatever drives the browser (trial 1041, 3 December 2026: its
+        # runner was stopped between its last step and that call, and the try stayed "running").
+        out["finished"] = await finish(who, t.number, why=f"Out of time after {n} steps.")
     return out
 
 
@@ -2623,7 +2633,75 @@ async def _ending_now(who, t) -> dict:
     return ending
 
 
+#: The endings being written now, by trial id, so a second ask for the same ending waits on the first
+#: rather than writing it twice (the runner's own call and `close_stalled`, or a call asked again).
+_FINISHING: dict = {}
+
+
 async def finish(who, number, *, ending: dict | None = None, gave_up: bool = False, why: str = "") -> dict:
+    """The ending, written whole even when whoever asked for it goes away half way.
+
+    Trial 1041 (3 December 2026) took its last step and then its runner was stopped while the ending was
+    being asked of the model: the request went with it, and the try stayed "running" with no ending. So
+    the work goes on in a task of its own that a dropped request does not cancel, and one ending is
+    written once however many ask for it."""
+    import asyncio
+
+    t = await asyncio.to_thread(_trial, who, number)
+    if t.state != "running":
+        return trial_dict(t)
+    task = _FINISHING.get(t.id)
+    if task is None or task.done():
+        task = asyncio.ensure_future(_finish(who, number, ending=ending, gave_up=gave_up, why=why))
+        _FINISHING[t.id] = task
+        task.add_done_callback(lambda _t, key=t.id: _FINISHING.pop(key, None) if _FINISHING.get(key) is _t else None)
+    return await asyncio.shield(task)
+
+
+async def close_stalled(now: float | None = None) -> list[int]:
+    """Every running try, whoever's, with no new step for `STALLED_AFTER`: its ending is written from the
+    steps it kept, or, when even that cannot be done, it is marked as one that could not finish, with why.
+    So no try stays "running" for ever and nothing waiting on one (`rouh-trial wait`) waits in vain.
+    Gives back the numbers it closed."""
+    import asyncio
+
+    from django.db.models import Max
+
+    now = _now() if now is None else now
+
+    def stalled():
+        M = _m()
+        rows = list(M.Trial.objects.filter(state="running", started_at__lt=now - STALLED_AFTER))
+        out = []
+        for t in rows:
+            last = M.TrialStep.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id).aggregate(
+                at=Max("at"))["at"]
+            if now - max(last or 0, t.started_at or t.created_at) >= STALLED_AFTER:
+                out.append((t.org_id, t.user_id, t.number, t.steps or 0))
+        return out
+
+    closed = []
+    for org, user, number, steps in await asyncio.to_thread(stalled):
+        who = _Whose(org, user)
+        minutes = STALLED_AFTER // 60
+        try:
+            if steps:
+                await finish(who, number, why=f"Nothing drove it on after step {steps} for {minutes} minutes, so "
+                                              f"Rouh wrote its ending from the {steps} steps it kept.")
+            else:
+                await asyncio.to_thread(broken, who, number, f"It took no step in {minutes} minutes: whatever "
+                                                             "was to drive its browser never began.")
+            closed.append(number)
+            log.warning("trial %s had stalled after %s steps; it is closed", number, steps)
+        except Exception as exc:  # noqa: BLE001 - said on the try itself, never left running
+            log.exception("trial %s had stalled, and its ending could not be written", number)
+            await asyncio.to_thread(broken, who, number, f"It stalled after step {steps}, and its ending could "
+                                                         f"not be written ({type(exc).__name__}: {str(exc)[:200]}).")
+            closed.append(number)
+    return closed
+
+
+async def _finish(who, number, *, ending: dict | None = None, gave_up: bool = False, why: str = "") -> dict:
     """The ending: whether they managed it, the problems put on the list, problems they got past closed,
     and pass or fail."""
     import asyncio
@@ -3280,7 +3358,7 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
 
 __all__ = ["DEVICES", "DEVICE_NAMES", "DEVICE_SIZES", "device_of", "outside_url", "page_of", "BRIEF", "DEFAULT_PERSONA", "GUIDANCE", "HOW_BAD", "MATCH_USE", "NotFound", "Paused", "Refused", "SKIPPED",
            "STAGE", "PAUSED_STAGE", "USE", "build_paused", "paused_all", "pause_state", "set_paused", "is_paused",
-           "broken", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
+           "broken", "close_stalled", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
            "draft_tester", "jobs", "job", "edit_job", "delete_try", "delete_run", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",

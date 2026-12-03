@@ -48,7 +48,7 @@ two weeks is signed in already), and then, step by step, shows Rouh's tester onl
 picture of the screen, the words on it, and a number beside each thing that can be pressed or typed in,
 with the words on that thing. The tester, on the model the Models page has for "Trials tester", asked of
 Claude Code on the subscription and never of the per-use API, says what it sees, thinks and does; this does
-it, until the tester is done or gives up, or 60 steps.
+it, until the tester is done or gives up, or 90 steps.
 
 It ends with PASS (the person managed it, and nothing stopped or confused them) or FAIL, the problems, and
 the trial's page in Rouh, and exits 0 for PASS, 1 for FAIL, 2 when it could not run. When the person has
@@ -460,7 +460,7 @@ def run(a) -> int:
         return skipped(started)
     t = started["trial"]
     name = (started.get("persona") or {}).get("first") or t.get("persona_name") or t["persona"]
-    most = min(int(a.steps or started.get("most_steps") or 60), int(started.get("most_steps") or 60))
+    most = min(int(a.steps or started.get("most_steps") or 90), int(started.get("most_steps") or 90))
     print(f"Trial {t['number']}: {name} tries {t.get('job_name') or t['subject'] or a.url} (job {t.get('job')}), "
           f"round {t['round']}.")
     print(f"Goal: {t['goal']}")
@@ -500,7 +500,7 @@ def run(a) -> int:
                 # (trials 8 and 9, the first screen after signing in).
                 if a.given and "/login" in page.url:
                     obs["given"] = a.given
-                got = call({"action": "step", "trial": t["number"], "observation": obs}, timeout=600, soft=True)
+                got = call({"action": "step", "trial": t["number"], "observation": obs}, timeout=1500, soft=True)
                 if not got.get("ok") and "said nothing" in str(got.get("error") or ""):
                     # The tester's model stopped answering (trial 17, a refusal at step 19): the try ends
                     # there and keeps every problem found so far, rather than being thrown away as broken.
@@ -525,7 +525,14 @@ def run(a) -> int:
         print(f"Trial {t['number']} could not finish: {why}")
         return 2
     if finished is None:
-        finished = call({"action": "finish", "trial": t["number"], "why": ""}, timeout=600)["trial"]
+        got = call({"action": "finish", "trial": t["number"], "why": ""}, timeout=900, soft=True)
+        if not got.get("ok"):
+            # Rouh goes on writing the ending without this call, and a try nothing finishes is closed from
+            # its kept steps (rouh.trials.close_stalled), so `rouh-trial wait` still gets its ending.
+            print(f"Trial {t['number']}: its ending is still being written ({got.get('error')}). "
+                  f"Read it later with: rouh-trial wait {t['number']}")
+            return 2
+        finished = got["trial"]
     return report(finished)
 
 
@@ -770,8 +777,9 @@ def main(argv=None) -> None:
         print(f"{call({'action': 'default', 'persona': a.name})['default']} now tries every change.")
 
 
-def wait_for(number, t: dict, most: float = 3600) -> dict:
-    """Read the trial again every 15 seconds until it has ended, for at most an hour."""
+def wait_for(number, t: dict, most: float = 3 * 3600) -> dict:
+    """Read the trial again every 15 seconds until it has ended, for at most three hours: a try of 90 steps
+    takes about an hour, and one that stops moving is closed by Rouh within half an hour of its last step."""
     end = time.time() + most
     while t.get("state") in ("queued", "running") and time.time() < end:
         time.sleep(15)

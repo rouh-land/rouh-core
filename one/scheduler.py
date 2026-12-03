@@ -682,6 +682,9 @@ class Scheduler:
             return False
         if batch and now - epoch(run["succeeded_at"]) < self.s.archive_after:
             return False
+        if run.get("commands_left_at") and now - epoch(run["commands_left_at"]) < self.s.commands_left_wait:
+            # Its turn ended on its own commands still running, and putting it away would end them.
+            return False
         if (run.get("question") or run.get("conflict") or run.get("watchers")
                 or run.get("driver") or self.p.runs.pending.get(run["id"])
                 or run["id"] in self.p.runs.takeovers):

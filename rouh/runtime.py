@@ -663,6 +663,26 @@ async def _job_watch_loop() -> None:
         await asyncio.sleep(JOB_WATCH_EVERY)
 
 
+#: How often the core looks for tries whose runner went away before their ending (`trials.close_stalled`).
+TRIALS_STALLED_EVERY = 5 * 60
+
+
+async def _trials_stalled_loop() -> None:
+    """Every try that stopped moving is given its ending from its kept steps, or said to have broken, so
+    none stays "running" for ever (trial 1041, 3 December 2026)."""
+    from . import trials
+
+    await asyncio.sleep(120)
+    while True:
+        try:
+            closed = await trials.close_stalled()
+            if closed:
+                log.info("trials closed after they stalled: %s", ", ".join(str(n) for n in closed))
+        except Exception:  # noqa: BLE001 - tried again on the next beat
+            log.exception("the look for stalled trials failed")
+        await asyncio.sleep(TRIALS_STALLED_EVERY)
+
+
 async def _contributions_loop() -> None:
     """rouh-core's pull requests looked at every half hour on the Creator Rouh, each reviewed for
     the owner, let onto Decisions once a week together and a security fix at once
@@ -8467,6 +8487,8 @@ async def startup() -> None:
     asyncio.ensure_future(_offsite_loop())
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())
+    # A try whose runner went away is given its ending from its kept steps (`trials.close_stalled`).
+    asyncio.ensure_future(_trials_stalled_loop())
     # Every app of the person's checked by its address every five minutes (`rouh/apps_hosting.py`).
     from . import apps_hosting as _apps_hosting
 

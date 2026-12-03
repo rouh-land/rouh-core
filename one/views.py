@@ -665,6 +665,8 @@ class Views:
             run["last_at"] = e["at"]
             return
         run["waiting_on"], run["paused_at"] = [], None
+        # A turn that really ended: what its commands left running has reported by now.
+        run["commands_left_at"] = None
         if not run.get("question"):
             run["state"] = "saving" if b.get("saving") else "idle"
             if run["state"] == "idle" and not b.get("sent_back") and not b.get("background"):
@@ -680,6 +682,9 @@ class Views:
             return
         run["waiting_on"], run["paused_at"] = [], None
         run["stalled"] = str(b.get("why") or "nothing woke it")
+        # The turn is over, but its own commands still run (a trial driving a browser for an hour): when
+        # that was said, so the run is not put away under them (`Scheduler.succeeded`).
+        run["commands_left_at"] = e["at"] if b.get("commands_left") else None
         if not run.get("question"):
             run["state"] = "saving" if b.get("saving") else "idle"
         run["doing"] = ""

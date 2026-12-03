@@ -326,6 +326,12 @@ class Settings:
     #: for twelve minutes after it was live (197-29). If a command does report later, the run
     #: carries on and its next turn reports again, as after any ended pause.
     pause_silence_commands: float = field(default_factory=lambda: _num("ONE_PAUSE_SILENCE_COMMANDS", 3 * 60))
+    #: How long a run whose turn ended that way is still not put away (``archive_after``), since putting
+    #: it away ends every process it has, its own commands with them. Trial 1041, 3 December 2026: a
+    #: run's turn ended on its trial, still driving the browser, and ten minutes later archiving the run
+    #: killed the trial between its last step and its ending. Two hours, which is a try of 90 steps
+    #: with room; a command that reports before then carries the run on, and its next turn reports again.
+    commands_left_wait: float = field(default_factory=lambda: _num("ONE_COMMANDS_LEFT_WAIT", 2 * 3600))
     #: How long the program waits before it tells a run whose turn an API
     #: error cut off (a lost connection, an overloaded or failing server) to
     #: carry on, one wait for each try in a row, in seconds

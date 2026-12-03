@@ -1527,6 +1527,9 @@ class Runs(_RunInteraction):
         self.list.append("agent.pause-ended", run=run_id, body={
             "why": why[:400],
             "background": list(run.get("waiting_on") or []),
+            # Its own commands are still running: the run is not put away, which would end them, until
+            # they report or ``commands_left_wait`` has passed (`Scheduler.succeeded`).
+            "commands_left": bool(saved),
             "saving": bool(self.s.space(run["space"]).repo and run.get("repo")
                            and run.get("cwd"))})
         run = self.views.runs.get(run_id) or run
