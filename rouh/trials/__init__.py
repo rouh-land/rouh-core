@@ -100,6 +100,13 @@ MOST_STEPS = 90
 #: A running try with no new step for this long has lost what was driving it: its ending is written from
 #: the steps it kept (`close_stalled`). A step waits at most about ten minutes on the tester's model.
 STALLED_AFTER = 20 * 60
+#: A try found stalled later than this is closed as one that could not finish, its steps kept, without an
+#: ending written so long after (the sweep's first pass on 3 December 2026 found 56 tries 12 to 14 hours
+#: old, lost to restarts the night before and already reported from their steps). Every new stall is
+#: found within half an hour, so only that backlog meets it.
+STALE_ENDING_AFTER = 6 * 3600
+#: How many endings the sweep writes at once.
+SWEEP_AT_ONCE = 3
 #: How much of a tester's thought at one step, and of its closing answers, is kept: whole, in practice.
 THINK_KEPT = 12000
 ANSWERS_KEPT = 12000
@@ -2671,33 +2678,45 @@ async def close_stalled(now: float | None = None) -> list[int]:
 
     def stalled():
         M = _m()
-        rows = list(M.Trial.objects.filter(state="running", started_at__lt=now - STALLED_AFTER))
+        rows = list(M.Trial.objects.filter(state="running", started_at__lt=now - STALLED_AFTER).order_by("-created_at"))
         out = []
         for t in rows:
             last = M.TrialStep.objects.filter(trial_id=t.id, org_id=t.org_id, user_id=t.user_id).aggregate(
                 at=Max("at"))["at"]
-            if now - max(last or 0, t.started_at or t.created_at) >= STALLED_AFTER:
-                out.append((t.org_id, t.user_id, t.number, t.steps or 0))
+            quiet = now - max(last or 0, t.started_at or t.created_at)
+            if quiet >= STALLED_AFTER:
+                out.append((t.org_id, t.user_id, t.number, t.steps or 0, quiet))
         return out
 
-    closed = []
-    for org, user, number, steps in await asyncio.to_thread(stalled):
+    minutes = STALLED_AFTER // 60
+
+    async def close(org, user, number, steps, quiet) -> int:
         who = _Whose(org, user)
-        minutes = STALLED_AFTER // 60
         try:
-            if steps:
+            if steps and quiet < STALE_ENDING_AFTER:
                 await finish(who, number, why=f"Nothing drove it on after step {steps} for {minutes} minutes, so "
                                               f"Rouh wrote its ending from the {steps} steps it kept.")
+            elif steps:
+                await asyncio.to_thread(broken, who, number, f"It stopped after step {steps} and was found "
+                                        f"{int(quiet // 3600)} hours later; its steps are kept, and no ending was "
+                                        "written so long after.")
             else:
                 await asyncio.to_thread(broken, who, number, f"It took no step in {minutes} minutes: whatever "
                                                              "was to drive its browser never began.")
-            closed.append(number)
             log.warning("trial %s had stalled after %s steps; it is closed", number, steps)
         except Exception as exc:  # noqa: BLE001 - said on the try itself, never left running
             log.exception("trial %s had stalled, and its ending could not be written", number)
             await asyncio.to_thread(broken, who, number, f"It stalled after step {steps}, and its ending could "
                                                          f"not be written ({type(exc).__name__}: {str(exc)[:200]}).")
-            closed.append(number)
+        return number
+
+    gate = asyncio.Semaphore(SWEEP_AT_ONCE)
+
+    async def one(row) -> int:
+        async with gate:
+            return await close(*row)
+
+    closed = list(await asyncio.gather(*(one(r) for r in await asyncio.to_thread(stalled))))
     return closed
 
 
