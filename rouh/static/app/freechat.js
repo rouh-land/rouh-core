@@ -638,7 +638,12 @@ var TAB = {
   failed: false,
   asked: 0,
   /** @type {number} */
-  again: 0
+  again: 0,
+  /** @type {number} */
+  later: 0,
+  /** Chats seen answering on this page: once one has answered it has a session, even before the list is
+      read again, so the row never says "nothing asked yet" in the moment between. @type {Record<string, boolean>} */
+  ran: {}
 };
 var tabBtn = $('runsTabChats');
 var tabList = $('runsChatsList');
@@ -669,8 +674,10 @@ function ago(at) {
 /** @param {FreeRow} c */
 function chatRow(c) {
   var going = answeringNow(c.id);
-  var state = going ? 'running' : c.session ? 'idle' : 'queued';
-  var word = going ? 'Answering now' : c.session ? 'Quiet, waiting for your next message' : 'Not started: no message yet';
+  if (going) TAB.ran[c.id] = true;
+  var started = c.session || !!TAB.ran[c.id];
+  var state = going ? 'running' : started ? 'idle' : 'queued';
+  var word = going ? 'Answering now' : started ? 'Quiet, waiting for your next message' : 'Not started: no message yet';
   var a = /** @type {HTMLAnchorElement} */ (el('a', 'task fc-session s-' + state));
   a.href = '/chat/' + encodeURIComponent(c.id);
   if (c.id === currentChat()) a.setAttribute('aria-current', 'true');
@@ -692,7 +699,8 @@ function chatRow(c) {
   a.appendChild(ids);
   var turns = c.turns || 0;
   var line = going ? 'Answering now' + (turns ? ', after ' + turns + (turns === 1 ? ' turn' : ' turns') : '')
-    : c.session ? (turns === 1 ? '1 turn' : turns + ' turns') + ', last ' + ago(c.at)
+    : started && !turns ? 'Just answered'
+    : started ? (turns === 1 ? '1 turn' : turns + ' turns') + ', last ' + ago(c.at)
     : 'Started ' + ago(c.created || c.at) + ', nothing asked yet';
   a.appendChild(el('div', 'fc-session-line', line));
   a.title = 'Open this chat to carry it on';
@@ -772,7 +780,11 @@ if (tabBtn) {
     if (!TAB.open) return;
     chatsPaint();
     clearTimeout(TAB.again);
+    clearTimeout(TAB.later);
     TAB.again = window.setTimeout(chatsRead, 700);
+    // And once more a little later: the turn's count is written as its answer is kept, which can be
+    // just after the chat stops being answered.
+    TAB.later = window.setTimeout(chatsRead, 3500);
   });
 }
 
