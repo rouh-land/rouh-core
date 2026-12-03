@@ -48,7 +48,7 @@ two weeks is signed in already), and then, step by step, shows Rouh's tester onl
 picture of the screen, the words on it, and a number beside each thing that can be pressed or typed in,
 with the words on that thing. The tester, on the model the Models page has for "Trials tester", asked of
 Claude Code on the subscription and never of the per-use API, says what it sees, thinks and does; this does
-it, until the tester is done or gives up, or 30 steps.
+it, until the tester is done or gives up, or 60 steps.
 
 It ends with PASS (the person managed it, and nothing stopped or confused them) or FAIL, the problems, and
 the trial's page in Rouh, and exits 0 for PASS, 1 for FAIL, 2 when it could not run. When the person has
@@ -460,7 +460,7 @@ def run(a) -> int:
         return skipped(started)
     t = started["trial"]
     name = (started.get("persona") or {}).get("first") or t.get("persona_name") or t["persona"]
-    most = min(int(a.steps or started.get("most_steps") or 30), int(started.get("most_steps") or 30))
+    most = min(int(a.steps or started.get("most_steps") or 60), int(started.get("most_steps") or 60))
     print(f"Trial {t['number']}: {name} tries {t.get('job_name') or t['subject'] or a.url} (job {t.get('job')}), "
           f"round {t['round']}.")
     print(f"Goal: {t['goal']}")

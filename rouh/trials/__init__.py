@@ -94,7 +94,7 @@ MODE_NAMES = {"auto": "Automatic test while building", "review": "Review you ask
 #: A trial's states.
 STATES = ("queued", "running", "passed", "failed", "broken")
 #: The most steps one trial takes before the tester is asked to stop, and the most rounds there are.
-MOST_STEPS = 30
+MOST_STEPS = 60
 #: How much of a tester's thought at one step, and of its closing answers, is kept: whole, in practice.
 THINK_KEPT = 12000
 ANSWERS_KEPT = 12000
@@ -2189,7 +2189,7 @@ def _talk_context(who, p) -> tuple[str, str | None]:
     if first:
         t = _trial(who, first["trial"])
         lines += ["", f"The try: {d['sightings'][0]['persona_name']} wanted to: {t.goal}"]
-        for s in _m().TrialStep.objects.filter(trial_id=t.id, **_whose(who)).order_by("n")[:30]:
+        for s in _m().TrialStep.objects.filter(trial_id=t.id, **_whose(who)).order_by("n")[:MOST_STEPS]:
             lines.append(f"Step {s.n} ({screen_name(s.title, s.screen)}): saw: {s.see} | thought: {s.think} | did: {s.does}")
         if t.ending:
             lines.append(f"Ending: managed it: {t.managed or '-'}. {t.ending}")
