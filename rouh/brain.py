@@ -2156,6 +2156,10 @@ class Brain:
             took = costs.tokens_of(final.usage)
             for key in ("input", "output", "cache_read", "cache_write", "cache_write_1h"):
                 usage[key] += took[key]
+            # Priced on its own, as the request log and the turn's timeline price it (`llmlog.priced`):
+            # by the model this request went to and with its web searches, so the turn's cost is the sum
+            # of its requests' and the model's rows on the timeline add up to it.
+            took["cost"] = costs.request_cost(final.usage, request["model"])
             usage["calls"].append(took)
             log.info("request %d of the turn: %s", len(usage["calls"]), costs.call_said(took))
             # Which model actually answered. It is not always the one the turn

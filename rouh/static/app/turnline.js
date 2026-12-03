@@ -92,6 +92,25 @@ function tokens(n) {
   return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
 }
 
+/** "95,296": a count in full, for the details. */
+function inFull(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+/** The main model's part of the turn: its requests' tokens and cost, added up from their rows (`model`
+    lanes, `turntrace.request_counted`). The same numbers the line under the answer used to say. */
+function mainModel(tl) {
+  var lanes = ((tl && tl.lanes) || []).filter(function (l) { return l.kind === 'model'; });
+  var m = { requests: lanes.length, sent: 0, out: 0, read: 0, wrote: 0, cost: 0, priced: false, counted: false };
+  lanes.forEach(function (l) {
+    if (l.tokens_in || l.tokens_out) m.counted = true;
+    m.sent += l.tokens_in || 0; m.out += l.tokens_out || 0;
+    m.read += l.cache_read || 0; m.wrote += l.cache_write || 0;
+    if (l.cost != null) { m.cost += l.cost; m.priced = true; }
+  });
+  // Rounded down, so "100% cached" means all of it.
+  m.cached = m.sent ? Math.floor(100 * m.read / m.sent) : 0;
+  return m;
+}
+
 function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
 /** A moment of the turn, from the message reaching the server: "+0.42 s". */
@@ -541,15 +560,31 @@ function paint(box) {
   if (!words && tl && tl.state === 'running') words = tl.now || 'Starting';
   var sum = box.querySelector('.tl-sum');
   if (sum.textContent !== words) sum.textContent = words;
+  // Closed, one line: the whole turn's time, the main model's tokens, and the whole turn's cost, said
+  // as the total, the one money figure outside the opened timeline (Petar, 3 December 2026).
   var total = '';
+  var hint = '';
   if (tl) {
-    total = took(tl.state === 'running' && box.__live ? now : tl.elapsed_ms || 0);
-    if (tl.cost != null) total += ' · ' + dollars(tl.cost);
+    var main = mainModel(tl);
+    var spent = took(tl.state === 'running' && box.__live ? now : tl.elapsed_ms || 0);
+    total = spent;
+    if (main.counted) total += ' · ' + tokens(main.sent) + ' in / ' + tokens(main.out) + ' out · ' + main.cached + '% cached';
+    if (tl.cost != null) total += ' · ' + dollars(tl.cost) + ' total';
+    hint = 'The whole reply: ' + spent + (tl.cost != null ? ' and ' + dollars(tl.cost) + ' in all' : '') +
+      ', every step counted (the model decision, memory, tools and the main model).';
+    if (main.counted) {
+      hint += '\nThe tokens are the main model\'s, the one that wrote the answer: ' + inFull(main.sent) + ' in (' +
+        inFull(main.read) + ' read from the cache, ' + inFull(main.wrote) + ' written to it), ' + inFull(main.out) + ' out' +
+        (main.requests > 1 ? ', over ' + main.requests + ' requests' : '') + '.';
+    }
+    hint += '\nOpen it for each step\'s time and cost.';
   }
   // An answer kept from before its time and cost were recorded still says what the line is.
   if (!total) total = 'How this answer was made';
   var tot = box.querySelector('.tl-total');
   if (tot.textContent !== total) tot.textContent = total;
+  var tog = box.querySelector('.tl-toggle');
+  if (hint) { if (tog.title !== hint) tog.title = hint; } else tog.removeAttribute('title');
   box.classList.toggle('running', !!(tl && tl.state === 'running' && box.__live));
   tiers(box, q, (r && r.tier) || (tl && tl.tier) || '');
   if (!box.__open) return;
@@ -956,6 +991,13 @@ function facts(dl, box, row, whole) {
       if (tl.first_word_ms != null) pair(dl, 'First word', at(tl.first_word_ms));
       if (tl.last_word_ms != null) pair(dl, 'Last word', at(tl.last_word_ms));
       if (tl.spoken_ms != null) pair(dl, 'First spoken', at(tl.spoken_ms));
+      var main = mainModel(tl);
+      if (main.counted) {
+        pair(dl, 'The main model in all', inFull(main.sent) + ' in / ' + inFull(main.out) + ' out · ' + main.cached + '% cached' +
+          (main.requests > 1 ? ' · ' + main.requests + ' requests' : '') + (main.priced ? ' · ' + dollars(main.cost) : ''));
+      }
+      var trimmed = box.parentNode && box.parentNode.__trimmed;
+      if (trimmed) pair(dl, 'Trimmed', plural(trimmed, 'old result', 'old results'));
       if (tl.cost != null) pair(dl, 'Cost in all', dollars(tl.cost));
       pair(dl, 'What went wrong', tl.error);
     }
@@ -973,10 +1015,16 @@ function facts(dl, box, row, whole) {
     pair(dl, 'Model', row.model);
     if (row.first_ms != null) pair(dl, 'First token', at(row.first_ms));
     if (row.first_word_ms != null) pair(dl, 'First word', at(row.first_word_ms));
+    // Request by request is where the cache shows: the first of a turn writes the conversation to it,
+    // and every one after should read nearly all of it back (`rouh/promptcache.py`). What the line under
+    // the answer said on hover, now here.
     if (row.tokens_in || row.tokens_out) {
-      pair(dl, 'Tokens in', tokens(row.tokens_in) + (row.cache_read ? ', ' + tokens(row.cache_read) + ' cached' : '') +
-        (row.cache_write ? ', ' + tokens(row.cache_write) + ' written to the cache' : ''));
-      pair(dl, 'Tokens out', tokens(row.tokens_out));
+      var read = row.cache_read || 0, wrote = row.cache_write || 0;
+      pair(dl, 'Tokens in', inFull(row.tokens_in) + (row.tokens_in ? ' (' + Math.floor(100 * read / row.tokens_in) + '% cached)' : ''));
+      pair(dl, 'Read from the cache', inFull(read));
+      pair(dl, 'Written to the cache', inFull(wrote));
+      pair(dl, 'Uncached', inFull(Math.max(0, (row.tokens_in || 0) - read - wrote)));
+      pair(dl, 'Tokens out', inFull(row.tokens_out));
     }
     pair(dl, 'Request', row.request_id != null ? 'row ' + row.request_id + ' of the log of requests' : '');
   }

@@ -428,6 +428,11 @@ def summarise(usage, model: str) -> dict:
     # turn, which is the only reason this is worth a person's attention.
     out["cached"] = round(read / sent, 3) if sent else 0.0
     cost = cost_of(usage, model)
+    # A turn whose requests were each priced (`brain`, `request_cost`) costs what they did added up:
+    # each by its own model and with its web searches, which the four summed numbers above cannot say.
+    each = [one.get("cost") for one in calls or [] if isinstance(one, dict)]
+    if each and len(each) == len(calls) and all(isinstance(c, (int, float)) for c in each):
+        cost = float(sum(each))
     out["cost"] = cost
     out["priced"] = cost is not None
     # The money as a person reads it, worked out here rather than in the page:

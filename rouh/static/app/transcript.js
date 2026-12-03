@@ -3,7 +3,7 @@
  * Imports app/orb.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { clipWords, num, setState } from 'app/orb.js';
+import { clipWords, setState } from 'app/orb.js';
 import { shared } from 'app/shared.js';
 import { $, browserTakes, el, linkTo, now, scrollerUnsettled } from 'app/helpers.js';
 import { cfg } from 'app/settings.js';
@@ -771,7 +771,7 @@ function fitActs(turn) {
     var stored = turn.getAttribute('data-at');
     turn.__at = stored ? Number(stored) : Date.now() / 1000;
   }
-  // Last in the message, under the words, the cost line and any note, and
+  // Last in the message, under the words and any note, and
   // the clock's line under the row while it is open.
   turn.appendChild(row);
   var told = turn.querySelector(':scope > .turn-when');
@@ -2040,39 +2040,12 @@ function onDone(text, usage, turnId, spent) {
     note.textContent = 'Spoken replies are off. Turn them on with the Voice replies button.';
     a.turn.appendChild(note);
   }
-  // What the turn cost, under the answer. The server works the money out
-  // from the API's own numbers (`rouh/costs.py`); the cache figure is
-  // here because a turn with a high one is a cheap turn, and that is the
-  // only reason a person would want to see it.
-  if (spent && spent.sent !== undefined) {
-    var u = el('div', 'turn-usage');
-    var calls = spent.calls || [];
-    var bits = [num(spent.sent) + ' in / ' + num(spent.output) + ' out'];
-    // How many requests the turn took: one per round of tools, and each
-    // sends the whole conversation again, so fewer is cheaper and quicker.
-    if (calls.length > 1) bits.push(calls.length + ' requests');
-    if (spent.sent) bits.push(Math.round((spent.cached || 0) * 100) + '% cached');
-    if (spent.priced) bits.push(spent.money || '');
-    if (spent.trimmed) {
-      bits.push(spent.trimmed + ' old result' + (spent.trimmed === 1 ? '' : 's') + ' trimmed');
-    }
-    u.textContent = bits.filter(Boolean).join(' \u00b7 ');
-    // Request by request is where the cache shows: the first of a turn
-    // writes the conversation to it, and every one after should read nearly
-    // all of it back (`rouh/promptcache.py`).
-    u.title = 'Tokens sent and written, how much of what was sent came out of the '
-      + 'cache, and what it cost' + calls.map(function (c, i) {
-        var sent = (c.input || 0) + (c.cache_read || 0) + (c.cache_write || 0);
-        return '\nRequest ' + (i + 1) + ': ' + num(sent) + ' in, ' + num(c.cache_read || 0)
-          + ' read from the cache, ' + num(c.cache_write || 0) + ' written to it, '
-          + num(c.input || 0) + ' uncached; ' + num(c.output || 0) + ' out';
-      }).join('');
-    a.turn.appendChild(u);
-  } else if (usage && (usage.input_tokens || usage.output_tokens)) {
-    var was = el('div', 'turn-usage');
-    was.textContent = (usage.input_tokens || 0) + ' in / ' + (usage.output_tokens || 0) + ' out tokens';
-    a.turn.appendChild(was);
-  }
+  // What the turn cost is said once, at the top of the reply, on the closed line of how it was made
+  // (`app/turnline.js`): the whole turn's time, the main model's tokens and one total. Petar,
+  // 3 December 2026: "what if we just remove the bottom numbers and include them on the top." The
+  // line under the answer is gone; what its hover said, request by request, is on the main model's
+  // rows of the opened timeline, and the old results trimmed are kept here for its last row.
+  if (spent && spent.trimmed) a.turn.__trimmed = spent.trimmed;
   fitActs(a.turn);
   closeAssistant();
   T.typed = null;

@@ -1530,13 +1530,13 @@
      "minutes": 1,
      "optional": true,
      "summary": [
-      "Above each answer of Rouh's is one small grey line: how long the answer took and what it cost, such as 5.0 s · $0.144. You never need it to use Rouh. It is there for when you are curious how an answer was made."
+      "Above each answer of Rouh's is one small grey line: how long the answer took, how much the model read and wrote, and what it cost in all, such as 18 s · 64k in / 1.2k out · 24% cached · $0.298 total. You never need it to use Rouh. It is there for when you are curious how an answer was made."
      ],
      "how": [
-      "The time is how long Rouh took, from your message to the end of its answer. The cost is what the AI charged for it, in dollars, on the AI account Rouh is set up with.",
+      "The time is how long Rouh took, from your message to the end of its answer. The cost is what the AI charged for it, in dollars, on the AI account Rouh is set up with. The tokens (pieces of words) are the main model's, the one that wrote the answer: what it read in, what it wrote out, and how much of what it read came cheaply from its cache. The total is every step together, the main model and everything before it.",
       "Press the line to open it. Its title line then also says which model answered and how it was chosen, such as Opus 5.5 · chat set to Auto, and what Rouh looked up in its memory.",
       "Cheaper and Smart on the opened line say which of the two answered. Press the other one to have the same answer again on it.",
-      "Under the title line, each step of the answer is a bar on one clock: reading your message, looking things up, the model writing, each tool it used. Press a bar for its details.",
+      "Under the title line, each step of the answer is a bar on one clock: reading your message, looking things up, the model writing, each tool it used. Press a bar for its details: the model's bar shows its tokens request by request and what that request cost.",
       "Details opens everything kept about the answer, on one page. Press the line again to close it."
      ],
      "glyph": "chip"
