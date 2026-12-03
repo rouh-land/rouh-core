@@ -587,6 +587,16 @@ async def chat(settings, *, chat_id: str, user: str, message: Any, connection: s
         # job's token (`rouh/worker_mcp.py` `run_token`), as a run's do.
         env["ONE_RUN"] = job
         env["ONE_SOCKET"] = str(settings.socket)
+        # Rouh's commands for a workspace (`rouh-task`, `rouh-files`, `rouh`) and the protected core's, on
+        # its PATH as on a run's (`agent_environment._clean_env`): the program's own PATH has neither.
+        from . import agent_environment as ae
+
+        path = [p for p in env.get("PATH", ae.SAFE_PATH).split(":") if p]
+        if os.path.isdir(ae.OWN_BIN) and ae.OWN_BIN not in path:
+            path.insert(0, ae.OWN_BIN)
+        if os.path.isdir(ae.GUARD_BIN) and ae.GUARD_BIN not in path:
+            path.append(ae.GUARD_BIN)
+        env["PATH"] = ":".join(path)
         _carry_session(env, session, folder)
         # The machine's MCP servers with the folder's own, as a run gets them (`Documents.seed_trust`).
         mcp_file = await docs.seed_trust(str(folder), space="assistant", bypass=settings.access == "full") \
