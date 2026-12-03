@@ -132,9 +132,12 @@ ALLOWED: dict[str, frozenset[str]] = {
     # "claude_account" is a Rouh user's own Claude Code sign-in for Free Chat, done by Claude Code itself
     # in that user's own folder (one/claude_chat.py `Account`): only Rouh's own connection may, which
     # names the user from its own sign-in, never from what a page says.
+    # "claude_live" is a chat answered by a live Claude Code session kept running between its messages
+    # (one/claude_live.py, Petar, 3 December 2026: "every message shouldn't start a new process"): only
+    # Rouh's own connection may, for the same reasons as claude_chat.
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
-        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "claude_chat", "claude_account",
+        "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "claude_chat", "claude_account", "claude_live",
         "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "run_doors", "run_token_check", "door_attempts", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),

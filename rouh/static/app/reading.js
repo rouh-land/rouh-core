@@ -75,8 +75,11 @@ import { shared } from 'app/shared.js';
  *              outlined: number, reads: number, budget: number, kept?: string,
  *              synapse?: {text: string, on: boolean}, sources?: Record<string, string>,
  *              tools?: Record<string, {name: string, words: string}[]>,
- *              sent?: SentView,
+ *              sent?: SentView, claude_code?: ClaudeCodeView,
  *              last?: {tokens: number, cached: number, requests: number, ts: number, searched?: number} | null }} ReadView */
+/** The person's switch "Answer with Claude Code" (rouh/claude_code_chats.py), and this chat's live session.
+    @typedef {{ on: boolean, available: boolean, applies?: boolean,
+ *              session?: {session?: string, pid?: number, turns?: number, at?: number, live?: boolean, model?: string} }} ClaudeCodeView */
 /** A part of what goes with each message, or of one of its rows, with the heaviest single items of a part of the
     history. @typedef {{ key?: string, label: string, tokens: number, count?: number,
                          items?: {label: string, tokens: number, at?: number}[] }} SentPart */
@@ -190,6 +193,18 @@ function toldCount(d) {
 function paintBtn(d) {
   if (!btn || !btnWord) return;
   var mode = d && d.settings ? String(d.settings.mode || '') : '';
+  // Answered by Claude Code (rouh/claude_code_chats.py): the button says so, in place of the mode.
+  var cc = !!(d && d.claude_code && d.claude_code.on && d.claude_code.applies);
+  btn.classList.toggle('on-claude-code', cc);
+  // And "Chat is not set up yet" is not said, which is about the API it does not use.
+  document.body.classList.toggle('chat-cc', cc);
+  if (cc) {
+    btnWord.textContent = 'Claude Code';
+    btn.dataset.mode = mode;
+    btn.dataset.tip = 'Chat Options: answered by a live Claude Code session. Turn it off here to go back.';
+    btn.setAttribute('aria-label', 'Chat Options, answered by Claude Code');
+    return;
+  }
   btnWord.textContent = SHORT[mode] || 'Options';
   btn.dataset.mode = mode;
   var says = 'Chat Options: ' + (SHORT[mode] || 'what this chat uses') + '. Memory, your rules, Rouh Tools and LLM Tools';
@@ -693,6 +708,10 @@ function paintPop(d) {
     main.appendChild(top);
   }
 
+  // Who answers: the person's own switch, for every chat of theirs (rouh/claude_code_chats.py).
+  var cc = d.claude_code;
+  if (cc && cc.available && cc.applies) main.appendChild(claudeCodeSec(cc));
+
   // What the last message really came to, from the provider's own count: rules, tools, memory, the history
   // and the message together (`reading.last_turn`). Under the modes, in every mode.
   if (d.last && d.last.tokens) {
@@ -732,6 +751,26 @@ function paintPop(d) {
   link.appendChild(icon('M9 6l6 6-6 6', 14));
   foot.appendChild(link);
   side.appendChild(foot);
+}
+
+/** "Answer with Claude Code": the switch, and while it is on, this chat's live session and what is not there yet.
+    @param {ClaudeCodeView} cc */
+function claudeCodeSec(cc) {
+  var box = sec('Who answers');
+  box.classList.add('reading-cc');
+  box.appendChild(row('claude_code', !!cc.on, 'Answer with Claude Code',
+    cc.on ? 'Every chat of yours is answered by a live Claude Code session. Off brings the usual answers back from the next message.'
+          : 'Experiment: a live Claude Code session answers every chat of yours. Nothing is lost when you turn it off.'));
+  if (!cc.on) return box;
+  var s = cc.session || {};
+  var line = s.session
+    ? 'Session ' + String(s.session).slice(0, 8) + (s.pid ? ' · process ' + s.pid : '')
+      + (s.turns ? ' · ' + s.turns + (s.turns === 1 ? ' answer' : ' answers') : '')
+      + (s.live === true ? ' · kept running' : s.live === false && s.turns ? ' · started for the last answer' : '')
+    : 'No session yet: the next message starts one.';
+  box.appendChild(el('p', 'reading-cc-line', line));
+  box.appendChild(el('p', 'reading-cc-line', 'Not here yet: cards on the screen, pictures, the browser Rouh drives and the home.'));
+  return box;
 }
 
 /** The mode selector: three radio rows drawn like the model's (`.model-opt`, app/composer_extras.js).
@@ -1158,6 +1197,8 @@ function openPop(on) {
     paintPop(READ.data);
     var head = $('readingHead');
     if (head) head.focus();
+    // A chat on Claude Code: its live session changes with every answer, so it is read again on opening.
+    if (READ.data.claude_code && READ.data.claude_code.on) load(currentChat());
   }
 }
 
@@ -1334,6 +1375,40 @@ function send(chat, wanted) {
     });
 }
 
+/** The switch "Answer with Claude Code" pressed: drawn at once, saved after; a save that fails puts it back.
+    @param {boolean} on */
+function claudeCodeTo(on) {
+  var d = READ.data, chat = currentChat();
+  if (!d || !d.claude_code || !chat) return;
+  var was = d.claude_code.on;
+  d.claude_code.on = on;
+  READ.focus = '[data-key="claude_code"]';
+  paint(d);
+  fetch('/api/reading', { method: 'POST', credentials: 'same-origin',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ chat: chat, claude_code: on }) })
+    .then(function (r) {
+      return r.json().then(function (x) {
+        if (!r.ok) throw new Error(x && x.error ? x.error : 'That could not be changed.');
+        return x;
+      });
+    })
+    .then(function (x) {
+      notify(on ? 'Your chats are answered by Claude Code from the next message.'
+                : 'Claude Code is off: your chats are answered as usual from the next message.', { tone: 'success' });
+      if (READ.chat !== chat) return;
+      READ.confirmed = x;
+      READ.focus = '[data-key="claude_code"]';
+      paint(x);
+    })
+    .catch(function (err) {
+      if (READ.data && READ.data.claude_code) READ.data.claude_code.on = was;
+      READ.focus = '[data-key="claude_code"]';
+      paint(READ.data);
+      notify('Not saved: ' + String(err && err.message || 'Rouh is not connected.'), { tone: 'error' });
+    });
+}
+
 /** Incognito on: a new incognito chat is opened (rouh/incognito.py); off: back out of it. Set by
     app/incognito.js when it is loaded. @type {((on: boolean) => void) | null} */
 var incognitoTo = null;
@@ -1450,6 +1525,7 @@ function pressed(t) {
   var key = t.dataset.key;
   if (!key || t.getAttribute('aria-disabled') === 'true') return;
   var on = t.getAttribute('aria-checked') !== 'true';
+  if (key === 'claude_code') { claudeCodeTo(on); return; }
   if (key === 'incognito') {
     if (incognitoTo) incognitoTo(on);
     else notify('Incognito is not ready on this page yet.', { tone: 'error' });

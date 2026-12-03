@@ -205,7 +205,8 @@ def scope_of(job_id: str):
         # An administrator's free chat: one of their own jobs, on their own words in it
         # (`rouh/freechat.py`). Never a contact's or a process's.
         row, who = free
-        return Scope(policy.OWNER, who, job_id, "Free Chat", (inboxes.ROUH, inboxes.PERSON),
+        title = "Free Chat" if job_id.startswith(freechat.JOB_PREFIX) else "Chat on Claude Code"
+        return Scope(policy.OWNER, who, job_id, title, (inboxes.ROUH, inboxes.PERSON),
                      frozenset(), "", [job_id], None), ""
     if not outbox._known(job_id):
         return None, f"Rouh has no job {job_id}, so it does nothing for it."

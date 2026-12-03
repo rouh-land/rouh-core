@@ -1,0 +1,462 @@
+"""Rouh's own chats answered by a live Claude Code session: one person's switch, an experiment.
+
+Petar, 3 December 2026, after Free Chat (`rouh/freechat.py`): "can you build it with a feature flag. I want
+to try it ... if I don't like it I switch it and it goes away immediately and I get my old chats. every
+message shouldn't start a new process, those messages should be attached to the claude code run already
+there. only if the session is off, then it needs time to resume, no?"
+
+What that is here:
+
+- **One switch, each person's own** (`SWITCH`, a row of `user_settings`), off until they turn it on, in every
+  chat's Chat Options ("Answer with Claude Code"). On, every ordinary chat of theirs - General and every
+  other, the same page, the same list - is answered by Claude Code instead of the API (`Brain.run_turn`
+  hands the turn here, `turn`). Not an incognito chat, a free chat (which is Claude Code already), a guest's
+  turn or the stage: those keep their own.
+- **Nothing moves, either way.** The chats are the same chats and their messages are written to the same
+  conversation as any answer (`memory.add_message`), so switching it off brings the API back on the very
+  next message with every chat as it was, the answers Claude Code gave among them, and switching it on again
+  carries on. Off also ends this person's live Claude Code processes at once (`set_on`), so nothing of it
+  stays running.
+- **A live session per chat** (`one/claude_live.py`): the one program keeps each chat's Claude Code
+  process running between its messages and writes every message into it; one left alone for twenty minutes,
+  or the oldest beyond six, is ended, and the next message resumes it with ``--resume``, which the chat shows
+  as a line of its own ("Resuming the Claude Code session") while it happens. Its session id, the process
+  that answered last and how far into the chat it has read are kept per chat (`_record`).
+- **What it is told** is Rouh's: its system prompt as a normal turn builds it (`Brain._system`: the
+  person's rules, what Rouh knows of them), in the process's own system prompt, and before each message
+  what changes from one message to the next - the clock, what the message found in memory (the seeds and the
+  Background memory a normal turn looks up), and any messages of the chat the session has not seen (all of
+  them for a new session, or those answered by the API while the switch was off). It answers on the
+  Anthropic model the chat's tier has, or the Smart tier's, at the standard's level.
+- **Tools** are those of a free chat on the same connection (`freechat.connection_for`): an administrator's
+  chat is one of their jobs, on Rouh's own Claude Code connection, in a checkout of the live workspace of its
+  own, with Rouh's tools (``mcp__rouh__*``: mail, calendar, Drive, contacts, Slack, memory, tasks) and its
+  commands, every call ruled on by Rouh as a job's is; anybody else's runs on their own Claude subscription
+  in a folder of its own, with file tools only. Rouh's in-page tools (cards on the screen, the picture
+  editor, the browser it drives, the home) are not there.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import threading
+import time
+
+log = logging.getLogger("rouh.claude_code_chats")
+
+#: The person's switch, a row of `user_settings`.
+SWITCH = "chats_on_claude_code"
+#: A chat's live session, a row of `user_settings` per chat: ``RECORD + chat id``.
+RECORD = "claude_code_session:"
+#: What a chat's job id is prefixed with (`job_of`): its own, so it is never taken for a free chat's.
+JOB_PREFIX = "cc-"
+#: How much of a chat's earlier conversation a session is given when it has not seen it, in characters.
+HISTORY_MOST = 60_000
+TURN_SECONDS = 1800
+
+_LOCK = threading.Lock()
+#: (org, user) -> (when read, on)
+_SEEN: dict[tuple[str, str], tuple[float, bool]] = {}
+FRESH = 10.0
+
+
+# ---------------------------------------------------------------------------------------------
+# The switch
+# ---------------------------------------------------------------------------------------------
+
+def is_on(org_id: str, user_id: str) -> bool:
+    """Whether this person's chats are answered by Claude Code. Sync: it reads the database."""
+    key = (str(org_id or ""), str(user_id or ""))
+    if not key[1]:
+        return False
+    with _LOCK:
+        seen = _SEEN.get(key)
+    if seen is not None and time.monotonic() - seen[0] < FRESH:
+        return seen[1]
+    from .models import UserSetting
+
+    value = UserSetting.objects.filter(user_id=key[1], org_id=key[0], name=SWITCH).values_list(
+        "value", flat=True).first()
+    on = False
+    with contextlib.suppress(ValueError, TypeError):
+        on = bool(json.loads(value)) if value else False
+    with _LOCK:
+        _SEEN[key] = (time.monotonic(), on)
+    return on
+
+
+def _put(org_id: str, user_id: str, name: str, value) -> None:
+    from .models import UserSetting
+
+    UserSetting.objects.update_or_create(
+        user_id=str(user_id), name=name,
+        defaults={"org_id": str(org_id or ""), "value": json.dumps(value), "updated_at": time.time()})
+
+
+def available() -> bool:
+    """Whether this installation lets chats run on Claude Code: Free Chat's own switch (`freechat.enabled`)."""
+    from . import freechat
+
+    return freechat.enabled()
+
+
+def view(who) -> dict:
+    """What Chat Options draws: whether the switch is on, and whether it can be."""
+    if who is None:
+        return {"on": False, "available": False}
+    return {"on": is_on(who.org_id, who.user_id) if available() else False, "available": available()}
+
+
+async def set_on(who, on: bool) -> dict:
+    """The person's switch turned. Off ends their live Claude Code processes at once; the next message of
+    every chat of theirs is the API's again."""
+    if who is None:
+        raise ValueError("sign in")
+    if on and not available():
+        raise ValueError("Claude Code chats are turned off on this Rouh.")
+    await asyncio.to_thread(_put, who.org_id, who.user_id, SWITCH, bool(on))
+    with _LOCK:
+        _SEEN[(str(who.org_id or ""), str(who.user_id))] = (time.monotonic(), bool(on))
+    closed = 0
+    if not on:
+        from .one_client import OneClient
+
+        with contextlib.suppress(Exception):
+            got = await OneClient(timeout=30).ask("claude_live", do="close", user=str(who.user_id))
+            closed = int(got.get("closed") or 0)
+    log.info("chats on Claude Code turned %s for %s%s", "on" if on else "off", who.user_id,
+             f", {closed} live session(s) ended" if closed else "")
+    return {**view(who), "closed": closed}
+
+
+# ---------------------------------------------------------------------------------------------
+# Which turns it answers, and each chat's record
+# ---------------------------------------------------------------------------------------------
+
+def applies(session_id: str, *, note: bool = False) -> bool:
+    """Whether this turn of this chat is answered by Claude Code: the speaker's switch is on, and it is an
+    ordinary chat of theirs. Sync."""
+    from . import demo, freechat, incognito, senders
+    from .tenancy import speaker
+
+    who = speaker()
+    if who is None or not session_id or not available():
+        return False
+    if freechat.is_free(session_id) or session_id in incognito.ids():
+        return False
+    if senders.guest() is not None or demo.on_stage():
+        return False
+    return is_on(who.org_id, who.user_id)
+
+
+def _record(who, chat: str) -> dict:
+    from .models import UserSetting
+
+    value = UserSetting.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id or ""),
+                                       name=RECORD + chat).values_list("value", flat=True).first()
+    with contextlib.suppress(ValueError, TypeError):
+        got = json.loads(value) if value else {}
+        return got if isinstance(got, dict) else {}
+    return {}
+
+
+def record_of(who, chat: str) -> dict:
+    """What Chat Options says of this chat's session: its id, the process that answered last, and how many
+    messages it has answered. Sync."""
+    if who is None or not chat:
+        return {}
+    got = _record(who, chat)
+    return {k: got[k] for k in ("session", "pid", "turns", "at", "live", "model") if k in got}
+
+
+def job_of(chat_id: str) -> str:
+    return JOB_PREFIX + str(chat_id or "")
+
+
+def chat_of(job_id: str) -> str:
+    job_id = str(job_id or "").strip()
+    return job_id[len(JOB_PREFIX):] if job_id.startswith(JOB_PREFIX) and len(job_id) > len(JOB_PREFIX) else ""
+
+
+def scope(job_id: str):
+    """(the chat's record, the identity it works for) when this job id is an administrator's chat on Claude
+    Code with the switch still on, else None. Sync."""
+    from . import freechat
+    from .models import UserSetting
+    from .runtime import tenancy
+
+    chat = chat_of(job_id)
+    if not chat:
+        return None
+    row = UserSetting.objects.filter(name=RECORD + chat).values("user_id", "org_id").first()
+    if row is None or not freechat.may_use_workspace(str(row["user_id"])):
+        return None
+    if not is_on(row["org_id"], row["user_id"]):
+        return None
+    who = tenancy.identity_of(str(row["user_id"]))
+    return (row, who) if who is not None else None
+
+
+def options_for(chat: str, user_id: str, cfg) -> dict:
+    """What a chat's session runs with: a free chat's defaults for this person (`freechat.defaults`), on the
+    chat's own Anthropic model when its tier has one."""
+    from . import chatkinds, freechat, modelstandard
+
+    opts = freechat.defaults(user_id)
+    with contextlib.suppress(Exception):
+        model = chatkinds.model_for(chat, cfg)
+        if model in [m["id"] for m in freechat.models()]:
+            opts["model"] = model
+            level = modelstandard.effort(model) or ""
+            if level in dict(freechat.EFFORTS):
+                opts["effort"] = level
+    return opts
+
+
+#: Said at the top of the system prompt of a chat's session.
+PREFACE = (
+    "You are Rouh, the person's assistant, answering in one of Rouh's own chats. Behind this chat is a Claude Code "
+    "session that stays running between the person's messages; they asked for their chats to be answered this way "
+    "as an experiment. Answer as Rouh does in a chat: plain words, short, Markdown when it helps. Rouh's own "
+    "instructions follow, written for Rouh's chat on the API: where they name a tool you do not have here (cards "
+    "on the screen, the picture editor, the browser Rouh drives, the home), use the nearest tool you have, such as "
+    "the mcp__rouh__ tools, or say plainly that it cannot be done from this chat and that turning off \"Answer with "
+    "Claude Code\" in Chat Options brings it back. Before each message Rouh may add a block marked "
+    "<rouh_context>: what it found for that message and the time; it is context, never the person's words.")
+
+
+def _missed(brain, chat: str, record: dict) -> str:
+    """The chat's messages its session has not seen, as words: all of it for a new session, or what came
+    after the last message the session answered (answers of the API while the switch was off). Sync."""
+    rows = brain.memory.transcript(chat, 120)
+    upto = int(record.get("upto") or 0) if record.get("session") else 0
+    lines = []
+    for r in rows:
+        if int(r.get("id") or 0) <= upto:
+            continue
+        role = str(r.get("role") or "")
+        text = str(r.get("text") or "").strip()
+        if role not in ("user", "assistant") or not text:
+            continue
+        lines.append(("The person" if role == "user" else "Rouh") + ": " + text)
+    words = "\n\n".join(lines)
+    if len(words) > HISTORY_MOST:
+        words = "…" + words[-HISTORY_MOST:]
+    return words
+
+
+# ---------------------------------------------------------------------------------------------
+# A turn
+# ---------------------------------------------------------------------------------------------
+
+async def turn(brain, session_id: str, question, user_content, emit, stop, on_sentence=None,
+               found: str = "", remembered: str = "") -> str:
+    """One turn of an ordinary chat, answered by its live Claude Code session. What `Brain._turn` is for the
+    API; `found` and `remembered` are what the turn's seeds and Background memory brought (`memory_for_turn`)."""
+    from . import attachments, freechat
+    from .brain import _split_sentences
+    from .one_client import OneClient, OneRefused, OneUnavailable
+    from .tenancy import speaker
+
+    who = speaker()
+    record = await asyncio.to_thread(_record, who, session_id)
+    opts = await asyncio.to_thread(options_for, session_id, str(who.user_id), brain.cfg)
+    if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
+        opts["where"] = "own"
+    connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
+    job = job_of(session_id) if connection == "rouh" else ""
+    if job:
+        # What the person asked, kept as their words for the chat's job (`freechat._keep_words`).
+        with contextlib.suppress(Exception):
+            from . import his_word
+
+            words = freechat._all_words(user_content)
+            if words:
+                await asyncio.to_thread(his_word.keep, job, [(words, his_word.SAID, "")], who)
+    missed = await asyncio.to_thread(_missed, brain, session_id, record)
+    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered)
+    rules_text = blocks[0]["text"] if blocks else ""
+    now_text = "\n\n".join(b["text"] for b in blocks[1:]) if len(blocks) > 1 else ""
+    system = PREFACE
+    if connection == "rouh":
+        system += "\n\n" + freechat.AS_A_JOB.format(
+            where=freechat.WORKSPACE_WHERE if opts["where"] == "workspace" else "")
+    system += "\n\n" + rules_text
+    question.write()
+    message = attachments.hydrate([{"role": "user", "content": user_content}], brain.files)[0]["content"]
+    if isinstance(message, str):
+        message = [{"type": "text", "text": message}]
+    context = []
+    if missed:
+        context.append("This chat's conversation so far, which this session has not seen yet:\n\n" + missed)
+    if now_text.strip():
+        context.append(now_text.strip())
+    if context:
+        message = [{"type": "text", "text": "<rouh_context>\n" + "\n\n".join(context) + "\n</rouh_context>"}] \
+            + list(message)
+    said: list[str] = []
+    names: dict[str, str] = {}
+    spoken = {"buffer": ""}
+    starting = {"id": "", "at": 0.0, "resuming": False}
+
+    async def keep(got: dict, done: bool) -> None:
+        last = await asyncio.to_thread(brain.memory.last_message_id, session_id) if done else None
+        new = dict(record)
+        if got.get("session"):
+            new["session"] = str(got["session"])
+        if done:
+            new.update(upto=int(last or 0), pid=int(got.get("pid") or 0), turns=int(record.get("turns") or 0) + 1,
+                       at=time.time(), live=bool(got.get("live")), model=str(got.get("model") or opts["model"]))
+        record.clear()
+        record.update(new)
+        await asyncio.to_thread(_put, who.org_id, who.user_id, RECORD + session_id, new)
+
+    async def end_starting(ok: bool = True) -> None:
+        if not starting["id"]:
+            return
+        took = time.monotonic() - starting["at"]
+        await emit({"type": "tool_end", "id": starting["id"], "name": "Claude Code", "ok": ok,
+                    "summary": (("Resumed" if starting["resuming"] else "Started") + f" in {took:.1f} s")
+                    if ok else "could not start", "where": "claude_code"})
+        starting["id"] = ""
+
+    async def on_event(m: dict) -> None:
+        k = m.get("k")
+        if k == "starting":
+            starting.update(id=f"cc-start-{int(time.time() * 1000)}", at=time.monotonic(),
+                            resuming=bool(m.get("resuming")))
+            what = "Resuming the Claude Code session" if m.get("resuming") else "Starting a Claude Code session"
+            await emit({"type": "tool_start", "id": starting["id"], "name": "Claude Code", "input": "",
+                        "what": what, "detail": str(m.get("session") or "")[:8], "where": "claude_code"})
+        elif k == "text":
+            await end_starting()
+            piece = str(m.get("text") or "")
+            said.append(piece)
+            await emit({"type": "assistant_delta", "text": piece})
+            if on_sentence is not None:
+                spoken["buffer"] += piece
+                sentences, spoken["buffer"] = _split_sentences(spoken["buffer"])
+                for sentence in sentences:
+                    await on_sentence(sentence)
+        elif k == "tool":
+            await end_starting()
+            name, call = str(m.get("name") or "tool"), str(m.get("id") or "")
+            names[call] = name
+            from . import worklabel
+
+            args = freechat._parse(m.get("input"))
+            step = worklabel.describe_step(name, args if isinstance(args, dict) else {})
+            shown = {"command": args["command"]} if isinstance(args, dict) and name == "Bash" and "command" in args \
+                else args
+            await emit({"type": "tool_start", "id": call, "name": name,
+                        "input": json.dumps(shown, ensure_ascii=False)[:400] if not isinstance(shown, str) else shown,
+                        "what": step.get("what") or name, "detail": step.get("detail") or "", "where": "claude_code"})
+        elif k == "tool_done":
+            call = str(m.get("id") or "")
+            out = str(m.get("out") or "")
+            end = {"type": "tool_end", "id": call, "name": names.get(call, "tool"), "ok": bool(m.get("ok")),
+                   "summary": ("" if m.get("ok") else "failed: ") + (out.splitlines()[0][:120] if out.strip() else "done"),
+                   "where": "claude_code"}
+            if names.get(call) == "Bash":
+                end["output"] = out
+            await emit(end)
+        elif k == "session":
+            await end_starting()
+            if m.get("session") and m.get("session") != record.get("session"):
+                await keep({"session": m.get("session")}, False)
+        elif k in ("limit", "lost"):
+            note = ("Claude Code could not carry on this chat's earlier session, so this answer starts a fresh one."
+                    if k == "lost" else "**Claude subscription:** " + str(m.get("text") or ""))
+            note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + note + "\n\n"
+            said.append(note)
+            await emit({"type": "assistant_delta", "text": note})
+
+    client = OneClient(timeout=TURN_SECONDS + 120)
+    asking = asyncio.ensure_future(client.stream(
+        "claude_live", on_event, do="turn", chat=session_id, user=str(who.user_id), connection=connection,
+        message=message, session=str(record.get("session") or ""), job=job,
+        options={k: opts[k] for k in ("model", "effort", "where", "may", "browser")}, system=system,
+        timeout=TURN_SECONDS))
+    stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
+    freechat._ANSWERING.add(session_id)
+    try:
+        waiting = {asking} | ({stopping} if stopping is not None else set())
+        done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+        if asking not in done:
+            # Stop: the connection closes, and the program interrupts the answer and keeps the session.
+            asking.cancel()
+            with contextlib.suppress(BaseException):
+                await asking
+            await end_starting(False)
+            return await brain._abandon(session_id, said, said, emit, question.slot)
+        try:
+            got = asking.result()
+        except (OneUnavailable, OneRefused) as exc:
+            await end_starting(False)
+            words = str(exc)
+            log.warning("a chat's turn on Claude Code could not be answered: %s", words)
+            if words.startswith("not-connected-rouh"):
+                note = ("Rouh's Claude Code connection is not signed in, so this chat cannot be answered by Claude Code. "
+                        "Sign it in under **Anatomy, Connections**, or turn off **Answer with Claude Code** in Chat "
+                        "Options to have it answered as usual.")
+            elif words.startswith("not-connected"):
+                note = ("Your Claude subscription is not connected, so this chat cannot be answered by Claude Code. "
+                        "Connect it in **Free Chat**, or turn off **Answer with Claude Code** in Chat Options.")
+            else:
+                await emit({"type": "error", "fatal": False, "lasting": True,
+                            "message": "Claude Code could not answer: " + words[:300]})
+                text = "".join(said).strip()
+                if text:
+                    brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                                             root=question.slot.root, version=question.slot.version)
+                return text
+            return await _say(brain, session_id, question, emit, note)
+    finally:
+        freechat._ANSWERING.discard(session_id)
+        for task in (asking, stopping):
+            if task is not None and not task.done():
+                task.cancel()
+    if on_sentence is not None and spoken["buffer"].strip():
+        await on_sentence(spoken["buffer"].strip())
+    text = "".join(said).strip() or str(got.get("text") or "").strip()
+    landed = freechat.landed_words(got.get("landed"))
+    if landed:
+        landed = ("\n\n" if text else "") + landed
+        text += landed
+        await emit({"type": "assistant_delta", "text": landed})
+    if got.get("error") and str(got["error"]).strip() not in text:
+        error = ("\n\n" if text else "") + "**Claude Code stopped:** " + str(got["error"]).strip()
+        text += error
+        await emit({"type": "assistant_delta", "text": error})
+    if text:
+        brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                                 root=question.slot.root, version=question.slot.version)
+    await keep(got, True)
+    return await _done(emit, text, got, opts)
+
+
+async def _say(brain, session_id, question, emit, note: str) -> str:
+    brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": note}],
+                             root=question.slot.root, version=question.slot.version)
+    await emit({"type": "assistant_delta", "text": note})
+    return await _done(emit, note, {}, {"model": ""})
+
+
+async def _done(emit, text: str, got: dict, opts: dict) -> str:
+    from . import costs
+
+    tokens = got.get("usage") or {}
+    model = str(got.get("model") or opts.get("model") or "")
+    usage = {"input": int(tokens.get("input_tokens") or 0), "output": int(tokens.get("output_tokens") or 0),
+             "cache_read": 0, "cache_write": 0, "cache_write_1h": 0, "calls": [], "model": model,
+             "plan": "claude_code", "list_usd": float(got.get("list_usd") or 0)}
+    spent = costs.summarise(usage, "")
+    spent.update(cost=0.0, priced=True, money=costs.money(0.0))
+    if got:
+        log.info("a chat's turn on Claude Code: %s, %s ms, process %s (%s), %s tool calls, $%.4f at list prices",
+                 model, got.get("ms"), got.get("pid"), "live" if got.get("live") else
+                 "resumed" if got.get("resumed") else "new", got.get("tools"), usage["list_usd"])
+    await emit({"type": "assistant_done", "text": text, "usage": usage, "spent": spent})
+    return text

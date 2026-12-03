@@ -57,7 +57,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof", "claude_ask", "claude_chat", "claude_account"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof", "claude_ask", "claude_chat", "claude_account", "claude_live"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 
@@ -175,7 +175,7 @@ class Client:
             task = asyncio.create_task(self._answer(kind, message))
             self._slow.add(task)
             task.add_done_callback(self._slow.discard)
-            if kind == "claude_chat":
+            if kind in ("claude_chat", "claude_live"):
                 self._chats.add(task)
                 task.add_done_callback(self._chats.discard)
             return
@@ -612,6 +612,37 @@ class Client:
                                       holders=self.p.free_chat_holders,
                                       system=str(m.get("system") or ""), push=push,
                                       timeout=float(m.get("timeout") or 1800))
+
+    async def _do_claude_live(self, m):
+        """A chat answered by a live Claude Code session (one/claude_live.py): ``do`` is ``turn`` (the
+        fields of ``claude_chat``, the session kept running after it, events pushed as
+        ``claude_live_event``), ``list`` (the live sessions) or ``close`` (``chats``, or every one of
+        ``user``'s): what turning Rouh's switch off does, so they go at once."""
+        from . import claude_live
+
+        pool = getattr(self.p, "_claude_live", None)
+        if pool is None:
+            pool = self.p._claude_live = claude_live.Pool(self.p.settings, self.p.documents,
+                                                          self.p.free_chat_holders)
+        do = str(m.get("do") or "turn")
+        if do == "list":
+            return {"sessions": pool.listing(str(m.get("user") or ""))}
+        if do == "close":
+            chats = [str(c) for c in m.get("chats") or []] if isinstance(m.get("chats"), list) else []
+            return {"closed": await pool.close(user=str(m.get("user") or ""), chats=chats)}
+        if do != "turn":
+            raise rules.Refused(f"claude_live has no step called {do!r}")
+        rid = m.get("id")
+
+        def push(event: dict) -> None:
+            self.push({"t": "claude_live_event", "for": rid, **event})
+
+        options = m.get("options") if isinstance(m.get("options"), dict) else {}
+        return await pool.turn(chat_id=str(m.get("chat") or ""), user=str(m.get("user") or ""),
+                               connection=str(m.get("connection") or "own"), message=m.get("message"),
+                               session=str(m.get("session") or ""), options=options, job=str(m.get("job") or ""),
+                               system=str(m.get("system") or ""), push=push,
+                               timeout=float(m.get("timeout") or 1800))
 
     async def _do_claude_account(self, m):
         """A Rouh user's own Claude subscription for Free Chat (one/claude_chat.py `Account`): ``do`` is

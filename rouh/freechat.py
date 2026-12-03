@@ -351,9 +351,14 @@ def job_of(chat_id: str) -> str:
 
 
 def chat_of(job_id: str) -> str:
-    """The free chat a job id names, or "" when it names none."""
+    """The free chat a job id names, or an ordinary chat answered by Claude Code (`rouh/claude_code_chats.py`,
+    whose job ids are its own), or "" when it names none."""
     job_id = str(job_id or "").strip()
-    return job_id[len(JOB_PREFIX):] if job_id.startswith(JOB_PREFIX + "chat-") else ""
+    if job_id.startswith(JOB_PREFIX + "chat-"):
+        return job_id[len(JOB_PREFIX):]
+    from . import claude_code_chats
+
+    return claude_code_chats.chat_of(job_id)
 
 
 def answering(chat_id: str) -> bool:
@@ -366,6 +371,10 @@ def scope(job_id: str):
     chat = chat_of(job_id)
     if not chat:
         return None
+    if not str(job_id).startswith(JOB_PREFIX):
+        from . import claude_code_chats
+
+        return claude_code_chats.scope(job_id)
     row = _row(chat)
     if row is None or not may_use_workspace(str(row.user_id)):
         return None

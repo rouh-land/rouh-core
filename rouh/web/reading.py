@@ -36,18 +36,43 @@ async def reading_api(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("sign in", 401)
+    from rouh import claude_code_chats
+
     if request.method == "POST":
         sent = body_of(request)
         chat = str(sent.get("chat") or "")
         if not await sync_to_async(_exists)(chat):
             return refuse("There is no such chat.", 404)
-        change = sent.get("change") if isinstance(sent.get("change"), dict) else {}
-        await sync_to_async(reading.put)(chat, change, me)
+        if isinstance(sent.get("claude_code"), bool):
+            # The person's own switch, "Answer with Claude Code" (`rouh/claude_code_chats.py`): every chat of
+            # theirs, from the next message.
+            try:
+                await claude_code_chats.set_on(me, sent["claude_code"])
+            except ValueError as exc:
+                return refuse(str(exc), 400)
+        else:
+            change = sent.get("change") if isinstance(sent.get("change"), dict) else {}
+            await sync_to_async(reading.put)(chat, change, me)
     else:
         chat = str(request.GET.get("chat") or "")
         if not await sync_to_async(_exists)(chat):
             return refuse("There is no such chat.", 404)
-    return answer(await sync_to_async(reading.view)(chat, me))
+    got = await sync_to_async(reading.view)(chat, me)
+    if isinstance(got, dict):
+        got["claude_code"] = await sync_to_async(_claude_code)(chat, me)
+    return answer(got)
+
+
+def _claude_code(chat: str, me) -> dict:
+    """Whether this person's chats are answered by Claude Code, and this chat's session when it has one."""
+    from rouh import claude_code_chats, freechat, incognito
+
+    got = claude_code_chats.view(me)
+    # A chat the switch does not reach says so, rather than offering what it will not do there.
+    got["applies"] = not freechat.is_free(chat) and chat not in incognito.ids()
+    if got["on"]:
+        got["session"] = claude_code_chats.record_of(me, chat)
+    return got
 
 
 @only("POST")

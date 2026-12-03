@@ -1350,6 +1350,15 @@ class Brain:
 
         if freechat.is_free(session_id):
             return await freechat.turn(self, session_id, question, user_content, emit, stop)
+        # The person's switch "Answer with Claude Code": their ordinary chat is answered by its live Claude
+        # Code session, after the same look-ups as any turn (`rouh/claude_code_chats.py`).
+        from . import claude_code_chats
+
+        try:
+            on_claude_code = await asyncio.to_thread(claude_code_chats.applies, session_id, note=note)
+        except Exception:  # noqa: BLE001 - the API answers, as it always did
+            log.exception("whether %s is answered by Claude Code could not be read", session_id)
+            on_claude_code = False
         # The cheap seed lookup in Synapse Master, started now so that it runs
         # beside everything the turn does before its first request (D84).
         # Neither on the stage in demo mode, which is told nothing of the person's memory (`rouh/demo.py`).
@@ -1379,6 +1388,10 @@ class Brain:
         # The goals part of the system prompt, which reads every goal and its plan,
         # worked out beside the router too rather than after it (`_goals_block`).
         goals_early = asyncio.ensure_future(asyncio.to_thread(_goals_block, session_id)) if sealed is None else None
+        if on_claude_code and asyncio.isfuture(model):
+            # No model of the API answers it, so the router's decision is not waited for.
+            model.cancel()
+            model = None
         if asyncio.isfuture(model):
             pending = model
             trace = turntrace.current()
@@ -1402,6 +1415,10 @@ class Brain:
             # stays under the guest's own name there (`llmlog.about(who=...)` around it, `rouh/rooms.py`).
             with llmlog.about(purpose="askai" if sealed is not None else "turn", session_id=session_id,
                               turn_id=turn_id or "turn-" + uuid.uuid4().hex[:12]):
+                if on_claude_code:
+                    found, remembered = await memory_for_turn(session_id, seeds, recall, time.monotonic())
+                    return await claude_code_chats.turn(self, session_id, question, user_content, emit, stop,
+                                                        on_sentence, found, remembered)
                 return await self._turn(session_id, user_content, emit, on_sentence,
                                         model, stop, answer_now, question, seeds, recall,
                                         steer)
