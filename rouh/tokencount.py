@@ -45,9 +45,13 @@ PICTURE_MOST = 1_600
 #: A PDF page, its words and its picture together.
 PDF_PAGE = 1_800
 
-_LETTER = re.compile(r"[A-Za-z]")
-_DIGIT = re.compile(r"[0-9]")
-_SPACE = re.compile(r"\s")
+#: The ASCII letters, digits and white space, deleted from a text's bytes to count them (`_count`).
+_LETTERS = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+_DIGITS = b"0123456789"
+_ASCII_SPACE = b" \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f"
+#: White space beyond ASCII (a no-break space, an em space): rare, so found by a search only in a text that has
+#: anything beyond ASCII at all.
+_WIDE_SPACE = re.compile(r"[^\x00-\x7f\S]")
 
 
 #: The count of each long text, by the text: the panel that sizes a chat counts every message of it again
@@ -78,12 +82,18 @@ def text(s: str) -> int:
 
 
 def _count(s: str) -> int:
-    letters = len(_LETTER.findall(s))
-    digits = len(_DIGIT.findall(s))
-    space = len(_SPACE.findall(s))
-    ascii_ = len(s.encode("ascii", "ignore"))   # in C: a loop over every letter in Python was most of a panel
-    marks = ascii_ - letters - digits - space
+    # Every count in C, by what deleting a kind of character takes away: a loop over every letter in Python was
+    # most of a panel, and a search that listed every letter it found was 1.3 s of the panel for a task of 580
+    # pages (3 December 2026). The same counts as `[A-Za-z]`, `[0-9]` and `\s` found.
+    raw = s.encode("ascii", "ignore")
+    ascii_ = len(raw)
+    letters = ascii_ - len(raw.translate(None, _LETTERS))
+    digits = ascii_ - len(raw.translate(None, _DIGITS))
+    space = ascii_ - len(raw.translate(None, _ASCII_SPACE))
     other = len(s) - ascii_
+    if other:
+        space += len(_WIDE_SPACE.findall(s))
+    marks = ascii_ - letters - digits - space
     return max(1, round(letters * LETTER + digits * DIGIT + marks * MARK + other * OTHER))
 
 

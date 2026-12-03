@@ -64,10 +64,11 @@ from __future__ import annotations
 
 import copy
 import html
+import json
 import logging
 import re
+import threading
 from dataclasses import dataclass, field
-from html.parser import HTMLParser
 from pathlib import Path
 
 log = logging.getLogger("rouh.reading")
@@ -337,44 +338,34 @@ def size_word(n: int) -> str:
     return "short" if n < SHORT else "long" if n < LONG else "very long"
 
 
-class _Text(HTMLParser):
-    """The words of a page: no script, no style, a line for each block."""
+#: The words of a page, found by searches that run in C (`html_text`). Python's own HTML parser calls back into
+#: Python for every tag: 5.9 s of the panel for a task of 580 pages (25 MB) whenever they had not been sized
+#: since the server started, and several times that behind a busy chat turn (3 December 2026). These give the
+#: very same words, line for line, on every page of that task and 400 more.
+_ATTRS = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
+_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+#: What is never words: scripts, styles, templates, drawings. One left open runs to the end of the page.
+_HIDDEN = re.compile(r"<(script|style|template|svg|noscript)\b" + _ATTRS + r"(?<!/)>.*?(?:</\1\s*>|\Z)",
+                     re.S | re.I)
+_HEADING = re.compile(r"<h([1-4])\b" + _ATTRS + r">", re.I)
+#: The tags that start a line of their own, opening or closing.
+_BLOCKS = ("p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "br", "td", "th",
+           "header", "footer", "nav", "main", "aside", "blockquote", "pre", "dt", "dd", "figcaption")
+_BLOCK = re.compile(r"</?(?:" + "|".join(_BLOCKS) + r")\b" + _ATTRS + r">", re.I)
+_TAG = re.compile(r"</?[A-Za-z]" + _ATTRS + r">|<![^>]*>|<\?[^>]*>")
 
-    BLOCKS = {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "br", "td",
-              "th", "header", "footer", "nav", "main", "aside", "blockquote", "pre", "dt", "dd", "figcaption"}
 
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.out: list[str] = []
-        self.skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style", "template", "svg", "noscript"):
-            self.skip += 1
-        elif tag in self.BLOCKS:
-            self.out.append("\n")
-        if tag in ("h1", "h2", "h3", "h4") and not self.skip:
-            self.out.append("#" * int(tag[1]) + " ")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style", "template", "svg", "noscript"):
-            self.skip = max(0, self.skip - 1)
-        elif tag in self.BLOCKS:
-            self.out.append("\n")
-
-    def handle_data(self, data):
-        if not self.skip:
-            self.out.append(data)
+def _heading(m: re.Match) -> str:
+    return "\n" + "#" * int(m.group(1)) + " "
 
 
 def html_text(source: str) -> str:
-    p = _Text()
-    try:
-        p.feed(source)
-        p.close()
-    except Exception:  # noqa: BLE001 - a broken page still has words
-        return re.sub(r"<[^>]+>", " ", html.unescape(source))
-    text = "".join(p.out)
+    """The words of a page: no script, no style, a line for each block, "#" before each heading."""
+    text = _COMMENT.sub("", source)
+    text = _HIDDEN.sub("", text)
+    text = _HEADING.sub(_heading, text)
+    text = _BLOCK.sub("\n", text)
+    text = html.unescape(_TAG.sub("", text))
     lines = [" ".join(line.split()) for line in text.splitlines()]
     return "\n".join(line for line in lines if line)
 
@@ -477,8 +468,6 @@ def _record(task, row: dict | None = None) -> str:
         lines.append("Summary: " + " ".join(str(row["summary"]).split()))
     meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
     if meta:
-        import json
-
         keep = {k: v for k, v in meta.items() if k not in ("history",)}
         lines.append("Meta: " + json.dumps(keep, ensure_ascii=False, default=str)[:6000])
     return "\n".join(lines)
@@ -544,10 +533,20 @@ def _find(folder: str) -> list[tuple[str, str, int, str]] | None:
         if len(bits) != 4:
             return None
         try:
-            out.append((bits[0], bits[3], int(bits[1]), bits[2]))
+            out.append((bits[0], bits[3], int(bits[1]), _ns(bits[2])))
         except ValueError:
             return None
     return out
+
+
+def _ns(seconds: str) -> str:
+    """When a file changed, as `find` says it ("1796340300.1322885000", seconds), in the nanoseconds the disk's
+    own `st_mtime_ns` says, so a file's key is the same whichever of the two looked. Written two ways, a file
+    looked at once by each was read and counted again, every time (3 December 2026)."""
+    whole, _dot, part = seconds.partition(".")
+    if not whole.lstrip("-").isdigit() or (part and not part.isdigit()):
+        raise ValueError(seconds)
+    return str(int(whole) * 1_000_000_000 + int((part + "000000000")[:9]))
 
 
 def _walked(folder: str) -> list[tuple[str, str, int, str]]:
@@ -581,8 +580,13 @@ def _scan(folder: Path) -> _Scan | None:
     from . import subtasknotes
 
     key = str(folder)
+    panel = _panel_scans()
+    if panel is not None and key in panel:
+        return panel[key]
     held = _SCANS.get(key)
     if held and time.monotonic() - held[0] < _FRESH:
+        if panel is not None:
+            panel[key] = held[1]
         return held[1]
     if not os.path.isdir(key):
         return None
@@ -627,14 +631,30 @@ def _scan(folder: Path) -> _Scan | None:
     if len(_SCANS) > 200:
         _SCANS.clear()
     _SCANS[key] = (time.monotonic(), scan)
+    if panel is not None:
+        panel[key] = scan
     return scan
+
+
+def _panel_scans() -> dict | None:
+    """The looks taken by the panel being worked out now (`objects.holding`, which `view` is inside), by folder:
+    one look serves the whole of one panel, however long it takes. Behind a busy chat turn a panel can take
+    longer than `_FRESH`, and a look that went stale half way through was taken again, and every file under it
+    looked at again, one call to the disk each (3 December 2026). None outside a panel."""
+    from . import objects
+
+    return objects.held(("reading", "scans"), dict) if objects.holding_now() else None
 
 
 def _fresh_scans() -> list[_Scan]:
     import time
 
     now = time.monotonic()
-    return [scan for at, scan in _SCANS.values() if now - at < _FRESH]
+    got = [scan for at, scan in _SCANS.values() if now - at < _FRESH]
+    panel = _panel_scans()
+    if panel:
+        got += [scan for scan in panel.values() if not any(scan is g for g in got)]
+    return got
 
 
 def _look(folder: Path) -> tuple[_Scan, list[Path]] | None:
@@ -698,8 +718,113 @@ def _read(path: Path, size: int | None = None) -> str:
 
 
 #: The tokens of a file left out, by (path, its size, when it changed): what a choice would bring in is sized
-#: the same whether it is on or off, and a file is read for it once until it changes.
+#: the same whether it is on or off, and a file is read for it once until it changes. Kept on disk too
+#: (`SIZES_FILE`), so a restart does not size every file again.
 _SIZED: dict[tuple, int] = {}
+_SIZED_MOST = 20_000
+#: Whether `_SIZED` has been read from disk in this process, and whether it holds anything not written back.
+_sized_state = {"loaded": False, "new": False}
+_SIZED_LOCK = threading.Lock()
+
+#: Where the sizes are kept between restarts, in Rouh's data folder. Every deploy starts the server again, and
+#: a task of 580 pages was read and counted whole again by the first panel after each one: 9.1 s on 3 December
+#: 2026, because each file read gives Python's one lock away while a chat turn runs.
+SIZES_FILE = "reading-sizes.json"
+
+
+def _sizes_path() -> Path | None:
+    try:
+        from .config import config
+
+        return Path(config.data_dir) / SIZES_FILE
+    except Exception:  # noqa: BLE001 - kept in memory only
+        return None
+
+
+def _load_sizes() -> None:
+    """The sizes kept on disk, into `_SIZED`, once a process. A missing or broken file is no sizes."""
+    with _SIZED_LOCK:
+        if _sized_state["loaded"]:
+            return
+        _sized_state["loaded"] = True
+        where = _sizes_path()
+        if where is None:
+            return
+        try:
+            rows = json.loads(where.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, list) and len(row) == 4 and isinstance(row[3], int):
+                _SIZED.setdefault((str(row[0]), row[1], str(row[2])), row[3])
+
+
+def save_sizes() -> None:
+    """Writes the sizes worked out since the last write to disk, one row a file (its newest), when there are any."""
+    with _SIZED_LOCK:
+        if not _sized_state["new"]:
+            return
+        _sized_state["new"] = False
+        newest: dict[str, list] = {}
+        for (path, size, changed), n in _SIZED.items():
+            newest.pop(path, None)
+            newest[path] = [path, size, changed, n]
+        rows = list(newest.values())[-_SIZED_MOST:]
+    where = _sizes_path()
+    if where is None:
+        return
+    try:
+        from .fileutil import write_atomic
+
+        # Made whole first and written in one piece: a write in many small pieces gives the lock away for each.
+        write_atomic(where, json.dumps(rows, separators=(",", ":")))
+    except OSError:
+        log.warning("the sizes of the task files could not be kept in %s", where, exc_info=True)
+
+
+def _presize(folders: list[Path]) -> int:
+    """Sizes together, on a few threads, the notes and pages of these task folders that have not been sized
+    since they last changed, so `_sized` finds them ready; how many it sized.
+
+    One by one, each file read gives Python's one lock away and waits to get it back, several times: behind a
+    busy chat turn a task of 560 pages took 15 s to size the first time it was ever looked at (3 December
+    2026). On several threads those waits overlap; the words and the count run in C either way."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    if not _sized_state["loaded"]:
+        _load_sizes()
+    todo: list[tuple[tuple, Path, bool]] = []
+    for folder in folders:
+        if _look(folder) is None:
+            continue
+        for suffix in (".md", ".html"):
+            for p in _files(folder, suffix):
+                st = _stat(p)
+                key = (str(p), *st) if st is not None else None
+                if key is not None and key not in _SIZED:
+                    todo.append((key, p, suffix == ".html"))
+    if len(todo) < PRESIZE_FROM:
+        return 0
+
+    def size(job: tuple[tuple, Path, bool]) -> tuple[tuple, int]:
+        key, p, page = job
+        raw = _read(p, key[1])
+        return key, tokens(html_text(raw) if page else raw)
+
+    with ThreadPoolExecutor(max_workers=PRESIZE_THREADS, thread_name_prefix="reading-size") as pool:
+        done = list(pool.map(size, todo))
+    with _SIZED_LOCK:
+        if len(_SIZED) + len(done) > _SIZED_MOST:
+            _SIZED.clear()
+        for key, n in done:
+            _SIZED[key] = n
+        _sized_state["new"] = True
+    return len(done)
+
+
+#: Sized together (`_presize`) from this many files not sized yet, on this many threads.
+PRESIZE_FROM = 8
+PRESIZE_THREADS = 8
 
 
 def _sized(path: Path, page: bool = False) -> int:
@@ -708,14 +833,18 @@ def _sized(path: Path, page: bool = False) -> int:
     st = _stat(path)
     if st is None:
         return 0
+    if not _sized_state["loaded"]:
+        _load_sizes()
     key = (str(path), *st)
     got = _SIZED.get(key)
     if got is None:
         raw = _read(path, st[0])
         got = tokens(html_text(raw) if page else raw)
-        if len(_SIZED) > 20_000:
-            _SIZED.clear()
-        _SIZED[key] = got
+        with _SIZED_LOCK:
+            if len(_SIZED) > _SIZED_MOST:
+                _SIZED.clear()
+            _SIZED[key] = got
+            _sized_state["new"] = True
     return got
 
 
@@ -740,9 +869,16 @@ def _text_of(path: Path, page: bool) -> tuple[str, int]:
     return got
 
 
+def _under(p: Path, folder: Path) -> str:
+    """Where a file is from a folder it is in, by its words: pathlib's own `relative_to` was most of a panel of
+    700 files behind a busy chat turn (3 December 2026)."""
+    whole, top = str(p), str(folder)
+    return whole[len(top) + 1:] if whole.startswith(top + "/") else str(p.relative_to(folder))
+
+
 def _file(kind: str, p: Path, folder: Path, root: Path, owner: str, group: str, read: bool) -> Item:
-    rel = str(p.relative_to(root))
-    it = Item(id=f"{kind}:{rel}", kind=kind, label=str(p.relative_to(folder)), owner=owner, path=rel,
+    rel = _under(p, root)
+    it = Item(id=f"{kind}:{rel}", kind=kind, label=_under(p, folder), owner=owner, path=rel,
               group=group, on=read)
     if read:
         it.text, it.tokens = _text_of(p, kind == "html")
@@ -1071,6 +1207,9 @@ def items(chat_id: str, s: dict | None = None) -> tuple[object, list[Item], list
         got += _task_items(task, number, root, main=True, group="task", read=bool(s["task"]))
         got += _others(task, number, root, read=bool(s["others"]))
         subs = subtasks(task)
+        if root is not None:
+            # Every subtask's notes and pages are sized, chosen or not: the ones not sized yet, all at once.
+            _presize([root / t.folder for t in [task, *subs] if t.folder])
         rows = _records([sub.id for sub in subs])
         picked = set(s["picked"])
         steps_on = s["subtasks"] != "none"
@@ -2211,8 +2350,11 @@ def view(chat_id: str, who=None) -> dict:
     row, the forks above it, how far each has got, its task) is read once (`objects.holding`)."""
     from . import objects
 
-    with objects.holding():
-        return _view(chat_id, who)
+    try:
+        with objects.holding():
+            return _view(chat_id, who)
+    finally:
+        save_sizes()
 
 
 def _view(chat_id: str, who=None) -> dict:
