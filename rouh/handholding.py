@@ -431,11 +431,18 @@ def _chat_setup(who) -> dict | None:
     (`providerkeys.chat_setup`), or None once it can. Review 51, problem 372, Petar: "When the chat
     cannot answer, say so in the lesson in plain words, with a link to set it up. Also show another way
     to do the step without the chat." That other way is the lesson's own (`without_chat` in the data
-    file, else its page to open)."""
-    try:
-        from . import providerkeys
+    file, else its page to open).
 
-        return providerkeys.chat_setup(getattr(who, "org_id", None) or None)
+    A person whose chats are answered by Claude Code (`claude_code_chats`, the default for an administrator
+    since 3 December 2026) needs no API key to chat, so the lessons do not say the chat cannot answer, as the
+    chat itself does not (`body.chat-cc` hides its note)."""
+    try:
+        from . import claude_code_chats, providerkeys
+
+        org = getattr(who, "org_id", None) or None
+        if who is not None and claude_code_chats.available() and claude_code_chats.is_on(org or "", who.user_id):
+            return None
+        return providerkeys.chat_setup(org)
     except Exception:  # noqa: BLE001 - a lesson drawn without the note is still a lesson
         log.exception("handholding: whether the chat can answer could not be read")
         return None

@@ -124,7 +124,7 @@
   },
   "chat": {
    "name": "The chat",
-   "say": "Talk or type to Rouh here, the way you would to a person. It answers, and starts any longer work for you.",
+   "say": "Talk or type to Rouh here, the way you would to a person. If you run this Rouh, a live Claude Code session answers; Settings, under the message box, says who answers and changes it.",
    "lesson": "talk",
    "rank": 1
   },
@@ -624,10 +624,11 @@
      "minutes": 2,
      "summary": [
       "Rouh never sends you a bill. You pay the AI companies directly, in two ways.",
-      "Your chats, and almost everything else Rouh asks a model, are paid per use through your own API keys: the company counts the words, as tokens, and bills your account. Long background work, done by Claude Code or Codex, runs on your Claude or ChatGPT plan instead."
+      "Your Claude or ChatGPT plan pays for Claude Code and Codex: your chats, if you run this Rouh, and long background work. Almost everything else Rouh asks a model is paid per use through your own API keys: the company counts the words, as tokens, and bills your account."
      ],
      "how": [
-      "Chats always need an API key, from Anthropic or OpenAI. A Claude plan cannot answer the chats.",
+      "If you run this Rouh, your chats are answered by Claude Code on your Claude plan. Turn on Answer with API in a chat's Settings and they are paid per use through your Anthropic or OpenAI key instead.",
+      "Anyone else's chats are answered through an API key, from Anthropic or OpenAI, until they connect their own Claude plan.",
       "Claude Code runs, which are Rouh's background jobs and runs, use your Claude plan once it is signed in. Without a plan they fall back to your Anthropic key, paid per use.",
       "Codex runs use your ChatGPT plan, unless you choose to bill them to your OpenAI key.",
       "Your keys are on the Models page under Providers (menu, Anatomy, Behaviour, Models). Other services, such as voice and search by meaning, have keys of their own under Anatomy, Connections, Keys, and bill you on their own accounts."
@@ -676,7 +677,7 @@
        }
       },
       "Under the answer, a small grey line counts the tokens in and out, how many requests it took, how much came from the cache, and the cost. Under a cent it shows cents, such as 0.42c.",
-      "In Chat Options, Last message says how many tokens the last turn sent, and how many came from the cache."
+      "In a chat's Settings, Last message says how many tokens the last turn sent, and how many came from the cache."
      ],
      "talk": true,
      "glyph": "reply",
@@ -802,7 +803,7 @@
      "minutes": 3,
      "tag": "Setup",
      "summary": [
-      "Claude Code and Codex runs can use the monthly plan you already pay for. On a plan a run costs nothing per use; it uses up the plan's allowance instead."
+      "Claude Code and Codex can use the monthly plan you already pay for: your runs, and your chats while Claude Code answers them. On a plan they cost nothing per use; they use up the plan's allowance instead."
      ],
      "how": [
       "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions card under Anatomy, Connections. Press Sign in with Claude and follow its steps.",
@@ -844,7 +845,7 @@
       "Before an answer, two small models read your message and Synapse searches your memory. Simple chat and incognito skip this.",
       "Searching by meaning uses a separate service, with its own key and bill (Search by meaning, under Anatomy, Connections, Keys).",
       "At night, dreaming tidies memory with model calls, up to a spend cap. Synapse, Dreams shows each night's cost; Tune sets the cap.",
-      "General sends only its newest messages and a short summary of the rest. Every other chat is sent whole each time, so a long chat costs more for every message. A new chat starts cheap again."
+      "On the API, General sends only its newest messages and a short summary of the rest, and every other chat is sent whole each time, so a long chat costs more for every message. A new chat starts cheap again. A chat on Claude Code keeps its own session and uses your plan instead."
      ],
      "glyph": "words",
      "id": "cost-memory"
@@ -858,7 +859,7 @@
      "how": [
       "Choose Saver, or Balanced with Cheaper used more often (Models, Customise, When Balanced uses Cheaper). Or pick Cheap for one chat.",
       "Put single uses on Cheaper, or Off where that is offered, on the Models page under Customise, Each use.",
-      "Sign in your Claude and ChatGPT plans, so long work runs on them instead of per use.",
+      "Sign in your Claude and ChatGPT plans, so your chats and long work run on them instead of per use.",
       "Use Simple chat for plain questions, and start a new chat instead of carrying on a very long one.",
       "Keep the heartbeat off or paused, give quests a budget, and turn off night jobs you do not need under What Rouh keeps and runs.",
       "Turn off Compare answers blind on the Models page: each comparison asks a second model too.",
@@ -907,7 +908,7 @@
    "id": "chat",
    "n": 3,
    "title": "Mastering the Rouh Chat",
-   "topics": "Typing and talking, the screen and its cards, files and pictures, chats and forks, what a chat knows, incognito, keys",
+   "topics": "Who answers your chats, typing and talking, the screen and its cards, files and pictures, chats and forks, what a chat knows, incognito, keys",
    "lessons": [
     {
      "id": "chat-setup",
@@ -915,11 +916,12 @@
      "tag": "Setup",
      "minutes": 2,
      "summary": [
-      "Rouh needs an AI service to answer in the chat. Until one is connected, the chat says Chat is not set up yet. Everything else in Rouh still works."
+      "Your chats are answered in one of two ways. If you run this Rouh, they are answered by a live Claude Code session (Anthropic's agent, which runs on your Claude plan). Everyone else's are answered by the API (the AI company answers through your own key and bills each message).",
+      "A chat answered by the API needs a key: until one is connected, the chat says Chat is not set up yet. Everything else in Rouh still works."
      ],
      "how": [
-      "Press Set up chat in that message. It opens the Models page.",
-      "Follow what the Models page says for the AI company you choose. Each answer costs a little, usually a few cents.",
+      "For Claude Code: sign in your Claude plan once, on the Subscriptions card under Anatomy, Connections, or on the Models page under Agents' sign-ins. Press Sign in with Claude and follow its steps.",
+      "For the API: press Set up chat in the message Chat is not set up yet. It opens the Models page; follow what it says for the AI company you choose. Each answer costs a little, usually a few cents.",
       "If someone else set up Rouh for you, ask them to do this."
      ],
      "glyph": "plug"
@@ -937,10 +939,10 @@
        "name": "On a phone",
        "how": [
         {
-         "text": "Open the chat: press the round button at the bottom left to open the menu, then press Rouh, circled in red below. The chat opens, with the message box at the bottom.",
+         "text": "Open the chat: press the round button at the bottom left to open the menu, then press Chat, the purple link circled in red below. It opens your main chat, with the message box at the bottom.",
          "image": {
-          "src": "handholding/talk-open-chat-phone.webp",
-          "alt": "The menu open on a phone, with Rouh at the bottom of it circled in red: pressing it opens the chat.",
+          "src": "handholding/chat-link-phone.webp",
+          "alt": "The menu open on a phone, with the purple Chat link near the bottom circled in red: pressing it opens the chat.",
           "w": 780,
           "h": 1228,
           "cut": true,
@@ -953,13 +955,13 @@
            },
            {
             "n": 2,
-            "x": 15.5,
+            "x": 11.8,
             "y": 86.0,
             "ring": {
-             "w": 26,
+             "w": 22,
              "h": 6.5
             },
-            "label": "Rouh: press it to open the chat"
+            "label": "Chat: press it to open the chat"
            }
           ]
          }
@@ -1010,10 +1012,10 @@
        "name": "On a computer",
        "how": [
         {
-         "text": "The chat is the column on the left, beside the page. To open it from anywhere, press the round button at the bottom left of the chat to open the menu, then press Rouh, circled in red below.",
+         "text": "The chat is the column on the left, beside the page. To open it from anywhere, press the round button at the bottom left to open the menu, then press Chat, the purple link circled in red below.",
          "image": {
-          "src": "handholding/talk-open-chat-desk.webp",
-          "alt": "The menu open at a computer, with Rouh near the bottom of it circled in red: pressing it opens the chat.",
+          "src": "handholding/chat-link-desk.webp",
+          "alt": "The menu open at a computer, with the purple Chat link near the bottom circled in red: pressing it opens the chat.",
           "w": 1100,
           "h": 1080,
           "cut": true,
@@ -1026,13 +1028,13 @@
            },
            {
             "n": 2,
-            "x": 12.0,
+            "x": 7.9,
             "y": 82.8,
             "ring": {
-             "w": 22,
+             "w": 16,
              "h": 8
             },
-            "label": "Rouh: press it to open the chat"
+            "label": "Chat: press it to open the chat"
            }
           ]
          }
@@ -1104,6 +1106,59 @@
      ],
      "without_chat": "Without the chat there is nobody to answer yet. Set it up first, then come back to this lesson.",
      "detect": "said_typed",
+     "glyph": "chat"
+    },
+    {
+     "id": "chat-claude-code",
+     "title": "Know who answers your chats",
+     "minutes": 2,
+     "summary": [
+      "If you run this Rouh, every chat of yours is answered by a live Claude Code session: your main chat, which the purple Chat link opens, and every other chat. It is the same chat as always, with the same messages; only what writes the answers is different.",
+      "Claude Code can do everything a chat can: your mail, calendar, Drive, tasks, the canvas, the live browser and the rest of Rouh's tools, with the same questions before anything is sent or bought. It can also work in your workspace's files. It runs on your Claude plan, so a chat uses the plan's allowance rather than costing per message."
+     ],
+     "how": [
+      {
+       "text": "Press Settings, the button with the sliders under the message box. Under Who answers, the switch Answer with API is off while Claude Code answers.",
+       "image": {
+        "src": "handholding/chat-who-answers.webp",
+        "alt": "A chat's Settings, numbered: the switch Answer with API under Who answers, and the Settings button under the message box.",
+        "w": 630,
+        "h": 938,
+        "marks": [
+         {
+          "n": 1,
+          "x": 89.3,
+          "y": 62.6,
+          "label": "Answer with API: off while Claude Code answers",
+          "ring": {
+           "w": 12,
+           "h": 5
+          }
+         },
+         {
+          "n": 2,
+          "x": 57.8,
+          "y": 94.6,
+          "ring": {
+           "w": 24,
+           "h": 6.5
+          },
+          "label": "Settings"
+         }
+        ]
+       }
+      },
+      "Turn Answer with API on to have your chats answered by the API instead, paid per message through your key. Turn it off to go back to Claude Code. It holds for every chat of yours from the next message, and nothing in any chat is lost either way.",
+      "Each chat keeps its own session. One left alone for a while is put to sleep, and your next message wakes it: the chat shows Resuming the Claude Code session for a moment first.",
+      "A change in Settings, such as Simple chat or a switch turned off, reaches the session with your next message, and the chat says what changed.",
+      "An incognito chat is always answered by the API. A message you send while Claude Code is still answering is answered after it, not folded in.",
+      "If someone else runs your Rouh, your chats are answered by the API until you turn Answer with API off, which needs your own Claude plan connected."
+     ],
+     "says": [
+      "Which of my upcoming meetings need preparing?",
+      "What can you do in this chat?"
+     ],
+     "talk": true,
      "glyph": "chat"
     },
     {
@@ -1240,7 +1295,8 @@
      "how": [
       "While Rouh is answering, type in the message box. Send comes back in place of Stop.",
       "Press Send. Your message shows as waiting until Rouh has read it.",
-      "To end the answer instead, empty the box and press Stop, or press Escape."
+      "To end the answer instead, empty the box and press Stop, or press Escape.",
+      "In a chat answered by Claude Code, a message you send while it answers waits and is answered next, after the answer in progress."
      ],
      "says": [
       "Actually, make it for four people.",
@@ -1488,7 +1544,7 @@
       "General is the one chat that is always there. Every task has chats of its own, and old chats are found with Search."
      ],
      "how": [
-      "The Rouh row in the menu always takes you back to General.",
+      "Chat, the purple link in the menu, always takes you back to General, your main chat.",
       "To start a chat about a task, open the task's page and press Start chat at the bottom right. The task's chats are listed on its page under Chats.",
       "There is no New chat button in the conversation: a new chat comes from a task, a fork, incognito, or asking Rouh to make a task.",
       "To find an old chat, open Search: the magnifying glass at the foot of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
@@ -1520,7 +1576,8 @@
       "Auto lets Rouh pick for each message: Cheap for clearly easy ones, Smart otherwise. You do not have to choose anything.",
       "Cheap always uses the cheaper model: it costs less, and it is less capable. Smart always uses the smarter model: it is more capable, and it costs more.",
       "Your pick holds for this chat, on every device, and your new chats start on it. Pick Auto to go back.",
-      "The line at the top of each answer says its time and cost. Press it to see which model answered; Cheaper or Smart there has that answer again on the other."
+      "The line at the top of each answer says its time and cost. Press it to see which model answered; Cheaper or Smart there has that answer again on the other.",
+      "When Claude Code answers, it uses Anthropic's model of the tier you pick: Cheap or Smart. A model it cannot run is said in the chat, never swapped without a word."
      ],
      "glyph": "chip"
     },
@@ -1566,21 +1623,22 @@
      "title": "Choose what a chat knows",
      "minutes": 2,
      "cover": {
-      "src": "handholding/chat-options.webp",
-      "alt": "Chat Options open above the message box: Full Rouh Capabilities, Simple chat and Custom.",
+      "src": "handholding/chat-settings.webp",
+      "alt": "A chat's Settings open above the message box: Full Rouh Capabilities, Simple chat and Custom, and Who answers.",
       "w": 1000,
       "h": 625
      },
      "summary": [
-      "Each chat uses as much of Rouh as you let it. The Chat Options button under the message box, which says Full, Simple or Custom, sets that for this chat.",
+      "Each chat uses as much of Rouh as you let it. The Settings button under the message box, with the sliders, sets that for this chat, and who answers it.",
       "General keeps its newest 40 messages, with a running summary of what came before. Every other chat is read whole each time; if one grows longer than its model can read, Rouh says so and asks you to carry on in a new chat."
      ],
      "how": [
-      "Press Full. Chat Options opens.",
+      "Press Settings. Chat Options opens.",
       "Full Rouh Capabilities uses everything: what Rouh remembers, your rules, Rouh Tools and LLM Tools. Simple chat is plain talk with the model, with web search.",
       "Custom has four switches: Memory, Your rules, Rouh Tools and LLM Tools. See everything this chat is told lists every rule and piece of context, each with a switch.",
       "Permission, privacy and safety stay on whatever you choose. Reset to defaults goes back to Full.",
-      "In a task's chat or a fork, the line under the title, Included content, says what else the chat reads, such as the task's pages. Press it to choose."
+      "In a task's chat or a fork, the line under the title, Included content, says what else the chat reads, such as the task's pages. Press it to choose.",
+      "Who answers has the switch Answer with API: off, a live Claude Code session answers your chats; on, the API does. The tip Know who answers your chats explains it."
      ],
      "glyph": "gear"
     },
@@ -1590,7 +1648,7 @@
      "minutes": 1,
      "cover": {
       "src": "handholding/chat-incognito.webp",
-      "alt": "An incognito chat, edged in orange, with Chat Options open on Simple chat and the Incognito switch on.",
+      "alt": "An incognito chat, edged in orange, with its Settings open on Simple chat and the Incognito switch on.",
       "w": 1000,
       "h": 625
      },
@@ -1599,7 +1657,7 @@
      ],
      "how": [
       "Press Incognito, the hat and glasses under the message box. A new chat opens, edged in orange, on Simple chat.",
-      "While it is open its messages are kept so it works. Nothing is written to your memory, nothing is searchable, and a reminder set in it is deleted with it.",
+      "While it is open its messages are kept so it works. Nothing is written to your memory, nothing is searchable, and a reminder set in it is deleted with it. It is always answered by the API, never by Claude Code.",
       "Leave by pressing Incognito again, or the cross at the top right. If it has messages, Rouh asks first: Keep chatting or Delete and close.",
       "Opening another chat, or closing the tab, deletes it too."
      ],
