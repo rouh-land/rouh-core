@@ -6186,8 +6186,38 @@ function canvasOn(rel) {
   return !!rel && (rel === CANVAS.task || rel === CANVAS.step);
 }
 
+/* The task or subtask a chat is about: its own, or for a fork (a nested chat, which has none of
+   its own while it is laid off its parent) the one of the chat it came off, however deep. */
+/** @param {string} id @returns {string} */
+function chatHome(id) {
+  var seen = {};
+  for (var depth = 0; id && !seen[id] && depth < 12; depth++) {
+    seen[id] = true;
+    var row = chatById(id);
+    if (!row) {
+      for (var i = 0; i < FORKS.strip.length; i++) if (FORKS.strip[i].id === id) row = FORKS.strip[i];
+    }
+    if (!row) return '';
+    if (row.task) return String(row.task);
+    id = row.fork_of || '';
+  }
+  return '';
+}
+
+/* Whether the conversation on screen is already one of the task on the canvas: the task's own,
+   one of its subtasks', or a nested chat forked off either. Moving about inside a task - its
+   steps, a step's pages along the explainer's own navigation, its subtasks - never moves the
+   conversation then. Petar, 3 December 2026: "if I load a task 117 I have to move to chats 117
+   but it shouldn't control subchats and subtasks". Only a different task's page moves it. */
+function chatInCanvasTask() {
+  if (!CHATS || !CHATS.active || !CANVAS.task) return false;
+  var home = chatHome(CHATS.active);
+  return !!home && (home === CANVAS.task || stepTask(home) === CANVAS.task);
+}
+
 function pickThread(task) {
   if (!task || task === shared.THREAD_ASKED) return;
+  if (chatInCanvasTask()) return;
   shared.THREAD_ASKED = task;
   // A page an address opened beside the conversation it named: that one
   // stays, and the rest of this task's pages leave it where it is too.
