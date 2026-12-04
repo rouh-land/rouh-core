@@ -137,8 +137,9 @@ async def start(who, *, mode: str = "full", cfg: Any = None, crew: Any = None, o
                                        "started on top of it.")
     blocked = cannot_measure()
     if blocked:
-        log.warning("the nightly Synapse attempt %s was not started: %s", attempt["number"], blocked[:120])
-        return await asyncio.to_thread(improvements.fail, org, user, attempt["number"], blocked)
+        # No worker can measure here, so Rouh's core measures, where the database is (task 217, 4 December 2026).
+        log.info("the nightly Synapse attempt %s measures in Rouh's core: %s", attempt["number"], blocked[:80])
+        return await asyncio.to_thread(measure_in_core, org, user, attempt)
     try:
         from ... import silos
 
@@ -159,6 +160,97 @@ async def start(who, *, mode: str = "full", cfg: Any = None, crew: Any = None, o
     return await asyncio.to_thread(improvements.update, org, user, attempt["number"], {"run_id": run_id})
 
 
+#: Why a night in the containers only measures, said on its row.
+CORE_ONLY = ("Measured in Rouh's core, where the database is: a worker that tries an idea cannot reach the "
+             "database in the containers (Decision 422), so tonight tried no idea and changed no code.")
+
+
+def measure_in_core(org: str, user: str, attempt: dict, *, wait: bool = False) -> dict:
+    """Tonight's self-test, run by Rouh's core itself in a thread of its own, and written onto the attempt.
+
+    The benchmark's frozen set is passed judged when Synapse's code changed since the last judged night (or a
+    week went by), and unjudged otherwise, which costs a hundredth of a cent; the current, time and as-of set
+    (`evalbench.run_current`, on live Master) is always judged, for about half a dollar. The row ends as a
+    baseline with the measures as its `before`, so the Improvements page and the morning brief read it as
+    they read any night. `wait` runs it here instead of in a thread (`manage.py synapse_attempt measure`)."""
+    import threading
+
+    from . import improvements
+
+    improvements.update(org, user, attempt["number"], {"mode": "baseline", "chosen": "measure only",
+                                                         "why_chosen": CORE_ONLY})
+
+    def night():
+        from django.db import connection
+
+        try:
+            got = _measure(org, user, attempt)
+            improvements.update(org, user, attempt["number"], got)
+        except Exception as exc:  # noqa: BLE001 - the row says what stopped it
+            log.exception("the nightly Synapse self-test failed")
+            improvements.fail(org, user, attempt["number"], f"The self-test in Rouh's core stopped: "
+                                                             f"{type(exc).__name__}: {exc}")
+        finally:
+            connection.close()
+
+    if wait:
+        night()
+    else:
+        threading.Thread(target=night, name=f"synapse-selftest-{attempt['number']}", daemon=True).start()
+    return improvements.one(org, user, attempt["number"]) or attempt
+
+
+def _judge_frozen(org: str, user: str, code: str) -> bool:
+    """Whether tonight's frozen pass is judged: when the code it measures differs from the last judged night's,
+    or the last judged night is a week old."""
+    from ... import lean
+    from .. import db
+
+    if not lean.runs("memory_judge", org):
+        return False
+    last = db.row("SELECT before, started_at FROM synapse.attempt WHERE org_id = %s AND user_id = %s AND "
+                  "outcome = 'baseline' AND (before->>'answer') IS NOT NULL ORDER BY number DESC LIMIT 1", (org, user))
+    if not last:
+        return True
+    from datetime import datetime, timedelta, timezone
+
+    old = last["started_at"] and datetime.now(timezone.utc) - last["started_at"] > timedelta(days=7)
+    return bool(old) or str((last.get("before") or {}).get("_synapse_code") or "") != code
+
+
+def _measure(org: str, user: str, attempt: dict) -> dict:
+    from .. import evalbench
+
+    code = evalbench.synapse_code()
+    judged = _judge_frozen(org, user, code)
+    frozen = evalbench.run(org, user, judge=judged)
+    before = evalbench.measures(frozen)
+    spend = float(frozen.get("spend_usd") or 0)
+    lines = [f"Frozen set ({'judged' if judged else 'not judged'}): recall {_pct(before.get('recall'))}"
+             + (f", answers {_pct(before.get('answer'))}, citations {_pct(before.get('citation'))}" if judged else "")
+             + f", {before.get('leaks') or 0} leaks, pack p95 {before.get('p95_ms')} ms."]
+    by_group = {}
+    if evalbench.current_available():
+        cur = evalbench.run_current(org, user)
+        spend += float(cur.get("spend_usd") or 0)
+        for k, v in cur["summary"]["current"].items():
+            if k not in ("errors",):
+                before[f"current.{k}"] = v
+        by_group = {k: v for k, v in cur["summary"].items() if k != "current"}
+        c = cur["summary"]["current"]
+        lines.append(f"Current, time and as-of set on live Master ({c['questions']} questions): recall "
+                     f"{_pct(c.get('recall'))}, answers {_pct(c.get('answer'))}, {c.get('stale_shown')} packs "
+                     "handed a replaced fact as current.")
+    report = "Last night Synapse measured itself in Rouh's core. " + " ".join(lines)
+    return {"outcome": "baseline", "benchmark": before.get("_benchmark", ""), "before": before,
+            "experience": {"current_by_group": by_group, "frozen_judged": judged}, "spend_usd": round(spend, 4),
+            "conclusion": CORE_ONLY, "report": report}
+
+
+def _pct(v) -> str:
+    return "n/a" if v is None else f"{100 * float(v):.1f}%"
+
+
 def run_state(run_id: str) -> str:
     """A run's state in the run list's words, or "" when the register has no row."""
     from ... import runs
@@ -169,6 +261,8 @@ def run_state(run_id: str) -> str:
 
 def said_line(attempt: dict) -> str:
     """What the Reminders page says it did last time, after "Last time, ...:"."""
+    if attempt.get("chosen") == "measure only" and attempt.get("outcome") in ("running", "baseline"):
+        return f"attempt {attempt['number']} is measuring Synapse in Rouh's core; its result is on the Improvements page"
     if attempt.get("outcome") == "failed":
         return f"attempt {attempt['number']} could not start: {attempt.get('conclusion') or 'see the Improvements page'}"
     return (f"started attempt {attempt['number']}" + (f" as run {attempt['run_id']}" if attempt.get("run_id") else "")

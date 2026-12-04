@@ -258,3 +258,112 @@ def pooled(results: list[dict]) -> dict:
     out["_benchmark"] = flat[0]["_benchmark"] + f", {len(results)} passes ({sum(1 for r in results if r['judged'])} judged)"
     out["_synapse_code"] = flat[0].get("_synapse_code", "")
     return out
+
+
+# --- the second set: which fact is current, time and as-of, on live Master (task 217, 4 December 2026) -----
+
+def _current_manifest() -> Path:
+    """The second benchmark file, beside the first and never in the repository for the same reason:
+    `synapse_current_v1.json`, or wherever `SYNAPSE_CURRENT_FILE` says."""
+    named = _env("SYNAPSE_CURRENT_FILE")
+    return Path(named) if named else MANIFEST.parent / "synapse_current_v1.json"
+
+
+CURRENT_NAME = "synapse_current"
+#: The group prefix its questions carry in Master's evaluation set, so they are told from any other there.
+CURRENT_PREFIX = "current/"
+
+
+def current_available() -> bool:
+    return _current_manifest().is_file()
+
+
+def _install_current(ds: dict, bench: dict) -> dict[str, int]:
+    """The set's questions in Master's evaluation set, once each (matched by their words), and the question id
+    each file entry became. A gold key Master no longer holds is refused, by name, like the frozen set's."""
+    have = {(r["question"], r["grp"]): r["id"] for r in db.rows(
+        "SELECT id, question, grp FROM synapse.eval_question WHERE dataset_id = %s AND grp LIKE %s",
+        (ds["id"], CURRENT_PREFIX + "%"))}
+    out: dict[str, int] = {}
+    missing = []
+    for q in bench["sets"]["current"]:
+        grp = (CURRENT_PREFIX + q["grp"])[:60]
+        if (q["q"], grp) in have:
+            out[str(q["id"])] = have[(q["q"], grp)]
+            continue
+        found = evaluate._resolve(ds, q["gold"])
+        if len(found) < len(q["gold"]):
+            missing.append(str(q["id"]))
+            continue
+        got = evaluate.add_question(ds, q["q"], gold=q["gold"], facts=q["facts"], asker=q.get("asker") or "",
+                                    group=grp)
+        out[str(q["id"])] = got["id"]
+    if missing:
+        raise ValueError("Questions whose gold items Master no longer holds: " + ", ".join(missing))
+    return out
+
+
+def stale_shown(pack: dict, stale_ids: set[str]) -> bool:
+    """Whether the pack hands an item whose fact was replaced as if it were current: the replaced item is in it
+    and nothing in its lines says that a claim of it was replaced."""
+    for it in (pack.get("items") or []):
+        if str(it.get("id")) in stale_ids and "replaced" not in str(it.get("lines") or ""):
+            return True
+    return False
+
+
+def run_current(org_id: str, user_id: str, *, judge: bool = True, log=None) -> dict:
+    """One pass of the current, time and as-of set on live Synapse Master, with this code. Its score moves as
+    Master moves, so two passes are compared only on the same day; besides the usual measures it counts the
+    questions whose pack handed a replaced fact as current (`stale_shown`, lower is better)."""
+    from rouh import lean
+
+    from . import master
+
+    lean.require("synapse_tests", org_id)
+    judge = judge and lean.runs("memory_judge", org_id)
+    path = _current_manifest()
+    if not path.is_file():
+        raise RuntimeError(f"There is no current-facts set on this installation: {path} is not there.")
+    bench = json.loads(path.read_text())
+    ds = master.of(str(org_id), str(user_id))
+    if not ds:
+        raise RuntimeError("There is no Synapse Master here.")
+    began = time.time()
+    ids = _install_current(ds, bench)
+    s = datasets.settings(ds, PINNED)
+    config = {"label": "benchmark current", "override": dict(PINNED)}
+    by_id = {q["id"]: q for q in evaluate.questions(ds)}
+    entries = [(e, by_id.get(ids.get(str(e["id"])))) for e in bench["sets"]["current"]]
+
+    def one(pair):
+        from django.db import connection
+        e, q = pair
+        t = MemTrace(ds["id"])
+        try:
+            row = evaluate.ask_one(ds, s, q, config, t, judge_it=judge)
+            pack = (db.row("SELECT pack FROM synapse.query WHERE id = %s", (row["query"],)) or {}).get("pack") or {}
+            row["stale_shown"] = stale_shown(pack, set(evaluate._resolve(ds, e.get("stale") or [])))
+        except Exception as exc:  # noqa: BLE001 - one question failing is counted, not fatal
+            row = {"question": e["id"], "error": f"{type(exc).__name__}: {exc}"[:300]}
+        finally:
+            connection.close()
+        row["set"], row["grp"], row["judge_spend"] = "current", e["grp"], t.cost()
+        return row
+
+    rows = []
+    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+        for r in pool.map(one, [p for p in entries if p[1] is not None]):
+            rows.append(r)
+            if log:
+                log(f"current {r.get('question')} recall {r.get('recall')} answer {r.get('answer_correctness')} "
+                    f"stale {r.get('stale_shown')} {r.get('error') or ''}")
+    summary = {"current": _summary(rows, s)}
+    for grp in sorted({r["grp"] for r in rows}):
+        summary[f"current {grp}"] = _summary([r for r in rows if r["grp"] == grp], s)
+    with_stale = [r for r in rows if not r.get("error")]
+    summary["current"]["stale_shown"] = sum(1 for r in with_stale if r.get("stale_shown"))
+    spend = round(sum(float(r.get("cost") or 0) + float(r.get("judge_spend") or 0) for r in rows), 4)
+    return {"benchmark": CURRENT_NAME, "version": bench["version"], "dataset": ds["id"], "synapse_code": synapse_code(),
+            "judged": judge, "started_at": began, "seconds": round(time.time() - began, 1), "pinned": PINNED,
+            "judge_model": s.judge_model, "spend_usd": spend, "summary": summary, "rows": rows}

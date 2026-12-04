@@ -28,7 +28,7 @@ class Command(BaseCommand):
     help = "The attempts to make Synapse better: list, show, write onto one, start one, fail one."
 
     def add_arguments(self, parser):
-        parser.add_argument("action", choices=["list", "show", "update", "new", "fail", "backfill"])
+        parser.add_argument("action", choices=["list", "show", "update", "new", "fail", "backfill", "measure"])
         parser.add_argument("number", nargs="?", default="", help="the attempt's number, or 'latest'")
         parser.add_argument("--user", default="1", help="the account whose attempts these are")
         parser.add_argument("--org", default="", help="the organisation; the account's own when left out")
@@ -50,6 +50,14 @@ class Command(BaseCommand):
             return
         if act == "backfill":
             self.stdout.write(f"Backfilled {improvements.backfill(org, user)} attempts.")
+            return
+        if act == "measure":
+            # A self-test now, measured here as a night in the containers is (`nightly.measure_in_core`).
+            from rouh.synapse.lab import nightly
+
+            row = improvements.start(org, user, mode="baseline", source=o["source"])
+            got = nightly.measure_in_core(org, user, row, wait=True)
+            self.stdout.write(improvements.as_text(improvements.one(org, user, got["number"]) or got))
             return
         if act == "new":
             row = improvements.start(org, user, mode=o["mode"], source=o["source"])

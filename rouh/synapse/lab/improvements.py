@@ -61,8 +61,9 @@ MEASURES = {
     "leaks": ("Permission leaks", "count", "lower"),
     "questions": ("Questions", "count", ""),
     "errors": ("Questions that failed", "count", "lower"),
+    "stale_shown": ("Packs that handed a replaced fact as current", "count", "lower"),
 }
-SET_NAMES = {"inbox": "Inbox set", "master": "Master set"}
+SET_NAMES = {"inbox": "Inbox set", "master": "Master set", "current": "Current, time and as-of set (live Master)"}
 
 #: The measures the morning paragraph names, in this order, when they moved.
 HEADLINE = ("recall", "answer", "citation", "p95_ms", "cost_per_question_usd", "tokens", "leaks")
