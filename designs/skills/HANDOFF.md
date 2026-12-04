@@ -1,3 +1,13 @@
+# Handoff: Find an ability (Anatomy, Connections, /anatomy/connections/skills)
+
+## Second design (the owner's second word, 4 December 2026): what changed
+- One box, Find, answered by rouh.land (`GET /api/settings/skills/find?q=` -> `rouh/abilities.py` -> `https://rouh.land/abilities/search.json`): results mixed, each with its kind first. Gene rows: shared by which Rouh, Rebuild (`POST .../rebuild {id, name, summary, url}`), its page. Skill rows: catalog, publisher, licence and safety pills (with a shape and a word), Check, listing, Report (`POST .../report {catalog, ref, hash, reason}`). Build it last every time (`POST .../build {query}`).
+- Installed rows: "Changed here: <files>" and Offer as a gene (`POST .../offer {name}`) when a skill was improved here; "Installed anyway" with the reason.
+- When rouh.land cannot answer, the catalogs are searched directly and one line says so (`from: "here"`).
+- A gene's pill is outlined in the text colour (one accent only); the licence and safety pills carry a tick, triangle or cross with their word.
+
+The first design's notes follow, still true where not replaced above.
+
 # Handoff: Skills (Anatomy, Connections, /anatomy/connections/skills)
 
 ## Journeys and targets

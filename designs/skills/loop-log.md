@@ -1,17 +1,10 @@
 # Critic rounds
 
-## Round 1: 4 blockers
-- The prototype's presses did nothing: Check, Install, Install anyway, Cancel, Remove and Undo now work in it.
-- On a phone a check's verdict could open below the fold: the check now scrolls its verdict to the top when it opens (the real page does the same).
-- A result that was already installed was offered as installable: the sample no longer clashes, and the real page marks an installed result "Installed" and its check says it cannot be installed while its name is taken.
-- The toast said "Removed Weather" while the list still counted it: the list and the counts drop it at once, and Undo brings it back.
-Quality fixed too: newest first, the folds show a marker and read as presses, no em dashes, "Model's read", "no version" said, amber no longer reused for plain notes, the reason is a text area, the "why it was allowed" note now says where its licence really came from.
+## First design (Skills, local install)
+- Round 1: 4 blockers (dead presses in the prototype, verdict below the fold on a phone, an installed skill offered as installable, the Undo toast against the list). Fixed.
+- Round 2: 3 blockers (Search and Install anyway dead in the prototype, a "not searched" line over that catalog's own result). Fixed.
+- Round 3: 0 blockers, ship.
 
-## Round 2: 3 blockers
-- Search did nothing in the prototype: it now searches and draws the results.
-- The confirming Install anyway did nothing: it now installs, keeps the reason, and is off until a reason is typed (the reason no longer comes filled in).
-- "Not searched: Hermes Skills Hub" sat above a Hermes result: the main state searches both, and a state of its own (a-shelf-partial) shows only ClawHub's results under the line.
-Quality: Check becomes "Hide the check", a result already installed says Installed, a shorter placeholder that fits a phone.
-
-## Round 3: 0 blockers, ship
-Every journey met, every MUST state handled. Quality points taken into the real page: the licence and safety verdicts carry a pill with a word, Install says it installs exactly the files checked, the catalog sizes are rounded after "About", a check scrolls its row (name first) to the top. Left: the name-taken outcome is not drawn in the prototype (the real page says it from the server), the installed list sits under the results once a search is open.
+## Second design (Find an ability, the owner's second word)
+- Round 1: 3 blockers. Install anyway did not show its reason on the installed skill: it now adds the row with "Installed anyway" and the reason. The brief still kept the old one-catalog choice: marked replaced by the owner's "one search box". "Blocked by rouh.land" was not drawn: a state of its own (a-find-blocked), and the name-taken outcome after an install. Quality: a gene's pill is neutral (one accent only), the licence and safety pills carry a shape with their word, "not read yet" is neutral rather than amber, the offline note no longer says "indexed by rouh.land", a result says Installed once installed.
+- Round 2: 0 blockers, ship after quality points. Taken into the real page: a result's licence and safety pills take the check's verdict once checked; the line saying only an administrator installs sits under the search box, not at the bottom. Left: the Installed list sits below a long result list (the count sentence at the top stays), and 15 installed skills are not drawn.

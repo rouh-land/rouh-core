@@ -39,13 +39,13 @@ import time
 
 log = logging.getLogger("rouh.changes")
 
-SOURCES = {"chat": "From a chat", "gene_therapy": "Gene therapy", "incubator": "Incubator",
+SOURCES = {"chat": "From a chat", "gene_therapy": "Gene therapy", "incubator": "Incubator", "abilities": "Find an ability",
            "mutation": "Mutation request", "night": "Nightly run", "refactor": "Nightly refactoring",
            "gene": "A gene grown", "pool": "From the Gene Pool", "undo": "Undo",
            "update": "Rouh update", "process": "Rouh's own work", "hand": "By hand",
            "unknown": "Not written down"}
 #: The order the filters are shown in: the ones a person asked for first.
-SOURCE_ORDER = ("chat", "gene_therapy", "incubator", "mutation", "undo", "night", "refactor", "gene",
+SOURCE_ORDER = ("chat", "gene_therapy", "incubator", "abilities", "mutation", "undo", "night", "refactor", "gene",
                 "pool", "update", "process", "hand", "unknown")
 #: From the gene log's word for where a change came from to this list's.
 FROM_GENELOG = {"chat": "chat", "feedback": "gene_therapy", "mutation": "mutation", "night": "night",

@@ -1,8 +1,11 @@
 {
   "id": "skills",
-  "name": "Skills",
-  "title": "Skills: agent skills from ClawHub and the Hermes Skills Hub, found, checked for licence and safety, installed for every job, listed and taken out on one page",
+  "name": "Find an ability",
+  "title": "Find an ability: one search over the Gene Pool's genes and the open skill pool on rouh.land; a gene is rebuilt here, a skill from ClawHub, the Hermes Skills Hub or agentskills.io is checked for licence and safety and installed for every job, and Build it starts a build when nothing fits",
   "aliases": [
+    "find an ability",
+    "abilities",
+    "genes and skills",
     "skills",
     "skill",
     "agent skills",
@@ -27,16 +30,18 @@
   },
   "touches": {
     "permissions": [
+      "asks rouh.land's index (/abilities/search.json) for genes and skills matching the words typed, reads its blocks every quarter of an hour and refuses what they name, and sends a report only when a person writes one",
       "reads ClawHub's public API (clawhub.ai) and the Hermes Skills Hub's public index, and fetches a skill's files from ClawHub, raw.githubusercontent.com or codeload.github.com into memory, running none of them",
       "reads every skill's licence and safety before it is installed, with one model read of it as quoted data, and refuses one whose licence does not allow use or that needs care unless an administrator installs it anyway with a reason; a dangerous one never installs",
       "writes an installed skill to the workspace's .claude/skills/<name>/ with its record (.rouh-skill.json: source, version, licence, checks, file hashes, who and why) and a link at .agents/skills/<name> for Codex, none of its files executable, and saves the workspace; removing deletes exactly those",
       "keeps a trimmed copy of the Hermes index in the data folder, read again once a day",
-      "answers the skills tool in a chat"
+      "answers the skills tool in a chat",
+      "starts an improve_myself run from Build it (the search words as the request) or Rebuild (a Gene Pool gene), and makes a gene in the gene log from an installed skill changed here when Offer as a gene is pressed"
     ],
     "accounts": [],
     "tables": [],
     "jobs": [],
-    "remove": "Delete rouh/skill_hub.py, rouh/skill_checks.py, rouh/web/skills.py and its routes in rouh/project/urls.py, skillspage.js/.css and their section in rouh/templates/rouh/index.html and entry in settingsPages (app/runs.js) and globals.d.ts, the skills tool in rouh/tools.py and its names in toolsearch.py, toolsides.py, job_policy.py and worklabel.py, the skill_review use in rouh/modeldefaults.py and rouh/model_standard.json, designs/skills/, the skills entry in rouh/genes/owners.json and this manifest. Skills already installed stay in the workspace as ordinary skills."
+    "remove": "Delete rouh/abilities.py, rouh/skill_hub.py, rouh/skill_checks.py, rouh/web/skills.py and its routes in rouh/project/urls.py, skillspage.js/.css and their section in rouh/templates/rouh/index.html and entry in settingsPages (app/runs.js) and globals.d.ts, the skills tool in rouh/tools.py and its names in toolsearch.py, toolsides.py, job_policy.py and worklabel.py, the skill_review use in rouh/modeldefaults.py and rouh/model_standard.json, designs/skills/, the skills entry in rouh/genes/owners.json and this manifest. Skills already installed stay in the workspace as ordinary skills."
   },
   "uses": {
     "tools": [

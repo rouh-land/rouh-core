@@ -99,3 +99,16 @@
   .sk-dot { animation: none; }
   .sk-page details > summary::before, .sk-seg button { transition: none; }
 }
+
+/* Find an ability (task 197, step 197-54, second word): each result says its kind first. A gene's
+   pill is outlined in the text's colour (one accent only), a skill's and Build it's plain; licence and
+   safety are pills with a shape and a word, never a colour alone. */
+.sk-page .hb-pill.sk-kind { font-weight: 600; color: var(--text); }
+.sk-page .hb-pill.sk-gene { border-color: var(--text); }
+.sk-verdicts .hb-pill.yes::before { content: "\2713\00a0"; }
+.sk-verdicts .hb-pill.blocking::before { content: "\25B3\00a0"; }
+.sk-verdicts .hb-pill.failed::before { content: "\2715\00a0"; }
+.sk-page .ctl.small.sk-quiet { background: transparent; border-color: transparent; color: var(--accent); font-weight: 500;
+  padding: 0 8px; }
+.sk-link.inline { display: inline; min-height: 0; }
+.sk-build { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }

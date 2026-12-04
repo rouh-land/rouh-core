@@ -13399,8 +13399,9 @@ class ToolRegistry:
         """A skill from ClawHub or the Hermes Skills Hub found, checked, installed, listed or removed
         (`rouh/skill_hub.py`); what the catalogs wrote comes back boxed as quoted data."""
         from . import skill_hub
+        from .tenancy import speaker
 
-        return await skill_hub.tool(dict(args or {}))
+        return await skill_hub.tool(dict(args or {}), speaker())
 
     async def _import_agent(self, args, emit):
         """An OpenClaw or Hermes setup brought in, previewed, listed or undone (`rouh/agent_import.py`)."""

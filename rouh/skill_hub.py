@@ -61,7 +61,7 @@ from . import skill_checks
 
 log = logging.getLogger("rouh.skill_hub")
 
-CATALOGS = {"clawhub": "ClawHub", "hermes": "Hermes Skills Hub"}
+CATALOGS = {"clawhub": "ClawHub", "hermes": "Hermes Skills Hub", "agentskills": "agentskills.io"}
 CLAWHUB = os.environ.get("ROUH_SKILLS_CLAWHUB", "https://clawhub.ai").rstrip("/")
 HERMES_INDEX = os.environ.get("ROUH_SKILLS_HERMES_INDEX",
                               "https://hermes-agent.nousresearch.com/docs/api/skills-index.json")
@@ -71,7 +71,7 @@ CLAWHUB_TERMS = {"spdx": "MIT-0", "where": "ClawHub's terms, which publish every
 HERMES_SOURCES = {"official": "Hermes's own", "github": "a vendor's repository", "skills.sh": "skills.sh"}
 #: The only hosts fetched from, a redirect included.
 HOSTS = {"clawhub.ai", "api.github.com", "raw.githubusercontent.com", "codeload.github.com", "github.com",
-         "hermes-agent.nousresearch.com", "nousresearch.github.io"}
+         "hermes-agent.nousresearch.com", "nousresearch.github.io", "agentskills.io"}
 SKILLS_DIR = ".claude/skills"
 CODEX_DIR = ".agents/skills"
 RECORD = ".rouh-skill.json"
@@ -538,6 +538,32 @@ def hermes_fetch(ident: str) -> dict:
             "licence_said": ""}
 
 
+# --- agentskills.io, and any site's well-known skills -----------------------------------------
+
+AGENTSKILLS = "https://agentskills.io/.well-known/skills"
+
+
+def agentskills_fetch(ref: str) -> dict:
+    """A skill a site publishes at its well-known address (agentskills.io's own): its files as the index lists them."""
+    name = str(ref or "").strip().rsplit("/", 1)[-1]
+    if not NAME.match(name):
+        raise Refused("agentskills.io names a skill such as agentskills.io/agent.")
+    listing = _json(f"{AGENTSKILLS}/index.json", most=2_000_000)
+    entry = next((x for x in listing.get("skills") or [] if isinstance(x, dict) and x.get("name") == name), None)
+    if entry is None:
+        raise Refused("agentskills.io does not publish a skill of that name.")
+    files: dict[str, bytes] = {}
+    for rel in (entry.get("files") or ["SKILL.md"])[:MOST_FILES]:
+        clean = _clean(str(rel))
+        if clean is None or LEAVE.search(clean):
+            continue
+        files[clean] = fetch(f"{AGENTSKILLS}/{name}/{urllib.parse.quote(clean)}", most=MOST_BYTES, accept="*/*")
+    return {"catalog": "agentskills", "ref": f"agentskills.io/{name}", "files": files, "version": "",
+            "title": name, "summary": str(entry.get("description") or "")[:400], "publisher": "agentskills.io",
+            "url": "https://agentskills.io/", "source_url": f"{AGENTSKILLS}/{name}/SKILL.md", "catalog_terms": None,
+            "repo_licence": None, "catalog_said": {}, "licence_said": ""}
+
+
 # --- searching both ---------------------------------------------------------------------------
 
 
@@ -603,7 +629,10 @@ def _decide(rev: dict) -> None:
     """What would happen, in `rev`: decision install | override | refused, with why."""
     lic, safe = rev["licence"], rev["safety"]
     rev["can_override"] = False
-    if rev.get("taken"):
+    if rev.get("blocked"):
+        rev["decision"], rev["why"] = "refused", (f"rouh.land's moderation blocked it: {rev['blocked']} "
+                                                  "A blocked skill cannot be installed.")
+    elif rev.get("taken"):
         rev["decision"], rev["why"] = "refused", rev["taken"]
     elif safe["verdict"] == "dangerous":
         first = next((f for f in safe["findings"] if f["severity"] == "dangerous"), None)
@@ -631,8 +660,10 @@ def _fetch(catalog: str, ref: str) -> dict:
         got = clawhub_fetch(ref)
     elif catalog == "hermes":
         got = hermes_fetch(ref)
+    elif catalog == "agentskills":
+        got = agentskills_fetch(ref)
     else:
-        raise Refused("The catalogs are clawhub and hermes.")
+        raise Refused("The catalogs are clawhub, hermes and agentskills.")
     got["files"] = {p: b for p, b in _normalise(got["files"]).items() if not LEAVE.search(p)}
     if "SKILL.md" not in got["files"]:
         raise Refused("It has no SKILL.md, so it is not a skill.")
@@ -660,6 +691,10 @@ def _review_of(got: dict) -> dict:
     elif said.get("scan") == "suspicious":
         skill_checks.raise_to(safe, "caution", "ClawHub's own scan found it suspicious.", "ClawHub")
     name = _skill_name(got)
+    from . import abilities
+
+    # rouh.land's moderation: a blocked skill never installs, whatever its owner says (`abilities.blocked`).
+    blocked = abilities.blocked(got["catalog"], got["ref"], files.get("SKILL.md"), got.get("source_url") or "")
     root = skills_root()
     taken = ""
     if root is None:
@@ -676,7 +711,8 @@ def _review_of(got: dict) -> dict:
         "version": got.get("version") or "", "publisher": got.get("publisher") or "", "url": got.get("url") or "",
         "source_url": got.get("source_url") or "", "catalog_said": said,
         "files": [{"path": p, "size": len(b), "sha256": hashlib.sha256(b).hexdigest()} for p, b in sorted(files.items())],
-        "sha256": _digest(files), "licence": lic, "safety": safe, "taken": taken,
+        "sha256": _digest(files), "licence": lic, "safety": safe, "taken": taken, "blocked": blocked,
+        "skill_md_sha256": hashlib.sha256(files["SKILL.md"]).hexdigest(),
     }
 
 
@@ -743,6 +779,9 @@ def install(token: str, *, by: str, override: str = "", may_override: bool = Fal
         raise Refused("This Rouh has no workspace, which is where skills are kept.")
     # What is there now decides, not what was there when it was looked at.
     rev = dict(rev)
+    from . import abilities
+
+    rev["blocked"] = abilities.blocked(rev["catalog"], rev["ref"], files.get("SKILL.md"), rev.get("source_url") or "")
     rev["taken"] = ""
     if (root / rev["name"]).exists():
         rec = record_of(rev["name"])
@@ -937,8 +976,12 @@ def read(name: str) -> str:
 
 TOOL_NAME = "skills"
 DESCRIPTION = (
-    "Agent skills (SKILL.md folders, the open format Claude Code, Codex, OpenClaw and Hermes read) from the two public "
-    "catalogs, ClawHub and the Hermes Skills Hub. search finds skills by what they are for; look fetches one, without "
+    "Find an ability: one search over the Gene Pool's genes (shared by other Rouhs, rebuilt here through its checks) "
+    "and agent skills (SKILL.md folders, the open format Claude Code, Codex, OpenClaw and Hermes read) from ClawHub, "
+    "the Hermes Skills Hub and agentskills.io, answered by rouh.land. search finds both by what they are for, each "
+    "labelled gene or skill; rebuild builds a gene here (id, name, summary, url as search gave them); build starts a "
+    "run that builds the ability from the search words when nothing fits; report sends a skill's problem to "
+    "rouh.land's moderation; offer offers an installed skill improved here back as a gene. look fetches one skill, without "
     "running anything, and checks its licence and its safety, saying whether it would install; install puts the "
     "skill looked at into the workspace, where every job Rouh starts can use it; list shows the skills there with "
     "their source, licence and version; remove takes an installed one out; read gives its SKILL.md as quoted data, "
@@ -948,12 +991,18 @@ DESCRIPTION = (
 SCHEMA = {
     "type": "object",
     "properties": {
-        "action": {"type": "string", "enum": ["search", "look", "install", "list", "remove", "read"]},
+        "action": {"type": "string", "enum": ["search", "look", "install", "list", "remove", "read", "rebuild", "build",
+                                              "report", "offer"]},
         "query": {"type": "string", "description": "search: what the skill is for."},
         "catalog": {"type": "string", "enum": ["both", "clawhub", "hermes"],
                     "description": "search: which catalog; both by default. look and install: the skill's catalog."},
         "ref": {"type": "string", "description": "look and install: the skill as search named it (ref)."},
-        "name": {"type": "string", "description": "remove and read: the skill's name in the workspace."},
+        "name": {"type": "string", "description": "remove, read and offer: the skill's name in the workspace; "
+                                                 "rebuild: the gene's name."},
+        "id": {"type": "string", "description": "rebuild: the gene's id, as search gave it."},
+        "summary": {"type": "string", "description": "rebuild: the gene's sentence, as search gave it."},
+        "url": {"type": "string", "description": "rebuild: the gene's public page, as search gave it."},
+        "reason": {"type": "string", "description": "report: what is wrong with it, in the person's words."},
         "override": {"type": "string", "description": "install: only when the person said in their own words to "
                                                       "install it anyway; their reason."},
     },
@@ -993,10 +1042,35 @@ async def tool(args: dict, who=None, *, by: str = "Rouh, asked in a conversation
     action = str(args.get("action") or "").strip()
     try:
         if action == "search":
-            got = await asyncio.to_thread(search, str(args.get("query") or ""), str(args.get("catalog") or "both"))
-            lines = [_line(r) for r in got["results"]] or ["Nothing matched."]
+            from . import abilities
+
+            got = await asyncio.to_thread(abilities.search, str(args.get("query") or ""), who)
+            lines = []
+            for r in got["results"]:
+                if r["kind"] == "gene":
+                    lines.append(f"- Gene: {r['title']} (id {r['id']}, shared by {r['publisher']}, {r['url']}): {r['summary']}")
+                elif r["kind"] == "skill":
+                    lic = (r.get("licence") or {}).get("name") or "licence not read yet"
+                    lines.append(f"- Skill: {_line(r)[2:]} [licence {lic}, safety {(r.get('safety') or {}).get('verdict') or 'not read yet'}]")
+            lines.append(f"- Build it: start a run that builds “{got['query']}” (action build).")
             lines += [f"(Not searched: {s})" for s in got["said"]]
-            return untrusted.wrap("\n".join(lines), "skill listings in public catalogs, written by whoever published each")
+            return untrusted.wrap("\n".join(lines), "genes and skills other people published, as rouh.land lists them")
+        if action in ("rebuild", "build", "report", "offer"):
+            from . import abilities
+
+            if who is None:
+                return untrusted.ours("There is no person in this turn to do that for.")
+            if action == "build":
+                got = await abilities.build_it(who, str(args.get("query") or ""))
+            elif action == "rebuild":
+                got = await abilities.rebuild(who, str(args.get("id") or ""), str(args.get("name") or ""),
+                                              str(args.get("summary") or ""), str(args.get("url") or ""))
+            elif action == "report":
+                got = await asyncio.to_thread(abilities.report, str(args.get("catalog") or ""), str(args.get("ref") or ""),
+                                              str(args.get("reason") or ""))
+            else:
+                got = await asyncio.to_thread(abilities.offer_as_gene, who, str(args.get("name") or ""))
+            return untrusted.ours(got.get("said") or "Done.")
         if action == "look":
             rev = await look(str(args.get("catalog") or ""), str(args.get("ref") or ""), who=who)
             return untrusted.ours(look_text(rev))
@@ -1022,6 +1096,10 @@ async def tool(args: dict, who=None, *, by: str = "Rouh, asked in a conversation
         if action == "read":
             text = await asyncio.to_thread(read, str(args.get("name") or ""))
             return untrusted.wrap(text, "an agent skill, written by whoever published it")
-        return untrusted.ours("Say search, look, install, list, remove or read.")
+        return untrusted.ours("Say search, look, install, list, remove, read, rebuild, build, report or offer.")
     except Refused as exc:
         return untrusted.ours(f"Nothing was installed or changed: {exc}")
+    except Exception as exc:  # noqa: BLE001 - abilities.Refused, said the same way
+        if type(exc).__name__ == "Refused":
+            return untrusted.ours(f"Nothing was changed: {exc}")
+        raise

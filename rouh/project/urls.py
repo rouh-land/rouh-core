@@ -968,6 +968,11 @@ urlpatterns = [
     path("api/settings/skills/install", skills_web.install),
     path("api/settings/skills/remove", skills_web.remove),
     path("api/settings/skills/restore", skills_web.restore),
+    path("api/settings/skills/find", skills_web.find),
+    path("api/settings/skills/build", skills_web.build),
+    path("api/settings/skills/rebuild", skills_web.rebuild),
+    path("api/settings/skills/report", skills_web.report),
+    path("api/settings/skills/offer", skills_web.offer),
     # The Home page's lights: the whole home, and one press (`rouh/web/home.py`).
     path("api/home/lights", home_web.lights),
     # Music: the owner's Spotify, through its Web API, with the sign-in's way there and back (`rouh/web/music.py`).

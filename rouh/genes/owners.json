@@ -4371,6 +4371,7 @@
   },
   "skills": {
    "files": [
+    "rouh/abilities.py",
     "rouh/skill_hub.py",
     "rouh/skill_checks.py",
     "rouh/web/skills.py",

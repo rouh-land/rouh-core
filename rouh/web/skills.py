@@ -11,6 +11,12 @@
     POST /api/settings/skills/install         {token, seen, override?}: install exactly what was looked at
     POST /api/settings/skills/remove          {name}: take an installed skill out (set aside, for Undo)
     POST /api/settings/skills/restore         {name}: Undo: put the skill just removed back
+    GET  /api/settings/skills/find?q=         Find an ability: rouh.land's one search over the Gene Pool's genes
+                                              and the open skill pool, each result labelled by kind, Build it last
+    POST /api/settings/skills/build           {query}: Build it, a run with the search words as the request
+    POST /api/settings/skills/rebuild         {id, name, summary, url}: a gene of the Pool rebuilt here
+    POST /api/settings/skills/report          {catalog, ref, hash, reason}: sent to rouh.land's moderation
+    POST /api/settings/skills/offer           {name}: an installed skill, improved here, offered back as a gene
 
 Installing and removing change the workspace every job reads, so only an administrator of the
 organisation may do them, and only an administrator may install anyway what a check refused.
@@ -47,8 +53,14 @@ def _who(me) -> str:
 async def _page(me) -> dict:
     from rouh import skill_hub
 
+    from rouh import abilities
+
     got = await asyncio.to_thread(skill_hub.listing)
+    for sk in got["skills"]:
+        if sk["removable"]:
+            sk["improved"] = await asyncio.to_thread(abilities.improved, sk["name"])
     got["counts"] = await asyncio.to_thread(skill_hub.counts)
+    got["terms"] = abilities.TERMS
     got["can_install"] = _admin(me)
     return got
 
@@ -164,3 +176,93 @@ async def restore(request: HttpRequest):
         return refuse(str(exc), 400, **(await _page(me)))
     return answer({"ok": True, "restored": got["name"], "said": f"Put {got['title']} back.", **(await _page(me))},
                   headers=NO_STORE)
+
+
+@only("GET")
+@their_clock
+async def find(request: HttpRequest):
+    from rouh import abilities
+
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    if meter.too_many("skills:" + str(me.user_id)):
+        return refuse(TOO_MANY, 429)
+    try:
+        got = await asyncio.to_thread(abilities.search, request.GET.get("q", ""), me)
+    except abilities.Refused as exc:
+        return refuse(str(exc), 400)
+    except Exception:  # noqa: BLE001
+        log.exception("Find an ability failed")
+        return refuse("The search did not work. Try again.", 500)
+    got["can_install"] = _admin(me)
+    return answer(got, headers=NO_STORE)
+
+
+async def _act(request, work, *, admin: bool = True):
+    from rouh import abilities
+
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    if admin and not _admin(me):
+        return refuse("That changes this Rouh, so only an administrator can.", 403)
+    body = body_of(request)
+    try:
+        got = await work(me, body)
+    except abilities.Refused as exc:
+        return refuse(str(exc), 400)
+    except Exception:  # noqa: BLE001
+        log.exception("an ability action failed")
+        return refuse("That did not work. Nothing was changed.", 500)
+    return answer({"ok": True, **got, **(await _page(me))}, headers=NO_STORE)
+
+
+@only("POST")
+@their_clock
+async def build(request: HttpRequest):
+    from rouh import abilities
+
+    return await _act(request, lambda me, b: abilities.build_it(me, str(b.get("query") or "")))
+
+
+@only("POST")
+@their_clock
+async def rebuild(request: HttpRequest):
+    from rouh import abilities
+
+    return await _act(request, lambda me, b: abilities.rebuild(
+        me, str(b.get("id") or ""), str(b.get("name") or ""), str(b.get("summary") or ""), str(b.get("url") or "")))
+
+
+@only("POST")
+@their_clock
+async def report(request: HttpRequest):
+    from rouh import abilities
+
+    async def work(me, b):
+        return await asyncio.to_thread(abilities.report, str(b.get("catalog") or ""), str(b.get("ref") or ""),
+                                       str(b.get("reason") or ""), content_hash=str(b.get("hash") or ""),
+                                       rouh=_rouh_name(me))
+    return await _act(request, work, admin=False)
+
+
+@only("POST")
+@their_clock
+async def offer(request: HttpRequest):
+    from rouh import abilities
+
+    async def work(me, b):
+        return await asyncio.to_thread(abilities.offer_as_gene, me, str(b.get("name") or ""))
+    return await _act(request, work)
+
+
+def _rouh_name(me) -> str:
+    """This Rouh's name in the Gene Pool, as it gives it to rouh.land; never its owner's."""
+    try:
+        from rouh import genepool
+
+        mem = genepool.membership(str(me.org_id))
+        return str(getattr(mem, "name", "") or "")[:120]
+    except Exception:  # noqa: BLE001 - a report goes without a name
+        return ""

@@ -814,13 +814,21 @@ def _import_agent(a):
 def _skills(a):
     action = _arg(a, "action")
     if action == "search":
-        return "Searching the skill catalogs", _arg(a, "query")
+        return "Finding an ability", _arg(a, "query")
     if action in ("look", "install"):
         return ("Installing a skill" if action == "install" else "Checking a skill"), _arg(a, "ref")
     if action == "remove":
         return "Removing a skill", _arg(a, "name")
     if action == "read":
         return "Reading a skill", _arg(a, "name")
+    if action == "build":
+        return "Starting a build of an ability", _arg(a, "query")
+    if action == "rebuild":
+        return "Rebuilding a gene from the Gene Pool", _arg(a, "name")
+    if action == "report":
+        return "Reporting a skill to rouh.land", _arg(a, "ref")
+    if action == "offer":
+        return "Offering a skill back as a gene", _arg(a, "name")
     return "Listing the skills", ""
 
 
