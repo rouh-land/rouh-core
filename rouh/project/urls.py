@@ -34,6 +34,7 @@ from rouh.web import silos as silos_web
 from rouh.web import demo as demo_web
 from rouh.web import dreame as dreame_web
 from rouh.web import mcp as mcp_web
+from rouh.web import skills as skills_web
 from rouh.web import claude_signin as claude_signin_web
 from rouh.web import codex_signin as codex_signin_web
 from rouh.web import subscriptions as subscriptions_web
@@ -960,6 +961,13 @@ urlpatterns = [
     path("api/settings/mcp/enabled", mcp_web.enabled),
     path("api/settings/mcp/ask-first", mcp_web.ask_first),
     path("api/settings/mcp/remove", mcp_web.remove),
+    # Skills from ClawHub and the Hermes Skills Hub: searched, checked, installed, removed (`rouh/web/skills.py`).
+    path("api/settings/skills", skills_web.page),
+    path("api/settings/skills/search", skills_web.search),
+    path("api/settings/skills/look", skills_web.look),
+    path("api/settings/skills/install", skills_web.install),
+    path("api/settings/skills/remove", skills_web.remove),
+    path("api/settings/skills/restore", skills_web.restore),
     # The Home page's lights: the whole home, and one press (`rouh/web/home.py`).
     path("api/home/lights", home_web.lights),
     # Music: the owner's Spotify, through its Web API, with the sign-in's way there and back (`rouh/web/music.py`).

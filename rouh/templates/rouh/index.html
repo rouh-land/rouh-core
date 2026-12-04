@@ -155,6 +155,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "huepage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
+<link rel="stylesheet" href="{% asset "skillspage.css" %}">
 <link rel="stylesheet" href="{% asset "draftedits.css" %}">
 <link rel="stylesheet" href="{% asset "silospage.css" %}">
 <link rel="stylesheet" href="{% asset "genespage.css" %}">
@@ -3823,6 +3824,14 @@ with {% asset %}, which gives it its hashed address.
                  from /api/settings/mcp. {% endcomment %}
             <div id="mcpBody" class="hb-body" aria-busy="false"></div>
           </div>
+          <div class="settings-section" data-section="skills" hidden>
+            {% comment %} Skills from ClawHub and the Hermes Skills Hub (`rouh/skill_hub.py`). Petar, 4
+                 December 2026: "setup and build installing skills from the two repositories. include
+                 checks for licenses." Search, a check of licence and safety before anything comes in,
+                 install for every job, and the installed list with Remove. skillspage.js draws it
+                 from /api/settings/skills. {% endcomment %}
+            <div id="skillsBody" class="hb-body" aria-busy="false"></div>
+          </div>
           <div class="settings-section" data-section="silos" hidden>
             {% comment %} Silos (`rouh/silos.py`). Petar, 12 October 2026: "Make a silo setting
                  in settings. This will control how many silos you have and what they are
@@ -5966,6 +5975,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "huepage.js" %}"></script>
 <script defer src="{% asset "dreamepage.js" %}"></script>
 <script defer src="{% asset "mcppage.js" %}"></script>
+<script defer src="{% asset "skillspage.js" %}"></script>
 <script defer src="{% asset "draftedits.js" %}"></script>
 <script defer src="{% asset "silospage.js" %}"></script>
 <script defer src="{% asset "genespage.js" %}"></script>

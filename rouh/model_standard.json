@@ -1212,6 +1212,14 @@
         ]
       }
     },
+    "skill_review": {
+      "tier": "smart",
+      "why": "Reads a stranger's skill before your jobs follow it: a weak reading could let a harmful instruction or script in.",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
+      }
+    },
     "contribution_review": {
       "tier": "smart",
       "why": "Tells you what a stranger's code really does before it can reach every Rouh: a weak reading could let a harmful change through.",

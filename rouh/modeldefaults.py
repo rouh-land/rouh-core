@@ -537,6 +537,13 @@ USES: tuple[Use, ...] = (
         "Picks the Gene Pool's genes and branches that fit how you use Rouh, says why, and may "
         "propose how one should be different for you.",
         purposes=("gene_match",)),
+    # Petar, 4 December 2026 (task 197): every skill from ClawHub or the Hermes Skills Hub is read
+    # once before it is installed, as quoted data; the model can only make the code's verdict
+    # stricter (`rouh/skill_checks.py`).
+    Use("skill_review", "Genes", "Checking a skill before it is installed",
+        "Reads a skill from ClawHub or the Hermes Skills Hub once, as quoted data, before it is "
+        "installed, and says whether following it could harm you; it can only make the checks stricter.",
+        purposes=("skill_review",)),
     # Petar, 23 October 2026 (task 141): about a hundred days after its birth a Rouh reads its
     # own history and gives itself a second name, with a short line on why (`rouh/birth.py`).
     Use("second_name", "Genes", "A Rouh's second name",

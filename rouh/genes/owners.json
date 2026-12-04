@@ -4369,6 +4369,16 @@
     "rouh/genes/manifests/agent-import.json"
    ]
   },
+  "skills": {
+   "files": [
+    "rouh/skill_hub.py",
+    "rouh/skill_checks.py",
+    "rouh/web/skills.py",
+    "rouh/static/skillspage.*",
+    "rouh/genes/manifests/skills.json",
+    "designs/skills/**"
+   ]
+  },
   "devices": {
    "name": "Devices",
    "what": "A device of the person's own, the robot first, talking to Rouh on a key of its own through the voice, kept to its own Robot chat.",

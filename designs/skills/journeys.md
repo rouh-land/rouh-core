@@ -1,0 +1,8 @@
+# Journeys (Rouh's draft, from the owner's words and the brief)
+
+1. **Find a skill for a job** (most frequent). Starts: the Skills section, often from a chat saying "is there a skill for X?". In their head: "is there something that already does this?" Data: matching skills from both catalogs, each with what it is for, its catalog, publisher and how used it is. Action: type the words, press Search. Target: 2 presses (type, Search), the first results visible without scrolling, about 5 s.
+2. **Check one before it comes in.** Starts: a search result. In their head: "can we use it, and is it safe?" Data: the verdict in one sentence, licence with its evidence, safety with findings, what it does when used. Action: press Check. Target: 1 press, the verdict sentence visible without scrolling, 15 s at most.
+3. **Install it.** Starts: a check that says it would install. In their head: "put it in." Action: Install. Target: 1 press; it then shows at the top of Installed, with a toast saying every job can use it.
+4. **Install anyway, with a reason** (owner only). Starts: a check that says the licence does not allow it, or it needs a look. In their head: "I know this one, put it in." Data: why it was stopped. Action: Install anyway, type the reason, confirm. Target: 2 presses and a sentence; the reason is kept with the skill and shown on it.
+5. **See what is installed and where it came from** (most frequent). Starts: opening the section. In their head: "what skills do my jobs have?" Data: count sentence, then each skill's source, licence, version, when and by whom. Target: 0 presses, 3 s.
+6. **Remove one.** Starts: an installed skill. In their head: "take that out." Action: Remove; Undo in the toast. Target: 1 press, Undo for 8 s.

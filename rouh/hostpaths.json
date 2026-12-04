@@ -113,6 +113,10 @@
       "lines": 2,
       "why": "documentation of how it runs on a server; nothing runs it"
     },
+    "rouh/skill_checks.py": {
+      "lines": 1,
+      "why": "a pattern the safety check looks for in an outside skill (one that installs a systemd service); it names the layout to refuse it, never to use it"
+    },
     "rouh/synapse/lab/nightly.py": {
       "lines": 2,
       "why": "cannot_measure(): in the containers the night is written down as failed with the reason and no worker starts"

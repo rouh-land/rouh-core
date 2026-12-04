@@ -1,0 +1,46 @@
+{
+  "id": "skills",
+  "name": "Skills",
+  "title": "Skills: agent skills from ClawHub and the Hermes Skills Hub, found, checked for licence and safety, installed for every job, listed and taken out on one page",
+  "aliases": [
+    "skills",
+    "skill",
+    "agent skills",
+    "install a skill",
+    "clawhub",
+    "hermes skills",
+    "skills hub",
+    "skill catalog",
+    "skill marketplace"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections/skills",
+  "anatomy": {
+    "order": 43
+  },
+  "icon": "<path d=\"M5 4.5h9.5L19 9v10.5H5z\"/><path d=\"M14.5 4.5V9H19\"/><path d=\"M8.5 13.5l2 2 4-4.5\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "reads ClawHub's public API (clawhub.ai) and the Hermes Skills Hub's public index, and fetches a skill's files from ClawHub, raw.githubusercontent.com or codeload.github.com into memory, running none of them",
+      "reads every skill's licence and safety before it is installed, with one model read of it as quoted data, and refuses one whose licence does not allow use or that needs care unless an administrator installs it anyway with a reason; a dangerous one never installs",
+      "writes an installed skill to the workspace's .claude/skills/<name>/ with its record (.rouh-skill.json: source, version, licence, checks, file hashes, who and why) and a link at .agents/skills/<name> for Codex, none of its files executable, and saves the workspace; removing deletes exactly those",
+      "keeps a trimmed copy of the Hermes index in the data folder, read again once a day",
+      "answers the skills tool in a chat"
+    ],
+    "accounts": [],
+    "tables": [],
+    "jobs": [],
+    "remove": "Delete rouh/skill_hub.py, rouh/skill_checks.py, rouh/web/skills.py and its routes in rouh/project/urls.py, skillspage.js/.css and their section in rouh/templates/rouh/index.html and entry in settingsPages (app/runs.js) and globals.d.ts, the skills tool in rouh/tools.py and its names in toolsearch.py, toolsides.py, job_policy.py and worklabel.py, the skill_review use in rouh/modeldefaults.py and rouh/model_standard.json, designs/skills/, the skills entry in rouh/genes/owners.json and this manifest. Skills already installed stay in the workspace as ordinary skills."
+  },
+  "uses": {
+    "tools": [
+      "skills"
+    ]
+  }
+}

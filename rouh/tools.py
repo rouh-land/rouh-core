@@ -30,7 +30,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from . import (agent_import, apple_contacts, artifacts, asking, browser_handoff, browsing, calendar_away, clock, demo,
+from . import (agent_import, skill_hub, apple_contacts, artifacts, asking, browser_handoff, browsing, calendar_away, clock, demo,
                composing, conversations, filing, imaging, inbox, inbox_grants, inboxes,
                inside_files, instructions, mail_invites, free_busy, busy_guard, holiday_guard, not_twice, past_guard, open_files, share_twice, share_address, share_until, weekday_check, file_lock, file_no_copy, guest_list, mail_placeholder, greeting_name, take_off, link_access, rouh_invited, no_company, sent_twice, same_contact, draft_twice, contact_card, pets, forward_twice, contact_changes, relationships, postal_address, related_people, meeting_hours, meet_link, no_place,
                calendar_link, address_check, attach_promised, public_holidays, away_replies, not_arrived, to_answer, reply_times,
@@ -2069,6 +2069,10 @@ class ToolRegistry:
         # Import from OpenClaw and Hermes (25 November 2026, `rouh/agent_import.py`): their persona, memory and skills.
         self._own(agent_import.TOOL_NAME, agent_import.DESCRIPTION, agent_import.SCHEMA, self._import_agent,
                   brief="Import an OpenClaw or Hermes setup: persona, memory and skills")
+        # Skills from ClawHub and the Hermes Skills Hub (4 December 2026, `rouh/skill_hub.py`): searched,
+        # checked for licence and safety, installed for every job, listed and taken out.
+        self._own(skill_hub.TOOL_NAME, skill_hub.DESCRIPTION, skill_hub.SCHEMA, self._skills,
+                  brief="Find, check, install or remove agent skills from ClawHub and Hermes")
         self._own(
             "agent_instructions",
             "Read or change what every agent Rouh starts (a job, a run of the one program, a worker) is "
@@ -13390,6 +13394,13 @@ class ToolRegistry:
         from . import rules
 
         return await asyncio.to_thread(rules.remember, dict(args), chat_id=self.memory.answering_chat() or "")
+
+    async def _skills(self, args, emit):
+        """A skill from ClawHub or the Hermes Skills Hub found, checked, installed, listed or removed
+        (`rouh/skill_hub.py`); what the catalogs wrote comes back boxed as quoted data."""
+        from . import skill_hub
+
+        return await skill_hub.tool(dict(args or {}))
 
     async def _import_agent(self, args, emit):
         """An OpenClaw or Hermes setup brought in, previewed, listed or undone (`rouh/agent_import.py`)."""

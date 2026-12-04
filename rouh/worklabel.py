@@ -810,6 +810,20 @@ def _import_agent(a):
             _arg(a, "path"))
 
 
+@_step("skills")
+def _skills(a):
+    action = _arg(a, "action")
+    if action == "search":
+        return "Searching the skill catalogs", _arg(a, "query")
+    if action in ("look", "install"):
+        return ("Installing a skill" if action == "install" else "Checking a skill"), _arg(a, "ref")
+    if action == "remove":
+        return "Removing a skill", _arg(a, "name")
+    if action == "read":
+        return "Reading a skill", _arg(a, "name")
+    return "Listing the skills", ""
+
+
 @_step("agent_instructions")
 def _agent_instructions(a):
     action = str(a.get("action") or "list")
