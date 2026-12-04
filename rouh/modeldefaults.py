@@ -123,8 +123,8 @@ from . import modelstandard as standard
 from .config import (CHOICES_OF, DECISIONS_MODELS, EFFORT_NAMES, MODEL_CHOICES, OPEN_PROVIDERS, PROVIDER_NAMES,
                      PROVIDERS, config as _config, current_model, is_choice, is_decisions_model, model_name,
                      provider_of)
-from .modelstandard import (ANTHROPIC, AUTO, BALANCED, BEST, CHEAPER, GOOGLE, MODE_NAMES, MODES, OFF,
-                            OPENAI, SAVER, SMART, TIER_NAMES, TIERS, XAI)
+from .modelstandard import (ANTHROPIC, AUTO, BALANCED, BEST, CHEAPER, MODE_NAMES, MODES, OFF,
+                            OPENAI, SAVER, SMART, TIER_NAMES, TIERS)
 
 log = logging.getLogger("rouh.modeldefaults")
 
@@ -628,9 +628,22 @@ USES: tuple[Use, ...] = (
     # question is embedded with that same model, so that stays with the dataset.
     Use("synapse_helper", "Synapse", "Synapse's helper",
         "Writes Synapse's X-rays, finds links and layers, and names the areas of its map.",
-        purposes=("synapse_xray", "synapse_xray_section", "synapse_tier", "synapse_map_areas",
+        purposes=("synapse_xray", "synapse_tier", "synapse_map_areas",
                   "synapse_layer_thread", "synapse_layer_topic", "synapse_layer_person",
                   "synapse_explain", "synapse_test_data")),
+    # Task 217, step 217-02: the sections of a long file were the largest single cost of Synapse ($54 in 30
+    # days), so they are a use of their own, to move to a cheaper model once a test shows they read as well.
+    Use("synapse_sections", "Synapse", "Synapse's long-file sections",
+        "Reads each part of a long file before Synapse's helper reads the whole, thinking little: at its "
+        "model's usual level it spent its whole answer thinking and kept about one fact a part.",
+        # Measured 4 December 2026 on 15 sections of real files (task 217, step 217-02): Luna at its usual
+        # high level kept 1.2 claims a section for $0.0021 and 26 s; at low, 11.5 claims, every quote found
+        # in the file, for $0.0012 and 11 s. Minimal and GPT-4.1 nano answered none.
+        effort="low", purposes=("synapse_xray_section",)),
+    Use("synapse_vision", "Synapse", "Synapse's eyes",
+        "Reads a picture Synapse keeps (a photo, a screenshot, a scan) into words: what it shows and the text in "
+        "it, so it is found and read like any other item.",
+        purposes=("synapse_picture",), can_be_off=True, off_said="Pictures filed by name only"),
     Use("synapse_answer", "Synapse", "Synapse's answers",
         "Picks what Synapse recalls for a question and answers it from that.",
         purposes=("synapse_understand", "synapse_answer")),

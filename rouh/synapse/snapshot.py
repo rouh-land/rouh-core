@@ -36,7 +36,7 @@ def waiting(src: dict) -> dict:
     jobs = db.value("SELECT count(*) FROM synapse.job WHERE dataset_id = %s AND done_at IS NULL AND lane = 'backfill'",
                     (src["id"],)) or 0
     unread = db.value("SELECT count(*) FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN "
-                      "('person', 'topic', 'layer', 'rule') AND (xray IS NULL OR xray::text IN ('{}', 'null'))",
+                      "('person', 'topic', 'layer', 'rule', 'thing') AND (xray IS NULL OR xray::text IN ('{}', 'null'))",
                       (src["id"],)) or 0
     return {"backfill_jobs": int(jobs), "items_without_xray": int(unread)}
 
@@ -57,7 +57,7 @@ def freeze(src: dict, *, gold_keys: list[str] = (), name: str = NAME) -> dict:
                          "once it has finished.")
     if gold_keys:
         bad = db.rows("SELECT source_key, kind FROM synapse.item WHERE dataset_id = %s AND deleted_at IS NULL AND "
-                      "source_key = ANY(%s) AND kind NOT IN ('person', 'topic', 'layer', 'rule') AND "
+                      "source_key = ANY(%s) AND kind NOT IN ('person', 'topic', 'layer', 'rule', 'thing') AND "
                       "(xray IS NULL OR xray::text IN ('{}', 'null'))", (src["id"], list(gold_keys)))
         if bad:
             raise ValueError("These gold items have no X-ray yet: " + ", ".join(r["source_key"] for r in bad))

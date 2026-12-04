@@ -309,6 +309,7 @@ def own_words(ds: dict, gathered: list[dict], facts: dict, s, query: str = "", q
             if sum(1 for p in best.setdefault(r["item_id"], []) if p.get("part") == r.get("part")) < per_item:
                 best[r["item_id"]].append(r)
     out, used = {}, 0
+    present = set(ids)
     for i in ids:
         f, r = facts[i], raws.get(i) or {}
         has_claims = bool(((f.get("xray") or {}).get("claims")))
@@ -330,12 +331,35 @@ def own_words(ds: dict, gathered: list[dict], facts: dict, s, query: str = "", q
                      "\n".join("    ... " + " ".join(p["text"].split()) + " ..." for p in parts))
         else:
             continue
+        block = _without_replaced(block, f, present)
         cost = tx.tokens(block)
         if used + cost > budget:
             continue
         out[i] = block
         used += cost
     return out
+
+
+def _without_replaced(block: str, f: dict, present: set) -> str:
+    """An item's own words with the sentence each replaced claim rests on left out (217-02), when the item that
+    replaced it is in the pack: the old value never reaches the answer through the quoted words either."""
+    notes = f.get("_notes") or {}
+    claims = (f.get("xray") or {}).get("claims") or []
+    for i, n in notes.items():
+        if n.get("note") != "replaced" or str(n.get("by_item")) not in present or not (0 <= i < len(claims)):
+            continue
+        q = " ".join(str(claims[i].get("q") or "").split())
+        if len(q) < 6 or q not in block:
+            continue
+        # The whole sentence the quote is in, from the last sentence end or label before it to the next end.
+        at = block.index(q)
+        starts = [block.rfind(mark, 0, at) + len(mark) for mark in (". ", "\n", "WORDS: ", "... ", "? ", "! ")
+                  if block.rfind(mark, 0, at) >= 0]
+        start = max(starts) if starts else 0
+        ends = [e + 1 for e in (block.find(". ", at + len(q)), block.find("\n", at + len(q))) if e >= 0]
+        end = min(ends) if ends else len(block)
+        block = block[:start] + "[a sentence a newer item replaced]" + block[end:]
+    return block
 
 
 #: How many newer items a pack brings in because they replaced a claim of an item in it (D93), and from how
@@ -445,6 +469,50 @@ def _fitted(gathered: list[dict], facts: dict, fit: int, line_of, levels: tuple 
     return {g["id"] for g in keep}, level
 
 
+def wholly_replaced(f: dict, present: set) -> bool:
+    """Every claim of this item was replaced by an item that is in the pack too."""
+    claims = (f.get("xray") or {}).get("claims") or []
+    notes = f.get("_notes") or {}
+    if not claims or len(notes) < len(claims):
+        return False
+    return all((notes.get(i) or {}).get("note") == "replaced" and str((notes.get(i) or {}).get("by_item")) in present
+               for i in range(len(claims)))
+
+
+def as_of_pack(ds: dict, gathered: list[dict], facts: dict, moment) -> list[dict]:
+    """The pack as the memory stood at `moment` (`when.as_of`, 217-02).
+
+    An item changed since is shown from the version that was current then: the earliest version saved after
+    the moment holds what the item said until that change (`synapse.item_version`). A note made after the
+    moment is not shown (it was not replaced yet)."""
+    ids = [g["id"] for g in gathered]
+    if not ids:
+        return gathered
+    versions = {r["item_id"]: r for r in db.rows(
+        "SELECT DISTINCT ON (v.item_id) v.item_id, v.title, v.raw, v.meta, v.xray, v.version, v.made_at "
+        "FROM synapse.item_version v WHERE v.dataset_id = ANY(synapse.scope(%s)) AND v.item_id = ANY(%s::uuid[]) "
+        "AND v.made_at > %s ORDER BY v.item_id, v.made_at", (ds["id"], ids, moment))}
+    for item_id, f in facts.items():
+        v = versions.get(item_id)
+        if v is not None:
+            f["xray"] = v.get("xray") or {}
+            f["title"] = v.get("title") or f.get("title")
+            f["_as_of_version"] = v.get("version")
+            f.pop("_notes", None)
+        notes = f.get("_notes") or {}
+        if notes:
+            kept = {i: n for i, n in notes.items() if not n.get("changed_on") or str(n["changed_on"]) <= moment.date().isoformat()}
+            if kept:
+                f["_notes"] = kept
+            else:
+                f.pop("_notes", None)
+
+    # Nothing is left out for being dated after the moment: a file's date is when it was last saved, so the
+    # page that tells how things stood before a change is often dated the day of the change itself (measured
+    # 4 December 2026: "before the fix on 28 November" lost its only answer that way).
+    return gathered
+
+
 def owner_breaks_ties(ds: dict, gathered: list[dict]) -> list[dict]:
     """Where two items in the pack actually contradict each other, the person's own words go above Rouh's.
 
@@ -487,7 +555,8 @@ def owner_breaks_ties(ds: dict, gathered: list[dict]) -> list[dict]:
 
 
 def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, s=None, query: str = "",
-               qvec=None, qmodel: str | None = None, asker: str | None = None, fit: int = 0) -> dict:
+               qvec=None, qmodel: str | None = None, asker: str | None = None, fit: int = 0,
+               as_of=None, history: bool = False) -> dict:
     """D46: grouped by how each item was reached, open asks and promises first.
 
     A night of dreaming's notes are read for the asker (D86, `dreaming.annotate`): a claim replaced by an item
@@ -501,7 +570,11 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
     principals = search.readers_for(asker) if asker else None
     facts = facts_of(ds["id"], [g["id"] for g in gathered])
     dreaming.annotate(ds["id"], facts, principals)
-    newer = _newer_items(ds, gathered, facts, principals)
+    if as_of is not None:
+        # The memory as it stood then (217-02): each item from the version kept then, no later notes, nothing
+        # made after it, and no newer item brought in.
+        gathered = as_of_pack(ds, gathered, facts, as_of)
+    newer = [] if as_of is not None else _newer_items(ds, gathered, facts, principals)
     if newer:
         more = facts_of(ds["id"], [g["id"] for g in newer])
         dreaming.annotate(ds["id"], more, principals)
@@ -511,6 +584,14 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
     present = {g["id"] for g in gathered}
     gathered = [g for g in gathered if not (facts.get(g["id"], {}).get("alias_of")
                                             and str(facts[g["id"]]["alias_of"]) in present)]
+    if not history and (s is None or s.get("leave_out_replaced", True)):
+        # Which fact is current, everywhere (217-02): an item every claim of which a newer item in the pack
+        # replaced says nothing current, so it is left out, unless the question asks what used to be.
+        gathered = [g for g in gathered if not wholly_replaced(facts.get(g["id"]) or {}, present)]
+    if not history:
+        # A temporary fact whose time has passed is left out too (217-02): kept, never deleted, and back for a
+        # question about the past.
+        gathered = [g for g in gathered if not tx.item_expired(facts.get(g["id"]) or {})]
     gathered = owner_breaks_ties(ds, gathered)
     words = own_words(ds, gathered, facts, s, query, qvec, qmodel) if s is not None else {}
 
@@ -759,9 +840,27 @@ def run(ds: dict, question: str, *, asker: str | None = None, context_item_id: s
                             "sample": [round(x, 4) for x in (qvec or [])[:8]]})
             if qvec is None:
                 st.data["words_only"] = got_q["why"]
+        from . import when as when_
+
+        span = when_.window(question) if s.get("time_phrases", True) else None
+        as_of = when_.as_of(question) if s.get("time_phrases", True) else None
+        history = bool(as_of) or (when_.asks_history(question) if s.get("time_phrases", True) else False)
+        named_ids, things = [], []
+        if s.get("named_things", True):
+            from . import named as named_
+
+            named_ids, things = named_.ranked(ds["id"], question)
         with trace.step("search", "Hybrid search: words and meaning, fused by rank (D36, D38)") as st:
             found = search.hybrid(ds["id"], search_query, qvec, asker=asker, settings=s,
-                                  exclude_kinds=[], depth=int(s.list_depth), model=qmodel)
+                                  exclude_kinds=[], depth=int(s.list_depth), model=qmodel, window=span,
+                                  named=named_ids)
+            if things:
+                st.data["named_things"] = {"things": [t["norm"] for t in things], "items": len(named_ids)}
+            if span or as_of:
+                st.data["time"] = {"said": (span or {}).get("said"),
+                                   "since": str((span or {}).get("since") or "") or None,
+                                   "before": str((span or {}).get("before") or "") or None,
+                                   "as_of": str(as_of) if as_of else None, "in_time": found.get("in_time")}
             trace.call(kind="db", purpose="hybrid_search", backend="postgresql", ms=found["ms"])
             fused = found["items"]
             details = facts_of(ds["id"], [f["item_id"] for f in fused[:int(s.rerank_candidates)]])
@@ -855,7 +954,7 @@ def run(ds: dict, question: str, *, asker: str | None = None, context_item_id: s
                 theirs = [r for r in rules_in_play(ds, asker, ctx, [g["id"] for g in gathered]) if not r["account"]]
                 fit = max(1, int(s.handed_tokens) - HANDED_HEAD - sum(tx.handed(_rule_line(99, r)) + 1 for r in theirs))
             pack = build_pack(ds, gathered, walked["titles"], s=s, query=search_query, qvec=qvec,
-                              qmodel=qmodel, asker=asker, fit=fit)
+                              qmodel=qmodel, asker=asker, fit=fit, as_of=as_of, history=history)
             st.data.update({"items": len(pack["items"]), "tokens": pack["tokens"], "handed": pack["handed"],
                             "fit": fit or None, "text": pack["text"], "left_out": left_out})
         ms_pack = int((time.time() - pack_began) * 1000)

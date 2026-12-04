@@ -685,6 +685,13 @@ def crew_run(mate: Any) -> None:
     record(str(mate.get("id") or ""), **fields)
     kind_if_unknown(str(mate.get("id") or ""),
                     kind_of(policy=fields["policy"], workspace=fields["workspace"]))
+    if status in ("done", "lost") and handoff is None:
+        # What it decided, what failed and what fixed it, kept in memory (`synapse/jobmemory.py`, 217-02).
+        from .synapse import jobmemory
+
+        jobmemory.run_ended({"id": str(mate.get("id") or ""), "state": status, "title": fields["title"],
+                             "brief": fields["brief"], "last_message": str(closing or fields.get("detail") or ""),
+                             "ended_at": fields["ended_at"]}, origin="worker")
 
 
 def _work_ended(run: Mapping[str, Any], state: str) -> float | None:
@@ -761,6 +768,10 @@ def one_run(run: Mapping[str, Any]) -> None:
     from . import modeloutcomes
 
     modeloutcomes.run_ended(run)
+    # And what it decided, what failed and what fixed it, kept in memory (`synapse/jobmemory.py`, 217-02).
+    from .synapse import jobmemory
+
+    jobmemory.run_ended(dict(run, ended_at=_work_ended(run, state)), origin="one")
     if state in ("failed", "lost", "killed", "reaped"):
         # A nightly refactoring night keeps its run's whole reason (`nightly_refactor.run_ended`).
         from . import nightly_refactor

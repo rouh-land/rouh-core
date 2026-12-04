@@ -170,9 +170,9 @@ def master_block() -> str:
         "person says which silo something is in (\"that's family\"), set it with synapse_edit's silos, or "
         "update_contact_profile's for a contact, by the silo's name; a name that is no silo is said back, never made "
         "up. synapse_query and synapse_find take a silo to search first. The Synapse lab at /synapse shows every step. "
-        "Every night at 02:00 one idea to make Synapse better is tried and measured; synapse_improvements lists "
+        "Every night at 02:00 Synapse measures itself (and, where a worker can reach the database, tries one idea); synapse_improvements lists "
         "those attempts and reads one (\"what did last night's attempt do\": attempt latest), and the lab's "
-        "Improvements page at /synapse/improvements shows them. Every night at 04:00 (when its schedule is on) Synapse "
+        "Improvements page at /synapse/improvements shows them. Every night at 01:00 (when its schedule is on) Synapse "
         "dreams over Master: it compares what changed with what came before, marks claims a newer item replaced and "
         "asks a later item answered (by itself, each with Undo), and keeps merges of duplicates, rules that are "
         "facts and sensitivity changes waiting for the person; synapse_dream reads a night (\"what did last night's "
@@ -489,7 +489,7 @@ def find(args, emit=None):
         if first is None:
             return side[0]
         rows = db.rows("SELECT id, kind, title, source_key, said_at, tier, meta, silos FROM synapse.item "
-                       "WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN ('person', 'topic', 'layer')"
+                       "WHERE dataset_id = %s AND deleted_at IS NULL AND kind NOT IN ('person', 'topic', 'layer', 'thing')"
                        + cond + f" ORDER BY {first}said_at DESC NULLS LAST LIMIT %s", (ds["id"], *more, *side, limit))
         return _found_lines(rows) or "The dataset is empty."
     if len(words) == 1:
@@ -559,6 +559,35 @@ def _whole(item: dict) -> str:
              if text else "(no text)"))
 
 
+def _flags(ds: dict, item: dict, args: dict) -> str:
+    """The two flags the person sets on an item, with no new version (217-02): `locked`, which no night of dreaming
+    and no reading ever changes, and `expires`, the day it stops being current (kept, never deleted: a question
+    about the past still finds it). Returns what was set, in words, or ""."""
+    import re as _re
+
+    said = []
+    if args.get("locked") is not None:
+        on = bool(args.get("locked")) and str(args.get("locked")).lower() not in ("false", "0", "no")
+        db.run("UPDATE synapse.item SET meta = CASE WHEN %s THEN meta || '{\"locked\": true}'::jsonb ELSE meta - 'locked' END "
+               "WHERE dataset_id = %s AND id = %s", (on, ds["id"], item["id"]))
+        said.append(f"Locked {_short(item)}: the nightly tidy-up never changes it" if on
+                    else f"Unlocked {_short(item)}: the nightly tidy-up may mark it again")
+    if "expires" in args and args.get("expires") is not None:
+        day = str(args.get("expires") or "").strip()[:10]
+        if day and not _re.match(r"^\d{4}-\d{2}-\d{2}$", day):
+            said.append(f"{day} is not a day as YYYY-MM-DD, so no expiry was set")
+        elif day:
+            db.run("UPDATE synapse.item SET meta = meta || jsonb_build_object('expires', %s::text) "
+                   "WHERE dataset_id = %s AND id = %s", (day, ds["id"], item["id"]))
+            said.append(f"{_short(item)} stops being current after {day}: it is kept, and left out of answers then "
+                        "unless the question is about the past")
+        else:
+            db.run("UPDATE synapse.item SET meta = meta - 'expires' WHERE dataset_id = %s AND id = %s",
+                   (ds["id"], item["id"]))
+            said.append(f"{_short(item)} no longer expires")
+    return ". ".join(said) + ("." if said else "")
+
+
 def edit(args, emit=None):
     ds, why = _ds_or_say(args)
     if not ds:
@@ -575,17 +604,20 @@ def edit(args, emit=None):
         held = protected.rule_held("Editing a rule", args)
         if held:
             return held
+    flagged = _flags(ds, item, args)
     changes = {k: v for k, v in args.items() if k not in ("item", "thread", "dataset", "silos",
-                                                           "his_words")
+                                                           "his_words", "locked", "expires")
                and v not in (None, "")}
-    labelled = ""
+    if flagged and not changes and args.get("silos") is None:
+        return flagged
+    labelled = flagged
     if args.get("silos") is not None:
         # Its silos, as the person said them ("that's family"): the label alone, no new version.
         from .. import silos
         got = silos.set_item(ds, item["id"], args.get("silos"), why=str(args.get("why") or "")[:200] or "")
         if not got.get("ok"):
             return got.get("why") or "It could not be labelled."
-        labelled = ((f"Put {_short(dict(item, silos=[]))} in {got['said']}" if got["silos"] else
+        labelled = ((flagged + " ") if flagged else "") + ((f"Put {_short(dict(item, silos=[]))} in {got['said']}" if got["silos"] else
                      f"Took {_short(dict(item, silos=[]))} out of every silo: its sources and the X-ray decide again")
                     + f" (it was in {got['was_said']})"
                     + (f"; {got['carried']} item(s) inside it follow it" if got.get("carried") else "") + ".")
@@ -906,7 +938,7 @@ def declare(registry) -> None:
                                           "silo": SILO_FIRST, "scope": SCOPE_FIRST}}, find, area="synapse",
                                           brief=LAB_BRIEF)
     own("synapse_edit", "Edit one item of the open Synapse dataset (by title, key or id): new text, title, readers or "
-        "sensitivity. Synapse keeps the old version, re-checks its links and rebuilds its X-ray and layers. silos "
+        "sensitivity; locked keeps the nightly tidy-up off it; expires is the day a temporary fact stops being current. Synapse keeps the old version, re-checks its links and rebuilds its X-ray and layers. silos "
         "puts it in the person's silos, by name, when they say so (\"that's family\": [\"Family\"]), the whole set, "
         "and changes nothing else; an empty list takes it out of every silo; a task's silos carry everything inside it. "
         "A name that is no silo is said back, and nothing is made up.",
@@ -914,7 +946,12 @@ def declare(registry) -> None:
                                           "title": {"type": "string"}, "readers": {"type": "array", "items": {"type": "string"}},
                                           "sensitivity": {"type": "string", "enum": ["normal", "private", "special"]},
                                           "silos": {"type": "array", "items": {"type": "string"},
-                                                    "description": "The silos it is in, by name, as the person said."}},
+                                                    "description": "The silos it is in, by name, as the person said."},
+                                          "locked": {"type": "boolean", "description": "True when the person asks "
+                                                     "that the nightly tidy-up never change this item; false undoes it."},
+                                          "expires": {"type": "string", "description": "YYYY-MM-DD: the day it stops "
+                                                      "being current (\"forget the door code after Friday\"); \"\" "
+                                                      "takes the expiry off."}},
          "required": ["item"]}, edit, area="synapse",
          brief=LAB_BRIEF)
     own("synapse_delete", "Delete one item of the open Synapse dataset, with everything derived from it.",

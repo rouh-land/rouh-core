@@ -46,11 +46,14 @@
       "synapse.passage",
       "synapse.identity",
       "synapse.attempt",
-      "synapse.dream"
+      "synapse.dream",
+      "synapse.dream_change",
+      "synapse.claim_note",
+      "synapse.use"
     ],
     "jobs": [
-      "the nightly Synapse run (synapse_nightly)",
-      "the nightly dream at 04:00 (synapse_dream)",
+      "the nightly Synapse self-test at 02:00 (synapse_nightly), measured in the core where no worker can reach the database",
+      "the nightly dream at 01:00 (synapse_dream), which also reads older pictures and keeps the owner's profile",
       "Gmail and Calendar sync into Master"
     ],
     "remove": "Pause its Clockwork rows, then remove rouh/synapse/, rouh/web/synapse.py, synapse.js/.css and this manifest; the synapse schema can be dropped whole."

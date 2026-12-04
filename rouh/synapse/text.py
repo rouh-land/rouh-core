@@ -157,6 +157,10 @@ def claim_line(c: dict, note: dict | None = None, refs: dict | None = None) -> s
             bits.append("open" if c.get("open") else "closed")
     if c.get("due"):
         bits.append(f"due {c['due']}")
+    if c.get("when") and not c.get("due"):
+        bits.append(f"on {c['when']}")
+    if c.get("until"):
+        bits.append(f"held until {c['until']}" + (", now past" if claim_expired(c) else ""))
     if note and note.get("note") == "replaced":
         day = _note_day(note.get("changed_on"))
         bits.append("replaced" + (f" {day}" if day else "") + (f" by [{by}]" if by else ""))
@@ -165,6 +169,29 @@ def claim_line(c: dict, note: dict | None = None, refs: dict | None = None) -> s
             return f"{kind} ({', '.join(bits)})"
     head = f"{kind} ({', '.join(bits)})" if bits else kind
     return f"{head}: {c.get('c', '')}"
+
+
+def _today() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def claim_expired(c: dict, today: str | None = None) -> bool:
+    """A claim that held only until a day now past (its reading's `until`, 217-02)."""
+    until = str(c.get("until") or "")[:10]
+    return bool(re.match(r"^\d{4}-\d{2}-\d{2}$", until)) and until < (today or _today())
+
+
+def item_expired(item: dict, today: str | None = None) -> bool:
+    """An item whose time has passed (217-02): the owner set it to expire on a day now past (`meta.expires`), or
+    every claim of its reading held only until a day now past."""
+    today = today or _today()
+    exp = str((item.get("meta") or {}).get("expires") or "")[:10]
+    if exp:
+        return exp < today
+    claims = (item.get("xray") or {}).get("claims") or []
+    return bool(claims) and all(claim_expired(c, today) for c in claims)
 
 
 def is_open(c: dict, note: dict | None = None) -> bool:

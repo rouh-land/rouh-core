@@ -30,11 +30,12 @@ class Command(BaseCommand):
     help = "Dreaming over Synapse: run a night now, read one, undo one, or turn the nightly schedule on or off."
 
     def add_arguments(self, parser):
-        parser.add_argument("action", choices=["status", "run", "show", "undo", "schedule", "examples"])
+        parser.add_argument("action", choices=["status", "run", "show", "undo", "schedule", "examples", "backlog"])
         parser.add_argument("what", nargs="?", default="", help="a night's number, or on/off for schedule")
         parser.add_argument("--user", default="1", help="the account whose Synapse it is")
         parser.add_argument("--dataset", default="", help="a dataset of that account; Synapse Master when left out")
         parser.add_argument("--hold", action="store_true", help="apply nothing: every change waits for Approve")
+        parser.add_argument("--apply", action="store_true", help="backlog: apply and close; without it, only count")
 
     def handle(self, *args, **o):
         os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
@@ -50,6 +51,11 @@ class Command(BaseCommand):
             raise CommandError("There is no such dataset for that account.")
         viewer = search.readers_for(datasets.me(ds))
         action = o["action"]
+        if action == "backlog":
+            import json as _json
+
+            self.stdout.write(_json.dumps(dreaming.clear_backlog(ds, apply=o["apply"]), indent=1))
+            return
         if action == "schedule":
             from rouh import reminders
 

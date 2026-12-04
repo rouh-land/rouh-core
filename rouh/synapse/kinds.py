@@ -169,6 +169,15 @@ REGISTRY: dict[str, Kind] = {
             F("coordinates", _coordinates, "[latitude, longitude], in degrees"),
         ),
     ),
+    "thing": Kind(
+        "thing", "A thing items name besides people (217-02): an organisation, a product, a project, a place or an "
+        "event with a name of its own, made by `named.py` from what the readings name and linked to each item.",
+        required=(F("name", _text, "its name, as text"),),
+        optional=(
+            F("type", lambda v: isinstance(v, str), "organisation, product, project, place, event or other"),
+            F("aliases", _text_list, "other names for the same thing, a list of text"),
+        ),
+    ),
 }
 
 
@@ -205,7 +214,7 @@ def fill(kind_name: str, meta: dict, *, title: str = "", said_at=None) -> dict:
     """What code can fill in itself before checking: a person's or a place's name is its title,
     and an event typed into the lab starts when it was said."""
     meta = dict(meta or {})
-    if kind_name in ("person", "place") and not meta.get("name") and title:
+    if kind_name in ("person", "place", "thing") and not meta.get("name") and title:
         meta["name"] = title
     if kind_name == "event" and not meta.get("start") and said_at is not None:
         meta["start"] = said_at.isoformat() if hasattr(said_at, "isoformat") else str(said_at)

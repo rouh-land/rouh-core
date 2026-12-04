@@ -466,8 +466,14 @@ def _merge(first: list[dict], more: list[dict], keep: int) -> list[dict]:
 
 def hybrid(ds_id: str, query: str, qvec, *, asker: str, settings, exclude_kinds=(),
            exclude_ids=(), only_kinds=(), depth: int | None = None, model: str | None = None,
-           terms: list[dict] | None = None, meaning: bool = True, cap: int | None = None) -> dict:
+           terms: list[dict] | None = None, meaning: bool = True, cap: int | None = None,
+           window: dict | None = None, named: list[str] | None = None) -> dict:
     """Both lists, fused. Returns `{"items": [...], "words": n, "meaning": n, "ms": n, ...}`.
+
+    `window` (`when.window`: `since` and `before`) is a stretch of time the question names: the same two lists
+    are searched again inside it and fused as two lists more, so the items of that stretch rise and nothing
+    outside it is left out (217-02). `named` is a third kind of list, items ranked by the named things the
+    question names (`named.ranked`), fused the same way.
 
     `model` is the model `qvec` was made with; nothing said means the
     dataset's own (`synapse.dataset.vec_model`). `terms` are lexemes with their
@@ -528,15 +534,27 @@ def hybrid(ds_id: str, query: str, qvec, *, asker: str, settings, exclude_kinds=
             recent["older_found"] = len({r["item_id"] for r in w2} | {r["item_id"] for r in m2})
     else:
         words, near, winfo = lists()
-    ok = check_results(ds_id, [r["item_id"] for r in words + near], readers)
+    in_words, in_near = [], []
+    if window and (window.get("since") is not None or window.get("before") is not None):
+        in_words, in_near, _ = lists(since=window.get("since"), before=window.get("before"))
+    named_rows = [{"item_id": str(i), "score": 1.0 / (n + 1)} for n, i in enumerate(named or [])][:depth]
+    ok = check_results(ds_id, [r["item_id"] for r in words + near + in_words + in_near + named_rows], readers)
     dropped = len({r["item_id"] for r in words + near} - ok)
     words = [r for r in words if r["item_id"] in ok][:depth]
     near = [r for r in near if r["item_id"] in ok][:depth]
     ms = int((time.time() - began) * 1000)
-    items = fuse({"words": words, "meaning": near}, k)
+    lists_now = {"words": words, "meaning": near}
+    if in_words or in_near:
+        lists_now["words_in_time"] = [r for r in in_words if r["item_id"] in ok][:depth]
+        lists_now["meaning_in_time"] = [r for r in in_near if r["item_id"] in ok][:depth]
+    if named_rows:
+        lists_now["named"] = [r for r in named_rows if r["item_id"] in ok]
+    items = fuse(lists_now, k)
     return {"items": items, "words": len(words), "meaning": len(near), "ms": ms,
             "query_words": words_query, "terms": winfo, "checked": len(ok) + dropped, "dropped": dropped,
-            "recent": recent, "ef_search": ef_search, "lexemes": terms, "n_passages": n_passages}
+            "recent": recent, "ef_search": ef_search, "lexemes": terms, "n_passages": n_passages,
+            "in_time": len({r["item_id"] for r in in_words + in_near}) if window else None,
+            "named": len(named_rows) or None}
 
 
 def add_list(fused_items: list[dict], ranking: list[str], name: str, k: float) -> list[dict]:

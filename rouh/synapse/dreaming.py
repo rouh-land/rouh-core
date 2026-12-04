@@ -77,7 +77,7 @@ AUTO_SETTING = {"superseded": "dream_auto_replaced", "ask_closed": "dream_auto_c
                 "sensitivity_mismatch": "dream_auto_sensitivity"}
 STATES = ("applied", "waiting", "rejected", "undone", "shown")
 #: Never the subject of a night: people, topics and layers are made from items, rules are the owner's own.
-NOT_DREAMED = ("person", "topic", "layer", "rule")
+NOT_DREAMED = ("person", "topic", "layer", "rule", "thing")
 LEVEL = {"normal": 0, "private": 1, "special": 2}
 NEW_KINDS = ("fact", "decision", "caveat", "open")
 #: A night that has said nothing this long (no beat) and that nothing carried on is called failed.
@@ -284,7 +284,9 @@ def _orb(kind: str, dream: dict, ds: dict, what: str = "") -> None:
 # --- 1. gather ---------------------------------------------------------------------------------
 
 ELIGIBLE = ("i.deleted_at IS NULL AND i.alias_of IS NULL AND i.status <> 'deleted' "
-            f"AND i.kind NOT IN {tuple(NOT_DREAMED)!r}")
+            f"AND i.kind NOT IN {tuple(NOT_DREAMED)!r} "
+            # An item the owner locked is never read by a night (217-02).
+            "AND NOT coalesce(i.meta @> '{\"locked\": true}'::jsonb, false)")
 ITEM_COLS = ("i.id, i.kind, i.title, i.raw, i.body, i.said_at, i.stored_at, i.updated_at, i.sensitivity, i.owner, "
              "i.meta, i.xray, i.can_read, i.source, i.source_key, i.dreamed_at")
 
@@ -516,8 +518,16 @@ def duplicate_pairs(ds: dict, ids: list[str]) -> list[dict]:
                         "new_claim": None, "reason": f"The same {first['kind']} was stored twice, word for word: "
                                                      f"\"{first['title']}\". The first is kept, the copy becomes its alias.",
                         "evidence": [{"item": first["id"], "quote": line[:200]}, {"item": other["id"], "quote": line[:200]}],
-                        "payload": {"alike": 1.0, "found_by": "code"}, "effect": {}})
+                        "payload": {"alike": 1.0, "found_by": "code", "exact": a == b}, "effect": {}})
     return out
+
+
+def exact_duplicate(ch: dict, s) -> bool:
+    """A copy code found stored again with the very same words, which applies by itself (217-02): nothing is
+    lost, the first stays and the copy becomes its alias, with Undo."""
+    p = ch.get("payload") or {}
+    return (ch.get("kind") == "duplicate" and p.get("found_by") == "code" and bool(p.get("exact"))
+            and bool(s.get("dream_auto_exact_duplicates", True)))
 
 
 # --- 2. judge and check --------------------------------------------------------------------------
@@ -686,6 +696,8 @@ def apply_change(ds: dict, change: dict, *, by: str = "dream") -> dict:
     """Make one change, saving first exactly what it touches (D90). Only this and `undo_change` write."""
     kind, p = change["kind"], change.get("payload") or {}
     before: dict = {}
+    if any(_locked(it) for it in _items(ds["id"], [change.get("old_item")]).values()):
+        return {"ok": False, "why": "its item is locked against the tidy-up"}
     with db.atomic():
         if kind in ("superseded", "ask_closed", "promise_kept", "misfiled_rule"):
             item = _items(ds["id"], [change["old_item"]]).get(str(change["old_item"]))
@@ -738,11 +750,126 @@ def apply_change(ds: dict, change: dict, *, by: str = "dream") -> dict:
                    (float(p["to"]), ds["id"], p["link"]))
         elif kind == "contradiction":
             return {"ok": False, "why": "a contradiction is only shown, never resolved"}
+        if kind in ("superseded", "ask_closed", "promise_kept"):
+            _rebuild_layers_of(ds, change["old_item"], f"a claim of a source was {'replaced' if kind == 'superseded' else 'closed'}")
         db.run("UPDATE synapse.dream_change SET state = 'applied', before = %s::jsonb, applied_at = now(), "
                "decided_at = CASE WHEN %s = 'dream' THEN decided_at ELSE now() END, "
                "decided_by = CASE WHEN %s = 'dream' THEN decided_by ELSE %s END WHERE id = %s",
                (Json(before), by, by, by, change["id"]))
     return {"ok": True}
+
+
+def _rebuild_layers_of(ds: dict, item_id, why: str) -> None:
+    """Every layer built from this item is rebuilt, so it reads the note too (217-02): until then a thread's
+    summary could still give a replaced fact or a closed ask as current, the gap the October gate found."""
+    if not ds.get("id") or not item_id:
+        return
+    try:
+        from . import layers
+
+        for r in db.rows("SELECT src FROM synapse.link WHERE dataset_id = %s AND dst = %s AND type = 'built_from'",
+                         (ds["id"], item_id)):
+            layers.queue_rebuild(ds, r["src"], why)
+    except Exception:  # noqa: BLE001 - a layer rebuilt later is no reason to leave the note out
+        log.exception("the layers of %s could not be queued to read a new note", item_id)
+
+
+# --- a note written as an item is read (217-02) ---------------------------------------------------
+
+#: Claim kinds a newer item can replace (an ask or promise is closed by a night, not replaced).
+REPLACEABLE = ("fact", "decision", "caveat", "open", "disagreement")
+#: How alike two claims must be, in the words that say something, to be the same fact with a new value.
+ALIKE_SHARED = 2
+ALIKE_SHARE = 0.34
+
+
+def _alike(a: str, b: str) -> float:
+    sa, sb = tx.question_stems(a), tx.question_stems(b)
+    shared = sa & sb
+    if len(shared) < ALIKE_SHARED or not sa or not sb:
+        return 0.0
+    return len(shared) / min(len(sa), len(sb))
+
+
+def replaced_pairs(new_claims: list[dict], old_claims: list[dict], only: int | None = None) -> list[tuple[int, int, float]]:
+    """Which claim of the older item each claim of the newer one replaces, by code alone: the older fact most
+    alike in the words that say something, at least `ALIKE_SHARE` of the shorter one's and never one already
+    taken. Returns (old index, new index, how alike), best first."""
+    pairs = []
+    for ni, nc in enumerate(new_claims):
+        if only is not None and ni != only:
+            continue
+        if str(nc.get("k") or "fact") not in REPLACEABLE:
+            continue
+        for oi, oc in enumerate(old_claims):
+            if str(oc.get("k") or "fact") not in REPLACEABLE:
+                continue
+            if tx.norm(str(oc.get("c") or "")) == tx.norm(str(nc.get("c") or "")):
+                continue  # the same words are no new value
+            a = _alike(str(oc.get("c") or ""), str(nc.get("c") or ""))
+            if a >= ALIKE_SHARE:
+                pairs.append((oi, ni, a))
+    pairs.sort(key=lambda p: -p[2])
+    out, olds, news = [], set(), set()
+    for oi, ni, a in pairs:
+        if oi in olds or ni in news:
+            continue
+        out.append((oi, ni, round(a, 3)))
+        olds.add(oi)
+        news.add(ni)
+    return out
+
+
+def note_from_reading(ds: dict, new_item: dict, new_claims: list[dict], old_id: str, claim: int | None, s) -> list[dict]:
+    """The reading of `new_item` said it updates `old_id`: mark the older claims it replaces now, as a night of
+    dreaming would, instead of only marking the older item down. Each is a change of its own with no night,
+    applied with its before-state, so Undo works on it like on any other. Never on an item whose claims are
+    locked against the tidy-up, never twice on one claim, and never from an item that is not newer."""
+    if not s.get("reading_replaced_notes", True) or not ready() or ds.get("frozen"):
+        return []
+    old = _items(ds["id"], [old_id]).get(str(old_id))
+    if not old or old.get("kind") in NOT_DREAMED or _locked(old):
+        return []
+    if _ts(_when(new_item)) and _ts(_when(old)) and _ts(_when(new_item)) < _ts(_when(old)):
+        return []  # an older item never replaces a newer one
+    made = []
+    old_claims = claims_of(old)
+    for oi, ni, alike in replaced_pairs(new_claims, old_claims, claim):
+        if db.value("SELECT 1 FROM synapse.claim_note WHERE dataset_id = %s AND item_id = %s AND claim_idx = %s LIMIT 1",
+                    (ds["id"], old_id, oi)):
+            continue
+        ch = {"kind": "superseded", "items": [old_id, new_item["id"]], "old_item": old_id, "old_claim": oi,
+              "new_item": new_item["id"], "new_claim": ni,
+              "reason": f"Its reading says \"{(new_item.get('title') or '')[:80]}\" updates it, and this claim is the "
+                        "one the newer claim gives a new value for.",
+              "evidence": [], "effect": {},
+              "payload": {"old_text": old_claims[oi].get("c") or "", "new_text": new_claims[ni].get("c") or "",
+                          "changed_on": _day(_when(new_item)) or None, "found_by": "reading", "alike": alike}}
+        row = _insert(ds, None, ch, "waiting")
+        if apply_change(ds, row, by="reading").get("ok"):
+            made.append({"old_claim": oi, "new_claim": ni, "alike": alike})
+    return made
+
+
+#: At most this many old versions are deleted in one night, oldest first.
+PRUNE_MOST = 5000
+
+
+def prune_versions(ds: dict, s) -> dict:
+    """Delete the old versions older than `version_days` (D27), oldest first and at most `PRUNE_MOST` a night.
+    Until 4 December 2026 nothing did, though the number said 90; it is ten years now, since as-of answers read
+    the versions (`recall.as_of_pack`), so this deletes nothing until someone shortens it."""
+    days = int(s.get("version_days", 3650) or 0)
+    if days < 1:
+        return {"days": days, "deleted": 0, "note": "kept for good"}
+    n = db.run("DELETE FROM synapse.item_version WHERE id IN (SELECT id FROM synapse.item_version WHERE dataset_id = %s "
+               "AND made_at < now() - make_interval(days => %s) ORDER BY made_at LIMIT %s)", (ds["id"], days, PRUNE_MOST))
+    return {"days": days, "deleted": int(n or 0)}
+
+
+def _locked(item: dict) -> bool:
+    """An item the owner locked against the tidy-up (`meta.locked`, 217-02): no night and no reading changes it."""
+    return bool((item.get("meta") or {}).get("locked"))
 
 
 def undo_change(ds: dict, change: dict, *, by: str = "page", state: str = "undone") -> dict:
@@ -812,6 +939,82 @@ def decide(ds: dict, change_id, verdict: str, viewer: list[str], *, by: str = "p
         return {"ok": False, "why": "Approve, reject or undo."}
     _refresh_counts(ds, ch["dream_id"])
     return got
+
+
+# --- clearing the backlog (217-02) -----------------------------------------------------------------
+
+#: Waiting kinds the backlog applies when they still hold: the ones that apply by themselves on a night the
+#: guard did not stop, a copy stored twice word for word, and a sensitivity only ever raised.
+BACKLOG_APPLY = ("superseded", "ask_closed", "promise_kept", "link_strength", "sensitivity_mismatch")
+BY_BACKLOG = "backlog, 217-02"
+
+
+def _still_holds(ds: dict, c: dict) -> str:
+    """"" when a waiting change still says something true of the items as they are now, else why not."""
+    ids = [i for i in (c.get("items") or [c.get("old_item"), c.get("new_item")]) if i]
+    have = _items(ds["id"], ids)
+    if any(str(i) not in have for i in ids):
+        return "an item it names is gone"
+    if any(_locked(it) for it in have.values()):
+        return "an item it names is locked"
+    if c["kind"] in ("superseded", "ask_closed", "promise_kept", "misfiled_rule") and c.get("old_claim") is not None:
+        claims = claims_of(have[str(c["old_item"])])
+        i = int(c["old_claim"])
+        was = str((c.get("payload") or {}).get("old_text") or "")
+        if not (0 <= i < len(claims)) or (was and claims[i].get("c") != was):
+            return "the item was read again since, so the claim it was about changed"
+        if db.value("SELECT 1 FROM synapse.claim_note WHERE dataset_id = %s AND item_id = %s AND claim_idx = %s "
+                    "LIMIT 1", (ds["id"], c["old_item"], i)):
+            return "the claim already carries a note"
+    if c["kind"] == "duplicate" and have.get(str(c["old_item"]), {}).get("alias_of"):
+        return "it is already a copy of another item"
+    return ""
+
+
+def _same_words(ds: dict, c: dict) -> bool:
+    """A duplicate whose two items hold the very same words now, whoever found it."""
+    if c["kind"] != "duplicate" or not c.get("old_item") or not c.get("new_item"):
+        return False
+    have = _items(ds["id"], [c["old_item"], c["new_item"]])
+    a, b = have.get(str(c["old_item"])), have.get(str(c["new_item"]))
+    return bool(a and b and a.get("kind") == b.get("kind") and tx.norm(a.get("raw") or "")
+                and tx.norm(a.get("raw") or "") == tx.norm(b.get("raw") or ""))
+
+
+def clear_backlog(ds: dict, *, apply: bool = False) -> dict:
+    """Every change waiting for the owner, sorted (217-02): what still holds and is safe is applied (each with
+    Undo), what no longer holds is closed as stale, and what is the owner's to judge waits: a rule the night
+    thinks is a fact (their rules change how Rouh behaves) and a duplicate only the model saw. `apply` False
+    only counts."""
+    s = datasets.settings(ds)
+    rows = db.rows("SELECT * FROM synapse.dream_change WHERE dataset_id = %s AND state = 'waiting' ORDER BY id",
+                   (ds["id"],))
+    out = {"waiting": len(rows), "applied": {}, "stale": {}, "left": {}, "failed": {}, "stale_why": {}}
+
+    def bump(part: str, kind: str) -> None:
+        out[part][kind] = out[part].get(kind, 0) + 1
+    for c in rows:
+        kind = c["kind"]
+        why = _still_holds(ds, c)
+        if why:
+            bump("stale", kind)
+            out["stale_why"][why] = out["stale_why"].get(why, 0) + 1
+            if apply:
+                db.run("UPDATE synapse.dream_change SET state = 'rejected', decided_at = now(), decided_by = %s "
+                       "WHERE id = %s AND state = 'waiting'", (f"{BY_BACKLOG}: stale, {why}", c["id"]))
+            continue
+        if kind in BACKLOG_APPLY or exact_duplicate(c, s) or _same_words(ds, c):
+            if not apply:
+                bump("applied", kind)
+                continue
+            got = apply_change(ds, c, by=BY_BACKLOG)
+            bump("applied" if got.get("ok") else "failed", kind)
+            continue
+        bump("left", kind)
+    if apply:
+        for d in {c["dream_id"] for c in rows if c.get("dream_id")}:
+            _refresh_counts(ds, d)
+    return out
 
 
 def decide_group(ds: dict, dream_id: str | None, kind: str, verdict: str, viewer: list[str], *, by: str = "page") -> dict:
@@ -1228,7 +1431,7 @@ def _night(ds: dict, night: dict, s, *, by: str, resumed: bool) -> dict:
                     shown += 1
                     continue
                 row = _insert(ds, night["id"], ch, "waiting")
-                if not guard["tripped"] and auto(s, ch["kind"]):
+                if not guard["tripped"] and (auto(s, ch["kind"]) or exact_duplicate(ch, s)):
                     if apply_change(ds, row).get("ok"):
                         applied += 1
                         continue
@@ -1245,6 +1448,18 @@ def _night(ds: dict, night: dict, s, *, by: str, resumed: bool) -> dict:
         judged = set(judged_seeds) | (set(seeds) - {g["seed"] for g in groups})
         db.run("UPDATE synapse.item SET dreamed_at = now() WHERE dataset_id = %s AND id = ANY(%s::uuid[])",
                (ds["id"], sorted(judged)))
+        with trace.step("versions", "Old versions past the days they are kept, deleted (D27, 217-02)") as st:
+            st.data.update(prune_versions(ds, s))
+        if s.get("owner_profile", True):
+            with trace.step("owner_profile", "The owner's profile brought up to date from their own words (217-02)") as st:
+                from . import layers
+
+                st.data.update(layers.queue_owner(ds))
+        if s.get("read_pictures", True):
+            with trace.step("pictures", "Pictures kept before Synapse could see, queued to be read (217-02)") as st:
+                from . import vision
+
+                st.data.update(vision.backfill(ds, most=int(s.get("picture_backfill", 500))))
         status = "stopped" if stopped else "done"
         _finish(ds, night, trace, began, spent, status=status, stopped=stopped, guard=guard, dropped=dropped)
     except Exception as exc:  # noqa: BLE001 - the row says what stopped it
@@ -1395,7 +1610,9 @@ def _counts(dream_id: str) -> dict:
     return out
 
 
-def _refresh_counts(ds: dict, dream_id: str) -> None:
+def _refresh_counts(ds: dict, dream_id: str | None) -> None:
+    if not dream_id:
+        return  # a change a reading made belongs to no night
     _save(dream_id, counts=_counts(dream_id), health=health(ds))
 
 
@@ -1725,8 +1942,9 @@ AT = "01:00"
 
 def ensure(who, *, on: bool = False):
     """The person's row for the nightly dream on Synapse Master, made once (daily at 01:00 on their clock, before
-    the 02:00 feature run and the 03:00 refactoring run), paused until the evaluation gate turns it on (D86). A row Petar paused,
-    resumed or moved stays as he left it."""
+    the 02:00 feature run and the 03:00 refactoring run). It was made paused until the evaluation gate turned it on
+    (D86); it has been on, nightly at 01:00, since 17 October 2026. A row the owner paused, resumed or moved stays as
+    they left it."""
     from .. import clock, reminders
     from . import master
 

@@ -384,6 +384,23 @@ def resolve(preset: str = "", *, workspace: str = "", policy: str = "",
             "preset": spec}
 
 
+#: How long a start waits for memory before going on without it.
+MEMORY_SECONDS = 6.0
+
+
+async def _memory_for(asked: str, org_id: str, made_by: str) -> str:
+    """Synapse's background for a run's brief, or "" (off, nothing found, or too slow). Never raises."""
+    from .synapse import jobmemory
+
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(
+            jobmemory.for_brief, asked, org_id or None, unattended=str(made_by or "").startswith("process:")),
+            MEMORY_SECONDS)
+    except Exception:  # noqa: BLE001 - a run starts without memory rather than not at all
+        log.warning("a run's brief was given no memory", exc_info=True)
+        return ""
+
+
 async def start(*, brief: str, title: str = "", preset: str = "",
                 workspace: str = "", policy: str = "",
                 repo: str = "", agent: str = "", billing: str = "",
@@ -525,6 +542,10 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     recent = await asyncio.to_thread(build_nimble.for_code_run, where, preset, brief, org_id or None)
     if recent:
         brief = brief + "\n\n" + recent
+    # And what Synapse holds on it, the best few items, secrets hidden (`synapse/jobmemory.py`, 217-02).
+    memory = await _memory_for(asked, org_id, made_by)
+    if memory:
+        brief = brief + "\n\n" + memory
     # The task this run is for, when it is one task's: its record follows the
     # agent instructions every run starts with (`rouh/agent_instructions.py`).
     in_play = await asyncio.to_thread(_task_in_play, chat, owner)

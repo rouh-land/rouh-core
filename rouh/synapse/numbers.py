@@ -43,6 +43,14 @@ NUMBERS: tuple[Number, ...] = (
       "0 since the decision of 3 October 2026 (D8 revised): every item but a person or a topic gets an "
       "X-ray, and with it the model's title, tier, sensitivity and area in the one call (D82). Above 0, an "
       "item under it gets no X-ray: code makes its gist from the first sentence and keeps its title."),
+    N("source_rules", "X-rays", "Keep and skip rules per source, in plain words", "", "217-02", "text",
+      moves="Junk kept as important from one source, or what matters there read as junk",
+      note="One rule a line, starting with the source it is for and a colon, as the owner says it: \"mail: skip "
+           "newsletters and receipts unless they are over 500 euros\", \"slack: keep only what is asked of me\", "
+           "\"files: skip anything under source-code/\". Sources: mail, calendar, files, chats, cards, tasks, "
+           "slack, meetings, contacts, jobs (or the source's own name). Each item's reading is given its source's "
+           "rules: skip makes it junk (kept, found by its words only), keep keeps it at least normal.",
+      starting=False),
     N("claims_per_words", "X-rays", "One claim per this many words", 100, "D8", "int", 20, 1000, 10,
       "Facts of long items missed"),
     N("claims_min", "X-rays", "Claims per item, at least", 2, "D8", "int", 1, 12, 1, "Facts of long items missed"),
@@ -105,7 +113,11 @@ NUMBERS: tuple[Number, ...] = (
       "Recall on mid-document answers"),
     N("passage_overlap", "Records", "Passage overlap, tokens", 50, "D24", "int", 0, 400, 10,
       "Recall on mid-document answers"),
-    N("version_days", "Records", "Old X-rays kept, days", 90, "D27", "int", 1, 3650, 1, "Whether anybody looks"),
+    N("version_days", "Records", "Old versions kept, days", 3650, "D27", "int", 1, 3650, 1,
+      "Whether anybody looks; as-of answers read them",
+      "Every edit keeps the item's old version (title, text, X-ray). A night of dreaming deletes versions older "
+      "than this (`dreaming.prune_versions`); until 4 December 2026 it said 90 and nothing deleted any. Ten years, "
+      "because as-of answers (\"as of 1 October\") read them (217-02).", starting=False),
 
     # --- links (section 6) --------------------------------------------------------------
     N("link_candidates", "Links", "Candidates shown to the helper model", 20, "D31", "int", 5, 60, 1,
@@ -327,6 +339,16 @@ NUMBERS: tuple[Number, ...] = (
       "Junk in packs, important missed"),
     N("superseded", "Traversal", "Superseded item (another updates it)", 0.5, "D41", "float", 0.0, 1.0, 0.05,
       "Outdated facts in answers"),
+    N("recent_use_lift", "Traversal", "Lift for an item used in the last weeks", 0.15, "217-02", "float", 0.0, 1.0,
+      0.05, "Things just talked about found again",
+      "An item shown in or cited by an answer the person asked for rises by this much, halving every "
+      "recent_use_half_days days; evaluation runs and nights of dreaming never count.", starting=False),
+    N("recent_use_half_days", "Traversal", "Lift for recent use halves every, days", 7, "217-02", "int", 1, 90, 1,
+      "Things just talked about found again", starting=False),
+    N("expired", "Traversal", "Expired item (its time has passed)", 0.3, "217-02", "float", 0.0, 1.0, 0.05,
+      "Temporary facts given after their time",
+      "An item whose expiry has passed, set by the owner or read from claims that hold only until a date.",
+      starting=False),
     N("person_value_base", "Traversal", "Person value: base", 0.3, "D41", "float", 0.0, 1.0, 0.05,
       "Important people missed, or minor ones crowding packs",
       "A person's prior in the walk is their value (3 October 2026): this, plus the parts below.", starting=False),
@@ -584,6 +606,29 @@ NUMBERS: tuple[Number, ...] = (
       starting=False, note="The same moves as synapse_learn (D57), each with Undo."),
     N("dream_auto_duplicates", "Dreaming", "Apply by itself: a duplicate kept as an alias", False, "D91", "bool",
       starting=False, note="Off: a merge waits for ‹owner›'s Approve or Reject."),
+    N("read_pictures", "X-rays", "Read pictures with Synapse's eyes", True, "217-02", "bool", starting=False,
+      note="A picture of the workspace is read into words once (what it shows and its text) by the model the "
+      "Models page has for Synapse's eyes; off, pictures are filed by their name only. A night reads up to "
+      "picture_backfill of the older ones."),
+    N("picture_backfill", "X-rays", "Older pictures read a night, at most", 500, "217-02", "int", 0, 5000, 50,
+      "What the pictures kept before cost to read", starting=False),
+    N("owner_profile", "Layers", "A profile of the owner, from their own words, kept nightly", True, "217-02",
+      "bool", starting=False, note="Built like a person's profile, from the owner's own messages and the rules, "
+      "notes and vocabulary they keep; jobs are given it with their background memory."),
+    N("leave_out_replaced", "Dreaming", "Leave out an item whose every claim was replaced", True, "217-02", "bool",
+      starting=False, note="Only when the items that replaced it are in the pack, and never when the question asks "
+      "what used to be (\"as of\", \"before\", \"used to\")."),
+    N("time_phrases", "Search", "Read time phrases and as-of dates in questions", True, "217-02", "bool",
+      starting=False, note="\"last week\", \"on 29 November\", \"вчера\": that stretch's items rise; \"as of 27 "
+      "November\": each item as it stood then (`when.py`)."),
+    N("named_things", "Search", "Named things: kept as items, and a third search signal", True, "217-02", "bool",
+      starting=False, note="Organisations, products, projects, places and events the readings name (`named.py`)."),
+    N("dream_auto_exact_duplicates", "Dreaming", "Apply by itself: a copy stored again word for word", True,
+      "217-02", "bool", starting=False, note="Only code's own finding of the very same words; a duplicate the model "
+      "proposes still waits. Undo puts it back."),
+    N("reading_replaced_notes", "Dreaming", "Mark a replaced claim as an item is read", True, "217-02", "bool",
+      starting=False, note="When an item's reading says it updates an older one, the older claim it matches is "
+      "marked replaced at once, as a night would mark it, with Undo, instead of waiting for the night."),
     N("dream_auto_kinds", "Dreaming", "Apply by itself: a rule that is a fact or a contract term", False, "D91",
       "bool", starting=False, note="Off: a change of kind waits for ‹owner›'s Approve or Reject."),
     N("dream_auto_sensitivity", "Dreaming", "Apply by itself: a thread raised to its highest sensitivity", False,
@@ -627,7 +672,8 @@ BY_KEY = {n.key: n for n in NUMBERS}
 MODEL_USES = {"helper_model": "synapse_helper", "answer_model": "synapse_answer",
               "decision_model": "synapse_decision", "decisions_api_model": "synapse_decisions_api",
               "recall_first_model": "synapse_recall_first", "recall_second_model": "synapse_recall_second",
-              "judge_model": "synapse_judge", "dream_model": "synapse_dream"}
+              "judge_model": "synapse_judge", "dream_model": "synapse_dream",
+              "section_model": "synapse_sections", "vision_model": "synapse_vision"}
 
 #: The link types (D29), who writes each and its starting strength key.
 LINK_TYPES = {
@@ -644,7 +690,7 @@ JUDGEMENT_TYPES = ("about", "follows_up", "continues", "contradicts", "updates")
 
 #: The kinds of item (D21), a closed list.
 KINDS = ("mail", "event", "doc", "person", "place", "topic", "task", "project", "file", "chat_turn",
-         "note", "rule", "layer", "rouh_said", "card", "meeting")
+         "note", "rule", "layer", "rouh_said", "card", "meeting", "thing")
 
 
 class Settings(dict):

@@ -66,7 +66,10 @@ def facts_of(ds_id: str, ids) -> dict[str, dict]:
         # A night of dreaming's notes (D86): how many of its claims a newer item replaced, and whether it is
         # a duplicate kept as another item's alias.
         " i.alias_of, (SELECT count(*) FROM synapse.claim_note n WHERE n.dataset_id = i.dataset_id AND n.item_id = i.id "
-        "  AND n.note = 'replaced') AS replaced "
+        "  AND n.note = 'replaced') AS replaced, "
+        # When the person last had it in front of them: shown in or cited by an answer they asked for (217-02).
+        " (SELECT max(u.at) FROM synapse.use u WHERE u.dataset_id = i.dataset_id AND u.item_id = i.id AND u.engaged "
+        "  AND u.at > now() - interval '60 days') AS used_at "
         # A person of the owner's people set is in play wherever this dataset links to them (decision 7).
         "FROM synapse.item i WHERE i.dataset_id = ANY(synapse.scope(%s)) AND i.id = ANY(%s::uuid[])",
         (ds_id, ds_id, ds_id, ids))
@@ -95,7 +98,24 @@ def prior(f: dict, s) -> tuple[float, dict]:
     out = {"tier": tier, "tier_prior": base, "recency": round(rec, 4), "superseded": sup}
     if dream != 1.0:
         out["replaced_by_dreaming"] = round(dream, 4)
-    return base * rec * sup * dream, out
+    extra = 1.0
+    if tx.item_expired(f):
+        extra *= float(s.get("expired", 0.3))
+        out["expired"] = float(s.get("expired", 0.3))
+    lift = used_lift(f, s)
+    if lift != 1.0:
+        extra *= lift
+        out["recently_used"] = round(lift, 4)
+    return base * rec * sup * dream * extra, out
+
+
+def used_lift(f: dict, s) -> float:
+    """A small lift for an item the person had in front of them lately (217-02, Mem0's decay by use): 1 plus
+    `recent_use_lift`, halving every `recent_use_half_days` days since it was last shown or cited."""
+    lift = float(s.get("recent_use_lift", 0.15))
+    if lift <= 0 or not f.get("used_at"):
+        return 1.0
+    return 1.0 + lift * 0.5 ** (_age_days(f["used_at"]) / max(1.0, float(s.get("recent_use_half_days", 7))))
 
 
 def replaced_factor(f: dict, s) -> float:

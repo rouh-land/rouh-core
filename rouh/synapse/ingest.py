@@ -590,7 +590,7 @@ def area_by(item: dict) -> str:
     return "owner" if meta.get("area") else ""
 
 
-AREA_KINDS = "('person', 'topic', 'layer', 'rule')"
+AREA_KINDS = "('person', 'topic', 'layer', 'rule', 'thing')"
 
 
 def area_list(ds_id: str, except_item: str | None = None, s=None) -> list[dict]:
@@ -614,7 +614,7 @@ def _own_area(ds_id: str, item_id: str | None) -> tuple[str, str] | None:
     if not item_id:
         return None
     it = get_item(ds_id, item_id)
-    if not it or it.get("deleted_at") is not None or it["kind"] in ("person", "topic", "layer", "rule"):
+    if not it or it.get("deleted_at") is not None or it["kind"] in ("person", "topic", "layer", "rule", "thing"):
         return None
     m = it.get("meta") or {}
     if m.get("area"):
@@ -1185,11 +1185,14 @@ def code_links(ds: dict, item: dict, s) -> list[dict]:
 # storing: the model's part, on the queue
 # ---------------------------------------------------------------------------------------
 
+#: What a named thing may be (217-02): `named.py` keeps each as an item of kind `thing`.
+NAMED_TYPES = ("organisation", "product", "project", "place", "event", "other")
+
 XRAY_INSTRUCTIONS = """You read one item for Synapse, a personal memory, and return its X-ray, its judgement links, its tier, sensitivity, area and silos, any standing rules and the people its text names, in one answer.
 
 The X-ray (never a summary):
 - gist: the item's answer in one sentence, at most {words} words.
-- claims: flat, one sentence each, at most {words} words, about {n} of them (at least {lo}, at most {hi}). Doubts are claims of their own. Kinds: fact, ask (someone asks someone for something), promise (someone commits to something), decision, caveat, disagreement, open (something not settled), rule (a standing instruction meant to hold for every future case, such as "from now on, copy Elena on invoices" or "always reply to her alone"; a one-off request about this piece of work is an ask, never a rule). Strength: strong, moderate, mixed or weak. Each claim has q, a quote copied word for word from the item that it rests on, short, exactly as written; a claim whose quote is not in the item is thrown away. who and to are first names, lower case. due is a date as YYYY-MM-DD or "". open is true for an ask or promise not yet done.
+- claims: flat, one sentence each, at most {words} words, about {n} of them (at least {lo}, at most {hi}). Doubts are claims of their own. Kinds: fact, ask (someone asks someone for something), promise (someone commits to something), decision, caveat, disagreement, open (something not settled), rule (a standing instruction meant to hold for every future case, such as "from now on, copy Elena on invoices" or "always reply to her alone"; a one-off request about this piece of work is an ask, never a rule). Strength: strong, moderate, mixed or weak. Each claim has q, a quote copied word for word from the item that it rests on, short, exactly as written; a claim whose quote is not in the item is thrown away. who and to are first names, lower case. due is a date as YYYY-MM-DD or "". open is true for an ask or promise not yet done. when is the day the claim's event happens or happened, as YYYY-MM-DD, only when the item says or plainly implies it (a meeting "on Friday" in a mail dated Monday 3 March is 2025-03-07), else "". until is YYYY-MM-DD only for a fact that holds just for a while and says so (a door code for this week, staying in Sofia until Friday, a price valid to the end of the month), else "".
 
 Judgement links: only to the numbered CANDIDATES, by their number. Types: about (the item is about that topic, person or task), follows_up (continues it without being a reply), continues (the same conversation as that earlier item, such as a reply to it or the next message between the same people on the same matter, when nothing else ties them), contradicts (says the opposite on some claim), updates (replaces something it said: a new date, a new price). Strength weak, medium or strong. At most {links}. claim is the index of the claim it rests on, or -1. Do not link to a candidate merely because it shares a word.
 topics: at most 2 topics the item is about; fewer is fine, and none is right when nothing lasting applies. A topic is a broad, lasting subject or area of work that many items will be about over months, the way a person would file things: such as onboarding, fundraising, hiring, legal, or a named project. Never an event, a date, a single meeting or call, a person, an organisation (people and organisations are contacts, linked on their own), a one-off piece of work, or two subjects joined in one name. EXISTING TOPICS and PROPOSED TOPICS list the names already in use: whenever one of them fits, use it with its exact name, and propose a new short name (1 to 3 words) only when none does.
@@ -1199,6 +1202,7 @@ tier: important, normal or junk, and tier_why: one line of at most {tier_words} 
 rules: indexes of claims that are standing instructions.
 terms: words or names the owner uses with a private meaning (a project nickname, an internal name), with what each means. Usually none.
 recheck: only when EXISTING LINKS are listed: for each, keep, change (with the new type and strength) or drop.
+named: the things the text names besides people (people go under people_mentioned): organisations, companies, products, services, projects, places and events with a name of their own, each once, with its name as written, its type and q, a short quote of the item where it is named, word for word. Not topics, not common nouns, not the owner's own task numbers. Usually a few; none is fine.
 title: a plain title of about 3 to 10 words, in the item's own language, saying what the item is, the way a person would file it (such as "Quote for the new office chairs" or "Irena asks to move Friday's call"). Not its first words, no addresses, no quote marks.
 silos: which of the owner's silos the item belongs to, each by its exact name from SILOS (the parts of their life they keep apart, with what each covers): the one it is about, several only when it is plainly about each, and an empty list when the item does not say. Decide by what it is about, never by who wrote it, and never name a silo that is not listed.
 area: the broad part of the owner's life or work the item belongs to, as a short name (such as a company or client by its name, Team, Family, Home, Health, Money, or a product the owner builds). An area is what the item is about, never how it arrived or what kind of thing it is: never Email, Mail, Inbox, Messages, Chat, Tasks, Projects, Files, Documents, Attachments, Calendar, Notes or the like, even when every item so far came the same way. EXISTING AREAS lists the dataset's areas and the new names already proposed for one: choose the one that fits this item best, with its exact name, and prefer the most specific one that fits over a broad one. Propose a new short name of 1 to 3 words only when none of them fits, and leave it empty when nothing in the item says which part of the owner's life or work it belongs to.
@@ -1209,7 +1213,7 @@ XRAY_INSTRUCTIONS += mentions.INSTRUCTIONS
 XRAY_SCHEMA = {
     "type": "object", "additionalProperties": False,
     "required": ["title", "gist", "claims", "links", "topics", "topics_refused", "sensitivity", "sensitivity_why",
-                 "tier", "tier_why", "rules", "terms", "recheck", "area", "silos"] + list(mentions.FIELDS),
+                 "tier", "tier_why", "rules", "terms", "recheck", "area", "silos", "named"] + list(mentions.FIELDS),
     "properties": {
         "title": {"type": "string"},
         "area": {"type": "string"},
@@ -1217,12 +1221,17 @@ XRAY_SCHEMA = {
         "gist": {"type": "string"},
         "claims": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
-            "required": ["c", "k", "s", "q", "who", "to", "due", "open"],
+            "required": ["c", "k", "s", "q", "who", "to", "due", "open", "when", "until"],
             "properties": {"c": {"type": "string"}, "k": {"type": "string", "enum": CLAIM_KINDS},
                            "s": {"type": "string", "enum": STRENGTHS}, "q": {"type": "string"},
                            "who": {"type": "array", "items": {"type": "string"}},
                            "to": {"type": "array", "items": {"type": "string"}},
-                           "due": {"type": "string"}, "open": {"type": "boolean"}}}},
+                           "due": {"type": "string"}, "open": {"type": "boolean"},
+                           "when": {"type": "string"}, "until": {"type": "string"}}}},
+        "named": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["name", "type", "q"],
+            "properties": {"name": {"type": "string"}, "type": {"type": "string", "enum": list(NAMED_TYPES)},
+                           "q": {"type": "string"}}}},
         "links": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
             "required": ["target", "type", "strength", "claim", "why"],
@@ -1292,7 +1301,7 @@ def one_call(item: dict, s) -> dict:
     Its tier and sensitivity then come from that one call, unless Tune switches the separate calls
     back on to compare. An item with no X-ray keeps the tier call (D80) and the suggestions (D75)."""
     n_words = tx.words(item.get("body") or "")
-    gets = item["kind"] not in ("person", "topic") and n_words >= int(s.xray_min_words)
+    gets = item["kind"] not in ("person", "topic", "thing") and n_words >= int(s.xray_min_words)
     return {"gets_xray": gets, "tier": gets and not s.xray_split_tier,
             "sensitivity": gets and not s.xray_split_sensitivity}
 
@@ -1329,7 +1338,14 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
     trace = Trace(ds["id"], "store", "", trace_id=trace_id) if trace_id else Trace(
         ds["id"], "store", f"Store: {item['title']}", item_id=item_id, by="worker")
     if (item.get("meta") or {}).get("by_name"):
-        return filed_by_name(ds, item, trace)
+        from . import vision
+
+        # A picture is read into words by Synapse's eyes and goes on like any other item (217-02); a picture
+        # that cannot be read, and any other file no model reads, is filed by its name as before.
+        read = vision.into_item(ds, item, trace, s) if vision.can_read(item) and s.get("read_pictures", True) else {}
+        if not read.get("ok"):
+            return filed_by_name(ds, item, trace)
+        item = get_item(ds["id"], item_id)
     me = datasets.me(ds)
     body = item.get("body") or ""
     n_words = tx.words(body)
@@ -1494,6 +1510,10 @@ def model_part(ds: dict, item_id: str, trace_id: str | None, *, editing: dict | 
                     st.data.update(write_judgement_links(ds, item, xray, candidates, older_claims, s, editing=editing))
                 with trace.step("topics", "Topics: reused, matched by meaning, proposed, made or refused (D34)") as st:
                     st.data.update(write_topics(ds, item, xray, s))
+                with trace.step("named", "Named things besides people, kept as linked items (217-02)") as st:
+                    from . import named as named_
+
+                    st.data.update(named_.write(ds, item, xray, s))
                 with trace.step("rules", "Standing rules in the claims (D59)") as st:
                     st.data.update(write_rules(ds, item, xray, me, s))
                 with trace.step("terms", "Words for the map (D16)") as st:
@@ -1808,6 +1828,11 @@ def xray_prompt(ds: dict, item: dict, candidates: list[dict], older: list[dict],
             f"[L{i + 1}] {l['type']} {l['dst_title'] or l['dst_kind']} (strength {l['strength']:.2f})"
             for i, l in enumerate(editing["links"]))
     areas = area_list(ds["id"], item["id"], s) if attributes else []
+    rules = source_rules_for(s, item.get("source") or "")
+    if rules:
+        signals = (signals + "\n" if signals else "") + (
+            "OWNER'S RULES FOR ITEMS FROM THIS SOURCE (follow them for tier: an item a skip rule covers is junk; "
+            "an item a keep rule covers is at least normal):\n" + "\n".join(f"- {r}" for r in rules))
     text = ((f"SIGNALS:\n{signals}\n\n" if signals else "") +
             f"ITEM ({_item_head(item)}):\n{content}\n\nCANDIDATES:\n" + ("\n".join(lines) or "none") +
             "\n\nEXISTING TOPICS: " + ("; ".join(t["name"] for t in shown["topics"]) or "none") +
@@ -1820,6 +1845,43 @@ def xray_prompt(ds: dict, item: dict, candidates: list[dict], older: list[dict],
         tier_words=int(s.tier_reason_words), me=owner_first_name(ds))
     return {"instructions": instructions, "text": text, "shown": shown, "areas": areas,
             "schema": xray_schema(attributes, people)}
+
+
+#: The words the owner may use for a source in `source_rules`, and the sources they mean (217-02).
+SOURCE_WORDS = {
+    "mail": ("gmail", "mail"), "email": ("gmail", "mail"), "gmail": ("gmail",),
+    "calendar": ("gcal",), "gcal": ("gcal",), "files": ("rouh-file",), "file": ("rouh-file",),
+    "workspace": ("rouh-file",), "chats": ("rouh-chat",), "chat": ("rouh-chat",), "cards": ("rouh-card",),
+    "tasks": ("rouh-task",), "slack": ("slack",), "meetings": ("meeting-library",),
+    "contacts": ("icloud",), "jobs": ("jobs",), "notes": ("rouh-memory", "lab"), "thoughts": ("rouh-thoughts",),
+}
+
+
+def source_rules_for(s, source: str) -> list[str]:
+    """The owner's keep and skip rules for one source (`source_rules`), each as they wrote it, without its
+    source word; "all:" or "everything:" rules go to every source."""
+    out = []
+    src = str(source or "").strip().lower()
+    for line in str(s.get("source_rules", "") or "").splitlines():
+        head, sep, rule = line.partition(":")
+        if not sep or not rule.strip():
+            continue
+        word = head.strip().lower()
+        if word in ("all", "every source", "everything") or src in SOURCE_WORDS.get(word, (word,)):
+            out.append(" ".join(rule.split())[:300])
+    return out[:12]
+
+
+def _section_effort(model: str) -> str | None:
+    """How deeply a long file's section is read: the level of its use on the Models page (low, 217-02), or its
+    model's own when the use has none or the model has no levels."""
+    from .. import modeldefaults, modelstandard
+
+    use = modeldefaults.BY_ID.get("synapse_sections")
+    own = modelstandard.effort(model)
+    if not use or not use.effort or not own or own == "none":
+        return None
+    return use.effort
 
 
 def owner_first_name(ds: dict) -> str:
@@ -1837,13 +1899,15 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
         # A long document: X-rayed per section, then once as a whole (D8).
         parts = tx.passages(body, 2000, 0)
         for i, part in enumerate(parts):
+            # Its own use on the Models page (217-02), and only what a section's reading is used for: its gist,
+            # claims, people and named things, never the item's tier, sensitivity, area or silos.
             got = ai.generate(
-                model=s.helper_model, name="section_xray", purpose="xray_section", trace=trace, items=[item["id"]],
-                owner=owner, instructions=XRAY_INSTRUCTIONS.format(words=s.claim_words, n=int(s.claims_max), lo=2,
-                                                                   hi=int(s.claims_max), links=0,
-                                                                   tier_words=int(s.tier_reason_words),
-                                                                   me=owner_first_name(ds)),
-                text=f"ITEM SECTION {i + 1} of {len(parts)}:\n{part}\n\nCANDIDATES: none", schema=XRAY_SCHEMA)
+                model=s.section_model, name="section_xray", purpose="xray_section", trace=trace, items=[item["id"]],
+                owner=owner, instructions=xray_instructions(attributes=False).format(
+                    words=s.claim_words, n=int(s.claims_max), lo=2, hi=int(s.claims_max), links=0,
+                    tier_words=int(s.tier_reason_words), me=owner_first_name(ds)),
+                text=f"ITEM SECTION {i + 1} of {len(parts)}:\n{part}\n\nCANDIDATES: none",
+                schema=xray_schema(attributes=False), effort=_section_effort(s.section_model))
             sections.append({"n": i + 1, "gist": got.get("gist", ""), "claims": got.get("claims") or []})
             section_people.append(got)
         doc_text = "\n".join(f"Section {x['n']}: {x['gist']}" for x in sections)
@@ -1866,7 +1930,8 @@ def xray_call(ds: dict, item: dict, candidates: list[dict], older: list[dict], s
             "_model_tier": got.get("tier"), "_tier_why": got.get("tier_why", ""), "_title": got.get("title", ""),
             "_sens": got.get("sensitivity"), "_sens_why": got.get("sensitivity_why", ""), "_model": got.get("_model"),
             "_area": got.get("area", ""), "_silos": got.get("silos"), "_areas_shown": areas,
-            "_cost": got.get("_cost", 0.0), "_ms": got.get("_ms", 0)}
+            "_cost": got.get("_cost", 0.0), "_ms": got.get("_ms", 0),
+            "_named": [n for x in section_people + [got] for n in (x.get("named") or [])]}
     # People its text names (Q21 open): checked and kept as data, never linked or made into anyone.
     xray["_mentions"] = mentions.check(item.get("raw") or body, mentions.merge(section_people + [got]),
                                        model=got.get("_model") or s.helper_model)
@@ -2023,6 +2088,17 @@ def write_judgement_links(ds: dict, item: dict, xray: dict, candidates: list[dic
                        evidence={"bucket": link.get("strength"), "candidate": n})
         made.append({"type": ltype, "to": title, "to_id": dst, "strength": strength, "bucket": link.get("strength"),
                      "why": link.get("why", ""), "claim": claim, "new": bool(got.get("made"))})
+        if ltype == "updates":
+            # Which fact is current, known the moment the newer item is read (217-02), not a night later.
+            try:
+                from . import dreaming
+
+                notes = dreaming.note_from_reading(ds, item, xray.get("claims") or [], dst, claim, s)
+            except Exception as exc:  # noqa: BLE001 - a note missed is caught by the night; the reading goes on
+                log.exception("the replaced note from %s to %s was not written", item.get("id"), dst)
+                notes = [{"error": f"{type(exc).__name__}: {exc}"[:200]}]
+            if notes:
+                made[-1]["replaced_claims"] = notes
     out = {"made": made, "refused": refused, "max": int(s.judgement_links_max)}
     if editing:
         out["recheck"] = apply_recheck(ds, item, xray, editing, s)

@@ -49,7 +49,32 @@ You are shown the layer's CURRENT CLAIMS (numbered from 0) and the SOURCE ITEMS 
 - add: a new claim, citing in "from" the source item numbers it rests on (at least one).
 - replace: claim i (in "claim") is replaced by a new one, because a source changed or contradicts it; cite the sources.
 - retire: claim i is no longer true or useful; say why.
-Do not repeat a claim that is already there. Kinds: fact, ask, promise, decision, caveat, disagreement, open, rule; strength strong, moderate, mixed or weak; open is true for an ask or promise not done. For add use claim -1. gist: the layer's answer in one sentence. Open asks and promises come first."""
+A source claim marked "replaced" is no longer current: never state it as current, and replace or retire a layer claim that rests on it. An ask or promise marked closed is done: never list it as open. Do not repeat a claim that is already there. Kinds: fact, ask, promise, decision, caveat, disagreement, open, rule; strength strong, moderate, mixed or weak; open is true for an ask or promise not done. For add use claim -1. gist: the layer's answer in one sentence. Open asks and promises come first."""
+
+
+#: The owner's profile (217-02): how many of their own words and of their kept rules and notes it reads, its
+#: key, and at most how many claims it holds.
+OWNER_SAID = 50
+OWNER_KEPT = 30
+OWNER_KEY = "layer:owner-profile"
+OWNER_CLAIMS = 20
+
+
+def queue_owner(ds: dict, why: str = "a night of dreaming") -> dict:
+    """The owner's profile built or brought up to date, as a layer job (a night queues it once)."""
+    if ds.get("frozen"):
+        return {}
+    payload = {"layer": "owner", "key": OWNER_KEY, "subject": datasets.me(ds), "why": why}
+    waiting = db.value("SELECT id FROM synapse.job WHERE dataset_id = %s AND kind = 'layer' AND done_at IS NULL "
+                       "AND payload->>'key' = %s LIMIT 1", (ds["id"], OWNER_KEY))
+    if waiting:
+        return {"job": waiting, "same_as_waiting": True}
+    return {"job": ingest.enqueue(ds["id"], "layer", priority=7, payload=payload, lane="backfill")}
+
+
+def owner_profile(ds: dict) -> dict | None:
+    """The owner's profile layer, or None before the first night built it."""
+    return _existing(ds["id"], OWNER_KEY)
 
 
 def _layer_key(kind: str, *ids) -> str:
@@ -178,6 +203,16 @@ def _sources(ds: dict, payload: dict) -> list[dict]:
                        "WHERE i.dataset_id = %s AND a.dst = %s AND a.type IN ('from','to','cc') AND b.dst = %s AND "
                        f"b.type = 'about' AND i.deleted_at IS NULL AND i.kind <> 'layer' {readable} ",
                        (ds["id"], payload.get("person"), payload.get("topic"), me))
+    if kind == "owner":
+        # The owner's profile (217-02): their own words as they said them (`said.py`), newest first, and the
+        # rules, notes and vocabulary they keep, which say how they want things.
+        said = db.rows("SELECT i.* FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NULL "
+                       "AND i.kind <> 'layer' AND i.source_key LIKE %s ORDER BY i.said_at DESC NULLS LAST LIMIT %s",
+                       (ds["id"], "%:said:%", OWNER_SAID))
+        kept = db.rows("SELECT i.* FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NULL "
+                       "AND i.source IN ('rouh-rules', 'rouh-memory', 'rouh-vocabulary', 'rouh-thoughts') "
+                       "ORDER BY i.said_at DESC NULLS LAST LIMIT %s", (ds["id"], OWNER_KEPT))
+        return kept + said
     # profile: prefer the layers below, then the items themselves.
     below = db.rows("SELECT i.* FROM synapse.item i JOIN synapse.link l ON l.dataset_id = i.dataset_id AND l.src = i.id "
                     "WHERE i.dataset_id = %s AND i.kind = 'layer' AND l.type = 'about' AND l.dst = %s "
@@ -222,10 +257,13 @@ def _build(ds: dict, payload: dict, sources: list[dict], *, by: str) -> dict:
     elif kind == "topic":
         topic = ingest.get_item(ds["id"], payload.get("topic")) or {}
         name = f"Topic layer: {(subject or {}).get('title', '')} × {topic.get('title', '')}"
+    elif kind == "owner":
+        name = f"Profile of {(subject or {}).get('title') or 'the owner'}, from their own words"
     else:
         name = f"Profile: {(subject or {}).get('title', '')}"
     trace = Trace(ds["id"], "layer", name, by=by, item_id=layer["id"] if layer else None)
-    size = int({"thread": s.layer_thread_claims, "topic": s.layer_topic_claims}.get(kind, s.layer_profile_claims))
+    size = int({"thread": s.layer_thread_claims, "topic": s.layer_topic_claims,
+                "owner": OWNER_CLAIMS}.get(kind, s.layer_profile_claims))
     try:
         with trace.step("sources", "What the layer is built from (D53, D55)") as st:
             readers = None
@@ -243,9 +281,18 @@ def _build(ds: dict, payload: dict, sources: list[dict], *, by: str) -> dict:
         current = ((layer or {}).get("xray") or {}).get("claims") or []
         with trace.step("ops", "Operations from the helper model, never a rewrite (D54)") as st:
             listing = "\n".join(f"{i}: {tx.claim_line(c)}" for i, c in enumerate(current)) or "none yet"
+            # A source claim a newer item replaced, or an ask since answered, reads so (217-02): the layer never
+            # carries a fact or an open ask forward that its own sources say is no longer current.
+            from . import dreaming
+
+            dreaming.annotate(ds["id"], {str(x["id"]): x for x in sources})
             src_lines = "\n".join(tx.compact(i + 1, x, raw_chars=600) for i, x in enumerate(sources))
             what = {"thread": "one email thread", "topic": "what a person and the owner have said on one topic",
-                    "profile": "who a person or topic is to the owner"}.get(kind, "a layer")
+                    "profile": "who a person or topic is to the owner",
+                    "owner": "the owner themselves, from their own words: what they prefer and dislike, how they want "
+                             "things done, their habits, the people and places of their life and the standing facts "
+                             "about their life and work (never a one-off request, never a secret or a number such as "
+                             "an address, a code or an account)"}.get(kind, "a layer")
             got = ai.generate(model=s.helper_model, name="layer_ops", purpose=f"layer_{kind}", trace=trace,
                               items=[x["id"] for x in sources], owner=owner, schema=OPS_SCHEMA,
                               instructions=OPS_INSTRUCTIONS.format(what=what, size=size),

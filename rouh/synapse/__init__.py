@@ -1,11 +1,19 @@
-"""Synapse, Rouh's new memory, as a lab (task 85, steps 85-01 and 85-02).
+"""Synapse, Rouh's memory (task 85, steps 85-01 and 85-02; task 217, step 217-02).
 
-The design is the spec in the workspace,
-`workspace/rouh/assistant/85.rouh-memory/85-01.one-memory-for-rouh-design-spec/`,
-and the decision numbers in the comments here (D1 to D79) are its. This is its
-first build: a lab Petar experiments with until he understands it and gets good
-results, with nothing else in Rouh reading from it. It does not replace the
-remember tool, contacts, the workspace, mail or any other store.
+The design is the spec in the workspace, task 85's step 85-01 (one memory for Rouh), and the decision numbers
+in the comments here (D1 to D93) are its. It began on 3 October 2026 as a lab nothing else read; it is Rouh's
+memory now. Synapse Master, the owner's, is kept in step with every source (mail, calendar, meetings, contacts,
+workspace files, tasks, chats, cards, Slack, thoughts, rules and the jobs Rouh runs) and is read by every chat:
+each message's seeds (`messageseeds`), the automatic recall before a turn (`autorecall`), and the synapse_
+tools. It holds the contacts (a contact is a person item) and the person's rules, notes and vocabulary. Jobs are
+handed what it holds on their brief and their reports are kept in it (`jobmemory`). Dreaming runs every night
+at 01:00 on Clockwork (`dreaming`), and the nightly self-test at 02:00 (`lab/nightly`).
+
+What was taken from Mem0 on 4 December 2026 (task 217, step 217-02): which fact is current, known as an item is
+read and everywhere it is read (`dreaming.note_from_reading`, layers and recall reading the notes); time phrases
+and as-of answers (`when`); temporary facts that expire and a lock the tidy-up never touches; named things as
+items and a third search signal (`named`); keep and skip rules per source; pictures read by a model that sees
+(`vision`); a lift for what was used lately; and a profile of the owner (`layers`, `owner`).
 
 What each part is:
 
@@ -24,6 +32,10 @@ What each part is:
 - `learning`  usage feedback on link strengths (D57)
 - `evaluate`  evaluation sets and runs, with and without decision models (D79)
 - `seeds`     the example datasets, all fictional
+- `when`      time phrases and as-of moments in a question
+- `named`     named things besides people, as items, and the search signal they give
+- `vision`    pictures read into words
+- `jobmemory` memory for background jobs, at their start and at their end
 - `worker`    the queue of ingest and layer jobs
 - `chat`      the tools Rouh has in a dataset's side chat
 - `sources/`  the connectors that bring things in: Gmail (`gmailsync`), Calendar (`calsync`), the meeting

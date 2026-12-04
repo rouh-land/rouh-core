@@ -1117,7 +1117,26 @@ def _line(item: dict) -> str:
             words = words[len(title):].strip()
         gist = words[:SNIPPET_CHARS] + ("..." if len(words) > SNIPPET_CHARS else "")
     line = f"- {head}: \"{item.get('title') or '(untitled)'}\" (id {item['id']})"
-    return line + (f": {gist}" if gist else "")
+    return line + (f": {gist}" if gist else "") + _noted(item)
+
+
+def _noted(item: dict) -> str:
+    """What newer items changed in this one, after its line (217-02): a replaced fact and a closed ask say so,
+    so the background block never hands an old value or a done ask as current."""
+    notes = item.get("_notes") or {}
+    if not notes:
+        return ""
+    claims = (item.get("xray") or {}).get("claims") or []
+    out = []
+    for i, n in sorted(notes.items()):
+        what = str(claims[i].get("c") or "")[:120] if 0 <= i < len(claims) else ""
+        day = f" on {n['changed_on']}" if n.get("changed_on") else ""
+        by = f' by "{str(n.get("by_title") or "")[:60]}" (id {n.get("by_item")})' if n.get("by_item") else ""
+        if n.get("note") == "replaced":
+            out.append(f"no longer current{day}{by}: {what}")
+        elif n.get("note") == "closed":
+            out.append(f"done{day}{by}: {what}")
+    return (" [" + "; ".join(out[:3]) + "]") if out else ""
 
 
 def lines(ds: dict, ids: list[str], *, skip=(), budget: int = TOKENS,
@@ -1132,11 +1151,16 @@ def lines(ds: dict, ids: list[str], *, skip=(), budget: int = TOKENS,
         "SELECT id, kind, title, source_key, said_at, meta, xray, left(coalesce(body, raw, ''), 600) AS start "
         "FROM synapse.item WHERE dataset_id = ANY(synapse.scope(%s)) AND id = ANY(%s::uuid[]) AND deleted_at IS NULL",
         (ds["id"], ids))}
+    from . import dreaming
+
+    dreaming.annotate(ds["id"], rows)
     out, shown, used, keys = [], [], 0, set()
     for i in ids:
         item = rows.get(i)
         if not item or NOISE.search(str(item.get("source_key") or "")):
             continue
+        if tx.item_expired(item):
+            continue  # a temporary fact whose time has passed (217-02)
         key = _dupe_key(item)
         if key and key in keys:
             continue

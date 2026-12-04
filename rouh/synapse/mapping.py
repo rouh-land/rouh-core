@@ -72,11 +72,11 @@ def build(ds: dict, viewer: str | None = None, *, by: str = "worker", why: str =
             areas = db.rows(
                 "SELECT coalesce(nullif(i.meta->>'area', ''), 'General') AS area, count(*) AS items, "
                 "max(i.said_at) AS last FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NULL "
-                f"AND i.kind NOT IN ('person', 'topic', 'layer', 'rule') AND {_readable(viewer)} "
+                f"AND i.kind NOT IN ('person', 'topic', 'layer', 'rule', 'thing') AND {_readable(viewer)} "
                 "GROUP BY 1 ORDER BY count(*) DESC", (ds["id"], viewer))
             streams = db.rows(
                 "SELECT i.kind, count(*) AS items FROM synapse.item i WHERE i.dataset_id = %s AND i.deleted_at IS NULL "
-                f"AND i.kind NOT IN ('person', 'topic', 'layer', 'rule') AND {_readable(viewer)} GROUP BY 1 ORDER BY 2 DESC",
+                f"AND i.kind NOT IN ('person', 'topic', 'layer', 'rule', 'thing') AND {_readable(viewer)} GROUP BY 1 ORDER BY 2 DESC",
                 (ds["id"], viewer))
             hidden = db.rows(
                 "SELECT DISTINCT coalesce(nullif(i.meta->>'area', ''), 'General') AS area FROM synapse.item i "
@@ -128,7 +128,7 @@ def build(ds: dict, viewer: str | None = None, *, by: str = "worker", why: str =
             since = datetime.now(timezone.utc) - timedelta(days=int(s.active_days))
             active = db.rows(
                 "SELECT i.id, i.title, i.kind, i.said_at, i.xray, i.meta FROM synapse.item i WHERE i.dataset_id = %s "
-                "AND i.deleted_at IS NULL AND i.kind NOT IN ('person', 'topic', 'layer', 'rule') AND i.said_at >= %s "
+                "AND i.deleted_at IS NULL AND i.kind NOT IN ('person', 'topic', 'layer', 'rule', 'thing') AND i.said_at >= %s "
                 f"AND {_readable(viewer)} ORDER BY i.tier DESC, i.said_at DESC LIMIT 60", (ds["id"], since, viewer))
 
             def waiting(it):

@@ -1274,6 +1274,22 @@
         ]
       }
     },
+    "synapse_sections": {
+      "tier": "cheaper",
+      "why": "The parts of a long file, read before the whole: the largest single cost of Synapse in November 2026. Luna, thinking little (the use's own level): measured on 15 real sections, it kept 11.5 facts a section for $0.0012 where its usual level kept 1.2 for $0.0021; GPT-4.1 nano answered none (task 217, step 217-02).",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
+      }
+    },
+    "synapse_vision": {
+      "tier": "cheaper",
+      "why": "A picture read into words once, when it is kept: a cheap model that sees is enough to say what it shows and copy its text (task 217, step 217-02).",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
+      }
+    },
     "synapse_answer": {
       "tier": "cheaper",
       "why": "Answers from what was recalled, often and quickly; Synapse's lab measured Luna doing it well.",

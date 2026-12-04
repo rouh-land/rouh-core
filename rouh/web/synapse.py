@@ -37,14 +37,15 @@ NOT_BUILT = [
             "reply, star or task link does not ask it again by itself yet, and D58's old rules are not computed beside it."},
     {"what": "Its own worker service, rouh-memory-worker (D61)",
      "why": "The queue, its table and SKIP LOCKED are the spec's, but the loop runs inside Rouh's process."},
-    {"what": "Real sources: calendar, Drive, chats",
-     "why": "Only Synapse Master is hooked to Rouh: every task and what is inside it, the contacts, kept two ways "
-            "with iCloud (4 October 2026), and since 5 October 2026 every email of Rouh's own Gmail, kept in step "
-            "(the Gmail card). The other datasets are the lab's own. A person Synapse met in an item "
-            "(origin synapse) is never synced to iCloud or the phone."},
-    {"what": "Importers for events and places",
-     "why": "Both kinds are registered with their requirements (rouh/synapse/kinds.py) so the pattern is there; "
-            "nothing fills them yet."},
+    {"what": "Google Drive as a source",
+     "why": "Every other source is kept in step with Synapse Master: mail, calendar, the meeting library, iCloud "
+            "contacts (both ways), workspace files and tasks, chats, cards, Slack, thoughts, rules and Rouh's jobs. "
+            "Drive waits until it is tidied. A person Synapse met in an item (origin synapse) is never synced to "
+            "iCloud or the phone."},
+    {"what": "A place as an item of its own",
+     "why": "Events come from the calendar, and since 4 December 2026 the places, organisations, products and "
+            "projects the readings name are items of kind thing (`named.py`); the place kind's own fields "
+            "(address, coordinates) are filled by nothing yet."},
     {"what": "Nightly jobs: the weekly link re-check of 1,000 links (D33) and the nightly deletion check (D60)",
      "why": "Both run on demand here: the phrase check runs with every delete, and Explore has a topic merge (D34)."},
     {"what": "Groups as readers (D60)",
@@ -1007,6 +1008,7 @@ def _person(ds: dict, item: dict) -> dict:
 def _pet_said(ds: dict, meta: dict) -> str:
     """A pet's kind and owners in words, for its person card in the lab (`rouh/pets.py`)."""
     from rouh import pets
+    from rouh.synapse import people
 
     names = {str(k): v for k, v in people.names(pets.owner_ids(meta)).items()}
     owners = ", ".join(names.get(x, "(gone)") for x in pets.owner_ids(meta)) or "nobody"

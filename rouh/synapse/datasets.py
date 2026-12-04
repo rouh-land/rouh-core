@@ -61,7 +61,7 @@ def listing(who) -> list[dict]:
     return db.rows(
         "SELECT d.id, d.name, d.about, d.example, d.role, d.master, d.chat_id, d.created_at, d.updated_at, d.owner_name, "
         " (SELECT count(*) FROM synapse.item i WHERE i.dataset_id = d.id AND i.deleted_at IS NULL "
-        "    AND i.kind NOT IN ('person', 'topic', 'layer')) AS items, "
+        "    AND i.kind NOT IN ('person', 'topic', 'layer', 'thing')) AS items, "
         " (SELECT count(*) FROM synapse.item i WHERE i.dataset_id = d.id AND i.deleted_at IS NULL "
         "    AND i.kind = 'person') AS people, "
         " (SELECT count(*) FROM synapse.item i WHERE i.dataset_id = d.id AND i.deleted_at IS NULL) AS all_items, "
