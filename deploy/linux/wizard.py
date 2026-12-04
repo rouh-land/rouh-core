@@ -6,6 +6,8 @@ The same first run as Rouh for Mac's native screens (0.4.0 and 0.5.0, task 140) 
 from the network:
 
 1. What kind of Rouh: Connected first, the recommended one; Independent beside it (step 176-15).
+   Since 4 December 2026 Independent is shown "Coming soon" and cannot be chosen while Rouh's setup
+   says it is not open (``independent_open`` in its state, `birth.INDEPENDENT_OPEN`).
 2. About you: names, email, and a password, its rules shown before anything is typed.
 3. Connected: the 6-digit code rouh.land emails, before the birth (step 176-20).
 4. Born: Name, Birthday, URL; it always answers to Rouh, and a nickname is optional.
@@ -45,6 +47,7 @@ INDEPENDENT_BULLETS = [
 ]
 KIND_FOOTER = ("Either way your files, chats and every call to a model stay on your Rouh. A Connected Rouh sends "
                "rouh.land only its birth and your email, for your account.")
+SOON_LEDE = "For now, choose a Connected Rouh. An Independent Rouh is coming soon."
 YOU_CONNECTED = "Your name and email make your rouh.land account. rouh.land emails you a code next."
 YOU_INDEPENDENT = "Only for your own protection: what you type stays on this server and goes nowhere."
 PASSWORD_LEDE = "A password, for signing in to your Rouh from any browser. It needs:"
@@ -101,12 +104,26 @@ def _zone() -> str:
 # --- the steps ---------------------------------------------------------------------------------------
 
 
-def step_kind() -> str:
+def independent_open(doc: dict) -> bool:
+    """Whether Independent may be chosen: only when Rouh's setup says so (a Rouh before 4 December 2026
+    does not say, and is closed here too)."""
+    return doc.get("independent_open") is True
+
+
+def step_kind(open_: bool = False, soon: str = "Coming soon") -> str:
     heading(KIND_TITLE)
-    say(KIND_LEDE, "")
-    say(f"  {BOLD}C  Connected Rouh{RESET} (recommended)", f"     {CONNECTED_DETAIL}")
+    say(KIND_LEDE if open_ else SOON_LEDE, "")
+    say(f"  {BOLD}C  Connected Rouh{RESET} (recommended)" if open_ else f"  {BOLD}Connected Rouh{RESET}",
+        f"     {CONNECTED_DETAIL}")
     for b in CONNECTED_BULLETS:
         say(f"       · {b}")
+    if not open_:
+        # Shown, dimmed and labelled, so the person knows it is coming; there is nothing to type for it.
+        say("", f"  {DIM}Independent Rouh  [{soon}]{RESET}", f"     {DIM}{INDEPENDENT_DETAIL}{RESET}")
+        say("", f"{DIM}{KIND_FOOTER.replace('Either way your', 'Your')}{RESET}", "")
+        ask("Press Enter to go on with a Connected Rouh. ")
+        say(f"{OK} Connected Rouh.")
+        return "connected"
     say("", f"  {BOLD}I  Independent Rouh{RESET}", f"     {INDEPENDENT_DETAIL}")
     for b in INDEPENDENT_BULLETS:
         say(f"       · {b}")
@@ -167,7 +184,8 @@ def step_email(api: Api, doc: dict) -> dict:
             say(f"{WARN} {doc['email_problem']}")
         else:
             say(f"rouh.land sent a 6-digit code to {to}. Type it here. It works for {minutes} minutes.")
-        say(f"{DIM}Or: r to resend the code, c to change the email, i to set it up as Independent instead.{RESET}")
+        say(f"{DIM}Or: r to resend the code, c to change the email"
+            + (f", i to set it up as Independent instead.{RESET}" if independent_open(doc) else f".{RESET}"))
         got = ask("Code: ").strip().lower().replace(" ", "")
         if got in ("r", "resend"):
             status, doc = api.call("email", {"do": "resend"})
@@ -177,7 +195,7 @@ def step_email(api: Api, doc: dict) -> dict:
             status, doc = api.call("email", {"do": "change", "email": ask("Your email: ")})
             say(f"{OK if status == 200 else WARN} {doc.get('notice') or _problem(doc)}")
             continue
-        if got in ("i", "independent"):
+        if got in ("i", "independent") and independent_open(doc):
             if yes("Set it up as an Independent Rouh instead, with no rouh.land account?", default=False):
                 _, doc = api.call("email", {"do": "independent"})
                 return doc
@@ -435,10 +453,10 @@ def run_wizard() -> int:
     for _ in range(20):
         step = doc.get("step")
         if step == "you":
-            kind = kind or step_kind()
+            kind = kind or step_kind(independent_open(doc), doc.get("independent_soon") or "Coming soon")
             doc = step_you(api, kind)
         elif step == "kind":
-            kind = step_kind()
+            kind = step_kind(independent_open(doc), doc.get("independent_soon") or "Coming soon")
             _, doc = api.call("kind", {"kind": kind})
         elif step == "email":
             doc = step_email(api, doc)

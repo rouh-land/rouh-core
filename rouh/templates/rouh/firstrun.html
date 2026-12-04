@@ -8,7 +8,7 @@
    choice and the key screen open to two columns on a desk. The birth service is named by
    its address (`firstrun.service_name`), so an installation with its own shows its own. Nobody types or sees a setup code: it came in the address, which
    the page takes it out of at once, and without it the page says in one line how to open it.{% endcomment %}
-{% block title %}{% if screen == "voice" %}Give {{ name }} a voice{% elif screen == "brain" or screen == "key" %}Choose the AI {{ name }} thinks with{% elif screen == "born" and born %}{{ name }} is born{% elif screen == "email" %}Check your email{% elif screen == "born" %}Your {{ independent }} is ready{% elif screen == "connect" %}Connected Rouh or {{ independent }}{% else %}Set up Rouh{% endif %}{% endblock %}
+{% block title %}{% if screen == "voice" %}Give {{ name }} a voice{% elif screen == "brain" or screen == "key" %}Choose the AI {{ name }} thinks with{% elif screen == "born" and born %}{{ name }} is born{% elif screen == "email" %}Check your email{% elif screen == "born" %}Your {{ independent }} is ready{% elif screen == "connect" %}{% if independent_open %}Connected Rouh or {{ independent }}{% else %}Connected Rouh{% endif %}{% else %}Set up Rouh{% endif %}{% endblock %}
 {% block main_attrs %}{% if screen == "connect" or screen == "key" or screen == "voice" %} class="wide"{% endif %}{% endblock %}
 {% block body %}
  <style>
@@ -46,6 +46,14 @@
   .kind.primary:hover .k-go{background:#6ba0ff}
   .kind:not(.primary) .k-go{border-color:#3a4450;color:#c5ccd6}
   .kind:not(.primary):hover .k-go{background:#171c22;color:#e8ecf1}
+  /* Independent while it is not open yet (`birth.INDEPENDENT_OPEN`): the same card, dimmed, not a
+     button, with its label; nothing on it can be pressed. */
+  .kind.soon{cursor:default;border-style:dashed;border-color:#2b333d;background:#0e1115}
+  .kind.soon:hover{background:#0e1115;border-color:#2b333d}
+  .kind.soon .k-name,.kind.soon .k-what,.kind.soon .k-list,.kind.soon .k-list b{color:#8b95a3}
+  .kind.soon .k-go,.kind.soon:hover .k-go{border-color:transparent;color:#8b95a3;background:none;font-weight:500}
+  .k-soon{display:inline-block;vertical-align:3px;margin-left:6px;padding:2px 8px;border-radius:999px;
+          border:1px solid #8b95a3;color:#c5ccd6;font-size:12px;font-weight:600;letter-spacing:.02em}
   .either{color:#8b95a3;font-size:13px}
   .stays{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
   .stays svg{margin-top:2px;color:#8fb8ff}
@@ -133,7 +141,7 @@
 
 {% elif screen == "connect" %}
  <h2>What kind of Rouh do you want?</h2>
- <p class="lead">Choose before you fill anything in, so you know where it goes. You can change it later.</p>
+ <p class="lead">{% if independent_open %}Choose before you fill anything in, so you know where it goes. You can change it later.{% else %}For now, choose a Connected Rouh. An {{ independent }} is coming soon.{% endif %}</p>
  <div class="kinds">
   <form method="post" action="/setup/connect">
    {% csrf_token %}
@@ -151,6 +159,7 @@
     <span class="k-go">Choose Connected Rouh</span>
    </button>
   </form>
+{% if independent_open %}
   <form method="post" action="/setup/connect">
    {% csrf_token %}
    <button type="submit" name="choice" value="own" class="kind{% if chosen == 'own' %} was{% endif %}" aria-describedby="ownStays">
@@ -164,8 +173,20 @@
     <span class="k-go">Choose {{ independent }}</span>
    </button>
   </form>
+{% else %}
+  <div class="kind soon" role="group" aria-disabled="true" aria-labelledby="ownName" aria-describedby="ownStays">
+    <span class="k-name" id="ownName">{{ independent }} <span class="k-soon">{{ soon }}</span></span>
+    <span class="k-what">Runs on this computer on its own, with no {{ service }} account.</span>
+    <span class="k-list" id="ownStays">
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>What you fill in is <b>only for your own protection</b>: it goes nowhere and stays on this computer.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>It answers to Rouh, or to a nickname you give it.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>No abilities shared by other Rouhs (the Gene Pool), no web address for your phone (relay address), no sharing with other people or other connected services.</span></span>
+    </span>
+    <span class="k-go">Not available yet</span>
+  </div>
+{% endif %}
  </div>
- <p class="either">Either way your files, chats and every call to a model stay on your Rouh. A Connected Rouh sends {{ service }} only its birth and your email, for your account.</p>
+ <p class="either">{% if independent_open %}Either way your{% else %}Your{% endif %} files, chats and every call to a model stay on your Rouh. A Connected Rouh sends {{ service }} only its birth and your email, for your account.</p>
 
 {% elif screen == "you" %}
  <h2>Your Rouh is about to be born.</h2>
@@ -262,11 +283,11 @@
    <button type="submit" class="second">Send the code to this email</button>
   </form>
  </details>
- <form method="post" action="/setup/email" class="out-ind">
+ {% if independent_open %}<form method="post" action="/setup/email" class="out-ind">
   {% csrf_token %}<input type="hidden" name="do" value="independent">
   <button type="submit">Set it up as {{ independent }} instead</button>
   <p>No {{ service }} account. You can connect it later, in Anatomy, Your Rouh.</p>
- </form>
+ </form>{% endif %}
 
 {% elif screen == "born" %}
  {% if born %}<h2>Your Rouh is born!</h2>

@@ -688,6 +688,15 @@ EVERY_ROUH = "Rouh"
 #: it from here. "Free" may still say what Connected costs; it never names this kind.
 INDEPENDENT_WORD = "Independent"
 INDEPENDENT = f"{INDEPENDENT_WORD} Rouh"
+#: Whether a new Rouh may be set up as Independent. Not yet (‹owner›, 4 December 2026): every first run
+#: (the web's, the terminal's `deploy/linux/wizard.py`, Rouh for Mac's through `web/setup_api.py`, and
+#: Windows', which is the web's) shows Independent with `SOON` on it and cannot choose it, and the setup
+#: addresses refuse it, so Connected is the only way through. A Rouh already Independent stays as it is.
+INDEPENDENT_OPEN = False
+#: The label on Independent while it is closed, the same words rouh.land's own site uses.
+SOON = "Coming soon"
+#: What setup says when something still asks for Independent.
+NOT_YET = f"An {INDEPENDENT} is coming soon. For now, choose a Connected Rouh."
 
 
 def plain_nickname(text: str) -> str:

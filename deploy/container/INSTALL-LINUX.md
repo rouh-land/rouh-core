@@ -26,9 +26,9 @@ It goes in this order, and can be run again at any time:
 
 `rouh setup` is Rouh's first run, the same as Rouh for Mac's and the web's, in the same order and words, through the same setup API on 127.0.0.1 (`rouh/web/setup_api.py`, with the setup code as its key):
 
-1. **What kind of Rouh**: a **Connected Rouh** (recommended: a free rouh.land account and its own address on rouh.page, which works behind any router with no port opened) or an **Independent Rouh** (nothing leaves the server).
+1. **What kind of Rouh**: a **Connected Rouh** (recommended: a free rouh.land account and its own address on rouh.page, which works behind any router with no port opened) or an **Independent Rouh** (nothing leaves the server). For now the Independent Rouh is shown **Coming soon** and cannot be chosen, so Enter goes on with Connected (`birth.INDEPENDENT_OPEN`, 4 December 2026).
 2. **About you**: first and last name, email, your time zone, and a password, typed twice and hidden, its rules shown before you type.
-3. **Connected only: check your email.** rouh.land sends a 6-digit code; type it. `r` resends it, `c` changes the email, `i` makes it Independent instead.
+3. **Connected only: check your email.** rouh.land sends a 6-digit code; type it. `r` resends it and `c` changes the email (`i`, to make it Independent instead, comes back once Independent is open).
 4. **Born**: its Name (in orange), its Birthday and its URL. It always answers to Rouh; a nickname is optional.
 5. **A brain**: an Anthropic or OpenAI API key, required, checked live with a real answer from the company.
 6. **A plan for its agents**, strongly recommended: a Claude plan (open Claude's sign-in address on any device, or scan the QR code, and paste back the code Claude shows) or a ChatGPT plan (Codex's device code: allow device code sign-in in ChatGPT's security settings first, then approve the code shown). Going on without one needs **Go on without a plan…** and a yes to the cost warning: every job then costs much more, on the API key.

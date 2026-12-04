@@ -28,6 +28,9 @@ and a restart of Rouh land where the person was:
    gives it (Petar, 4 November 2026). If rouh.land cannot be reached, a Connected
    choice stays independent too, and is connected later on Your profile. What the
    independent kind is called is `birth.INDEPENDENT`, and nowhere else.
+   Since 4 December 2026 Independent is not open (`birth.INDEPENDENT_OPEN`): its card stays,
+   dimmed and labelled Coming soon, cannot be pressed, and a choice of it is refused here, on
+   the email screen and in `setup_api.py`, so Connected is the only way through.
 2. ``/setup/you``: first and last name, both required, email, and a password,
    whose rules are listed before typing and turn green as they are met. One
    account, the owner's alone (decisions 1 and 2), kept on this computer. The
@@ -409,6 +412,8 @@ def _render(request: HttpRequest, screen: str, *, status: int = 200, **values) -
 
     values.setdefault("step", {"connect": 1, "you": 2, "email": 2, "born": 3, "brain": 4, "key": 4}.get(screen, 0))
     values.setdefault("independent", birth.INDEPENDENT)
+    values.setdefault("independent_open", birth.INDEPENDENT_OPEN)
+    values.setdefault("soon", birth.SOON)
     response = render(request, "rouh/firstrun.html", {"screen": screen, **values}, status=status)
     response["Cache-Control"] = "no-store"
     # No other site is told this page's address. Not "no-referrer", which
@@ -553,6 +558,10 @@ async def you(request: HttpRequest) -> HttpResponse:
             log.warning("first run: a setup without the right code from %s", client_ip(request))
         return await asyncio.to_thread(_not_open, request, 403 if request.method == "POST" else 200)
     choice = await request.session.aget(CHOICE_KEY)
+    if choice == "own" and not _independent_open():
+        # Chosen before Independent closed: it is chosen again, now from Connected alone.
+        await request.session.apop(CHOICE_KEY, None)
+        choice = None
     if choice not in ("connected", "own"):
         # Independent or Connected comes first, so the person knows what this is for.
         return _go(f"{PATH}/connect")
@@ -666,6 +675,9 @@ LOST_WORDS = {
 }
 GAVE_UP = ("The code could not be sent to {to} after {tries} tries. Press Send a new code to try again, or "
            "go on as an Independent Rouh and connect later.")
+#: The same while Independent is not open yet (`birth.INDEPENDENT_OPEN`): there is no other way on.
+GAVE_UP_CONNECTED = ("The code could not be sent to {to} after {tries} tries. Press Send a new code to try "
+                     "again, in a few minutes if it still does not come.")
 
 
 def _lost(exc) -> str:
@@ -712,7 +724,8 @@ def _send_code(user, *, by_itself: int = 0) -> str:
                       email_retries=by_itself + 1)
                 _again_later(user, email, wait, by_itself + 1)
                 return words.replace("rouh.land", service_name())
-            words = GAVE_UP.format(to=email, tries=by_itself + 1) if kind else _code_words(exc, email)
+            gave_up = GAVE_UP if birth.INDEPENDENT_OPEN else GAVE_UP_CONNECTED
+            words = gave_up.format(to=email, tries=by_itself + 1) if kind else _code_words(exc, email)
             _save(user, email_to=email, email_ticket="", email_problem=words.replace("rouh.land", service_name()))
             return words.replace("rouh.land", service_name())
     _save(user, email_to=email, email_ticket=got["ticket"], email_sent_at=time.time(),
@@ -834,6 +847,11 @@ async def email(request: HttpRequest) -> HttpResponse:
     if request.method != "POST":
         return await asyncio.to_thread(lambda: _render(request, "email", **_email_values(user)))
     do = request.POST.get("do", "")
+    if do == "independent" and not _independent_open():
+        from rouh import birth
+
+        values = await asyncio.to_thread(_email_values, user, problem=birth.NOT_YET)
+        return await asyncio.to_thread(lambda: _render(request, "email", status=409, **values))
     if do == "independent":
         # The email never came, or rouh.land cannot be reached: it goes on as Independent and can
         # connect later, in Anatomy, Your Rouh.
@@ -857,6 +875,17 @@ async def email(request: HttpRequest) -> HttpResponse:
     return await asyncio.to_thread(lambda: _render(request, "email", status=400, **values))
 
 
+def _independent_open() -> bool:
+    from rouh import birth
+
+    return birth.INDEPENDENT_OPEN
+
+
+def _choices() -> tuple[str, ...]:
+    """What ``/setup/connect`` takes: Connected, and Independent only once it is open."""
+    return ("connected", "own") if _independent_open() else ("connected",)
+
+
 async def connect(request: HttpRequest) -> HttpResponse:
     if request.method not in ("GET", "HEAD", "POST"):
         return HttpResponse(status=405, headers={"Allow": "GET, HEAD, POST"})
@@ -868,7 +897,7 @@ async def connect(request: HttpRequest) -> HttpResponse:
             if request.method == "POST":
                 log.warning("first run: a choice without the right code from %s", client_ip(request))
             return await asyncio.to_thread(_not_open, request, 403 if request.method == "POST" else 200)
-        if request.method == "POST" and request.POST.get("choice") in ("connected", "own"):
+        if request.method == "POST" and request.POST.get("choice") in _choices():
             await request.session.aset(CHOICE_KEY, request.POST["choice"])
             return _go(f"{PATH}/you")
         held = await request.session.aget(CHOICE_KEY)
@@ -880,7 +909,7 @@ async def connect(request: HttpRequest) -> HttpResponse:
         return away
     if request.method == "POST":
         choice = request.POST.get("choice")
-        if choice in ("connected", "own"):
+        if choice in _choices():
             await asyncio.to_thread(_choose, user, choice == "connected")
             return _go(await asyncio.to_thread(next_path, user))
     held = await asyncio.to_thread(record, user)

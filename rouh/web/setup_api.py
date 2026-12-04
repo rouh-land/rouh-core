@@ -44,6 +44,19 @@ NO_STORE = {"Cache-Control": "no-store"}
 KINDS = {"connected": True, "independent": False}
 
 
+def _closed(kind: str) -> bool:
+    """Independent asked for while it is not open yet (`birth.INDEPENDENT_OPEN`)."""
+    from rouh import birth
+
+    return kind == "independent" and not birth.INDEPENDENT_OPEN
+
+
+def _not_yet(**more) -> JsonResponse:
+    from rouh import birth
+
+    return _problem(birth.NOT_YET, 409, independent_open=False, **more)
+
+
 def _answer(doc: dict, status: int = 200) -> JsonResponse:
     return JsonResponse(doc, status=status, headers=NO_STORE)
 
@@ -143,7 +156,9 @@ def state(user=None) -> dict:
     from rouh import birth
 
     user = user if user is not None else firstrun.the_owner()
-    doc = {"v": 1, "service": firstrun.service_name(), "owner": user is not None}
+    doc = {"v": 1, "service": firstrun.service_name(), "owner": user is not None,
+           # Whether the app may offer Independent, and the label it shows while it may not.
+           "independent_open": birth.INDEPENDENT_OPEN, "independent_soon": birth.SOON}
     if user is None:
         doc["step"] = "you"
         return doc
@@ -287,6 +302,8 @@ async def you(request: HttpRequest) -> JsonResponse:
     kind = body.get("kind")
     if kind not in KINDS:
         return _problem("Choose Connected or Independent first.")
+    if _closed(kind):
+        return _not_yet()
     if await asyncio.to_thread(firstrun.has_owner):
         return _problem("This Rouh already has its owner.", 409, state=await _full_state(request))
     said = {k: " ".join(str(body.get(k) or "").split()) for k in ("first_name", "last_name", "email", "zone")}
@@ -312,6 +329,8 @@ async def kind(request: HttpRequest) -> JsonResponse:
     want = _body(request).get("kind")
     if want not in KINDS:
         return _problem("Choose Connected or Independent.")
+    if _closed(want):
+        return _not_yet()
     user = await asyncio.to_thread(firstrun.the_owner)
     if user is None:
         return _problem("Make the owner first.", 409)
@@ -348,6 +367,8 @@ async def email(request: HttpRequest) -> JsonResponse:
         return _answer({**doc, "notice": "" if bad else "The code is on its way to your new address.",
                         "problem": bad}, 400 if bad else 200)
     if do == "independent":
+        if _closed("independent"):
+            return _not_yet(state=await _full_state(request))
         await asyncio.to_thread(firstrun._save, user, connected=False, email_wait=False, email_ticket="")
         return _answer(await _full_state(request))
     bad, born_now = await asyncio.to_thread(firstrun._check_code, user, body.get("code", ""))
