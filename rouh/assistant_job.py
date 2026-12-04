@@ -282,6 +282,12 @@ def answer_from(final_text: str, limit: int | None = None) -> str:
 
 #: How long a result's overview may be: the two or three sentences a job is asked to close with.
 OVERVIEW = 420
+#: A report's first part, "**Needs you:** ..." (`run_report.REPORT_SHAPE`), however it is marked.
+NEEDS_LINE = re.compile(r"^\W{0,4}needs you\W{0,4}:?\W{0,4}\s", re.I)
+#: How long a Needs you line may be and still go on top of the Result in an overview.
+NEEDS_MOST = 300
+#: A line that is nothing but a link to a run's own page, which Rouh adds once (`kept_text`).
+RUN_LINK_LINE = re.compile(r"^\s*\[[^\]]*\]\((?:https?://[^\s)]*)?/run/[^\s)]+\)\s*$", re.M)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(\[])")
 
 
@@ -294,16 +300,32 @@ def overview_from(final_text: str, limit: int = OVERVIEW) -> str:
     says before it is opened, and the first thing its message in the chat says."""
     text = answer_from(final_text)
     text = citing.split_sources(text)[0]
-    first = ""
+    first, needs = "", ""
     for para in re.split(r"\n\s*\n", text):
         line = para.strip()
         # A heading, a rule or a code fence is not an overview.
         if not line or line.startswith(("#", "```", "---", "|")):
             continue
-        first = " ".join(line.split())
+        line = " ".join(line.split())
+        # A report's Needs you line is always first, and says "nothing" when nothing waits on
+        # the person (Petar, 4 December 2026). Said on its own it would be the whole overview,
+        # so the Result under it is the overview, and the Needs you line goes on top of it.
+        if not needs and NEEDS_LINE.match(line) and len(line) <= NEEDS_MOST:
+            needs = line
+            continue
+        first = line
         break
+    if needs:
+        if len(first) > limit:
+            first = _cut_sentences(first, limit)
+        return (needs + "\n\n" + first).strip()
     if len(first) <= limit:
         return first
+    return _cut_sentences(first, limit)
+
+
+def _cut_sentences(first: str, limit: int) -> str:
+    """`first` cut at a sentence, within `limit`."""
     kept = ""
     for sentence in _SENTENCE_END.split(first):
         if len(kept) + len(sentence) + 1 > limit:
@@ -320,8 +342,12 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
     (`Lander._card`): these are its words, so nothing it said is lost. Its links are the
     notice's own buttons, so they are left out here. The overview is not said twice: when the
     closing words start with it, they start after it."""
-    whole = answer_from(final_text)
-    short = summary_from(final_text)
+    # A link to the run's page is the notice's own button and the chat message's last line, put
+    # there once by Rouh (`kept_text`), never the job's own words.
+    whole = without_run_links(answer_from(final_text))
+    # The job's words as its card's first block holds them, with or without such a link.
+    said = (whole, answer_from(final_text), summary_from(final_text),
+            summary_from(without_run_links(final_text)))
     parts: list[str] = []
     placed = False
     for one in blocks or ():
@@ -330,7 +356,7 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
         kind, label = one.get("block"), str(one.get("label") or "").strip()
         if kind == "text":
             text = str(one.get("text") or "").strip()
-            if text and whole and text in (whole, short):
+            if text and whole and text in said:
                 if placed:
                     continue
                 text, placed = whole, True
@@ -345,21 +371,29 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
     if whole and not placed:
         parts.insert(0, whole)
     out = "\n\n".join(parts).strip()
-    lead = " ".join(str(overview or "").split())
-    if lead:
-        # The closing words start with the overview: they go on from after it.
+    # The closing words start with the overview (its Needs you line and its Result, or one
+    # paragraph): they go on from after it.
+    for lead in (p for p in str(overview or "").split("\n\n") if p.strip()):
         para, _, rest = out.partition("\n\n")
-        if " ".join(para.split()) == lead:
-            out = rest.strip()
+        if " ".join(para.split()) != " ".join(lead.split()):
+            break
+        out = rest.strip()
     return out
+
+
+def without_run_links(text: str) -> str:
+    """`text` without any line that is only a link to a run's page: Rouh adds that link itself,
+    once (`kept_text`), and a job that wrote its own had it twice (Petar, 4 December 2026:
+    "also it has an ugly at the bottom")."""
+    return re.sub(r"\n{3,}", "\n\n", RUN_LINK_LINE.sub("", str(text or ""))).strip()
 
 
 def kept_text(said: dict, run_id: str = "") -> str:
     """A notice as one message in a chat: its title, its overview, its details under them, and a
     short link to the run's own page, where everything else it did is (`run_id`)."""
     title = str(said.get("title") or "").strip()
-    body = str(said.get("body") or "").strip()
-    details = str(said.get("details") or "").strip()
+    body = without_run_links(said.get("body") or "")
+    details = without_run_links(said.get("details") or "")
     # The details go straight on under the overview, with no "Details" heading: a report is
     # short and in the order it is read (Petar, 4 December 2026), and its parts carry their own
     # labels (`run_report.REPORT_SHAPE`).

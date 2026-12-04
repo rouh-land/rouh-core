@@ -44,8 +44,15 @@ commit ids, undo points and "Pushed to ... main" ("if file names, commits and st
 necessary for you to understand and be organized, that's fine, keep those, but don't display to
 people") are no longer shown. They are kept, as the card's `facts` (`facts`), on the run and in
 the lander's result, for Rouh and its jobs. Every job is told to write its last message in one
-shape (`LAST_MESSAGE`): what needs the person first, then whether it worked, a short how, and
+shape (`REPORT_SHAPE`): what needs the person first, then whether it worked, a short how, and
 what did not go to plan, in about 120 words; the foot of the card is only its links.
+
+**Needs you, always.** Petar, the same day: "do we have a section about what needs my
+attention? maybe it should be there and say "nothing" so I know it exists and nothing needs my
+attention." So Needs you is always the first part, and says "nothing" when nothing waits on
+him; the overview of the notice carries it with the Result under it (`assistant_job.overview_from`).
+The link to the run's page is written once, by Rouh (`assistant_job.kept_text`), and a job is
+told not to write its own.
 """
 from __future__ import annotations
 
@@ -71,12 +78,12 @@ FILES_NAMED = 4
 #: server jobs and every run of the one program, whose briefs all use it.
 REPORT_SHAPE = """Your last message is the report the person reads when this is done, so keep it short: about 120 words, never a wall of text. Plain words, in this order, each part a short paragraph that starts with its label in bold:
 
-**Needs you:** what waits on the person, in one line, with where they answer it (the Decision or Action, or the page). Leave this part out when nothing waits on them, and never write that nothing does.
+**Needs you:** always first, in one line: what waits on the person, with where they answer it (the Decision or Action, or the page). When nothing waits on them, write exactly `**Needs you:** nothing.`, so they can see at a glance that nothing does.
 **Result:** one or two sentences: whether the goal was met, and whether it is live or ready to use now, said in words. If the request was a question, this is the answer.
 **How:** three to five short bullets: what it does now and how you got there, with what you checked folded in briefly, so a wrong turn can be seen without reading every step.
 **Didn't go to plan:** only when something went wrong, or was skipped, or could not be done, read, checked or tested: each with why, and what it means. Leave this part out when there is nothing.
 
-Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, a design tier, a trial that was skipped or a copy you changed, say it in a few words under How, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go."""
+Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, a design tier, a trial that was skipped or a copy you changed, say it in a few words under How, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go. Do not write a link to the run's page: Rouh adds it under your report."""
 
 
 #: A commit id said in words meant for Rouh (`deployed`), taken out of what a person reads.
