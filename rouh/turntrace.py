@@ -90,6 +90,11 @@ class Trace:
         #: The model this turn answers with, once known, and its tier.
         self.model = ""
         self.tier = ""
+        #: How a chat answered by Claude Code is paid (`claude_code_chats`): "plan" on a subscription's sign-in,
+        #: "api" on an API key, "" while it is not known yet; None for every other turn. Only a turn whose
+        #: answer is really paid per use shows prices (Petar, 4 December 2026: "if the person runs on API
+        #: without subscription, the cost should be up there").
+        self.billing: str | None = None
         self.lanes: list[dict] = []
         self._by: dict[str, dict] = {}
         self.memory: dict | None = None
@@ -442,6 +447,10 @@ class Trace:
             lanes = [dict(lane) for lane in self.lanes]
         lanes = lanes + self._memory_lanes()
         lanes.sort(key=lambda lane: (lane["start_ms"], lane["kind"] != "router"))
+        if self.billing is not None and self.billing != "api":
+            # A Claude Code chat on a subscription: no price anywhere on its line, nor in its steps.
+            for lane in lanes:
+                lane.pop("cost", None)
         costs = [lane["cost"] for lane in lanes if lane.get("cost") is not None]
         elapsed = self.ended_ms if self.ended_ms is not None and self.state != RUNNING else self.ms()
         return {"v": 1, "turn_at": self.started_at, "elapsed_ms": elapsed, "state": self.state,

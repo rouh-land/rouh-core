@@ -296,6 +296,9 @@ class Reading:
         self.overage = False
         #: What Claude Code said it is signed in with, when it is not the person's own subscription.
         self.foreign = ""
+        #: What Claude Code said it answers with (``apiKeySource`` of its ``init``): "none" for a subscription's
+        #: sign-in, anything else an API key paid per use; "" until it has said.
+        self.source = ""
 
     async def _send(self, event: dict) -> None:
         got = self.push(event)
@@ -315,6 +318,7 @@ class Reading:
             # Claude Code says what it is signed in with. Anything but the person's own subscription
             # ("none": no API key) and the turn stops here, before a word is asked.
             source = str(event.get("apiKeySource") or "none")
+            self.source = source
             if self.own and source != "none":
                 self.foreign = source
                 return

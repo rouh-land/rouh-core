@@ -11,7 +11,8 @@ These hold, on the one program's pool of live sessions and on the core's record 
 
 - a stopped answer keeps the session and its process, and the next message carries on from it;
 - a message written while it answers is folded into that answer;
-- each turn's cost is that turn's, never the process's running total;
+- each turn's cost is that turn's, never the process's running total, and a turn says whether it was paid on a
+  subscription ("plan", no price shown) or an API key ("api"), from what Claude Code said it answers with;
 - a session that cannot be carried on is started fresh with the conversation, never knowing nothing;
 - a side question (/btw) leaves the session exactly as it was; /compact is said, never silent;
 - a sign-in that ran out is said as "not connected", so the chat says how to connect again;
@@ -78,6 +79,9 @@ def live_pool() -> None:
                                 push=push)
             expect(b["live"], "the second message did not reach the same live process")
             expect(abs(b["list_usd"] - 0.02) < 1e-6, f"the second turn cost {b['list_usd']}, not its own 0.02")
+            # Paid how, from what Claude Code said it answers with: a subscription's sign-in is "plan".
+            expect(a.get("billing") == "plan" and b.get("billing") == "plan",
+                   f"a subscription's turns were said paid by {a.get('billing')!r} and {b.get('billing')!r}, not plan")
             # Steering: written while it answers, folded into the same answer.
             turn = asyncio.ensure_future(pool.turn(chat_id="c1", user="u1", connection="own",
                                                    message=_t("SLOW third"), session=session, push=push))

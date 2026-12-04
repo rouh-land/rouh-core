@@ -248,7 +248,12 @@ def free_chat(args):
                                     "costUSD": totals["usd"],
                                     "contextWindow": int(os.environ.get("FAKE_CLAUDE_WINDOW") or 200000)}}})
 
-    out({"type": "system", "subtype": "init", "session_id": session, "model": model, "cwd": os.getcwd()})
+    # Which credential it answers with, as Claude Code says it: "none" for a subscription's sign-in, and
+    # "apiKeyHelper" (an API key, paid per use) when ``.fake-api-key`` is in its folder.
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    source = "apiKeyHelper" if os.path.exists(os.path.join(home, ".fake-api-key")) else "none"
+    out({"type": "system", "subtype": "init", "session_id": session, "model": model, "cwd": os.getcwd(),
+         "apiKeySource": source})
 
     def answer(message):
         words = take(message)

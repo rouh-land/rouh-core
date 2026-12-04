@@ -743,6 +743,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
 
     who = speaker()
     record = await asyncio.to_thread(_record, who, session_id)
+    from . import turntrace
+
+    trace = turntrace.current()
+    if trace is not None:
+        # How the chat is paid, as its Claude Code last said; no price shown until it is known (`_done`).
+        trace.billing = str(record.get("billing") or "")
     picked = model if isinstance(model, str) else ""
     opts = await asyncio.to_thread(options_for, session_id, str(who.user_id), brain.cfg, picked, record)
     if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
@@ -1100,6 +1106,9 @@ def _seen(who, chat: str, record: dict, session: str, now_applied: dict, got: di
         spent["in"] = int(spent.get("in") or 0) + int(usage.get("input_tokens") or 0)
         spent["out"] = int(spent.get("out") or 0) + int(usage.get("output_tokens") or 0)
         new["spent"] = spent
+        if got.get("billing"):
+            # What Claude Code said it answers with: "plan" (a subscription) or "api" (a key, paid per use).
+            new["billing"] = str(got["billing"])
         context = got.get("context") or {}
         if context.get("used"):
             new["context"] = {"used": int(context["used"]), "window": int(context.get("window") or 0)}
@@ -1170,8 +1179,9 @@ async def _say(brain, session_id, question, emit, note: str) -> str:
 
 
 async def _done(brain, session_id: str, emit, text: str, got: dict, opts: dict, record: dict | None = None) -> str:
-    """A turn's end, as the API's: its tokens written down as any turn's (`memory.note_spend`) at no cost, since
-    the plan pays, with what they would cost at list prices; ``assistant_done``; and the chat's line under the
+    """A turn's end, as the API's: its tokens written down as any turn's (`memory.note_spend`), at no cost on a
+    subscription, which bills nothing per use, and at the list price on an API key, which pays it (``billing``,
+    from what Claude Code said it answers with; only then is the cost in the answer's line, `turntrace`); ``assistant_done``; and the chat's line under the
     message box told how full the session is now and what it has cost (``claude_code``)."""
     from . import costs
 
@@ -1183,10 +1193,33 @@ async def _done(brain, session_id: str, emit, text: str, got: dict, opts: dict, 
     usage = {**one, "cache_write_1h": 0, "calls": [dict(one)] if got else [], "model": model,
              "plan": "claude_code", "list_usd": float(got.get("list_usd") or 0)}
     spent = costs.summarise(usage, model)
-    for call in spent.get("calls") or []:
-        call["cost"] = 0.0
-    spent.update(cost=0.0, priced=True, money=costs.money(0.0), plan="claude_code",
-                 list_usd=usage["list_usd"])
+    billing = str(got.get("billing") or "")
+    paid = billing == "api"
+    if paid:
+        # Claude Code on an API key: the list price is what is really paid, so it is the turn's cost.
+        usage.pop("plan", None)
+        for call in spent.get("calls") or []:
+            call["cost"] = usage["list_usd"]
+        spent.update(cost=usage["list_usd"], priced=True, money=costs.money(usage["list_usd"]),
+                     list_usd=usage["list_usd"])
+    else:
+        for call in spent.get("calls") or []:
+            call["cost"] = 0.0
+        spent.update(cost=0.0, priced=True, money=costs.money(0.0), plan="claude_code",
+                     list_usd=usage["list_usd"])
+    from . import turntrace
+
+    trace = turntrace.current()
+    if trace is not None and got:
+        trace.billing = billing or trace.billing or ""
+        if paid:
+            # Its answer, as one step of the turn with its tokens and what it cost: in the answer's line,
+            # "51 s · $0.0030 total" (never on the session line over the box).
+            lane = trace.start("model", "Claude Code", model=model,
+                               at=time.time() - float(got.get("ms") or 0) / 1000)
+            trace.end(lane, tokens_in=one["input"] + one["cache_read"] + one["cache_write"],
+                      tokens_out=one["output"], cache_read=one["cache_read"], cache_write=one["cache_write"],
+                      cost=usage["list_usd"])
     if got and (one["input"] or one["output"] or one["cache_read"]):
         with contextlib.suppress(Exception):
             await asyncio.to_thread(brain.memory.note_spend, session_id, spent)
@@ -1414,10 +1447,13 @@ def _usage_words(record: dict) -> str:
     context = record.get("context") or {}
     if not record.get("session"):
         return "There is no Claude Code session in this chat yet: it starts with your next message."
+    usd = float(spent.get("usd") or 0)
     lines = [f"This session has answered {int(record.get('turns') or 0)} message"
              f"{'s' if int(record.get('turns') or 0) != 1 else ''}: {_k(int(spent.get('in') or 0))} tokens in and "
              f"{_k(int(spent.get('out') or 0))} out.",
-             f"On the API, paying per token, the same use would cost about ${float(spent.get('usd') or 0):.2f}. "
+             f"Claude Code here runs on an API key, paid per use: this session has cost ${usd:.2f}."
+             if record.get("billing") == "api" else
+             f"On the API, paying per token, the same use would cost about ${usd:.2f}. "
              "That is not a charge: your Claude plan pays for this chat, so nothing is billed per message."]
     if context.get("used") and context.get("window"):
         share = 100 * int(context["used"]) / int(context["window"])

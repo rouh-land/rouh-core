@@ -155,6 +155,8 @@ class Live:
         self.totals: dict[str, float] = {}
         self.context = 0
         self.window = 0
+        #: What the process said it answers with (`Reading.source`): it says so once, as it starts.
+        self.source = ""
 
     def alive(self) -> bool:
         return self.proc is not None and self.proc.returncode is None
@@ -170,6 +172,7 @@ class Live:
         self.started_at = time.time()
         self.turns = 0
         self.totals = {}
+        self.source = ""
         if self.job and holders is not None:
             # The process is its job's for as long as it lives, as a run's holder is its run's
             # (`claude_chat._one_try`): the run door and the control socket know it by its pid.
@@ -230,6 +233,12 @@ class Live:
                 return
             if not raw:
                 return
+            # Claude Code's ``init``, if it came before the turn: what it answers with is kept all the same.
+            if b'"init"' in raw:
+                with contextlib.suppress(ValueError):
+                    event = json.loads(raw)
+                    if isinstance(event, dict) and event.get("subtype") == "init" and event.get("apiKeySource"):
+                        self.source = str(event["apiKeySource"])
 
     async def read_turn(self, reading: Reading) -> bool:
         """Claude Code's lines for one turn, until its ``result``: True, or False when the process ended first.
@@ -592,6 +601,10 @@ class Pool:
                         "output_tokens": int(spent["output"]), "fresh_input": int(spent["input"]),
                         "cache_read": int(spent["cache_read"]), "cache_write": int(spent["cache_write"])}
         got["list_usd"] = round(spent["usd"], 6)
+        # Paid how: "plan" on a subscription's sign-in, which bills nothing per use, "api" on an API key, which
+        # pays the list price (Petar, 4 December 2026: the price is shown only when it is really paid).
+        one.source = reading.source or one.source
+        got["billing"] = "" if not one.source else "plan" if one.source == "none" else "api"
         one.context = reading.context or one.context
         one.window = reading.window or one.window
         got["context"] = {"used": one.context, "window": one.window}
