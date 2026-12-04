@@ -1455,4 +1455,362 @@ if (calmOn('links_press')) {
   }
 }
 
+/* ---------- night 62: rouh/first_glad.py ---------- */
+
+/** @type {{on: string[]}} */
+var GLAD = (function () {
+  try {
+    var node = document.getElementById('rouhFirstGlad');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function gladOn(name) { return GLAD.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function gladUsed(name, event, detail) {
+  fetch('/api/first-glad', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* web_links */
+
+/** A web address written out: with its scheme, or starting www. */
+var WEB = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+
+/** Where an address is left as it is. */
+var WEB_SKIP = 'code, pre, a, kbd, samp, button, textarea, .calm-link, .plain-date, .rouh-word, .tap-choices, .cites, sup';
+
+/** @param {Element} body @returns {number} how many were made links */
+function webIn(body) {
+  var n = 0;
+  var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  /** @type {Text[]} */
+  var texts = [];
+  for (var t = walk.nextNode(); t; t = walk.nextNode()) {
+    var up = t.parentElement;
+    if (up && !up.closest(WEB_SKIP) && /https?:\/\/|www\./i.test(String(t.nodeValue || ''))) texts.push(/** @type {Text} */ (t));
+  }
+  texts.forEach(function (text) {
+    var data = text.data, last = 0, m;
+    var frag = document.createDocumentFragment();
+    WEB.lastIndex = 0;
+    while ((m = WEB.exec(data))) {
+      // A full stop, a comma or a bracket that closes the sentence is not the address's.
+      var said = m[0].replace(/[.,;:!?]+$/, '');
+      while (/\)$/.test(said) && (said.match(/\(/g) || []).length < (said.match(/\)/g) || []).length) said = said.slice(0, -1);
+      if (!/\.[a-z]{2,}/i.test(said)) continue;
+      var href = /^www\./i.test(said) ? 'https://' + said : said;
+      try { if (!/^https?:$/.test(new URL(href).protocol)) continue; } catch (err) { continue; }
+      frag.appendChild(document.createTextNode(data.slice(last, m.index)));
+      var a = /** @type {HTMLAnchorElement} */ (el('a', 'calm-link glad-web', said));
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.title = 'Open ' + said + ' in a new tab';
+      frag.appendChild(a);
+      last = m.index + said.length;
+      WEB.lastIndex = last;
+      n += 1;
+    }
+    if (!last) return;
+    frag.appendChild(document.createTextNode(data.slice(last)));
+    if (text.parentNode) text.parentNode.replaceChild(frag, text);
+  });
+  return n;
+}
+
+function webDraw() {
+  answersDone().forEach(function (turn) {
+    answerBodies(turn).forEach(function (body) {
+      var h = /** @type {HTMLElement} */ (body);
+      if (h.dataset.gladWeb) return;
+      h.dataset.gladWeb = '1';
+      webIn(body);
+    });
+  });
+}
+
+if (gladOn('web_links')) {
+  document.addEventListener('click', function (e) {
+    var a = e.target instanceof Element ? e.target.closest('a.glad-web') : null;
+    if (a) {
+      var host = '';
+      try { host = new URL(/** @type {HTMLAnchorElement} */ (a).href).host; } catch (err) { /* left out */ }
+      gladUsed('web_links', 'pressed', host);
+    }
+  }, true);
+}
+
+/* answer_contents */
+
+var CONTENTS_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>';
+
+/** The headings of an answer. @param {Element} turn @returns {HTMLElement[]} */
+function headingsOf(turn) {
+  /** @type {HTMLElement[]} */
+  var got = [];
+  answerBodies(turn).forEach(function (body) {
+    body.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+      if (String(h.textContent || '').trim()) got.push(/** @type {HTMLElement} */ (h));
+    });
+  });
+  return got;
+}
+
+/** @param {Element} turn @param {HTMLButtonElement} b */
+function contentsToggle(turn, b) {
+  var have = turn.querySelector(':scope > .glad-contents');
+  if (have) { have.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+  var heads = headingsOf(turn);
+  var nav = el('nav', 'glad-contents');
+  nav.setAttribute('aria-label', 'Contents of this answer');
+  nav.appendChild(el('p', 'glad-contents-say', 'In this answer, ' + heads.length + ' parts:'));
+  var ol = el('ol', 'glad-contents-list');
+  heads.forEach(function (h, i) {
+    var li = el('li');
+    var go = el('button', 'glad-contents-go', String(h.textContent || '').replace(/\s+/g, ' ').trim());
+    go.type = 'button';
+    go.addEventListener('click', function () {
+      gladUsed('answer_contents', 'jumped', (i + 1) + ' of ' + heads.length);
+      h.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      h.classList.add('glad-here');
+      window.setTimeout(function () { h.classList.remove('glad-here'); }, 1800);
+    });
+    li.appendChild(go);
+    ol.appendChild(li);
+  });
+  nav.appendChild(ol);
+  var row = turn.querySelector(':scope > .turn-acts');
+  turn.insertBefore(nav, row ? row.nextSibling : null);
+  b.setAttribute('aria-expanded', 'true');
+}
+
+function contentsDraw() {
+  answersDone().forEach(function (turn) {
+    var row = turn.querySelector(':scope > .turn-acts');
+    if (!row || row.querySelector('.act-contents')) return;
+    if (headingsOf(turn).length < 3) return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'act act-contents'));
+    b.type = 'button';
+    b.innerHTML = CONTENTS_ICON;
+    b.title = 'Contents of this answer';
+    b.setAttribute('aria-label', 'Contents of this answer');
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', function () { contentsToggle(turn, b); });
+    var copy = row.querySelector('.act-copy');
+    row.insertBefore(b, copy ? copy.nextSibling : row.firstChild);
+  });
+}
+
+/* read_place */
+
+/** Where this chat's place is kept on this device. */
+function placeKey() { return 'rouh.readPlace.' + location.pathname + location.search; }
+
+/** The first words of a turn, to know it again. @param {Element} turn */
+function placeWords(turn) { return String(turn.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60); }
+
+/** The place kept when the page opened, read once before anything scrolls. @type {{i: number, words: string, off: number} | null} */
+var PLACE_WAS = (function () {
+  if (!gladOn('read_place')) return null;
+  try { var got = JSON.parse(localStorage.getItem(placeKey()) || 'null'); return got && got.words ? got : null; } catch (err) { return null; }
+}());
+
+var PLACE = { keep: false, timer: 0 };
+
+function placeKeep() {
+  var t = $('transcript');
+  if (!t || !PLACE.keep) return;
+  try {
+    if (t.scrollHeight - t.scrollTop - t.clientHeight <= 40) { localStorage.removeItem(placeKey()); return; }
+    var top = t.getBoundingClientRect().top;
+    var turns = t.querySelectorAll(':scope > .turn');
+    for (var i = 0; i < turns.length; i++) {
+      var r = turns[i].getBoundingClientRect();
+      if (r.bottom > top + 8) {
+        localStorage.setItem(placeKey(), JSON.stringify({ i: i, words: placeWords(turns[i]), off: Math.round(top - r.top) }));
+        return;
+      }
+    }
+  } catch (err) { /* this device keeps nothing */ }
+}
+
+function placeOffer() {
+  PLACE.keep = true;
+  var was = PLACE_WAS;
+  var t = $('transcript');
+  if (!was || !t) return;
+  var turns = t.querySelectorAll(':scope > .turn');
+  var turn = turns[was.i] && placeWords(turns[was.i]) === was.words ? turns[was.i]
+    : Array.prototype.filter.call(turns, function (/** @type {Element} */ x) { return placeWords(x) === was.words; })[0];
+  if (!turn) return;
+  var tr = t.getBoundingClientRect(), r = turn.getBoundingClientRect();
+  if (r.top >= tr.top - 8 && r.top <= tr.bottom - 40) return;
+  var j = $('jumpLatest');
+  var b = el('button', 'jump glad-back', 'Back to where you were reading');
+  b.type = 'button';
+  b.id = 'gladBack';
+  var x = el('button', 'glad-back-x');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Stay here');
+  x.textContent = '×';
+  var wrap = el('div', 'glad-back-wrap');
+  wrap.appendChild(b);
+  wrap.appendChild(x);
+  var holder = j && j.parentNode ? j.parentNode : t.parentNode;
+  if (!holder) return;
+  holder.appendChild(wrap);
+  // At the foot of the messages, where Latest is, and above whatever floats there (the corner's menu on a phone);
+  // placed again a moment later, since those come in after the chat.
+  var place = function () {
+    if (!wrap.isConnected) return;
+    var box = /** @type {Element} */ (holder).getBoundingClientRect();
+    var tb = t.getBoundingClientRect();
+    var h = wrap.offsetHeight;
+    var y = Math.min(tb.bottom, box.bottom) - 12 - h;
+    var wr = wrap.getBoundingClientRect();
+    for (var step = 0; step < 6; step++) {
+      var over = null;
+      for (var k = 0; k < 3 && !over; k++) {
+        var px = wr.left + 4 + k * (wr.width - 8) / 2;
+        for (var py = y; py <= y + h && !over; py += h / 2) {
+          var hit = document.elementsFromPoint(px, py).filter(function (o) { return !wrap.contains(o); })[0];
+          if (hit && !t.contains(hit) && hit !== holder && hit !== document.body && hit !== document.documentElement
+            && !hit.contains(/** @type {Node} */ (holder))) over = hit;
+        }
+      }
+      if (!over) break;
+      y = over.getBoundingClientRect().top - 8 - h;
+    }
+    wrap.style.top = Math.max(8, Math.round(y - box.top)) + 'px';
+  };
+  place();
+  window.setTimeout(place, 700);
+  var gone = window.setTimeout(function () { wrap.remove(); }, 20000);
+  b.addEventListener('click', function () {
+    window.clearTimeout(gone);
+    wrap.remove();
+    var tt = $('transcript');
+    if (!tt || !turn.isConnected) return;
+    tt.scrollTop += turn.getBoundingClientRect().top - tt.getBoundingClientRect().top + (was ? was.off : 0);
+    gladUsed('read_place', 'returned', 'turn ' + (was ? was.i : 0));
+  });
+  x.addEventListener('click', function () { window.clearTimeout(gone); wrap.remove(); });
+  // Gone once the person scrolls the chat themselves: they have chosen where to read.
+  var mine = function () { window.clearTimeout(gone); wrap.remove(); };
+  t.addEventListener('wheel', mine, { once: true, passive: true });
+  t.addEventListener('touchmove', mine, { once: true, passive: true });
+}
+
+if (gladOn('read_place')) {
+  (function () {
+    var t = $('transcript');
+    if (!t) return;
+    t.addEventListener('scroll', function () {
+      window.clearTimeout(PLACE.timer);
+      PLACE.timer = window.setTimeout(placeKeep, 400);
+    }, { passive: true });
+    window.addEventListener('pagehide', placeKeep);
+    // Once the history is drawn and the chat has gone to its end, as it does when it opens.
+    window.setTimeout(placeOffer, 2500);
+  }());
+}
+
+/* quote_part */
+
+/** @type {HTMLButtonElement | null} */
+var QUOTE_BUTTON = null;
+var QUOTE = { words: '' };
+
+function quoteHide() { if (QUOTE_BUTTON) QUOTE_BUTTON.hidden = true; }
+
+function quoteButton() {
+  if (QUOTE_BUTTON) return QUOTE_BUTTON;
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'select-ask glad-quote'));
+  b.type = 'button';
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4v4H8c0 2 1 3 3 3v2c-3 0-4-2-4-5zM14 7h4v4h-3c0 2 1 3 3 3v2c-3 0-4-2-4-5z"/></svg>';
+  b.appendChild(el('span', null, 'Quote'));
+  b.title = 'Quote these words in your reply';
+  b.hidden = true;
+  b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  b.addEventListener('click', quoteIt);
+  document.body.appendChild(b);
+  QUOTE_BUTTON = b;
+  return b;
+}
+
+/** The answer's words a node is in, or null. @param {Node | null} node */
+function quoteBodyOf(node) {
+  var at = node && (node.nodeType === 1 ? /** @type {Element} */ (node) : node.parentElement);
+  var body = at && at.closest ? at.closest('.turn.assistant > .turn-body') : null;
+  return body && !at.closest('button, textarea, input') ? body : null;
+}
+
+function quoteLook() {
+  var sel = window.getSelection();
+  var words = sel && !sel.isCollapsed ? String(sel.toString()).replace(/\s+/g, ' ').trim() : '';
+  var body = words && sel ? quoteBodyOf(sel.anchorNode) : null;
+  if (!words || !body || !sel || quoteBodyOf(sel.focusNode) !== body || words.length < 2 || words.length > 1200) { quoteHide(); return; }
+  var rect = sel.getRangeAt(0).getBoundingClientRect();
+  if (!rect.width && !rect.height) { quoteHide(); return; }
+  QUOTE.words = words;
+  var b = quoteButton();
+  b.hidden = false;
+  var w = b.offsetWidth, h = b.offsetHeight;
+  var left = rect.left + rect.width / 2 - w / 2;
+  // Beside another button offered for the same words.
+  var other = /** @type {HTMLElement | null} */ (document.querySelector('.select-ask:not(.glad-quote):not([hidden])'));
+  if (other) left = other.getBoundingClientRect().right + 8;
+  left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+  var top = rect.bottom + 8 + h > window.innerHeight - 8 ? rect.top - h - 8 : rect.bottom + 8;
+  b.style.left = Math.round(left) + 'px';
+  b.style.top = Math.round(Math.max(8, top)) + 'px';
+}
+
+function quoteIt() {
+  var words = QUOTE.words;
+  quoteHide();
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!words || !box) return;
+  try { (window.getSelection() || { removeAllRanges: function () {} }).removeAllRanges(); } catch (err) { /* nothing selected */ }
+  var quoted = words.split(/\n/).map(function (l) { return '> ' + l; }).join('\n');
+  var had = box.value.replace(/\s+$/, '');
+  box.value = (had ? had + '\n\n' : '') + quoted + '\n\n';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+  gladUsed('quote_part', 'quoted', words.length + ' characters');
+}
+
+if (gladOn('quote_part')) {
+  var QUOTE_TIMER = 0;
+  document.addEventListener('selectionchange', function () {
+    window.clearTimeout(QUOTE_TIMER);
+    QUOTE_TIMER = window.setTimeout(quoteLook, 300);
+  });
+  window.addEventListener('scroll', quoteHide, true);
+  window.addEventListener('resize', quoteHide);
+}
+
+if (gladOn('web_links') || gladOn('answer_contents')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var timer = 0;
+    var draw = function () {
+      if (gladOn('web_links')) webDraw();
+      if (gladOn('answer_contents')) contentsDraw();
+    };
+    new MutationObserver(function () { window.clearTimeout(timer); timer = window.setTimeout(draw, 700); })
+      .observe(tr, { childList: true, subtree: true });
+    window.setTimeout(draw, 700);
+  }());
+}
+
+
 export { newHereOn, newHereUsed, doorOn };

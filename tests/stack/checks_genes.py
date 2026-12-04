@@ -4345,3 +4345,36 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"key_caught", "links_press", "my_questions", "tab_told"' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first calm genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-nimble")
+def build_nimble(s: Stack) -> None:
+    """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
+    wrong one is refused; a brief about a screen gets a section only for a run on Rouh's code."""
+    out = core_py(s, _owner_py("""
+from rouh import build_nimble
+page = build_nimble.for_page(who)
+brief = "Where I was: Models (/anatomy/behaviour/models), a window 1440 by 900."
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
+    "counted": build_nimble.used(who, "press_check", "checked", "/models 0 covered"),
+    "refused": build_nimble.used(who, "touch_fix", "checked", "x"),
+    "elsewhere": build_nimble.for_code_run({"space": "workspace"}, "", brief)}))
+"""))
+    expect('"brief_recent", "cut_words", "press_check", "touch_fix"' in out and '"code": "rouh"' in out
+           and '"counted": true' in out and '"refused": false' in out and '"elsewhere": ""' in out,
+           f"the build nimble genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-glad")
+def first_glad(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_glad
+page = first_glad.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_glad.used(who, "answer_contents", "jumped", "2 of 4"),
+    "refused": first_glad.used(who, "quote_part", "jumped", "x")}))
+"""))
+    expect('"answer_contents", "quote_part", "read_place", "web_links"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first glad genes did not do what they should: {out[-600:]}")

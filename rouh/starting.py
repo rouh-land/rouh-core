@@ -519,6 +519,12 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     files = await asyncio.to_thread(build_swift.for_code_run, where, preset, brief, org_id or None)
     if files:
         brief = brief + "\n\n" + files
+    # And what changed lately on the screen the brief is about (`rouh/build_nimble.py`, brief_recent).
+    from . import build_nimble
+
+    recent = await asyncio.to_thread(build_nimble.for_code_run, where, preset, brief, org_id or None)
+    if recent:
+        brief = brief + "\n\n" + recent
     # The task this run is for, when it is one task's: its record follows the
     # agent instructions every run starts with (`rouh/agent_instructions.py`).
     in_play = await asyncio.to_thread(_task_in_play, chat, owner)

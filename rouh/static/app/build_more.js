@@ -2050,4 +2050,274 @@ if (briskOn('alt_fix') && BRISK.code && !FRAMED) {
   }());
 }
 
+/* ---------- night 62: rouh/build_nimble.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var NIMBLE = (function () {
+  try {
+    var node = document.getElementById('rouhBuildNimble');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function nimbleOn(name) { return NIMBLE.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function nimbleUsed(name, event, detail) {
+  realFetch('/api/build-nimble', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A brief opened in Start a run on Rouh's code. @param {string} brief */
+function nimbleStart(brief) {
+  oneStartOpen({ brief: brief, space: NIMBLE.code, agent: 'claude' });
+  window.setTimeout(function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }, 60);
+}
+
+/* cut_words */
+
+/** Where words are never looked at for being cut. */
+var CUT_SKIP = '[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, textarea, input, select, '
+  + '.notice, #pointAtBar, .xterm, .one-term-wrap, iframe, .sr-only, .visually-hidden, [contenteditable="true"]';
+
+/** The first words on the screen cut off by the box they are in, with no "…" to say so, or null.
+ * @param {Element | null} [skip] @returns {{node: Element, box: Element, words: string, side: string} | null} */
+function cutFind(skip) {
+  var seen = new Set();
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (var t = walk.nextNode(); t && seen.size < 1500; t = walk.nextNode()) {
+    var text = String(t.nodeValue || '');
+    if (!/\p{L}{2}/u.test(text)) continue;
+    var n = t.parentElement;
+    if (!n || (skip && skip.contains(n)) || n.closest(CUT_SKIP)) continue;
+    var range = document.createRange();
+    range.selectNodeContents(t);
+    var tr = range.getBoundingClientRect();
+    if (tr.width < 2 || tr.height < 2 || tr.bottom < 0 || tr.top > window.innerHeight || tr.right < 0 || tr.left > window.innerWidth) continue;
+    // The nearest box, at most four up, that hides what spills out of it.
+    var box = /** @type {Element | null} */ (n);
+    for (var up = 0; box && up < 4; up++, box = box.parentElement) {
+      if (seen.has(box)) { box = null; break; }
+      var cs = getComputedStyle(box);
+      var hideX = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
+      var hideY = cs.overflowY === 'hidden' || cs.overflowY === 'clip';
+      if (!hideX && !hideY) continue;
+      seen.add(box);
+      var br = box.getBoundingClientRect();
+      if (br.width < 8 || br.height < 8) break;
+      if (cs.textOverflow === 'ellipsis' || (cs.webkitLineClamp && cs.webkitLineClamp !== 'none')) break;
+      var side = hideX && box.scrollWidth > box.clientWidth + 2 && tr.right > br.right + 2 ? 'right'
+        : hideY && box.scrollHeight > box.clientHeight + 2 && tr.bottom > br.bottom + 2 ? 'bottom' : '';
+      if (side) {
+        var words = text.replace(/\s+/g, ' ').trim();
+        return { node: n, box: box, words: words.length > 60 ? words.slice(0, 60).replace(/\s+\S*$/, '') + '…' : words, side: side };
+      }
+      break;
+    }
+  }
+  return null;
+}
+
+var CUT = { timer: 0, path: '' };
+
+function cutLook() {
+  var path = location.pathname;
+  try { if (sessionStorage.getItem('rouh.cut.' + path)) return; } catch (err) { /* said in this page only */ }
+  if (document.querySelector('dialog[open]')) return;
+  var got = cutFind();
+  if (!got) return;
+  try { sessionStorage.setItem('rouh.cut.' + path, '1'); } catch (err) { /* said in this page only */ }
+  var box = got.box.getBoundingClientRect();
+  var brief = [
+    'Words on a screen of Rouh\'s are cut off, and the screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight + ', "'
+      + got.words + '" in ' + partSaid(got.node) + ' runs past the ' + got.side + ' edge of '
+      + (got.box === got.node ? 'its own box' : partSaid(got.box)) + ' (' + Math.round(box.width) + ' by ' + Math.round(box.height)
+      + ' px), which hides what does not fit, with no "…" to say so.',
+    '',
+    'Make the words fit, wrap, or end in "…" with the whole of them in a title, at 390 and 1440, and land it.'
+  ].join('\n');
+  notify('Some words here are cut off.', {
+    tone: 'warning', kind: 'cut_words',
+    body: 'On ' + screenName() + ', "' + got.words + '" does not fit its box and is cut. '
+      + (NIMBLE.code ? 'Fix it starts a run to make it fit.' : 'Tell whoever looks after this Rouh.'),
+    action: NIMBLE.code ? {
+      label: 'Fix it',
+      run: function () { nimbleUsed('cut_words', 'fixed', path + ' ' + got.words.slice(0, 40)); nimbleStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+function cutSoon() {
+  window.clearTimeout(CUT.timer);
+  CUT.timer = window.setTimeout(cutLook, 3000);
+}
+
+if (nimbleOn('cut_words') && !FRAMED) {
+  window.addEventListener('load', cutSoon);
+  cutSoon();
+  window.setInterval(function () {
+    if (location.pathname !== CUT.path) { CUT.path = location.pathname; cutSoon(); }
+  }, 1000);
+}
+
+/* press_check */
+
+/** The buttons and links of the screen behind Start a run that another part lies over, so a press
+ * never reaches them: a line for each kind, at most 10. */
+function pressCovered() {
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  // A modal dialog makes everything under it out of reach, so it steps aside while the screen is
+  // looked at, in the same moment, and its own close is not told of it (PRESS_ASIDE).
+  if (dlg && dlg.open) {
+    PRESS_ASIDE.on = true;
+    dlg.close();
+    try { return pressLook(null); } finally {
+      dlg.showModal();
+      var back = $('pressCheckBtn');
+      if (back) back.focus();
+    }
+  }
+  return pressLook(dlg);
+}
+
+var PRESS_ASIDE = { on: false };
+
+/** Whether a point of a part is inside every box around it that hides what spills out: a part
+ * scrolled out of its list is out of sight, not covered. @param {Element} n @param {number} x @param {number} y */
+function inClips(n, x, y) {
+  for (var up = n.parentElement; up && up !== document.body; up = up.parentElement) {
+    var cs = getComputedStyle(up);
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    var r = up.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+  }
+  return true;
+}
+
+/** @param {Element | null} dlg */
+function pressLook(dlg) {
+  /** @type {{line: string, same: string, more: number}[]} */
+  var rows = [];
+  var all = document.querySelectorAll('button, a[href], [role="button"], [role="link"], [role="tab"], summary, input[type="checkbox"], input[type="radio"], select');
+  for (var i = 0; i < all.length; i++) {
+    var n = all[i];
+    if ((dlg && dlg.contains(n)) || !shownNow(n) || n.closest(':disabled, [aria-disabled="true"], #pointAtBar, .notice')) continue;
+    var r = n.getBoundingClientRect();
+    var x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (x < 1 || y < 1 || x > window.innerWidth - 1 || y > window.innerHeight - 1) continue;
+    if (getComputedStyle(n).pointerEvents === 'none' || !inClips(n, x, y)) continue;
+    var under = document.elementsFromPoint(x, y).filter(function (o) { return !(dlg && (o === dlg || dlg.contains(o))); });
+    var top = under[0];
+    // Nothing over it, or what is on top is the part itself, something inside it, or what holds it.
+    if (!top || top === n || n.contains(top) || top.contains(n)) continue;
+    var same = n.tagName + '|' + (n.getAttribute('aria-label') || String(/** @type {HTMLElement} */ (n).innerText || '').trim().slice(0, 40)) + '|' + top.tagName + top.className;
+    var had = rows.filter(function (row) { return row.same === same; })[0];
+    if (had) { had.more += 1; continue; }
+    if (rows.length < 10) rows.push({ line: partSaid(n) + ', under ' + partSaid(top), same: same, more: 0 });
+  }
+  return rows.map(function (row) { return row.line + (row.more ? ', and ' + row.more + ' more like it' : ''); });
+}
+
+if (nimbleOn('press_check') && NIMBLE.code && !FRAMED) {
+  (function () {
+    var row = briskRow('pressCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Find the buttons and links on the screen behind that another part covers, so a press never reaches them.'));
+    var go = el('button', 'ctl small', 'What cannot be pressed here');
+    go.type = 'button';
+    go.id = 'pressCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'pressCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) {
+      new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+        .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+      // Stepping aside to look is not closing: in capture, before the dialog's own listeners.
+      dlg.addEventListener('close', function (e) {
+        if (!PRESS_ASIDE.on) return;
+        PRESS_ASIDE.on = false;
+        e.stopImmediatePropagation();
+      }, true);
+    }
+    go.addEventListener('click', function () {
+      var found = pressCovered();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      nimbleUsed('press_check', 'checked', location.pathname + ' ' + found.length + ' covered');
+      if (!found.length) {
+        out.appendChild(el('p', 'brisk-check-say', 'Every button and link in view on ' + where + ' can be pressed: nothing lies over one.'));
+        return;
+      }
+      out.appendChild(el('p', 'brisk-check-say', found.length + (found.length === 10 ? ' or more' : '') + ' things on ' + where
+        + ' cannot be pressed, because another part lies over them:'));
+      var ul = el('ul', 'brisk-check-list');
+      found.forEach(function (f) { ul.appendChild(el('li', null, f.replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+/g, ''))); });
+      out.appendChild(ul);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd(['What cannot be pressed on ' + where + ', in a window ' + window.innerWidth + ' by ' + window.innerHeight
+          + ' (the part named after "under" lies over it at its middle):'].concat(found.map(function (f) { return '- ' + f; })).join('\n')
+          + '\n\nMake each of them reachable, at 390 and 1440, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* touch_fix */
+
+if (nimbleOn('touch_fix') && NIMBLE.code && !FRAMED) {
+  (function () {
+    var row = briskRow('touchFixRow');
+    if (row && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      row.classList.add('brisk-tip');
+      row.appendChild(el('p', 'brief-where-say', 'Next time: hold two fingers still on any part of a screen for a moment, and a run starts here with that part written in.'));
+    } else if (row) row.remove();
+    var held = { timer: 0, x: 0, y: 0 };
+    var stop = function () { window.clearTimeout(held.timer); held.timer = 0; };
+    /** @param {TouchList} ts */
+    var mid = function (ts) { return { x: (ts[0].clientX + ts[1].clientX) / 2, y: (ts[0].clientY + ts[1].clientY) / 2 }; };
+    document.addEventListener('touchstart', function (e) {
+      stop();
+      if (e.touches.length !== 2 || POINT.on || document.querySelector('dialog[open]')) return;
+      var t = e.target instanceof Element ? e.target : null;
+      if (t && t.closest('input, textarea, select, [contenteditable="true"], .xterm, .one-term-wrap, iframe')) return;
+      var m = mid(e.touches);
+      held.x = m.x; held.y = m.y;
+      held.timer = window.setTimeout(function () {
+        held.timer = 0;
+        var n = pointUnder(held.x, held.y);
+        if (!n) return;
+        nimbleUsed('touch_fix', 'pressed', location.pathname + ' ' + n.tagName.toLowerCase());
+        nimbleStart(['On ' + screenName() + ' (' + location.pathname + '), this part: ' + partSaid(n) + '.', '', 'What is wrong with it: '].join('\n'));
+      }, 550);
+    }, { passive: true, capture: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!held.timer) return;
+      if (e.touches.length !== 2) { stop(); return; }
+      var m = mid(e.touches);
+      if (Math.abs(m.x - held.x) > 12 || Math.abs(m.y - held.y) > 12) stop();
+    }, { passive: true, capture: true });
+    document.addEventListener('touchend', stop, { passive: true, capture: true });
+    document.addEventListener('touchcancel', stop, { passive: true, capture: true });
+  }());
+}
+
+
 export { troubleOpen };

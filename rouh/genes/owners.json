@@ -5430,6 +5430,154 @@
     "rouh/genes/manifests/free-chat.json",
     "designs/free-chat/**"
    ]
+  },
+  "n62-brief-recent": {
+   "name": "This screen's latest changes, in a run's brief",
+   "what": "A run started on Rouh's code about one screen is given the commits of the last 14 days that touched that screen's own files, newest first, so it starts from what changed lately.",
+   "switch": "brief_recent",
+   "signals": {
+    "events": {
+     "briefed": "You started a run on Rouh's code about a screen and its brief was given what changed on that screen lately"
+    }
+   },
+   "files": [
+    "rouh/build_nimble.py",
+    "rouh/web/build_nimble.py",
+    "rouh/starting.py"
+   ]
+  },
+  "n62-cut-words": {
+   "name": "Words cut off say so, with Fix it",
+   "what": "Words on one of Rouh's screens that do not fit their box and are cut with no '…' are said once for that screen, with Fix it, which opens Start a run on Rouh's code with it written.",
+   "switch": "cut_words",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on a notice that words on a screen are cut off"
+    }
+   },
+   "files": [
+    "rouh/build_nimble.py",
+    "rouh/web/build_nimble.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n62-press-check": {
+   "name": "What cannot be pressed here, in Start a run",
+   "what": "Start a run on Rouh's code has What cannot be pressed here: it finds the buttons and links of the screen behind that another part lies over, and lists them with Put it in the brief.",
+   "switch": "press_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed What cannot be pressed here in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_nimble.py",
+    "rouh/web/build_nimble.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n62-touch-fix": {
+   "name": "Hold two fingers on a part to fix it",
+   "what": "On a phone, two fingers held still on any part of one of Rouh's screens open Start a run on Rouh's code with that part already written in.",
+   "switch": "touch_fix",
+   "signals": {
+    "events": {
+     "pressed": "You held two fingers on a part of a screen and a run was started about it"
+    }
+   },
+   "files": [
+    "rouh/build_nimble.py",
+    "rouh/web/build_nimble.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n62-web-links": {
+   "name": "Web addresses in an answer can be pressed",
+   "what": "A web address written out in one of Rouh's answers is a link that opens in a new tab.",
+   "switch": "web_links",
+   "signals": {
+    "events": {
+     "pressed": "You pressed a web address in one of Rouh's answers"
+    }
+   },
+   "files": [
+    "rouh/first_glad.py",
+    "rouh/web/first_glad.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n62-read-place": {
+   "name": "Back to where you were reading",
+   "what": "Coming back to a chat left part way up, Rouh offers Back to where you were reading, which goes back to that place.",
+   "switch": "read_place",
+   "signals": {
+    "events": {
+     "returned": "You pressed Back to where you were reading in a chat"
+    }
+   },
+   "files": [
+    "rouh/first_glad.py",
+    "rouh/web/first_glad.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n62-answer-contents": {
+   "name": "Contents of a long answer",
+   "what": "An answer with three headings or more has a Contents button, which lists its headings; pressing one goes to it.",
+   "switch": "answer_contents",
+   "signals": {
+    "events": {
+     "jumped": "You pressed a heading in the contents of a long answer"
+    }
+   },
+   "files": [
+    "rouh/first_glad.py",
+    "rouh/web/first_glad.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n62-quote-part": {
+   "name": "Quote words of an answer in your reply",
+   "what": "Selecting words in one of Rouh's answers offers Quote, which puts them in the chat's box as a quote.",
+   "switch": "quote_part",
+   "signals": {
+    "events": {
+     "quoted": "You pressed Quote on words you selected in an answer"
+    }
+   },
+   "files": [
+    "rouh/first_glad.py",
+    "rouh/web/first_glad.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

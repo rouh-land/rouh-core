@@ -13218,3 +13218,26 @@ body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn 
     padding-top: calc(var(--top-air) + var(--top-chip) - 2px + 44px + 4px);
   }
 }
+
+/* ---------- night 62: rouh/first_glad.py and rouh/build_nimble.py (app/new_here.js, app/build_more.js) ---------- */
+.glad-contents { margin: 6px 0 4px; padding: 8px 10px; max-width: 520px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-s); }
+.glad-contents-say { margin: 0 0 4px; font-size: 12px; color: var(--dim); }
+.glad-contents-list { margin: 0; padding: 0; list-style: none; counter-reset: glad; }
+.glad-contents-list li { counter-increment: glad; }
+.glad-contents-go { display: flex; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; align-items: center; text-align: left;
+  font: inherit; font-size: 13px; line-height: 1.4; color: var(--text); background: none; border: 0; border-radius: var(--radius-s);
+  cursor: pointer; overflow-wrap: anywhere; }
+.glad-contents-go::before { content: counter(glad) "."; color: var(--dim); font-variant-numeric: tabular-nums; }
+.glad-contents-go:hover, .glad-contents-go:focus-visible { background: var(--accent-soft); }
+.glad-contents-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.glad-here { background: var(--accent-soft); border-radius: 4px; transition: background 0.6s ease; }
+.act-contents[aria-expanded="true"] { color: var(--accent); }
+.glad-back-wrap { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 8; display: flex; align-items: center;
+  gap: 2px; width: max-content; max-width: calc(100% - 32px); background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: var(--shadow); }
+.glad-back-wrap .glad-back { position: static; transform: none; min-height: 44px; padding: 0 14px 0 18px; background: none;
+  color: var(--text); white-space: normal; text-align: left; box-shadow: none; border-radius: 999px; }
+.glad-back-x { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--dim); font-size: 20px; line-height: 1;
+  cursor: pointer; border-radius: 999px; }
+.glad-back-wrap button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
