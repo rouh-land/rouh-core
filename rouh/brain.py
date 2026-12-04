@@ -2951,7 +2951,7 @@ def _shows_files(results) -> bool:
 _FIRST_LINE_SAYS = {rouhlinks.TOOL, "youtube_transcript"}
 
 #: Rouh's tools that start a run of the one program, whose answer is the run's id (`starting.as_json`).
-RUN_TOOLS = frozenset({"improve_myself", "assistant_job", "delegate_task"})
+RUN_TOOLS = frozenset({"improve_myself", "assistant_job", "delegate_task", "one_start"})
 
 
 def _run_started(name: str, payload, ok: bool) -> str:

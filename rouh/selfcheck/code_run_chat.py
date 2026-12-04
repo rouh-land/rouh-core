@@ -192,3 +192,35 @@ def commands_and_words() -> None:
                                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}])
     expect(images == [{"data": "AAAA", "mimeType": "image/png"}] and len(rest) == 2,
            "a tool's picture is not handed on as a picture")
+
+
+@check("code_run_chat", "a run started from the chat names itself, so its progress card is drawn",
+       "a call of Rouh's that starts a run (improve_myself, assistant_job, delegate_task, one_start) is ended with "
+       "the run's id, as on the API, whether the bridge saw the tool's answer or only what Claude Code was handed "
+       "back, whole, wrapped in words or cut short; any other call, or a failed one, names no run")
+def run_card() -> None:
+    from rouh import claude_code_chats as cc
+
+    answer = json.dumps({"id": "r-4b97cbc3", "status": "starting", "title": "A change", "workspace": ""})
+
+    async def go() -> None:
+        async def call(name, args, emit, call_id=""):
+            return answer if name == "improve_myself" else "fine"
+
+        brain = types.SimpleNamespace(tools=types.SimpleNamespace(call=call))
+        bridge = cc.Bridge(brain, "chat-x", None, None)
+        bridge.saw_call(cc.MCP_PREFIX + "improve_myself", "toolu_1")
+        bridge.saw_call(cc.MCP_PREFIX + "read_card", "toolu_2")
+        await bridge.call("improve_myself", {"brief": "x"})
+        await bridge.call("read_card", {})
+        expect(bridge.runs == {"toolu_1": "r-4b97cbc3"}, f"the bridge kept {bridge.runs}, not the run it started")
+
+    asyncio.run(asyncio.wait_for(go(), 20))
+    expect(cc.run_of_call("improve_myself", "said differently", True, "r-seen") == "r-seen",
+           "the run the bridge saw is not the one named")
+    for out in (answer, "Started:\n" + answer, answer[:30] + "…", "<rouh-said>\n" + answer + "\n</rouh-said>"):
+        expect(cc.run_of_call("one_start", out, True) == "r-4b97cbc3", f"no run read off {out!r}")
+    expect(cc.run_of_call("one_start", answer, False) == "", "a failed call named a run")
+    expect(cc.run_of_call("read_card", answer, True) == "", "a call that starts nothing named a run")
+    expect(cc.run_of_call("assistant_job", '{"title": "x", "nested": {"id": "not-the-run"}}', True) == "",
+           "an id far inside an answer was taken for the run")

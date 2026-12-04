@@ -92,6 +92,7 @@ import contextlib
 import contextvars
 import json
 import logging
+import re
 import threading
 import time
 
@@ -596,6 +597,9 @@ class Bridge:
         #: Claude Code's ids of the calls it made of each tool, oldest first, for the call that comes for it.
         self.ids: dict[str, list[str]] = {}
         self.calls = 0
+        #: The run each call of this turn started, by Claude Code's id of the call, read off the tool's own answer
+        #: before it was made words for Claude Code, so the chat draws the run's progress card under the call.
+        self.runs: dict[str, str] = {}
 
     def saw_call(self, name: str, call_id: str) -> None:
         if name.startswith(MCP_PREFIX) and call_id:
@@ -655,6 +659,11 @@ class Bridge:
         except Exception as exc:  # noqa: BLE001 - a failing tool must not end the turn, as on the API
             log.exception("a Claude Code chat's call of %s failed", name)
             return {"ok": False, "text": f"{type(exc).__name__}: {exc}"}
+        from .brain import _run_started
+
+        run = _run_started(name, out, True)
+        if run:
+            self.runs[call_id] = run
         images, rest = pictures_of(out)
         answer = {"ok": True, "text": toolresults.compact(name, job_gateway._text(rest))}
         if images:
@@ -686,6 +695,28 @@ def pictures_of(out) -> tuple[list[dict], object]:
         else:
             rest.append(block)
     return images, rest
+
+
+_RUN_ID = re.compile(r'\{\s*"id"\s*:\s*"([A-Za-z0-9_.:-]{1,80})"')
+
+
+def run_of_call(name: str, out: str, ok: bool, seen: str = "") -> str:
+    """The run a call of one of Rouh's tools started, or "": the one the bridge saw in the tool's own answer
+    (`seen`), else read off what Claude Code was handed back, whole or wrapped or cut short."""
+    from .brain import RUN_TOOLS, _run_started
+
+    if not ok or name not in RUN_TOOLS:
+        return ""
+    if seen:
+        return seen
+    text = str(out or "").strip()
+    run = _run_started(name, text, True)
+    if run:
+        return run
+    # Wrapped in words, or cut short where Claude Code's answer is shortened for the screen: the run's id is the
+    # first field of `starting.as_json`, so it is read from the start of the first JSON object in the answer.
+    found = _RUN_ID.match(text, max(text.find("{"), 0))
+    return found.group(1) if found else ""
 
 
 def bridge_for_job(job_id: str) -> "Bridge | None":
@@ -847,6 +878,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                    "where": "rouh" if own else "claude_code"}
             if names.get(call) == "Bash":
                 end["output"] = out
+            # A call of Rouh's that started a run names it, as the API's chat does, so the page draws how far the
+            # run is under the call's line, live and after a reload (`app/build_wait.js`).
+            run = run_of_call(own, out, bool(m.get("ok")), bridge.runs.pop(call, ""))
+            if run:
+                end["results"] = [{"run": run}]
             await emit(end)
         elif k == "session":
             await end_starting()
