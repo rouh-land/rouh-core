@@ -177,7 +177,6 @@ def _is_task(path: str) -> bool:
 def task_payload(row: dict, root: str, me: str = "the owner") -> dict:
     """One task as a Synapse item: its own words, nothing guessed. `me` is what the owner is called."""
     folder = str(row.get("folder") or "").strip("/")
-    path = os.path.join(root, folder) if root and folder else ""
     # What was its meta, kept in its row since 22 October 2026 (`rouh/taskmeta.py`).
     from .. import taskmeta
 
@@ -568,20 +567,28 @@ def sync_chats(ds: dict, *, by: str = "worker", lane: str = "backfill", limit: i
     it gained are stored as an item of their own, `<its key>:part:<first message>`, so what was read before
     is never read again (until 23 November 2026 the whole chat was stored again and read again, every ten
     minutes while it was going on). A chat that lost messages (cut short, its messages taken back) is stored
-    whole again, and its parts go."""
+    whole again, and its parts go. The person's own messages, kept one by one as they are sent (`said.py`), stay
+    while their chat does and go with it."""
     out = {"chats": 0, "stored": 0, "changed": 0, "same": 0, "failed": 0, "deleted_kept_out": 0, "gone": 0,
            "parts": 0}
     have = {r["source_key"]: r for r in db.rows(
         "SELECT id, source_key, deleted_at, meta->>'messages' AS n FROM synapse.item WHERE dataset_id = %s AND source = %s",
         (ds["id"], CHAT_SOURCE))}
     parts_of: dict[str, list[str]] = {}
+    # The person's own messages, each kept the moment it was sent (`said.py`): kept while their chat is.
+    from . import said as said_mod
+
+    said_keys = {k: said_mod.chat_of_key(k) for k in have if said_mod.SAID in k and "#gone-" not in k}
     for k in have:
         if PART in k and "#gone-" not in k:
             parts_of.setdefault(k.split(PART, 1)[0], []).append(k)
     keep: set[str] = set()
     done, cut_short = 0, False
     me = people.owner_name_of(ds) or "the owner"
-    for c in _chats():
+    every = _chats()
+    live_chats = {c["id"] for c in every}
+    keep.update(k for k, chat in said_keys.items() if chat in live_chats)
+    for c in every:
         out["chats"] += 1
         msgs = db.rows("SELECT seq, role, body FROM message WHERE chat_id = %s ORDER BY seq", (c["id"],))
         if not msgs:

@@ -228,6 +228,47 @@ def _subtask_block(chat_id: str = "") -> str:
     return subtasknotes.prompt_block(chat_id)
 
 
+def _decisions_block(chat_id: str = "", memory: bool = True) -> str:
+    """A task's chat, a fork's included: the task's current decisions, whatever the message says
+    (`rouh/task_decisions.py`). With Recall from memory off, from the task's record alone."""
+    if not chat_id:
+        return ""
+    from . import task_decisions
+
+    return task_decisions.block(chat_id, memory=memory)
+
+
+def _said_now(session_id: str, user_content) -> None:
+    """The person's own message, the moment the turn starts: kept in Synapse Master at once
+    (`synapse/said.py`), and how its task's record stands, when it decides something, so the turn can be
+    checked against it when it ends (`task_decisions.turn_started`). On a thread, never waited for."""
+    words = _plain(user_content).strip()
+    if not words:
+        return
+
+    def run() -> None:
+        from . import task_decisions
+        from .synapse import chat as synapse_chat, said
+
+        try:
+            task_decisions.turn_started(session_id, words)
+        except Exception:  # noqa: BLE001 - a check is never worth a turn
+            log.exception("how the task record of %s stood could not be read", session_id)
+        try:
+            if _reads(session_id).get("save", True):
+                said.keep_soon(synapse_chat.master_for_turn(), session_id, words)
+        except Exception:  # noqa: BLE001 - the chat's batch keeps it all the same
+            log.exception("the person's message in %s could not be kept now", session_id)
+
+    task = asyncio.ensure_future(asyncio.to_thread(run))
+    _SAID_NOW.add(task)
+    task.add_done_callback(_SAID_NOW.discard)
+
+
+#: The look-ups `_said_now` started, held until they end.
+_SAID_NOW: set = set()
+
+
 def _fork_task_block(chat_id: str = "") -> str:
     """Which task a fork of a task's chat is part of, or ""."""
     if not chat_id:
@@ -1172,7 +1213,7 @@ class Brain:
         # Which switch each piece of live context follows (`reading.CONTEXT`); "" is the chat's own, or one
         # that holds only what the switches already decided (the turn's memory, what is turned off).
         follows = {20: "location", 30: "inboxes", 45: "task", 47: "page", 35: "general-summary", 40: "goals",
-                   50: "task", 55: "task", 60: "task", 80: "meetings", 120: "phone", 130: "heartbeat",
+                   50: "task", 52: "task", 55: "task", 60: "task", 80: "meetings", 120: "phone", 130: "heartbeat",
                    70: "synapse", 140: "genes", 150: "gene-drafts"}
         for at, label, source, block in (
                 # Where the person is, when they shared it in Settings.
@@ -1192,6 +1233,9 @@ class Brain:
                 (40, "The person's goals", "rouh/goals.py", lambda: _goals_block(chat)),
                 # A subtask's parent as background, or a task's notes from its subtasks.
                 (50, "The task's family", "rouh/subtasknotes.py", lambda: _subtask_block(chat)),
+                # The task's current decisions, a fork's task's included, whatever the message says.
+                (52, "The task's current decisions", "rouh/task_decisions.py",
+                 lambda: _decisions_block(chat, bool(reads["memory"]))),
                 # A fork of a task's chat says which task it is part of, which it may carry no words of.
                 (55, "The task a fork is part of", "rouh/forks.py", lambda: _fork_task_block(chat)),
                 # The files uploaded to this chat's task: one uploaded mid-conversation is known at once.
@@ -1381,6 +1425,10 @@ class Brain:
             root=question.slot.root if question.slot.again else None,
             keep=getattr(self.memory, "note_recall", None))
         question.recall = recall
+        from . import signups
+
+        if not note and not stage and signups.PERSON_TURN.get():
+            _said_now(session_id, user_content)
         # A chat on Auto hands its model over as the router's decision still being
         # made (`rouh/modelrouter.py`), and it is waited for only now, so it runs
         # beside the look-ups just started rather than in front of them. A router
@@ -1439,6 +1487,10 @@ class Brain:
             # in this chat (`recalling.MessageMemory.over`).
             if recall is not None:
                 recall.over()
+            # Whether the record of the task holds what the person decided in it (`task_decisions.turn_ended`).
+            from . import task_decisions
+
+            task_decisions.turn_ended(session_id)
 
     async def _fixed(self, session_id: str, question: Question, fixed: tuple[str, str], emit,
                      on_sentence) -> str:

@@ -585,7 +585,10 @@
     "rouh/management/commands/synapse_master.py",
     "rouh/management/commands/synapse_meetings.py",
     "rouh/management/commands/synapse_nightly.py",
-    "rouh/management/commands/synapse_vectors.py"
+    "rouh/management/commands/synapse_vectors.py",
+    "rouh/decision_words.py",
+    "rouh/task_decisions.py",
+    "rouh/selfcheck/task_decisions.py"
    ],
    "needed_by": [
     "answered-in-chat",

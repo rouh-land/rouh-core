@@ -445,6 +445,47 @@ def _fitted(gathered: list[dict], facts: dict, fit: int, line_of, levels: tuple 
     return {g["id"] for g in keep}, level
 
 
+def owner_breaks_ties(ds: dict, gathered: list[dict]) -> list[dict]:
+    """Where two items in the pack actually contradict each other, the person's own words go above Rouh's.
+
+    Petar, 4 December 2026: his "we are ordering the ax42, not the ax102" ranked seventh, below four of a task's
+    documents that Rouh's jobs had written saying "DECISION: rent the AX102". He agreed to this narrowed: no
+    boost of the person's words anywhere else, only this tie-break. Two items contradict when one's X-ray says
+    it contradicts or updates the other (a judgement link, `ingest.write_judgement_links`) or a night of dreaming
+    showed the two as a contradiction. The person's own words are a message of theirs kept as it was sent
+    (`said.py`); the other side is anything else. The person's item takes a score just above the other's, and
+    nothing else moves."""
+    from . import said
+
+    ids = [str(g["id"]) for g in gathered]
+    if len(ids) < 2:
+        return gathered
+    pairs = db.rows(
+        "SELECT src::text AS a, dst::text AS b FROM synapse.link WHERE dataset_id = ANY(synapse.scope(%s)) "
+        "AND type IN ('contradicts', 'updates') AND src = ANY(%s::uuid[]) AND dst = ANY(%s::uuid[]) "
+        "UNION SELECT old_item::text, new_item::text FROM synapse.dream_change WHERE dataset_id = %s "
+        "AND kind = 'contradiction' AND state = 'shown' AND old_item = ANY(%s::uuid[]) AND new_item = ANY(%s::uuid[])",
+        (ds["id"], ids, ids, ds["id"], ids, ids))
+    if not pairs:
+        return gathered
+    involved = sorted({p["a"] for p in pairs} | {p["b"] for p in pairs})
+    mine = {str(r["id"]) for r in db.rows(
+        "SELECT id FROM synapse.item WHERE id = ANY(%s::uuid[]) AND source_key LIKE %s",
+        (involved, "%" + said.SAID + "%"))}
+    if not mine:
+        return gathered
+    score = {str(g["id"]): float(g["score"]) for g in gathered}
+    raise_to: dict[str, float] = {}
+    for p in pairs:
+        for own, other in ((p["a"], p["b"]), (p["b"], p["a"])):
+            if own in mine and other not in mine and score.get(own, 0.0) <= score.get(other, 0.0):
+                raise_to[own] = max(raise_to.get(own, 0.0), score[other] * 1.0001 + 1e-9)
+    if not raise_to:
+        return gathered
+    return [dict(g, score=raise_to[str(g["id"])], tie_break="the person's own words, against a contradicting item")
+            if str(g["id"]) in raise_to else g for g in gathered]
+
+
 def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, s=None, query: str = "",
                qvec=None, qmodel: str | None = None, asker: str | None = None, fit: int = 0) -> dict:
     """D46: grouped by how each item was reached, open asks and promises first.
@@ -470,6 +511,7 @@ def build_pack(ds: dict, gathered: list[dict], titles: dict, start: int = 1, *, 
     present = {g["id"] for g in gathered}
     gathered = [g for g in gathered if not (facts.get(g["id"], {}).get("alias_of")
                                             and str(facts[g["id"]]["alias_of"]) in present)]
+    gathered = owner_breaks_ties(ds, gathered)
     words = own_words(ds, gathered, facts, s, query, qvec, qmodel) if s is not None else {}
 
     first_claims = int(getattr(s, "handed_first_claims", 0) or 0) if s is not None else 0

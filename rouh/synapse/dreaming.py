@@ -101,7 +101,7 @@ Propose only what the items' own words show. The kinds:
 - misfiled_rule: a RULE claim (old_item, old_claim) is not a standing instruction from the owner but a fact, a contract term or a description; new_kind says what it is.
 - contradiction: two current claims in different items disagree (old_item and old_claim, new_item and new_claim) and neither clearly replaces the other, such as two people giving different dates.
 
-Never propose: anything joining two different things, a later item that only repeats the old value, an ask closed only by being asked again, a value replaced by a guess or an opinion, or anything about a claim that is already closed. Most groups need nothing: then return no proposals.
+Never propose: anything joining two different things, a later item that only repeats the old value, an ask closed only by being asked again, a value replaced by a guess or an opinion, a decision replaced by a question or a "maybe" ("do you think we can use X?" decides nothing), or anything about a claim that is already closed. Most groups need nothing: then return no proposals.
 
 For each proposal:
 - quotes: at least one short quote from every item it names, copied word for word from that item's TEXT or a claim's q, exactly as written. A proposal whose quotes are not in its items is thrown away.
