@@ -113,6 +113,19 @@ A **decision** is a choice between options. An **action** is something he has to
 - **Never left to tidy.** An open action whose task is done or put away, or whose job was put away, is withdrawn by itself (`actions.withdraw_stale`, each pass of the desk), shown in Done lately with why, and Open again brings it back.
 - **Where it is.** Your part, the row after Decisions under Now, with its own count (amber while one holds work up); the Now tab counts both. The `decisions` message carries `actions` and `actions_blocking`, and `open` counts decisions only. The Decisions page and the `decisions` tool leave actions out and say how many there are; Rouh's `actions` tool lists, reads and answers them by number, on his own words only, as the decisions tool does. A new action that is urgent drops in as a notice and then on Telegram with Done and Later (`actions.telegram_text`).
 
+## Rouh takes back its own asks
+
+Petar, 4 December 2026 (task 214): a job asked him for an R2 bucket and token (Action 524), a later step made it unnecessary, and the job's report told him to dismiss it on its page, because it had no tool to.
+"I would like you to have the right tools to do such stuff, not a one time fix for this situation."
+
+So Rouh and its jobs withdraw and update what they asked, themselves (`rouh/own_asks.py`).
+
+- **Withdraw** one of Rouh's own open asks, with the reason the person reads: it is closed as withdrawn, never answered, so nothing is said or done in his name. At its source it is let go of: a job's waiting request or call taken back (`job_gateway.WITHDRAWN`), a task's question taken out of its meta and the task out of waiting (`TaskSource.on_cleared`). A mark on the record (`action.withdrawn`) keeps the next sync from asking it again.
+- **Update** one whose details changed: its title, question, why, what happens next and urgency, and for an action its page (what to do, the steps, how long). Never its options, recommendation or risk, which an answer is checked against. What changed is kept over the source's words at every sync (`own_asks.overrides`), until the source asks something new.
+- **Only Rouh's own** (`own_asks.OWN`): a task's question, a goal step, a job's request or call, a job at its prompt. A trusted contact's request, a mail case, a promise and a landing's clash stay his.
+- **Written down, with Undo.** Each is an event on the decision's history and a row of What Rouh did (`unrestricted.record`, undo step kind "decision"), whose Undo puts it back as it was, at its source too. A withdrawn action shows its reason in Done lately with Open again; a withdrawn decision has Undo in the Decisions page's history.
+- **Who has it.** The chat: `withdraw` and `update` on the decisions and actions tools, refused in a turn about an email. Every job: the gateway's own tool `owner_asks` (list, withdraw, update), for the owner's and Rouh's own jobs, never a trusted contact's. Every job's brief tells it to do this itself and never to ask the person to dismiss, ignore or close one (`crew.MAIL_INSTRUCTION`, `one/briefs.py` MAIL_RULE, `worker_mcp.INSTRUCTIONS`).
+
 ## Decided by a delegate
 
 Petar, 9 October 2026: a trusted contact he gives authority over a goal, a quest or a task decides its decisions for him (`rouh/delegation.py`, `DELEGATION.md`).

@@ -417,7 +417,10 @@ MAIL_INSTRUCTION = (
     "never say a job cannot get it, and never look for a login. A call that sends, shares, "
     "pays or deletes comes back pending, as a decision for the person: carry on. For "
     "anything no tool gives, call request_from_rouh with what you need, why and what you do "
-    "meanwhile, and carry on with the rest of the work rather than stopping.")
+    "meanwhile, and carry on with the rest of the work rather than stopping. When your work "
+    "makes an Action or a Decision that Rouh or a job asked the person unnecessary, withdraw "
+    "it yourself with owner_asks, with the reason, and update one whose details changed: "
+    "never ask the person to dismiss, ignore or close one on its page.")
 
 #: What every worker is told about its browser (`rouh/browser_handoff.py`): the
 #: headless one it has is for work nobody watches, and a step that is the

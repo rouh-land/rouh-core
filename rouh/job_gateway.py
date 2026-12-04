@@ -325,6 +325,71 @@ NATIVE_TOOLS = [
          "additionalProperties": False}},
 ]
 
+_OWNER_ASKS_TOOL = {
+    "name": policy.OWNER_ASKS,
+    "description": (
+        "The Actions and Decisions that Rouh or its jobs asked the person you work for, which "
+        "are still open. action list: each with its number. action withdraw: take one back "
+        "when your work (or any later work) made it unnecessary - the step it waited on was "
+        "dropped, done another way, or decided otherwise - with `reason`, one plain sentence the "
+        "person reads. action update: bring one up to date when its details changed (a new "
+        "address, a different amount of time, other steps), with `changes` and `reason`.\n\n"
+        "Do this yourself, at once, whenever you learn one is no longer needed or no longer "
+        "right: never write in your report that the person should dismiss, ignore or close "
+        "one on its page, and never ask them to. Withdrawing is not answering: nothing is said "
+        "or done in their name, and the person's answer is never yours to give. Only Rouh's "
+        "own asks (a task's question, a goal step, a job's request or call, a job at its "
+        "prompt); a trusted contact's request or a mail case stays theirs. Each is written in "
+        "What Rouh did with Undo; say in your report which you withdrew or updated, and why."),
+    "inputSchema": {"type": "object", "properties": {
+        "action": {"type": "string", "enum": ["list", "withdraw", "update"]},
+        "id": {"type": "string", "description": "Its number, such as 524 for Action 524 or "
+                                                "Decision 524."},
+        "reason": {"type": "string", "description": "Why, in one plain sentence the person "
+                                                    "reads: what made it unnecessary or what "
+                                                    "changed."},
+        "changes": {"type": "object", "description": (
+            "For update: what is true now. title, question, why, then, urgency (now, today, "
+            "soon, whenever); for an action also do, steps (a list of {text, command?, "
+            "href?}), minutes, after, check, wait, story. Never its options, recommendation "
+            "or risk.")}},
+        "required": ["action"], "additionalProperties": False}}
+
+NATIVE_TOOLS.append(_OWNER_ASKS_TOOL)
+
+
+async def owner_asks(scope: Scope, args: dict) -> dict:
+    """A job's `owner_asks`: Rouh's own open asks listed, one withdrawn or updated
+    (`rouh/own_asks.py`), and the decisions told at once."""
+    from . import decisions, own_asks
+
+    action = str(args.get("action") or "list").strip().lower()
+    if action == "list":
+        return {"ok": True, "text": await asyncio.to_thread(own_asks.listing_words, scope.who)}
+    if action not in ("withdraw", "update"):
+        return {"ok": False, "text": "action is list, withdraw or update."}
+    ident = str(args.get("id") or "").strip()
+    if not ident:
+        return {"ok": False, "text": "Which one? Give its number (owner_asks list says them)."}
+    by = f"{_job_said(scope)}"
+    try:
+        if action == "withdraw":
+            got = await asyncio.to_thread(own_asks.withdraw, scope.who, ident, args.get("reason"),
+                                          by=by, via="job", where=scope.run, title=scope.title)
+        else:
+            got = await asyncio.to_thread(own_asks.update, scope.who, ident,
+                                          args.get("changes") or {}, args.get("reason"), by=by,
+                                          via="job", where=scope.run, title=scope.title)
+    except decisions.Refused as exc:
+        return {"ok": False, "text": str(exc)}
+    if hooks.changed is not None:
+        try:
+            await hooks.changed()
+        except Exception:  # noqa: BLE001 - the next sync catches up
+            log.exception("the decisions could not be told of a withdrawal")
+    return {"ok": True, "text": got["said"] + " Say so in your report."}
+
+
 def _core_command_tool() -> dict:
     from . import core_commands
 
@@ -791,6 +856,8 @@ async def _native(scope: Scope, name: str, args: dict, why: str = "") -> dict:
         return await request(scope, args)
     if name == policy.REQUEST_STATUS:
         return await asyncio.to_thread(status, scope, args)
+    if name == policy.OWNER_ASKS:
+        return await owner_asks(scope, args)
     if name == policy.CORE_COMMAND:
         from . import core_commands
 

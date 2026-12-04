@@ -484,7 +484,7 @@ class _Synchronization:
     def _receive(self, kind, ask, row) -> None:
         """Create or refresh a question that passed the gate, with its events."""
         fields = _fields_of(ask)
-        from . import actions
+        from . import actions, own_asks
 
         if row is None:
             row = self.numbers.create(source=kind, source_id=_cut(ask.source_id, 300),
@@ -505,10 +505,15 @@ class _Synchronization:
             self.out.new.append(row.id)
             self.out.changed = True
             return
+        # What Rouh or a job brought up to date (`own_asks.update`) stays over the source's words.
+        kept_fields, kept_page = own_asks.overrides(row)
+        fields.update(kept_fields)
         changes = {k: v for k, v in fields.items() if getattr(row, k) != v}
         if ask.kind in actions.KINDS and ask.kind != row.kind:
             changes["kind"] = ask.kind
         merged = actions.merged(row.action, ask.action)
+        if kept_page:
+            merged = {**merged, **kept_page}
         if merged != (row.action or {}):
             changes["action"] = merged
         if row.status == WITHDRAWN and actions.closed_by_itself(row):
@@ -708,7 +713,7 @@ def as_dict(row, *, events: list | None = None) -> dict:
         # Closed by itself at its source, and can be opened again there (`reopen`).
         "by_itself": str(row.answered_by or "") == "itself",
         "can_reopen": bool(source and (row.status == CLEARED or (
-            row.status == APPLIED and source.can_reopen(row)))),
+            row.status == APPLIED and source.can_reopen(row)))) or _withdrawn_here(row),
         # Closed by Rouh because it never needed him (`decision_gate`).
         "cleared": row.status == CLEARED,
         # "Rouh, decide this one": only what can be changed later, with a recommendation.
@@ -1464,6 +1469,11 @@ def reopen(who, ident, *, channel: str = "screen") -> dict:
     source = decision_sources.sources().get(row.source)
     if source is not None and row.status == CLEARED:
         return _reopen_cleared(who, row, source, channel)
+    if _withdrawn_here(row):
+        # Withdrawn by Rouh or a job (`own_asks.withdraw`): open again, and asked at its source.
+        from . import own_asks
+
+        return own_asks.reopen(who, row.id)
     if source is None or row.status != APPLIED or not source.can_reopen(row):
         raise Refused("That cannot be undone now.")
     said = source.reopen(who, row) or "Open again."
@@ -1474,6 +1484,12 @@ def reopen(who, ident, *, channel: str = "screen") -> dict:
         answer=got, result=_cut(f"{row.result} You pressed Undo: {said}".strip(), 2000), updated_at=now)
     _event(row, "undone", by="person", channel=channel, detail=said)
     return {"ok": True, "said": said, "decision": get(who, row.id)}
+
+
+def _withdrawn_here(row) -> bool:
+    """Whether Rouh or a job withdrew it as its own ask (`own_asks.withdraw`), so Open again
+    puts it back."""
+    return row.status == WITHDRAWN and isinstance((row.action or {}).get("withdrawn"), dict)
 
 
 def _reopen_cleared(who, row, source, channel: str) -> dict:

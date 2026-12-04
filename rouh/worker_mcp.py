@@ -113,7 +113,9 @@ INSTRUCTIONS = (
     "for anything that needs the person's or Rouh's accounts; you never need a login. A call "
     "that sends, shares, publishes, pays or deletes is queued as one decision for the person "
     "and answered pending: carry on. For anything no tool gives, call request_from_rouh and "
-    "carry on with the rest of the work. notify_owner is how a job emails the person: it "
+    "carry on with the rest of the work. When work makes an Action or a Decision Rouh or a job "
+    "asked the person unnecessary, or changes it, withdraw or update it with owner_asks; never "
+    "ask the person to dismiss one. notify_owner is how a job emails the person: it "
     "queues the text, and Rouh sends it after asking them.")
 
 #: How long a call through the gateway is waited for: Rouh may read a large file whole, and a chat on

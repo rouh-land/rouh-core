@@ -147,8 +147,11 @@ def merged(have, given) -> dict:
 
 
 def closed_by_itself(row) -> bool:
-    """Whether an action was withdrawn by itself because its work was finished or put away."""
-    return bool((getattr(row, "action", None) or {}).get("stale"))
+    """Whether an action was withdrawn by itself because its work was finished or put away, or a
+    decision or action of Rouh's own was withdrawn by Rouh or a job (`own_asks.withdraw`): either
+    way not asked again by a source that has not noticed yet."""
+    page = getattr(row, "action", None) or {}
+    return bool(page.get("stale") or page.get("withdrawn"))
 
 
 def is_action(row) -> bool:
@@ -687,6 +690,11 @@ def reopen(who, ident) -> dict:
     row = decisions._row(who, ident)
     if row is None or not is_action(row):
         raise decisions.Refused("There is no such action.")
+    if row.status == decisions.WITHDRAWN and isinstance((row.action or {}).get("withdrawn"), dict):
+        # Withdrawn by Rouh or a job: asked again at its source too (`own_asks.reopen`).
+        from . import own_asks
+
+        return own_asks.reopen(who, row.id)
     if row.status != decisions.WITHDRAWN or not closed_by_itself(row):
         raise decisions.Refused("Only an action withdrawn by itself can be opened again here.")
     page = {k: v for k, v in (row.action or {}).items() if k != "stale"}

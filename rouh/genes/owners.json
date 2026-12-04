@@ -998,6 +998,7 @@
     "rouh/decision_gate.py",
     "rouh/decision_numbers.py",
     "rouh/decision_sources.py",
+    "rouh/own_asks.py",
     "rouh/web/decisions.py",
     "rouh/static/decision.*",
     "rouh/static/decisionspage.*",

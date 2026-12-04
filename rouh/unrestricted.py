@@ -869,6 +869,11 @@ def _put_back(who, step: dict, loop=None) -> list[str]:
         if runtime.contacts is None:
             raise RuntimeError("iCloud contacts are not set up on this Rouh")
         return [_wait(runtime.contacts.put_back(who, step), loop)]
+    if kind == "decision":
+        # A decision or action Rouh or a job withdrew or brought up to date (`own_asks`).
+        from . import own_asks
+
+        return own_asks.put_back(who, step)
     if kind == "slack":
         from . import slack
 
