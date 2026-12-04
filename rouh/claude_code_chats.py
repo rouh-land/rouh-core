@@ -76,7 +76,7 @@ What that is here:
   Claude Code bare, so its own commands (``/context``, ``/cost``) answer as they do in a terminal.
 - **What it costs and how full it is.** Each turn's tokens are written down as any turn's are
   (`memory.note_spend`), at no cost since the plan pays, with what they would cost at list prices; the chat's
-  line under the message box says the model, how full the conversation is and the session's list price so far
+  line under the message box says the model and how full the conversation is (no price: /usage says what it would cost on the API)
   (`status_of`, the ``claude_code`` message), and Claude Code shortening its conversation is said in the chat.
 - **The model beside the message box counts.** Cheap, Smart or Auto (and a tier picked for one answer) answers
   on that tier's Anthropic model (`anthropic_for`); ``/model`` sets a model for the chat's session itself.
@@ -1416,8 +1416,9 @@ def _usage_words(record: dict) -> str:
         return "There is no Claude Code session in this chat yet: it starts with your next message."
     lines = [f"This session has answered {int(record.get('turns') or 0)} message"
              f"{'s' if int(record.get('turns') or 0) != 1 else ''}: {_k(int(spent.get('in') or 0))} tokens in and "
-             f"{_k(int(spent.get('out') or 0))} out, ${float(spent.get('usd') or 0):.2f} at list prices. Your Claude "
-             "plan pays for it, so nothing is billed per message."]
+             f"{_k(int(spent.get('out') or 0))} out.",
+             f"On the API, paying per token, the same use would cost about ${float(spent.get('usd') or 0):.2f}. "
+             "That is not a charge: your Claude plan pays for this chat, so nothing is billed per message."]
     if context.get("used") and context.get("window"):
         share = 100 * int(context["used"]) / int(context["window"])
         lines.append(f"The conversation it holds is {_k(int(context['used']))} of {_k(int(context['window']))} tokens "

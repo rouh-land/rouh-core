@@ -12922,7 +12922,6 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
 .cc-line[hidden] { display: none; }
 .cc-name { color: var(--text); max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The price drops to a second row before the meter or Shorten do (designs/code-run-chat, state 4). */
-.cc-usd { order: 3; }
 .cc-shorten { order: 2; }
 .cc-brand { color: var(--text); margin-right: -6px; }
 @media (max-width: 480px) { .cc-name { max-width: 34%; } }

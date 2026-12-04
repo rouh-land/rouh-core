@@ -2,10 +2,10 @@
  * task 216: what Hermes and OpenClaw have and Rouh's code run chat did not).
  *
  * - The session line, over the box (`#ccLine`), only in a chat answered by Claude Code: the model, how full
- *   the conversation Claude Code holds is, and what the session has cost at list prices (the plan pays, so
- *   nothing is billed per message). From 80% full it says "nearly full" in the warning colour, with a
+ *   the conversation Claude Code holds is. No price: on a Claude plan nobody is billed it, so it misled (Petar,
+ *   4 December 2026); /usage says what the same use would cost on the API, on demand. From 80% full it says "nearly full" in the warning colour, with a
  *   Shorten button that sends /compact (a command sent while an answer is being written waits for it to end,
- *   rouh/claude_code_chats.py `steer_in`). A session not started yet says "new session" and $0.00.
+ *   rouh/claude_code_chats.py `steer_in`). A session not started yet says "new session".
  * - The chat's commands, for the slash list over the box (`ccCommands`, drawn by app/easy_start.js): the
  *   server's own list (`claude_code_chats.COMMANDS`), so a command and its words are written in one place.
  *
@@ -61,9 +61,7 @@ function draw() {
     line.appendChild(name);
   }
   if (!window_) {
-    // A session not started yet: its price is said too, $0.00, never left out.
     line.appendChild(el('span', 'cc-new', 'new session'));
-    line.appendChild(el('span', 'cc-usd', '$' + Number(now.usd || 0).toFixed(2) + ' at list prices'));
     return;
   }
   var meter = el('span', 'cc-meter');
@@ -76,9 +74,6 @@ function draw() {
   meter.appendChild(bar);
   meter.appendChild(el('span', 'cc-share', share + '% full' + (share >= FULL ? ', nearly full' : '')));
   line.appendChild(meter);
-  var usd = el('span', 'cc-usd', '$' + Number(now.usd || 0).toFixed(2) + ' at list prices');
-  usd.title = 'What this session would cost at list prices. Your Claude plan pays for it, so nothing is billed per message.';
-  line.appendChild(usd);
   if (share >= FULL) {
     var b = el('button', 'cc-shorten', 'Shorten');
     b.type = 'button';

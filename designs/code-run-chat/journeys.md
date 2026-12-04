@@ -2,7 +2,7 @@
 
 Drafted by Rouh from Petar's words and the audit (task 216); nobody was asked.
 
-1. **How full is it, what has it cost?** (most frequent) Starts: mid-chat, eyes on the box. Question: "is this session getting long, what has it used?" Data: model, share of the conversation window used, list price so far. Action: none, a glance. Target: 0 clicks, 2 s, on a desk and at 390 px.
+1. **How full is it, what has it cost?** (most frequent) Starts: mid-chat, eyes on the box. Question: "is this session getting long, what has it used?" Data: model, share of the conversation window used (the price is on demand in /usage since 4 December 2026). Action: none, a glance. Target: 0 clicks, 2 s, on a desk and at 390 px.
 2. **Shorten a nearly full conversation.** Starts: the line says it is nearly full (80% or more). Question: "should I shorten it?" Data: share used. Action: press Shorten on the line, or type /compact. Target: 1 click, 5 s; the chat says from what size to what size.
 3. **What can I do here?** Starts: an empty box. Question: "what commands does this chat have?" Data: each command with its words. Action: type "/". Target: 1 keystroke, 3 s to read the list.
 4. **Run a command with nothing after it** (/new, /compact, /usage, /status, /help). Action: "/" then arrows and Enter, or type it and Enter, or click it. Target: 2 to 3 keystrokes or 2 clicks, 3 s; the answer appears in the chat.

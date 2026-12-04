@@ -8,7 +8,7 @@ MUST
 5. The list filtered to nothing: "Nothing by that name. Delete the slash to write a message."
 6. While it answers: the line stays; the list still opens; a command typed while it answers waits for the answer (said in its row words? no: it is sent after the answer).
 7. Group 2's switch off, Claude Code on: the list shows only the session commands.
-8. $0.00 (a fresh session, or a plan with no list price): "$0.00 at list prices" is shown, never hidden.
+8. **Replaced (4 December 2026, Petar: the price confuses people):** the line shows no price in any state; /usage says what the same use would cost on the API, as not a charge. Was: "$0.00 at list prices" shown on a fresh session.
 
 SHOULD
 - Exactly at 100% (Claude Code shortens by itself): the line shows the share after shortening, and the chat says it was shortened.
