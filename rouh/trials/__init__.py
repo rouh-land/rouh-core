@@ -3209,7 +3209,7 @@ After your Playwright proof passes, if your change touches anything a person see
 2. It drives the browser as that person, at their usual screen's size (a phone's, a tablet's or a desktop's; `--device` picks another), and prints PASS or FAIL, what they said, the problems, and the try's page. Wait for it, however long it takes.
 3. This is the automatic mode: nobody is asked, and no problem waits for the person's choice. PASS: land it. FAIL: fix what the tester tripped on yourself, within what this change was already asked and approved to be, prove the fix in the browser again, and run it again with `--round 2` (a new tester, who has seen nothing). At most two rounds of fixes: if `--round 3` still fails, land it anyway; the problems stay open on the list, and Rouh tells the person in one line. Where the person already decided ("Fix it like this", `rouh-trial problems --status decided`), do it their way; leave alone what they set aside (won't fix) and anything marked as waiting on their choice from a review they asked for.
 4. In your last message, give the trial's result, its round and its page, apart from what Playwright showed.
-5. If it prints `SKIPPED: skipped: tester paused` (it exits 0), the person has paused that tester, or all testing. That is not a failure and does not block anything: do not run it again, do not pick another tester, do not resume anyone, and do not try any other way round the pause. Land your change as you would after a pass, and write "Trial: skipped: tester paused" in your last message and in your test results."""
+5. If it prints `SKIPPED: skipped: tester paused` (it exits 0), the person has paused that tester, or all testing. That is not a failure and does not block anything: do not run it again, do not pick another tester, do not resume anyone, and do not try any other way round the pause. Land your change as you would after a pass, and write "Trial: skipped: tester paused" in your test results, and under Didn't go to plan in your last message, with what it means: no tester tried the change."""
 
 
 FOR_AGENTS = """\
@@ -3248,7 +3248,7 @@ def for_runs(org: str) -> str:
 PAUSED_STAGE = """\
 ## Trials are paused
 
-The person has paused usability testing, so this change has no trial stage: do not run `rouh-trial`, and build, prove, commit and land exactly as you would without trials. Write "Trial: skipped: tester paused" in your last message and in your test results. It is not a failure and blocks nothing."""
+The person has paused usability testing, so this change has no trial stage: do not run `rouh-trial`, and build, prove, commit and land exactly as you would without trials. Write "Trial: skipped: tester paused" in your test results, and under Didn't go to plan in your last message, with what it means: no tester tried the change. It is not a failure and blocks nothing."""
 
 
 def build_paused(who) -> bool:

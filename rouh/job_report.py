@@ -322,6 +322,10 @@ class JobReporter:
         if foot is not None and job:
             blocks = list(blocks) + await asyncio.to_thread(run_report.footer, job, **foot)
         spec = {"title": title, "description": description, "blocks": blocks}
+        if foot is not None and job:
+            # What it was asked and what it changed, commit and files: kept with the card for
+            # Rouh and its jobs, and never drawn (Petar, 4 December 2026, `run_report.facts`).
+            spec["facts"] = await asyncio.to_thread(run_report.facts, job, **foot)
         card_id = None
         drawn = dict(spec, at=time.time())
         with contextlib.suppress(Exception):

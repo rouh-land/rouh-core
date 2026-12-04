@@ -47,8 +47,8 @@ RULE = (
     "unless the person named only one of them. Find the other forms in the task's meta "
     "(`rouh-task meta <task>`: an arrow whose label says a step makes the same work in another form, such as \"makes it in "
     "Google Slides\") and among the files of the step you change (a PDF, a .pptx or a .docx beside "
-    "its page; make a PDF again from the changed page). In your last message, name each form you "
-    "changed, and any form you left as it was and why."
+    "its page; make a PDF again from the changed page). In your last message, name in a few words "
+    "under How each form you changed, and any form you left as it was and why."
 )
 
 #: What an arrow's label says when its step is the same work in another form.

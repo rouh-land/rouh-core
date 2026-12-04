@@ -402,6 +402,14 @@ def _update_trust_access(config: dict[str, Any], projects: dict[str, Any],
 #: (`rouh/worker_mcp.py`), which is told here which job it belongs to.
 OUTBOX_SERVER = "rouh"
 
+
+def _report_shape() -> str:
+    """How a job writes its last message, the report a person reads (`run_report.REPORT_SHAPE`)."""
+    from .run_report import REPORT_SHAPE
+
+    return REPORT_SHAPE
+
+
 #: What every worker is told about email, because it cannot send any and used
 #: to spend its time finding that out (`rouh/outbox.py`). The one program tells
 #: its runs the same thing (`one/agents.py`, MAIL_RULE).
@@ -2145,10 +2153,8 @@ class CrewManager:
         lines += [
             "",
             "## Finishing",
-            "Nobody is reading the screen. When you stop, write a short plain-language "
-            "summary as your last message: what you did, what you changed, anything you "
-            "could not do, and anything a person must decide. That summary is what gets "
-            "read back out loud, so no jargon and no shorthand.",
+            "Nobody is reading the screen. When you stop, your last message is what gets "
+            "read back out loud, so no jargon and no shorthand. " + _report_shape(),
         ]
         # A worker's brief leaves Rouh here, past the place model requests have the owner's
         # marks filled in (`rouh/owner.py`), so they are filled in here, for the person this

@@ -39,7 +39,10 @@ function mdInline(s) {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
     .replace(/\[([^\]]+)\]\(((?:https?:|mailto:)[^\s)]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    // One of Rouh's own addresses, such as a finished job's "More on the run's page"
+    // (`run_report`, 4 December 2026): opened here, in this tab, like any page of Rouh.
+    .replace(/\[([^\]]+)\]\((\/(?!\/)[^\s)]*)\)/g, '<a href="$2">$1</a>');
 }
 
 //: One cell of the row of dashes under a table's headings. The colons are

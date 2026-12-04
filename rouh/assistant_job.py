@@ -70,9 +70,6 @@ REDO_TRIES = 1
 #: is asked. One, so it can never go round for ever.
 FIX_TRIES = 1
 
-#: How many changed files a card lists before it says "and N more".
-FILES_SHOWN = 12
-
 PROFILE_INSTRUCTIONS = (
     "This is a job in the person's assistant workspace, running as the Linux user "
     "`assistant`. Work only inside this checkout. Commit on this branch as the "
@@ -114,7 +111,7 @@ Never end your work with a question for the person, and never put one in a task'
 
 PAGE: private/personal/38.trip-planning/38-01.the-step/index.html
 
-4. Your last message says plainly what you did or what you found, in two or three sentences. If the request was a question, those sentences are the answer. They are shown on the screen and read out loud.
+4. Your last message is your report, shown on the screen and read out loud. """ + run_report.REPORT_SHAPE.replace("{", "{{").replace("}", "}}") + """
 5. If what you found came from the web, say where each thing came from, the way your agent instructions say: on a page, its Sources and a number after every finding; in your last message, the page's number in square brackets after each thing you took from it, like [2], and at the very end a line that says Sources with those pages numbered under it, `2. [Its title](https://its.exact/address)`. Every page you used, and only those. Rouh draws those numbers as footnotes on the screen and never reads them out.
 """
 
@@ -357,14 +354,18 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
     return out
 
 
-def kept_text(said: dict) -> str:
-    """A notice as one message in a chat: its title, its overview, and its details under them."""
+def kept_text(said: dict, run_id: str = "") -> str:
+    """A notice as one message in a chat: its title, its overview, its details under them, and a
+    short link to the run's own page, where everything else it did is (`run_id`)."""
     title = str(said.get("title") or "").strip()
     body = str(said.get("body") or "").strip()
     details = str(said.get("details") or "").strip()
-    parts = [f"**{title}**" if title else "", body]
-    if details:
-        parts.append("**Details**\n\n" + details if body else details)
+    # The details go straight on under the overview, with no "Details" heading: a report is
+    # short and in the order it is read (Petar, 4 December 2026), and its parts carry their own
+    # labels (`run_report.REPORT_SHAPE`).
+    parts = [f"**{title}**" if title else "", body, details]
+    if run_id:
+        parts.append(f"[More on the run's page]({run_report.run_address(run_id)})")
     return "\n\n".join(p for p in parts if p)
 
 
@@ -1000,14 +1001,11 @@ class Lander:
 
     async def _show_files(self, crew_id, title, files, final, result) -> None:
         summary = summary_from(final)
-        items = list(files[:FILES_SHOWN])
-        if len(files) > FILES_SHOWN:
-            items.append(f"and {len(files) - FILES_SHOWN} more")
+        # The files are kept on the run and in the card's facts, and not listed (Petar,
+        # 4 December 2026: "the file edits - I don't need").
         blocks: list[dict] = []
         if summary:
             blocks.append({"block": "text", "text": summary})
-        if items:
-            blocks.append({"block": "list", "items": items})
         blocks.append({"block": "text", "text": "Saved in the workspace."})
         card_id = await self._card(
             f"Done: {title}", blocks,
@@ -1017,7 +1015,7 @@ class Lander:
         log.info("assistant job %s landed at %s, %s, no page", crew_id, result.get("sha"), count)
         await self._say(
             f'[A job in the person\'s workspace has finished: "{title}". It changed '
-            f"{count} and made no page; card {card_id} lists them under its summary. "
+            f"{count} and made no page; card {card_id} is its report. "
             f"What it did, in its own words: {summary or 'it did not say'} Tell the "
             "person in one or two short sentences what it did. Do not start anything.]"
         )
@@ -1163,7 +1161,7 @@ class Lander:
                                    links=places, summary=overview, details=details)
         result["phoned"] = "on the screen" if said is not None else "failed"
         if said is not None and chat:
-            return await self._keep(chat, said)
+            return await self._keep(chat, said, job_id)
         return False
 
     def _result_words(self, job_id, final, result, needs_him: bool) -> tuple[str, str]:
@@ -1172,15 +1170,15 @@ class Lander:
         spec = self._folded.get(job_id) or {}
         why = ""
         if result.get("kind") == "change" and not result.get("live"):
-            why = (f"On main at {str(result.get('sha') or '')[:7]} and NOT live: "
-                   f"{result.get('deployed') or 'it was not deployed'}.")
+            why = ("It is saved, but not live yet: "
+                   f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}.")
         elif needs_him:
             why = " ".join(str(result.get("reason") or "").split())
         overview = why or overview_from(final) or summary_from(final, limit=OVERVIEW)
         details = details_from(final, spec.get("blocks") or (), overview)
         return overview, details
 
-    async def _keep(self, chat: str, said: dict) -> bool:
+    async def _keep(self, chat: str, said: dict, job_id: str = "") -> bool:
         """The notice just said, kept in the chat it leads to as one of Rouh's messages.
 
         Petar, 12 October 2026 (fr_c8fb46a5a132): "when a run completes and the
@@ -1197,7 +1195,7 @@ class Lander:
         its details under it (`kept_text`), so the chat holds one message about it and not three.
         True when it was kept.
         """
-        text = kept_text(said)
+        text = kept_text(said, job_id)
         try:
             row = await asyncio.to_thread(self.memory.add_notice, chat, text)
         except Exception:
@@ -1251,6 +1249,10 @@ class Lander:
         if foot is not None and job:
             blocks = list(blocks) + await asyncio.to_thread(run_report.footer, job, **foot)
         spec = {"title": title, "description": description, "blocks": blocks}
+        if foot is not None and job:
+            # What it was asked and what it changed, commit and files: kept with the card for
+            # Rouh and its jobs, and never drawn (Petar, 4 December 2026, `run_report.facts`).
+            spec["facts"] = await asyncio.to_thread(run_report.facts, job, **foot)
         # One result, not three (Petar, 26 November 2026: "when something is ready I get three
         # different things. A short message, a long message ... and the notification. Those need
         # to be consolidated"). A report in a chat is its notice, kept in that chat as one

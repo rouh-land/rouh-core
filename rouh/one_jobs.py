@@ -49,10 +49,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 from typing import Awaitable, Callable
 
 from . import browser_handoff, conflicts, modeldefaults, outbox, rules, run_report, runs, task_origin
-from .assistant_job import (FILES_SHOWN, Lander, WorkspaceCopy, answer_from, fingerprint,
+from .assistant_job import (Lander, WorkspaceCopy, answer_from, fingerprint,
                             pick_page, saved_files, summary_from)
 from .memory import answering_in
 
@@ -166,11 +167,12 @@ def undelivered_note(entry: dict) -> str:
             "since has made it moot.")
 
 
-def _items(files: list[str]) -> list[str]:
-    items = list(files[:FILES_SHOWN])
-    if len(files) > FILES_SHOWN:
-        items.append(f"and {len(files) - FILES_SHOWN} more")
-    return items
+def _live_words(summary: str, live: bool, deployed: str) -> str:
+    """Whether a change is live, in words and with no commit, for the foot of its report, or ""
+    when its own closing words say so already (Petar, 4 December 2026: no hashes on screen)."""
+    if live:
+        return "" if re.search(r"\blive\b", summary or "", re.I) else "It is live."
+    return f"It is saved, but not live yet: {run_report.no_commits(deployed) or 'it was not deployed'}."
 
 
 def forget_run(run_id: str) -> dict:
@@ -598,19 +600,19 @@ class OneLander(Lander):
         blocks: list[dict] = []
         if summary:
             blocks.append({"block": "text", "text": summary})
-        items = _items(result["files"])
-        if items:
-            blocks.append({"block": "list", "items": items})
+        # Its files and its commit are kept on the run and not shown (Petar, 4 December 2026).
         if result.get("branch"):
             where = (f"Pushed on the branch {result['branch']}, for a pull request into "
                      f"{result.get('target') or 'its development branch'}.")
-            blocks.append({"block": "text", "text": where})
+            blocks.append({"block": "text", "text": "It is saved on a branch of its own, ready "
+                           "to be merged into " + (result.get("target") or "its development branch")
+                           + "."})
             if result.get("compare"):
                 blocks.append({"block": "link", "text": "Open the pull request",
                                "href": result["compare"]})
         else:
             where = f"Saved on {space}'s main branch at {str(result.get('sha') or '')[:7]}."
-            blocks.append({"block": "text", "text": where})
+            blocks.append({"block": "text", "text": f"It is saved on {space}'s main branch."})
         card_id = await self._card(f"Done: {title}", blocks,
                                    foot={"ended": run_report.DONE,
                                          "sha": result.get("sha") or "",
@@ -658,18 +660,18 @@ class OneLander(Lander):
         blocks: list[dict] = []
         if summary:
             blocks.append({"block": "text", "text": summary})
-        items = _items(result["files"])
-        if items:
-            blocks.append({"block": "list", "items": items})
         where = (f"Already on Rouh's main at {sha}, from an earlier attempt of the same "
                  "change, so nothing was pushed twice"
                  if result.get("already") and not result.get("pushed_itself")
                  else f"Pushed to Rouh's main at {sha}")
-        blocks.append({"block": "text",
-                       "text": f"{where}. {'Deployed' if live else 'NOT LIVE'}: {deployed}."})
+        # Whether it is live, in words: its files, commit and deploy are kept on the run and in
+        # this result, for Rouh, and are not shown (Petar, 4 December 2026).
+        said_live = _live_words(summary, live, deployed)
+        if said_live:
+            blocks.append({"block": "text", "text": said_live})
         card_id = await self._card(f"Changed: {title}", blocks,
                                    foot={"ended": run_report.DONE if live else run_report.STOPPED,
-                                         "why": "" if live else f"on main and NOT live: {deployed}",
+                                         "why": "" if live else "it is not live yet",
                                          "sha": sha, "where": "Rouh",
                                          "touched": result["files"]})
         result.update(kind="change", card_id=card_id, deployed=deployed, live=live)
@@ -687,7 +689,7 @@ class OneLander(Lander):
                       "change is on main and is not live, and say why. Do not call it done.")
         await self._say(
             f'[The change to your own code has finished: "{title}". {where}, {went}. '
-            f"Card {card_id} lists the files it changed. What it did, in its "
+            f"Card {card_id} is its report. What it did, in its "
             f"own words: {summary or 'it did not say'} {ending}]"
         )
 
@@ -706,9 +708,8 @@ class OneLander(Lander):
         where = (f"Some of its work is on main; {left}." if saved
                  else f"None of its work reached main: {left}.")
         cwd = str(run.get("cwd") or "")
+        # Where its checkout is kept is Rouh's to know, and is in the note below, not on screen.
         blocks = [{"block": "text", "text": where}]
-        if cwd:
-            blocks.append({"block": "text", "text": f"Its checkout is kept at {cwd}."})
         said = answer_from(final)
         if said:
             blocks.append({"block": "text", "text": said})
@@ -743,8 +744,6 @@ class OneLander(Lander):
         cwd = str(run.get("cwd") or "")
         blocks = [{"block": "text", "text": f"It was stopped because {why}."},
                   {"block": "text", "text": where}]
-        if cwd and left:
-            blocks.append({"block": "text", "text": f"Its checkout is kept at {cwd}."})
         card_id = await self._card(f"Failed: {title}", blocks,
                                    foot={"ended": run_report.FAILED, "why": why})
         result.update(kind="failed", card_id=card_id, reason=why, saved=saved)
@@ -770,17 +769,17 @@ class OneLander(Lander):
         if landed:
             sha = str(result.get("sha") or "")[:7]
             saved = f"What it had done by then is on main at {sha}"
+            shown = "What it had done by then is saved"
             if result.get("deployed"):
                 saved += (f", deployed: {result['deployed']}" if result.get("live")
                           else f", and NOT live: {result['deployed']}")
+                shown += (", and it is live" if result.get("live")
+                          else f", but not live yet: {run_report.no_commits(result['deployed'])}")
             saved += "."
-            items = _items(result["files"])
-            blocks.append({"block": "text", "text": saved})
-            if items:
-                blocks.append({"block": "list", "items": items})
+            blocks.append({"block": "text", "text": shown + "."})
         elif run.get("landed"):
             saved = f"Its earlier work is on main at {str(run['landed'])[:7]}."
-            blocks.append({"block": "text", "text": saved})
+            blocks.append({"block": "text", "text": "Its earlier work is saved."})
         said = answer_from(final)
         if said:
             blocks.append({"block": "text", "text": said})
@@ -823,7 +822,8 @@ class OneLander(Lander):
         before = (f"Its earlier work is on main at {earlier}, and that is unchanged. "
                   if earlier else "")
         blocks = [{"block": "text",
-                   "text": f"{before}Nothing new reached main since: {left}." if earlier
+                   "text": f"Its earlier work is saved and unchanged. Nothing new reached main "
+                           f"since: {left}." if earlier
                    else f"Nothing new reached main: {left}."}]
         if (run or {}).get("stalled"):
             blocks.append({"block": "text",

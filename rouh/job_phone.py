@@ -66,6 +66,8 @@ import re
 import time
 from urllib.parse import quote
 
+from . import run_report
+
 log = logging.getLogger("rouh.job_phone")
 
 #: The start of the ``app_state`` key that says a message went (or was tried)
@@ -181,11 +183,14 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
     if kind == "change":
         sha = str(result.get("sha") or "")[:7]
         if not result.get("live"):
-            why = f"On main at {sha} and NOT live: {result.get('deployed') or 'it was not deployed'}."
+            why = ("It is saved, but not live yet: "
+                   f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}.")
             return f"change:{sha}", stuck_text(title, why, run, whole=whole, chat=talk)
         if not done:
             return None
-        said = " ".join(x for x in (summary, f"Deployed at {sha}.") if x)
+        # Live in words, never its commit (Petar, 4 December 2026).
+        said = summary if re.search(r"\blive\b", summary or "", re.I) else " ".join(
+            x for x in (summary, "It is live.") if x)
         return f"change:{sha}", page_text(title, said, run, whole=whole, chat=talk)
     if kind in ("files", "answer"):
         if not done:

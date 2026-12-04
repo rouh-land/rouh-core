@@ -6,9 +6,10 @@ notification has a link to the chat too."
 
 The chat id is written on the run as it starts (`runs.came_from`, from the turn
 that called the tool), and read back when it ends (`runs.report_chat`). What
-goes into that chat is the report card the landers already draw - an answer, the
-files it changed, a change to Rouh, why it stopped - with the same four facts at
-its foot on every one of them, so a report reads the same however the run went:
+goes into that chat is the report card the landers already draw - an answer, a
+change to Rouh, why it stopped - with the same four facts kept for every one of
+them, so a report reads the same however the run went (only the link is drawn since
+4 December 2026, below):
 
 * **Asked** - what it was asked to do, in the words of its brief.
 * **Ended** - done, failed or stopped, and why when it did not simply finish.
@@ -35,11 +36,22 @@ beside the page and the run. A run that touched no task keeps its one link.
 
 The last of those buttons says Page. Petar, 13 October 2026 (fr_fab4f066ea28): "For the
 notifications, now there is a button visual explainer. Can you name it Page".
+
+**Short, and in the order a person reads.** Petar, 4 December 2026 (chat "Shorter DONE Job
+Reports"): "I feel like every DONE job is a bit too long." The files it edited, his own request
+said back ("I have it in the conversation"), "Ended: Done" ("we have status in the title") and
+commit ids, undo points and "Pushed to ... main" ("if file names, commits and stuff like that are
+necessary for you to understand and be organized, that's fine, keep those, but don't display to
+people") are no longer shown. They are kept, as the card's `facts` (`facts`), on the run and in
+the lander's result, for Rouh and its jobs. Every job is told to write its last message in one
+shape (`LAST_MESSAGE`): what needs the person first, then whether it worked, a short how, and
+what did not go to plan, in about 120 words; the foot of the card is only its links.
 """
 from __future__ import annotations
 
 import logging
 import posixpath
+import re
 from urllib.parse import quote
 
 log = logging.getLogger("rouh.run_report")
@@ -53,6 +65,29 @@ ENDED_WORDS = {DONE: "Done", FAILED: "Failed", STOPPED: "Stopped"}
 ASKED_MOST = 600
 #: How many files are named before the rest are counted.
 FILES_NAMED = 4
+
+#: How every job is told to write its last message, which is the report a person reads when it
+#: is done (Petar, 4 December 2026). One text for every kind of job: Rouh's workspace jobs, its
+#: server jobs and every run of the one program, whose briefs all use it.
+REPORT_SHAPE = """Your last message is the report the person reads when this is done, so keep it short: about 120 words, never a wall of text. Plain words, in this order, each part a short paragraph that starts with its label in bold:
+
+**Needs you:** what waits on the person, in one line, with where they answer it (the Decision or Action, or the page). Leave this part out when nothing waits on them, and never write that nothing does.
+**Result:** one or two sentences: whether the goal was met, and whether it is live or ready to use now, said in words. If the request was a question, this is the answer.
+**How:** three to five short bullets: what it does now and how you got there, with what you checked folded in briefly, so a wrong turn can be seen without reading every step.
+**Didn't go to plan:** only when something went wrong, or was skipped, or could not be done, read, checked or tested: each with why, and what it means. Leave this part out when there is nothing.
+
+Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, a design tier, a trial that was skipped or a copy you changed, say it in a few words under How, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go."""
+
+
+#: A commit id said in words meant for Rouh (`deployed`), taken out of what a person reads.
+COMMIT = re.compile(r"\s*\b(?:commit\s+)?[0-9a-f]{7,40}\b", re.I)
+
+
+def no_commits(text: str) -> str:
+    """`text` with any commit id taken out, for a report a person reads."""
+    out = COMMIT.sub(lambda m: "" if re.search(r"\d", m.group(0)) and re.search(r"[a-f]", m.group(0), re.I)
+                      else m.group(0), str(text or ""))
+    return " ".join(out.split()).replace(" .", ".").replace(" ,", ",").strip()
 
 
 def chat_address(chat: str) -> str:
@@ -243,14 +278,40 @@ def changed(*, page: str = "", sha: str = "", files=(), branch: str = "",
     return out
 
 
+def facts(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str = "",
+          files=(), branch: str = "", where: str = "", **_) -> dict:
+    """What a report knows and no longer shows (Petar, 4 December 2026): what it was asked, how
+    it ended, and what it changed, commit and files included. Kept with the card, on the run and
+    in the lander's result for Rouh and its jobs; never drawn. Never raises."""
+    out: dict = {"ended": ENDED_WORDS.get(ended, ended.capitalize() or "Ended")}
+    try:
+        from . import runs
+
+        row = runs.get(run_id) if run_id else None
+        said = asked(getattr(row, "brief", "") if row is not None else "")
+        if said:
+            out["asked"] = said
+    except Exception:
+        log.exception("what run %s was asked could not be read", run_id)
+    why = " ".join(str(why or "").split())
+    if why:
+        out["why"] = why
+    made = changed(page=page, sha=sha, files=files, branch=branch, where=where)
+    if made:
+        out["changed"] = made
+    return out
+
+
 def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str = "",
            files=(), branch: str = "", where: str = "", touched=()) -> list[dict]:
-    """The four facts at the foot of a run's report card.
+    """The foot of a run's report card: what did not go to plan, when it did not end done, and
+    its links.
 
-    `ended` is one of `DONE`, `FAILED` and `STOPPED`; `why` says what stopped
-    it or what went wrong. `touched` is every file it changed, which says which
-    task it worked on and is not listed. Never raises: a report without its
-    foot is still a report.
+    `ended` is one of `DONE`, `FAILED` and `STOPPED`; `why` says what stopped it or what went
+    wrong, and is said under "Didn't go to plan" for a report that did not end done: the title
+    already says how it ended, so "Ended" is not said again. `touched` is every file it changed,
+    which says which task it worked on and is not listed. What it was asked and what it changed
+    are not drawn any more (`facts`). Never raises: a report without its foot is still a report.
 
     The links are the run's places (`destinations`) but its chat, which is the
     chat this card is in: the run, the task it worked on, the page it made.
@@ -259,21 +320,14 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
     try:
         from . import runs
 
-        row = runs.get(run_id)
-        said = asked(getattr(row, "brief", "") if row is not None else "")
-        if said:
-            blocks.append({"block": "text", "label": "Asked", "text": said})
-        how = ENDED_WORDS.get(ended, ended.capitalize() or "Ended")
         why = " ".join(str(why or "").split())
-        blocks.append({"block": "text", "label": "Ended",
-                       "text": f"{how}: {why}" if why else f"{how}."})
-        made = changed(page=page, sha=sha, files=files, branch=branch, where=where)
-        if made:
-            blocks.append({"block": "list", "label": "Changed", "items": made})
+        if why and ended != DONE:
+            blocks.append({"block": "text", "label": "Didn't go to plan",
+                           "text": why[:1].upper() + why[1:] + ("" if why.endswith(".") else ".")})
         places = destinations(run_id, chat=runs.report_chat(run_id) if run_id else "",
                               page=page, files=list(touched or ()) or list(files or ()))
         if places:
-            words = {RUN: "Open the run", TASK: "Open the task",
+            words = {RUN: "More on the run's page", TASK: "Open the task",
                      VISUAL: "Open the page"}
             for to in places:
                 if to["to"] in words:
@@ -284,7 +338,7 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
             blocks.append({"block": "link", "text": "Open the page",
                            "href": "/task/" + quote(str(page).strip("/"), safe="/")})
         if run_id:
-            blocks.append({"block": "link", "text": "Open the run",
+            blocks.append({"block": "link", "text": "More on the run's page",
                            "href": run_address(run_id)})
     except Exception:
         log.exception("the foot of run %s's report could not be written", run_id)

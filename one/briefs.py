@@ -5,6 +5,7 @@ import os
 import shutil
 
 from rouh import attachments, browser_handoff
+from rouh.run_report import REPORT_SHAPE
 
 from .engines import DEFAULT_ENGINE, ENGINE_WORDS
 
@@ -77,8 +78,9 @@ PAGE: work/acme/19.pricing/19-04.packages/index.html
 
 which is the page's path inside the workspace.
 
-Then say plainly what you did or what you found, in two or three sentences. It is shown on every screen and may be read out loud.
-"""
+Then write your report. It is shown on every screen and may be read out loud.
+
+""" + REPORT_SHAPE.replace("{", "{{").replace("}", "}}") + "\n"
 
 SCRATCH_BRIEF = """{request}
 
@@ -90,8 +92,9 @@ SCRATCH_BRIEF = """{request}
 {rules}
 - The person can take over this terminal at any time and hand it back. If they do, you will be told what they did.
 
-When you finish, say plainly what you did or found, in two or three sentences.
-"""
+When you finish, write your report.
+
+""" + REPORT_SHAPE.replace("{", "{{").replace("}", "}}") + "\n"
 
 #: Work in a repository added as a space (D42), Rouh's own code among them:
 #: the run's own checkout of it, whose commits are saved when it stops.
@@ -116,8 +119,9 @@ The person asked for this through the one program, from their {surface}. It is w
 {finishing}
 ## Your last message
 
-Say what you did, in plain language, in two or three sentences, and name what was pushed and where, and what was deployed. It is shown on every screen and may be read out loud.
-"""
+It is shown on every screen and may be read out loud. Under Result, say whether the change is live, in words: if the program lands your work when your turn ends, say that it is landing, and Rouh adds whether it went live.
+
+""" + REPORT_SHAPE.replace("{", "{{").replace("}", "}}") + "\n"
 
 
 #: The person's standing policy on finishing, said in so many words to every
@@ -156,7 +160,7 @@ So, in this order, every time:
 
 1. **Wait for every command you started.** If something you started is still going, wait for it, however long it takes, and read its result. Never end a turn while a command is still running. "Waiting on it" is not a finish; it is the middle of one.
 2. **Commit.** Once your own checks pass, commit everything you changed, with a message that says what changed and why.
-3. **Say so.** Your last message says what you checked and what it said, what you committed, what was pushed and to where, and what was deployed. Only the deployed commit counts: if the landing says the work is on the target and not live, say that plainly and say the reason it gave, and do not call it done.
+3. **Say so.** Your last message, in the shape under "Your last message", says whether it worked and whether it is live, what you checked and what it said, and what did not go to plan. Only the deployed commit counts: if the landing says the work is on the target and not live, say that plainly and say the reason it gave, and do not call it done.
 
 If a check cannot finish, or will not pass, say that plainly and say what you would need. That is a proper finish too, and a far better one than a report of work that is about to be thrown away. What you must never do is report that you are done while anything is uncommitted.
 """
@@ -258,8 +262,9 @@ The person asked for this through the one program, from their {surface}. It is w
 
 ## Your last message
 
-Say plainly what you did or what you found, in two or three sentences. It is shown on every screen and may be read out loud.
-"""
+It is shown on every screen and may be read out loud.
+
+""" + REPORT_SHAPE.replace("{", "{{").replace("}", "}}") + "\n"
 
 #: What only a run in Rouh's own code is told.
 ROUH_NOTE = ("- This is Rouh's own code. There are no committed tests in it and no suite to "
@@ -284,7 +289,7 @@ Finish it now:
 
 If the change will not come right, or a check cannot finish, leave the work uncommitted and say so plainly: what is wrong, and what you would need. Then stop. That is a proper answer, and it is the only reason to stop with anything uncommitted.
 
-Your last message is what the person sees about this whole run. Say what you checked and what it said, what you committed, and anything you left undone.
+Your last message is what the person sees about this whole run: write it in the shape you were given for it (Needs you, only when something does; Result; How; Didn't go to plan, only when something did not), saying what you checked and what it said, and anything you left undone, in about 120 words.
 """
 
 #: Nothing here writes the brief a run gets when its work clashes with main any
