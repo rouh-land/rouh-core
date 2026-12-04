@@ -783,6 +783,41 @@ ALIKE_SHARED = 2
 ALIKE_SHARE = 0.34
 
 
+def kinds_may_replace(old_kind: str, new_kind: str) -> bool:
+    """Whether a claim of `new_kind` may replace one of `old_kind` (217-02, from the chat on task 214's server):
+    a fact only by a fact, a decision only by a decision (an open question by a decision too). A new choice
+    never hides a fact about the old option: the AX102's price is still its price when the AX42 is chosen."""
+    if old_kind not in REPLACEABLE or new_kind not in REPLACEABLE:
+        return False
+    return old_kind == new_kind or (old_kind == "open" and new_kind == "decision")
+
+
+def _reading_row(ds: dict) -> dict:
+    """Today's row the reading-time replacements hang on, beside the nights and the chats' "said" row: never a
+    night (its status is the said rows', which no night's window reads), listed on the Dreams page with Undo."""
+    from . import said
+
+    day = datetime.now(timezone.utc).date()
+    find = ("SELECT * FROM synapse.dream WHERE dataset_id = %s AND status = %s AND by = 'reading' "
+            "AND started_at::date = %s ORDER BY number DESC LIMIT 1")
+    got = db.row(find, (ds["id"], said.SAID_STATUS, day))
+    if got is not None:
+        return got
+    with db.atomic():
+        db.run("SELECT pg_advisory_xact_lock(hashtext(%s))", ("dream:" + str(ds["id"]),))
+        got = db.row(find, (ds["id"], said.SAID_STATUS, day))
+        if got is not None:
+            return got
+        number = int(db.value("SELECT coalesce(max(number), 0) + 1 FROM synapse.dream WHERE dataset_id = %s",
+                              (ds["id"],)) or 1)
+        return db.row(
+            "INSERT INTO synapse.dream (dataset_id, number, by, status, stage, finished_at, summary) "
+            "VALUES (%s, %s, 'reading', %s, 'said', now(), %s) RETURNING *",
+            (ds["id"], number, said.SAID_STATUS,
+             "Not a night: older claims marked replaced the moment a newer item was read and said it updates them "
+             "(a fact by a fact, a choice by a choice). Each has its Undo.")) or {}
+
+
 def _alike(a: str, b: str) -> float:
     sa, sb = tx.question_stems(a), tx.question_stems(b)
     shared = sa & sb
@@ -802,7 +837,7 @@ def replaced_pairs(new_claims: list[dict], old_claims: list[dict], only: int | N
         if str(nc.get("k") or "fact") not in REPLACEABLE:
             continue
         for oi, oc in enumerate(old_claims):
-            if str(oc.get("k") or "fact") not in REPLACEABLE:
+            if not kinds_may_replace(str(oc.get("k") or "fact"), str(nc.get("k") or "fact")):
                 continue
             if tx.norm(str(oc.get("c") or "")) == tx.norm(str(nc.get("c") or "")):
                 continue  # the same words are no new value
@@ -824,8 +859,15 @@ def note_from_reading(ds: dict, new_item: dict, new_claims: list[dict], old_id: 
     """The reading of `new_item` said it updates `old_id`: mark the older claims it replaces now, as a night of
     dreaming would, instead of only marking the older item down. Each is a change of its own with no night,
     applied with its before-state, so Undo works on it like on any other. Never on an item whose claims are
-    locked against the tidy-up, never twice on one claim, and never from an item that is not newer."""
+    locked against the tidy-up, never twice on one claim, never from an item that is not newer, and only a fact by
+    a fact and a choice by a choice (`kinds_may_replace`)."""
     if not s.get("reading_replaced_notes", True) or not ready() or ds.get("frozen"):
+        return []
+    from . import said
+
+    if said.SAID in str(new_item.get("source_key") or ""):
+        # The person's own message: only what they say outright replaces anything ("X, not Y",
+        # `said.replace_outright`); a question or a "maybe" read as "updates" must never.
         return []
     old = _items(ds["id"], [old_id]).get(str(old_id))
     if not old or old.get("kind") in NOT_DREAMED or _locked(old):
@@ -845,7 +887,7 @@ def note_from_reading(ds: dict, new_item: dict, new_claims: list[dict], old_id: 
               "evidence": [], "effect": {},
               "payload": {"old_text": old_claims[oi].get("c") or "", "new_text": new_claims[ni].get("c") or "",
                           "changed_on": _day(_when(new_item)) or None, "found_by": "reading", "alike": alike}}
-        row = _insert(ds, None, ch, "waiting")
+        row = _insert(ds, (_reading_row(ds) or {}).get("id"), ch, "waiting")
         if apply_change(ds, row, by="reading").get("ok"):
             made.append({"old_claim": oi, "new_claim": ni, "alike": alike})
     return made
