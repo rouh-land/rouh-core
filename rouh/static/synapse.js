@@ -1522,6 +1522,12 @@
       input = el('select', 'syn-in');
       n.choices.forEach(function (c) { var o = el('option', null, c); o.value = c; if (c === cur) o.selected = true; input.appendChild(o); });
       input.addEventListener('change', function () { draft[n.key] = input.value; });
+    } else if (n.kind === 'text') {
+      // Words, such as the keep and skip rules per source: a box of lines, never a number box.
+      input = el('textarea', 'syn-in syn-words');
+      input.rows = Math.min(6, Math.max(3, String(cur || '').split('\n').length + 1));
+      input.value = cur == null ? '' : String(cur);
+      input.addEventListener('change', function () { draft[n.key] = input.value; });
     } else if (n.kind === 'table') {
       input = el('div', 'syn-types');
       Object.keys(cur || {}).forEach(function (t) {
