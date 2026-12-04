@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code run chat controls</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --bg-2: #0e1116; --panel: #12161c; --panel-2: #171c24; --line: #232a34;
+  --text: #e7ecf3; --dim: #8d9aac; --accent: #5ec2ff; --accent-ink: #04121c;
+  --accent-soft: rgba(94, 194, 255, 0.14); --warn: #f2b45e; --user: #9d8cff;
+  --r: 12px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
+}
+@media (prefers-color-scheme: light) { :root { color-scheme: dark; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page { max-width: 760px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; padding: var(--s4); gap: var(--s3); }
+.proto-bar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; font-size: 13px; color: var(--dim); }
+.proto-bar label { display: flex; gap: var(--s2); align-items: center; min-height: 44px; }
+.proto-bar select { min-height: 44px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+h1 { font-size: 17px; margin: 0; }
+.chat { flex: 1; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s2) 0; }
+.msg { max-width: 85%; padding: 10px 12px; border-radius: var(--r); }
+.msg.me { align-self: flex-end; background: var(--panel-2); border: 1px solid var(--line); }
+.msg.rouh { align-self: flex-start; }
+.msg .who { font-size: 12px; color: var(--dim); margin-bottom: 2px; }
+.taken { font-size: 12px; color: var(--dim); }
+.tool { font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+.tool::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+form.composer { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2); display: flex; flex-direction: column; gap: var(--s2); }
+.cc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--dim); padding: 0 4px; min-height: 28px; }
+.cc-line[hidden] { display: none; }
+.cc-name { color: var(--text); max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-usd { order: 3; }
+.cc-brand { color: var(--text); margin-right: -6px; }
+@media (max-width: 480px) { .cc-name { max-width: 34%; } }
+.cc-shorten { order: 2; }
+.waiting { align-self: flex-end; font-size: 12px; color: var(--dim); }
+.pop { position: absolute; left: 8px; bottom: calc(100% + 6px); width: min(360px, calc(100% - 16px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.pop[hidden] { display: none; }
+.pop h2 { font-size: 13px; margin: 0 0 6px; color: var(--dim); font-weight: 600; }
+.sw { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; cursor: pointer; }
+.sw input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); }
+.sw small { display: block; color: var(--dim); font-size: 12px; }
+.fork { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--dim); }
+.cc-meter { display: inline-flex; align-items: center; gap: 6px; }
+.cc-bar { width: 56px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.cc-bar i { display: block; height: 100%; background: var(--accent); }
+.cc-line.full .cc-bar i { background: var(--warn); }
+.cc-line.full .cc-share { color: var(--warn); }
+.cc-shorten { margin-left: 0; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+textarea { width: 100%; resize: none; min-height: 44px; background: transparent; border: 0; color: var(--text); font: inherit; padding: 8px; }
+textarea::placeholder { color: var(--dim); }
+.row { display: flex; gap: var(--s2); align-items: center; }
+.row .sp { flex: 1; }
+.send { min-width: 44px; min-height: 44px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; padding: 0 14px; font-weight: 600; }
+.send.stop { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+.tog { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--dim); }
+.slash-list { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; max-height: min(72vh, 640px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.slash-list[hidden] { display: none; }
+.slash-head { padding: 8px 12px 4px; font-size: 12px; color: var(--dim); }
+.slash-item { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-radius: 8px; cursor: pointer; }
+.slash-item.on, .slash-item:hover { background: var(--accent-soft); color: var(--accent); }
+.slash-cmd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; min-width: 76px; }
+.slash-arg { color: var(--dim); font-style: normal; }
+.slash-says { color: var(--dim); font-size: 13px; }
+.slash-item.on .slash-says { color: var(--text); }
+.slash-none { padding: 10px 12px; font-size: 13px; color: var(--dim); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 480px) { .slash-item.cmd { flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 12px; } .slash-says { font-size: 12px; } .msg { max-width: 92%; } }
+.slash-more { position: sticky; bottom: -6px; margin: 0 -6px -6px; padding: 6px 12px; font-size: 12px; color: var(--dim); background: var(--panel); border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="proto-bar">
+    <h1>General Chat</h1>
+    <label>State <select id="state">
+      <option value="normal">On Claude Code</option>
+      <option value="new">A new session</option>
+      <option value="full">Nearly full</option>
+      <option value="big">1M window, long model name</option>
+      <option value="noeasy">Easy start list off</option>
+      <option value="api">Answer with API</option>
+    </select></label>
+  </div>
+  <main class="chat" id="chat" aria-live="polite">
+    <div class="msg me"><div class="who">You</div>Which of my meetings tomorrow need preparing?</div>
+    <div class="tool">Read your calendar · 6 events</div>
+    <div class="msg rouh"><div class="who">Rouh</div>Two do: the 10:00 review with Dana Example needs last week's numbers, and the 15:00 call with Sam Test needs the contract draft.</div>
+  </main>
+  <form class="composer" id="composer" autocomplete="off">
+    <div class="cc-line" id="ccLine" aria-live="off" aria-label="This chat's Claude Code session"></div>
+    <label class="sr-only" for="input">Message</label>
+    <textarea id="input" rows="1" placeholder="/ for more · Shift+Enter for a new line" aria-controls="slashList" aria-autocomplete="list" aria-expanded="false"></textarea>
+    <div class="row">
+      <button type="button" class="tog">Auto</button>
+      <button type="button" class="tog" id="settingsBtn" aria-expanded="false" aria-controls="settingsPop">Settings</button>
+      <span class="sp"></span>
+      <button type="button" class="fork" aria-label="Fork this chat" title="Fork this chat">Fork</button>
+      <button type="submit" class="send" id="send" aria-label="Send">Send</button>
+    </div>
+    <ul class="slash-list" id="slashList" role="listbox" aria-label="What you can do here" hidden></ul>
+    <div class="pop" id="settingsPop" role="dialog" aria-label="Chat Options" hidden>
+      <h2>Who answers all your chats</h2>
+      <label class="sw"><input type="checkbox" id="apiSw"><span>Answer with API<small id="apiSays">Off: a live Claude Code session answers every chat of yours. On, the model's API answers them from the next message; nothing is lost.</small></span></label>
+    </div>
+  </form>
+</div>
+<script>
+var DATA = {
+  commands: [
+    ["/new", "", "Start a fresh Claude Code session. The chat stays; the session forgets it"],
+    ["/compact", "", "Shorten the conversation Claude Code holds, keeping a summary"],
+    ["/model", "name", "Pick the model for this chat's session: opus, sonnet or haiku"],
+    ["/effort", "level", "How hard it thinks: low, medium, high, xhigh or max"],
+    ["/btw", "question", "A side question; the session does not keep it"],
+    ["/usage", "", "What this session has used, and how full it is"],
+    ["/status", "", "The session: model, process, folder and tools"],
+    ["/help", "", "These commands"]
+  ],
+  easy: ["Save this chat as a file", "Set up chat", "Open the Guide"],
+  states: {
+    normal: { on: true, model: "Opus 5.5", used: 46000, window: 200000, usd: 3.42, answers: 12, easy: true },
+    "new": { on: true, model: "Opus 5.5", used: 0, window: 0, usd: 0, answers: 0, easy: true },
+    full: { on: true, model: "Sonnet 5.5", used: 171000, window: 200000, usd: 18.06, answers: 64, easy: true },
+    big: { on: true, model: "Claude Opus 5.5 with 1M context", used: 412000, window: 1000000, usd: 41.5, answers: 130, easy: true },
+    noeasy: { on: true, model: "Opus 5.5", used: 46000, window: 200000, usd: 3.42, answers: 12, easy: false },
+    api: { on: false, easy: true }
+  }
+};
+var S = JSON.parse(JSON.stringify(DATA.states.normal));
+var $ = function (id) { return document.getElementById(id); };
+var box = $("input"), list = $("slashList"), line = $("ccLine"), chat = $("chat");
+var SL = { shown: [], at: 0 }, answering = null;
+function k(n) { return n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
+function el(t, c, s) { var e = document.createElement(t); if (c) e.className = c; if (s != null) e.textContent = s; return e; }
+function drawLine() {
+  line.textContent = "";
+  line.hidden = !S.on;
+  if (!S.on) return;
+  var share = S.window ? Math.round(100 * S.used / S.window) : 0;
+  line.classList.toggle("full", share >= 80);
+  line.appendChild(el("span", "cc-brand", "Claude Code ·"));
+  var nm = el("span", "cc-name", S.model); nm.title = "Claude Code · " + S.model; line.appendChild(nm);
+  if (!S.window) { line.appendChild(el("span", "", "new session")); line.appendChild(el("span", "cc-usd", "$0.00 at list prices")); return; }
+  var m = el("span", "cc-meter");
+  var bar = el("span", "cc-bar"); var fill = el("i"); fill.style.width = share + "%"; bar.appendChild(fill);
+  bar.setAttribute("aria-hidden", "true");
+  m.appendChild(bar);
+  m.appendChild(el("span", "cc-share", share + "% full" + (share >= 80 ? ", nearly full" : "")));
+  m.title = k(S.used) + " of " + k(S.window) + " tokens";
+  line.appendChild(m);
+  line.appendChild(el("span", "cc-usd", "$" + S.usd.toFixed(2) + " at list prices"));
+  if (share >= 80) {
+    var b = el("button", "cc-shorten", "Shorten"); b.type = "button";
+    b.title = "Shorten the conversation Claude Code holds (/compact)";
+    b.addEventListener("click", function () { send("/compact"); });
+    line.appendChild(b);
+  }
+}
+function items() {
+  var out = [];
+  if (S.on) DATA.commands.forEach(function (c) { out.push({ kind: "cmd", name: c[0], arg: c[1], says: c[2] }); });
+  if (S.easy) DATA.easy.forEach(function (n) { out.push({ kind: "easy", name: n }); });
+  return out;
+}
+function match(q) {
+  q = q.toLowerCase();
+  return items().filter(function (it) {
+    if (!q) return true;
+    if (it.kind === "cmd") return it.name.slice(1).indexOf(q) === 0;
+    return it.name.toLowerCase().indexOf(q) >= 0;
+  });
+}
+function close() { list.hidden = true; box.setAttribute("aria-expanded", "false"); box.removeAttribute("aria-activedescendant"); }
+function draw() {
+  list.textContent = "";
+  var group = "";
+  if (!SL.shown.length) { list.appendChild(el("li", "slash-none", "Nothing by that name. Delete the slash to write a message.")); }
+  SL.shown.forEach(function (it, i) {
+    if (it.kind !== group) {
+      group = it.kind;
+      var h = el("li", "slash-head", it.kind === "cmd" ? "This chat's Claude Code session" : "What you can do here");
+      h.setAttribute("role", "presentation"); list.appendChild(h);
+    }
+    var li = el("li", "slash-item" + (it.kind === "cmd" ? " cmd" : "") + (i === SL.at ? " on" : ""));
+    li.id = "sl" + i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", i === SL.at ? "true" : "false");
+    if (it.kind === "cmd") {
+      var c = el("span", "slash-cmd", it.name);
+      if (it.arg) { c.appendChild(document.createTextNode(" ")); c.appendChild(el("em", "slash-arg", it.arg)); }
+      li.appendChild(c); li.appendChild(el("span", "slash-says", it.says));
+    } else li.appendChild(document.createTextNode(it.name));
+    li.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    li.addEventListener("click", function () { pick(it); });
+    list.appendChild(li);
+  });
+  if (!items().length) { close(); return; }
+  list.hidden = false; box.setAttribute("aria-expanded", "true");
+  if (list.scrollHeight > list.clientHeight + 4) {
+    var more = el("li", "slash-more", "Scroll for more"); more.setAttribute("role", "presentation"); list.appendChild(more);
+    list.addEventListener("scroll", function () { more.hidden = list.scrollTop + list.clientHeight >= list.scrollHeight - 4; }, { once: false });
+  }
+  var on = document.getElementById("sl" + SL.at); if (on) on.scrollIntoView({ block: "nearest" });
+  if (SL.shown.length) box.setAttribute("aria-activedescendant", "sl" + SL.at);
+}
+function pick(it) {
+  close();
+  if (it.kind === "cmd" && it.arg) { box.value = it.name + " "; box.focus(); return; }
+  box.value = "";
+  if (it.kind === "cmd") send(it.name);
+  else say("rouh", it.name + ": done.");
+}
+box.addEventListener("input", function () {
+  var v = box.value;
+  if (v.charAt(0) !== "/" || /\s/.test(v) || v.length > 30) { close(); return; }
+  SL.shown = match(v.slice(1)); SL.at = 0; draw();
+});
+box.addEventListener("keydown", function (e) {
+  if (!list.hidden) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!SL.shown.length) return; SL.at = (SL.at + (e.key === "ArrowDown" ? 1 : SL.shown.length - 1)) % SL.shown.length; draw(); return; }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (SL.shown[SL.at]) pick(SL.shown[SL.at]); return; }
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
+  }
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
+});
+box.addEventListener("blur", function () { setTimeout(close, 150); });
+function say(who, text) {
+  var m = el("div", "msg " + who); m.appendChild(el("div", "who", who === "me" ? "You" : "Rouh"));
+  m.appendChild(document.createTextNode(text)); chat.appendChild(m); return m;
+}
+function answers(cmd) {
+  var share = S.window ? Math.round(100 * S.used / S.window) : 0;
+  if (cmd === "/compact" && !S.window) return "There is no Claude Code session in this chat yet, so there is nothing to shorten.";
+  if (cmd === "/compact") { var pre = S.used; S.used = Math.round(S.window * 0.06); return "Claude Code shortened this chat's conversation from " + k(pre) + " to " + k(S.used) + " tokens. Earlier messages are kept as a summary."; }
+  if (cmd === "/new") { S.used = 0; S.window = 0; S.usd = 0; S.answers = 0; return "Started a fresh Claude Code session for this chat. It begins with your next message and does not carry the conversation above."; }
+  if (cmd === "/usage") return "This session has answered " + S.answers + " messages, $" + S.usd.toFixed(2) + " at list prices. Your Claude plan pays for it. The conversation it holds is " + k(S.used) + " of " + k(S.window || 200000) + " tokens (" + share + "% full).";
+  if (cmd === "/status") return "Model: " + S.model + ". Session: running, waiting for your next message. Runs on Rouh's own Claude Code connection, with Rouh's tools.";
+  if (cmd === "/help") return "Commands: " + DATA.commands.map(function (c) { return c[0]; }).join(", ") + ".";
+  return null;
+}
+var later = [];
+function send(text) {
+  if (answering && text.charAt(0) === "/") {
+    var w = el("div", "waiting", text + " waits for this answer to end, then runs"); chat.appendChild(w); later.push([text, w]); return;
+  }
+  if (answering) {
+    say("me", text); var t = el("div", "taken", "Taken into the answer being written"); t.style.alignSelf = "flex-end"; chat.appendChild(t); return;
+  }
+  say("me", text);
+  var cmd = text.split(" ")[0];
+  var fixed = S.on ? answers(cmd) : null;
+  if (fixed) { say("rouh", fixed); drawLine(); return; }
+  var m = say("rouh", ""); var words = ("You asked: " + text + ". Here is the answer, written a word at a time so you can add to it while it writes.").split(" ");
+  var btn = $("send"); btn.textContent = "Stop"; btn.classList.add("stop");
+  var i = 0;
+  answering = setInterval(function () {
+    m.appendChild(document.createTextNode(words[i] + " ")); i++;
+    if (i >= words.length) stop(true);
+  }, 180);
+}
+function stop(done) {
+  clearInterval(answering); answering = null;
+  var btn = $("send"); btn.textContent = "Send"; btn.classList.remove("stop");
+  if (done && S.on && S.window) { S.used += 1800; S.usd += 0.21; S.answers += 1; drawLine(); }
+  if (S.on && !S.window && done) { S.window = 200000; S.used = 9000; S.usd = 0.18; S.answers = 1; drawLine(); }
+  var next = later.shift(); if (next) { next[1].remove(); send(next[0]); }
+}
+$("composer").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var v = box.value.trim();
+  if (!v) { if (answering) stop(false); return; }
+  box.value = ""; close(); send(v);
+});
+var FIRST = chat.innerHTML;
+$("state").addEventListener("change", function () { S = JSON.parse(JSON.stringify(DATA.states[this.value])); chat.innerHTML = FIRST; if (answering) stop(false); later = []; drawLine(); close(); $("apiSw").checked = !S.on; });
+$("settingsBtn").addEventListener("click", function () { var p = $("settingsPop"); p.hidden = !p.hidden; this.setAttribute("aria-expanded", String(!p.hidden)); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") { $("settingsPop").hidden = true; $("settingsBtn").setAttribute("aria-expanded", "false"); } });
+document.addEventListener("click", function (e) { var p = $("settingsPop"); if (!p.hidden && !p.contains(e.target) && e.target !== $("settingsBtn")) { p.hidden = true; $("settingsBtn").setAttribute("aria-expanded", "false"); } });
+$("apiSw").addEventListener("change", function () { S.on = !this.checked; if (S.on && !S.model) { var d = DATA.states.normal; S.model = d.model; S.used = d.used; S.window = d.window; S.usd = d.usd; S.answers = d.answers; }
+  $("apiSays").textContent = this.checked ? "On: every chat of yours is answered by the model's API. Off brings the live Claude Code session back from the next message." : "Off: a live Claude Code session answers every chat of yours. On, the model's API answers them from the next message; nothing is lost."; drawLine(); });
+drawLine();
+</script>
+</body>
+</html>

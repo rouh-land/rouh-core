@@ -138,89 +138,226 @@ def print_mode(args):
 
 
 def free_chat(args):
-    """A free chat's turn, as the program's ``claude_chat`` asks it (one/claude_chat.py): a session that
-    starts, or carries on with ``--resume`` and remembers what it was told before (kept beside the
-    session, in the folder it runs in), its words streamed as deltas, and one tool call. "SLOW" in the
-    message streams it slowly, for Stop; an unknown ``--resume`` is refused as Claude Code refuses it."""
+    """A chat's Claude Code, as the program's ``claude_chat`` (one message, then its input closed) and
+    ``claude_live`` (a process kept running, one message after another) ask it (one/claude_chat.py,
+    one/claude_live.py): a session that starts, or carries on with ``--resume`` and remembers every message it
+    was told (kept beside the session, in the folder it runs in), its words streamed as deltas, and one tool
+    call. An unknown ``--resume`` is refused as Claude Code refuses it, and ``--fork-session`` carries on a
+    copy under a new id, leaving the session as it was.
+
+    As the real one does in a live process (Claude Code 2.1.316, watched 4 December 2026): a message written
+    while it answers is folded into that answer; ``--replay-user-messages`` says back every message it takes,
+    marked ``isReplay``; an ``interrupt`` control request ends the answer at once with an error result and
+    keeps the session; ``/compact`` shortens the session; and every ``result`` counts the tokens and list price
+    of the whole process so far, with the model's ``contextWindow``.
+
+    What a message does, by the words in it: "SLOW" streams its answer a word a second (for Stop and for
+    talking while it answers); "RUN: <command>" runs the command; "SETUP" says how it was started; "EXTRA"
+    and "LIMIT" say the subscription draws on extra usage or is at its limit; "SIGNEDOUT" says the sign-in
+    ran out, as Claude Code does. Every answer ends saying how many messages the session has been told and the
+    one before this, so a test sees a message told twice or a conversation forgotten."""
     import time
 
-    asked = json.loads(sys.stdin.readline() or "{}").get("message") or {}
-    words = " ".join(p.get("text", "") for p in asked.get("content") or [] if isinstance(p, dict)).strip()
     resume = arg_value(args, "--resume") or ""
+    replay = "--replay-user-messages" in args
     # Beside the session, but never where it would be committed: in a checkout's own `.one/` when it has one.
     own = os.path.join(os.getcwd(), ".one")
     kept = os.path.join(own if os.path.isdir(own) else os.getcwd(), ".fake-sessions.json")
-    try:
-        with open(kept) as fh:
-            sessions = json.load(fh)
-    except (OSError, ValueError):
-        sessions = {}
+
+    def load():
+        try:
+            with open(kept) as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return {}
+
+    sessions = load()
     if resume and resume not in sessions:
         print(f"No conversation found with session ID: {resume}", file=sys.stderr)
         sys.exit(1)
     session = resume or str(uuid.uuid4())
-    before = sessions.get(session, [])
+    if resume and "--fork-session" in args:
+        session = str(uuid.uuid4())
+        sessions[session] = list(sessions[resume])
+    told = list(sessions.get(session, []))
     model = arg_value(args, "--model") or "claude-opus-5-5"
+    totals = {"in": 0, "out": 0, "cr": 0, "usd": 0.0}
     out = lambda event: (print(json.dumps(event)), sys.stdout.flush())
-    out({"type": "system", "subtype": "init", "session_id": session, "model": model, "cwd": os.getcwd()})
-    if "EXTRA" in words:
-        # Drawing from extra usage, with Claude Code's own notice of it.
-        out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True,
-                                                             "resetsAt": 1796410800}})
-        out({"type": "system", "subtype": "notice", "message": "Third-party apps now draw from your extra usage"})
-    if "LIMIT" in words:
-        # A subscription at its limit, as Claude Code says it: the rate-limit event, then the limit as the result.
-        out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1796410800,
-                                                             "rateLimitType": "five_hour"}})
-        out({"type": "assistant", "message": {"id": "msg_limit", "model": "<synthetic>", "content": [
-            {"type": "text", "text": "Claude AI usage limit reached|1796410800"}]}})
-        out({"type": "result", "subtype": "success", "is_error": True, "result": "Claude AI usage limit reached|1796410800",
-             "session_id": session, "num_turns": 1, "total_cost_usd": 0, "duration_ms": 5, "modelUsage": {}})
-        sys.exit(0)
-    out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_1", "model": model}}})
-    # "RUN: <command>" runs it for real, in the folder and environment the session was given, and says what
-    # it printed; "SETUP" says how the session was started (its permission mode, settings, MCP servers and
-    # the job its environment names). Anything else is the old canned "ls -la".
-    command = words.split("RUN:", 1)[1].strip() if "RUN:" in words else "ls -la"
-    if "RUN:" in words:
-        import subprocess
+    waiting = []
 
-        ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=60)
-        result = (ran.stdout + ran.stderr).strip() or f"(exit {ran.returncode})"
-    else:
-        result = "total 0\nnotes.md"
-    out({"type": "assistant", "message": {"id": "msg_1", "model": model, "content": [
-        {"type": "tool_use", "id": "toolu_fake_1", "name": "Bash", "input": {"command": command}}]}})
-    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake_1",
-                                                  "content": result, "is_error": False}]}})
-    said = f"You said: {words[:200]}."
-    if "RUN:" in words:
-        said += " It printed: " + " | ".join(result.splitlines()[:12])[:900] + " ."
-    if "SETUP" in words:
-        mcp = arg_value(args, "--mcp-config") or ""
-        try:
-            with open(mcp) as fh:
-                servers = sorted(json.load(fh).get("mcpServers") or {})
-        except (OSError, ValueError):
-            servers = []
-        said += (f" Permission mode {arg_value(args, '--permission-mode') or 'default'};"
-                 f" settings from {arg_value(args, '--setting-sources') or 'every source'};"
-                 f" MCP servers {', '.join(servers) or 'none'}; job {os.environ.get('ONE_RUN') or 'none'};"
-                 f" folder {os.getcwd()} .")
-    said += f" Before that you said: {before[-1][:200]}." if before else " This is the start of our session."
-    out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2", "model": model}}})
-    for piece in said.split(" "):
-        out({"type": "stream_event", "event": {"type": "content_block_delta",
-                                               "delta": {"type": "text_delta", "text": piece + " "}}})
-        if "SLOW" in words:
-            time.sleep(1.0)
-    out({"type": "assistant", "message": {"id": "msg_2", "model": model, "content": [{"type": "text", "text": said}]}})
-    sessions[session] = before + [words]
-    with open(kept, "w") as fh:
-        json.dump(sessions, fh)
-    out({"type": "result", "subtype": "success", "is_error": False, "result": said, "session_id": session,
-         "num_turns": 2, "total_cost_usd": 0.02, "duration_ms": 5,
-         "modelUsage": {model: {"inputTokens": 100, "outputTokens": 20}}})
+    def save():
+        got = load()
+        got[session] = told
+        with open(kept, "w") as fh:
+            json.dump(got, fh)
+
+    def words_of(message):
+        content = (message.get("message") or {}).get("content") or []
+        if isinstance(content, str):
+            return content.strip()
+        return " ".join(p.get("text", "") for p in content if isinstance(p, dict)).strip()
+
+    def take(message):
+        """A message taken into the session: said back, as --replay-user-messages does, and remembered."""
+        if replay:
+            out({"type": "user", "message": message.get("message"), "session_id": session, "isReplay": True,
+                 "uuid": str(uuid.uuid4())})
+        words = words_of(message)
+        # What Rouh adds before the person's words is remembered apart, so a test can count the person's own.
+        if "</rouh_context>" in words:
+            context, words = words.split("</rouh_context>", 1)
+            told.append("[context] " + context.replace("<rouh_context>", "").strip()[:2000])
+        told.append(words.strip())
+        save()
+        return words.strip()
+
+    def poll(seconds):
+        """Lines on its input within `seconds`: a message is kept for the answer, an interrupt said."""
+        end = time.time() + seconds
+        while True:
+            left = end - time.time()
+            ready, _, _ = select.select([sys.stdin], [], [], max(0.0, left))
+            if not ready:
+                return None
+            raw = sys.stdin.readline()
+            if not raw:
+                return "eof"
+            try:
+                got = json.loads(raw)
+            except ValueError:
+                continue
+            if got.get("type") == "control_request" and (got.get("request") or {}).get("subtype") == "interrupt":
+                out({"type": "control_response", "response": {"subtype": "success",
+                                                              "request_id": got.get("request_id")}})
+                return "interrupt"
+            if got.get("type") == "user":
+                waiting.append(got)
+            if left <= 0:
+                return None
+
+    def result(said, is_error=False, turns=2):
+        totals["in"] += 100
+        totals["out"] += 20
+        totals["cr"] += 1000
+        totals["usd"] = round(totals["usd"] + 0.02, 6)
+        out({"type": "result", "subtype": "success" if not is_error else "error_during_execution",
+             "is_error": is_error, "result": said, "session_id": session, "num_turns": turns,
+             "total_cost_usd": totals["usd"], "duration_ms": 5,
+             "modelUsage": {model: {"inputTokens": totals["in"], "outputTokens": totals["out"],
+                                    "cacheReadInputTokens": totals["cr"], "cacheCreationInputTokens": 0,
+                                    "costUSD": totals["usd"],
+                                    "contextWindow": int(os.environ.get("FAKE_CLAUDE_WINDOW") or 200000)}}})
+
+    out({"type": "system", "subtype": "init", "session_id": session, "model": model, "cwd": os.getcwd()})
+
+    def answer(message):
+        words = take(message)
+        if words == "/compact":
+            before = len(" ".join(told))
+            out({"type": "system", "subtype": "status", "status": "compacting", "session_id": session})
+            told[:] = ["[summary of %d messages]" % (len(told) - 1)]
+            save()
+            out({"type": "system", "subtype": "compact_boundary", "session_id": session,
+                 "compact_metadata": {"trigger": "manual", "pre_tokens": 1000 + before, "post_tokens": 400}})
+            out({"type": "user", "message": {"role": "user", "content": "<local-command-stdout>Compacted </local-command-stdout>"}})
+            result("", turns=0)
+            return
+        if "SIGNEDOUT" in words:
+            out({"type": "assistant", "message": {"id": "msg_auth", "model": "<synthetic>", "content": [
+                {"type": "text", "text": "Invalid API key · Please run /login"}]}})
+            result("Invalid API key · Please run /login", is_error=True, turns=1)
+            return
+        if "EXTRA" in words:
+            # Drawing from extra usage, with Claude Code's own notice of it.
+            out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True,
+                                                                 "resetsAt": 1796410800}})
+            out({"type": "system", "subtype": "notice", "message": "Third-party apps now draw from your extra usage"})
+        if "LIMIT" in words:
+            # A subscription at its limit, as Claude Code says it: the rate-limit event, then the limit as the result.
+            out({"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 1796410800,
+                                                                 "rateLimitType": "five_hour"}})
+            out({"type": "assistant", "message": {"id": "msg_limit", "model": "<synthetic>", "content": [
+                {"type": "text", "text": "Claude AI usage limit reached|1796410800"}]}})
+            result("Claude AI usage limit reached|1796410800", is_error=True, turns=1)
+            return
+        out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_1", "model": model}}})
+        # "RUN: <command>" runs it for real, in the folder and environment the session was given, and says what
+        # it printed; "SETUP" says how the session was started (its permission mode, settings, MCP servers and
+        # the job its environment names). Anything else is the old canned "ls -la".
+        command = words.split("RUN:", 1)[1].strip() if "RUN:" in words else "ls -la"
+        if "RUN:" in words:
+            import subprocess
+
+            ran = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=60)
+            ran_out = (ran.stdout + ran.stderr).strip() or f"(exit {ran.returncode})"
+        else:
+            ran_out = "total 0\nnotes.md"
+        out({"type": "assistant", "message": {"id": "msg_1", "model": model, "content": [
+            {"type": "tool_use", "id": "toolu_fake_1", "name": "Bash", "input": {"command": command}}],
+            "usage": {"input_tokens": 10, "cache_read_input_tokens": 300 * len(told), "cache_creation_input_tokens": 0}}})
+        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_fake_1",
+                                                      "content": ran_out, "is_error": False}]}})
+        said = f"You said: {words[:200]}."
+        if "RUN:" in words:
+            said += " It printed: " + " | ".join(ran_out.splitlines()[:12])[:900] + " ."
+        if "SETUP" in words:
+            mcp = arg_value(args, "--mcp-config") or ""
+            try:
+                with open(mcp) as fh:
+                    servers = sorted(json.load(fh).get("mcpServers") or {})
+            except (OSError, ValueError):
+                servers = []
+            said += (f" Permission mode {arg_value(args, '--permission-mode') or 'default'};"
+                     f" settings from {arg_value(args, '--setting-sources') or 'every source'};"
+                     f" MCP servers {', '.join(servers) or 'none'}; job {os.environ.get('ONE_RUN') or 'none'};"
+                     f" folder {os.getcwd()} .")
+        mine = [t for t in told if not t.startswith("[context]")]
+        said += f" Before that you said: {mine[-2][:200]}." if len(mine) > 1 else " This is the start of our session."
+        said += f" This session has been told {len(mine)} message{'s' if len(mine) != 1 else ''}."
+        if any(t.startswith("[context]") and "conversation so far" in t for t in told[-2:]):
+            said += " I was given the conversation so far."
+        out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2", "model": model}}})
+        pieces = said.split(" ")
+        i = 0
+        while i < len(pieces):
+            out({"type": "stream_event", "event": {"type": "content_block_delta",
+                                                   "delta": {"type": "text_delta", "text": pieces[i] + " "}}})
+            i += 1
+            if "SLOW" in words:
+                # A word a second, or as FAKE_CLAUDE_WORD_SECONDS says (Rouh's own checks run it faster).
+                got = poll(float(os.environ.get("FAKE_CLAUDE_WORD_SECONDS") or 1.0))
+                if got == "interrupt":
+                    out({"type": "assistant", "message": {"id": "msg_2", "model": model, "content": [
+                        {"type": "text", "text": " ".join(pieces[:i])}]}})
+                    result("Request interrupted by user", is_error=True)
+                    return
+                while waiting:
+                    # Folded into the answer being written, as Claude Code does with a message sent mid-turn.
+                    more = take(waiting.pop(0))
+                    pieces[i:i] = ["(And", "you", "added:", more[:200] + ".)"]
+        out({"type": "assistant", "message": {"id": "msg_2", "model": model,
+                                              "content": [{"type": "text", "text": " ".join(pieces)}],
+                                              "usage": {"input_tokens": 10, "cache_read_input_tokens": 300 * len(told),
+                                                        "cache_creation_input_tokens": 0}}})
+        result(" ".join(pieces))
+
+    while True:
+        message = waiting.pop(0) if waiting else None
+        if message is None:
+            raw = sys.stdin.readline()
+            if not raw:
+                break
+            try:
+                message = json.loads(raw)
+            except ValueError:
+                continue
+        if message.get("type") == "control_request":
+            out({"type": "control_response", "response": {"subtype": "success",
+                                                          "request_id": message.get("request_id")}})
+            continue
+        if message.get("type") != "user":
+            continue
+        answer(message)
     sys.exit(0)
 
 

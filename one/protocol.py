@@ -616,8 +616,9 @@ class Client:
     async def _do_claude_live(self, m):
         """A chat answered by a live Claude Code session (one/claude_live.py): ``do`` is ``turn`` (the
         fields of ``claude_chat``, the session kept running after it, events pushed as
-        ``claude_live_event``), ``list`` (the live sessions) or ``close`` (``chats``, or every one of
-        ``user``'s): what turning Rouh's switch off does, so they go at once."""
+        ``claude_live_event``), ``steer`` (a message folded into the answer being written), ``btw`` (a side
+        question on a fork of the session), ``status``, ``list`` (the live sessions) or ``close`` (``chats``, or
+        every one of ``user``'s): what turning Rouh's switch off does, so they go at once."""
         from . import claude_live
 
         pool = getattr(self.p, "_claude_live", None)
@@ -625,12 +626,20 @@ class Client:
             pool = self.p._claude_live = claude_live.Pool(self.p.settings, self.p.documents,
                                                           self.p.free_chat_holders)
         do = str(m.get("do") or "turn")
+        user, chat = str(m.get("user") or ""), str(m.get("chat") or "")
         if do == "list":
-            return {"sessions": pool.listing(str(m.get("user") or ""))}
+            return {"sessions": pool.listing(user)}
         if do == "close":
+            # ``forget`` for a deleted chat (its prompt's file goes too), ``now`` to stop an answer under way.
             chats = [str(c) for c in m.get("chats") or []] if isinstance(m.get("chats"), list) else []
-            return {"closed": await pool.close(user=str(m.get("user") or ""), chats=chats)}
-        if do != "turn":
+            return {"closed": await pool.close(user=user, chats=chats, why=str(m.get("why") or ""),
+                                               forget=bool(m.get("forget")), now=bool(m.get("now")))}
+        if do == "steer":
+            # A message sent while the chat's answer is being written, folded into it (`Pool.steer`).
+            return {"taken": await pool.steer(chat_id=chat, user=user, message=m.get("message"))}
+        if do == "status":
+            return pool.status_of(chat_id=chat, user=user)
+        if do not in ("turn", "btw"):
             raise rules.Refused(f"claude_live has no step called {do!r}")
         rid = m.get("id")
 
@@ -638,11 +647,15 @@ class Client:
             self.push({"t": "claude_live_event", "for": rid, **event})
 
         options = m.get("options") if isinstance(m.get("options"), dict) else {}
-        return await pool.turn(chat_id=str(m.get("chat") or ""), user=str(m.get("user") or ""),
+        if do == "btw":
+            return await pool.btw(chat_id=chat, user=user, connection=str(m.get("connection") or "own"),
+                                  message=m.get("message"), session=str(m.get("session") or ""), options=options,
+                                  push=push)
+        return await pool.turn(chat_id=chat, user=user,
                                connection=str(m.get("connection") or "own"), message=m.get("message"),
                                session=str(m.get("session") or ""), options=options, job=str(m.get("job") or ""),
                                system=str(m.get("system") or ""), push=push,
-                               timeout=float(m.get("timeout") or 1800))
+                               timeout=float(m.get("timeout") or 1800), history=str(m.get("history") or ""))
 
     async def _do_claude_account(self, m):
         """A Rouh user's own Claude subscription for Free Chat (one/claude_chat.py `Account`): ``do`` is

@@ -1242,6 +1242,10 @@ with {% asset %}, which gives it its hashed address.
           <button type="button" class="pic-bar-x" id="pictureOff" title="Back to talking to Rouh"
                   aria-label="Stop making a picture">&times;</button>
         </div>
+        {% comment %} The chat's Claude Code session, while Claude Code answers it: the model, how full its
+             conversation is and what it has cost at list prices, and Shorten when nearly full
+             (app/codechat.js, rouh/claude_code_chats.py; designs/code-run-chat). {% endcomment %}
+        <div class="cc-line" id="ccLine" aria-live="off" aria-label="This chat's Claude Code session" hidden></div>
         <label class="sr-only" for="input">Message</label>
         {% comment %} Enter sends, Shift+Enter is a new line and Cmd+Enter (Ctrl+Enter off
              a Mac, or either with Shift) forks; Ctrl+Enter no longer sends.

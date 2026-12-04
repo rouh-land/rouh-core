@@ -410,8 +410,15 @@ async def account(user_id: str, do: str = "status", line: str = "") -> dict:
 
     try:
         connection = await asyncio.to_thread(connection_for, str(user_id))
-        return await OneClient(timeout=150).ask("claude_account", user=str(user_id), do=do, line=line,
-                                                connection=connection)
+        got = await OneClient(timeout=150).ask("claude_account", user=str(user_id), do=do, line=line,
+                                               connection=connection)
+        if do == "logout" and connection == "own":
+            # Signed out: their chats' live Claude Code sessions end now, never answering on for twenty minutes
+            # (gap 14 of task 216). The next message finds the sign-in gone and says how to connect again.
+            with contextlib.suppress(Exception):
+                await OneClient(timeout=30).ask("claude_live", do="close", user=str(user_id), now=True,
+                                                why="the person signed out")
+        return got
     except OneUnavailable as exc:
         return {"connected": False, "unavailable": True, "why": str(exc)}
     except OneRefused as exc:

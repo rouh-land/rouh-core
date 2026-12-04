@@ -14,6 +14,7 @@
 import { $, el } from 'app/helpers.js';
 import { CHATS } from 'app/chats.js';
 import { notify } from 'app/notices.js';
+import { ccCommands, ccSend } from 'app/codechat.js';
 
 /** @type {{on: string[], slash: {id: string, name: string, also: string}[]}} */
 var EASY = (function () {
@@ -207,8 +208,15 @@ if (easyOn('chat_save') && !FRAMED) {
 
 /* ---------- slash_menu ---------- */
 
+/* One list over the box, for "/": the chat's Claude Code commands while Claude Code answers it (app/codechat.js,
+   rouh/claude_code_chats.py `COMMANDS`; Petar, 4 December 2026, task 216), then what can be done from the chat,
+   in words, while the slash_menu switch is on (`SLASH` in rouh/easy_start.py). Design: designs/code-run-chat. */
+
+/** @typedef {{kind: 'cmd', name: string, arg: string, says: string} | {kind: 'easy', id: string, name: string, also: string}} SlashItem */
+
 var input = /** @type {HTMLTextAreaElement | null} */ ($('input'));
-var SL = { list: /** @type {HTMLElement | null} */ (null), shown: /** @type {{id: string, name: string, also: string}[]} */ ([]), at: 0 };
+var SL = { list: /** @type {HTMLElement | null} */ (null), shown: /** @type {SlashItem[]} */ ([]), at: 0 };
+var EASY_SLASH = easyOn('slash_menu') && EASY.slash.length > 0;
 
 /** Whether an item can be done here, now. @param {string} id */
 function slashCan(id) {
@@ -217,12 +225,22 @@ function slashCan(id) {
   return true;
 }
 
+/** Everything the list offers in this chat now. @returns {SlashItem[]} */
+function slashAll() {
+  /** @type {SlashItem[]} */
+  var out = ccCommands().map(function (c) { return { kind: /** @type {'cmd'} */ ('cmd'), name: c.name, arg: c.arg || '', says: c.says || '' }; });
+  if (EASY_SLASH) EASY.slash.forEach(function (s) {
+    if (slashCan(s.id)) out.push({ kind: 'easy', id: s.id, name: s.name, also: s.also });
+  });
+  return out;
+}
+
 /** What the words typed after the slash narrow it to. @param {string} q */
 function slashMatch(q) {
   q = q.toLowerCase().trim();
-  return EASY.slash.filter(function (s) {
-    if (!slashCan(s.id)) return false;
+  return slashAll().filter(function (s) {
     if (!q) return true;
+    if (s.kind === 'cmd') return s.name.slice(1).toLowerCase().indexOf(q) === 0;
     return (s.name + ' ' + s.also).toLowerCase().split(/\s+/).some(function (w) { return w.indexOf(q) === 0; })
       || s.name.toLowerCase().indexOf(q) >= 0;
   });
@@ -242,16 +260,31 @@ function slashDraw() {
   list.textContent = '';
   var form = $('composer');
   if (form) form.classList.add('slash-open');
-  var head = el('li', 'slash-head', 'What you can do here. Enter does it, Escape goes back to writing.');
-  head.setAttribute('role', 'presentation');
-  list.appendChild(head);
+  var group = '';
   if (!SL.shown.length) {
+    var head0 = el('li', 'slash-head', 'What you can do here. Enter does it, Escape goes back to writing.');
+    head0.setAttribute('role', 'presentation');
+    list.appendChild(head0);
     var none = el('li', 'slash-none', 'Nothing by that name. Delete the slash to write a message.');
     none.setAttribute('role', 'presentation');
     list.appendChild(none);
   }
   SL.shown.forEach(function (s, i) {
-    var li = el('li', 'slash-item' + (i === SL.at ? ' on' : ''), s.name);
+    if (s.kind !== group) {
+      group = s.kind;
+      var head = el('li', 'slash-head', s.kind === 'cmd'
+        ? "This chat's Claude Code session"
+        : 'What you can do here. Enter does it, Escape goes back to writing.');
+      head.setAttribute('role', 'presentation');
+      list.appendChild(head);
+    }
+    var li = el('li', 'slash-item' + (s.kind === 'cmd' ? ' cmd' : '') + (i === SL.at ? ' on' : ''));
+    if (s.kind === 'cmd') {
+      var c = el('span', 'slash-cmd', s.name);
+      if (s.arg) { c.appendChild(document.createTextNode(' ')); c.appendChild(el('em', 'slash-arg', s.arg)); }
+      li.appendChild(c);
+      li.appendChild(el('span', 'slash-says', s.says));
+    } else li.textContent = s.name;
     li.id = 'slashItem' + i;
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', i === SL.at ? 'true' : 'false');
@@ -262,11 +295,30 @@ function slashDraw() {
   list.hidden = false;
   input.setAttribute('aria-expanded', 'true');
   if (SL.shown.length) input.setAttribute('aria-activedescendant', 'slashItem' + SL.at);
+  // A list longer than the room over the box says there is more, never hides it (designs/code-run-chat).
+  if (list.scrollHeight > list.clientHeight + 4) {
+    var more = el('li', 'slash-more', 'Scroll for more');
+    more.setAttribute('role', 'presentation');
+    list.appendChild(more);
+    list.onscroll = function () { more.hidden = list.scrollTop + list.clientHeight >= list.scrollHeight - 4; };
+  } else list.onscroll = null;
+  var on = $('slashItem' + SL.at);
+  if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
-/** @param {{id: string, name: string}} s */
+/** @param {SlashItem} s */
 function slashDo(s) {
   slashClose();
+  if (s.kind === 'cmd') {
+    // A command with words after it waits in the box for them; one without is sent as typed.
+    if (s.arg && input) {
+      input.value = s.name + ' ';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    } else ccSend(s.name);
+    return;
+  }
   if (input) {
     input.value = '';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -280,7 +332,7 @@ function slashDo(s) {
   else if (s.id === 'guide') goInApp('/guide');
 }
 
-if (easyOn('slash_menu') && input && EASY.slash.length && !FRAMED) {
+if (input && !FRAMED) {
   (function () {
     var box = /** @type {HTMLTextAreaElement} */ (input);
     var list = el('ul', 'slash-list');
@@ -297,7 +349,9 @@ if (easyOn('slash_menu') && input && EASY.slash.length && !FRAMED) {
     box.setAttribute('aria-expanded', 'false');
     box.addEventListener('input', function () {
       var v = box.value;
-      if (v.charAt(0) !== '/' || /\n/.test(v) || v.length > 30) { slashClose(); return; }
+      // Words after the command are being typed: the list is out of the way.
+      if (v.charAt(0) !== '/' || /\s/.test(v) || v.length > 30) { slashClose(); return; }
+      if (!slashAll().length) { slashClose(); return; }
       SL.shown = slashMatch(v.slice(1));
       SL.at = 0;
       slashDraw();
@@ -321,8 +375,10 @@ if (easyOn('slash_menu') && input && EASY.slash.length && !FRAMED) {
     box.addEventListener('blur', function () { window.setTimeout(slashClose, 150); });
     // Said where it is found, in the box's grey words: "/ for more" (`hintPut` in app/chats.js puts
     // it on whenever the words are set; setting them again here tells it this box has the list).
-    box.dataset.slash = '1';
-    box.setAttribute('placeholder', box.getAttribute('placeholder') || '');
+    if (EASY_SLASH) {
+      box.dataset.slash = '1';
+      box.setAttribute('placeholder', box.getAttribute('placeholder') || '');
+    }
   }());
 }
 

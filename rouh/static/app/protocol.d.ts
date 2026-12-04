@@ -18,6 +18,7 @@
 /** Every message the server sends, by type, with its fields (PROTOCOL.md, "Server to client"). */
 export interface ServerMessages {
   ready: { /** The chat's newest row, which the page is up to (`catchUp`). */ last_id?: number | null; session_id: any; voice: any; ears: any; state: any; running: any; tools: any; transcript: any; active_chat: any; answering: any; conflicts: any; one_deploying: any; assets: string;
+    /** The line over the box when Claude Code answers the chat (`claude_code_chats.status_of`). */ claude_code?: ClaudeCodeLine;
     /** When this Rouh started (ms), and whether the one before it stopped on purpose (`rouh/restarts.py`). */
     started?: number; planned?: boolean; orb: any; /** The glass orb's own settings, as `orb` (app/orb3d.js). */ orb3d?: any; browser: any; now: any;
     /** Not in PROTOCOL.md's row until 5 October 2026, sent all along. */
@@ -37,6 +38,8 @@ export interface ServerMessages {
   stt: { text: any; final: any; turn_id?: any; };
   assistant_delta: { text: any; turn_id: any; chat: any; };
   assistant_done: { text: any; usage: any; spent: any; turn_id: any; chat: any; };
+  /** A chat answered by Claude Code: the line over its box, after each answer and command (`claude_code_chats.line_of`, app/codechat.js). */
+  claude_code: ClaudeCodeLine & { chat: string; turn_id?: any; };
   transcript_add: { role: any; text: any; attachments?: any; ts: any; chat: any; id?: number; notice?: boolean;
     /** Said from the phone, on no screen: not drawn in demo mode (`rouh/demo.py`). */
     from_phone?: boolean;
@@ -110,7 +113,8 @@ export interface ServerMessages {
     /** Never on the wire: a move along the strip the page made itself (`stripGo` in app/chats.js). */ local?: boolean;
     /** As on `chats`. */ asked?: number;
     /** The chat already on the tab, drawn again from the top: a branch of its conversation (`branch_redraw`). */ redraw?: boolean;
-    /** With `redraw`: the exchange the branch was taken at, which the page scrolls back to. */ focus?: number; };
+    /** With `redraw`: the exchange the branch was taken at, which the page scrolls back to. */ focus?: number;
+    /** The line over the box when Claude Code answers the chat (`claude_code_chats.status_of`). */ claude_code?: ClaudeCodeLine; };
   chat_peek: { id: string; messages: number; transcript: any[]; marks: any[]; };
   answer_chat: { chat: any; };
   note_sent: { ok: any; parent?: any; note?: any; why?: any; };
@@ -452,4 +456,12 @@ export interface RecallTimeline {
   seed_ids?: string[]; trace?: string;
   used: { id: string; kind: string; title: string; when: 'first' | 'late' | 'next'; }[];
   tokens: number; carried_in: { text: string; items: number; titles: string[]; }[];
+}
+
+/** A chat's Claude Code session as the line over the box draws it (`rouh/claude_code_chats.py` `line_of`). */
+export interface ClaudeCodeLine {
+  on: boolean; model?: string; model_name?: string; effort?: string; session?: string;
+  /** Tokens in the conversation Claude Code holds, and its model's window. */ used?: number; window?: number;
+  /** What the session has cost at list prices; the plan pays. */ usd?: number; answers?: number;
+  commands?: { name: string; arg: string; says: string; }[];
 }

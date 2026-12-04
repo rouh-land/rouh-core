@@ -96,14 +96,25 @@ SET_UP = ("To open every fork in a group of its own, connect your Telegram accou
 
 #: The menu of the private chat, and of Petar in the forks group: (command,
 #: what it does), in the order the menu lists them.
+#: The chat's own commands while Claude Code answers it (`rouh/claude_code_chats.py` `COMMANDS`): written here as
+#: in the box on the screen, they reach the same chat's session (task 216, the same chat from Telegram).
+SESSION_MENU = [
+    ("new", "Start a fresh Claude Code session for this chat"),
+    ("compact", "Shorten the conversation Claude Code holds"),
+    ("btw", "A side question the session does not keep"),
+    ("usage", "What this chat's session has used, and how full it is"),
+    ("status", "This chat's session: model, process and tools"),
+]
 MENU_PRIVATE = [
     ("fork", "Fork this chat: reply to an answer with /fork and the fork's first message"),
     ("cancel", "Put down a fork still waiting for its first message"),
+    *SESSION_MENU,
     ("help", "What I can do here"),
 ]
 MENU_GROUP = [
     ("fork", "Fork this fork: reply to an answer with /fork and the new fork's first message"),
     ("cancel", "Put down a fork still waiting for its first message"),
+    *SESSION_MENU,
     ("help", "What I can do here"),
 ]
 

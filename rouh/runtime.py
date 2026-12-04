@@ -3713,7 +3713,9 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
         with contextlib.suppress(Exception):
             said = {"type": "chat_switched", "chat": row,
                     "transcript": transcript, "older": older, "running": running,
-                    "last_id": last_id, "forks": laid, "asked": tab.asked}
+                    "last_id": last_id, "forks": laid, "asked": tab.asked,
+                    # The line under the message box when Claude Code answers the chat (`claude_code_chats`).
+                    "claude_code": await _claude_code_line(tab, active)}
             if redraw:
                 said["redraw"] = True
                 if focus:
@@ -3729,6 +3731,18 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
     if leaving:
         await incognito_left(leaving)
     return active
+
+
+async def _claude_code_line(tab, chat: str) -> dict:
+    """What the line under the message box says of a chat answered by Claude Code: its model, how full its
+    session is and what it has cost at list prices; ``{"on": False}`` for any other chat (`claude_code_chats`)."""
+    from . import claude_code_chats
+
+    try:
+        return await asyncio.to_thread(claude_code_chats.status_of, getattr(tab, "me", None), chat, config)
+    except Exception:  # noqa: BLE001 - a chat opens without its line
+        log.exception("the Claude Code line of %s could not be read", chat)
+        return {"on": False}
 
 
 async def branch_redraw(chat_id: str, root: int, changed) -> None:
@@ -6377,6 +6391,8 @@ class Session:
                     # so a tab opened or reloaded in the middle of one shows it
                     # working rather than an idle button (`one_deploy.py`).
                     "one_deploying": deployer.busy,
+                    # The line under the message box when Claude Code answers this chat (`claude_code_chats`).
+                    "claude_code": await _claude_code_line(self, self.session_id),
                     # The orb as this person set it, which is theirs rather
                     # than this browser's. Null when they have never saved any,
                     # which is what tells a page that the copy in its own local
@@ -7795,6 +7811,12 @@ class Session:
         for chat_id in plan.get("chats") or []:
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(memory.forget_chat, chat_id)
+        # And their Claude Code sessions: the process, its prompt's file and the record (`claude_code_chats`).
+        if plan.get("chats"):
+            from . import claude_code_chats
+
+            with contextlib.suppress(Exception):
+                await claude_code_chats.forget_chats(self.me, plan["chats"])
         # And whatever was set to happen in any of them at a time: a deleted
         # goal's steps must not go on being done in General.
         if plan.get("chats") and self.me is not None:

@@ -128,7 +128,9 @@ HELP = ("Everything you write to me here is in General, as if you had typed it o
         "/fork followed by words makes it with those words as its first message; /fork "
         "alone asks what it is about, and what you send next is its first message. Not "
         "as a reply, it forks the chat as it stands.\n"
-        "• /cancel: put down a fork that is waiting for its first message.")
+        "• /cancel: put down a fork that is waiting for its first message.\n"
+        "• While Claude Code answers your chats, the chat's own commands work here as in the box on the screen: "
+        "/new, /compact, /btw, /usage, /status, /model and /effort.")
 
 #: What Petar can write to the bot that is not a message to Rouh, each to the
 #: method that does it. `/fork` with words after it is the one that is also a

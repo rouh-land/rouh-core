@@ -624,7 +624,7 @@
      "minutes": 2,
      "summary": [
       "Rouh never sends you a bill. You pay the AI companies directly, in two ways.",
-      "Your Claude or ChatGPT plan pays for Claude Code and Codex: your chats, if you run this Rouh, and long background work. Almost everything else Rouh asks a model is paid per use through your own API keys: the company counts the words, as tokens, and bills your account."
+      "Your Claude plan pays for Claude Code, which answers your chats if you run this Rouh. Your Claude or ChatGPT plan pays for long background work, by Claude Code or Codex. Almost everything else Rouh asks a model is paid per use through your own API keys: the company counts the words, as tokens, and bills your account."
      ],
      "how": [
       "If you run this Rouh, your chats are answered by Claude Code on your Claude plan. Turn on Answer with API in a chat's Settings and they are paid per use through your Anthropic or OpenAI key instead.",
@@ -803,7 +803,7 @@
      "minutes": 3,
      "tag": "Setup",
      "summary": [
-      "Claude Code and Codex can use the monthly plan you already pay for: your runs, and your chats while Claude Code answers them. On a plan they cost nothing per use; they use up the plan's allowance instead."
+      "Claude Code and Codex can use the monthly plan you already pay for: your runs, and, for Claude Code, your chats while it answers them. Codex does runs only; it does not answer chats. On a plan they cost nothing per use; they use up the plan's allowance instead."
      ],
      "how": [
       "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions card under Anatomy, Connections. Press Sign in with Claude and follow its steps.",
@@ -1114,7 +1114,7 @@
      "minutes": 2,
      "summary": [
       "If you run this Rouh, every chat of yours is answered by a live Claude Code session: your main chat, which the purple Chat link opens, and every other chat. It is the same chat as always, with the same messages; only what writes the answers is different.",
-      "Claude Code can do everything a chat can: your mail, calendar, Drive, tasks, the canvas, the live browser and the rest of Rouh's tools, with the same questions before anything is sent or bought. It can also work in your workspace's files. It runs on your Claude plan, so a chat uses the plan's allowance rather than costing per message."
+      "In your chats, Claude Code can do everything a chat can: your mail, calendar, Drive, tasks, the canvas, the live browser and the rest of Rouh's tools, with the same questions before anything is sent or bought. It can also work in your workspace's files. It runs on your Claude plan, so a chat uses the plan's allowance rather than costing per message. Anyone else's chats on Claude Code run on their own Claude plan with Claude Code's own file tools only, not Rouh's: for those, Answer with API."
      ],
      "how": [
       {
@@ -1151,8 +1151,9 @@
       "Turn Answer with API on to have your chats answered by the API instead, paid per message through your key. Turn it off to go back to Claude Code. It holds for every chat of yours from the next message, and nothing in any chat is lost either way.",
       "Each chat keeps its own session. One left alone for a while is put to sleep, and your next message wakes it: the chat shows Resuming the Claude Code session for a moment first.",
       "A change in Settings, such as Simple chat or a switch turned off, reaches the session with your next message, and the chat says what changed.",
-      "An incognito chat is always answered by the API. A message you send while Claude Code is still answering is answered after it, not folded in.",
-      "If someone else runs your Rouh, your chats are answered by the API until you turn Answer with API off, which needs your own Claude plan connected."
+      "An incognito chat is always answered by the API. A message you send while Claude Code is still answering is folded into the answer it is writing.",
+      "If someone else runs your Rouh, your chats are answered by the API until you turn Answer with API off, which needs your own Claude plan connected.",
+      "Type / in the message box for the chat's commands: /new starts a fresh session, /compact shortens it, /model and /effort pick the model and how hard it thinks, /btw asks a side question the session does not keep, /usage and /status say what it has used and how it runs. The line above the message box says the model, how full the conversation is and what it would cost at list prices."
      ],
      "says": [
       "Which of my upcoming meetings need preparing?",

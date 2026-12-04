@@ -36,6 +36,7 @@ import { notify, noteBuild, noticesHeard } from 'app/notices.js';
 import { offlineHeard, offlineRepaint, offlineResults, offlineSocketDown } from 'app/offline.js';
 import { compareShow } from 'app/compare.js';
 import { demoAsk, demoHeard } from 'app/demo.js';
+import { ccHeard } from 'app/codechat.js';
 
 /* ------------------------------------------------------------------ 4 */
 
@@ -522,6 +523,8 @@ function handleMessage(m) {
   switch (m.type) {
     case 'ready':
       S.backoff = 500;
+      // The session line over the box, when Claude Code answers this chat (app/codechat.js).
+      ccHeard('ready', m);
       // Demo mode may have been turned on or off while the socket was away (`rouh/demo.py`).
       demoAsk();
       // What arrived for the chats kept beside this one while the socket was
@@ -862,6 +865,7 @@ function handleMessage(m) {
       // move of the page's own is behind it and is passed over whole; the last
       // is taken as the chat already on screen, which draws nothing.
       if (!m.local && forkBehind(m)) break;
+      ccHeard('chat_switched', m);
       // This tab asked for another chat, and is now in it. Only this tab:
       // another tab, or the phone in the person's hand, stays in its own.
       //
@@ -1025,6 +1029,10 @@ function handleMessage(m) {
       // is not drawn.
       if (S.stopped) break;
       onDelta(m.text || '', m.turn_id);
+      break;
+    case 'claude_code':
+      // How full the chat's Claude Code session is and what it has cost, after an answer (app/codechat.js).
+      ccHeard('claude_code', m);
       break;
     case 'assistant_done':
       noteTurnSign(m.turn_id);

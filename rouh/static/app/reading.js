@@ -752,7 +752,8 @@ function paintPop(d) {
 /** "Answer with API": the switch, off while Claude Code answers (the default since 3 December 2026), and while it
     does, this chat's live session. @param {ClaudeCodeView} cc */
 function claudeCodeSec(cc) {
-  var box = sec('Who answers');
+  // Every chat of the person's, never this one alone (gap 19 of task 216): said in the section's name.
+  var box = sec('Who answers all your chats');
   box.classList.add('reading-cc');
   box.appendChild(row('answer_api', !cc.on, 'Answer with API',
     cc.on ? 'Off: a live Claude Code session answers every chat of yours. On, the model\'s API answers them from the next message; nothing is lost.'

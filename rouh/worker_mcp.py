@@ -780,9 +780,17 @@ def _sweep(folder: str, before: float) -> None:
                 continue
 
 
+#: The pictures the last call of one of Rouh's tools handed back (a chat's own turn, `claude_code_chats.Bridge`),
+#: put beside its words as MCP image content (`_dispatch_method`). One call at a time on this server's stdin.
+_PICTURES: list[dict] = []
+
+
 def _gateway_response(status: int, answer: dict, arguments: dict) -> tuple[str, bool]:
     """Interpret the gateway's answer, saving an attachment when it handed one back."""
     ok = status == 200 and bool(answer.get("ok"))
+    if ok and isinstance(answer.get("images"), list):
+        _PICTURES[:] = [{"type": "image", "data": str(i.get("data") or ""), "mimeType": str(i.get("mimeType") or "image/png")}
+                        for i in answer["images"][:4] if isinstance(i, dict) and i.get("data")]
     if ok and isinstance(answer.get("data"), str):
         return _save(answer, arguments)
     if ok and answer.get("path"):
@@ -885,8 +893,13 @@ def _dispatch_method(method, params) -> tuple:
                                   + case_fix_tools(case_fix_allowed()) + refactor_tools() + update_tools()
                                   + gateway_tools()}, None
     if method == "tools/call":
+        _PICTURES.clear()
         text, failed = _dispatch_tool(params)
-        return _result, _tool_result(text, failed), None
+        result = _tool_result(text, failed)
+        if _PICTURES and not failed:
+            result["content"] += list(_PICTURES)
+        _PICTURES.clear()
+        return _result, result, None
     return _result, None, {"code": -32601, "message": f"Unknown method {method!r}."}
 
 

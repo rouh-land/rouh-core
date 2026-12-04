@@ -1,0 +1,188 @@
+"""The code run chat keeps its Claude Code session in step with the chat.
+
+Petar, 4 December 2026 (task 216), after an audit of the chat answered by a live Claude Code session
+(`rouh/claude_code_chats.py`, `one/claude_live.py`): "fix all of those", with tests on a stand-in Claude Code
+that can be stopped, so they stay fixed. The stand-in is the program's own (`one/tests/fake_claude.py`): a
+live process that answers message after message, can be interrupted, folds in a message written while it
+answers, says back every message it takes, shortens on /compact, forks, and counts tokens and list price for
+its whole process as the real one does (Claude Code 2.1.316, watched that day).
+
+These hold, on the one program's pool of live sessions and on the core's record of each chat:
+
+- a stopped answer keeps the session and its process, and the next message carries on from it;
+- a message written while it answers is folded into that answer;
+- each turn's cost is that turn's, never the process's running total;
+- a session that cannot be carried on is started fresh with the conversation, never knowing nothing;
+- a side question (/btw) leaves the session exactly as it was; /compact is said, never silent;
+- a sign-in that ran out is said as "not connected", so the chat says how to connect again;
+- the core's record moves past every message the session was given, whatever became of its answer, and a
+  new session is given the conversation a turn on the API reads (a fork's parent chat with it);
+- the chat's commands are told apart from its words, and a chat that is not an administrator's is never
+  told it has Rouh's tools.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+from . import check, expect
+
+CODE = Path(__file__).resolve().parent.parent.parent
+FAKE = CODE / "one" / "tests" / "fake_claude.py"
+
+
+def _pool():
+    from one import claude_live
+
+    root = Path(tempfile.mkdtemp(prefix="rouh-check-live-"))
+    fake = root / "claude"
+    fake.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE} \"$@\"\n")
+    fake.chmod(0o755)
+    settings = types.SimpleNamespace(claude=str(fake), data=str(root), runs_dir=str(root), workspace="",
+                                     access="full", socket=str(root / "s.sock"))
+    signed = root / "free-chat" / "users" / "u1" / "claude"
+    signed.mkdir(parents=True, exist_ok=True)
+    (signed / ".fake-signed-in").touch()
+    return claude_live.Pool(settings, None, {})
+
+
+def _t(words: str) -> list[dict]:
+    return [{"type": "text", "text": words}]
+
+
+@check("code_run_chat", "a code run chat's session survives Stop, steering, loss and side questions",
+       "on a stand-in Claude Code: Stop keeps the session and the next message carries on; a message sent while "
+       "it answers is folded in; each turn costs its own; a lost session is told the conversation; /btw leaves the "
+       "session as it was; /compact is said; a sign-in that ran out says not connected")
+def live_pool() -> None:
+    expect(FAKE.is_file(), f"the stand-in Claude Code is not at {FAKE}")
+    os.environ["FAKE_CLAUDE_WORD_SECONDS"] = "0.15"
+    from one import rules
+
+    async def go() -> None:
+        pool = _pool()
+        events: list[dict] = []
+        push = events.append
+        try:
+            a = await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("hello one"), push=push)
+            expect("start of our session" in a["text"], f"the first answer was {a['text'][:120]!r}")
+            expect(any(e.get("k") == "sent" for e in events), "the program never said the session had the message")
+            session = a["session"]
+            b = await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("second"), session=session,
+                                push=push)
+            expect(b["live"], "the second message did not reach the same live process")
+            expect(abs(b["list_usd"] - 0.02) < 1e-6, f"the second turn cost {b['list_usd']}, not its own 0.02")
+            # Steering: written while it answers, folded into the same answer.
+            turn = asyncio.ensure_future(pool.turn(chat_id="c1", user="u1", connection="own",
+                                                   message=_t("SLOW third"), session=session, push=push))
+            await asyncio.sleep(0.6)
+            took = await pool.steer(chat_id="c1", user="u1", message=_t("steered words"))
+            c = await turn
+            expect(took and "steered words" in c["text"], f"the steered message was not folded in: {c['text'][:200]!r}")
+            # Stop: the answer is interrupted, the process and the session go on.
+            turn = asyncio.ensure_future(pool.turn(chat_id="c1", user="u1", connection="own",
+                                                   message=_t("SLOW fourth"), session=session, push=push))
+            await asyncio.sleep(0.6)
+            turn.cancel()
+            try:
+                await turn
+            except asyncio.CancelledError:
+                pass
+            d = await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("fifth"), session=session,
+                                push=push)
+            expect(d["live"], "after Stop the process was not kept")
+            expect("Before that you said: SLOW fourth" in d["text"], f"after Stop the session lost its place: {d['text'][:200]!r}")
+            # /compact is said.
+            events.clear()
+            await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("/compact"), session=session,
+                            push=push)
+            expect(any(e.get("k") == "compacted" for e in events), "/compact was not said")
+            # /btw: a fork; the session itself does not keep it.
+            f = await pool.btw(chat_id="c1", user="u1", connection="own", message=_t("BTWWORDS what colour"),
+                               session=session, push=push)
+            expect(f["forked"] and f["session"] != session, "/btw did not run on a fork of the session")
+            g = await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("after the fork"),
+                                session=session, push=push)
+            expect("BTWWORDS" not in g["text"], f"the session kept the side question: {g['text'][:200]!r}")
+            # A lost session: started fresh, told the conversation.
+            await pool.close(user="u1", chats=["c1"])
+            h = await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("after a loss"),
+                                session="00000000-0000-4000-8000-000000000000", push=push,
+                                history="The person: earlier words")
+            expect(h["lost"] and "given the conversation so far" in h["text"],
+                   f"a lost session was not told the conversation: {h['text'][:200]!r}")
+            # A sign-in that ran out.
+            try:
+                await pool.turn(chat_id="c1", user="u1", connection="own", message=_t("SIGNEDOUT"),
+                                session=h["session"], push=push)
+                expect(False, "a sign-in that ran out was answered as if nothing was wrong")
+            except rules.Refused as exc:
+                expect(str(exc).startswith("not-connected"), f"a sign-in that ran out said {exc}")
+        finally:
+            await pool.close(user="u1")
+
+    asyncio.run(asyncio.wait_for(go(), 120))
+
+
+def _say(chat_id: str, *lines: str) -> None:
+    from rouh.models.memory import TranscriptMessage
+
+    for i, text in enumerate(lines):
+        mine = i % 2 == 0
+        TranscriptMessage.objects.create(session_id=chat_id, ts=time.time(), role="user" if mine else "assistant",
+                                         content=json.dumps(text if mine else [{"type": "text", "text": text}]))
+
+
+@check("code_run_chat", "the chat's record of what its session has seen stays in step",
+       "the record moves past every message the session was given; a session that carries on is sent only what "
+       "came since; a new one the conversation a turn on the API reads, a fork's parent with it; /new starts from "
+       "the next message; a deleted chat's record goes", needs_db=True)
+def session_record() -> None:
+    from rouh import claude_code_chats as cc, conversations, forks
+    from rouh.runtime import memory
+
+    brain = types.SimpleNamespace(memory=memory, cfg=None)
+    who = types.SimpleNamespace(org_id="", user_id="selfcheck-cc")
+    chat = "chat-selfcheck-cc-" + str(int(time.time() * 1000))
+    conversations.ensure_chat(chat)
+    _say(chat, "the parent says plums", "Noted, plums.")
+    expect("plums" in cc._missed(brain, chat, {}), "a new session is not told the conversation")
+    record: dict = {}
+    cc._seen(who, chat, record, "11111111-1111-4111-8111-111111111111", {"model": "m"})
+    expect(cc._missed(brain, chat, cc._record(who, chat)) == "", "a session is sent what it has seen again")
+    _say(chat, "and figs", "Figs too.")
+    expect("figs" in cc._missed(brain, chat, cc._record(who, chat)) and
+           "plums" not in cc._missed(brain, chat, cc._record(who, chat)),
+           "a session that carries on is not sent only what came since")
+    fork = forks.make(chat)
+    expect("plums" in cc._missed(brain, fork, {}), "a fork's new session is not told its parent's conversation")
+    cc._after_command(who, chat, "/new", True)
+    expect(cc._missed(brain, chat, cc._record(who, chat)) == "", "after /new the session is sent the old conversation")
+    asyncio.run(cc.forget_chats(who, [chat]))
+    expect(cc._record(who, chat) == {}, "a deleted chat's record is still kept")
+
+
+@check("code_run_chat", "the chat's commands and tools are said truly",
+       "Rouh's commands are told apart from words and from paths; anybody's chat but an administrator's is told "
+       "it has no Rouh tools; a tool's picture reaches Claude Code as a picture")
+def commands_and_words() -> None:
+    from rouh import claude_code_chats as cc
+
+    expect(cc.command_of("/usage") == ("/usage", ""), "/usage is not a command")
+    expect(cc.command_of("/model sonnet") == ("/model", "sonnet"), "/model sonnet is not read")
+    expect(cc.command_of("what is /usage") is None, "words with a slash were taken for a command")
+    expect(cc.bare_of("/context") and not cc.bare_of("/home/rouh/file"), "Claude Code's own commands or paths misread")
+    own = cc.system_for("own", {})
+    expect(cc.NO_TOOLS in own and "mcp__rouh__show_on_screen" not in own,
+           "a chat on a person's own plan is told it has Rouh's tools")
+    expect("mcp__rouh__" in cc.system_for("rouh", {}), "an administrator's chat is not told of Rouh's tools")
+    images, rest = cc.pictures_of([{"type": "text", "text": "a shot"},
+                                   {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}])
+    expect(images == [{"data": "AAAA", "mimeType": "image/png"}] and len(rest) == 2,
+           "a tool's picture is not handed on as a picture")

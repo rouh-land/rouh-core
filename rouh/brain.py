@@ -1403,6 +1403,13 @@ class Brain:
         except Exception:  # noqa: BLE001 - the API answers, as it always did
             log.exception("whether %s is answered by Claude Code could not be read", session_id)
             on_claude_code = False
+        # One of Rouh's own commands in a chat on Claude Code (`claude_code_chats.COMMANDS`: /new, /compact, /model
+        # ...), answered before anything is looked up, and never told to the session.
+        command = claude_code_chats.command_of(user_content) if on_claude_code and not note else None
+        if command is not None:
+            if asyncio.isfuture(model):
+                model.cancel()
+            return await claude_code_chats.command(self, session_id, question, command, emit, stop, on_sentence)
         # The cheap seed lookup in Synapse Master, started now so that it runs
         # beside everything the turn does before its first request (D84).
         # Neither on the stage in demo mode, which is told nothing of the person's memory (`rouh/demo.py`).
@@ -1436,10 +1443,6 @@ class Brain:
         # The goals part of the system prompt, which reads every goal and its plan,
         # worked out beside the router too rather than after it (`_goals_block`).
         goals_early = asyncio.ensure_future(asyncio.to_thread(_goals_block, session_id)) if sealed is None else None
-        if on_claude_code and asyncio.isfuture(model):
-            # No model of the API answers it, so the router's decision is not waited for.
-            model.cancel()
-            model = None
         if asyncio.isfuture(model):
             pending = model
             trace = turntrace.current()
@@ -1465,8 +1468,11 @@ class Brain:
                               turn_id=turn_id or "turn-" + uuid.uuid4().hex[:12]):
                 if on_claude_code:
                     found, remembered = await memory_for_turn(session_id, seeds, recall, time.monotonic())
+                    # The model the turn was started on counts (the choice beside the message box, a tier picked
+                    # for this answer, the Auto router's decision): its tier's Anthropic model answers.
                     return await claude_code_chats.turn(self, session_id, question, user_content, emit, stop,
-                                                        on_sentence, found, remembered)
+                                                        on_sentence, found, remembered, model=model, steer=steer,
+                                                        bare=claude_code_chats.bare_of(user_content))
                 return await self._turn(session_id, user_content, emit, on_sentence,
                                         model, stop, answer_now, question, seeds, recall,
                                         steer)

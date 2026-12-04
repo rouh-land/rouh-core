@@ -5420,7 +5420,7 @@
   },
   "free-chat": {
    "name": "Free Chat",
-   "what": "Chats answered by a Claude Code session on the person's plan instead of the API: the strip, the options and the one program's claude_chat; and Claude Code as the default answer of an administrator's ordinary chats (Answer with API switches a person back), which answers them with a live Claude Code session per chat (claude_live).",
+   "what": "Chats answered by a Claude Code session on the person's plan instead of the API: the strip, the options and the one program's claude_chat; and Claude Code as the default answer of an administrator's ordinary chats (Answer with API switches a person back), which answers them with a live Claude Code session per chat (claude_live), with the session kept in step through Stop, errors, forks and edits, steering while it answers, the chat's slash commands and its session line over the box.",
    "files": [
     "rouh/freechat.py",
     "rouh/web/freechat.py",
@@ -5431,7 +5431,10 @@
     "one/claude_live.py",
     "rouh/claude_code_chats.py",
     "rouh/genes/manifests/free-chat.json",
-    "designs/free-chat/**"
+    "designs/free-chat/**",
+    "rouh/static/app/codechat.js",
+    "rouh/selfcheck/code_run_chat.py",
+    "designs/code-run-chat/**"
    ]
   },
   "n62-brief-recent": {

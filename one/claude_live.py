@@ -26,6 +26,19 @@ the core keeps it with the chat.
   its `signature`; a message whose differ (another model, Rouh's rules changed, a switch of the chat's Chat
   Options, which the core sends as ``tools`` and ``stamp``) ends the old process and resumes the same session
   in a new one, so nothing is forgotten.
+* **Talking while it answers is steering** (Petar, 4 December 2026, task 216: Hermes and OpenClaw both let
+  the person send while it works). A message the core sends with ``steer`` while a turn is being read is
+  written into the same process at once (`Pool.steer`), which Claude Code folds into the answer it is
+  writing. The process repeats every message it takes (``--replay-user-messages``), so a message written
+  just after its answer ended is known by its missing echo, and read as one more answer of the same turn.
+* **What a turn cost, and how full the session is.** Claude Code's ``result`` counts tokens and list price
+  for its whole process, so each turn is the difference from the last (`Live.per_turn`); the size of the
+  conversation is the last request's own count, out of the model's window (``context``). Claude Code
+  shortening its conversation (``/compact``, or by itself when it is full) is pushed as ``compacted`` and
+  said in the chat, never silent.
+* **A side question forks the session** (`Pool.btw`, the chat's ``/btw``): Claude Code is asked once in print
+  mode with ``--resume`` and ``--fork-session``, so it knows the whole conversation and the session itself
+  is left exactly as it was.
 * **The same rules as a free chat.** Who may use which Claude Code connection, its environment, its
   folder or checkout of the workspace, the job it runs as and the events it pushes are `claude_chat`'s
   own (`session_env`, `status`, `Checkout`, `Reading`, `argv_for`), unchanged.
@@ -45,8 +58,8 @@ from typing import Any, Callable
 
 from . import rules
 from .claude_chat import (CONNECTIONS, NOT_CONNECTED, ROUH_NOT_CONNECTED, SESSION_ID, USER_ID, CHAT_ID, Checkout,
-                          Reading, _browser_config, _carry_session, argv_for, content_of, folder_for, session_env,
-                          status)
+                          Reading, _browser_config, _carry_session, _one_try, argv_for, content_of, folder_for,
+                          session_env, status)
 from .claude_ask import find_claude
 
 log = logging.getLogger("one.claude_live")
@@ -63,6 +76,58 @@ MOST_SECONDS = 3600
 JOB_ID = re.compile(r"^cc-[A-Za-z0-9_.-]{1,78}$")
 #: A time zone's name as the core sends it ("Europe/Sofia", "UTC").
 TZ_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]{0,30}(?:/[A-Za-z0-9_+-]{1,30}){0,2}$")
+#: What Claude Code says when its sign-in has run out or was taken away, in a turn: the turn is refused as
+#: "not connected", so the chat says how to connect again rather than an error.
+SIGNED_OUT = re.compile(r"invalid api key|please run /login|oauth token has expired|not logged in|"
+                        r"authentication_error|invalid bearer token|401 unauthorized|login required", re.I)
+#: The longest a side question (``/btw``) may take.
+BTW_SECONDS = 300
+
+
+class LiveReading(Reading):
+    """`Reading`, with what only a live process says: the messages it took (their echo), the size of the
+    conversation after each request, the model's window, and Claude Code shortening its conversation."""
+
+    def __init__(self, push, own: bool = True) -> None:
+        super().__init__(push, own=own)
+        #: How many messages written to the process it has taken (``--replay-user-messages``).
+        self.echoed = 0
+        #: The tokens the last request read: how full the conversation is now.
+        self.context = 0
+        self.window = 0
+
+    async def line(self, raw: str) -> None:
+        text = raw.strip()
+        event = None
+        if text.startswith("{"):
+            with contextlib.suppress(ValueError):
+                event = json.loads(text)
+        if isinstance(event, dict):
+            kind, sub = event.get("type"), event.get("subtype")
+            if kind == "user" and event.get("isReplay"):
+                self.echoed += 1
+                return
+            if kind == "assistant":
+                u = (event.get("message") or {}).get("usage") or {}
+                used = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens",
+                                                         "cache_creation_input_tokens"))
+                if used:
+                    self.context = used
+            elif kind == "system" and sub == "status":
+                if event.get("status") == "compacting":
+                    await self._send({"k": "compacting"})
+                return
+            elif kind == "system" and sub == "compact_boundary":
+                meta = event.get("compact_metadata") or {}
+                self.context = int(meta.get("post_tokens") or 0) or self.context
+                await self._send({"k": "compacted", "trigger": str(meta.get("trigger") or ""),
+                                  "pre": int(meta.get("pre_tokens") or 0), "post": int(meta.get("post_tokens") or 0)})
+                return
+            elif kind == "result":
+                for u in (event.get("modelUsage") or {}).values():
+                    if isinstance(u, dict):
+                        self.window = max(self.window, int(u.get("contextWindow") or 0))
+        await super().line(raw)
 
 
 class Live:
@@ -82,6 +147,14 @@ class Live:
         self.lock = asyncio.Lock()
         self.err: list[str] = []
         self._eating: asyncio.Task | None = None
+        #: The turn being read now, and how many messages were written to the process for it (its own and
+        #: every one steered in): a message is steered only while this is set (`Pool.steer`).
+        self.reading: LiveReading | None = None
+        self.written = 0
+        #: Claude Code's running totals for this process (`per_turn`), and the conversation's size.
+        self.totals: dict[str, float] = {}
+        self.context = 0
+        self.window = 0
 
     def alive(self) -> bool:
         return self.proc is not None and self.proc.returncode is None
@@ -96,6 +169,7 @@ class Live:
             stderr=asyncio.subprocess.PIPE, env=env, limit=32 << 20, start_new_session=True)
         self.started_at = time.time()
         self.turns = 0
+        self.totals = {}
         if self.job and holders is not None:
             # The process is its job's for as long as it lives, as a run's holder is its run's
             # (`claude_chat._one_try`): the run door and the control socket know it by its pid.
@@ -158,15 +232,39 @@ class Live:
                 return
 
     async def read_turn(self, reading: Reading) -> bool:
-        """Claude Code's lines for one turn, until its ``result``: True, or False when the process ended first."""
+        """Claude Code's lines for one turn, until its ``result``: True, or False when the process ended first.
+        A ``result`` that comes before every message written for the turn was taken is not its end: a message
+        steered in just after an answer ended is answered next, and is read as part of the same turn."""
         assert self.proc is not None and self.proc.stdout is not None
         while True:
             raw = await self.proc.stdout.readline()
             if not raw:
                 return False
             await reading.line(raw.decode("utf-8", "replace"))
-            if reading.foreign or reading.result:
+            if reading.foreign:
                 return True
+            if reading.result:
+                if isinstance(reading, LiveReading) and reading.echoed < self.written and not reading.result.get(
+                        "is_error"):
+                    reading.result = {}
+                    continue
+                return True
+
+    def per_turn(self, result: dict) -> dict:
+        """This turn's tokens and list price: Claude Code's totals for the process now, less what they were at
+        the end of its last turn."""
+        now = {"input": 0.0, "output": 0.0, "cache_read": 0.0, "cache_write": 0.0,
+               "usd": float(result.get("total_cost_usd") or 0)}
+        for u in (result.get("modelUsage") or {}).values():
+            if not isinstance(u, dict):
+                continue
+            now["input"] += int(u.get("inputTokens") or 0)
+            now["output"] += int(u.get("outputTokens") or 0)
+            now["cache_read"] += int(u.get("cacheReadInputTokens") or 0)
+            now["cache_write"] += int(u.get("cacheCreationInputTokens") or 0)
+        before = self.totals
+        self.totals = now
+        return {k: max(0.0, v - float(before.get(k) or 0)) for k, v in now.items()}
 
 
 class Pool:
@@ -206,26 +304,106 @@ class Pool:
         now = time.monotonic()
         return [{"chat": o.chat, "user": o.user, "pid": o.proc.pid if o.proc else 0, "alive": o.alive(),
                  "session": o.session, "turns": o.turns, "busy": o.busy, "idle_s": int(now - o.used_at),
-                 "started_at": o.started_at}
+                 "started_at": o.started_at, "context": o.context, "window": o.window}
                 for o in self.live.values() if not user or o.user == user]
 
-    async def close(self, *, user: str = "", chats: list[str] | None = None) -> int:
-        """End these chats' processes, or every one of this user's: Rouh's switch turned off."""
+    async def close(self, *, user: str = "", chats: list[str] | None = None, why: str = "", forget: bool = False,
+                    now: bool = False) -> int:
+        """End these chats' processes, or every one of this user's: Rouh's switch turned off, the person signed
+        out, a fresh session asked for (``/new``), or the chat deleted, which ``forget``s its system prompt's
+        file too. ``now`` interrupts a turn being answered rather than waiting for it."""
         gone = 0
         for key, one in list(self.live.items()):
-            if (chats and one.chat in chats) or (not chats and user and one.user == user):
+            if (chats and one.chat in chats and (not user or one.user == user)) or (not chats and user and one.user == user):
+                if now and one.busy and one.alive():
+                    await one.end(self.holders, why or "it was closed")
                 async with one.lock:
                     self.live.pop(key, None)
                     if one.alive():
                         gone += 1
-                    await one.end(self.holders, "Rouh's switch turned it off")
+                    await one.end(self.holders, why or "Rouh's switch turned it off")
+        if forget:
+            for chat in chats or []:
+                if CHAT_ID.match(chat or ""):
+                    with contextlib.suppress(OSError):
+                        (Path(self.s.data) / "free-chat" / "prompts" / f"{chat}.txt").unlink()
         return gone
+
+    async def steer(self, *, chat_id: str, user: str, message: Any) -> bool:
+        """A message the person sent while this chat's answer is being written, written into its process at
+        once: Claude Code folds it into that answer. False when no answer of the chat is being read now (it
+        has ended, or not begun), and the core answers it as the next message."""
+        one = self.live.get(f"{user}/{chat_id}")
+        if one is None or one.reading is None or not one.alive():
+            return False
+        content = content_of(message)
+        try:
+            await one.write({"type": "user", "message": {"role": "user", "content": content}})
+        except Exception:  # noqa: BLE001 - a process that went away takes nothing
+            return False
+        one.written += 1
+        log.info("chat %s: a message was steered into its answer", one.chat)
+        return True
+
+    def status_of(self, *, chat_id: str, user: str) -> dict:
+        """What ``/status`` says of a chat's process: whether it is running, answering, and how full it is."""
+        one = self.live.get(f"{user}/{chat_id}")
+        if one is None:
+            return {"alive": False}
+        return {"alive": one.alive(), "busy": one.busy, "pid": one.proc.pid if one.proc else 0,
+                "session": one.session, "turns": one.turns, "context": one.context, "window": one.window,
+                "idle_s": int(time.monotonic() - one.used_at), "started_at": one.started_at}
+
+    async def btw(self, *, chat_id: str, user: str, connection: str, message: Any, session: str = "",
+                  options: dict | None = None, push: Callable[[dict], Any]) -> dict[str, Any]:
+        """A side question (``/btw``): Claude Code asked once, on a fork of the chat's session, so it knows the
+        whole conversation and the session goes on exactly as it was. Only reading tools, and none of Rouh's."""
+        options = options or {}
+        if not CHAT_ID.match(chat_id or "") or not USER_ID.match(user or ""):
+            raise rules.Refused("claude_live needs a chat id and its user")
+        if connection not in CONNECTIONS:
+            raise rules.Refused("a live chat runs on Rouh's connection or the person's own")
+        binary = find_claude(self.s.claude)
+        if not binary:
+            raise rules.Refused("Claude Code is not on this machine for the worker's user")
+        env = session_env(self.s, user, connection)
+        tz = str(options.get("tz") or "")
+        if TZ_NAME.match(tz):
+            env["TZ"] = tz
+        if not (await status(binary, env, connection)).get("connected"):
+            raise rules.Refused(ROUH_NOT_CONNECTED if connection == "rouh" else NOT_CONNECTED)
+        # Where the chat's session lives: its live process's folder (a job's checkout of the workspace) when it
+        # has one, so Claude Code finds the session there, else the chat's own folder.
+        one = self.live.get(f"{user}/{chat_id}")
+        folder = one.folder if one is not None and one.folder is not None and one.folder.is_dir() \
+            else folder_for(self.s, chat_id, "own", user)
+        session = session if SESSION_ID.match(session or "") else ""
+        _carry_session(env, session, folder)
+        argv = argv_for(binary, model=str(options.get("model") or ""), effort=str(options.get("effort") or ""),
+                        may="read", system="", session=session, browser=None)
+        if session:
+            argv.append("--fork-session")
+        reading, code, said = await _one_try(argv, folder, content_of(message), push, BTW_SECONDS, env,
+                                             own=connection == "own")
+        if reading.foreign:
+            raise rules.Refused(f"{NOT_CONNECTED} Claude Code was signed in with {reading.foreign}.")
+        if not reading.result and not reading.text:
+            if SIGNED_OUT.search(said or ""):
+                raise rules.Refused(ROUH_NOT_CONNECTED if connection == "rouh" else NOT_CONNECTED)
+            last = ((said or "").strip().splitlines() or ["it stopped"])[-1]
+            raise rules.Refused(f"Claude Code could not answer: {last[:300]}")
+        got = reading.answer()
+        got["forked"] = bool(session)
+        return got
 
     # -- a turn ------------------------------------------------------------------------------
 
     async def turn(self, *, chat_id: str, user: str, connection: str, message: Any, session: str = "",
                    options: dict | None = None, job: str = "", system: str = "",
-                   push: Callable[[dict], Any], timeout: float = 1800) -> dict[str, Any]:
+                   push: Callable[[dict], Any], timeout: float = 1800, history: str = "") -> dict[str, Any]:
+        """One message of a chat, answered by its live process. ``history`` is the chat's conversation as
+        words, given to a session that has to be started fresh because the one asked for is lost, so it is
+        never started knowing nothing."""
         options = options or {}
         if not CHAT_ID.match(chat_id or "") or not USER_ID.match(user or ""):
             raise rules.Refused("claude_live needs a chat id and its user")
@@ -246,7 +424,7 @@ class Pool:
             one.busy = True
             try:
                 return await self._turn(one, content, session if SESSION_ID.match(session or "") else "",
-                                        options, system, push, wait)
+                                        options, system, push, wait, history=str(history or ""))
             finally:
                 one.busy = False
                 one.used_at = time.monotonic()
@@ -315,6 +493,8 @@ class Pool:
         argv = argv_for(binary, model=model, effort=effort, may=may, system="", session=session,
                         browser={"on": True} if browser_on else None, mcp_file=mcp_file, as_job=bool(one.job),
                         tools=json.loads(tools))
+        # Every message it takes is said back, so a turn knows which of its steered messages were answered.
+        argv.append("--replay-user-messages")
         if system.strip():
             # In a file of its own, never on the command line: Rouh's whole system prompt is long, and a
             # file kept beside the chat's own Claude Code folder, never in the workspace it may commit.
@@ -331,7 +511,7 @@ class Pool:
                  f"resuming session {session}" if session else "starting a new session")
 
     async def _turn(self, one: Live, content: list[dict], session: str, options: dict, system: str, push,
-                    wait: float) -> dict[str, Any]:
+                    wait: float, history: str = "") -> dict[str, Any]:
         began = time.monotonic()
         parts, env, signature = await self._ready(one, options, system)
         # The session the core keeps wins over the one this process has, only when the process has none or
@@ -355,15 +535,21 @@ class Pool:
                 # Main as it is now under the live process, as a free chat's checkout before every message.
                 await one.checkout.sync()
             await one.drain_stale()
-            reading = Reading(push, own=one.connection == "own")
+            reading = LiveReading(push, own=one.connection == "own")
             await one.write({"type": "user", "message": {"role": "user", "content": content}})
+            one.written, one.reading = 1, reading
+            # The session has the message now: whatever becomes of the answer, the core counts it as seen.
+            await _push(push, {"k": "sent", "session": one.session or session})
             try:
                 finished = await asyncio.wait_for(one.read_turn(reading), wait)
             except BaseException:
                 # Stopped (the core closed its connection) or out of time: the answer is interrupted, the
                 # session and its process kept.
+                one.reading = None
                 await asyncio.shield(self._interrupt(one, reading))
                 raise
+            finally:
+                one.reading = None
             if reading.foreign:
                 await one.end(self.holders, "not the person's own subscription")
                 raise rules.Refused(f"{NOT_CONNECTED} Claude Code was signed in with {reading.foreign}, not your "
@@ -375,10 +561,16 @@ class Pool:
             await one.end(self.holders, "it ended in the middle of a turn")
             if reading.text:
                 break
+            if SIGNED_OUT.search(said):
+                raise rules.Refused(ROUH_NOT_CONNECTED if one.connection == "rouh" else NOT_CONNECTED)
             if (one.session or session) and "no conversation found" in said.lower() and not lost:
                 log.warning("chat %s: session %s could not be carried on; starting a fresh one", one.chat,
                             one.session or session)
                 session, one.session, lost = "", "", True
+                if history.strip():
+                    # The fresh session is told the conversation it lost, never started knowing nothing.
+                    content = [{"type": "text", "text": "<rouh_context>\nThis chat's conversation so far, from "
+                                "before this session:\n\n" + history.strip() + "\n</rouh_context>"}] + list(content)
                 await _push(push, {"k": "lost"})
                 continue
             if was_live and attempt == 1:
@@ -391,7 +583,19 @@ class Pool:
         one.turns += 1
         if reading.session:
             one.session = reading.session
+        result = dict(reading.result)
         got = reading.answer()
+        if got.get("error") and SIGNED_OUT.search(str(got["error"])):
+            raise rules.Refused(ROUH_NOT_CONNECTED if one.connection == "rouh" else NOT_CONNECTED)
+        spent = one.per_turn(result)
+        got["usage"] = {"input_tokens": int(spent["input"] + spent["cache_read"] + spent["cache_write"]),
+                        "output_tokens": int(spent["output"]), "fresh_input": int(spent["input"]),
+                        "cache_read": int(spent["cache_read"]), "cache_write": int(spent["cache_write"])}
+        got["list_usd"] = round(spent["usd"], 6)
+        one.context = reading.context or one.context
+        one.window = reading.window or one.window
+        got["context"] = {"used": one.context, "window": one.window}
+        got["steered"] = max(0, one.written - 1)
         got.update(fresh=not resumed and not was_live, lost=lost, resumed=resumed, live=was_live,
                    pid=one.proc.pid if one.proc else 0, turns_in_process=one.turns,
                    ms=int((time.monotonic() - began) * 1000), folder=str(one.folder or ""))
@@ -404,6 +608,11 @@ class Pool:
         """Claude Code's own interrupt, and its stopped turn's ``result`` read and dropped; a process that does
         not answer it is killed, and resumed at the next message."""
         if not one.alive():
+            return
+        if isinstance(reading, LiveReading) and reading.echoed < one.written:
+            # A message steered in and not taken yet would be answered after the interrupt, with nobody reading:
+            # the process goes, and the next message resumes the session.
+            await one.end(self.holders, "stopped with a message still waiting in it")
             return
         try:
             await one.write({"type": "control_request", "request_id": f"stop-{int(time.time() * 1000)}",

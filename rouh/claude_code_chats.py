@@ -54,8 +54,31 @@ What that is here:
   its reply reaches the person, last in its context (`_came_line`); the person's clock, which its process runs in
   (``TZ``, `_zone_name`); and the most used of Rouh's tools loaded from the start (`ALWAYS_LOADED`). Claude
   Code's own tools all stay.
-- **Not the same yet**: a message sent while Claude Code is answering is answered after it rather than folded
-  in, and a spoken turn has no turn marks (Claude Code answers every message as finished).
+- **The session record stays in step with the chat** (Petar, 4 December 2026, task 216: "fix all of those").
+  The record says which of the chat's messages the session has seen (``upto``), and it is moved on whatever
+  becomes of a turn once its message reached the process (the one program says ``sent``): finished, stopped,
+  failed or talked over (`_seen`). Before, only a finished turn moved it, so the next message sent the stopped
+  question and half answer again as if new. A session that is new, or started again because the one asked for
+  was lost, is given the conversation as a turn on the API reads it (`memory.history`: Chat Options' history
+  switches, a fork's parent chats), never only the newest messages. A message edited or answered again starts
+  the session again from before that message (``rewind``), so Claude Code never holds the old question and
+  answer. Deleting a chat ends its process and forgets its record (`forget_chats`).
+- **Talking while it answers** steers it, as Hermes and OpenClaw do: what the person sends while the answer is
+  being written goes into the same Claude Code process at once, which folds it into that answer (`_steer_in`,
+  `one/claude_live.py` `Pool.steer`), and is written into the conversation where it was taken, as on the API.
+- **Slash commands** in the message box (`COMMANDS`): ``/new``, ``/compact``, ``/model``, ``/effort``, ``/btw``,
+  ``/usage``, ``/status`` and ``/help`` are Rouh's, answered here (`command`); any other ``/word`` goes to
+  Claude Code bare, so its own commands (``/context``, ``/cost``) answer as they do in a terminal.
+- **What it costs and how full it is.** Each turn's tokens are written down as any turn's are
+  (`memory.note_spend`), at no cost since the plan pays, with what they would cost at list prices; the chat's
+  line under the message box says the model, how full the conversation is and the session's list price so far
+  (`status_of`, the ``claude_code`` message), and Claude Code shortening its conversation is said in the chat.
+- **The model beside the message box counts.** Cheap, Smart or Auto (and a tier picked for one answer) answers
+  on that tier's Anthropic model (`anthropic_for`); ``/model`` sets a model for the chat's session itself.
+- **Claude Code's own steps ask exactly as before**: nothing new asks (Petar, 4 December 2026: "don't add extra
+  Allow / Always / Deny buttons"). Rouh's own tools keep their confirmations, as on the API.
+- **Not the same yet**: a spoken turn has no turn marks (Claude Code answers every message as finished; what
+  is said next while it answers steers it).
 """
 from __future__ import annotations
 
@@ -238,22 +261,59 @@ def scope(job_id: str):
     return (row, who) if who is not None else None
 
 
-def options_for(chat: str, user_id: str, cfg) -> dict:
+def runnable() -> list[str]:
+    """The models Claude Code runs: Anthropic's (`freechat.models`)."""
+    from . import freechat
+
+    return [m["id"] for m in freechat.models()]
+
+
+def anthropic_for(model: str, cfg=None) -> str:
+    """The model Claude Code answers with for `model`: itself when Claude Code runs it, else the first Anthropic
+    model of the tier it is on (Cheap's, Smart's), so the choice beside the message box counts here too;
+    "" when it is on no tier."""
+    from . import modeldefaults
+
+    ids = runnable()
+    if not model or model in ids:
+        return model or ""
+    with contextlib.suppress(Exception):
+        now = modeldefaults.Now(None, cfg)
+        for tier in modeldefaults.TIERS:
+            listed = list(now.tier(tier) or [])
+            if model in listed:
+                for m in listed:
+                    if m in ids:
+                        return m
+    return ""
+
+
+def options_for(chat: str, user_id: str, cfg, picked: str = "", record: dict | None = None) -> dict:
     """What a chat's session runs with: a free chat's defaults for this person (`freechat.defaults`), on the
-    chat's own Anthropic model when its tier has one; ``wanted`` is the chat's own model, which Claude Code
-    cannot run when it is not Anthropic's (said in the chat, `_changes`)."""
+    model of the chat's own choice beside the message box, or of the tier picked for this answer (`picked`,
+    the Auto router's decision included): that model when Claude Code runs it, else its tier's Anthropic model
+    (`anthropic_for`). A model or level set with ``/model`` or ``/effort`` (kept in the chat's record) wins.
+    ``wanted`` is the model the choice named, which Claude Code may not run (said in the chat, `_model_note`)."""
     from . import chatkinds, freechat, modelstandard
 
     opts = freechat.defaults(user_id)
     opts["wanted"] = ""
+    record = record or {}
     with contextlib.suppress(Exception):
-        model = chatkinds.model_for(chat, cfg)
-        opts["wanted"] = str(model or "")
-        if model in [m["id"] for m in freechat.models()]:
+        wanted = str(picked or chatkinds.model_for(chat, cfg) or "")
+        opts["wanted"] = wanted
+        model = anthropic_for(wanted, cfg)
+        own = str(record.get("model_pick") or "")
+        if own in runnable():
+            model, opts["wanted"] = own, own
+        if model:
             opts["model"] = model
             level = modelstandard.effort(model) or ""
             if level in dict(freechat.EFFORTS):
                 opts["effort"] = level
+    effort = str(record.get("effort_pick") or "")
+    if effort in dict(freechat.EFFORTS):
+        opts["effort"] = effort
     return opts
 
 
@@ -303,7 +363,9 @@ def _changes(before: dict, now: dict) -> list[str]:
         said.append(f"{n} rule{'s' if n != 1 else ''} or item{'s' if n != 1 else ''} turned off one by one"
                     if n else "nothing turned off one by one any more")
     if before.get("model") and before.get("model") != now.get("model"):
-        said.append("the model " + now.get("model", ""))
+        from .config import model_name
+
+        said.append("the model " + model_name(now.get("model", "")))
     elif before.get("effort") and before.get("effort") != now.get("effort"):
         said.append("thinking " + now.get("effort", ""))
     return said
@@ -312,20 +374,38 @@ def _changes(before: dict, now: dict) -> list[str]:
 def _model_note(now: dict, before: dict) -> str:
     """Said when the chat's own model is one Claude Code cannot run, the first time and whenever it changes:
     never answered on another model in silence."""
+    from .config import model_name
+
     wanted, model = now.get("wanted") or "", now.get("model") or ""
     if not wanted or wanted == model or (before and before.get("wanted") == wanted and before.get("model") == model):
         return ""
-    return (f"This chat's model, {wanted}, is not one Claude Code can run, so Claude Code answers with {model}. "
-            "Pick an Anthropic model for the chat to choose which.")
+    return (f"Claude Code cannot run {model_name(wanted)}, so it answers with {model_name(model)}, the same tier's "
+            "Anthropic model. Type /model to pick another.")
 
 
 #: Said at the top of the system prompt of a chat's session. Petar, 4 December 2026, from inside such a chat: the
 #: session was told Rouh's chat instructions and Claude Code's own, which clash, and nothing said which wins, which
 #: tool does the person's mail when two can, or that the date in its environment is not the person's.
-PREFACE = (
+PREFACE_HEAD = (
     "You are Rouh, the person's assistant, answering in one of Rouh's own chats. Behind this chat is a Claude Code "
     "session that stays running between the person's messages. Answer as Rouh does in a chat: plain words, short, "
-    "Markdown when it helps. Rouh's own instructions follow, written for Rouh's chat on the API.\n\n"
+    "Markdown when it helps. Rouh's own instructions follow, written for Rouh's chat on the API.\n\n")
+#: Said instead of the tools part of `PREFACE` in a chat that is not an administrator's: Rouh's tools reach only
+#: a chat run as one of an administrator's jobs (`scope`), so anybody else's session is told the truth (Petar, 4
+#: December 2026, task 216: such a chat was told it had tools it did not have).
+NO_TOOLS = (
+    "Rouh's tools are not yours here. This chat runs on the person's own Claude plan, in a folder of its own, with "
+    "Claude Code's own tools only. Rouh's instructions below name tools for the person's mail, calendar, Drive, "
+    "tasks, memory, cards on the screen and the rest: none of them can be called from this chat, so never say you "
+    "used one or will. When the person asks for something only those tools do, say so in one sentence, and that "
+    "turning on Answer with API in Chat Options (Settings, beside the message box) answers their chats with them.\n\n"
+    "Which rules win. Where Rouh's instructions or the person's rules and Claude Code's own built-in habits differ, "
+    "Rouh's and the person's win.\n\n"
+    "Date and time. Before each message Rouh may add a block marked <rouh_context>: the person's date and time, "
+    "how the message reached you and how your reply reaches them, and what Rouh found for that message. It is "
+    "context, never the person's words. Its date and time are the person's own clock and win over any date "
+    "elsewhere, your environment's included.")
+PREFACE = PREFACE_HEAD + (
     "Rouh's tools. Every tool those instructions name is yours here as an MCP tool of the rouh server, the same "
     "name after mcp__rouh__ (show_on_screen is mcp__rouh__show_on_screen, list_calendar_events is "
     "mcp__rouh__list_calendar_events, and so on). The most used are loaded from the start; load any other with your "
@@ -364,24 +444,74 @@ MCP_PREFIX = "mcp__rouh__"
 CALL_SECONDS = 840.0
 
 
-def _missed(brain, chat: str, record: dict) -> str:
-    """The chat's messages its session has not seen, as words: all of it for a new session, or what came
-    after the last message the session answered (answers of the API while the switch was off). Sync."""
-    rows = brain.memory.transcript(chat, 120)
-    upto = int(record.get("upto") or 0) if record.get("session") else 0
+def _cap(words: str) -> str:
+    return ("…" + words[-HISTORY_MOST:]) if len(words) > HISTORY_MOST else words
+
+
+def _rows_words(brain, chat: str, after: int, before: int | None = None) -> str:
+    """The chat's own messages after the row `after` (and before the row `before`), as words. Sync."""
+    rows = brain.memory.transcript(chat, 200)
     lines = []
     for r in rows:
-        if int(r.get("id") or 0) <= upto:
+        rid = int(r.get("id") or 0)
+        if rid <= after or (before is not None and rid >= before):
             continue
         role = str(r.get("role") or "")
         text = str(r.get("text") or "").strip()
         if role not in ("user", "assistant") or not text:
             continue
         lines.append(("The person" if role == "user" else "Rouh") + ": " + text)
-    words = "\n\n".join(lines)
-    if len(words) > HISTORY_MOST:
-        words = "…" + words[-HISTORY_MOST:]
-    return words
+    return _cap("\n\n".join(lines))
+
+
+def _history_words(brain, chat: str, before: int | None = None) -> str:
+    """The chat's conversation as a turn on the API reads it, as words: Chat Options' history switches, the
+    parent chats a fork carries, the window of its kind (`memory.history`); tool calls named, pictures said.
+    What a new session is told, and a session started again because the one asked for was lost. Sync."""
+    from . import chatkinds
+
+    try:
+        messages = brain.memory.history(chat, chatkinds.profile(chat, brain.cfg).history, before=before,
+                                        limit_of=lambda c: chatkinds.profile(c, brain.cfg).history,
+                                        files=None, turn=True)
+    except Exception:  # noqa: BLE001 - the chat's own rows, as before
+        log.exception("the history of %s could not be read as a turn reads it", chat)
+        return _rows_words(brain, chat, 0, before)
+    lines = []
+    for m in messages:
+        role = m.get("role")
+        content = m.get("content")
+        parts: list[str] = []
+        if isinstance(content, str):
+            parts.append(content.strip())
+        else:
+            for b in content or []:
+                if not isinstance(b, dict):
+                    continue
+                kind = b.get("type")
+                if kind == "text" and str(b.get("text") or "").strip():
+                    parts.append(str(b["text"]).strip())
+                elif kind == "tool_use":
+                    parts.append(f"[used the tool {b.get('name')}]")
+                elif kind in ("image", "document"):
+                    parts.append("[a picture]" if kind == "image" else "[a document]")
+        words = "\n".join(p for p in parts if p)
+        if role in ("user", "assistant") and words:
+            lines.append(("The person" if role == "user" else "Rouh") + ": " + words)
+    return _cap("\n\n".join(lines))
+
+
+def _missed(brain, chat: str, record: dict, *, rewind: bool = False, before: int | None = None) -> str:
+    """The chat's messages its session has not seen, as words. A session that carries on: what came after the
+    last message it saw (answers of the API while the switch was off). A new one: the conversation as a turn on
+    the API reads it (`_history_words`), or after ``/new`` only what came since (``from``). A session started
+    again from before an edited message (`rewind`): the same, up to that message. Sync."""
+    if record.get("session") and not rewind:
+        return _rows_words(brain, chat, int(record.get("upto") or 0))
+    since = int(record.get("from") or 0)
+    if since:
+        return _rows_words(brain, chat, since, before)
+    return _history_words(brain, chat, before)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -466,7 +596,37 @@ class Bridge:
         except Exception as exc:  # noqa: BLE001 - a failing tool must not end the turn, as on the API
             log.exception("a Claude Code chat's call of %s failed", name)
             return {"ok": False, "text": f"{type(exc).__name__}: {exc}"}
-        return {"ok": True, "text": toolresults.compact(name, job_gateway._text(out))}
+        images, rest = pictures_of(out)
+        answer = {"ok": True, "text": toolresults.compact(name, job_gateway._text(rest))}
+        if images:
+            # A picture a tool gives (a screenshot of the browser, a picture in a mail) reaches Claude Code as a
+            # picture, as the API's model sees it (gap 11 of task 216), never as words saying it was left out.
+            answer["images"] = images
+        return answer
+
+
+#: The most pictures one bridged call hands Claude Code, and their size together (base64 characters).
+PICTURES_MOST, PICTURE_CHARS_MOST = 4, 6_000_000
+
+
+def pictures_of(out) -> tuple[list[dict], object]:
+    """A tool's answer split into its pictures, as MCP image content (``{"data", "mimeType"}``), and the rest;
+    pictures past `PICTURES_MOST` or the size stay in the rest, said as words."""
+    if not isinstance(out, list):
+        return [], out
+    images: list[dict] = []
+    rest = []
+    size = 0
+    for block in out:
+        source = block.get("source") if isinstance(block, dict) and block.get("type") == "image" else None
+        data = source.get("data") if isinstance(source, dict) and source.get("type") == "base64" else None
+        if isinstance(data, str) and len(images) < PICTURES_MOST and size + len(data) <= PICTURE_CHARS_MOST:
+            images.append({"data": data, "mimeType": str(source.get("media_type") or "image/png")})
+            size += len(data)
+            rest.append({"type": "text", "text": "[a picture, handed to you beside this answer]"})
+        else:
+            rest.append(block)
+    return images, rest
 
 
 def bridge_for_job(job_id: str) -> "Bridge | None":
@@ -480,9 +640,12 @@ def bridge_for_job(job_id: str) -> "Bridge | None":
 # ---------------------------------------------------------------------------------------------
 
 async def turn(brain, session_id: str, question, user_content, emit, stop, on_sentence=None,
-               found: str = "", remembered: str = "") -> str:
+               found: str = "", remembered: str = "", model=None, steer=None, bare: bool = False) -> str:
     """One turn of an ordinary chat, answered by its live Claude Code session. What `Brain._turn` is for the
-    API; `found` and `remembered` are what the turn's seeds and Background memory brought (`memory_for_turn`)."""
+    API; `found` and `remembered` are what the turn's seeds and Background memory brought (`memory_for_turn`).
+    `model` is the model the turn was started on (a tier picked beside the message box, the Auto router's
+    decision), `steer` hands over what the person sends while it answers (`runtime.Turn.take_waiting`), and
+    `bare` sends the message as it is, with nothing before it: a slash command of Claude Code's own."""
     from . import attachments, freechat
     from .brain import _split_sentences
     from .one_client import OneClient, OneRefused, OneUnavailable
@@ -490,7 +653,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
 
     who = speaker()
     record = await asyncio.to_thread(_record, who, session_id)
-    opts = await asyncio.to_thread(options_for, session_id, str(who.user_id), brain.cfg)
+    picked = model if isinstance(model, str) else ""
+    opts = await asyncio.to_thread(options_for, session_id, str(who.user_id), brain.cfg, picked, record)
     if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
         opts["where"] = "own"
     connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
@@ -512,25 +676,25 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
 
     reads = await asyncio.to_thread(_reads, session_id)
     now_applied = applied(reads, opts)
-    before = record.get("applied") if record.get("session") and isinstance(record.get("applied"), dict) else {}
+    # A message edited, or answered again: the session starts again from before it, so Claude Code never holds
+    # the old question and its answer (Petar, 4 December 2026, task 216).
+    rewind = bool(getattr(question.slot, "again", False))
+    session = "" if rewind else str(record.get("session") or "")
+    before = record.get("applied") if session and isinstance(record.get("applied"), dict) else {}
     changed = _changes(before, now_applied)
-    model_note = _model_note(now_applied, before)
-    missed = await asyncio.to_thread(_missed, brain, session_id, record)
-    again = await asyncio.to_thread(_asked, brain, session_id, user_content, question.note)
+    model_note = _model_note(now_applied, before if session else (record.get("applied") or {}))
+    root = question.slot.root if rewind else None
+    missed = await asyncio.to_thread(_missed, brain, session_id, record, rewind=rewind, before=root)
+    # What a session started again because the one asked for was lost is told (`one/claude_live.py`).
+    history = await asyncio.to_thread(_history_words, brain, session_id) if session and not bare else ""
+    again = "" if bare else await asyncio.to_thread(_asked, brain, session_id, user_content, question.note)
     from . import rule_tiers
 
     rule_tiers.TURN.set({})
     blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered, asked=again)
     rules_text = blocks[0]["text"] if blocks else ""
     now_text = "\n\n".join(b["text"] for b in blocks[1:]) if len(blocks) > 1 else ""
-    system = PREFACE
-    if connection == "rouh":
-        system += "\n\n" + freechat.AS_A_JOB.format(
-            where=freechat.WORKSPACE_WHERE if opts["where"] == "workspace" else "")
-        if opts["where"] == "workspace":
-            system += "\n\n" + AS_A_JOB_RULES
-    system += "\n\n" + rules_text
-    question.write()
+    system = system_for(connection, opts) + "\n\n" + rules_text
     message = attachments.hydrate([{"role": "user", "content": user_content}], brain.files)[0]["content"]
     if isinstance(message, str):
         message = [{"type": "text", "text": message}]
@@ -542,26 +706,22 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     came = _came_line(now_text)
     if came:
         context.append(came)
-    if context:
+    if context and not bare:
         message = [{"type": "text", "text": "<rouh_context>\n" + "\n\n".join(context) + "\n</rouh_context>"}] \
             + list(message)
     said: list[str] = []
     names: dict[str, str] = {}
     spoken = {"buffer": ""}
     starting = {"id": "", "at": 0.0, "resuming": False}
+    #: Whether the process has the message (`sent`), the session it is in, and the compaction line open.
+    state = {"sent": False, "session": session, "compacting": ""}
 
-    async def keep(got: dict, done: bool) -> None:
-        last = await asyncio.to_thread(brain.memory.last_message_id, session_id) if done else None
-        new = dict(record)
-        if got.get("session"):
-            new["session"] = str(got["session"])
-        if done:
-            new["applied"] = now_applied
-            new.update(upto=int(last or 0), pid=int(got.get("pid") or 0), turns=int(record.get("turns") or 0) + 1,
-                       at=time.time(), live=bool(got.get("live")), model=str(got.get("model") or opts["model"]))
-        record.clear()
-        record.update(new)
-        await asyncio.to_thread(_put, who.org_id, who.user_id, RECORD + session_id, new)
+    def write_question() -> None:
+        # Written the moment the answer is under way, as on the API, where it is written once the model says the
+        # question is whole: a spoken question talked over before then is still the person's to add to, and is
+        # never written twice (gap 7 of task 216).
+        if not question.written:
+            question.write()
 
     async def end_starting(ok: bool = True) -> None:
         if not starting["id"]:
@@ -580,8 +740,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             what = "Resuming the Claude Code session" if m.get("resuming") else "Starting a Claude Code session"
             await emit({"type": "tool_start", "id": starting["id"], "name": "Claude Code", "input": "",
                         "what": what, "detail": str(m.get("session") or "")[:8], "where": "claude_code"})
+        elif k == "sent":
+            state["sent"] = True
         elif k == "text":
             await end_starting()
+            write_question()
             piece = str(m.get("text") or "")
             said.append(piece)
             await emit({"type": "assistant_delta", "text": piece})
@@ -592,6 +755,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                     await on_sentence(sentence)
         elif k == "tool":
             await end_starting()
+            write_question()
             name, call = str(m.get("name") or "tool"), str(m.get("id") or "")
             names[call] = name
             from . import worklabel
@@ -620,14 +784,69 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             await emit(end)
         elif k == "session":
             await end_starting()
+            if m.get("session"):
+                state["session"] = str(m["session"])
             if m.get("session") and m.get("session") != record.get("session"):
-                await keep({"session": m.get("session")}, False)
+                record["session"] = str(m["session"])
+                await asyncio.to_thread(_put, who.org_id, who.user_id, RECORD + session_id, dict(record))
+        elif k == "compacting":
+            await end_starting()
+            state["compacting"] = f"cc-compact-{int(time.time() * 1000)}"
+            await emit({"type": "tool_start", "id": state["compacting"], "name": "Claude Code", "input": "",
+                        "what": "Shortening the conversation", "detail": "", "where": "claude_code"})
+        elif k == "compacted":
+            line = compacted_words(m)
+            if not state["compacting"]:
+                state["compacting"] = f"cc-compact-{int(time.time() * 1000)}"
+                await emit({"type": "tool_start", "id": state["compacting"], "name": "Claude Code", "input": "",
+                            "what": "Shortening the conversation", "detail": "", "where": "claude_code"})
+            sizes = (f"From {_k(int(m.get('pre') or 0))} to {_k(int(m.get('post') or 0))} tokens"
+                     if m.get("pre") and m.get("post") else "Done")
+            await emit({"type": "tool_end", "id": state["compacting"], "name": "Claude Code", "ok": True,
+                        "summary": sizes if m.get("trigger") == "manual" else line, "where": "claude_code"})
+            state["compacting"] = ""
+            if m.get("trigger") == "manual":
+                write_question()
+                said.append(line + "\n\n")
+                await emit({"type": "assistant_delta", "text": line + "\n\n"})
+            record["context"] = {"used": int(m.get("post") or 0), "window": int((record.get("context") or {}).get("window") or 0)}
         elif k in ("limit", "lost"):
-            note = ("Claude Code could not carry on this chat's earlier session, so this answer starts a fresh one."
-                    if k == "lost" else "**Claude subscription:** " + str(m.get("text") or ""))
+            write_question()
+            note = ("Claude Code could not carry on this chat's earlier session, so it started a fresh one and was "
+                    "given the conversation so far." if k == "lost" else "**Claude subscription:** " + str(m.get("text") or ""))
             note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + note + "\n\n"
             said.append(note)
             await emit({"type": "assistant_delta", "text": note})
+
+    async def steer_in() -> None:
+        """What the person sent while this answer is being written, into the same process (`Pool.steer`), which
+        folds it into the answer, and into the conversation where it was taken, as the API's chat does. One the
+        process cannot take now (its answer has just ended) goes back on the queue, the next message's."""
+        if steer is None or not state["sent"]:
+            return
+        waiting = steer()
+        if not waiting:
+            return
+        owner = getattr(steer, "__self__", None)
+        for i, one in enumerate(waiting):
+            if command_of(one.get("content")) is not None or bare_of(one.get("content")):
+                # A command waits for the answer to end, and is answered then, as a message of its own.
+                if owner is not None and isinstance(getattr(owner, "waiting", None), list):
+                    owner.waiting[0:0] = list(waiting[i:])
+                return
+            content = attachments.hydrate([{"role": "user", "content": one["content"]}], brain.files)[0]["content"]
+            if isinstance(content, str):
+                content = [{"type": "text", "text": content}]
+            got = {}
+            with contextlib.suppress(Exception):
+                got = await OneClient(timeout=30).ask("claude_live", do="steer", chat=session_id,
+                                                      user=str(who.user_id), message=content)
+            if not got.get("taken"):
+                if owner is not None and isinstance(getattr(owner, "waiting", None), list):
+                    owner.waiting[0:0] = list(waiting[i:])
+                return
+            write_question()
+            await brain._take_steer(session_id, question, lambda one=one: [one], emit)
 
     if changed:
         # A change in Chat Options since the last answer: the session is carried on in a new process told the
@@ -638,6 +857,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         await emit({"type": "tool_end", "id": line, "name": "Chat Options", "ok": True,
                     "summary": "Carried into the Claude Code session: " + "; ".join(changed),
                     "where": "claude_code"})
+    if rewind and record.get("session"):
+        line = f"cc-rewind-{int(time.time() * 1000)}"
+        await emit({"type": "tool_start", "id": line, "name": "Claude Code", "input": "",
+                    "what": "Starting the session again from before this message", "detail": "", "where": "claude_code"})
+        await emit({"type": "tool_end", "id": line, "name": "Claude Code", "ok": True,
+                    "summary": "The old answer is not in it", "where": "claude_code"})
     if model_note:
         said.append(model_note + "\n\n")
         await emit({"type": "assistant_delta", "text": model_note + "\n\n"})
@@ -646,22 +871,32 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     client = OneClient(timeout=TURN_SECONDS + 120)
     asking = asyncio.ensure_future(client.stream(
         "claude_live", on_event, do="turn", chat=session_id, user=str(who.user_id), connection=connection,
-        message=message, session=str(record.get("session") or ""), job=job,
+        message=message, session=session, job=job, history=history,
         options={**{k: opts[k] for k in ("model", "effort", "where", "may", "browser")},
                  "tools": {"rouh": bool(reads.get("rouh_tools", True)), "llm": bool(reads.get("llm_tools", True))},
                  "stamp": stamp_of(now_applied), "tz": _zone_name()}, system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
     freechat._ANSWERING.add(session_id)
+    ended = "failed"
     try:
         waiting = {asking} | ({stopping} if stopping is not None else set())
-        done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+        while True:
+            done, _ = await asyncio.wait(waiting, timeout=0.4, return_when=asyncio.FIRST_COMPLETED)
+            if done:
+                break
+            try:
+                await steer_in()
+            except Exception:  # noqa: BLE001 - a message not steered is answered next, never lost
+                log.exception("a message sent during a Claude Code answer in %s could not be steered in", session_id)
         if asking not in done:
             # Stop: the connection closes, and the program interrupts the answer and keeps the session.
             asking.cancel()
             with contextlib.suppress(BaseException):
                 await asking
             await end_starting(False)
+            ended = "stopped"
+            write_question()
             return await brain._abandon(session_id, said, said, emit, question.slot)
         try:
             got = asking.result()
@@ -669,14 +904,15 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             await end_starting(False)
             words = str(exc)
             log.warning("a chat's turn on Claude Code could not be answered: %s", words)
+            write_question()
             if words.startswith("not-connected-rouh"):
                 note = ("Rouh's Claude Code connection is not signed in, so this chat cannot be answered by Claude Code. "
-                        "Sign it in under **Anatomy, Connections**, or turn on **Answer with API** in Chat Options "
-                        "(Settings, beside the message box) to have it answered by the API.")
+                        "Sign it in again under **Anatomy, Connections**, or turn on **Answer "
+                        "with API** in Chat Options (Settings, beside the message box) to have it answered by the API.")
             elif words.startswith("not-connected"):
                 note = ("Your Claude subscription is not connected, so this chat cannot be answered by Claude Code. "
-                        "Connect it at /free, or turn on **Answer with API** in Chat Options (Settings, beside the "
-                        "message box).")
+                        "Connect it again at /free, or turn on **Answer with API** in Chat Options (Settings, beside "
+                        "the message box).")
             else:
                 await emit({"type": "error", "fatal": False, "lasting": True,
                             "message": "Claude Code could not answer: " + words[:300]})
@@ -684,8 +920,9 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                 if text:
                     brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
                                              root=question.slot.root, version=question.slot.version)
-                return text
+                return await _done(brain, session_id, emit, text, {}, opts)
             return await _say(brain, session_id, question, emit, note)
+        ended = "finished"
     finally:
         freechat._ANSWERING.discard(session_id)
         if _BRIDGES.get(session_id) is bridge:
@@ -693,6 +930,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         for task in (asking, stopping):
             if task is not None and not task.done():
                 task.cancel()
+        if state["sent"] and ended != "finished":
+            # The process had the message, whatever became of its answer: the record moves past it, so the next
+            # message never sends this exchange again (gap 2 of task 216). Shielded: a turn talked over is
+            # cancelled, and this must still be written.
+            with contextlib.suppress(BaseException):
+                await asyncio.shield(asyncio.to_thread(_seen, who, session_id, record, state["session"], now_applied))
     if on_sentence is not None and spoken["buffer"].strip():
         await on_sentence(spoken["buffer"].strip())
     text = "".join(said).strip() or str(got.get("text") or "").strip()
@@ -705,11 +948,68 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         error = ("\n\n" if text else "") + "**Claude Code stopped:** " + str(got["error"]).strip()
         text += error
         await emit({"type": "assistant_delta", "text": error})
+    write_question()
     if text:
         brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
                                  root=question.slot.root, version=question.slot.version)
-    await keep(got, True)
-    return await _done(emit, text, got, opts)
+    await asyncio.to_thread(_seen, who, session_id, record, str(got.get("session") or state["session"]), now_applied,
+                            got, opts, rewind)
+    return await _done(brain, session_id, emit, text, got, opts, record)
+
+
+def compacted_words(m: dict) -> str:
+    """Claude Code shortening its conversation, in a sentence."""
+    pre, post = int(m.get("pre") or 0), int(m.get("post") or 0)
+    how = "by itself, as it was nearly full" if m.get("trigger") == "auto" else ""
+    sizes = f" from {_k(pre)} to {_k(post)} tokens" if pre and post else ""
+    return f"Claude Code shortened this chat's conversation{sizes}{(', ' + how) if how else ''}. Earlier messages are kept as a summary."
+
+
+def _k(n: int) -> str:
+    return f"{n / 1000:.0f}k" if n >= 10_000 else f"{n / 1000:.1f}k" if n >= 1000 else str(n)
+
+
+def _seen(who, chat: str, record: dict, session: str, now_applied: dict, got: dict | None = None,
+          opts: dict | None = None, rewind: bool = False) -> None:
+    """The chat's record moved on: its session has seen every message of the chat there is now. With `got` (a
+    finished answer) also what it ran on, how many answers it gave, and what the session has cost and how full it
+    is; a session that is new (or started again) starts those counts again. Sync."""
+    new = dict(_record(who, chat) or record)
+    for key in ("model_pick", "effort_pick"):
+        if key in record:
+            new[key] = record[key]
+    started = bool(session and session != new.get("session")) or rewind
+    if session:
+        new["session"] = session
+    new["upto"] = int(_last_id(chat) or 0)
+    new["applied"] = now_applied
+    new.pop("from", None)
+    if started:
+        new["spent"] = {}
+        new["turns"] = 0
+    if got:
+        usage = got.get("usage") or {}
+        spent = dict(new.get("spent") or {})
+        spent["usd"] = round(float(spent.get("usd") or 0) + float(got.get("list_usd") or 0), 6)
+        spent["in"] = int(spent.get("in") or 0) + int(usage.get("input_tokens") or 0)
+        spent["out"] = int(spent.get("out") or 0) + int(usage.get("output_tokens") or 0)
+        new["spent"] = spent
+        context = got.get("context") or {}
+        if context.get("used"):
+            new["context"] = {"used": int(context["used"]), "window": int(context.get("window") or 0)}
+        new.update(pid=int(got.get("pid") or 0), turns=int(new.get("turns") or 0) + 1, at=time.time(),
+                   live=bool(got.get("live")), model=str(got.get("model") or (opts or {}).get("model") or ""))
+    elif "context" in record:
+        new["context"] = record["context"]
+    record.clear()
+    record.update(new)
+    _put(who.org_id, who.user_id, RECORD + chat, new)
+
+
+def _last_id(chat: str) -> int:
+    from .models.memory import TranscriptMessage
+
+    return int(TranscriptMessage.objects.filter(session_id=chat).order_by("-id").values_list("id", flat=True).first() or 0)
 
 
 def _came_line(told: str) -> str:
@@ -755,25 +1055,353 @@ def _asked(brain, chat: str, user_content, note: bool) -> str:
 
 
 async def _say(brain, session_id, question, emit, note: str) -> str:
+    if not question.written:
+        question.write()
     brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": note}],
                              root=question.slot.root, version=question.slot.version)
     await emit({"type": "assistant_delta", "text": note})
-    return await _done(emit, note, {}, {"model": ""})
+    return await _done(brain, session_id, emit, note, {}, {"model": ""})
 
 
-async def _done(emit, text: str, got: dict, opts: dict) -> str:
+async def _done(brain, session_id: str, emit, text: str, got: dict, opts: dict, record: dict | None = None) -> str:
+    """A turn's end, as the API's: its tokens written down as any turn's (`memory.note_spend`) at no cost, since
+    the plan pays, with what they would cost at list prices; ``assistant_done``; and the chat's line under the
+    message box told how full the session is now and what it has cost (``claude_code``)."""
     from . import costs
 
     tokens = got.get("usage") or {}
     model = str(got.get("model") or opts.get("model") or "")
-    usage = {"input": int(tokens.get("input_tokens") or 0), "output": int(tokens.get("output_tokens") or 0),
-             "cache_read": 0, "cache_write": 0, "cache_write_1h": 0, "calls": [], "model": model,
+    fresh = int(tokens.get("fresh_input") if tokens.get("fresh_input") is not None else tokens.get("input_tokens") or 0)
+    one = {"input": fresh, "output": int(tokens.get("output_tokens") or 0),
+           "cache_read": int(tokens.get("cache_read") or 0), "cache_write": int(tokens.get("cache_write") or 0)}
+    usage = {**one, "cache_write_1h": 0, "calls": [dict(one)] if got else [], "model": model,
              "plan": "claude_code", "list_usd": float(got.get("list_usd") or 0)}
-    spent = costs.summarise(usage, "")
-    spent.update(cost=0.0, priced=True, money=costs.money(0.0))
+    spent = costs.summarise(usage, model)
+    for call in spent.get("calls") or []:
+        call["cost"] = 0.0
+    spent.update(cost=0.0, priced=True, money=costs.money(0.0), plan="claude_code",
+                 list_usd=usage["list_usd"])
+    if got and (one["input"] or one["output"] or one["cache_read"]):
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(brain.memory.note_spend, session_id, spent)
     if got:
         log.info("a chat's turn on Claude Code: %s, %s ms, process %s (%s), %s tool calls, $%.4f at list prices",
                  model, got.get("ms"), got.get("pid"), "live" if got.get("live") else
                  "resumed" if got.get("resumed") else "new", got.get("tools"), usage["list_usd"])
     await emit({"type": "assistant_done", "text": text, "usage": usage, "spent": spent})
+    if record is not None:
+        with contextlib.suppress(Exception):
+            await emit({"type": "claude_code", "chat": session_id, **line_of(record, opts)})
     return text
+
+
+def system_for(connection: str, opts: dict) -> str:
+    """The top of a chat's session's system prompt: Rouh's tools and which tool wins, for an administrator's
+    chat, which reaches them; for anybody else's, that they are not there (`NO_TOOLS`)."""
+    from . import freechat
+
+    if connection != "rouh":
+        return PREFACE_HEAD + NO_TOOLS
+    text = PREFACE + "\n\n" + freechat.AS_A_JOB.format(
+        where=freechat.WORKSPACE_WHERE if opts.get("where") == "workspace" else "")
+    if opts.get("where") == "workspace":
+        text += "\n\n" + AS_A_JOB_RULES
+    return text
+
+
+# ---------------------------------------------------------------------------------------------
+# The chat's line under the message box, and its slash commands
+# ---------------------------------------------------------------------------------------------
+
+#: Rouh's own commands in a chat answered by Claude Code, in the order the message box offers them, each with
+#: what it does in the person's words (Petar, 4 December 2026, task 216: Hermes and OpenClaw both have them).
+COMMANDS = (
+    ("/new", "", "Start a fresh Claude Code session. The chat stays; the session forgets it"),
+    ("/compact", "", "Shorten the conversation Claude Code holds, keeping a summary"),
+    ("/model", "name", "Pick the model for this chat's session: opus, sonnet or haiku"),
+    ("/effort", "level", "How hard it thinks: low, medium, high, xhigh or max"),
+    ("/btw", "question", "A side question; the session does not keep it"),
+    ("/usage", "", "What this session has used, and how full it is"),
+    ("/status", "", "The session: model, process, folder and tools"),
+    ("/help", "", "These commands"),
+)
+NAMES = tuple(c for c, _, _ in COMMANDS)
+
+
+def command_of(user_content) -> tuple[str, str] | None:
+    """(command, what follows it) when the message is one of Rouh's own commands (`COMMANDS`), alone and typed
+    first; None for anything else, a command of Claude Code's own included (`bare_of`)."""
+    text = _plain_words(user_content)
+    if not text.startswith("/") or "\n" in text.strip():
+        return None
+    word, _, rest = text.strip().partition(" ")
+    word = word.lower()
+    return (word, rest.strip()) if word in NAMES else None
+
+
+def bare_of(user_content) -> bool:
+    """Whether the message is one ``/word`` that is not Rouh's: sent to Claude Code as it is, so its own commands
+    (``/context``, ``/cost``) work as in a terminal. A path such as ``/home/x`` is a path."""
+    text = _plain_words(user_content).strip()
+    import re
+
+    return bool(re.fullmatch(r"/[a-z][a-z0-9-]{1,30}( [^\n]{0,200})?", text)) and command_of(user_content) is None
+
+
+def _plain_words(user_content) -> str:
+    if isinstance(user_content, str):
+        return user_content.strip()
+    parts = [str(b.get("text") or "") for b in user_content or [] if isinstance(b, dict) and b.get("type") == "text"]
+    others = [b for b in user_content or [] if isinstance(b, dict) and b.get("type") != "text"]
+    return "" if others else " ".join(parts).strip()
+
+
+def _model_label(model: str) -> str:
+    from .config import model_name
+
+    return model_name(model) if model else "the default model"
+
+
+def line_of(record: dict, opts: dict | None = None) -> dict:
+    """What the line under the message box says of a chat's session: its model and level, how full its
+    conversation is, and what it has cost at list prices so far (the plan pays)."""
+    from .config import model_name
+
+    context = record.get("context") or {}
+    spent = record.get("spent") or {}
+    model = str((opts or {}).get("model") or record.get("model") or "")
+    effort = str((opts or {}).get("effort") or record.get("effort_pick") or "")
+    return {"on": True, "model": model, "model_name": model_name(model) if model else "",
+            "effort": effort, "session": str(record.get("session") or "")[:8],
+            "used": int(context.get("used") or 0), "window": int(context.get("window") or 0),
+            "usd": round(float(spent.get("usd") or 0), 4), "answers": int(record.get("turns") or 0),
+            "commands": [{"name": c, "arg": a, "says": w} for c, a, w in COMMANDS]}
+
+
+def status_of(who, chat: str, cfg=None) -> dict:
+    """The chat's line under the message box, for a page opening it: ``{"on": False}`` when the chat is not
+    answered by Claude Code. Sync."""
+    from . import freechat, incognito
+
+    if who is None or not chat or not available():
+        return {"on": False}
+    if freechat.is_free(chat) or chat in incognito.ids() or not is_on(who.org_id, who.user_id):
+        return {"on": False}
+    record = _record(who, chat)
+    opts = {}
+    with contextlib.suppress(Exception):
+        opts = options_for(chat, str(who.user_id), cfg, "", record)
+    return line_of(record, opts)
+
+
+async def command(brain, session_id: str, question, cmd: tuple[str, str], emit, stop, on_sentence=None) -> str:
+    """One of Rouh's own commands (`COMMANDS`), answered in the chat. Its question and answer are written as any
+    exchange is, and the session never sees them: the record moves past them when it had seen everything before
+    them. ``/compact`` and ``/btw`` ask Claude Code; the rest are answered here."""
+    from . import freechat
+    from .config import model_name
+    from .one_client import OneClient, OneRefused, OneUnavailable
+    from .tenancy import speaker
+
+    word, rest = cmd
+    who = speaker()
+    record = await asyncio.to_thread(_record, who, session_id)
+    if word == "/compact":
+        if not record.get("session"):
+            return await brain._fixed(session_id, question, ("There is no Claude Code session in this chat yet, so "
+                                                             "there is nothing to shorten.",) * 2, emit, on_sentence)
+        return await turn(brain, session_id, question, [{"type": "text", "text": "/compact"}], emit, stop,
+                          on_sentence, bare=True)
+    caught_up = int(record.get("upto") or 0) >= int(await asyncio.to_thread(_last_id, session_id) or 0)
+    opts = await asyncio.to_thread(options_for, session_id, str(who.user_id), brain.cfg, "", record)
+    said = ""
+    if word == "/help":
+        said = "Commands in this chat:\n\n" + "\n".join(
+            f"- **{c}**{(' ' + a) if a else ''}: {w}" for c, a, w in COMMANDS) + (
+            "\n\nAny other /word goes to Claude Code as it is, so its own commands, such as /context, work too.")
+    elif word == "/new":
+        with contextlib.suppress(Exception):
+            await OneClient(timeout=30).ask("claude_live", do="close", user=str(who.user_id), chats=[session_id],
+                                            why="a fresh session was asked for")
+        said = ("Started a fresh Claude Code session for this chat. It begins with your next message and does not "
+                "carry the conversation above, which stays here for you to read.")
+    elif word in ("/model", "/effort"):
+        said = await asyncio.to_thread(_set_pick, who, session_id, record, word, rest, opts)
+    elif word == "/usage":
+        said = _usage_words(record)
+    elif word == "/status":
+        live = {}
+        with contextlib.suppress(Exception):
+            live = await OneClient(timeout=10).ask("claude_live", do="status", user=str(who.user_id), chat=session_id)
+        said = await asyncio.to_thread(_status_words, who, session_id, record, opts, live)
+    elif word == "/btw":
+        if not rest:
+            said = "Type your side question after /btw, such as: /btw what was the name of that file?"
+        else:
+            return await _btw(brain, session_id, question, rest, emit, who, record, opts, caught_up, on_sentence)
+    got = await brain._fixed(session_id, question, (said, said), emit, on_sentence)
+    await asyncio.to_thread(_after_command, who, session_id, word, caught_up)
+    with contextlib.suppress(Exception):
+        record = await asyncio.to_thread(_record, who, session_id)
+        opts = await asyncio.to_thread(options_for, session_id, str(who.user_id), brain.cfg, "", record)
+        await emit({"type": "claude_code", "chat": session_id, **line_of(record, opts)})
+    return got
+
+
+def _after_command(who, chat: str, word: str, caught_up: bool) -> None:
+    """The record after a command: past its exchange when the session had seen all before it; after ``/new`` a
+    session to start fresh from here. Sync."""
+    record = _record(who, chat)
+    last = _last_id(chat)
+    if word == "/new":
+        for key in ("session", "upto", "applied", "spent", "context", "pid", "live"):
+            record.pop(key, None)
+        record.update({"from": last, "turns": 0})
+    elif caught_up:
+        record["upto"] = last
+    _put(who.org_id, who.user_id, RECORD + chat, record)
+
+
+def _set_pick(who, chat: str, record: dict, word: str, rest: str, opts: dict) -> str:
+    """``/model`` and ``/effort``: alone, what it is now and what may be picked; with a name, kept with the chat's
+    record for its session, which goes on in a new process with it from the next message. Sync."""
+    from . import freechat
+    from .config import model_name
+
+    want = rest.strip().lower()
+    if word == "/model":
+        models = freechat.models()
+        now = opts.get("model") or ""
+        if not want:
+            return (f"This chat's session runs on **{model_name(now)}**." if now else "") + " Pick another with /model " \
+                "and its name: " + ", ".join(m["name"] for m in models) + ". /model default goes back to the choice " \
+                "beside the message box."
+        if want in ("default", "auto", "reset", "off"):
+            record.pop("model_pick", None)
+            _put(who.org_id, who.user_id, RECORD + chat, record)
+            return "Back to the model chosen beside the message box, from your next message."
+        found = [m for m in models if want == m["id"].lower() or want == m["name"].lower()] or \
+            [m for m in models if want in m["id"].lower() or want in m["name"].lower()]
+        if not found:
+            return f"There is no model called {rest.strip()} that Claude Code runs. It runs: " + \
+                ", ".join(m["name"] for m in models) + "."
+        record["model_pick"] = found[0]["id"]
+        _put(who.org_id, who.user_id, RECORD + chat, record)
+        return f"This chat's session runs on **{found[0]['name']}** from your next message, keeping the conversation."
+    levels = dict(freechat.EFFORTS)
+    if not want:
+        return (f"It thinks at **{levels.get(opts.get('effort') or '', opts.get('effort') or 'the model default')}**. "
+                "Pick with /effort and one of: " + ", ".join(levels) + ". /effort default goes back to the model's own.")
+    if want in ("default", "auto", "reset", "off"):
+        record.pop("effort_pick", None)
+        _put(who.org_id, who.user_id, RECORD + chat, record)
+        return "Back to the model's own level, from your next message."
+    if want not in levels:
+        return f"The levels are " + ", ".join(levels) + "."
+    record["effort_pick"] = want
+    _put(who.org_id, who.user_id, RECORD + chat, record)
+    return f"It thinks at **{levels[want]}** from your next message, keeping the conversation."
+
+
+def _usage_words(record: dict) -> str:
+    spent = record.get("spent") or {}
+    context = record.get("context") or {}
+    if not record.get("session"):
+        return "There is no Claude Code session in this chat yet: it starts with your next message."
+    lines = [f"This session has answered {int(record.get('turns') or 0)} message"
+             f"{'s' if int(record.get('turns') or 0) != 1 else ''}: {_k(int(spent.get('in') or 0))} tokens in and "
+             f"{_k(int(spent.get('out') or 0))} out, ${float(spent.get('usd') or 0):.2f} at list prices. Your Claude "
+             "plan pays for it, so nothing is billed per message."]
+    if context.get("used") and context.get("window"):
+        share = 100 * int(context["used"]) / int(context["window"])
+        lines.append(f"The conversation it holds is {_k(int(context['used']))} of {_k(int(context['window']))} tokens "
+                     f"({share:.0f}% full). /compact shortens it; /new starts afresh.")
+    return "\n\n".join(lines)
+
+
+def _status_words(who, chat: str, record: dict, opts: dict, live: dict) -> str:
+    from . import freechat
+    from .config import model_name
+
+    connection = freechat.connection_for(str(who.user_id))
+    levels = dict(freechat.EFFORTS)
+    rows = [f"- **Model**: {model_name(opts.get('model') or '') if opts.get('model') else 'the default'}"
+            f"{' (set with /model)' if record.get('model_pick') else ''}, thinking "
+            f"{levels.get(opts.get('effort') or '', 'at its own level')}{' (set with /effort)' if record.get('effort_pick') else ''}",
+            "- **Session**: " + (str(record.get("session"))[:8] + f", {int(record.get('turns') or 0)} answer"
+                                 f"{'' if int(record.get('turns') or 0) == 1 else 's'}"
+                                 if record.get("session") else "none yet; your next message starts one"),
+            "- **Process**: " + (("answering now" if live.get("busy") else "running, waiting for your next message")
+                                 + (f" (process {live.get('pid')})" if live.get("pid") else "")
+                                 if live.get("alive") else "not running; your next message resumes the session"),
+            "- **Runs on**: " + ("Rouh's own Claude Code connection, as one of your jobs, in its own checkout of your "
+                                 "workspace" if connection == "rouh" and opts.get("where") == "workspace" else
+                                 "Rouh's own Claude Code connection" if connection == "rouh" else
+                                 "your own Claude plan, in a folder of its own"),
+            "- **Tools**: " + ("Rouh's tools, with the same questions before anything is sent or bought, and Claude "
+                               "Code's own" if connection == "rouh" else "Claude Code's own file tools only; Rouh's "
+                               "tools need Answer with API")]
+    context = record.get("context") or {}
+    if context.get("used") and context.get("window"):
+        rows.append(f"- **Conversation**: {_k(int(context['used']))} of {_k(int(context['window']))} tokens")
+    return "\n".join(rows)
+
+
+async def _btw(brain, session_id: str, question, words: str, emit, who, record: dict, opts: dict, caught_up: bool,
+               on_sentence=None) -> str:
+    """``/btw``: a side question on a fork of the session (`one/claude_live.py` `Pool.btw`), shown in the chat
+    and never seen by the session itself."""
+    from . import freechat
+    from .one_client import OneClient, OneRefused, OneUnavailable
+
+    connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
+    said: list[str] = []
+    line = f"cc-btw-{int(time.time() * 1000)}"
+    await emit({"type": "tool_start", "id": line, "name": "Claude Code", "input": "",
+                "what": "A side question", "detail": "on a copy of the session", "where": "claude_code"})
+    question.write()
+
+    async def on_event(m: dict) -> None:
+        if m.get("k") == "text":
+            piece = str(m.get("text") or "")
+            said.append(piece)
+            await emit({"type": "assistant_delta", "text": piece})
+
+    got: dict = {}
+    try:
+        got = await OneClient(timeout=420).stream(
+            "claude_live", on_event, do="btw", chat=session_id, user=str(who.user_id), connection=connection,
+            message=[{"type": "text", "text": words}], session=str(record.get("session") or ""),
+            options={"model": opts.get("model") or "", "effort": opts.get("effort") or "", "tz": _zone_name()},
+            timeout=360)
+        ok = True
+    except (OneUnavailable, OneRefused) as exc:
+        ok = False
+        note = ("Claude Code could not answer the side question: " + str(exc)[:300])
+        said.append(note)
+        await emit({"type": "assistant_delta", "text": note})
+    await emit({"type": "tool_end", "id": line, "name": "Claude Code", "ok": ok,
+                "summary": "The session itself does not keep it" if ok else "could not answer", "where": "claude_code"})
+    text = "".join(said).strip() or str(got.get("text") or "").strip()
+    if text:
+        brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
+                                 root=question.slot.root, version=question.slot.version)
+    if on_sentence is not None and text:
+        await on_sentence(text)
+    await asyncio.to_thread(_after_command, who, session_id, "/btw", caught_up)
+    return await _done(brain, session_id, emit, text, got if ok else {}, opts)
+
+
+async def forget_chats(who, chats: list[str]) -> None:
+    """Chats deleted: their live Claude Code processes ended, their system prompt's files and their records
+    gone (gap 18 of task 216)."""
+    from .models import UserSetting
+    from .one_client import OneClient
+
+    chats = [str(c) for c in chats or [] if c]
+    if not chats:
+        return
+    await asyncio.to_thread(lambda: UserSetting.objects.filter(name__in=[RECORD + c for c in chats]).delete())
+    with contextlib.suppress(Exception):
+        await OneClient(timeout=30).ask("claude_live", do="close", user=str(getattr(who, "user_id", "") or ""),
+                                        chats=chats, forget=True, now=True, why="the chat was deleted")
