@@ -440,6 +440,8 @@
     "rouh/models/accounts.py",
     "rouh/web/auth.py",
     "rouh/web/firstrun.py",
+    "rouh/hosted.py",
+    "designs/hosted-first-run/**",
     "rouh/web/setup_api.py",
     "rouh/templates/rouh/firstrun.html",
     "rouh/management/commands/setup_link.py",

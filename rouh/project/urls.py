@@ -180,6 +180,8 @@ urlpatterns = [
     path("setup", firstrun_web.setup),
     path("setup/you", firstrun_web.you),
     path("setup/connect", firstrun_web.connect),
+    path("setup/restore", firstrun_web.restore),
+    path("setup/restore/state", firstrun_web.restore_state),
     path("setup/email", firstrun_web.email),
     path("setup/born", firstrun_web.born),
     path("setup/brain", firstrun_web.brain),

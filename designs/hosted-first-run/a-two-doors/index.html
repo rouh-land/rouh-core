@@ -1,0 +1,147 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up your Rouh</title>
+<!-- Prototype, made-up data only. Views: ?view=doors (default), ask, wrong, empty, fetching, opening, handed, notrouh, closed, s3. -->
+<style>
+ :root{--ground:#0b0d10;--ink:#e8ecf1;--ink2:#c5ccd6;--mute:#8b95a3;--line:#232a33;--line2:#2b333d;--card:#11151a;
+       --accent:#4c8dff;--accent-ink:#8fb8ff;--bad:#ff8b8b;--good:#8fe0aa;--rn:#ff9a4d}
+ *{box-sizing:border-box}
+ [hidden]{display:none!important}
+ body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--ground);color:var(--ink);
+      font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+ main{display:grid;gap:12px;width:min(calc(100vw - 32px),440px);padding:24px 0}
+ main.wide{width:min(calc(100vw - 32px),860px)}
+ form{display:grid;gap:12px}
+ .head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+ .dot{width:12px;height:12px;border-radius:50%;background:#5ec2ff;box-shadow:0 0 14px rgba(94,194,255,.55)}
+ h1{font-size:22px;margin:0;font-weight:600}
+ h2{font-size:21px;margin:2px 0 0;line-height:1.25}
+ p{margin:0;color:var(--mute);font-size:14px}
+ p.lead{color:var(--ink2);font-size:15px}
+ strong{color:var(--ink);font-weight:600}
+ a{color:var(--accent-ink);text-decoration:none}
+ a:hover{text-decoration:underline}
+ a:focus-visible,button:focus-visible,input:focus-visible,label.kindpick:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+ .bad{border-radius:9px;padding:9px 12px;color:var(--bad);background:rgba(255,139,139,.08);border:1px solid rgba(255,139,139,.25)}
+ .bad p{color:inherit}
+ .field{display:grid;gap:5px}
+ label{font-size:13px;color:var(--mute)}
+ input{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;width:100%;font-family:inherit}
+ button,.button{display:block;text-align:center;padding:12px;border-radius:10px;border:0;background:var(--accent);color:#04070c;
+   font-weight:600;font-size:15px;cursor:pointer;margin-top:4px;text-decoration:none;font-family:inherit;line-height:1.15;min-height:44px}
+ button:hover,.button:hover{background:#6ba0ff;text-decoration:none}
+ .back{font-size:14px;text-align:center;min-height:44px;display:grid;place-items:center}
+ .small{font-size:13px;color:var(--mute)}
+ .dots{display:flex;gap:6px;margin:2px 0 4px}
+ .dots i{width:22px;height:4px;border-radius:2px;background:#232a33}
+ .dots i.on{background:#5ec2ff}
+ .kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin:6px 0 0}
+ .kind{display:grid;grid-template-rows:auto auto 1fr auto;gap:10px;text-align:left;margin:0;padding:18px;border-radius:14px;
+   border:1.5px solid var(--line2);background:var(--card);color:var(--ink);font-weight:400;font-size:14px;line-height:1.45;cursor:pointer;text-decoration:none}
+ .kind:hover{background:#151a21;border-color:var(--accent);text-decoration:none}
+ .kind .k-name{font-size:18px;font-weight:650;color:var(--ink)}
+ .kind .k-what{color:var(--ink2)}
+ .kind .k-list{display:grid;gap:6px;color:var(--ink2);align-content:start}
+ .kind .k-list>span{display:grid;grid-template-columns:16px 1fr;gap:8px}
+ .kind .k-list svg{margin-top:3px}
+ .kind .k-list b{color:var(--ink);font-weight:600}
+ .kind .k-go{display:block;text-align:center;padding:12px;border-radius:10px;border:1px solid var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px}
+ .kind.primary{border-color:var(--accent);background:#121a26}
+ .kind.primary .k-go{background:var(--accent);color:#04070c}
+ .kind:not(.primary) .k-go{border-color:#3a4450;color:var(--ink2)}
+ .either{color:var(--mute);font-size:13px}
+ .stays{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
+ .stays svg{margin-top:2px;color:var(--accent-ink)}
+ .picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;padding:0;margin:0}
+ .picks legend{font-size:13px;color:var(--mute);margin-bottom:5px;padding:0}
+ label.kindpick{display:grid;gap:2px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line2);background:var(--card);cursor:pointer;min-height:44px}
+ label.kindpick b{color:var(--ink);font-size:15px}
+ label.kindpick span{font-size:12px;color:var(--mute)}
+ label.kindpick input{position:absolute;opacity:0;width:1px;height:1px}
+ label.kindpick:has(input:checked){border-color:var(--accent);background:#121a26}
+ .bar{height:8px;border-radius:4px;background:#232a33;overflow:hidden}
+ .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+ .stepsdone{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px;color:var(--ink2)}
+ .stepsdone li{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:start}
+ .stepsdone .st{width:16px;height:16px;margin-top:3px;border-radius:50%;border:2px solid #3a4450}
+ .stepsdone .st.done{background:var(--good);border-color:var(--good)}
+ .stepsdone .st.now{border-color:var(--accent);border-top-color:transparent;animation:spin 1s linear infinite}
+ @keyframes spin{to{transform:rotate(360deg)}}
+ @media (prefers-reduced-motion:reduce){.stepsdone .st.now{animation:none}}
+ .host{color:var(--accent-ink);overflow-wrap:anywhere;font-weight:600}
+#view{display:contents}
+ .note{border-radius:12px;padding:12px 14px;background:var(--card);border:1px solid var(--line);color:var(--ink2);font-size:14px}
+</style>
+<main id="m">
+ <div class="head"><span class="dot" aria-hidden="true"></span><h1>Rouh</h1></div>
+ <div id="view"></div>
+</main>
+<script>
+var DATA = {service:'rouh.land', copy:{bytes:4800000000, got:340000000, made:'3 December 2026, 02:41 UTC', key:'rouh-backups/home-mac/rouh-20261203-024100.bundle.age'},
+            address:'mareike-schoenberger-tierarztpraxis.rouh.page', typed:{where:'4f1c0d2e9a7b6c5d4e3f2a1b0c9d8e7f', bucket:'rouh-backups', key_id:'b2c0f1a6e9d84c37'}};
+var view = new URLSearchParams(location.search).get('view') || 'doors';
+var TICK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var LOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>';
+function size(n){return n>=1e9?(n/1e9).toFixed(1)+' GB':Math.round(n/1e6)+' MB';}
+function doors(){
+ document.getElementById('m').className='wide';
+ return '<div class="dots" aria-label="Step 1 of 4"><i class="on"></i><i></i><i></i><i></i></div>'+
+ '<h2>Set up your Rouh</h2><p class="lead">Start a new Rouh, or bring back the one you had from its copy in your own bucket.</p>'+
+ '<div class="kinds"><a class="kind primary" href="?view=you"><span class="k-name">Connected Rouh</span>'+
+ '<span class="k-what">A new Rouh, with your free '+DATA.service+' account, made with the email you type next, and a service that helps your Rouh with:</span>'+
+ '<span class="k-list"><span>'+TICK+'<span><b>Models:</b> which model to use for what, at the best price.</span></span>'+
+ '<span>'+TICK+'<span><b>Security:</b> fixes as soon as they are out.</span></span>'+
+ '<span>'+TICK+'<span><b>Updates:</b> new versions of Rouh as they come out.</span></span>'+
+ '<span>'+TICK+'<span><b>Relay address:</b> a web address of its own, to reach your Rouh from your phone wherever you are.</span></span></span>'+
+ '<span class="k-go">Choose Connected Rouh</span></a>'+
+ '<a class="kind" href="?view=ask"><span class="k-name">Bring back your copy</span>'+
+ '<span class="k-what">For a Rouh you had before, which sent its copies to your own Cloudflare R2 or Amazon S3 bucket (Anatomy, Meta, Copy off this machine). It comes back here whole: its chats, tasks, files, settings and your account on it.</span>'+
+ '<span class="k-list"><span>'+TICK+'<span>You need the <b>bucket</b>, its <b>two keys</b>, and the <b>copy&rsquo;s password</b> Rouh showed you once.</span></span>'+
+ '<span>'+TICK+'<span>The keys and the password are used once, here, and kept nowhere.</span></span></span>'+
+ '<span class="k-go">Bring back your copy</span></a></div>'+
+ '<p class="either">Your files, chats and every call to a model stay on your Rouh. '+DATA.service+' runs the server and never sees inside it.</p>';
+}
+function ask(problem, kind){
+ kind = kind || 'r2';
+ var t = problem ? DATA.typed : {where:'',bucket:'',key_id:''};
+ return '<h2>Bring back your Rouh</h2><p class="lead">From the newest copy your Rouh sent to your own bucket. It replaces this new, empty Rouh.</p>'+
+ (problem?'<div class="bad" role="alert"><p>'+problem+'</p></div>':'')+
+ '<form onsubmit="location.search=\'?view=fetching\';return false">'+
+ '<fieldset class="picks"><legend>Where the copies are</legend>'+
+ '<label class="kindpick"><input type="radio" name="kind" value="r2"'+(kind==='r2'?' checked':'')+' onchange="flip()"><b>Cloudflare R2</b><span>Account ID</span></label>'+
+ '<label class="kindpick"><input type="radio" name="kind" value="s3"'+(kind==='s3'?' checked':'')+' onchange="flip()"><b>Amazon S3</b><span>Region</span></label></fieldset>'+
+ '<div class="field"><label for="where" id="whereLabel">'+(kind==='s3'?'Region':'Account ID')+'</label><input id="where" value="'+t.where+'" placeholder="'+(kind==='s3'?'eu-central-1':'32 letters and digits')+'" autocomplete="off" spellcheck="false"></div>'+
+ '<div class="field"><label for="bucket">Bucket</label><input id="bucket" value="'+t.bucket+'" autocomplete="off" spellcheck="false"></div>'+
+ '<div class="field"><label for="key_id">Access key ID</label><input id="key_id" value="'+t.key_id+'" autocomplete="off" spellcheck="false"></div>'+
+ '<div class="field"><label for="secret">Secret access key</label><input id="secret" type="password" autocomplete="off"></div>'+
+ '<div class="field"><label for="pw">The copy&rsquo;s password</label><input id="pw" type="password" autocomplete="off" placeholder="ABCDE-FGH23-..."'+(problem&&problem.indexOf('password')>=0?' aria-invalid="true"':'')+'></div>'+
+ '<p class="small stays">'+LOCK+'<span>Used once, here, to fetch and open your copy, and kept nowhere: not on this Rouh, and not by '+DATA.service+'.</span></p>'+
+ '<button type="submit">Bring back my Rouh</button></form><a class="back" href="?view=doors">Back</a>';
+}
+function flip(){var s=document.querySelector('input[value=s3]').checked;document.getElementById('whereLabel').textContent=s?'Region':'Account ID';document.getElementById('where').placeholder=s?'eu-central-1':'32 letters and digits';}
+function working(opening){
+ var share = opening?100:Math.round(DATA.copy.got*100/DATA.copy.bytes);
+ return '<h2>Bringing your Rouh back</h2><p class="lead">The copy from '+DATA.copy.made+'. This page follows it by itself.</p>'+
+ '<div class="bar" role="progressbar" aria-label="Fetched" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+share+'"><i style="width:'+share+'%"></i></div>'+
+ '<ul class="stepsdone"><li><span class="st '+(opening?'done':'now')+'"></span><span>'+(opening?'Fetched, '+size(DATA.copy.bytes):'Fetching it: '+size(DATA.copy.got)+' of '+size(DATA.copy.bytes))+'</span></li>'+
+ '<li><span class="st '+(opening?'now':'')+'"></span><span>Opening it with your password</span></li>'+
+ '<li><span class="st"></span><span>Your Rouh starts in place of this one</span></li></ul>'+
+ '<p class="small">Keep this page open, or come back to the same link: it shows where it is.</p>';
+}
+function handed(){
+ return '<h2>Your Rouh is starting</h2><p class="lead">Your copy is open and in place. In a few minutes your Rouh answers at the address it had:</p>'+
+ '<p><a class="host" href="#">'+DATA.address+'</a></p>'+
+ '<div class="note">Sign in there with the email and password you had. This page stops answering while it starts.</div>'+
+ '<p class="small">If that Rouh still runs where it ran before, turn it off there: two Rouhs cannot answer at one address.</p>';
+}
+function closed(){
+ return '<h2>Set up your Rouh</h2><p class="lead">Open this Rouh with the setup link from your account on '+DATA.service+'. The link works once; if it was used already and this Rouh is not set up yet, ask '+DATA.service+' for a new one.</p>';
+}
+var V = {doors:doors, ask:function(){return ask();}, s3:function(){return ask('', 's3');},
+  wrong:function(){return ask('That password does not open the copy. It is the one Rouh showed you once when you set up Copy off this machine: 6 groups of 5 letters and digits.');},
+  empty:function(){return ask('There is no copy of a Rouh in that bucket: Rouh&rsquo;s copies end in .bundle.age. Check it is the bucket your Rouh sent its copies to.');},
+  notrouh:function(){return ask('What opened is not a Rouh: it has no rouh-bundle/bundle.json. Nothing was changed: this is still your new Rouh.');},
+  fetching:function(){return working(false);}, opening:function(){return working(true);}, handed:handed, closed:closed,
+  you:function(){return '<h2>Who are you?</h2><p class="lead">(The existing screen 2.)</p><a class="back" href="?view=doors">Back</a>';}};
+document.getElementById('view').innerHTML = (V[view]||doors)();
+</script>

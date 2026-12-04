@@ -104,6 +104,8 @@ log = logging.getLogger("rouh.gate")
 #: A request that came in through the relay never reaches the first-run pages and their
 #: setup code, or the internal addresses, whatever else it carries: they answer it 404
 #: (`relay.local_only`), the setup page stays on the computer it runs on.
+#: A hosted Rouh (`rouh/hosted.py`) is the one exception: its customer is never on its machine, so its
+#: first-run screens answer through the relay, on the setup code or the owner's sign-in.
 #:
 #: `/internal/` is not on this list because it is not open: its endpoints are
 #: for Claude Code's hooks and for the notes a job queues for the person
@@ -122,7 +124,9 @@ log = logging.getLogger("rouh.gate")
 TOKEN_PATHS = frozenset({"/api/task", "/api/projector/feed", "/api/projector/spotify", "/api/projector/live", "/api/projector/image",
                          "/api/projector/picture", "/api/apps/agent", "/api/rouhmail/wake"})
 
-OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/setup/connect", "/setup/you", "/phone/in", "/login/forgot",
+OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/setup/connect", "/setup/you",
+                        # A hosted Rouh's Bring back your copy, on the setup code like the two before it.
+                        "/setup/restore", "/setup/restore/state", "/phone/in", "/login/forgot",
                         "/login/help", "/login/passkey/options", "/login/passkey/verify", "/logout", "/healthz",
                         "/favicon.ico", "/auth/google/callback", "/login/common-passwords",
                         "/api/hooks/meeting-library", "/hooks/whatsapp",

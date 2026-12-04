@@ -313,9 +313,14 @@ def unfinished(user) -> bool:
 
 
 def _born(user) -> bool:
-    from rouh import birth
+    from rouh import birth, hosted
 
-    return birth.current(str(user.org_id)) is not None
+    row = birth.current(str(user.org_id))
+    if row is None:
+        return False
+    # A hosted Rouh is born at its first start, with no account (`rouh/hosted.py`): its email code
+    # is what puts it in its owner's rouh.land account, so it waits for that as any other does.
+    return not hosted.enabled() or birth.in_account(row)
 
 
 def next_screen(user) -> str:
@@ -414,6 +419,9 @@ def _render(request: HttpRequest, screen: str, *, status: int = 200, **values) -
     values.setdefault("independent", birth.INDEPENDENT)
     values.setdefault("independent_open", birth.INDEPENDENT_OPEN)
     values.setdefault("soon", birth.SOON)
+    from rouh import hosted
+
+    values.setdefault("hosted", hosted.enabled())
     response = render(request, "rouh/firstrun.html", {"screen": screen, **values}, status=status)
     response["Cache-Control"] = "no-store"
     # No other site is told this page's address. Not "no-referrer", which
@@ -422,7 +430,17 @@ def _render(request: HttpRequest, screen: str, *, status: int = 200, **values) -
     return response
 
 
+#: What a hosted Rouh's page says when it is opened without a right code (`rouh/hosted.py`).
+OPEN_HOSTED = ("Open this Rouh with the setup link from your account on {service}. If it is set up already, "
+               "sign in instead; if not, ask {service} for a new link.")
+
+
 def _not_open(request: HttpRequest, status: int = 200) -> HttpResponse:
+    from rouh import hosted
+
+    if hosted.enabled():
+        return _render(request, "closed", status=status, hosted=True,
+                       hosted_words=OPEN_HOSTED.format(service=service_name()))
     return _render(request, "closed", status=status, mac=OPEN_IT_PROPERLY, docker=WITH_DOCKER,
                    command=LINK_COMMAND)
 
@@ -451,6 +469,14 @@ async def setup(request: HttpRequest) -> HttpResponse:
         if not owner:
             await request.session.aset(SESSION_KEY, given)
             return _go(f"{PATH}/connect")
+        from rouh import hosted, relay
+
+        if hosted.enabled() and relay.through(request):
+            # A hosted Rouh's code never signs its owner in from the internet: once it has its owner,
+            # they sign in with their email and password (`rouh/hosted.py`).
+            log.warning("first run: a hosted Rouh's setup code from %s after its owner was made, refused",
+                        client_ip(request))
+            return _go("/login")
         # The owner, signed in from this machine; the code that did it is dead at once.
         person = await asyncio.to_thread(the_owner)
         await asyncio.to_thread(new_code)
@@ -916,6 +942,111 @@ async def connect(request: HttpRequest) -> HttpResponse:
     chosen = "" if "connected" not in held else ("connected" if held["connected"] else "own")
     return await asyncio.to_thread(_render, request, "connect", chosen=chosen,
                                    service=await asyncio.to_thread(service_name))
+
+
+# --- or: bring back your copy (a hosted Rouh only) -----------------------------------------------
+
+RESTORE_PATH = f"{PATH}/restore"
+
+
+def _restore_values(**more) -> dict:
+    from rouh import hosted, offsite_setup
+
+    state = hosted.restore_state()
+    copy = state.get("copy") or {}
+    total, got = int(copy.get("bytes") or 0), int(state.get("got") or 0)
+    return {"restore": state, "service": service_name(),
+            "kinds": {k: {"name": v["name"], "where": v["where"]} for k, v in offsite_setup.KINDS.items()},
+            "copy_size": _size(total), "copy_got": _size(got),
+            "copy_share": min(100, int(got * 100 / total)) if total else 0,
+            "copy_made": _made(copy.get("made")), **more}
+
+
+def _size(n: int) -> str:
+    n = int(n or 0)
+    if n >= 1e9:
+        return f"{n / 1e9:.1f} GB"
+    if n >= 1e6:
+        return f"{n / 1e6:.0f} MB"
+    return f"{max(n, 0) / 1e3:.0f} kB"
+
+
+def _made(at) -> str:
+    from datetime import datetime, timezone
+
+    try:
+        when = datetime.fromtimestamp(float(at), timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+    return f"{when.day} {when.strftime('%B %Y, %H:%M')} UTC"
+
+
+def _bad_field(said: str) -> str:
+    """Which field a refusal is about, to outline it: the words name it."""
+    for word, field in (("password", "password"), ("keys", "keys"), ("Account ID", "where"), ("region", "where"),
+                        ("bucket", "bucket")):
+        if word in said:
+            return field
+    return ""
+
+
+async def _restore_door(request: HttpRequest) -> HttpResponse | None:
+    """Only a hosted Rouh with no owner yet, opened with its setup code; else where to go."""
+    from rouh import hosted
+
+    if not hosted.enabled():
+        raise Http404
+    if await asyncio.to_thread(has_owner):
+        # Set up, or brought back: its owner signs in.
+        return _go("/login")
+    if not code_file():
+        raise Http404
+    if not await asyncio.to_thread(_kept, request):
+        if request.method == "POST":
+            log.warning("first run: a copy to bring back without the right code from %s", client_ip(request))
+        return await asyncio.to_thread(_not_open, request, 403 if request.method == "POST" else 200)
+    return None
+
+
+async def restore(request: HttpRequest) -> HttpResponse:
+    """``/setup/restore``: Bring back your copy, from the person's own R2 or S3 bucket (`rouh/hosted.py`)."""
+    from rouh import hosted
+
+    if request.method not in ("GET", "HEAD", "POST"):
+        return HttpResponse(status=405, headers={"Allow": "GET, HEAD, POST"})
+    away = await _restore_door(request)
+    if away:
+        return away
+    if request.method != "POST":
+        return await asyncio.to_thread(lambda: _render(request, "restore", **_restore_values()))
+    said = {k: (request.POST.get(k) or "").strip() for k in ("kind", "where", "bucket", "key_id")}
+    try:
+        await asyncio.to_thread(hosted.start_restore, said["kind"], said["where"], said["bucket"], said["key_id"],
+                                request.POST.get("secret") or "", request.POST.get("password") or "")
+    except hosted.Refused as exc:
+        # What was typed comes back, but never the secret or the password.
+        return await asyncio.to_thread(lambda: _render(request, "restore", status=400,
+                                                       **_restore_values(problem=str(exc), said=said,
+                                                                         bad=_bad_field(str(exc)))))
+    log.info("first run: a copy is being brought back, from %s", client_ip(request))
+    return _go(RESTORE_PATH)
+
+
+async def restore_state(request: HttpRequest) -> HttpResponse:
+    """``/setup/restore/state``: how bringing the copy back stands, for the page to follow."""
+    from django.http import JsonResponse
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponse(status=405, headers={"Allow": "GET, HEAD"})
+    away = await _restore_door(request)
+    if away:
+        return JsonResponse({"state": "gone", "go": away["Location"] if away.has_header("Location") else ""},
+                            status=200 if away.status_code in (302, 303) else 403)
+    values = await asyncio.to_thread(_restore_values)
+    state = values["restore"]
+    return JsonResponse({"state": state.get("state", "none"), "said": state.get("said", ""),
+                         "got": values["copy_got"], "size": values["copy_size"], "share": values["copy_share"]},
+                        headers={"Cache-Control": "no-store"})
 
 
 # --- 3. born -------------------------------------------------------------------------------------

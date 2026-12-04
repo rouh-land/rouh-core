@@ -25,7 +25,8 @@ given an address of its own, ``<its-name>.<the relay's domain>``, by the birth s
    sets over anything the visitor sent, `MARK_HEADER`, and the visitor's address in the
    forwarding headers), so a request that came through the relay is never "from this machine"
    (`common.from_this_machine`), and the first-run pages and their setup code (`/setup...`) and
-   the internal addresses answer 404 to it (`local_only`). The owner, who has no password, signs
+   the internal addresses answer 404 to it (`local_only`), except a hosted Rouh's first-run screens
+   (`rouh/hosted.py`, task 214), whose customer is never on its machine. The owner, who has no password, signs
    in on the phone with a one-time code shown as a QR code on the computer (`signin_link`).
 
 Everything that names a service is a setting, so an installation can have a relay of its own:
@@ -262,7 +263,13 @@ def through(request) -> bool:
 
 
 def local_only(path: str) -> bool:
-    return path == "/setup" or any(path.startswith(p) for p in LOCAL_ONLY)
+    if not (path == "/setup" or any(path.startswith(p) for p in LOCAL_ONLY)):
+        return False
+    # A hosted Rouh's customer is never on its machine: its first-run screens answer through the
+    # relay, still on the setup code or the owner's sign-in (`rouh/hosted.py`, task 214).
+    from . import hosted
+
+    return not hosted.open_from_outside(path)
 
 
 # --- who the Rouh is ----------------------------------------------------------------------------
@@ -368,8 +375,13 @@ def claim(user=None, *, rotate: bool = False) -> dict:
         raise Refused("This installation has no relay (ROUH_RELAY=0).")
     user = user or owner()
     if user is None:
-        raise Refused("This Rouh has no owner yet.")
-    if chose_connected(user) is False:
+        from . import hosted
+
+        # A hosted Rouh asks for its address before its owner is made: it is how they reach it.
+        if not hosted.before_owner():
+            raise Refused("This Rouh has no owner yet.")
+        user = hosted.stand_in()
+    if not getattr(user, "hosted_stand_in", False) and chose_connected(user) is False:
         raise Refused("This Rouh is on its own: it asks nobody for an address.")
     me, row = _identity(user)
     url = urljoin(service_url(), "claim")
@@ -885,7 +897,10 @@ def open_by_itself(user=None) -> bool:
         return False
     held = read()
     if "on" not in held:
-        if chose_connected(user) is not True:
+        from . import hosted
+
+        # A hosted Rouh is Connected from its first start, before it has an owner to choose.
+        if chose_connected(user) is not True and not hosted.may_open_before_owner():
             return False
         held = _change(on=True, on_at=time.time(), on_by="birth",
                        mark=held.get("mark") or secrets.token_urlsafe(24))
@@ -1580,6 +1595,12 @@ async def start() -> None:
     if not enabled():
         return
     _LOOP = asyncio.get_running_loop()
+    # A hosted Rouh with no owner yet: born and its address asked for now, so its customer can
+    # reach its first run (`rouh/hosted.py`).
+    from . import hosted
+
+    if await asyncio.to_thread(hosted.before_owner):
+        hosted.prepare_soon()
     held = await asyncio.to_thread(read)
     if held.get("hostname"):
         allow_host()
