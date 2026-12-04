@@ -206,7 +206,7 @@ def free_chat(args):
         # What Rouh adds before the person's words is remembered apart, so a test can count the person's own.
         if "</rouh_context>" in words:
             context, words = words.split("</rouh_context>", 1)
-            told.append("[context] " + context.replace("<rouh_context>", "").strip()[:2000])
+            told.append("[context] " + context.replace("<rouh_context>", "").strip()[:20000])
         told.append(words.strip())
         save()
         return words.strip()
@@ -316,6 +316,13 @@ def free_chat(args):
         said += f" This session has been told {len(mine)} message{'s' if len(mine) != 1 else ''}."
         if any(t.startswith("[context]") and "conversation so far" in t for t in told[-2:]):
             said += " I was given the conversation so far."
+        if any(t.startswith("[context]") and "parent chats this chat was forked from" in t for t in told[-2:]):
+            said += " I was told its parent chats."
+        if "KNOW:" in words:
+            # "KNOW:<word>": whether anything Rouh told this session holds that word, as a real one would know it.
+            word = words.split("KNOW:", 1)[1].split()[0].strip(".,?!").lower() if words.split("KNOW:", 1)[1].split() else ""
+            heard = word and any(t.startswith("[context]") and word in t.lower() for t in told)
+            said += f" I know of {word} from what I was told." if heard else f" Nothing I was told says {word}."
         out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2", "model": model}}})
         pieces = said.split(" ")
         i = 0

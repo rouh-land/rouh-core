@@ -63,6 +63,11 @@ What that is here:
   switches, a fork's parent chats), never only the newest messages. A message edited or answered again starts
   the session again from before that message (``rewind``), so Claude Code never holds the old question and
   answer. Deleting a chat ends its process and forgets its record (`forget_chats`).
+- **A fork's session is told its parent chats**, each switched on in the strip's panel, up to where the fork
+  came off (Petar, 4 December 2026, of a fork that did not know the AX42 was ordered just above it). A new
+  session gets them with the conversation; one that carries on without them (started before this, a parent
+  switched on since, or after ``/new``) is told them at its next message, and the record keeps which it was
+  told (``parents``, `_parents_due`).
 - **Talking while it answers** steers it, as Hermes and OpenClaw do: what the person sends while the answer is
   being written goes into the same Claude Code process at once, which folds it into that answer (`_steer_in`,
   `one/claude_live.py` `Pool.steer`), and is written into the conversation where it was taken, as on the API.
@@ -477,6 +482,11 @@ def _history_words(brain, chat: str, before: int | None = None) -> str:
     except Exception:  # noqa: BLE001 - the chat's own rows, as before
         log.exception("the history of %s could not be read as a turn reads it", chat)
         return _rows_words(brain, chat, 0, before)
+    return _words_of(messages)
+
+
+def _words_of(messages: list[dict]) -> str:
+    """Messages in Anthropic's shape as words: tool calls named, pictures said."""
     lines = []
     for m in messages:
         role = m.get("role")
@@ -499,6 +509,55 @@ def _history_words(brain, chat: str, before: int | None = None) -> str:
         if role in ("user", "assistant") and words:
             lines.append(("The person" if role == "user" else "Rouh") + ": " + words)
     return _cap("\n\n".join(lines))
+
+
+def _parents_on(chat: str) -> list[list]:
+    """The parent chats this chat carries and is sent, nearest first, each with the last message of it carried
+    (``[parent, at]``): the chain a fork hangs off (`forks.carried_chain`) less those switched off in the strip's
+    panel (`reading.parents_off`). [] for a chat that is no fork. Sync."""
+    from . import forks, reading
+
+    try:
+        off = reading.parents_off(chat)
+        return [[p, int(at)] for p, at in forks.carried_chain(chat) if p not in off]
+    except Exception:  # noqa: BLE001 - told as a chat that carries none
+        log.exception("the parent chats of %s could not be read", chat)
+        return []
+
+
+def _carried_words(brain, chat: str) -> str:
+    """What this chat carries of its parent chats, as words: the very messages a turn on the API is sent of them
+    (`memory.carried_sent`, each parent switched on, cut where the chat below it came off). Sync."""
+    from . import chatkinds, reading
+
+    try:
+        carried = brain.memory.carried_sent(chat, chatkinds.profile(chat, brain.cfg).history,
+                                            limit_of=lambda c: chatkinds.profile(c, brain.cfg).history,
+                                            files=None, off=reading.parents_off(chat))
+    except Exception:  # noqa: BLE001 - the turn goes on, as on the API when its history cannot be read
+        log.exception("what %s carries of its parent chats could not be read", chat)
+        return ""
+    return _words_of(carried)
+
+
+def _parents_due(brain, chat: str, record: dict, *, rewind: bool = False) -> tuple[str, list[list]]:
+    """What the session must still be told of the parent chats this chat carries, as words, and the parent chats
+    it will then have been told (kept as the record's ``parents``).
+
+    A fork carries its parent chats up to where it came off, and the strip's panel says they are sent with every
+    message (Petar, 4 December 2026, of a fork that did not know the AX42 was ordered in the message just above
+    it: "this chat is supposed to keep its history of parents"). A new session is told them with the
+    conversation (`_history_words`). One that carries on is told them when it has not been yet: a session
+    started before it was (a fork's session, until 4 December 2026, was given only the fork's own messages), a
+    parent switched on since, or a session started again after ``/new``. Sync."""
+    now = _parents_on(chat)
+    if not now:
+        return "", now
+    whole = (not record.get("session") or rewind) and not record.get("from")
+    told = record.get("parents")
+    if whole or (isinstance(told, list) and all(p in told for p in now)):
+        return "", now
+    return _carried_words(brain, chat), now
 
 
 def _missed(brain, chat: str, record: dict, *, rewind: bool = False, before: int | None = None) -> str:
@@ -685,6 +744,9 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     model_note = _model_note(now_applied, before if session else (record.get("applied") or {}))
     root = question.slot.root if rewind else None
     missed = await asyncio.to_thread(_missed, brain, session_id, record, rewind=rewind, before=root)
+    # The parent chats a fork carries, when the session has not been told them (`_parents_due`).
+    parents_words, parents_now = ("", None) if bare else await asyncio.to_thread(
+        _parents_due, brain, session_id, record, rewind=rewind)
     # What a session started again because the one asked for was lost is told (`one/claude_live.py`).
     history = await asyncio.to_thread(_history_words, brain, session_id) if session and not bare else ""
     again = "" if bare else await asyncio.to_thread(_asked, brain, session_id, user_content, question.note)
@@ -699,6 +761,10 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     if isinstance(message, str):
         message = [{"type": "text", "text": message}]
     context = []
+    if parents_words:
+        context.append("The parent chats this chat was forked from, up to where it came off, which this session "
+                       "has not been told yet. They are part of this conversation, above its first message:\n\n"
+                       + parents_words)
     if missed:
         context.append("This chat's conversation so far, which this session has not seen yet:\n\n" + missed)
     if now_text.strip():
@@ -935,7 +1001,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
             # message never sends this exchange again (gap 2 of task 216). Shielded: a turn talked over is
             # cancelled, and this must still be written.
             with contextlib.suppress(BaseException):
-                await asyncio.shield(asyncio.to_thread(_seen, who, session_id, record, state["session"], now_applied))
+                await asyncio.shield(asyncio.to_thread(_seen, who, session_id, record, state["session"], now_applied,
+                                                         parents=parents_now))
     if on_sentence is not None and spoken["buffer"].strip():
         await on_sentence(spoken["buffer"].strip())
     text = "".join(said).strip() or str(got.get("text") or "").strip()
@@ -953,7 +1020,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
                                  root=question.slot.root, version=question.slot.version)
     await asyncio.to_thread(_seen, who, session_id, record, str(got.get("session") or state["session"]), now_applied,
-                            got, opts, rewind)
+                            got, opts, rewind, parents=parents_now)
     return await _done(brain, session_id, emit, text, got, opts, record)
 
 
@@ -970,7 +1037,7 @@ def _k(n: int) -> str:
 
 
 def _seen(who, chat: str, record: dict, session: str, now_applied: dict, got: dict | None = None,
-          opts: dict | None = None, rewind: bool = False) -> None:
+          opts: dict | None = None, rewind: bool = False, parents: list | None = None) -> None:
     """The chat's record moved on: its session has seen every message of the chat there is now. With `got` (a
     finished answer) also what it ran on, how many answers it gave, and what the session has cost and how full it
     is; a session that is new (or started again) starts those counts again. Sync."""
@@ -983,6 +1050,9 @@ def _seen(who, chat: str, record: dict, session: str, now_applied: dict, got: di
         new["session"] = session
     new["upto"] = int(_last_id(chat) or 0)
     new["applied"] = now_applied
+    if parents is not None:
+        # The parent chats the session has been told (`_parents_due`).
+        new["parents"] = parents
     new.pop("from", None)
     if started:
         new["spent"] = {}
@@ -1254,7 +1324,7 @@ def _after_command(who, chat: str, word: str, caught_up: bool) -> None:
     record = _record(who, chat)
     last = _last_id(chat)
     if word == "/new":
-        for key in ("session", "upto", "applied", "spent", "context", "pid", "live"):
+        for key in ("session", "upto", "applied", "spent", "context", "pid", "live", "parents"):
             record.pop(key, None)
         record.update({"from": last, "turns": 0})
     elif caught_up:

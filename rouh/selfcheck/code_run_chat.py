@@ -162,6 +162,12 @@ def session_record() -> None:
            "a session that carries on is not sent only what came since")
     fork = forks.make(chat)
     expect("plums" in cc._missed(brain, fork, {}), "a fork's new session is not told its parent's conversation")
+    expect(cc._parents_due(brain, fork, {})[0] == "", "a fork's new session is told its parents twice")
+    # A fork's session that carries on without its parents (started before it was told them) is told them, once.
+    late = {"session": "22222222-2222-4222-8222-222222222222", "upto": 0}
+    due, now = cc._parents_due(brain, fork, late)
+    expect("plums" in due and now and now[0][0] == chat, "a fork's session that was never told its parent is not")
+    expect(cc._parents_due(brain, fork, dict(late, parents=now))[0] == "", "a fork's session is told its parent again")
     cc._after_command(who, chat, "/new", True)
     expect(cc._missed(brain, chat, cc._record(who, chat)) == "", "after /new the session is sent the old conversation")
     asyncio.run(cc.forget_chats(who, [chat]))
