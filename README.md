@@ -106,7 +106,9 @@ Read this before you install. It is the honest list.
   Without one every job runs on the API key and costs much more; setup warns you before you skip it.
 - **Optional: a model on your own machine.** Rouh can also answer with a model you run yourself: any server that speaks OpenAI's Chat Completions, such as Ollama, LM Studio, vLLM or llama.cpp's server, set under **Models, Providers**, at $0 a call.
   OpenRouter works the same way.
-  A small model on a processor chats slowly and is weak with Rouh's tools, and background jobs still run on Claude Code or Codex, so setup still asks for a cloud key first.
+  Background jobs can run on it too, at $0 and with no cloud key: set **Code runs** (or a nightly run) to one of its models under **Models, Each use**, and the job's Claude Code asks your server through Rouh.
+  A job on your own model has no web search and reads pictures only if the model does, and a small model on a processor is slow and much weaker with tools than Claude.
+  Setup itself still checks one cloud key for the chat's first answers.
 - **For voice: an ElevenLabs key.** Rouh hears and speaks through ElevenLabs.
   Without it, Rouh works fully by typing.
 - **Your own machine, kept on.** Rouh is not a hosted service: it runs where you installed it, and when that machine is off, Rouh is off.

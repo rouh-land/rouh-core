@@ -581,7 +581,9 @@ def _plans(who, lo: float, hi: float) -> dict | None:
     from .models import Run
 
     runs = Run.objects.filter(started_at__gte=lo, started_at__lt=hi)
-    claude = runs.filter(agent="claude").count()
+    # A run on a model of your own server is paid by nobody, and its calls are in the log at $0
+    # (`rouh/local_runs.py`), so no plan is said to pay for it.
+    claude = runs.filter(agent="claude").exclude(model__startswith="local/").count()
     codex = runs.filter(agent="codex").count()
     keyed = runs.filter(agent="codex", detail__startswith="Codex, billed to the OpenAI API key").count()
     return {"claude": claude, "codex": codex - keyed, "codex_on_key": keyed}

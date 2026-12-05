@@ -210,9 +210,14 @@ def chat_messages(system: str, messages: list[dict]) -> list[dict]:
     return out
 
 
+#: What a caller may add to a Chat Completions request beyond the words (`ask`'s `chat_extra`): a
+#: background job's Claude Code on a model of your own server hands its tools on (`rouh/local_runs.py`).
+CHAT_EXTRA = ("tools", "tool_choice", "temperature", "top_p", "stop")
+
+
 async def _ask_compat(provider: str, model: str, effort: str, system: str, messages: list[dict],
                       max_tokens: int, cfg, org_id: str | None = None,
-                      on_text=None) -> tuple[str, dict]:
+                      on_text=None, chat_extra: dict | None = None, on_chunk=None) -> tuple[str, dict]:
     from .config import wire_model
 
     level = compat_effort(provider, model, effort)
@@ -222,10 +227,13 @@ async def _ask_compat(provider: str, model: str, effort: str, system: str, messa
                    {"max_completion_tokens": max_tokens + (THINKING_ROOM if level not in ("", "none", "minimal") else 0)})
     if level:
         request["reasoning_effort"] = level
+    request.update({k: v for k, v in (chat_extra or {}).items() if k in CHAT_EXTRA and v is not None})
     said: list[str] = []
     usage: dict = {}
     stream = await _client(provider, cfg, org_id).chat.completions.create(**request)
     async for chunk in stream:
+        if on_chunk:
+            await on_chunk(chunk)
         for choice in getattr(chunk, "choices", None) or []:
             delta = getattr(choice, "delta", None)
             if delta is not None and getattr(delta, "content", None):
@@ -337,10 +345,12 @@ async def _ask_openai(model: str, effort: str, system: str, messages: list[dict]
 
 
 async def ask_model(model: str, effort: str, *, system: str = "", messages, max_tokens: int,
-                    cfg=None, org_id: str | None = None, on_text=None) -> Answer:
+                    cfg=None, org_id: str | None = None, on_text=None, chat_extra: dict | None = None,
+                    on_chunk=None) -> Answer:
     """Ask this model, already picked from the Models page, one question. For the
     callers that pick first and ask later (`ask` below, the router, double calls).
-    `on_text` is handed each piece of the answer's words as it arrives."""
+    `on_text` is handed each piece of the answer's words as it arrives. `chat_extra` and
+    `on_chunk` are for a model asked through Chat Completions only (`ask`)."""
     from .config import config as _config, provider_of
 
     cfg = cfg or _config
@@ -348,12 +358,14 @@ async def ask_model(model: str, effort: str, *, system: str = "", messages, max_
         messages = [{"role": "user", "content": messages}]
     began = time.monotonic()
     provider = provider_of(model)
+    if (chat_extra or on_chunk) and provider not in COMPAT:
+        raise Cannot(f"{model} is not asked through Chat Completions, so it cannot be handed tools here")
     if provider == OPENAI:
         text, usage = await _ask_openai(model, effort, system, messages, max_tokens, cfg, org_id,
                                         on_text)
     elif provider in COMPAT:
         text, usage = await _ask_compat(provider, model, effort, system, messages, max_tokens, cfg,
-                                        org_id, on_text)
+                                        org_id, on_text, chat_extra, on_chunk)
     else:
         text, usage = await _ask_anthropic(model, effort, system, messages, max_tokens, cfg, org_id,
                                            on_text)
@@ -365,7 +377,7 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
               org_id: str | None = None, cfg=None, purpose: str | None = None,
               session_id: str = "", subject: str = "", read_only: bool = False,
               timeout: float | None = None, on_text=None, required_tier: str = "",
-              past_refusal: bool = False) -> Answer:
+              past_refusal: bool = False, chat_extra: dict | None = None, on_chunk=None) -> Answer:
     """Ask the model the Models page has for `use` one question, and give back its answer.
 
     `messages` is a string (one question) or messages in Anthropic's shape, text
@@ -389,7 +401,13 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
     A use the Models page runs on Claude Code (`Use.claude_code`: Trials, Petar, 1 December 2026)
     is asked of Claude Code on the subscription through the one program (`ask_claude_code`), never
     of the per-use API, and has no double calls; its refused answer is asked of the next Claude
-    model on the Models page's list (`modeldefaults.next_claude_model`), still on Claude Code."""
+    model on the Models page's list (`modeldefaults.next_claude_model`), still on Claude Code.
+
+    `chat_extra` (tools, tool_choice, temperature, top_p, stop, `CHAT_EXTRA`) and `on_chunk`, an async
+    function handed every raw chunk of the stream as it comes, are for a use whose model is asked
+    through Chat Completions: a background job's Claude Code on a model of your own server, which
+    needs the model's tool calls as they are written (`rouh/local_runs.py`). Any other model is
+    `Cannot`."""
     from . import modeldefaults
     from .config import config as _config
 
@@ -436,7 +454,8 @@ async def ask(use: str, *, messages, max_tokens: int, system: str = "", who=None
         said["subject"] = subject
     with llmlog.about(who, **said):
         asking = ask_model(pair.model, pair.effort, system=system, messages=messages,
-                           max_tokens=max_tokens, cfg=cfg, org_id=org, on_text=on_text)
+                           max_tokens=max_tokens, cfg=cfg, org_id=org, on_text=on_text,
+                           chat_extra=chat_extra, on_chunk=on_chunk)
         got = await (asyncio.wait_for(asking, timeout) if timeout else asking)
         if past_refusal and refused(got):
             got = await _past_refusal(use, got, pair, system=system, messages=messages,

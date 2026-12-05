@@ -1734,7 +1734,9 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
                 "recommended_why": rec.get("why") or "",
                 "recommended_model": plain.pair(use.id).model if rec_choice != OFF else "",
                 "only": use.only, "providers": list(use.providers), "needs": use.needs,
-                "fallback_said": use.fallback, "blocked": now.blocked(use.id),
+                # A run on a model of your own server uses no sign-in, so the sign-in is not said.
+                "fallback_said": "" if company(pair.model) in OPEN_PROVIDERS else use.fallback,
+                "blocked": now.blocked(use.id),
                 "off_said": use.off_said, "options": options,
                 "changed": not _same(choice, rec_choice), "locked": use.id in now.locked,
                 **_pair_shown(pair),

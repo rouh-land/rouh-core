@@ -10,8 +10,9 @@ speaks only Anthropic's Messages API. So Rouh stands between the two:
   Claude Code pointed at Rouh (`ANTHROPIC_BASE_URL`, `one/agents.py`, `local_model_env`), showing
   the worker's key and the run's id rather than any login of the person's.
 - Rouh answers ``/internal/localmodel/v1/messages`` here (`rouh/web/views.py`): it reads the
-  Messages request, asks the organisation's own server the same thing through Chat Completions,
-  with the client that writes every request down (`llm._client`, `llmlog`), and answers in
+  Messages request, asks the organisation's own server the same thing through the LLM service
+  (`llm.ask`, with the run's use, so the Models page picks the model and the call is written down
+  under it), which asks it through Chat Completions, and answers in
   Anthropic's shape, streamed the way Claude Code reads it (message_start, content blocks of text
   and tool calls, message_delta, message_stop).
 
@@ -29,12 +30,9 @@ import secrets
 import time
 from typing import Any, AsyncIterator
 
-from .config import LOCAL, open_model, wire_model
+from .config import LOCAL, open_model
 
 log = logging.getLogger("rouh.local_runs")
-
-#: The use whose calls a local run's requests are written down under on the cost page.
-PURPOSE = "code_runs"
 
 #: Chat Completions' reasons for stopping, as Anthropic says them.
 STOPS = {"stop": "end_turn", "length": "max_tokens", "tool_calls": "tool_use",
@@ -103,33 +101,47 @@ def _tool_choice(body: dict, tools: list[dict]):
     return None
 
 
-def request(body: dict) -> dict:
-    """The Chat Completions request for an Anthropic Messages request (without `stream`)."""
-    from .llm import chat_messages, compat_effort, open_limit
-
-    model = model_of(body)
+def request(body: dict) -> tuple[str, list[dict], int, dict]:
+    """What an Anthropic Messages request asks, as the LLM service takes it (`llm.ask`): the system
+    prompt, the messages, the output limit, and what is handed on to Chat Completions besides
+    (`llm.CHAT_EXTRA`). Thinking is not asked: Claude Code's thinking blocks need Anthropic's
+    signatures, and a small model left to think spends the answer's budget saying nothing
+    (`llm.compat_effort`)."""
+    model_of(body)
     messages = body.get("messages")
     if not isinstance(messages, list) or not messages:
         raise Refused("messages: at least one message is needed")
-    out: dict[str, Any] = {"model": wire_model(model), "messages": chat_messages(_system(body), messages)}
-    limit = int(body.get("max_tokens") or 4096)
-    out.update(open_limit(LOCAL, max(1, limit)))
+    extra: dict[str, Any] = {}
     tools = _tools(body)
     if tools:
-        out["tools"] = tools
+        extra["tools"] = tools
         picked = _tool_choice(body, tools)
         if picked is not None:
-            out["tool_choice"] = picked
+            extra["tool_choice"] = picked
     for name in ("temperature", "top_p"):
         if isinstance(body.get(name), (int, float)):
-            out[name] = body[name]
+            extra[name] = body[name]
     stops = body.get("stop_sequences")
     if isinstance(stops, list) and stops:
-        out["stop"] = [str(s) for s in stops][:4]
-    # Thinking is not asked: Claude Code's thinking blocks need Anthropic's signatures, and a small
-    # model left to think spends the answer's budget saying nothing (`llm.compat_effort`).
-    out["reasoning_effort"] = compat_effort(LOCAL, model, "")
-    return out
+        extra["stop"] = [str(s) for s in stops][:4]
+    return _system(body), messages, max(1, int(body.get("max_tokens") or 4096)), extra
+
+
+#: The uses whose runs may be on a model of your own server (`modeldefaults.USES`, `can_ask` with
+#: LOCAL), in the order a run's model is matched to one: a run is asked on the model its use has.
+RUN_USES = ("code_runs", "nightly_feature_run", "nightly_refactor_run", "case_fix_run")
+
+
+def use_for(model: str, org: str | None) -> str:
+    """The use whose model on the Models page a run's request names, or Refused: whatever is
+    selected there is the one called, and nothing else (Petar, 18 October 2026). Sync."""
+    from . import modeldefaults
+
+    for use in RUN_USES:
+        if use in modeldefaults.BY_ID and modeldefaults.use_model(use, org) == model:
+            return use
+    raise Refused(f"{model} is not the model of any run's use on the Models page now, so it is not asked.",
+                  404, "not_found_error")
 
 
 def count_tokens(body: dict) -> dict:
@@ -267,43 +279,54 @@ def whose(job: str):
     return telegram.phone_owner(Tenancy())
 
 
-async def open_stream(body: dict, job: str, who) -> tuple[Reply, AsyncIterator]:
-    """Ask the organisation's own server, streamed. Raises Refused for a request it cannot ask, and
-    whatever the server raised when it would not answer."""
-    import asyncio
-
-    from . import llm, llmlog, providerkeys
-    from .config import config
-
-    org = str(getattr(who, "org_id", "") or "") or None
-    wanted = request(body)
-    model = model_of(body)
-    if not await asyncio.to_thread(providerkeys.has, LOCAL, org, config):
-        raise Refused("No server of your own is set up: add its address under Models, Providers.",
-                      401, "authentication_error")
-    try:
-        client = llm._client(LOCAL, config, org)
-    except llm.Cannot as exc:
-        raise Refused(str(exc), 401, "authentication_error") from exc
-    with llmlog.about(who, purpose=PURPOSE, session_id=job[:80] if job else ""):
-        stream = await client.chat.completions.create(**wanted, stream=True,
-                                                      stream_options={"include_usage": True})
-    return Reply(model), stream
-
-
 def sse(event: dict) -> bytes:
     return f"event: {event['type']}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n".encode()
 
 
+#: What marks the end of an answer on the queue between the LLM service and the response.
+_END = object()
+
+
 async def answer(body: dict, job: str, who) -> tuple[int, Any]:
     """(status, what to send): an async iterator of server-sent events when the request asked to be
-    streamed, else the whole message or an error, as a dict."""
+    streamed, else the whole message or an error, as a dict.
+
+    The model is asked through the LLM service (`llm.ask`) with the run's use, which picks the model,
+    writes the request down under that use and prices it; each chunk of the server's stream is
+    turned into Anthropic's events as it comes (`Reply.feed`)."""
+    import asyncio
+
+    from . import llm
+
     began = time.monotonic()
+    org = str(getattr(who, "org_id", "") or "") or None
     try:
-        reply, stream = await open_stream(body, job, who)
+        model = model_of(body)
+        system, messages, limit, extra = request(body)
+        use = await asyncio.to_thread(use_for, model, org)
     except Refused as exc:
         return exc.status, error_body(str(exc), exc.kind)
-    except Exception as exc:  # the server would not answer: said to the run as Anthropic would
+    reply = Reply(model)
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def on_chunk(chunk) -> None:
+        events = reply.feed(chunk)
+        if events:
+            await queue.put(events)
+
+    async def asking() -> None:
+        try:
+            await llm.ask(use, system=system, messages=messages, max_tokens=limit, who=who, org_id=org,
+                          session_id=job[:80] if job else "", chat_extra=extra, on_chunk=on_chunk)
+        finally:
+            await queue.put(_END)
+
+    task = asyncio.create_task(asking())
+    first = await queue.get()
+    if first is _END and task.exception() is not None:
+        exc = task.exception()
+        if isinstance(exc, llm.Cannot):
+            return 401, error_body(f"{exc}.", "authentication_error")
         log.warning("a local run's model server would not answer (%s: %s)", type(exc).__name__, exc)
         return 529, error_body(f"Your own model server would not answer: {type(exc).__name__}: {exc}"[:500],
                                "overloaded_error")
@@ -311,11 +334,13 @@ async def answer(body: dict, job: str, who) -> tuple[int, Any]:
     async def events() -> AsyncIterator[bytes]:
         for e in reply.start():
             yield sse(e)
-        try:
-            async for chunk in stream:
-                for e in reply.feed(chunk):
-                    yield sse(e)
-        except Exception as exc:
+        got = first
+        while got is not _END:
+            for e in got:
+                yield sse(e)
+            got = await queue.get()
+        exc = task.exception()
+        if exc is not None:
             log.warning("a local run's answer broke off (%s: %s)", type(exc).__name__, exc)
             yield sse(error_body(f"Your own model server stopped mid-answer: {type(exc).__name__}"[:300],
                                  "overloaded_error"))
@@ -329,4 +354,6 @@ async def answer(body: dict, job: str, who) -> tuple[int, Any]:
         return 200, events()
     async for _ in events():
         pass
+    if task.exception() is not None:
+        return 529, error_body("Your own model server stopped mid-answer.", "overloaded_error")
     return 200, reply.message()
