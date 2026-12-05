@@ -1487,7 +1487,7 @@ slack_listener = slack_listen_mod.Listener(
 #: Signal are read by a loop each; WhatsApp is Meta posting to /hooks/whatsapp (`rouh/web/chat_apps.py`).
 #: Each does nothing until it is set up on its page.
 from . import chat_apps as chat_apps_mod  # noqa: E402
-from . import discord_chat, signal_chat, whatsapp_chat  # noqa: E402
+from . import discord_chat, imessage_chat, signal_chat, whatsapp_chat  # noqa: E402
 
 chat_app_hub = chat_apps_mod.Hub(
     public_url=config.public_url, general=lambda: memory.ensure_general(),
@@ -1499,6 +1499,9 @@ chat_app_hub = chat_apps_mod.Hub(
 discord_listener = discord_chat.Listener(chat_app_hub)
 signal_listener = signal_chat.Listener(chat_app_hub)
 whatsapp_listener = whatsapp_chat.Listener(chat_app_hub)
+#: iMessage (5 December 2026, `rouh/imessage_chat.py`): a BlueBubbles server on a Mac posts to /hooks/imessage,
+#: and the Mac is asked for anything newer besides.
+imessage_listener = imessage_chat.Listener(chat_app_hub)
 
 
 async def start_run_for(*, brief: str, title: str, workspace: str = "",
@@ -8553,6 +8556,7 @@ async def startup() -> None:
     # Discord and Signal, read once they are set up on their pages (`rouh/chat_apps.py`).
     discord_listener.start()
     signal_listener.start()
+    imessage_listener.start()
     # Every connected iCloud address book, synced by itself. Only what changed
     # is fetched; a sync never writes to iCloud (`apple_contacts.py`).
     if contacts is not None:
@@ -9015,6 +9019,7 @@ async def shutdown() -> None:
     await discord_listener.stop()
     await signal_listener.stop()
     await whatsapp_listener.stop()
+    await imessage_listener.stop()
     if contacts is not None:
         await contacts.stop()
     if mail_alerts is not None:

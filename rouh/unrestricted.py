@@ -674,7 +674,9 @@ def note_undo(step: dict) -> None:
     - "gmail" {do: "untrash" | "labels", id, add, remove}: out of the bin, labels and archive back;
     - "contact" {do: "card" | "remove", href, ...}: the card as it was, or a card Rouh added
       taken away;
-    - "slack" {do: "delete", channel, ts}: a message Rouh's bot posted, deleted."""
+    - "slack" {do: "delete", channel, ts}: a message Rouh's bot posted, deleted;
+    - "imessage" {do: "unsend", ids, to, at}: what Rouh sent on iMessage, unsent with Apple's Undo
+      Send, only within two minutes and only with BlueBubbles' Private API on the Mac."""
     got = UNDO.get()
     if got is not None and isinstance(step, dict):
         got.append(step)
@@ -686,6 +688,7 @@ NO_UNDO = {
     "forward_mail": "No undo: an email that has gone cannot be called back.",
     "forward_thread": "No undo: an email that has gone cannot be called back.",
     "send_telegram": "No undo: a Telegram message Rouh sent stays sent.",
+    "send_imessage": "No undo: Apple's Undo Send needs BlueBubbles' Private API on the Mac, which is off.",
     "run_command": "No undo: what a command changed on the server is not kept to put back.",
     "deploy_myself": "No undo here: a deploy is put back by deploying the commit before it.",
     "improve_myself": "No undo here: a change to Rouh is put back by reverting its commit.",
@@ -882,6 +885,10 @@ def _put_back(who, step: dict, loop=None) -> list[str]:
             raise RuntimeError("Slack is not connected any more")
         slack.delete_message(conn, channel=step["channel"], ts=step["ts"])
         return [f"the message Rouh posted in {step.get('where') or 'Slack'} is deleted"]
+    if kind == "imessage":
+        from . import imessage_chat
+
+        return _wait(imessage_chat.unsend(step), loop)
     return [f"no way to undo a {kind!r} step"]
 
 

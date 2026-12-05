@@ -8,6 +8,8 @@
     POST /api/chat-apps/signal/register   {address, number, captcha, voice}: Signal sends that number a code
     POST /api/chat-apps/signal/verify     {address, number, code, pin}: the code back, and the number is Rouh's
     GET|POST /hooks/whatsapp              Meta's webhook: its check of the address, and each message, signed
+    POST /hooks/imessage?token=...        the Mac's BlueBubbles server: a new message, named by its id and read
+                                          back from the Mac itself (`rouh/imessage_chat.py`)
 
 The keys themselves are saved through Keys' own endpoints (`rouh/web/service_keys.py`), so they are
 checked, sealed and taken up the one way every key is. Only an administrator of this Rouh's own
@@ -155,6 +157,34 @@ async def whatsapp_hook(request: HttpRequest):
     from rouh import runtime
 
     listener = getattr(runtime, "whatsapp_listener", None)
+    if listener is not None and isinstance(payload, dict):
+        listener.posted(payload)
+    return HttpResponse(status=200)
+
+
+@csrf_exempt
+async def imessage_hook(request: HttpRequest):
+    """The Mac's BlueBubbles server, posting a new message. It signs nothing, so the token in the address is
+    checked first, and the message it names is then read back from the Mac with the password: what the post
+    itself says about who wrote what is never used (`imessage_chat.Listener.posted`)."""
+    from rouh import imessage_chat
+
+    if request.method != "POST":
+        return HttpResponse(status=405)
+    ok = await asyncio.to_thread(imessage_chat.hook_ok, request.GET.get("token", ""))
+    if not ok:
+        log.warning("imessage: a post to the webhook was refused: it did not carry this Rouh's token")
+        return HttpResponse(status=401)
+    body = request.body
+    if len(body) > imessage_chat.MOST_BODY:
+        return HttpResponse(status=413)
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        return HttpResponse(status=400)
+    from rouh import runtime
+
+    listener = getattr(runtime, "imessage_listener", None)
     if listener is not None and isinstance(payload, dict):
         listener.posted(payload)
     return HttpResponse(status=200)

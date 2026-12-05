@@ -776,7 +776,7 @@ def outbox_guard() -> list[tuple[str, list[str]]]:
                 bad.append(f"{rel}:{node.lineno} sends a Telegram message to another chat "
                            f"({ast.unparse(node)[:90]}): only rouh/mail_outbox.py may")
             if name == "send_to_contact" and rel not in ALLOWED_APP_SENDS:
-                bad.append(f"{rel}:{node.lineno} sends to a contact on Discord, Signal or WhatsApp "
+                bad.append(f"{rel}:{node.lineno} sends to a contact on Discord, Signal, WhatsApp or iMessage "
                            f"({ast.unparse(node)[:90]}): only rouh/mail_outbox.py may, for a case")
             if rel in GUARDED and ("gmail" in target or name in ("forward", "forward_thread",
                                                                    "send_draft")):

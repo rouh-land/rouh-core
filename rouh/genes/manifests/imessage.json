@@ -1,0 +1,47 @@
+{
+  "id": "imessage",
+  "name": "iMessage",
+  "title": "iMessage: an Apple ID of Rouh's own on a Mac, you write to it and Rouh answers there and sends for you",
+  "aliases": [
+    "imessage",
+    "messages",
+    "apple messages",
+    "bluebubbles"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections/imessage",
+  "anatomy": {
+    "order": 24
+  },
+  "icon": "<path d=\"M12 4.5c-4.7 0-8.5 3.1-8.5 7 0 2.1 1.1 4 2.9 5.3L5.6 20l3.7-1.9c.9.2 1.8.4 2.7.4 4.7 0 8.5-3.1 8.5-7s-3.8-7-8.5-7z\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "takes the new messages the owner's Mac posts to /hooks/imessage from its BlueBubbles server, each only with the token Rouh made, and reads each one back from the Mac with the server's password before using it; asks the Mac for anything newer every half minute besides",
+      "a message from anybody but the owner's own numbers and addresses, or a trusted contact the owner linked to a number or an address, is dropped; group chats are passed over",
+      "sends the answer to the owner's own message back on iMessage, with typing and read receipts when the Mac has BlueBubbles' Private API",
+      "send_imessage: sends an iMessage from Rouh's Apple ID to a person the owner names, on the owner's yes, through the sending gate; unsent with Apple's Undo Send from What Rouh did within two minutes",
+      "puts Rouh's webhook on the Mac's BlueBubbles server when it is set up, and takes off an older one of Rouh's own"
+    ],
+    "accounts": [
+      "BlueBubbles server on the owner's Mac (Apple iMessage)"
+    ],
+    "tables": [
+      "chat_app_links"
+    ],
+    "jobs": [
+      "the iMessage reader (rouh/imessage_chat.py Listener), started with Rouh"
+    ],
+    "remove": "rouh/imessage_chat.py, the imessage service in rouh/service_keys.py, /hooks/imessage in rouh/project/urls.py, rouh/web/gate.py and rouh/web/chat_apps.py, its section in rouh/templates/rouh/index.html, imessage in rouh/chat_apps.py and chatappspage.js, the send_imessage tool in rouh/tools.py and its names in gates.py, toolsearch.py, toolsides.py, prompting.py, worklabel.py, his_word.py, job_policy.py and mail_turn.py, the imessage undo in rouh/unrestricted.py, docs/imessage.md and this manifest."
+  },
+  "uses": {
+    "tools": [
+      "send_imessage"
+    ]
+  }
+}

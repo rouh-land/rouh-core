@@ -101,7 +101,7 @@ TEAM_FIND = "find_for_them"
 NEVER_IN_CASE = frozenset({"send_mail", "draft_mail", "forward_mail", "forward_thread",
                            "send_telegram", "worker_outbox", "create_shared_drive",
                            "add_shared_drive_members", "slack_send", "slack_join",
-                           "slack_link", "teams_send"})
+                           "slack_link", "teams_send", "send_imessage"})
 
 #: The tool a case's turn reports with (`tools.ToolRegistry._case_report`),
 #: offered in no other turn.

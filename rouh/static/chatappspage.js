@@ -1,4 +1,4 @@
-/* Anatomy, Connections, Discord, Signal and WhatsApp (`rouh/chat_apps.py`, `rouh/web/chat_apps.py`).
+/* Anatomy, Connections, Discord, Signal, WhatsApp and iMessage (`rouh/chat_apps.py`, `rouh/web/chat_apps.py`).
 
    Petar, 25 November 2026 (task 98, gap G24): "g24 do those" - more ways to talk with Rouh, like
    Telegram: the owner's own messages are turns in General, anybody else's are dropped unless they are
@@ -13,20 +13,27 @@
      the page in that one request and its field is emptied at once;
    - Signal: registering Rouh's own number with Signal, the code sent and typed back;
    - WhatsApp: the webhook address and verify token to give Meta, each with Copy;
+   - iMessage (5 December 2026, `rouh/imessage_chat.py`): the Mac running BlueBubbles, its address and
+     password; Rouh puts its own webhook on the Mac, so there is nothing to copy, only how messages arrive;
    - the trusted contacts linked to an account on the app, and a row to link one more.
 
    Anatomy tells it when a page shows and when it is left (`settingsPages` in app/runs.js). */
 (function () {
   'use strict';
 
-  var APPS = ['discord', 'signal', 'whatsapp'];
+  var APPS = ['discord', 'signal', 'whatsapp', 'imessage'];
   var ABOUT = {
     discord: 'Your own messages to the bot are turns in General, answered there.',
     signal: 'Signal has no bots, so Rouh needs a number of its own, and signal-cli running beside Rouh to ' +
       'speak Signal. Your own messages to that number are turns in General, answered there.',
     whatsapp: 'Meta\'s official WhatsApp Business Cloud API only: it needs a Meta business account and a ' +
-      'number of Rouh\'s own, and Meta charges per conversation. Your own messages are turns in General.'
+      'number of Rouh\'s own, and Meta charges per conversation. Your own messages are turns in General.',
+    imessage: 'Only a Mac speaks iMessage, so Rouh talks to it through BlueBubbles, a free server on a Mac signed in ' +
+      'with an Apple ID of Rouh\'s own. Your own messages to that Apple ID are turns in General, and Rouh sends ' +
+      'iMessages for you when you ask.'
   };
+  /* The fields Rouh fills in itself, never typed: kept off the form, and the token off the page. */
+  var MADE = { ROUH_IMESSAGE_HOOK_TOKEN: 'hidden', ROUH_IMESSAGE_ACCOUNT: 'shown' };
   var DROPPED = 'Anybody else who writes is dropped, unread, unless you link them below as a trusted contact.';
 
   var S = { app: '', data: null, busy: '', error: '', said: '', changing: false, typed: {}, seq: 0,
@@ -151,6 +158,7 @@
     if (d.admin && (!d.set || S.changing)) page.appendChild(setupCard(d));
     if (d.app === 'whatsapp') page.appendChild(hookCard(d));
     if (d.admin && d.app === 'signal' && d.set && !S.changing) page.appendChild(signalCard(d));
+    if (d.app === 'imessage' && d.set && !S.changing) page.appendChild(macCard(d));
     page.appendChild(contactsCard(d));
     if (focusId && $(focusId)) $(focusId).focus();
   }
@@ -174,7 +182,7 @@
     if (d.set && !S.changing) {
       var dl = el('dl', 'hb-ask-dl keys-fields');
       keys.fields.forEach(function (f) {
-        if (!f.set || f.name === 'ROUH_WHATSAPP_VERIFY_TOKEN') return;   // in Meta's webhook card
+        if (!f.set || f.name === 'ROUH_WHATSAPP_VERIFY_TOKEN' || MADE[f.name] === 'hidden') return;   // in Meta's webhook card
         var shown = f.source === 'settings_file' ? (f.secret ? 'set, in the settings file' : f.value + ' (in the settings file)')
           : (f.secret ? 'set, ending …' + f.last4 : f.value) + (f.saved ? ', saved ' + f.saved : '');
         dl.appendChild(el('dt', '', f.label));
@@ -235,6 +243,7 @@
     f.setAttribute('autocomplete', 'off');
     var inputs = [];
     keys.fields.forEach(function (fd, i) {
+      if (MADE[fd.name]) return;
       var label = el('label', 'hb-field wide');
       label.setAttribute('for', S.app + '-f-' + i);
       var words = fd.label + (fd.required ? '' : ' (optional)');
@@ -442,6 +451,18 @@
     return s;
   }
 
+  /* iMessage, once set: how new messages reach Rouh, and what the Mac's Private API adds. */
+  function macCard(d) {
+    var s = card('The Mac', S.app + '-mac');
+    s.appendChild(el('p', 'keys-lead chatapp-lead', d.hooked
+      ? 'The Mac posts each new message to Rouh at once, and Rouh also asks it for anything missed every half minute.'
+      : 'This Rouh has no public address, so it asks the Mac for new messages every few seconds.'));
+    s.appendChild(el('p', 'settings-help', 'Keep the Mac awake and BlueBubbles running: while it sleeps, nothing ' +
+      'reaches Rouh and Rouh cannot send. With BlueBubbles\' Private API on, Rouh shows typing, marks your ' +
+      'messages read, can write first to somebody new, and can unsend a message from What Rouh did for two minutes.'));
+    return s;
+  }
+
   function contactsCard(d) {
     var s = card('Trusted contacts here', S.app + '-contacts');
     s.appendChild(el('p', 'settings-help', 'A trusted contact you link here may write to Rouh on ' + d.name +
@@ -506,9 +527,10 @@
     var input = el('input', 'keys-mono');
     input.id = S.app + '-lk-id';
     input.value = S.link.ident;
-    input.placeholder = d.app === 'discord' ? '123456789012345678' : '+44 7700 900789';
+    input.placeholder = d.app === 'discord' ? '123456789012345678'
+      : d.app === 'imessage' ? '+44 7700 900789 or name@example.com' : '+44 7700 900789';
     input.setAttribute('autocomplete', 'off'); input.spellcheck = false;
-    if (d.app !== 'discord') input.type = 'tel';
+    if (d.app !== 'discord' && d.app !== 'imessage') input.type = 'tel';
     l2.appendChild(input);
     f.appendChild(l2);
     var go = el('button', 'ctl small', S.busy === 'link' ? 'Linking…' : 'Link');

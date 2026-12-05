@@ -2967,7 +2967,7 @@ with {% asset %}, which gives it its hashed address.
                 <p class="settings-help">Find them in your contacts, or add an address by hand.</p>
                 <form id="tcFindForm" class="tc-find" role="search" autocomplete="off">
                   <input id="tcFindBox" type="search" placeholder="A name or an address" aria-label="Find them in your contacts" spellcheck="false" autocapitalize="off">
-                  <button type="submit" class="ctl small" id="tcFind">Find</button>
+                  <button type="submit" class="ctl small" id="tcFindGo">Find</button>
                 </form>
                 <div id="tcFound" class="tc-found" hidden></div>
                 <details class="tc-manual" id="tcManual">
@@ -3795,6 +3795,11 @@ with {% asset %}, which gives it its hashed address.
           </div>
           <div class="settings-section" data-section="whatsapp" hidden>
             <div id="whatsappAppBody" class="hb-body" aria-busy="false"></div>
+          </div>
+          {% comment %} iMessage (5 December 2026, `rouh/imessage_chat.py`): an Apple ID of Rouh's own on a Mac,
+               through a BlueBubbles server there. Drawn by chatappspage.js like the three above. {% endcomment %}
+          <div class="settings-section" data-section="imessage" hidden>
+            <div id="imessageAppBody" class="hb-body" aria-busy="false"></div>
           </div>
           <div class="settings-section" data-section="slack" hidden>
             {% comment %} Rouh's own Slack app (`rouh/slack.py`). Petar, 16 October 2026: "I need you

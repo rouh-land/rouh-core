@@ -633,6 +633,7 @@ urlpatterns = [
     path("api/chat-apps/<str:app>/link", chat_apps_web.link),
     path("api/chat-apps/<str:app>/unlink", chat_apps_web.unlink),
     path("hooks/whatsapp", chat_apps_web.whatsapp_hook),
+    path("hooks/imessage", chat_apps_web.imessage_hook),
     # Apps: the person's apps, their servers, and setting one up (`rouh/web/apps_hosting.py`).
     path("api/apps", apps_web.listing),
     path("api/apps/check", apps_web.check),

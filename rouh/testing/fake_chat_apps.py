@@ -1,4 +1,4 @@
-"""A stand-in for Discord, Signal (signal-cli-rest-api) and Meta's WhatsApp Cloud API, all three at once.
+"""A stand-in for Discord, Signal (signal-cli-rest-api), Meta's WhatsApp Cloud API and a Mac's BlueBubbles server.
 
 The same idea as `fake_telegram.py` and `fake_slack.py`: a real HTTP server in front of the real clients
 (`rouh/discord_chat.py`, `rouh/signal_chat.py`, `rouh/whatsapp_chat.py`), so what a check proves is what
@@ -16,6 +16,11 @@ ending in 9 asks for a captcha first, as Signal does; the code is always `SIGNAL
 
 **WhatsApp** (``/graph``): the phone number `WA_PHONE_ID`, read with `WA_TOKEN` only, and sending messages.
 
+**iMessage** (``/bluebubbles``, typed as the BlueBubbles server's address on the iMessage page): a BlueBubbles
+server signed in as `BB_ACCOUNT`, with `BB_PASSWORD` (anything else is 401) and its Private API on; ping, server
+info, a message by its guid, the query for newer ones, sending (``message/text`` and ``chat/new``), typing,
+read, unsend, and webhooks (listed, added, deleted).
+
 Knobs, each a POST with JSON:
 
 - ``/_discord/say {"from", "text", "name"?}``: somebody writes to the bot in their direct message.
@@ -24,8 +29,12 @@ Knobs, each a POST with JSON:
   stand-in posts Meta's webhook to ``<rouh>/hooks/whatsapp``, signed with `WA_APP_SECRET` (``"secret"``
   signs it with another); answers what Rouh answered.
 - ``/_whatsapp/verify {"rouh", "token"}``: Meta's GET check of the webhook address.
+- ``/_imessage/say {"from", "text", "group"?}``: somebody writes to Rouh's Apple ID; the message is kept for
+  the query and posted, as BlueBubbles does, to every webhook added. Answers its guid.
+- ``/_imessage/private {"on"}``: BlueBubbles' Private API on or off.
 
-And ``GET /_sent``: everything sent by any of the three, oldest first, as ``{"app", "to", "text"}``.
+And ``GET /_sent``: everything sent by any of them, oldest first, as ``{"app", "to", "text"}`` (iMessage's
+with its ``guid``, and ``"unsent": true`` once unsent).
 """
 from __future__ import annotations
 
@@ -270,6 +279,159 @@ async def w_verify(request: Request):
                              params={"hub.mode": "subscribe", "hub.verify_token": body.get("token") or "",
                                      "hub.challenge": "challenge-1158"})
     return {"status": r.status_code, "text": r.text}
+
+
+# --- iMessage, through BlueBubbles ------------------------------------------------------------
+
+BB_PASSWORD = "bb-test-password-123"
+BB_ACCOUNT = "rouh.test@icloud.example"
+BB = {"private": True}
+BB_MESSAGES: list[dict] = []
+BB_HOOKS: list[dict] = []
+_bb_ids = itertools.count(1)
+
+
+def _bb_ok(request: Request) -> bool:
+    return request.query_params.get("password") == BB_PASSWORD
+
+
+def _bb(data, status: int = 200):
+    if status >= 400:
+        return JSONResponse({"status": status, "message": "Error", "error": {"type": "Error", "message": data}},
+                            status_code=status)
+    return JSONResponse({"status": status, "message": "Success", "data": data}, status_code=status)
+
+
+def _bb_sent(chat: str, text: str) -> dict:
+    guid = f"BB-SENT-{next(_bb_ids):05d}"
+    SENT.append({"app": "imessage", "to": chat.split(";")[-1], "chat": chat, "text": text, "guid": guid})
+    m = {"guid": guid, "text": text, "isFromMe": True, "dateCreated": int(time.time() * 1000),
+         "handle": None, "chats": [{"guid": chat, "style": 45}], "attachments": []}
+    BB_MESSAGES.append(m)
+    return m
+
+
+@app.get("/bluebubbles/api/v1/ping")
+async def bb_ping(request: Request):
+    return _bb("pong") if _bb_ok(request) else _bb("Unauthorized", 401)
+
+
+@app.get("/bluebubbles/api/v1/server/info")
+async def bb_info(request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    return _bb({"computer_id": "fake-mac", "os_version": "15.1", "server_version": "1.9.12",
+                "private_api": BB["private"], "helper_connected": BB["private"], "proxy_service": "Cloudflare",
+                "detected_icloud": BB_ACCOUNT, "detected_imessage": BB_ACCOUNT})
+
+
+@app.get("/bluebubbles/api/v1/message/{guid}")
+async def bb_message(guid: str, request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    m = next((x for x in BB_MESSAGES if x["guid"] == guid), None)
+    return _bb(m) if m is not None else _bb("Message does not exist!", 404)
+
+
+@app.post("/bluebubbles/api/v1/message/query")
+async def bb_query(request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    body = await request.json()
+    after = int(body.get("after") or 0)
+    got = [m for m in BB_MESSAGES if m["dateCreated"] > after]
+    return _bb(got[: int(body.get("limit") or 100)])
+
+
+@app.post("/bluebubbles/api/v1/message/text")
+async def bb_text(request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    body = await request.json()
+    if body.get("method") == "private-api" and not BB["private"]:
+        return _bb("iMessage Private API Helper is not connected!", 500)
+    return _bb(_bb_sent(str(body.get("chatGuid") or ""), str(body.get("message") or "")))
+
+
+@app.post("/bluebubbles/api/v1/chat/new")
+async def bb_new_chat(request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    body = await request.json()
+    to = (body.get("addresses") or [""])[0]
+    return _bb({"guid": f"iMessage;-;{to}", "messages": [_bb_sent(f"iMessage;-;{to}", str(body.get("message") or ""))]})
+
+
+@app.post("/bluebubbles/api/v1/chat/{chat}/typing")
+@app.delete("/bluebubbles/api/v1/chat/{chat}/typing")
+@app.post("/bluebubbles/api/v1/chat/{chat}/read")
+async def bb_typing(chat: str, request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    return _bb(None) if BB["private"] else _bb("iMessage Private API Helper is not connected!", 500)
+
+
+@app.post("/bluebubbles/api/v1/message/{guid}/unsend")
+async def bb_unsend(guid: str, request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    if not BB["private"]:
+        return _bb("iMessage Private API Helper is not connected!", 500)
+    for one in SENT:
+        if one.get("guid") == guid:
+            one["unsent"] = True
+            return _bb({"guid": guid, "dateRetracted": int(time.time() * 1000)})
+    return _bb("Message does not exist!", 404)
+
+
+@app.get("/bluebubbles/api/v1/webhook")
+async def bb_hooks(request: Request):
+    return _bb(BB_HOOKS) if _bb_ok(request) else _bb("Unauthorized", 401)
+
+
+@app.post("/bluebubbles/api/v1/webhook")
+async def bb_add_hook(request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    body = await request.json()
+    hook = {"id": len(BB_HOOKS) + 1, "url": str(body.get("url") or ""), "events": body.get("events") or []}
+    BB_HOOKS.append(hook)
+    return _bb(hook)
+
+
+@app.delete("/bluebubbles/api/v1/webhook/{ident}")
+async def bb_drop_hook(ident: int, request: Request):
+    if not _bb_ok(request):
+        return _bb("Unauthorized", 401)
+    BB_HOOKS[:] = [h for h in BB_HOOKS if int(h["id"]) != int(ident)]
+    return _bb(None)
+
+
+@app.post("/_imessage/say")
+async def bb_say(request: Request):
+    body = await request.json()
+    who = str(body["from"])
+    chat = "iMessage;+;chat9988776655" if body.get("group") else f"iMessage;-;{who}"
+    m = {"guid": f"BB-IN-{next(_bb_ids):05d}", "text": str(body.get("text") or ""), "isFromMe": False,
+         "dateCreated": int(time.time() * 1000), "handle": {"address": who, "service": "iMessage"},
+         "chats": [{"guid": chat, "style": 43 if body.get("group") else 45}], "attachments": [],
+         "associatedMessageGuid": None, "associatedMessageType": None}
+    BB_MESSAGES.append(m)
+    posted = []
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        for hook in BB_HOOKS:
+            try:
+                r = await client.post(hook["url"], json={"type": "new-message", "data": m})
+                posted.append(r.status_code)
+            except httpx.HTTPError as exc:
+                posted.append(type(exc).__name__)
+    return {"guid": m["guid"], "posted": posted}
+
+
+@app.post("/_imessage/private")
+async def bb_private(request: Request):
+    BB["private"] = bool((await request.json()).get("on"))
+    return {"private": BB["private"]}
 
 
 @app.get("/_sent")

@@ -1343,6 +1343,16 @@
     "rouh/migrations/0281_chat_app_links.py"
    ]
   },
+  "imessage": {
+   "files": [
+    "rouh/imessage_chat.py",
+    "rouh/chat_apps.py",
+    "rouh/web/chat_apps.py",
+    "rouh/static/chatappspage.*",
+    "rouh/migrations/0281_chat_app_links.py",
+    "docs/imessage.md"
+   ]
+  },
   "slack": {
    "files": [
     "rouh/slack*.py",

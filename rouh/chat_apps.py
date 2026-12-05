@@ -1,4 +1,4 @@
-"""Discord, Signal and WhatsApp: more ways to talk with Rouh, beside Telegram and Slack.
+"""Discord, Signal, WhatsApp and iMessage: more ways to talk with Rouh, beside Telegram and Slack.
 
 Petar, 25 November 2026 (task 98, step 98-25, gap G24): "g24 do those". Each works like Telegram does:
 
@@ -23,7 +23,8 @@ Petar, 25 November 2026 (task 98, step 98-25, gap G24): "g24 do those". Each wor
 
 The apps' own sides: `rouh/discord_chat.py` (a bot, read over REST), `rouh/signal_chat.py` (a number of
 Rouh's own, through signal-cli-rest-api), `rouh/whatsapp_chat.py` (Meta's WhatsApp Business Cloud API, its
-webhook at `/hooks/whatsapp`). Each does nothing until it is set up, which is every test world unless one
+webhook at `/hooks/whatsapp`), `rouh/imessage_chat.py` (an Apple ID of Rouh's own on a Mac, through a
+BlueBubbles server there, added 5 December 2026: "I want to be on par with" OpenClaw and Hermes). Each does nothing until it is set up, which is every test world unless one
 points it at `rouh/testing/fake_chat_apps.py`.
 """
 from __future__ import annotations
@@ -38,10 +39,11 @@ from email.utils import formatdate
 
 log = logging.getLogger("rouh.chat_apps")
 
-APPS = ("discord", "signal", "whatsapp")
-NAMES = {"discord": "Discord", "signal": "Signal", "whatsapp": "WhatsApp"}
-#: What the person is in each app: an id or a number.
-IDENT = {"discord": "Discord user id", "signal": "Signal number", "whatsapp": "WhatsApp number"}
+APPS = ("discord", "signal", "whatsapp", "imessage")
+NAMES = {"discord": "Discord", "signal": "Signal", "whatsapp": "WhatsApp", "imessage": "iMessage"}
+#: What the person is in each app: an id, a number, or (iMessage) a number or an Apple ID address.
+IDENT = {"discord": "Discord user id", "signal": "Signal number", "whatsapp": "WhatsApp number",
+         "imessage": "iMessage number or address"}
 #: Where each conversation got to, in `app_state`: "chat_app:<app>:<where>".
 STATE = "chat_app:"
 IDLE_SECONDS = 30.0
@@ -69,6 +71,10 @@ def clean_ident(app: str, text) -> str:
     if app == "discord":
         got = re.sub(r"\s+", "", str(text or ""))
         return got if re.fullmatch(r"\d{15,22}", got) else ""
+    if app == "imessage":
+        from .imessage_chat import clean_handle
+
+        return clean_handle(text)
     return clean_number(text)
 
 
@@ -118,13 +124,23 @@ def status(app: str, **kw) -> None:
     _STATUS.setdefault(app, {}).update(kw)
 
 
-def owner_ident(app: str) -> str:
-    """The owner's own id or number on this app, as typed on its page."""
-    from . import discord_chat, service_keys, signal_chat, whatsapp_chat
+def owner_idents(app: str) -> list[str]:
+    """The owner's own ids or numbers on this app, as typed on its page: one, or for iMessage each number
+    and Apple ID address they write from."""
+    from . import discord_chat, imessage_chat, service_keys, signal_chat, whatsapp_chat
 
     name = {"discord": discord_chat.OWNER_NAME, "signal": signal_chat.OWNER_NAME,
-            "whatsapp": whatsapp_chat.OWNER_NAME}[app]
-    return clean_ident(app, service_keys.value(name))
+            "whatsapp": whatsapp_chat.OWNER_NAME, "imessage": imessage_chat.OWNER_NAME}[app]
+    if app == "imessage":
+        return imessage_chat.clean_handles(service_keys.value(name))
+    got = clean_ident(app, service_keys.value(name))
+    return [got] if got else []
+
+
+def owner_ident(app: str) -> str:
+    """The owner's own id or number on this app, as typed on its page (the first, for iMessage)."""
+    got = owner_idents(app)
+    return got[0] if got else ""
 
 
 def configured(app: str) -> bool:
@@ -198,12 +214,14 @@ def link(user_id: str, org_id: str, app: str, contact_id, ident: str) -> dict:
     ident = clean_ident(app, ident)
     if not ident:
         raise Refused("That is not a Discord user id: a long number, from Copy User ID." if app == "discord"
+                      else "That is neither a phone number nor an address. Give a number with its country "
+                      "code, such as +44 7700 900123, or the address they use iMessage with." if app == "imessage"
                       else "That is not a phone number. Give it with its country code, such as +44 7700 900123.")
     try:
         contact = TrustedContact.objects.get(user_id=str(user_id), org_id=str(org_id), id=int(contact_id))
     except (TrustedContact.DoesNotExist, TypeError, ValueError):
         raise Refused("There is no such trusted contact.") from None
-    if ident == owner_ident(app):
+    if ident in owner_idents(app):
         raise Refused(f"That is your own {IDENT[app]}.")
     other = ChatAppLink.objects.filter(user_id=str(user_id), org_id=str(org_id), app=app,
                                        ident=ident).exclude(contact_id=contact.id).first()
@@ -252,6 +270,12 @@ def page(who, app: str) -> dict:
         public = (config.public_url or "").rstrip("/")
         out["hook"] = (public + whatsapp_chat.ROUTE) if public else ""
         out["verify"] = service_keys.value(whatsapp_chat.VERIFY_NAME) if out["admin"] else ""
+    if app == "imessage":
+        from . import imessage_chat
+
+        # Whether BlueBubbles can post to Rouh at once, or Rouh asks the Mac every few seconds instead.
+        out["hooked"] = bool((config.public_url or "").strip())
+        out["account"] = service_keys.value(imessage_chat.ACCOUNT_NAME)
     return out
 
 
@@ -260,9 +284,10 @@ def page(who, app: str) -> dict:
 async def send_to_contact(app: str, ident: str, text: str) -> str:
     """Text to a trusted contact on one of the apps. Only `mail_outbox` calls this (`mail_replay`'s guard):
     the id of what went."""
-    from . import discord_chat, signal_chat, whatsapp_chat
+    from . import discord_chat, imessage_chat, signal_chat, whatsapp_chat
 
-    mod = {"discord": discord_chat, "signal": signal_chat, "whatsapp": whatsapp_chat}.get(app)
+    mod = {"discord": discord_chat, "signal": signal_chat, "whatsapp": whatsapp_chat,
+           "imessage": imessage_chat}.get(app)
     if mod is None:
         raise ValueError(f"no such app: {app}")
     return await mod.send_to_contact(ident, text)
@@ -292,8 +317,8 @@ class Hub:
     async def take(self, incoming: Incoming, listener) -> None:
         app = incoming.app
         status(app, heard=time.time())
-        mine = await asyncio.to_thread(owner_ident, app)
-        if mine and incoming.ident == mine:
+        mine = await asyncio.to_thread(owner_idents, app)
+        if incoming.ident in mine:
             # One at a time, in the order they came, each after the last is answered.
             async with self._lock:
                 await self._owner(incoming, listener)
@@ -400,7 +425,7 @@ class Hub:
         thread = f"{app}:{incoming.ident}"
         email = {"id": f"{thread}:{incoming.message_id}", "thread_id": thread,
                  "from": f"{contact.name} (on {name})", "to": f"Rouh, on {name}", "cc": "",
-                 "subject": f"{name} message", "body": incoming.text,
+                 "subject": name if app == "imessage" else f"{name} message", "body": incoming.text,
                  "date": formatdate(incoming.at, localtime=True), "attachments": [],
                  "channel": app, "app_id": incoming.ident,
                  "app_account": f"{incoming.name} ({incoming.ident})" if incoming.name else incoming.ident}

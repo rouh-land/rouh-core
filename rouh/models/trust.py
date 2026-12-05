@@ -158,9 +158,9 @@ class ChatAppLink(models.Model):
     user_id = models.TextField()
     org_id = models.TextField()
     contact = models.ForeignKey(TrustedContact, on_delete=models.CASCADE, related_name="+")
-    #: "discord", "signal" or "whatsapp".
+    #: "discord", "signal", "whatsapp" or "imessage".
     app = models.TextField()
-    #: A Discord user id, or a number as +digits.
+    #: A Discord user id, a number as +digits, or (iMessage) an Apple ID address in small letters.
     ident = models.TextField()
     made_at = models.FloatField(default=0)
 

@@ -199,7 +199,7 @@ _MONEY_WORDS = ("pay", "stripe", "card", "buy", "purchase", "refund", "charge", 
 _DELETE_ACTIONS = re.compile(r"(^|_)(delete|remove|purge|erase|destroy|wipe|drop|revoke|"
                              r"empty_trash|expunge|forget)(_|$)")
 _SENDS = frozenset({"send_mail", "forward_mail", "forward_thread", "send_telegram", "slack_send", "teams_send",
-                    "reply_to_doc_comment", "comment_on_doc", "handle_email_again",
+                    "send_imessage", "reply_to_doc_comment", "comment_on_doc", "handle_email_again",
                     "publish_task"})
 _ACCESS = frozenset({"share_drive_file", "take_off_files", "share_calendar", "add_shared_calendar",
                      "add_shared_drive_members", "share_with_person", "slack_join"})

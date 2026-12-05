@@ -305,9 +305,9 @@ class Trusted:
     #: which Slack confirmed, is one the owner ticked for them, as the sender a case names it by:
     #: "slack:<Slack's id for the member>".
     slack: list[str] = field(default_factory=list)
-    #: Their accounts on Discord, Signal and WhatsApp, each typed on that app's page by the owner and
-    #: vouched for by the app (`rouh/chat_apps.py`), as the sender a case names it by: "discord:<id>",
-    #: "signal:+<number>", "whatsapp:+<number>".
+    #: Their accounts on Discord, Signal, WhatsApp and iMessage, each typed on that app's page by the owner
+    #: and vouched for by the app (`rouh/chat_apps.py`), as the sender a case names it by: "discord:<id>",
+    #: "signal:+<number>", "whatsapp:+<number>", "imessage:+<number>" or "imessage:<address>".
     chat_apps: list[str] = field(default_factory=list)
     #: The grants given them as rows (`grants.give`), by key: Clockwork, Memory, Shared task
     #: and any the owner made. Their levels and inbox are above.

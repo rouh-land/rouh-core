@@ -107,8 +107,9 @@ AREAS: tuple[tuple[str, str, str], ...] = (
     ("home", "Home", "‹owner›'s home: Philips Hue rooms, zones, lights and scenes, the Dreame robot vacuum, "
                      "the projector wall (show or hide the orb, the voice's live view), and music: Spotify on any "
                      "speaker, the home speaker Rouh included"),
-    ("memory", "Rules, thoughts and Telegram",
-     "rules, notes and words kept between conversations, the person's own thoughts, and the person's phone"),
+    ("memory", "Rules, thoughts, Telegram and iMessage",
+     "rules, notes and words kept between conversations, the person's own thoughts, the person's phone, "
+     "and iMessages sent as Rouh"),
     ("reminders", "Clockwork and goals",
      "reminders and anything done at a time or on a repeat (the Clockwork page), and the "
      "person's goals and their plans"),
@@ -189,7 +190,7 @@ AREA_OF: dict[str, str] = {
     "remember": "memory", "forget": "memory", "list_memory": "memory", "import_agent": "memory",
     "agent_instructions": "memory",
     "capture_thought": "memory", "thoughts": "memory", "new_box": "memory", "open_box": "memory", "watch_list": "memory",
-    "send_telegram": "memory",
+    "send_telegram": "memory", "send_imessage": "memory",
     # Slack
     "slack_channels": "slack", "slack_read": "slack", "slack_search": "slack", "slack_join": "slack",
     "slack_send": "slack", "slack_link": "slack",

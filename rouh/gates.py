@@ -57,7 +57,8 @@ _org: list = [0.0, ""]
 NAMED = {
     "payments": "money", "place_order": "money", "stripe": "money", "shipping": "money",
     "send_mail": "sending", "forward_mail": "sending", "forward_thread": "sending",
-    "send_telegram": "sending", "slack_send": "sending", "teams_send": "sending", "reply_to_doc_comment": "sending",
+    "send_telegram": "sending", "slack_send": "sending", "teams_send": "sending", "send_imessage": "sending",
+    "reply_to_doc_comment": "sending",
     "publish_task": "publishing", "comment_on_doc": "publishing",
     "share_granted_page": "sharing",
     "share_drive_file": "sharing", "take_off_files": "sharing", "share_calendar": "sharing", "share_with_person": "sharing",

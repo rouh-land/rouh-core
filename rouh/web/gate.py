@@ -75,6 +75,12 @@ log = logging.getLogger("rouh.gate")
 #:   signed message can do is reach the owner's General if it is from their own number, or a case if
 #:   it is from a number they linked to a trusted contact.
 #:
+#: - the address the owner's Mac posts iMessages to (`/hooks/imessage`), from its BlueBubbles server, which
+#:   signs nothing: the token Rouh made and put in the address when it registered the webhook is the
+#:   credential, checked before the body is read, and a post without it is refused with 401. Even with it, a
+#:   post only names a message: Rouh reads that message back from the Mac with the server's password and
+#:   uses only what the Mac says (`rouh/imessage_chat.py`), so a post made up elsewhere does nothing.
+#:
 #: - an invitation to a page shared by email (`/join/<token>`), which is for
 #:   somebody who has no account yet: the token in the address is the
 #:   credential, and all it can do is make an account for the one address it
@@ -129,7 +135,7 @@ OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/s
                         "/setup/restore", "/setup/restore/state", "/phone/in", "/login/forgot",
                         "/login/help", "/login/passkey/options", "/login/passkey/verify", "/logout", "/healthz",
                         "/favicon.ico", "/auth/google/callback", "/login/common-passwords",
-                        "/api/hooks/meeting-library", "/hooks/whatsapp",
+                        "/api/hooks/meeting-library", "/hooks/whatsapp", "/hooks/imessage",
                         # The projector's wall (`rouh/web/projector.py`): the page alone, the same for
                         # everybody and holding nothing; what it shows comes from its feed, on a key.
                         "/projector",

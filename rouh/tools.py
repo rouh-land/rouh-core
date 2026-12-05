@@ -2567,6 +2567,30 @@ class ToolRegistry:
             self._send_telegram,
             brief="Message ‹owner› on Telegram",
         )
+        # iMessage (Petar, 5 December 2026, `rouh/imessage_chat.py`): Rouh's own Apple ID on a Mac, through
+        # BlueBubbles. Sends to anybody, so it is a "sending" gate (`gates.NAMED`) and never in a case's turn.
+        self._own(
+            "send_imessage",
+            "Sends a real iMessage from Rouh's own Apple ID (on ‹owner›'s Mac, through BlueBubbles) - never "
+            "from ‹owner›'s own number - straight away, to a person: by a name from ‹his› contacts, a phone "
+            "number with its country code, or an address they use iMessage with. A name must find exactly "
+            "one contact with a number; their mobile number is used first. It cannot be taken back after "
+            "two minutes, so first tell ‹owner› who it goes to and the gist, and send only once ‹he› says "
+            "yes, exactly as with send_mail. Write it as a short note read on a phone: plain text, no "
+            "Markdown. Never send anything from ‹his› own mail, messages or private notes unless ‹he› asks "
+            "for that very thing. A message somebody sent to Rouh on iMessage is answered by Rouh's code "
+            "by itself: never use this to answer one, or to message ‹owner› ‹himself› (send_telegram is "
+            "for that). If it is not set up, ‹he› sets it up on Anatomy, Connections, iMessage "
+            "(/anatomy/connections/imessage); never ask for its password in the chat.",
+            {"type": "object", "properties": {
+                "to": {"type": "string",
+                       "description": "Who: a name from the contacts, a phone number such as "
+                                      "+44 7700 900123, or an address such as maria@example.com."},
+                "text": {"type": "string", "description": "The message itself, in plain text."},
+            }, "required": ["to", "text"]},
+            self._send_imessage,
+            brief="Send an iMessage to a person, as Rouh (on ‹owner›'s yes)",
+        )
         # Offered only in a turn about an email's case - everybody's email but
         # the owner's own (`mail_turn.MailTurn.mode`, `rouh/mail_cases.py`):
         # hidden from, and refused in, every other turn.
@@ -15965,6 +15989,31 @@ class ToolRegistry:
         parts = len(telegram.split(text))
         cut = f" It went as {parts} messages, to fit Telegram's limit." if parts > 1 else ""
         return f"Sent to ‹owner› on Telegram.{cut}{linked}"
+
+    async def _send_imessage(self, args, emit):
+        """One iMessage to a person, from Rouh's own Apple ID, on the owner's word (`imessage_chat`)."""
+        from . import imessage_chat
+
+        turn = mail_turn.now()
+        if turn is not None and not turn.from_owner:
+            return untrusted.ours(mail_turn.refused("send_imessage"))
+        text = str(args.get("text") or "").strip()
+        to = str(args.get("to") or "").strip()
+        if not text or not to:
+            return untrusted.ours("Say who it goes to (to) and what it says (text). Nothing was sent.")
+        who = await self._whose_turn()
+        try:
+            got = await imessage_chat.send_for_owner(who, to, text)
+        except ValueError as exc:
+            return untrusted.ours(f"{exc} Nothing was sent.")
+        except imessage_chat.NotSent as exc:
+            return untrusted.ours(f"Not sent: {exc}.")
+        if got.get("undo"):
+            # Apple's Undo Send, through the Private API: What Rouh did can take it back for two minutes.
+            unrestricted.note_undo(got["undo"])
+        parts = f" It went as {got['parts']} messages." if got.get("parts", 1) > 1 else ""
+        undo = (" It can be unsent for two minutes." if got.get("undo") else "")
+        return untrusted.ours(f"Sent on iMessage to {got['said']}, from Rouh's Apple ID.{parts}{undo}")
 
     async def _delegate_task(self, args, emit):
         """This server and Rouh itself, by a background job. Not `_delegate`, which is May

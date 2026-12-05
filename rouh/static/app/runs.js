@@ -9711,7 +9711,7 @@ function settingsPages(section) {
                 shipping: window.RouhShipping, services: window.RouhServices, signups: window.RouhSignups,
                 cloudflare: window.RouhCloudflare, keys: window.RouhKeys, slack: window.RouhSlack,
                 discord: (window.RouhChatApps || {}).discord, signal: (window.RouhChatApps || {}).signal,
-                whatsapp: (window.RouhChatApps || {}).whatsapp, hue: window.RouhHue, teams: window.RouhTeams, dreame: window.RouhDreame, mcp: window.RouhMcp, skills: window.RouhSkills,
+                whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, dreame: window.RouhDreame, mcp: window.RouhMcp, skills: window.RouhSkills,
                 'draft-edits': window.RouhDraftEdits,
                 'gene-pool': window.RouhGenes, changes: window.RouhChanges, silos: window.RouhSilos,
                 stats: window.RouhStats, keeps: window.RouhKeeps, backups: window.RouhBackups, gates: window.RouhGates, permissions: window.RouhPermissions, offline: window.RouhOfflinePanel, 'this-rouh': window.RouhBirth,
@@ -14220,7 +14220,7 @@ function tcAddAsked() {
   $('tcFindBox').value = want.address;
   $('tcNewName').value = want.name;
   $('tcNewAddr').value = want.address;
-  $('tcFind').click();
+  $('tcFindGo').click();
 }
 
 /* Somebody new, trusted with Communication, and marked in the list. */

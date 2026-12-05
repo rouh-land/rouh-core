@@ -148,6 +148,12 @@ async def _check_whatsapp(v: dict) -> tuple[dict, str]:
     return await _check_app(whatsapp_chat, v)
 
 
+async def _check_imessage(v: dict) -> tuple[dict, str]:
+    from . import imessage_chat
+
+    return await _check_app(imessage_chat, v)
+
+
 def _eleven_status(r) -> str:
     try:
         d = r.json().get("detail")
@@ -527,6 +533,32 @@ SERVICES: tuple[Service, ...] = (
                     Field("ROUH_WHATSAPP_NUMBER", "Rouh's number", secret=False, required=False,
                           placeholder="Found by itself")),
             check=_check_whatsapp, page="/anatomy/connections/whatsapp"),
+    # iMessage (Petar, 5 December 2026, `rouh/imessage_chat.py`): only a Mac speaks it, so through a
+    # BlueBubbles server on a Mac signed in with an Apple ID of Rouh's own, as Hermes does. docs/imessage.md.
+    Service("imessage", "iMessage (through a Mac)", "An Apple ID of Rouh's own on a Mac, through BlueBubbles: "
+            "you write to it on iMessage, Rouh answers there, and sends iMessages for you when you ask.",
+            steps=("On a Mac that stays on (a Mac mini is ideal), make a macOS user of Rouh's own and sign "
+                   "Messages in there with an Apple ID of Rouh's own, never yours. Send it one iMessage to "
+                   "check it works.",
+                   "Install the BlueBubbles server from https://bluebubbles.app/install on that Mac, give it Full "
+                   "Disk Access and Accessibility as it asks, and set a strong password in its Settings.",
+                   "Give it an address Rouh can reach over the internet: in BlueBubbles, Settings, Proxy Service, "
+                   "pick Cloudflare or ngrok, or use Tailscale Funnel. Copy the address it shows.",
+                   "For typing, read receipts, Undo Send and writing first to somebody new, turn on its Private "
+                   "API (https://docs.bluebubbles.app/private-api). It works without it, with fewer of those.",
+                   "Paste the address and the password here, give your own iPhone number (and your Apple ID "
+                   "address if you send iMessages from it), and press Save. Rouh writes to you on iMessage to "
+                   "prove it can, and puts its webhook on the Mac by itself."),
+            fields=(Field("ROUH_IMESSAGE_URL", "BlueBubbles server's address", secret=False,
+                          placeholder="https://your-mac.trycloudflare.com"),
+                    Field("ROUH_IMESSAGE_PASSWORD", "BlueBubbles server's password"),
+                    Field("ROUH_IMESSAGE_OWNER", "Your own iPhone number and Apple ID address", secret=False,
+                          placeholder="+44 7700 900456, you@example.com"),
+                    Field("ROUH_IMESSAGE_HOOK_TOKEN", "Webhook token", secret=False, required=False,
+                          placeholder="Made by itself"),
+                    Field("ROUH_IMESSAGE_ACCOUNT", "Rouh's Apple ID on the Mac", secret=False, required=False,
+                          placeholder="Found by itself")),
+            check=_check_imessage, page="/anatomy/connections/imessage"),
     Service("voice", "Voice (ElevenLabs)", "Rouh hears you and speaks its answers.",
             steps=("In elevenlabs.io, open Developers, API Keys, and make a key.",
                    "Paste it here. A voice id is optional: George is the voice without one."),
@@ -785,7 +817,7 @@ def status_line() -> str:
         else:
             parts.append(f"{s.name}: not set")
     return ("; ".join(parts) + f". The owner sets each in Anatomy, Connections, Keys ({PAGE}); Telegram's bot "
-            "also on Anatomy, Connections, Telegram, Discord, Signal and WhatsApp each on its own page there, and the model keys (Anthropic, OpenAI, Google, xAI) in Anatomy, "
+            "also on Anatomy, Connections, Telegram, Discord, Signal, WhatsApp and iMessage each on its own page there, and the model keys (Anthropic, OpenAI, Google, xAI) in Anatomy, "
             "Behaviour, Models. Each is pasted there, checked and used at once, with nothing to restart: never in a "
             "chat, never in a box, never by editing stack.env or any other file. Never ask for a key in a message.")
 

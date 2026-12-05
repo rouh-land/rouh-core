@@ -1082,6 +1082,11 @@ def _send_telegram(a):
     return "Messaging you on Telegram", said
 
 
+@_step("send_imessage")
+def _send_imessage(a):
+    return f"Sending an iMessage to {_arg(a, 'to')}" if _arg(a, "to") else "Sending an iMessage", _arg(a, "text")
+
+
 @_step("draft_mail")
 def _draft_mail(a):
     to = _arg(a, "to")

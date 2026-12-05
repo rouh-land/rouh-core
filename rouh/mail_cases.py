@@ -381,7 +381,9 @@ def clean_asks(raw, tree, *, message: str = "") -> tuple[list[ledger.Ask], str]:
 #: How the case page names what a case came as, by its channel (Petar, 8 October 2026).
 CHANNELS = {"email": ("Email", "email"), "telegram": ("Telegram message", "message"),
             "slack": ("Slack message", "message"),
-            **{app: (f"{name} message", "message") for app, name in APP_NAMES.items()}}
+            # "iMessage" is already a message: never "iMessage message".
+            **{app: (name if name == "iMessage" else f"{name} message", "message")
+               for app, name in APP_NAMES.items()}}
 
 
 def channel_of(case) -> str:
