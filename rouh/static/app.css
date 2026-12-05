@@ -13151,8 +13151,13 @@ html.pointing-at, html.pointing-at * { cursor: crosshair !important; }
 .kept-answer .ctl { min-height: 44px; flex: none; }
 .kept-answer .ask-quote-x { min-width: 44px; min-height: 44px; flex: none; }
 .act-keep[aria-pressed="true"] { color: var(--accent); }
-.turn.kept-flash { animation: kept-flash 1.6s ease; }
-@keyframes kept-flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 14%, transparent); } 100% { background: transparent; } }
+/* Lit clearly enough to find at a glance, with a ring, and fading (a trial of 5 December 2026: "I had to
+   search for which message I'd landed on"). */
+.turn.kept-flash { animation: kept-flash 2.4s ease-out; border-radius: 10px; }
+@keyframes kept-flash {
+  0%, 45% { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 2px var(--accent); }
+  100% { background: transparent; box-shadow: 0 0 0 2px transparent; }
+}
 @media (prefers-reduced-motion: reduce) { .turn.kept-flash { animation: none; outline: 2px solid var(--accent); } }
 
 /* Check this screen and the Alt-press tip, in Start a run (`rouh/build_brisk.py`, screen_check, alt_fix). */
