@@ -3062,6 +3062,14 @@ class ToolRegistry:
                   self._eu_trade_mark,
                   brief="Where an EU trade mark stands, from EUIPO's register")
 
+        # Products found in Shopify's catalog as data, drawn with their pictures, before any shop's
+        # site is browsed; the one picked is bought on the shop's own checkout (`rouh/shop_catalog.py`).
+        from . import shop_catalog
+
+        self._own(shop_catalog.TOOL_NAME, shop_catalog.DESCRIPTION, shop_catalog.SCHEMA,
+                  self._shop_catalog,
+                  brief="Find products to buy in Shopify's catalog, with pictures")
+
         if self.apify is not None:
             self._linkedin_tools()
 
@@ -17880,6 +17888,92 @@ class ToolRegistry:
         said, _found = await trade_marks.answer(args or {}, today)
         return said
 
+    async def _shop_catalog(self, args, emit):
+        """Products in Shopify's catalog drawn as a card, or the one picked off it and how to buy
+        it (`rouh/shop_catalog.py`)."""
+        from . import evolution, shipping, shop_catalog, switches
+        from .tenancy import Tenancy, speaker
+
+        args = args or {}
+        who = speaker() or await asyncio.to_thread(Tenancy().only_person)
+        org = str(getattr(who, "org_id", "") or "") or None
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(switches.register, shop_catalog.SWITCH,
+                                    "Shopping from Shopify's catalog", org_id=org)
+        if not await asyncio.to_thread(switches.on, shop_catalog.SWITCH, org):
+            return untrusted.ours(
+                "Shopping from Shopify's catalog is turned off (Evolution, Mutations, Other "
+                "switches). Find the product by browsing shops in the live browser instead.")
+        action = str(args.get("action") or "search").strip().lower()
+        if action == "choose":
+            try:
+                number, index = int(args.get("card")), int(args.get("number")) - 1
+            except (TypeError, ValueError):
+                return untrusted.ours("Give the search card's number and the product's number on it.")
+            spec = None
+            if artifacts.enabled():
+                with contextlib.suppress(Exception):
+                    spec = await asyncio.to_thread(artifacts.read, number)
+            picked, why = shop_catalog.chosen(spec, number, index, who)
+            if picked is None:
+                return untrusted.ours(why)
+            try:
+                quantity = int(args.get("quantity") or 1)
+            except (TypeError, ValueError):
+                quantity = 1
+            with contextlib.suppress(Exception):
+                evolution.used(shop_catalog.SWITCH, "picked", who=who, detail=picked.get("site", ""))
+            return untrusted.ours(shop_catalog.hand_off(picked, number, index, quantity))
+        if action != "search":
+            return untrusted.ours("The action is search or choose.")
+        country = str(args.get("country") or "").strip()
+        postal = ""
+        if not country and who is not None:
+            with contextlib.suppress(Exception):
+                rows = await asyncio.to_thread(shipping.option_rows, who)
+                first = next((r for r in rows if getattr(r, "active", True)
+                              and getattr(r, "country", "")), None)
+                if first is not None:
+                    country, postal = first.country, getattr(first, "postal_code", "") or ""
+        try:
+            limit = int(args.get("limit") or shop_catalog.DEFAULT)
+        except (TypeError, ValueError):
+            limit = shop_catalog.DEFAULT
+        try:
+            top = float(args["max_price"]) if args.get("max_price") not in (None, "") else None
+        except (TypeError, ValueError):
+            top = None
+        try:
+            found = await shop_catalog.search(
+                str(args.get("query") or ""), country=country, postal_code=postal,
+                currency=str(args.get("currency") or ""), max_price=top,
+                shop=str(args.get("shop") or ""), limit=limit)
+        except shop_catalog.Trouble as exc:
+            return untrusted.ours(f"{exc} Nothing was drawn. Browse shops in the live browser "
+                                  "instead if the owner wants it found now.")
+        if not found.products:
+            where = f" that ships to {found.country}" if found.country else ""
+            return untrusted.ours(
+                f"Shopify's catalog has nothing in stock for \"{found.query}\"{where}. Nothing was "
+                "drawn. Try other words, or browse shops in the live browser: the catalog holds "
+                "Shopify shops only.")
+        card_id, spec = await asyncio.to_thread(self._keep, shop_catalog.card(found, who))
+        shop_catalog.remember(card_id, shop_catalog.products_on(spec) or {})
+        await emit({"type": "ui", "spec": spec})
+        with contextlib.suppress(Exception):
+            evolution.used(shop_catalog.SWITCH, "searched", who=who, detail=found.query[:80])
+        count = len(found.products)
+        return untrusted.ours(
+            f"Card {card_id} shows {count} product{'s' if count != 1 else ''} from Shopify's "
+            f"catalog for \"{found.query}\"" + (f", shipping to {found.country}" if found.country
+                                                else "")
+            + f" (about {found.total} match in all), each with its picture, price, shop and "
+            "delivery estimate, numbered as below. Do not read the list out: say how many there "
+            "are and what stands out (price range, the best rated, free delivery), and ask which one "
+            "unless the owner already said. When they pick one, call shop_catalog choose with card "
+            f"{card_id} and its number. If none fits, browse shops in the live browser.\n"
+            + untrusted.wrap(shop_catalog.text(found), untrusted.SOURCES["shop_catalog"]))
+
     async def _reddit_search(self, args, emit):
         """Posts on Reddit matching a query (`rouh/reddit.py`)."""
         from . import reddit
@@ -19684,7 +19778,10 @@ def _only_the_models(blocks) -> list:
     made up would be one that looks like it works and does not. A harvested
     LinkedIn profile is only ever drawn from what was harvested.
     """
-    return linkedin.strip(inbox.strip(composing.strip(asking.strip(blocks or []))))
+    from . import shop_catalog
+
+    return shop_catalog.strip(
+        linkedin.strip(inbox.strip(composing.strip(asking.strip(blocks or [])))))
 
 
 #: Where each fixed block keeps its content, for `_filled_blocks`.

@@ -102,6 +102,8 @@ SOURCES = {
     # An EU trade mark's register entry (`rouh/trade_marks.py`), whose names, goods and document
     # titles were written by the applicant and the office.
     "eu_trade_mark": "EUIPO's register entry for a trade mark, its names written by the applicant",
+    # Products in Shopify's catalog (`rouh/shop_catalog.py`): titles and descriptions are the shops'.
+    "shop_catalog": "products from Shopify's catalog, each title and description written by its shop",
     # People on LinkedIn, and one person's whole profile and posts, which are
     # theirs only where labelled so: a repost is the original author's words
     # (`rouh/linkedin.py`, `relation`). Each tool boxes these itself inside

@@ -105,6 +105,7 @@ WORDS: dict[str, str] = {
     "youtube_transcript": "reads a video's words", "youtube_search": "searches YouTube",
     "look_into": "researches a question", "linkedin_search": "searches LinkedIn", "linkedin_profile": "reads a profile",
     "reddit_search": "searches Reddit", "eu_trade_mark": "reads the EU trade mark register",
+    "shop_catalog": "finds products in Shopify's catalog",
     # Live browser
     "browser": "drives the live browser",
     # Background jobs

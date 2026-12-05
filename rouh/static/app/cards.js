@@ -1250,6 +1250,107 @@ function peopleBlock(b) {
   return node;
 }
 
+/* ---------- products found in Shopify's catalog, to pick one to buy ------
+
+   Petar, 5 December 2026 (rouh/shop_catalog.py): Rouh searches Shopify's
+   catalog as data before it browses any shop, and products show with their
+   pictures. Each product is a tile: its picture, its name, which opens the
+   shop's own page for it, the price (and the price it was), the shop, a
+   delivery estimate to the owner's country and whether it is in stock. The
+   numbers are the ones Rouh knows them by, so "the second one" said out loud
+   is the second tile. Pick this writes the choice into the conversation as
+   the person's own message and sends it, so it is theirs and on the record;
+   picking buys nothing. Buying is asked for in words, and goes through the
+   shop's own checkout in the live browser (rouh/purchases.py). */
+
+/** @param {any} b */
+function productsBlock(b) {
+  var products = Array.isArray(b.products) ? b.products : [];
+  if (!products.length) return null;
+  var node = el('div', 'b-products');
+  var count = products.length;
+  var head = count + (count === 1 ? ' product' : ' products') + ' from Shopify shops';
+  if (b.country) head += ' that ship to ' + b.country;
+  if (b.total > count) head += ', of about ' + b.total + ' that match';
+  node.appendChild(el('p', 'shc-head', head + '.'));
+  var list = el('ol', 'shc-list');
+  products.forEach(function (p, i) {
+    p = p || {};
+    var tile = el('li', 'shc-tile' + (p.available === false ? ' is-out' : ''));
+    var pic = el('div', 'shc-pic');
+    pic.appendChild(el('span', 'shc-no', String(i + 1)));
+    var src = pictureSrc(p.image);
+    if (src) {
+      var img = document.createElement('img');
+      img.alt = p.alt || p.title || '';
+      img.loading = 'lazy';
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      img.setAttribute('decoding', 'async');
+      var tried = false;
+      img.addEventListener('error', function () {
+        if (!tried && worthProxying(src)) { tried = true; img.src = IMAGE_PROXY + encodeURIComponent(src); return; }
+        img.remove();
+        pic.classList.remove('has-img');
+        pic.appendChild(el('span', 'shc-nopic', 'No picture'));
+      });
+      img.src = src;
+      pic.appendChild(img);
+      pic.classList.add('has-img');
+    } else {
+      pic.appendChild(el('span', 'shc-nopic', 'No picture'));
+    }
+    tile.appendChild(pic);
+    var body = el('div', 'shc-body');
+    var href = webHref(p.url);
+    /** @type {any} */
+    var name = el(href ? 'a' : 'span', 'shc-name', p.title || 'A product');
+    if (href) {
+      name.href = href;
+      name.target = '_blank';
+      name.rel = 'noopener noreferrer';
+      name.title = 'Its page at ' + (p.shop || 'the shop');
+    }
+    body.appendChild(name);
+    if (p.variant) body.appendChild(el('div', 'shc-variant', p.variant));
+    var price = el('div', 'shc-price');
+    price.appendChild(el('span', 'shc-now', p.price || 'No price'));
+    if (p.was) {
+      var was = el('s', 'shc-was', p.was);
+      was.setAttribute('aria-label', 'was ' + p.was);
+      price.appendChild(was);
+    }
+    body.appendChild(price);
+    body.appendChild(el('div', 'shc-shop', p.shop || p.site || ''));
+    var facts = el('div', 'shc-facts');
+    facts.appendChild(el('span', 'shc-stock ' + (p.available === false ? 'is-out' : 'is-in'),
+      p.available === false ? 'Out of stock' : 'In stock'));
+    if (p.shipping) facts.appendChild(el('span', 'shc-ship', 'Delivery ' + p.shipping));
+    if (p.rating) facts.appendChild(el('span', 'shc-rating', 'Rated ' + p.rating));
+    body.appendChild(facts);
+    if (p.available !== false) {
+      var go = el('button', 'shc-pick', 'Pick this');
+      go.type = 'button';
+      go.setAttribute('aria-label', 'Pick number ' + (i + 1) + ', ' + (p.title || ''));
+      go.addEventListener('click', function () { pick(i, p); });
+      body.appendChild(go);
+    }
+    tile.appendChild(body);
+    list.appendChild(tile);
+  });
+  node.appendChild(list);
+  node.appendChild(el('p', 'shc-hint', 'Prices and delivery are Shopify’s estimates; the shop’s checkout has the final total. Picking buys nothing.'));
+  function pick(i, p) {
+    var card = node.closest('.card');
+    var number = card ? card.getAttribute('data-card') : null;
+    var words = 'I pick number ' + (i + 1) + (number ? ' on card ' + number : '') + ': ' +
+      (p.title || 'this one') + (p.shop ? ' from ' + p.shop : '') + '.';
+    input.value = words + (input.value.trim() ? '\n\n' + input.value : '');
+    growInput();
+    sendTyped(false);
+  }
+  return node;
+}
+
 function pickSaid(card, why, again) {
   var lists = document.querySelectorAll('.card[data-card="' + card + '"] .b-people');
   for (var i = 0; i < lists.length; i++) if (lists[i].__said) lists[i].__said(why, again);
@@ -3318,6 +3419,9 @@ function renderBlock(b, cardId, older) {
 
     case 'people':
       return peopleBlock(b);
+
+    case 'products':
+      return productsBlock(b);
 
     case 'profile':
       return profileBlock(b);
@@ -5668,6 +5772,11 @@ function blockWords(b) {
       return contactWords(b);
     case 'email':
       return emailWords(b);
+    case 'products':
+      return (Array.isArray(b.products) ? b.products : []).map(function (p, n) {
+        p = p || {};
+        return (n + 1) + '. ' + [p.title, p.price, p.shop, p.url].filter(Boolean).join(' - ');
+      }).join('\n');
     case 'ask':
     case 'inbox':
       // Nothing to copy that is not already the card's title: the inbox is

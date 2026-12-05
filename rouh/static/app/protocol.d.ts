@@ -380,6 +380,8 @@ export interface Blocks {
   /* Built by their own tools and not pinned down yet: any field. */
   ask: { [field: string]: any; };
   people: { [field: string]: any; };
+  /** Products from Shopify's catalog, to pick one to buy (rouh/shop_catalog.py). */
+  products: { [field: string]: any; };
   profile: { [field: string]: any; };
   compose: { [field: string]: any; };
   inbox: { [field: string]: any; };

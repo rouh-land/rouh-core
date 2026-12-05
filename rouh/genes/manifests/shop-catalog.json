@@ -1,0 +1,46 @@
+{
+  "id": "shop-catalog",
+  "name": "Shop from Shopify's catalog",
+  "title": "Shop from Shopify's catalog: products found as data, with their pictures, before any shop is browsed; the one picked is bought on the shop's own checkout",
+  "aliases": [
+    "shopify",
+    "shopping",
+    "shop",
+    "product search",
+    "find a product",
+    "catalog",
+    "ucp"
+  ],
+  "group": "machine",
+  "route": null,
+  "icon": "<path d=\"M5 8h14l-1.2 11.5H6.2z\"/><path d=\"M9 8V6.5a3 3 0 0 1 6 0V8\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "switch": "shop_catalog",
+  "signals": {
+    "events": {
+      "searched": "You asked Rouh to find a product, and it drew products from Shopify's catalog",
+      "picked": "You picked a product off a card of products from Shopify's catalog"
+    }
+  },
+  "nav": {
+    "place": "none"
+  },
+  "touches": {
+    "permissions": [
+      "searches Shopify's public catalog, with no key or with the owner's Catalog API key",
+      "never buys: the product picked is bought only through the browser's existing purchase flow, on the owner's own words"
+    ],
+    "accounts": [
+      "Shopify Catalog (Global Catalog MCP), optional API key from Shopify's Dev Dashboard"
+    ],
+    "tables": [],
+    "jobs": [],
+    "remove": "Turn the switch shop_catalog off in Evolution, Mutations, and Rouh browses shops as before. To remove it for good: rouh/shop_catalog.py, the shop_catalog tool and _shop_catalog in rouh/tools.py (and its strip in _only_the_models), its lines in rouh/toolsearch.py, rouh/untrusted.py, rouh/toolsides.py, rouh/worklabel.py and rouh/job_policy.py, the Shopify Catalog service in rouh/service_keys.py, productsBlock in rouh/static/app/cards.js with its .shc- rules in rouh/static/app.css and its line in protocol.d.ts, and this manifest."
+  },
+  "uses": {
+    "tools": [
+      "shop_catalog"
+    ]
+  }
+}

@@ -1367,6 +1367,15 @@ def _meeting_hours(a):
     return "Counting your meeting time", _arg(a, "company") or _arg(a, "person") or ""
 
 
+@_step("shop_catalog")
+def _shop_catalog(a):
+    if _arg(a, "action") == "choose":
+        return "Reading the product picked", ""
+    query = _arg(a, "query", "q")
+    what = f'Looking in Shopify\'s catalog for "{query}"' if query else "Looking in Shopify's catalog"
+    return what, (query if len(what) > WHAT_MAX else "")
+
+
 @_step("eu_trade_mark")
 def _eu_trade_mark(a):
     return "Reading the EU trade mark register", _arg(a, "number") or ""

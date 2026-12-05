@@ -133,6 +133,8 @@ READS = frozenset({
     "reddit_search",
     # An EU trade mark read from EUIPO's public register (`rouh/trade_marks.py`).
     "eu_trade_mark",
+    # Products in Shopify's catalog (`rouh/shop_catalog.py`): it reads, and choosing buys nothing.
+    "shop_catalog",
     # Reads that were in no table until 20 November 2026 (task 191, 191-02 package 1.7), so each
     # was unknown, and unknown always waited for the owner: 10 of the 50 decisions waiting on 19
     # November were one of these. Each reads and changes nothing.

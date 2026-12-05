@@ -1211,6 +1211,11 @@
     "rouh/static/shippingpage.*"
    ]
   },
+  "shop-catalog": {
+   "files": [
+    "rouh/shop_catalog.py"
+   ]
+  },
   "profile": {
    "files": [
     "rouh/profile.py",

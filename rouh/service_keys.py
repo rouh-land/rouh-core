@@ -295,6 +295,16 @@ def _check_reddit(v: dict) -> tuple[dict, str]:
     return v, "Reddit gave Rouh a token for that app"
 
 
+def _check_shop_catalog(v: dict) -> tuple[dict, str]:
+    """A Shopify Catalog API key, traded for an access token (`rouh/shop_catalog.py`)."""
+    from . import shop_catalog
+
+    if not shop_catalog.check_key(v.get(shop_catalog.CLIENT_ID, ""), v.get(shop_catalog.CLIENT_SECRET, "")):
+        raise Refused("Shopify did not give a token for that key. Copy the client id and secret from the "
+                      "Dev Dashboard, Catalogs, the key you made.")
+    return v, "Shopify gave Rouh a token for that key"
+
+
 def _check_meetings(v: dict) -> tuple[dict, str]:
     url = re.sub(r"/api/v1/?$", "", v["MEETING_LIBRARY_URL"].strip().rstrip("/"))
     if not url.startswith("https://") and not url.startswith("http://127.0.0.1"):
@@ -545,6 +555,14 @@ SERVICES: tuple[Service, ...] = (
             fields=(Field("REDDIT_CLIENT_ID", "Client id", secret=False, placeholder="Under the app's name"),
                     Field("REDDIT_CLIENT_SECRET", "Secret", required=False)),
             check=_check_reddit),
+    Service("shopify_catalog", "Shopify Catalog", "Rouh finds products in Shopify's catalog at higher limits. "
+            "Search works without a key, at Shopify's lowest limits.",
+            steps=("At https://dev.shopify.com/dashboard open Catalogs and press Get an API key; name it and "
+                   "press Create.",
+                   "Paste its client id and client secret here."),
+            fields=(Field("SHOPIFY_CATALOG_CLIENT_ID", "Client id", secret=False),
+                    Field("SHOPIFY_CATALOG_CLIENT_SECRET", "Client secret")),
+            check=_check_shop_catalog),
     Service("brevo", "Rouh's own letters (Brevo)", "Pages shared by email and password resets, sent from Rouh's address.",
             steps=("In app.brevo.com, open Settings, SMTP & API, API keys, and make one.",
                    "Add the address the letters come from as a sender there, then give it here."),
