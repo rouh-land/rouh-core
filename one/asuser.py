@@ -188,6 +188,19 @@ def _repo_lock(repo: str):
         yield
 
 
+def _said(err: str, limit: int = 500) -> str:
+    """What git said, short enough to carry, with its last lines kept: git says the cause (``fatal: ... No
+    space left on device``) after a list of every file it could not write, and cutting the front only lost
+    it (5 December 2026)."""
+    err = err.strip()
+    if len(err) <= limit:
+        return err
+    lines = err.splitlines()
+    tail = [ln for ln in lines if ln.startswith("fatal:")][-1:] or lines[-1:]
+    keep = limit - len(tail[0]) - 5
+    return (err[:max(keep, 0)] + "\n...\n" + tail[0])[:limit + 40]
+
+
 def worktree_add(args) -> int:
     if not _inside(args.path, args.runs):
         return _out({"ok": False, "reason": f"{args.path} is not inside {args.runs}"})
@@ -202,9 +215,19 @@ def worktree_add(args) -> int:
     else:
         target, flow, base = args.base.split("/", 1)[-1], "main", args.base
     with _repo_lock(args.repo):
+        had = _git("rev-parse", "--verify", "-q", f"refs/heads/{args.branch}", cwd=args.repo)[0] == 0
         rc, _, err = _git("worktree", "add", "-q", "-b", args.branch, args.path, base, cwd=args.repo)
+        if rc != 0 and not had:
+            # A checkout that failed half way (a full disk, 5 December 2026) leaves its new branch, and
+            # often its half-written folder: both go, so the next try makes the same checkout again rather
+            # than one beside it, and the half-written copy does not hold the disk.
+            if os.path.isdir(args.path) and _a_run_folder(args.path, args.runs):
+                _git("worktree", "remove", "--force", args.path, cwd=args.repo)
+                shutil.rmtree(args.path, ignore_errors=True)
+            _git("worktree", "prune", cwd=args.repo)
+            _git("branch", "-D", args.branch, cwd=args.repo)
     if rc != 0:
-        return _out({"ok": False, "reason": err.strip()[:500]})
+        return _out({"ok": False, "reason": _said(err)})
     rc, sha, _ = _git("rev-parse", "HEAD", cwd=args.path)
     return _out({"ok": True, "path": args.path, "branch": args.branch, "base_sha": sha.strip(),
                  "target": target, "flow": flow})

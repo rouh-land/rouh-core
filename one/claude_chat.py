@@ -477,6 +477,26 @@ def _browser_config(folder: Path) -> str:
     return str(path)
 
 
+#: What a chat is told when its own copy of the workspace cannot be made because the disk is full.
+DISK_FULL = ("the machine's disk is full. This chat's own copy of the workspace could not be made (No space left "
+             "on device): free some space on the machine Rouh runs on, then send the message again")
+
+
+def checkout_full(words: str) -> bool:
+    """Whether a checkout failed because the disk (or its inodes, or a quota) ran out."""
+    low = words.lower()
+    return any(s in low for s in ("no space left on device", "disk quota exceeded", "enospc"))
+
+
+def checkout_failed(words: str) -> str:
+    """A failed checkout in words a person can read: git's first line of complaint, without the noise."""
+    words = re.sub(r"^could not make the run's checkout:\s*", "", words.strip())
+    lines = [ln.strip() for ln in words.splitlines() if ln.strip()]
+    first = next((ln for ln in lines if ln.startswith("fatal:")), lines[0] if lines else "no reason was given")
+    first = re.sub(r"^(fatal|error):\s*", "", first)
+    return "this chat's own copy of the workspace could not be made: " + first[:240]
+
+
 #: A free chat's job id, as the core makes it (`rouh/freechat.py` `job_of`).
 JOB_ID = re.compile(r"^free-chat-[A-Za-z0-9_.-]{1,70}$")
 
@@ -518,9 +538,33 @@ class Checkout:
         return int(proc.returncode or 0), out.decode("utf-8", "replace").strip()
 
     async def ready(self) -> Path:
-        """The checkout, made if it is not there yet, and brought up to main."""
+        """The checkout, made if it is not there yet, and brought up to main.
+
+        A checkout that cannot be made is tried once more after a moment (a lock another run held, a
+        fetch cut short), and then refused in plain words: on 5 December 2026 the machine's disk filled for
+        a few minutes, every new Claude Code chat's checkout failed half-written, and the person was told
+        only "something went wrong inside the program" (`one/protocol.py`, which says that of any error it
+        does not know). The words now say what went wrong, the full disk first of all."""
         if not (self.path / ".git").exists():
-            got = await self.docs.make_checkout(self.job, "free chat", "assistant")
+            from .documents import DocumentsError
+
+            try:
+                got = await self.docs.make_checkout(self.job, "free chat", "assistant")
+            except DocumentsError as exc:
+                if checkout_full(str(exc)):
+                    log.warning("free chat %s: its checkout could not be made, the disk is full: %s",
+                                self.job, str(exc)[:300])
+                    raise rules.Refused(DISK_FULL) from None
+                log.warning("free chat %s: its checkout could not be made, trying once more: %s",
+                            self.job, str(exc)[:300])
+                await asyncio.sleep(2)
+                try:
+                    got = await self.docs.make_checkout(self.job, "free chat", "assistant")
+                except DocumentsError as again:
+                    log.warning("free chat %s: its checkout could not be made again: %s", self.job,
+                                str(again)[:300])
+                    raise rules.Refused(DISK_FULL if checkout_full(str(again))
+                                        else checkout_failed(str(again))) from None
             self.path = Path(got["cwd"])
             self.base = str(got.get("base_sha") or "")
             if self.base:

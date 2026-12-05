@@ -826,13 +826,14 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         if not question.written:
             question.write()
 
-    async def end_starting(ok: bool = True) -> None:
+    async def end_starting(ok: bool = True, why: str = "") -> None:
         if not starting["id"]:
             return
         took = time.monotonic() - starting["at"]
         await emit({"type": "tool_end", "id": starting["id"], "name": "Claude Code", "ok": ok,
                     "summary": (("Resumed" if starting["resuming"] else "Started") + f" in {took:.1f} s")
-                    if ok else "could not start", "where": "claude_code"})
+                    if ok else ("could not start: " + why.split(". ")[0].rstrip(".")[:120] if why else "could not start"),
+                    "where": "claude_code"})
         starting["id"] = ""
 
     async def on_event(m: dict) -> None:
@@ -1009,8 +1010,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         try:
             got = asking.result()
         except (OneUnavailable, OneRefused) as exc:
-            await end_starting(False)
             words = str(exc)
+            await end_starting(False, "" if words.startswith("not-connected") else words)
             log.warning("a chat's turn on Claude Code could not be answered: %s", words)
             write_question()
             if words.startswith("not-connected-rouh"):

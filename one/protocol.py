@@ -99,6 +99,24 @@ def public_device(dev: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in dev.items() if k != "token_hash"}
 
 
+
+def went_wrong(exc: BaseException) -> str:
+    """An error nobody planned for, in words that still say what it was.
+
+    Until 5 December 2026 every one of them was "something went wrong inside the program", which is what
+    the person read when a full disk stopped a Claude Code chat from starting. The program's own errors
+    carry a sentence already; anything else is named by its kind and its first line."""
+    words = " ".join(str(exc).split())
+    low = words.lower()
+    if "no space left on device" in low or "disk quota exceeded" in low:
+        return "the disk of the machine Rouh runs on is full (No space left on device)"
+    from .documents import DocumentsError
+
+    if isinstance(exc, DocumentsError) and words:
+        return words[:300]
+    return f"something went wrong inside the program: {type(exc).__name__}" + (f": {words[:240]}" if words else "")
+
+
 class Client:
     def __init__(self, program: "Program", send: Callable[[dict], Awaitable[None]], *,
                  local: bool, device: dict[str, Any] | None = None, at: str = "",
@@ -201,9 +219,9 @@ class Client:
         except (rules.Refused, RunError, ValueError, KeyError) as exc:
             why = str(exc).strip("'\"") if not isinstance(exc, KeyError) else f"{exc} is missing"
             self.push({"t": "err", "re": rid, "why": why})
-        except Exception:
+        except Exception as exc:
             log.exception("a %s message failed", kind)
-            self.push({"t": "err", "re": rid, "why": "something went wrong inside the program"})
+            self.push({"t": "err", "re": rid, "why": went_wrong(exc)})
 
     def _hello(self, message: dict[str, Any]) -> dict[str, Any]:
         from . import peers
