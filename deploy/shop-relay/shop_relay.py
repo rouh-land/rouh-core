@@ -103,6 +103,9 @@ class Settings:
             self.tokenizers = {}
         self.registration = env("SHOP_RELAY_REGISTRATION", "open")  # open | review
         self.per_minute = number("SHOP_RELAY_PER_MINUTE", 30)
+        #: Every install shares the one Shopify key: Shopify holds an API client to about 5
+        #: requests a second, so the relay holds all installs together under it.
+        self.all_per_second = number("SHOP_RELAY_ALL_PER_SECOND", 4)
         self.checkouts_per_hour = number("SHOP_RELAY_CHECKOUTS_PER_HOUR", 20)
         self.completes_per_day = number("SHOP_RELAY_COMPLETES_PER_DAY", 10)
         self.registrations_per_hour = number("SHOP_RELAY_REGISTRATIONS_PER_HOUR", 10)
@@ -293,6 +296,9 @@ def active(key: str):
                      "let it in.", install=row["id"])
     if not paced("min:" + row["id"], S.per_minute, 60):
         raise Answer(429, "rate_limited", f"At most {S.per_minute} requests a minute from one Rouh.")
+    if not paced("all", S.all_per_second, 1):
+        raise Answer(429, "rate_limited", "The relay is at Shopify's limit for all Rouhs together; "
+                     "try again in a second.")
     with _db_lock, db() as con:
         con.execute("UPDATE installs SET seen_at=? WHERE id=?", (time.time(), row["id"]))
     return row

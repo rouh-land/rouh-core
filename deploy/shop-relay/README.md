@@ -22,7 +22,8 @@ The Rouh side is `rouh/shop_checkout.py`, and the stand-in shop its proof runs a
 
 - Every install is known: a Rouh registers with its birth key (the Ed25519 key its name comes from) and signs every request with it.
   The signature covers the method, the path, the time, a nonce used once and the body's sha256 (`X-Rouh-Key`, `X-Rouh-Time`, `X-Rouh-Nonce`, `X-Rouh-Signature`), the way rouh.land's other services are asked.
-- Each install has its own limits: requests a minute, checkouts an hour, payments a day.
+- Each install has its own limits: requests a minute, checkouts an hour, payments a day; and all installs together stay under Shopify's limit for the one key (about 5 requests a second, `SHOP_RELAY_ALL_PER_SECOND`, 4 by default).
+- Shopify wants the buyer's own address with every token-tier call (`Shopify-Buyer-IP`): the relay sends the one a Rouh says (`buyer_ip`), else the address the Rouh called from, which for a Rouh at home is its person's.
 - One install can be cut off alone, with its reason, and every other goes on.
   An install whose payments fail or are refused five times in a day is cut off by itself until the holder looks.
 - Everything it does is written down, one row an action: the install, the shop, the checkout, the amount and what came of it.
@@ -87,10 +88,10 @@ sudo -u rouh-shop-relay env $(sudo cat /etc/rouh-shop-relay/env | xargs) python3
 
 ## What Shopify's application asks of this code
 
-There is no public form: Shopify grants checkout completion case by case (its staff, September 2026), through its partner and developer support, and turns the agent's channel on with each merchant.
+There is no public form: Shopify grants checkout completion case by case (its staff, September 2026), through its partner and developer support, and turns the agent's channel on with each merchant. The Universal Checkout early-access form does not grant it (there the buyer approves in Shop Pay).
 What the holder gives them:
 
-- The agent profile's address: `https://rouh.land/shop/ucp-agent.json` (no redirects; it publishes the ES256 key `rouh-relay-1` its signed requests are made with).
+- The agent profile's address: `https://rouh.land/shop/ucp-agent.json`, also at `https://rouh.land/.well-known/ucp` (no redirects; it publishes the ES256 key `rouh-relay-1` its signed requests are made with).
 - The platform's endpoint and status page: `https://rouh.land/shop/` and `https://rouh.land/shop/v1/`.
 - The Dev Dashboard key's client id (the key itself stays in the settings file).
 - The holder's legal name, site and contact: `SHOP_RELAY_HOLDER`, `SHOP_RELAY_HOLDER_URL`, `SHOP_RELAY_CONTACT`.
