@@ -1280,7 +1280,8 @@ function clipBox(shape, caption) {
 
 function clipMeta(rec, cost) {
   var line = rec.caption || '';
-  if (cost != null && cost > 0) line += (line ? ' · ' : '') + picMoney(cost);
+  // A clip costs cents to dollars: said to the cent.
+  if (cost != null && cost > 0) line += (line ? ' · ' : '') + '$' + Number(cost).toFixed(2);
   rec.meta.textContent = line;
   rec.meta.hidden = !line;
 }
@@ -1351,14 +1352,39 @@ function clipDone(rec, f, cost) {
   play.setAttribute('aria-label', 'Play the clip');
   play.title = 'Play the clip';
   play.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
-  play.addEventListener('click', function () {
-    var going = vid.play();
-    if (going && going.catch) going.catch(function () { play.hidden = false; });
+  // While it loads after a press, a spinner where the button was; and when
+  // this browser cannot play it, a sentence saying so with its download,
+  // rather than a button that does nothing.
+  var wait = el('span', 'pic-spin clip-loading');
+  wait.hidden = true;
+  wait.setAttribute('aria-hidden', 'true');
+  var cannot = el('div', 'clip-cannot');
+  cannot.setAttribute('role', 'alert');
+  cannot.hidden = true;
+  cannot.appendChild(el('span', 'clip-cannot-said', 'This browser cannot play the clip.'));
+  var get = el('a', 'clip-cannot-get', 'Download it to watch');
+  get.href = it.url + '?download=1';
+  get.setAttribute('download', it.name || '');
+  cannot.appendChild(get);
+  function failed() {
+    wait.hidden = true;
     play.hidden = true;
+    vid.controls = false;
+    cannot.hidden = false;
+  }
+  play.addEventListener('click', function () {
+    play.hidden = true;
+    wait.hidden = false;
+    var going = vid.play();
+    if (going && going.catch) going.catch(failed);
   });
+  vid.addEventListener('playing', function () { play.hidden = true; wait.hidden = true; });
   vid.addEventListener('play', function () { play.hidden = true; });
   vid.addEventListener('ended', function () { play.hidden = false; });
+  vid.addEventListener('error', failed);
   frame.appendChild(play);
+  frame.appendChild(wait);
+  frame.appendChild(cannot);
   var acts = el('div', 'pic-acts clip-acts');
   var save = el('a', 'pic-act');
   save.href = it.url + '?download=1';
