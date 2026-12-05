@@ -1407,6 +1407,18 @@
     "rouh/static/huepage.*"
    ]
   },
+  "phone-calls": {
+   "files": [
+    "rouh/calls/**",
+    "rouh/models/calls.py",
+    "rouh/web/calls.py",
+    "rouh/migrations/0304_phone_calls.py",
+    "rouh/static/callspage.*",
+    "rouh/testing/fake_twilio.py",
+    "docs/phone-calls.md",
+    "designs/calls/**"
+   ]
+  },
   "teams": {
    "files": [
     "rouh/teams.py",

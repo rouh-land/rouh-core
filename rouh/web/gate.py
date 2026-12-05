@@ -81,6 +81,13 @@ log = logging.getLogger("rouh.gate")
 #:   post only names a message: Rouh reads that message back from the Mac with the server's password and
 #:   uses only what the Mac says (`rouh/imessage_chat.py`), so a post made up elsewhere does nothing.
 #:
+#: - a phone vendor's webhooks (`/hooks/phone/<vendor>/...`, `rouh/web/calls.py`): each is checked against the
+#:   vendor's own signature (Twilio's X-Twilio-Signature, HMAC with the Auth Token kept in Keys) before
+#:   anything in it is read, and one that does not check is refused with 403. And the call brain's
+#:   OpenAI-compatible endpoint (`/phone/brain/...`), which a vendor calls with the brain's own secret as
+#:   its Bearer token, refused with 401 without it. A call reaches only the caller's own profile: a
+#:   stranger's call holds nothing private (`rouh/calls/brain.py`).
+#:
 #: - an invitation to a page shared by email (`/join/<token>`), which is for
 #:   somebody who has no account yet: the token in the address is the
 #:   credential, and all it can do is make an account for the one address it
@@ -154,6 +161,8 @@ OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/s
                         "/m/enter"})
 OPEN_PREFIXES = ("/a/", "/static/", "/internal/", "/login/reset/", "/login/link/", "/hooks/gmail/", "/.well-known/acme-challenge/",
                  "/hooks/stripe/",
+                 # Rouh Phone: the vendors' signed webhooks and the call brain on its secret (`rouh/web/calls.py`).
+                 "/hooks/phone/", "/phone/brain/",
                  # A new apps server's one-line setup and its one call back (`rouh/apps_hosting.py`): the
                  # join code in the address is the credential, made by the signed-in owner, for one server.
                  "/apps/join/",

@@ -45,6 +45,7 @@ from rouh.web import filesapi
 from rouh.web import home as home_web
 from rouh.web import hue as hue_web
 from rouh.web import teams as teams_web
+from rouh.web import calls as calls_web
 from rouh.web import music as music_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
@@ -991,6 +992,20 @@ urlpatterns = [
     path("api/settings/teams/disconnect", teams_web.disconnect),
     path("auth/teams/start", teams_web.start),
     path("auth/teams/callback", teams_web.callback),
+    # Rouh Phone: rented voice from several vendors, the call brain Rouh's own (`rouh/calls/`,
+    # `rouh/web/calls.py`). The hooks check the vendor's signature; the brain its own secret.
+    path("api/settings/calls", calls_web.settings_page),
+    path("api/settings/calls/call", calls_web.call),
+    path("api/settings/calls/recording", calls_web.recording),
+    path("api/settings/calls/setup", calls_web.save),
+    path("api/settings/calls/check", calls_web.check),
+    path("api/settings/calls/number", calls_web.number),
+    path("api/settings/calls/lab", calls_web.lab_call),
+    path("hooks/phone/twilio/voice", calls_web.twilio_voice),
+    path("hooks/phone/twilio/status", calls_web.twilio_status),
+    path("hooks/phone/twilio/relay-end", calls_web.twilio_relay_end),
+    path("hooks/phone/twilio/whisper", calls_web.twilio_whisper),
+    path("phone/brain/v1/chat/completions", calls_web.brain_completions),
     # A Dreame robot vacuum through the Dreamehome cloud: each person's own Dreamehome account, and
     # the robot for the Home page (`rouh/web/dreame.py`).
     path("api/settings/dreame", dreame_web.page),

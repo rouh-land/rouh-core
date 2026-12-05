@@ -209,6 +209,25 @@ def _check_voice_by_speaking(key: str, voice: str) -> str:
     return "the key speaks with that voice"
 
 
+def _check_twilio(v: dict) -> tuple[dict, str]:
+    """Twilio's own answer about the account, with the SID and token typed (`rouh/calls/`)."""
+    from .calls.adapters.twilio_relay import api_base
+
+    sid = v["TWILIO_ACCOUNT_SID"].strip()
+    if not sid.startswith("AC") or len(sid) != 34:
+        raise Refused("An Account SID starts with AC and is 34 letters long. Copy it again from "
+                      "console.twilio.com, Account Info.")
+    r = _http("GET", f"{api_base()}/2010-04-01/Accounts/{sid}.json", auth=(sid, v["TWILIO_AUTH_TOKEN"].strip()))
+    if r.status_code in (401, 403):
+        raise Refused("Twilio did not accept that Account SID and Auth Token. Copy both again from "
+                      "console.twilio.com, Account Info.")
+    if r.status_code >= 400:
+        raise Refused(f"Twilio answered {r.status_code}. Nothing was saved.")
+    kind = str(r.json().get("type") or "")
+    return v, "the account answers" + (" (a trial account: it can only call numbers verified there)"
+                                       if kind == "Trial" else "")
+
+
 def _check_voyage(v: dict) -> tuple[dict, str]:
     from .synapse import ai
 
@@ -595,6 +614,18 @@ SERVICES: tuple[Service, ...] = (
                     Field("ROUH_VOICE_ID", "Voice id", secret=False, required=False,
                           placeholder="JBFqnCBsd6RMkjVDRZzb", config="voice_id")),
             check=_check_voice),
+    # Rouh Phone (Petar, 5 December 2026, `rouh/calls/`): Twilio carries calls and speech with
+    # ConversationRelay, Rouh writes every word. Its number, calls and lab are on Connections, Phone calls.
+    Service("twilio", "Phone calls (Twilio)", "Rouh's own phone number: it answers calls, takes messages and "
+            "tells you, with every word its own.",
+            steps=("At https://console.twilio.com make an account (or sign in) and add a way to pay: a trial "
+                   "account can only call numbers verified in it.",
+                   "On the console's front page, under Account Info, copy the Account SID and the Auth Token.",
+                   "Paste both here and press Save. Then on Connections, Phone calls, pick the number that rings Rouh."),
+            fields=(Field("TWILIO_ACCOUNT_SID", "Account SID", secret=False, placeholder="AC..."),
+                    Field("TWILIO_AUTH_TOKEN", "Auth Token")),
+            # Typed here, on Keys, with its steps; Connections, Phone calls links here for it.
+            check=_check_twilio),
     Service("voyage", "Search by meaning (Voyage AI)", "Synapse finds what you mean, not only your words.",
             steps=("In dashboard.voyageai.com, open API keys and make one.",),
             fields=(Field("VOYAGE_API_KEY", "API key", placeholder="pa-...", config="voyage_api_key"),

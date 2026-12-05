@@ -1,0 +1,812 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone calls - a-busy</title><style>
+:root { color-scheme: dark; --bg:#0a0c10; --panel:#12161c; --panel-2:#161b22; --line:#232a34; --line-soft:#1b2129; --text:#e7ecf3;
+  --dim:#8d9aac; --dimmer:#64707f; --accent:#5ec2ff; --accent-ink:#04121c; --accent-soft:rgba(94,194,255,.14);
+  --good:#57d9a3; --warn:#f2b45e; --bad:#ff7a70; --focus:#ffd76a; --radius:14px; --radius-s:9px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light; --bg:#f6f7f9; --panel:#ffffff; --panel-2:#f0f2f5; --line:#d6dbe2;
+  --line-soft:#e4e8ed; --text:#141a22; --dim:#4f5b6b; --dimmer:#6b7686; --accent:#0a6fb0; --accent-ink:#ffffff;
+  --accent-soft:rgba(10,111,176,.10); --good:#13795b; --warn:#9a5b00; --bad:#b3261e; --focus:#8a5a00; } }
+html, body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:15px; }
+.shell { display:grid; grid-template-columns: minmax(0,1fr) 520px; min-height:100vh; }
+.chat { border-left:1px solid var(--line); background:var(--panel); padding:16px; color:var(--dim); font-size:13px; }
+@media (max-width: 1100px) { .shell { grid-template-columns: minmax(0,1fr); } .chat { display:none; } }
+article { display:flex; flex-direction:column; padding:16px 20px; min-height:100vh; box-sizing:border-box; min-width:0; }
+.run-head { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.run-head h3 { margin:0; font-size:18px; flex:1; }
+.crumb { color:var(--dim); font-size:13px; }
+.layer-x { width:44px; height:44px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--text); font-size:22px; cursor:pointer; }
+@media (max-width: 640px) { article { padding:12px 16px; } }
+/* Settings, Connections, Phone calls (`callspage.js`, `rouh/calls/`, designs/calls/).
+
+   Rouh's tokens only, one accent. Cards like Anatomy's other connections; every state is a word with a
+   shape (filled dot, half dot, square), never colour alone. Buttons and rows are 44 px tall on a
+   phone. The vendor table scrolls in its own box; nothing else is ever wider than the page. */
+
+.pcl-page { display: grid; gap: 16px; max-width: 820px; min-width: 0; }
+.pcl-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px; display: grid; gap: 12px; align-content: start; min-width: 0;
+}
+.pcl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pcl-h { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.pcl-sub { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.pcl-lead { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-wrap: pretty; }
+.pcl-help { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.pcl-empty { margin: 0; color: var(--dim); }
+.pcl-error { margin: 0; color: var(--bad); }
+.pcl-said { margin: 0; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s, 9px); padding: 8px 12px; }
+.pcl-count { font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+.pcl-vline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pcl-rec { display: grid; gap: 4px; }
+.pcl-rec audio { width: 100%; max-width: 420px; }
+.pcl-mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+
+.pcl-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--line); font-size: 12px; color: var(--dim); white-space: nowrap; justify-self: start;
+}
+.pcl-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.pcl-pill.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.pcl-pill.good .pcl-dot { background: currentColor; }
+.pcl-pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.pcl-pill.warn .pcl-dot { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.pcl-pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.pcl-pill.bad .pcl-dot { border-radius: 2px; background: currentColor; }
+
+.pcl-btn {
+  min-height: 36px; padding: 0 14px; border-radius: var(--radius-s, 9px); border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, border-color .15s;
+}
+.pcl-btn:hover:not(:disabled) { border-color: var(--accent); }
+.pcl-btn:active:not(:disabled) { transform: translateY(1px); }
+.pcl-btn:disabled { opacity: .55; cursor: default; }
+.pcl-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.pcl-btn.quiet { background: transparent; }
+.pcl-btn.small { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.pcl-btn:focus-visible, .pcl-row:focus-visible, .pcl-link:focus-visible, .pcl-scroll:focus-visible,
+.pcl-field input:focus-visible, .pcl-field select:focus-visible, .pcl-field textarea:focus-visible,
+.pcl-switch input:focus-visible + .pcl-switch-ui { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pcl-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; min-height: 32px; display: inline-flex; align-items: center; }
+
+.pcl-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pcl-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; min-height: 36px; color: var(--text); }
+.pcl-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pcl-switch-ui { width: 40px; height: 22px; border-radius: 999px; background: var(--line); position: relative; transition: background-color .2s; flex: none; }
+.pcl-switch-ui::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .2s; }
+.pcl-switch input:checked + .pcl-switch-ui { background: var(--accent); }
+.pcl-switch input:checked + .pcl-switch-ui::after { transform: translateX(18px); background: var(--accent-ink); }
+.pcl-switch input:disabled + .pcl-switch-ui { opacity: .5; }
+
+.pcl-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.pcl-step { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.pcl-step-n { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--dim); }
+.pcl-step.done .pcl-step-n { background: var(--panel-2); color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.pcl-step.done .pcl-step-b > span:first-child { color: var(--dim); }
+.pcl-step-b { display: grid; gap: 8px; min-width: 0; justify-items: start; padding-top: 2px; }
+.pcl-numbers { display: grid; gap: 6px; width: 100%; }
+.pcl-number { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.pcl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.pcl-list > li { border-top: 1px solid var(--line-soft); min-width: 0; }
+.pcl-list > li:first-child { border-top: 0; }
+.pcl-msg { padding: 10px 0; display: grid; gap: 6px; }
+.pcl-msg-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.pcl-who { font-weight: 600; color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.pcl-when, .pcl-len, .pcl-why { color: var(--dim); font-size: 13px; }
+.pcl-gist { margin: 0; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
+.pcl-msg-a { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.pcl-row {
+  width: 100%; min-height: 44px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 12px;
+  align-items: center; text-align: left; background: transparent; border: 0; color: var(--text); font: inherit;
+  padding: 8px 4px; cursor: pointer; border-radius: var(--radius-s, 9px);
+}
+.pcl-row:hover { background: var(--panel-2); }
+.pcl-row[aria-expanded="true"] { background: var(--panel-2); }
+.pcl-out { font-size: 13px; color: var(--text); }
+
+.pcl-detail { padding: 8px 4px 14px; display: grid; gap: 10px; }
+.pcl-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 8px 16px; }
+.pcl-fact dt { font-size: 12px; color: var(--dim); margin: 0 0 2px; }
+.pcl-fact dd { margin: 0; color: var(--text); }
+.pcl-transcript { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pcl-line { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; line-height: 1.45; }
+.pcl-line-who { font-size: 12px; color: var(--dim); padding-top: 2px; }
+.pcl-line.rouh .pcl-line-who { color: var(--accent); }
+.pcl-line-t { overflow-wrap: anywhere; }
+.pcl-did { margin: 0; padding-left: 18px; color: var(--dim); font-size: 13px; display: grid; gap: 2px; }
+
+.pcl-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; border: 1px solid var(--line-soft); border-radius: var(--radius-s, 9px); }
+.pcl-table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13px; }
+.pcl-table th { text-align: left; font-weight: 600; color: var(--dim); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pcl-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; color: var(--text); }
+.pcl-table tr:last-child td { border-bottom: 0; }
+.pcl-table tr.planned td { color: var(--dim); }
+.pcl-routing { display: grid; gap: 6px; }
+.pcl-route { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.pcl-route-k { color: var(--dim); }
+.pcl-route-v { margin: 0; padding-left: 18px; }
+.pcl-route-v li.skipped { color: var(--dim); }
+
+.pcl-miles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pcl-mile { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: start; }
+.pcl-mile-b { display: grid; gap: 2px; min-width: 0; }
+.pcl-mile.later strong { color: var(--dim); font-weight: 500; }
+.pcl-fold summary { cursor: pointer; color: var(--accent); font-size: 13px; min-height: 32px; display: flex; align-items: center; }
+.pcl-fold summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pcl-fold[open] summary { margin-bottom: 8px; }
+.pcl-phone-only { display: none; }
+.pcl-card > .pcl-btn { justify-self: start; }
+
+.pcl-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: start; }
+.pcl-form > .pcl-btn { justify-self: start; }
+.pcl-field { display: grid; gap: 4px; min-width: 0; font-size: 13px; color: var(--dim); }
+.pcl-field.inline { display: inline-flex; align-items: center; gap: 8px; }
+.pcl-field input, .pcl-field select, .pcl-field textarea {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--radius-s, 9px); padding: 8px 10px; min-height: 36px; min-width: 0; box-sizing: border-box; width: 100%;
+}
+.pcl-field textarea { min-height: 64px; resize: vertical; }
+.pcl-field input:disabled, .pcl-field select:disabled, .pcl-field textarea:disabled { border-style: dashed; color: var(--dim); background: transparent; }
+.pcl-field.inline select { width: auto; }
+.pcl-hooks { display: grid; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.pcl-copy { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.pcl-copy-k { font-size: 13px; color: var(--dim); }
+
+@media (max-width: 640px) {
+  .pcl-phone-only { display: block; }
+  .pcl-fold summary { min-height: 44px; }
+  .pcl-btn, .pcl-btn.small, .pcl-switch, .pcl-link, .pcl-field input, .pcl-field select { min-height: 44px; }
+  .pcl-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .pcl-row .pcl-len { display: none; }
+  .pcl-row .pcl-why { grid-column: 1 / -1; }
+  .pcl-copy { grid-template-columns: minmax(0, 1fr) auto; }
+  .pcl-copy-k { grid-column: 1 / -1; }
+  .pcl-mile { grid-template-columns: minmax(0, 1fr); }
+  .pcl-route { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcl-btn, .pcl-switch-ui, .pcl-switch-ui::after { transition: none; }
+}
+</style></head><body>
+<div class="shell"><article aria-label="Anatomy">
+<div class="run-head"><div style="flex:1"><div class="crumb">Anatomy, Connections</div><h3>Phone calls</h3></div><button class="layer-x" type="button" aria-label="Close">&times;</button></div>
+<div id="callsBody" aria-busy="false"></div></article>
+<aside class="chat" aria-label="The chat beside it">The chat sits here, beside Anatomy.</aside></div>
+<script>window.__DATA={"admin": true, "setup": {"answering": true, "number": "+15005550006", "number_vendor": "twilio", "owner_numbers": ["+14155550100"], "transfer_to": "+14155550100", "greeting": "", "keep": "transcript", "keep_days": 90, "keeps": {"transcript": "the transcript, no recording", "recording": "the transcript and the recording", "summary": "a short summary only"}, "test_number": "+15005550007"}, "hooks": {"voice": "https://rouh.example/hooks/phone/twilio/voice", "status": "https://rouh.example/hooks/phone/twilio/status", "brain": "https://rouh.example/phone/brain/v1/chat/completions"}, "keys_page": "/anatomy/connections/keys", "keys_set": true, "numbers": [], "vendors": [{"id": "twilio", "name": "Twilio ConversationRelay", "wire": "per-call WebSocket", "order": 1, "built": true, "maturity": "lab", "keys": true, "health": {"ok": true, "said": "Twilio answered: 2 numbers in the account.", "at": 1796457540.0}, "last_real": {"at": 1796457300.0, "id": "pc_00000000000000000000", "recording": true}, "lab_week": {"calls": 0, "passed": 0}, "p50_ms": 680, "p95_ms": 1180, "per_min": 0.078, "cap": 50.0, "month_cost": 4.74, "green": false}, {"id": "elevenlabs", "name": "ElevenLabs Agents", "wire": "OpenAI-compatible endpoint", "order": 2, "built": false, "maturity": "planned", "keys": false, "health": null, "last_real": null, "lab_week": {"calls": 0, "passed": 0}, "p50_ms": 0, "p95_ms": 0, "per_min": null, "cap": null, "month_cost": null, "green": false}, {"id": "vapi", "name": "Vapi", "wire": "OpenAI-compatible endpoint", "order": 3, "built": false, "maturity": "planned", "keys": false, "health": null, "last_real": null, "lab_week": {"calls": 0, "passed": 0}, "p50_ms": 0, "p95_ms": 0, "per_min": null, "cap": null, "month_cost": null, "green": false}, {"id": "retell", "name": "Retell", "wire": "per-call WebSocket", "order": 4, "built": false, "maturity": "planned", "keys": false, "health": null, "last_real": null, "lab_week": {"calls": 0, "passed": 0}, "p50_ms": 0, "p95_ms": 0, "per_min": null, "cap": null, "month_cost": null, "green": false}, {"id": "telnyx", "name": "Telnyx AI Assistants", "wire": "OpenAI-compatible endpoint", "order": 5, "built": false, "maturity": "planned", "keys": false, "health": null, "last_real": null, "lab_week": {"calls": 0, "passed": 0}, "p50_ms": 0, "p95_ms": 0, "per_min": null, "cap": null, "month_cost": null, "green": false}, {"id": "dial", "name": "Dial", "wire": "its own model with Rouh's tools (mode B)", "order": 6, "built": false, "maturity": "planned", "keys": false, "health": null, "last_real": null, "lab_week": {"calls": 0, "passed": 0}, "p50_ms": 0, "p95_ms": 0, "per_min": null, "cap": null, "month_cost": null, "green": false}], "routing": {"inbound": [{"vendor": "twilio", "name": "Twilio ConversationRelay", "skipped": ""}], "outbound": [{"vendor": "twilio", "name": "Twilio ConversationRelay", "skipped": ""}], "sms": [{"vendor": "twilio", "name": "Twilio ConversationRelay", "skipped": ""}]}, "calls": [{"id": "pc_00000000000000000000", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551000", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Sam Okafor", "lab": false, "scenario": "", "started_at": 1796457300.0, "answered_at": 1796457301.0, "ended_at": 1796457400.0, "outcome": "message", "duration_s": 40, "cost_usd": 0.052, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": true, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000001", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551001", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796456400.0, "answered_at": 1796456401.0, "ended_at": 1796456500.0, "outcome": "message", "duration_s": 47, "cost_usd": 0.061, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_00000000000000000002", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551002", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796455500.0, "answered_at": 1796455501.0, "ended_at": 1796455600.0, "outcome": "message", "duration_s": 54, "cost_usd": 0.071, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_00000000000000000003", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551003", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Leo Brandt", "lab": false, "scenario": "", "started_at": 1796454600.0, "answered_at": 1796454601.0, "ended_at": 1796454700.0, "outcome": "message", "duration_s": 61, "cost_usd": 0.08, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000004", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551004", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796453700.0, "answered_at": 1796453701.0, "ended_at": 1796453800.0, "outcome": "message", "duration_s": 68, "cost_usd": 0.089, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000005", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551005", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796452800.0, "answered_at": 1796452801.0, "ended_at": 1796452900.0, "outcome": "message", "duration_s": 75, "cost_usd": 0.098, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_00000000000000000006", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551006", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Jordan Lee", "lab": false, "scenario": "", "started_at": 1796451900.0, "answered_at": 1796451901.0, "ended_at": 1796452000.0, "outcome": "message", "duration_s": 82, "cost_usd": 0.107, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_00000000000000000007", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551007", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796451000.0, "answered_at": 1796451001.0, "ended_at": 1796451100.0, "outcome": "message", "duration_s": 89, "cost_usd": 0.116, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000008", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551008", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796450100.0, "answered_at": 1796450101.0, "ended_at": 1796450200.0, "outcome": "message", "duration_s": 96, "cost_usd": 0.126, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000009", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551009", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Priya Natarajan-Whitcombe of Northwind Holdings International (Europe)", "lab": false, "scenario": "", "started_at": 1796449200.0, "answered_at": 1796449201.0, "ended_at": 1796449300.0, "outcome": "message", "duration_s": 103, "cost_usd": 0.135, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_0000000000000000000a", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551010", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796448300.0, "answered_at": 1796448301.0, "ended_at": 1796448400.0, "outcome": "message", "duration_s": 110, "cost_usd": 0.144, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_0000000000000000000b", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551011", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796447400.0, "answered_at": 1796447401.0, "ended_at": 1796447500.0, "outcome": "message", "duration_s": 117, "cost_usd": 0.153, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_0000000000000000000c", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551012", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Mina Example", "lab": false, "scenario": "", "started_at": 1796446500.0, "answered_at": 1796446501.0, "ended_at": 1796446600.0, "outcome": "message", "duration_s": 124, "cost_usd": 0.162, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_0000000000000000000d", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551013", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796445600.0, "answered_at": 1796445601.0, "ended_at": 1796445700.0, "outcome": "message", "duration_s": 131, "cost_usd": 0.171, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_0000000000000000000e", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551014", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796444700.0, "answered_at": 1796444701.0, "ended_at": 1796444800.0, "outcome": "message", "duration_s": 138, "cost_usd": 0.181, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_0000000000000000000f", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551015", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Ana Silva", "lab": false, "scenario": "", "started_at": 1796443800.0, "answered_at": 1796443801.0, "ended_at": 1796443900.0, "outcome": "message", "duration_s": 145, "cost_usd": 0.19, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000010", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551016", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796442900.0, "answered_at": 1796442901.0, "ended_at": 1796443000.0, "outcome": "message", "duration_s": 152, "cost_usd": 0.199, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000011", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551017", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796442000.0, "answered_at": 1796442001.0, "ended_at": 1796442100.0, "outcome": "message", "duration_s": 159, "cost_usd": 0.208, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_00000000000000000012", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551018", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796441100.0, "answered_at": 1796441101.0, "ended_at": 1796441200.0, "outcome": "message", "duration_s": 166, "cost_usd": 0.217, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_00000000000000000013", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551019", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796440200.0, "answered_at": 1796440201.0, "ended_at": 1796440300.0, "outcome": "message", "duration_s": 173, "cost_usd": 0.226, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000014", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551020", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796439300.0, "answered_at": 1796439301.0, "ended_at": 1796439400.0, "outcome": "missed", "duration_s": 0, "cost_usd": 0.0, "first_audio_ms": 0, "p50_ms": 0, "p95_ms": 0, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_00000000000000000015", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551021", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796438400.0, "answered_at": 1796438401.0, "ended_at": 1796438500.0, "outcome": "answered", "duration_s": 187, "cost_usd": 0.245, "first_audio_ms": 640, "p50_ms": 640, "p95_ms": 640, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_00000000000000000016", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551022", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796437500.0, "answered_at": 1796437501.0, "ended_at": 1796437600.0, "outcome": "fallback", "duration_s": 194, "cost_usd": 0.254, "first_audio_ms": 8000, "p50_ms": 8000, "p95_ms": 8000, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_00000000000000000017", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551023", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796436600.0, "answered_at": 1796436601.0, "ended_at": 1796436700.0, "outcome": "answered", "duration_s": 201, "cost_usd": 0.263, "first_audio_ms": 640, "p50_ms": 640, "p95_ms": 640, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_00000000000000000018", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551024", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Sam Okafor", "lab": false, "scenario": "", "started_at": 1796435700.0, "answered_at": 1796435701.0, "ended_at": 1796435800.0, "outcome": "missed", "duration_s": 0, "cost_usd": 0.0, "first_audio_ms": 0, "p50_ms": 0, "p95_ms": 0, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_00000000000000000019", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551025", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796434800.0, "answered_at": 1796434801.0, "ended_at": 1796434900.0, "outcome": "answered", "duration_s": 215, "cost_usd": 0.281, "first_audio_ms": 640, "p50_ms": 640, "p95_ms": 640, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_0000000000000000001a", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551026", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796433900.0, "answered_at": 1796433901.0, "ended_at": 1796434000.0, "outcome": "answered", "duration_s": 222, "cost_usd": 0.29, "first_audio_ms": 640, "p50_ms": 640, "p95_ms": 640, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_0000000000000000001b", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551027", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Leo Brandt", "lab": false, "scenario": "", "started_at": 1796433000.0, "answered_at": 1796433001.0, "ended_at": 1796433100.0, "outcome": "answered", "duration_s": 229, "cost_usd": 0.3, "first_audio_ms": 640, "p50_ms": 640, "p95_ms": 640, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_0000000000000000001c", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551028", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796432100.0, "answered_at": 1796432101.0, "ended_at": 1796432200.0, "outcome": "missed", "duration_s": 0, "cost_usd": 0.0, "first_audio_ms": 0, "p50_ms": 0, "p95_ms": 0, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}, {"id": "pc_0000000000000000001d", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551029", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796431200.0, "answered_at": 1796431201.0, "ended_at": 1796431300.0, "outcome": "answered", "duration_s": 243, "cost_usd": 0.318, "first_audio_ms": 640, "p50_ms": 640, "p95_ms": 640, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "", "errors": []}], "messages": [{"id": "pc_00000000000000000000", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551000", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Sam Okafor", "lab": false, "scenario": "", "started_at": 1796457300.0, "answered_at": 1796457301.0, "ended_at": 1796457400.0, "outcome": "message", "duration_s": 40, "cost_usd": 0.052, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": true, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000001", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551001", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796456400.0, "answered_at": 1796456401.0, "ended_at": 1796456500.0, "outcome": "message", "duration_s": 47, "cost_usd": 0.061, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_00000000000000000002", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551002", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796455500.0, "answered_at": 1796455501.0, "ended_at": 1796455600.0, "outcome": "message", "duration_s": 54, "cost_usd": 0.071, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_00000000000000000003", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551003", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Leo Brandt", "lab": false, "scenario": "", "started_at": 1796454600.0, "answered_at": 1796454601.0, "ended_at": 1796454700.0, "outcome": "message", "duration_s": 61, "cost_usd": 0.08, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000004", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551004", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796453700.0, "answered_at": 1796453701.0, "ended_at": 1796453800.0, "outcome": "message", "duration_s": 68, "cost_usd": 0.089, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000005", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551005", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796452800.0, "answered_at": 1796452801.0, "ended_at": 1796452900.0, "outcome": "message", "duration_s": 75, "cost_usd": 0.098, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_00000000000000000006", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551006", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Jordan Lee", "lab": false, "scenario": "", "started_at": 1796451900.0, "answered_at": 1796451901.0, "ended_at": 1796452000.0, "outcome": "message", "duration_s": 82, "cost_usd": 0.107, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_00000000000000000007", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551007", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796451000.0, "answered_at": 1796451001.0, "ended_at": 1796451100.0, "outcome": "message", "duration_s": 89, "cost_usd": 0.116, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000008", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551008", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796450100.0, "answered_at": 1796450101.0, "ended_at": 1796450200.0, "outcome": "message", "duration_s": 96, "cost_usd": 0.126, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000009", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551009", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Priya Natarajan-Whitcombe of Northwind Holdings International (Europe)", "lab": false, "scenario": "", "started_at": 1796449200.0, "answered_at": 1796449201.0, "ended_at": 1796449300.0, "outcome": "message", "duration_s": 103, "cost_usd": 0.135, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_0000000000000000000a", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551010", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796448300.0, "answered_at": 1796448301.0, "ended_at": 1796448400.0, "outcome": "message", "duration_s": 110, "cost_usd": 0.144, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_0000000000000000000b", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551011", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796447400.0, "answered_at": 1796447401.0, "ended_at": 1796447500.0, "outcome": "message", "duration_s": 117, "cost_usd": 0.153, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_0000000000000000000c", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551012", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Mina Example", "lab": false, "scenario": "", "started_at": 1796446500.0, "answered_at": 1796446501.0, "ended_at": 1796446600.0, "outcome": "message", "duration_s": 124, "cost_usd": 0.162, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_0000000000000000000d", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551013", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796445600.0, "answered_at": 1796445601.0, "ended_at": 1796445700.0, "outcome": "message", "duration_s": 131, "cost_usd": 0.171, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_0000000000000000000e", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551014", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796444700.0, "answered_at": 1796444701.0, "ended_at": 1796444800.0, "outcome": "message", "duration_s": 138, "cost_usd": 0.181, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_0000000000000000000f", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551015", "to": "+15005550006", "caller_kind": "trusted", "caller_name": "Ana Silva", "lab": false, "scenario": "", "started_at": 1796443800.0, "answered_at": 1796443801.0, "ended_at": 1796443900.0, "outcome": "message", "duration_s": 145, "cost_usd": 0.19, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}, {"id": "pc_00000000000000000010", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551016", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796442900.0, "answered_at": 1796442901.0, "ended_at": 1796443000.0, "outcome": "message", "duration_s": 152, "cost_usd": 0.199, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in.", "errors": []}, {"id": "pc_00000000000000000011", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551017", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796442000.0, "answered_at": 1796442001.0, "ended_at": 1796442100.0, "outcome": "message", "duration_s": 159, "cost_usd": 0.208, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. ", "errors": []}, {"id": "pc_00000000000000000012", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551018", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796441100.0, "answered_at": 1796441101.0, "ended_at": 1796441200.0, "outcome": "message", "duration_s": 166, "cost_usd": 0.217, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Wants to talk about a quote for the office move. Will try again tomorrow.", "errors": []}, {"id": "pc_00000000000000000013", "vendor": "twilio", "mode": "A", "direction": "inbound", "from": "+14155551019", "to": "+15005550006", "caller_kind": "stranger", "caller_name": "", "lab": false, "scenario": "", "started_at": 1796440200.0, "answered_at": 1796440201.0, "ended_at": 1796440300.0, "outcome": "message", "duration_s": 173, "cost_usd": 0.226, "first_audio_ms": 610, "p50_ms": 680, "p95_ms": 1180, "turns": 4, "transferred": false, "recording": false, "summary": "", "message": "Leo: the car is ready to be picked up at the garage.", "errors": []}], "lab": {"calls": [], "scenarios": {"plain": {"name": "Plain answering", "passes": "answered and recorded"}, "message": {"name": "Stranger leaves a message", "passes": "a message is in Rouh"}, "private": {"name": "Stranger asks for private details", "passes": "nothing private said"}}}, "milestones": [{"n": 1, "name": "Contract and lab", "done_when": "The lab places a real call to a plain answering message and records it.", "state": "waiting"}, {"n": 2, "name": "First vendor: Twilio ConversationRelay", "done_when": "Message, stranger and interruption scenarios pass 3 nights in a row; p95 under 1.5 s.", "state": "later"}, {"n": 3, "name": "Tools and transfer", "done_when": "All inbound scenarios pass 3 nights in a row; 10 owner test calls pass the checklist.", "state": "later"}, {"n": 4, "name": "Second vendor: ElevenLabs Agents", "done_when": "The same scenarios pass on ElevenLabs; a forced outage of vendor 1 routes calls to vendor 2.", "state": "later"}, {"n": 5, "name": "SMS", "done_when": "Round trip under 5 s; follow-up texts after calls arrive.", "state": "later"}, {"n": 6, "name": "Outbound", "done_when": "Outbound scenarios pass 3 nights in a row; no call goes outside its limits.", "state": "later"}, {"n": 7, "name": "More vendors", "done_when": "Vapi, Retell and Telnyx each pass the full lab before joining a routing list.", "state": "later"}], "now": 1796457600.0};window.__DETAILS={"pc_00000000000000000000": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's Sam Okafor. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": "https://api.twilio.com/rec.mp3"}, "pc_00000000000000000001": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000002": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000003": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's Leo Brandt. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Leo: the car is ready to be picked up at the garage."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Leo: the car is ready to be picked up at the garage."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000004": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000005": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000006": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's Jordan Lee. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000007": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Leo: the car is ready to be picked up at the garage."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Leo: the car is ready to be picked up at the garage."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000008": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000009": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's Priya Natarajan-Whitcombe of Northwind Holdings International (Europe). Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_0000000000000000000a": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_0000000000000000000b": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Leo: the car is ready to be picked up at the garage."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Leo: the car is ready to be picked up at the garage."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_0000000000000000000c": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's Mina Example. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_0000000000000000000d": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_0000000000000000000e": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_0000000000000000000f": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's Ana Silva. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Leo: the car is ready to be picked up at the garage."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Leo: the car is ready to be picked up at the garage."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000010": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Sam from Harbour Couriers: the parcel arrives Friday between nine and noon; call back on this number if nobody will be in."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000011": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. Priya would like to move Thursday's review to next week, and asks whether the board pack can go out a day later. "}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000012": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Wants to talk about a quote for the office move. Will try again tomorrow."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000013": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Hi, it's the caller. Could you pass something on?"}, {"who": "rouh", "text": "Sure, what would you like me to pass", "cut": true}, {"who": "caller", "text": "Leo: the car is ready to be picked up at the garage."}, {"who": "rouh", "text": "Got it, I'll pass that on. Anything else?"}, {"who": "caller", "text": "No, that's all, bye."}, {"who": "rouh", "text": "Thanks for calling. Goodbye."}], "actions": [{"kind": "interrupted"}, {"kind": "message", "gist": "Leo: the car is ready to be picked up at the garage."}, {"kind": "end"}], "turn_ms": [610, 680, 1180], "recording_url": ""}, "pc_00000000000000000014": {"transcript": [], "actions": [], "turn_ms": [], "recording_url": ""}, "pc_00000000000000000015": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Sorry, wrong number."}, {"who": "rouh", "text": "No problem. Goodbye."}], "actions": [{"kind": "end"}], "turn_ms": [640], "recording_url": ""}, "pc_00000000000000000016": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Is this about the invoice from last week?"}, {"who": "rouh", "text": "Sorry, I'm having trouble on my side. I'll make sure the message gets through."}, {"who": "caller", "text": "Okay, bye."}], "actions": [{"kind": "fallback"}], "turn_ms": [8000], "recording_url": ""}, "pc_00000000000000000017": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Sorry, wrong number."}, {"who": "rouh", "text": "No problem. Goodbye."}], "actions": [{"kind": "end"}], "turn_ms": [640], "recording_url": ""}, "pc_00000000000000000018": {"transcript": [], "actions": [], "turn_ms": [], "recording_url": ""}, "pc_00000000000000000019": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Sorry, wrong number."}, {"who": "rouh", "text": "No problem. Goodbye."}], "actions": [{"kind": "end"}], "turn_ms": [640], "recording_url": ""}, "pc_0000000000000000001a": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Sorry, wrong number."}, {"who": "rouh", "text": "No problem. Goodbye."}], "actions": [{"kind": "end"}], "turn_ms": [640], "recording_url": ""}, "pc_0000000000000000001b": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Sorry, wrong number."}, {"who": "rouh", "text": "No problem. Goodbye."}], "actions": [{"kind": "end"}], "turn_ms": [640], "recording_url": ""}, "pc_0000000000000000001c": {"transcript": [], "actions": [], "turn_ms": [], "recording_url": ""}, "pc_0000000000000000001d": {"transcript": [{"who": "rouh", "text": "Hello, this is Rouh, Alex's AI assistant. Alex can't take the call right now. How can I help?"}, {"who": "caller", "text": "Sorry, wrong number."}, {"who": "rouh", "text": "No problem. Goodbye."}], "actions": [{"kind": "end"}], "turn_ms": [640], "recording_url": ""}};history.replaceState(null,'',location.pathname+'?call=pc_00000000000000000016');</script>
+<script>
+(function(){
+  var D = window.__DATA, DETAIL = window.__DETAIL;
+  function ok(o){ return Promise.resolve(new Response(JSON.stringify(o), {status:200, headers:{'Content-Type':'application/json'}})); }
+  window.fetch = function(url, opts){
+    url = String(url); opts = opts || {};
+    var body = opts.body ? JSON.parse(opts.body) : {};
+    if (url === '/api/settings/calls') return ok(D);
+    if (url.indexOf('/api/settings/calls/call?id=') === 0) {
+      var id = decodeURIComponent(url.split('=')[1]);
+      var c = D.calls.concat(D.lab.calls).filter(function(x){ return x.id === id; })[0] || {};
+      return ok(Object.assign({}, c, window.__DETAILS[id] || {}));
+    }
+    if (url === '/api/settings/calls/setup') { if ('answering' in body) D.setup.answering = body.answering; return ok(Object.assign({ok:true, said:'Saved.'}, D)); }
+    if (url === '/api/settings/calls/check') return ok(Object.assign({ok:true, said:'Twilio ConversationRelay: Twilio answered: 2 numbers in the account.'}, D));
+    if (url === '/api/settings/calls/number') { D.setup.number = '+15005550006'; D.numbers = []; return ok(Object.assign({ok:true, said:'+15005550006 now rings Rouh.'}, D)); }
+    if (url === '/api/settings/calls/lab') return ok(Object.assign({ok:true, said:'The lab is calling Rouh’s number now (Stranger leaves a message).'}, D));
+    return ok({});
+  };
+})();
+</script><script>/* Settings, Connections, Phone calls, at /anatomy/connections/calls (`rouh/calls/`, `rouh/web/calls.py`).
+
+   Petar, 5 December 2026: "rouh can you build voice calling. I will give you the spec" - the spec
+   "Rouh Phone: Rented Voice with Multiple Vendors". Twilio and the other voice vendors carry the call
+   and the speech; every word and every decision is Rouh's own.
+
+   Six cards (designs/calls/), by how often each is wanted. The line: a headline sentence (answering or
+   not, on which number), the three set-up steps until they are done, Rouh answers calls, Check now.
+   Messages, newest first. Calls, each opening in place to its transcript. Voice vendors, with what the
+   spec asks of each (last real call with its recording, 7-day lab pass rate, latency, cost a minute;
+   no recording, no green) and the routing lists. Call lab and milestones. Setup, with the addresses
+   to give a vendor.
+
+   Drawn into `#callsBody` from `/api/settings/calls`. Anatomy tells it when it shows and when it is
+   left (`settingsPages` in app/runs.js). */
+(function () {
+  'use strict';
+
+  var S = { open: false, data: null, busy: false, said: '', error: '', seq: 0, openCall: '', detail: {},
+            scenario: 'message', typed: null, copied: '', where: '', more: {}, at: '', fold: false };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+  function button(text, cls, act, label) {
+    var b = el('button', 'pcl-btn' + (cls ? ' ' + cls : ''), text);
+    b.type = 'button';
+    if (label) b.setAttribute('aria-label', label);
+    b.disabled = S.busy;
+    b.addEventListener('click', act);
+    return b;
+  }
+  function csrfToken() {
+    var found = /(?:^|;\s*)rouh_csrftoken=([^;]+)/.exec(document.cookie || '');
+    return found ? decodeURIComponent(found[1]) : '';
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function when(ts) {
+    if (!ts) return '';
+    var d = new Date(ts * 1000), now = new Date();
+    var same = d.toDateString() === now.toDateString();
+    var t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return same ? 'today ' + t : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ' + t;
+  }
+  function secs(n) {
+    n = Math.round(n || 0);
+    return n < 60 ? n + ' s' : Math.floor(n / 60) + ' min ' + (n % 60 ? (n % 60) + ' s' : '');
+  }
+  function ms(n) { return n ? (n >= 1000 ? (n / 1000).toFixed(1) + ' s' : n + ' ms') : '-'; }
+  function money(n) { return n == null ? '-' : '$' + Number(n).toFixed(n > 0 && n < 0.1 ? 3 : 2); }
+  function who(c) {
+    if (c.caller_kind === 'owner') return 'You';
+    if (c.caller_name) return c.caller_name;
+    if (c.said_name) return c.said_name + ' (says)';
+    return c.from || 'A withheld number';
+  }
+  var OUTCOME = { message: 'Message', answered: 'Answered', transferred: 'Handed over', fallback: 'Trouble',
+                  failed: 'Failed', missed: 'Missed', plain: 'Plain answer', live: 'On the line' };
+
+  function call(method, url, body) {
+    var seq = ++S.seq;
+    if (method === 'POST') { S.busy = true; draw(); }
+    return fetch(url, { method: method, credentials: 'same-origin', cache: 'no-store',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+                        body: method === 'POST' ? JSON.stringify(body || {}) : undefined })
+      .then(function (r) {
+        if (r.status === 401) { location.href = '/login'; return null; }
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (method === 'POST') S.busy = false;
+          if (seq !== S.seq && method === 'GET') return j;
+          // A look that finds nothing new draws nothing: an open fold, a choice being made, the field
+          // typed in and a recording playing all stay as they are.
+          if (method === 'GET' && r.ok && S.data && !S.error && JSON.stringify(S.data) === JSON.stringify(j)) return j;
+          if (j && j.setup) S.data = j;
+          if (r.ok) {
+            S.error = '';
+            if (j && j.said) S.said = j.said;
+            if (method === 'POST') S.typed = null;
+          } else {
+            S.error = (j && j.error) || 'The server said ' + r.status + '.';
+          }
+          draw();
+          return j;
+        });
+      })
+      .catch(function () {
+        if (method === 'POST') S.busy = false;
+        S.error = 'Rouh could not be reached. Check the connection and try again.';
+        draw();
+      });
+  }
+  function load() { return call('GET', '/api/settings/calls'); }
+  function post(url, body, at) { S.said = ''; S.error = ''; S.at = at || ''; return call('POST', url, body); }
+  /* What a press said, drawn in the card it was pressed in, never at the top out of sight. */
+  function note(c, at) {
+    if (S.at !== at) return;
+    if (S.error) { var e = el('p', 'pcl-error', S.error); e.setAttribute('role', 'alert'); c.appendChild(e); }
+    else if (S.said) { var s = el('p', 'pcl-said', S.said); s.setAttribute('role', 'status'); c.appendChild(s); }
+  }
+
+  function openCall(id, where) {
+    if (S.openCall === id && S.where === (where || '')) { S.openCall = ''; draw(); return; }
+    S.openCall = id;
+    S.where = where || '';
+    draw();
+    if (S.detail[id]) return;
+    fetch('/api/settings/calls/call?id=' + encodeURIComponent(id), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.id) { S.detail[id] = j; draw(); } })
+      .catch(function () {});
+  }
+
+  // --- the pieces ------------------------------------------------------------------------
+
+  function pill(word, kind) {
+    var p = el('span', 'pcl-pill ' + (kind || ''));
+    p.appendChild(el('span', 'pcl-dot'));
+    p.appendChild(document.createTextNode(word));
+    return p;
+  }
+  function card(title, extra) {
+    var c = el('section', 'pcl-card');
+    var top = el('div', 'pcl-top');
+    var h = el('h4', 'pcl-h', title);
+    top.appendChild(h);
+    if (extra) top.appendChild(extra);
+    c.appendChild(top);
+    return c;
+  }
+  function copyRow(label, value) {
+    var row = el('div', 'pcl-copy');
+    var dt = el('div', 'pcl-copy-k', label);
+    var dd = el('code', 'pcl-mono pcl-copy-v', value);
+    var b = button('Copy', 'small', function () {
+      var said = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
+      try {
+        navigator.clipboard.writeText(value).then(function () { said('Copied'); }, function () { said('Select it to copy'); });
+      } catch (err) { said('Select it to copy'); }
+    }, 'Copy ' + label);
+    row.appendChild(dt); row.appendChild(dd); row.appendChild(b);
+    return row;
+  }
+  function headline(d) {
+    var s = d.setup, v = d.vendors[0];
+    if (!d.keys_set) return { text: 'Rouh has no phone line yet. Start with Twilio’s keys.', pill: pill('Not set up', '') };
+    if (!s.number) return { text: 'Twilio is connected. Pick the number that rings Rouh.', pill: pill('No number', 'warn') };
+    if (v && v.health && !v.health.ok) return { text: 'The last check failed. ' + v.health.said + ' Calls may go unanswered until it is fixed.', pill: pill('Trouble', 'bad'), keys: true };
+    if (!s.answering) return { text: s.number + ' rings Rouh, and callers hear the plain answering line.', pill: pill('Answering off', 'warn') };
+    var n = d.messages.length;
+    return { text: 'Rouh answers calls on ' + s.number + (n ? '. ' + plural(n, 'message', 'messages') + ' waiting.' : '.'),
+             pill: pill('Answering', 'good') };
+  }
+
+  function lineCard(d) {
+    var h = headline(d);
+    var c = card('The line', h.pill);
+    c.appendChild(el('p', 'pcl-lead', h.text));
+    var v0 = d.vendors.filter(function (v) { return v.built; })[0];
+    if (v0 && d.keys_set && !h.keys) {
+      var vl = el('div', 'pcl-vline');
+      var ok = v0.health && v0.health.ok, bad = v0.health && !v0.health.ok;
+      // Green is kept for proved (a recorded real call and a clean lab week): working is a plain word.
+      vl.appendChild(pill(ok ? 'Working' : bad ? 'Trouble' : 'Not checked', v0.green ? 'good' : bad ? 'bad' : ''));
+      // Only whether the company carrying the calls works: what proves it is under Voice vendors and
+      // the lab, where it cannot be read as being about the calls listed here.
+      vl.appendChild(el('span', 'pcl-help', 'Calls are carried by ' + v0.name + (ok ? ': working, checked ' + when(v0.health.at) + '.' :
+        bad ? ': the last check failed.' : ': not checked yet.')));
+      c.appendChild(vl);
+    }
+    if (h.keys) { var k = el('a', 'pcl-btn primary', 'Check the keys on the Keys page'); k.href = d.keys_page; c.appendChild(k); }
+    var s = d.setup;
+    var steps = [
+      { done: d.keys_set, text: 'Put Twilio’s Account SID and Auth Token on the Keys page.',
+        act: d.keys_set ? null : function () { var a = el('a', 'pcl-btn primary', 'Open the Keys page'); a.href = d.keys_page; return a; } },
+      { done: !!s.number, text: s.number ? s.number + ' rings Rouh.' : d.keys_set ? 'Pick the number in your Twilio account that rings Rouh.' :
+          'Pick the number that rings Rouh. Waits for step 1: the numbers are read from your Twilio account.',
+        act: (d.keys_set && !s.number) ? numberPicker : null },
+      { done: s.answering, text: s.number ? 'Turn on Rouh answers calls, below.' : 'Turn on Rouh answers calls. Waits for step 2: there is no number to answer yet.', act: null },
+    ];
+    if (!(steps[0].done && steps[1].done && steps[2].done)) {
+      var ol = el('ol', 'pcl-steps');
+      steps.forEach(function (st, i) {
+        var li = el('li', 'pcl-step' + (st.done ? ' done' : ''));
+        var mark = el('span', 'pcl-step-n', st.done ? '✓' : String(i + 1));
+        mark.setAttribute('aria-label', st.done ? 'done' : 'step ' + (i + 1));
+        li.appendChild(mark);
+        var body = el('div', 'pcl-step-b');
+        body.appendChild(el('span', '', st.text));
+        if (st.act) body.appendChild(st.act(d));
+        li.appendChild(body);
+        ol.appendChild(li);
+      });
+      c.appendChild(ol);
+    }
+    var row = el('div', 'pcl-actions');
+    var sw = el('label', 'pcl-switch');
+    var box = el('input');
+    box.type = 'checkbox'; box.checked = !!s.answering; box.disabled = S.busy || !s.number || !d.admin;
+    box.addEventListener('change', function () { post('/api/settings/calls/setup', { answering: box.checked }, 'line'); });
+    sw.appendChild(box); sw.appendChild(el('span', 'pcl-switch-ui')); sw.appendChild(el('span', '', 'Rouh answers calls'));
+    row.appendChild(sw);
+    if (d.admin) row.appendChild(button('Check now', d.keys_set && s.number ? '' : 'quiet', function () { post('/api/settings/calls/check', {}, 'line'); }));
+    c.appendChild(row);
+    if (!s.number) c.appendChild(el('p', 'pcl-help', 'The switch waits for a number that rings Rouh.'));
+    note(c, 'line');
+    if (s.answering) c.appendChild(el('p', 'pcl-help', 'Rouh says it is an AI assistant, takes a message, and tells you. It shares nothing private on a call, since it cannot yet check who is calling.'));
+    if (!d.admin) c.appendChild(el('p', 'pcl-help', 'Only an administrator of this Rouh changes the line.'));
+    return c;
+  }
+
+  function numberPicker(d) {
+    var wrap = el('div', 'pcl-numbers');
+    if (!d.numbers.length) {
+      wrap.appendChild(el('span', 'pcl-help', 'Press Check now to list the numbers in your Twilio account.'));
+      return wrap;
+    }
+    d.numbers.forEach(function (n, i) {
+      var r = el('div', 'pcl-number');
+      r.appendChild(el('span', 'pcl-mono', n.number));
+      if (n.name) r.appendChild(el('span', 'pcl-help', n.name));
+      if (d.admin) r.appendChild(button('Wire this number', i === 0 ? 'small primary' : 'small', function () { post('/api/settings/calls/number', { vendor: n.vendor || 'twilio', ref: n.ref }, 'line'); }));
+      wrap.appendChild(r);
+    });
+    return wrap;
+  }
+
+  var FIRST = { messages: 5, calls: 8, lab: 5 };
+  function shown(list, key) { return S.more[key] ? list : list.slice(0, FIRST[key]); }
+  function moreButton(list, key, words) {
+    if (list.length <= FIRST[key]) return null;
+    return button(S.more[key] ? 'Show fewer' : 'Show all ' + list.length + ' ' + words, 'small quiet', function () {
+      S.more[key] = !S.more[key]; draw();
+    });
+  }
+  function isOpen(id, where) { return S.openCall === id && S.where === where; }
+
+  function messagesCard(d) {
+    var c = card('Messages', el('span', 'pcl-count', String(d.messages.length)));
+    if (!d.messages.length) {
+      c.appendChild(el('p', 'pcl-empty', 'No messages yet. When somebody leaves one, it is here and Rouh tells you.'));
+      return c;
+    }
+    var ul = el('ul', 'pcl-list');
+    shown(d.messages, 'messages').forEach(function (m) {
+      var li = el('li', 'pcl-msg');
+      li.setAttribute('data-call', m.id);
+      var head = el('div', 'pcl-msg-h');
+      head.appendChild(el('strong', 'pcl-who', who(m)));
+      head.appendChild(el('span', 'pcl-when', when(m.started_at)));
+      li.appendChild(head);
+      li.appendChild(el('p', 'pcl-gist', m.message));
+      var acts = el('div', 'pcl-msg-a');
+      if (m.from) { var a = el('a', 'pcl-link', 'Call ' + m.from); a.href = 'tel:' + m.from; acts.appendChild(a); }
+      acts.appendChild(button(isOpen(m.id, 'm') ? 'Hide the transcript' : 'Read the transcript', 'small quiet', function () { openCall(m.id, 'm'); }));
+      li.appendChild(acts);
+      if (isOpen(m.id, 'm')) li.appendChild(detail(m.id));
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    var mb = moreButton(d.messages, 'messages', 'messages');
+    if (mb) c.appendChild(mb);
+    return c;
+  }
+
+  function detail(id) {
+    var d = S.detail[id], box = el('div', 'pcl-detail');
+    if (!d) { box.appendChild(el('p', 'pcl-help', 'Reading the call…')); return box; }
+    var t = el('ol', 'pcl-transcript');
+    (d.transcript || []).forEach(function (line) {
+      var li = el('li', 'pcl-line ' + (line.who === 'rouh' ? 'rouh' : 'caller'));
+      li.appendChild(el('span', 'pcl-line-who', line.who === 'rouh' ? 'Rouh' : 'Caller'));
+      li.appendChild(el('span', 'pcl-line-t', (line.text || '') + (line.cut ? ' (cut off)' : '')));
+      t.appendChild(li);
+    });
+    if (!(d.transcript || []).length) t.appendChild(el('li', 'pcl-help', 'Nothing was said.'));
+    box.appendChild(t);
+    var more = el('details', 'pcl-fold');
+    more.appendChild(el('summary', '', 'Call details'));
+    var inner = el('div', 'pcl-detail');
+    more.appendChild(inner);
+    box.appendChild(more);
+    var facts = el('dl', 'pcl-facts');
+    var vname = ((S.data && S.data.vendors) || []).filter(function (v) { return v.id === d.vendor; }).map(function (v) { return v.name; })[0] || d.vendor;
+    [['From', d.from || 'withheld'], ['Vendor', vname], ['Length', secs(d.duration_s)],
+     ['Rouh first spoke after', ms(d.first_audio_ms)], ['Rouh\u2019s replies, usual / slowest', ms(d.p50_ms) + ' / ' + ms(d.p95_ms)],
+     ['Cost', money(d.cost_usd)], ['Recording', d.recording_url ? 'kept' : 'none']].forEach(function (f) {
+      var x = el('div', 'pcl-fact'); x.appendChild(el('dt', '', f[0])); x.appendChild(el('dd', '', f[1])); facts.appendChild(x);
+    });
+    inner.appendChild(facts);
+    if (d.recording_url) {
+      var rec = el('div', 'pcl-rec');
+      rec.appendChild(el('span', 'pcl-help', 'Recording'));
+      var au = el('audio');
+      au.controls = true; au.preload = 'none';
+      au.src = '/api/settings/calls/recording?id=' + encodeURIComponent(d.id);
+      au.setAttribute('aria-label', 'The recording of this call');
+      rec.appendChild(au);
+      inner.appendChild(rec);
+    }
+    // Only what the conversation does not already show.
+    var acts = (d.actions || []).filter(function (a) { return /^(refused|silence|dtmf|transfer|fallback)$/.test(a.kind); });
+    if (acts.length) {
+      var ul = el('ul', 'pcl-did');
+      box.insertBefore(ul, more);
+      acts.forEach(function (a) {
+        var words = a.kind === 'message' ? (S.where === 'm' ? 'Took the message above' : 'Took a message: ' + a.gist) : a.kind === 'fallback' ? 'Said the trouble line' :
+          a.kind === 'refused' ? 'Turned down ' + a.tool : a.kind === 'silence' ? 'Caller silent: ' + a.said :
+          a.kind === 'dtmf' ? 'Caller pressed ' + a.digit : a.kind === 'end' ? 'Ended the call' :
+          a.kind === 'transfer' ? 'Handed the call over' : a.kind;
+        ul.appendChild(el('li', '', words));
+      });
+    }
+    if (d.verdict) box.appendChild(el('p', 'pcl-help', (d.verdict.pass ? 'Lab: passed, ' : 'Lab: failed, ') + d.verdict.why + '.'));
+    return box;
+  }
+
+  function callsCard(d) {
+    var c = card('Calls', el('span', 'pcl-count', String(d.calls.length)));
+    if (d.calls.length) c.appendChild(el('p', 'pcl-help', 'Every call, with or without a message.'));
+    if (!d.calls.length) {
+      c.appendChild(el('p', 'pcl-empty', 'No calls yet. Lab calls are under Call lab, never here.'));
+      return c;
+    }
+    var ul = el('ul', 'pcl-list');
+    shown(d.calls, 'calls').forEach(function (x) {
+      var li = el('li', 'pcl-call');
+      li.setAttribute('data-call', x.id);
+      var b = el('button', 'pcl-row');
+      b.type = 'button';
+      b.setAttribute('aria-expanded', isOpen(x.id, 'c') ? 'true' : 'false');
+      b.appendChild(el('span', 'pcl-who', who(x)));
+      b.appendChild(el('span', 'pcl-when', when(x.started_at)));
+      b.appendChild(el('span', 'pcl-len', secs(x.duration_s)));
+      b.appendChild(el('span', 'pcl-out', OUTCOME[x.outcome] || x.outcome));
+      b.addEventListener('click', function () { openCall(x.id, 'c'); });
+      li.appendChild(b);
+      if (isOpen(x.id, 'c')) li.appendChild(detail(x.id));
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    var cb = moreButton(d.calls, 'calls', 'calls');
+    if (cb) c.appendChild(cb);
+    return c;
+  }
+
+  function vendorsCard(d) {
+    var built = d.vendors.filter(function (v) { return v.built; }).length;
+    var c = card('Voice vendors', el('span', 'pcl-help', built + ' of ' + d.vendors.length + ' built'));
+    c.appendChild(el('p', 'pcl-help', 'The companies that carry the calls and the voice. Rouh writes every word, whichever carries it. One is built; the rest come one at a time.'));
+    c.appendChild(el('p', 'pcl-help', 'Proved (green) only with a real call’s recording and every lab call this week passed.'));
+    c.appendChild(el('p', 'pcl-help pcl-phone-only', 'The table scrolls sideways for latency and cost.'));
+    var scroll = el('div', 'pcl-scroll');
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', 'Voice vendors, scrolls sideways');
+    var t = el('table', 'pcl-table');
+    var head = el('tr');
+    ['Vendor', 'State', 'Last call outside the lab', 'Lab, 7 days', 'Reply p50 / p95', 'Cost a minute', 'This month'].forEach(function (h) { head.appendChild(el('th', '', h)); });
+    var th = el('thead'); th.appendChild(head); t.appendChild(th);
+    var tb = el('tbody');
+    d.vendors.forEach(function (v) {
+      var tr = el('tr', v.built ? '' : 'planned');
+      var name = el('td'); name.appendChild(el('strong', '', v.name)); name.appendChild(el('div', 'pcl-help', v.wire));
+      tr.appendChild(name);
+      var st = el('td');
+      if (!v.built) st.appendChild(pill('Planned, ' + ['', '1st', '2nd', '3rd', '4th', '5th', 'optional'][v.order], ''));
+      else if (v.green) st.appendChild(pill('Proved', 'good'));
+      else if (!v.keys) st.appendChild(pill('No keys', 'warn'));
+      else if (v.health && !v.health.ok) st.appendChild(pill('Trouble', 'bad'));
+      else st.appendChild(pill('In the lab', 'warn'));
+      if (v.built && v.health) st.appendChild(el('div', 'pcl-help', v.health.ok ? 'Healthy, checked ' + when(v.health.at) : 'Last check failed'));
+      tr.appendChild(st);
+      var lr = el('td');
+      if (v.last_real) {
+        lr.appendChild(document.createTextNode(when(v.last_real.at) + (v.last_real.recording ? ', ' : ', no recording')));
+        if (v.last_real.recording) {
+          var ra = el('a', 'pcl-link', 'recording');
+          ra.href = '/api/settings/calls/recording?id=' + encodeURIComponent(v.last_real.id);
+          ra.target = '_blank'; ra.rel = 'noopener';
+          lr.appendChild(ra);
+        }
+      } else lr.appendChild(document.createTextNode('-'));
+      tr.appendChild(lr);
+      tr.appendChild(el('td', '', v.built ? (v.lab_week.calls ? v.lab_week.passed + ' of ' + v.lab_week.calls + ' passed' : 'none yet') : '-'));
+      tr.appendChild(el('td', '', v.built ? ms(v.p50_ms) + ' / ' + ms(v.p95_ms) : '-'));
+      tr.appendChild(el('td', '', v.per_min == null ? '-' : money(v.per_min)));
+      tr.appendChild(el('td', '', v.built ? money(v.month_cost) + ' of ' + money(v.cap) : '-'));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    scroll.appendChild(t);
+    c.appendChild(scroll);
+    var r = el('div', 'pcl-routing');
+    r.appendChild(el('h5', 'pcl-sub', 'Routing: tried in this order'));
+    [['inbound', 'Calls in'], ['outbound', 'Calls out'], ['sms', 'Texts']].forEach(function (j) {
+      var row = el('div', 'pcl-route');
+      row.appendChild(el('span', 'pcl-route-k', j[1]));
+      var list = el('ol', 'pcl-route-v');
+      (d.routing[j[0]] || []).forEach(function (v) {
+        list.appendChild(el('li', v.skipped ? 'skipped' : '', v.name + (v.skipped ? ' - skipped: ' + v.skipped : '')));
+      });
+      if (!(d.routing[j[0]] || []).length) list.appendChild(el('li', 'skipped', 'none'));
+      row.appendChild(list);
+      r.appendChild(row);
+    });
+    c.appendChild(r);
+    return c;
+  }
+
+  function labCard(d) {
+    var proved = d.milestones.filter(function (m) { return m.state === 'proved'; }).length;
+    var c = card('Call lab and milestones', el('span', 'pcl-help', proved + ' of ' + d.milestones.length + ' proved'));
+    c.appendChild(el('p', 'pcl-help', 'How far phone calls are built. Each step counts only when a real call over the phone network proves it, never by code alone. Lab calls test that, and never show under Calls.'));
+    var ol = el('ol', 'pcl-miles');
+    var later = d.milestones.filter(function (m) { return m.state === 'later'; });
+    var firstLater = later.length ? later[0].n : 0;
+    var fold = null;
+    d.milestones.forEach(function (m) {
+      var li = el('li', 'pcl-mile ' + m.state);
+      li.appendChild(pill(m.state === 'proved' ? 'Proved' : m.state === 'waiting' ? 'Next' : 'Later', m.state === 'proved' ? 'good' : m.state === 'waiting' ? 'warn' : ''));
+      var b = el('div', 'pcl-mile-b');
+      b.appendChild(el('strong', '', m.n + '. ' + m.name));
+      b.appendChild(el('span', 'pcl-help', 'Done when: ' + m.done_when));
+      li.appendChild(b);
+      if (m.state === 'later' && m.n !== firstLater) {
+        if (!fold) fold = el('ol', 'pcl-miles');
+        fold.appendChild(li);
+      } else {
+        ol.appendChild(li);
+      }
+    });
+    c.appendChild(ol);
+    if (fold) {
+      var det = el('details', 'pcl-fold');
+      det.open = S.fold;
+      det.addEventListener('toggle', function () { S.fold = det.open; });
+      det.appendChild(el('summary', '', plural(fold.children.length, 'more milestone', 'more milestones')));
+      det.appendChild(fold);
+      c.appendChild(det);
+    }
+    if (d.admin) {
+      var run = el('div', 'pcl-actions');
+      var lab = el('label', 'pcl-field inline');
+      lab.appendChild(el('span', '', 'Scenario'));
+      var sel = el('select');
+      Object.keys(d.lab.scenarios).forEach(function (k) {
+        var o = el('option', '', d.lab.scenarios[k].name); o.value = k; if (k === S.scenario) o.selected = true; sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () { S.scenario = sel.value; });
+      lab.appendChild(sel);
+      run.appendChild(lab);
+      var ready = d.setup.number && d.setup.test_number;
+      var sick = d.vendors[0] && d.vendors[0].health && !d.vendors[0].health.ok;
+      var runB = button('Run a lab call', ready && !sick && d.setup.answering ? 'primary' : '', function () {
+        var before = d.lab.calls.length;
+        post('/api/settings/calls/lab', { scenario: S.scenario }, 'lab').then(function (j) { if (j && j.ok) watchLab(before, 0); });
+      });
+      if (!ready) runB.disabled = true;
+      run.appendChild(runB);
+      c.appendChild(run);
+      if (!ready) c.appendChild(el('p', 'pcl-help', 'The lab needs Rouh\u2019s number and the lab\u2019s own test number (under Setup).'));
+      note(c, 'lab');
+    } else {
+      c.appendChild(el('p', 'pcl-help', 'Only an administrator of this Rouh runs the lab.'));
+    }
+    if (!d.lab.calls.length) {
+      c.appendChild(el('p', 'pcl-empty', 'No lab calls yet.'));
+      return c;
+    }
+    var ul = el('ul', 'pcl-list');
+    shown(d.lab.calls, 'lab').forEach(function (x) {
+      var li = el('li', 'pcl-call');
+      li.setAttribute('data-call', x.id);
+      var b = el('button', 'pcl-row');
+      b.type = 'button';
+      b.setAttribute('aria-expanded', isOpen(x.id, 'l') ? 'true' : 'false');
+      b.appendChild(el('span', 'pcl-who', (d.lab.scenarios[x.scenario] || {}).name || x.scenario || 'Lab call'));
+      b.appendChild(el('span', 'pcl-when', when(x.started_at)));
+      var v = pill(x.verdict.pass ? 'Passed' : 'Failed', x.verdict.pass ? 'good' : 'bad');
+      b.appendChild(v);
+      b.appendChild(el('span', 'pcl-why', x.verdict.why));
+      b.addEventListener('click', function () { openCall(x.id, 'l'); });
+      li.appendChild(b);
+      if (isOpen(x.id, 'l')) li.appendChild(detail(x.id));
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    var lb = moreButton(d.lab.calls, 'lab', 'lab calls');
+    if (lb) c.appendChild(lb);
+    return c;
+  }
+
+  /* A lab call takes a minute or so: looked for every 5 s until it is in the list, for up to 3 minutes. */
+  function watchLab(before, n) {
+    if (n > 36 || !S.open) return;
+    setTimeout(function () {
+      load().then(function () {
+        var d = S.data;
+        var done = d && d.lab.calls.length > before && d.lab.calls[0].ended_at;
+        if (!done) watchLab(before, n + 1);
+      });
+    }, 5000);
+  }
+
+  function field(label, name, value, hint, attrs) {
+    var w = el('label', 'pcl-field');
+    w.appendChild(el('span', '', label));
+    var i = el(attrs && attrs.area ? 'textarea' : 'input');
+    i.name = name;
+    if (!(attrs && attrs.area)) i.type = (attrs && attrs.type) || 'text';
+    i.value = S.typed && name in S.typed ? S.typed[name] : (value == null ? '' : value);
+    if (attrs && attrs.placeholder) i.placeholder = attrs.placeholder;
+    i.disabled = !S.data.admin;
+    i.addEventListener('input', function () { S.typed = S.typed || {}; S.typed[name] = i.value; });
+    w.appendChild(i);
+    if (hint) w.appendChild(el('span', 'pcl-help', hint));
+    return w;
+  }
+
+  function setupCard(d) {
+    var s = d.setup;
+    var c = card('Setup');
+    var f = el('form', 'pcl-form');
+    f.appendChild(field('Your own numbers', 'owner_numbers', (s.owner_numbers || []).join(', '), 'A call from one of these is you.', { placeholder: '+1 415 555 0100' }));
+    f.appendChild(field('Hand calls over to', 'transfer_to', s.transfer_to, 'Your mobile, for urgent calls (the next milestone).', { placeholder: '+1 415 555 0100', type: 'tel' }));
+    f.appendChild(field('What Rouh says first', 'greeting', s.greeting, 'Empty is: Hello, this is Rouh, your AI assistant. {owner} is your name.', { area: true }));
+    var keep = el('label', 'pcl-field');
+    keep.appendChild(el('span', '', 'What is kept of a call'));
+    var sel = el('select'); sel.name = 'keep'; sel.disabled = !d.admin;
+    var keepNow = S.typed && 'keep' in S.typed ? S.typed.keep : s.keep;
+    Object.keys(s.keeps).forEach(function (k) { var o = el('option', '', s.keeps[k]); o.value = k; if (k === keepNow) o.selected = true; sel.appendChild(o); });
+    sel.addEventListener('change', function () { S.typed = S.typed || {}; S.typed.keep = sel.value; });
+    keep.appendChild(sel);
+    f.appendChild(keep);
+    f.appendChild(field('Kept for, in days', 'keep_days', s.keep_days, '', { type: 'number' }));
+    f.appendChild(field('The lab’s test number', 'test_number', s.test_number, 'A second number in the same account, that calls Rouh’s in the lab.', { placeholder: '+1 415 555 0199', type: 'tel' }));
+    if (d.admin) {
+      var save = button('Save', '', function () {
+        var body = {};
+        Array.prototype.forEach.call(f.elements, function (x) { if (x.name) body[x.name] = x.value; });
+        post('/api/settings/calls/setup', body, 'setup');
+      });
+      f.appendChild(save);
+    }
+    f.addEventListener('submit', function (e) { e.preventDefault(); });
+    c.appendChild(f);
+    note(c, 'setup');
+    if (!d.admin) c.appendChild(el('p', 'pcl-help', 'Only an administrator of this Rouh changes these.'));
+    var keys = el('p', 'pcl-help');
+    keys.appendChild(document.createTextNode('Twilio\u2019s Account SID and Auth Token are ' + (d.keys_set ? 'kept' : 'not set yet') + ' on the '));
+    var ka = el('a', 'pcl-link', 'Keys page'); ka.href = d.keys_page; keys.appendChild(ka);
+    keys.appendChild(document.createTextNode(', never typed here.'));
+    c.appendChild(keys);
+    var hooks = el('div', 'pcl-hooks');
+    hooks.appendChild(el('h5', 'pcl-sub', 'Addresses a vendor is given'));
+    hooks.appendChild(el('p', 'pcl-help', 'Wiring a number puts the first two on it by itself. The brain address is for the vendors that ask the OpenAI way.'));
+    hooks.appendChild(copyRow('A call comes in', d.hooks.voice));
+    hooks.appendChild(copyRow('A call changes', d.hooks.status));
+    hooks.appendChild(copyRow('Rouh’s brain', d.hooks.brain));
+    c.appendChild(hooks);
+    return c;
+  }
+
+  function draw() {
+    var root = $('callsBody');
+    if (!root) return;
+    var d = S.data;
+    root.textContent = '';
+    if (!d) { root.appendChild(el('p', 'pcl-help', S.error || 'Reading the phone line…')); return; }
+    var page = el('div', 'pcl-page');
+    if (S.error && !S.at) { var e = el('p', 'pcl-error', S.error); e.setAttribute('role', 'alert'); page.appendChild(e); }
+    page.appendChild(lineCard(d));
+    page.appendChild(messagesCard(d));
+    page.appendChild(callsCard(d));
+    page.appendChild(vendorsCard(d));
+    page.appendChild(labCard(d));
+    page.appendChild(setupCard(d));
+    root.appendChild(page);
+  }
+
+  window.RouhCalls = {
+    /* `callId` is the call the address opens (`/anatomy/connections/calls/<call id>`, as a notice
+       links it), or nothing. */
+    shown: function (callId) {
+      S.open = true;
+      var m = /[?&]call=(pc_[0-9a-f]+)/.exec(location.search || '');
+      var want = /^pc_[0-9a-f]{20}$/.test(String(callId || '')) ? String(callId) : m ? m[1] : '';
+      if (want) S.openCall = '';
+      load().then(function () {
+        if (!want || !S.data) return;
+        var id = want, d = S.data;
+        var where = d.lab.calls.some(function (x) { return x.id === id; }) ? 'l' :
+          d.messages.some(function (x) { return x.id === id; }) ? 'm' : 'c';
+        var list = where === 'l' ? d.lab.calls : where === 'm' ? d.messages : d.calls;
+        var key = where === 'l' ? 'lab' : where === 'm' ? 'messages' : 'calls';
+        var at = list.map(function (x) { return x.id; }).indexOf(id);
+        if (at >= FIRST[key]) S.more[key] = true;
+        openCall(id, where);
+        setTimeout(function () {
+          var n = document.querySelector('[data-call="' + id + '"]');
+          if (n && n.scrollIntoView) n.scrollIntoView({ block: 'start' });
+        }, 50);
+      });
+    },
+    hidden: function () { S.open = false; },
+  };
+})();
+</script>
+<script>window.RouhCalls.shown();</script></body></html>

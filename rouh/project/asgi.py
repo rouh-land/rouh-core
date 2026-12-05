@@ -82,6 +82,7 @@ from rouh import onebridge, reqtiming  # noqa: E402
 from rouh.onebridge import Socket as OneSocket  # noqa: E402
 from rouh.device_socket import DeviceSocket  # noqa: E402
 from rouh.web.consumers import NoSuchSocket, RouhSocket  # noqa: E402
+from rouh.calls.adapters.twilio_relay import RelaySocket as PhoneRelaySocket  # noqa: E402
 
 log = logging.getLogger("rouh")
 
@@ -106,6 +107,9 @@ _routes = ProtocolTypeRouter({
         path("ws", RouhSocket.as_asgi()),
         # The one program's socket, through Rouh where no nginx sends it there (`rouh/onebridge.py`).
         path("one/ws", OneSocket.as_asgi()) if onebridge.on() else path("one/ws", NoSuchSocket.as_asgi()),
+        # One phone call's ConversationRelay socket, opened by Twilio with that call's signed token
+        # (`rouh/calls/adapters/twilio_relay.py`); no session cookie, and no page opens it.
+        path("phone/brain/ws/<str:call_id>", PhoneRelaySocket.as_asgi()),
         re_path(r"", NoSuchSocket.as_asgi()),
     ])), settings.ALLOWED_HOSTS)),
     ]),

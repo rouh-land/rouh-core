@@ -59,6 +59,7 @@ from .gates import PermissionGate
 from .mode import PermissionMode, PermissionModeFlip, UnrestrictedAction
 from .hue import HueApp, HueConnection
 from .teams import TeamsApp, TeamsConnection
+from .calls import PhoneCall, PhoneSetup
 from .spotify import SpotifyApp, SpotifyConnection
 from .rouhmail import RouhMailbox, RouhMailMessage
 from .connections import ConnectionIncident, ConnectionTrouble
@@ -119,7 +120,7 @@ __all__ = [
     "Silo", "SiloRule",
     "LinkGrant", "LinkInvite", "LinkLog", "LinkMessage", "LinkOp", "LinkPeer", "LinkSelf", "LinkSpace",
     "DreameConnection",
-    "HueApp", "HueConnection", "TeamsApp", "TeamsConnection", "SpotifyApp", "SpotifyConnection", "RouhMailbox", "RouhMailMessage", "McpServer",
+    "HueApp", "HueConnection", "TeamsApp", "TeamsConnection", "PhoneCall", "PhoneSetup", "SpotifyApp", "SpotifyConnection", "RouhMailbox", "RouhMailMessage", "McpServer",
     "YouTubeTranscript",
     "SlackConnection", "SlackConversation", "SlackMessage", "SlackPerson", "SlackPromise",
     "SlackTaskDecision", "SlackTaskLink",

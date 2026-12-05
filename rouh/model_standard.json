@@ -260,6 +260,14 @@
         ]
       }
     },
+    "phone": {
+      "tier": "cheaper",
+      "why": "A caller hears silence until the first word is written, so speed decides; the call brain holds nothing private for a stranger, and every decision is Rouh's code, not the model's.",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
+      }
+    },
     "chat_title": {
       "tier": "cheaper",
       "why": "An emoji and a few words, wanted on screen a second after the answer: speed matters, depth does not.",

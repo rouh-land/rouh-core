@@ -1,0 +1,46 @@
+{
+  "id": "phone-calls",
+  "name": "Phone calls",
+  "title": "Phone calls: Rouh's own number answers calls, takes messages and tells you, with the voice rented from vendors and every word Rouh's own",
+  "aliases": [
+    "phone calls",
+    "voice calling",
+    "calls",
+    "twilio",
+    "conversationrelay",
+    "call lab",
+    "rouh phone"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections/calls",
+  "anatomy": {
+    "order": 27
+  },
+  "icon": "<path d=\"M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "answers calls to Rouh's own number through a voice vendor (Twilio ConversationRelay first), saying it is an AI assistant, and writes every word itself through the phone use on the Models page",
+      "takes a caller's message and tells the owner; a caller is matched by number to the owner, a trusted contact or a stranger, and nothing private is in any call's context until grant-checked look-ups come",
+      "keeps each call's normalized record (transcript, what was done, latency, cost; a recording only if set) for the days set, then takes it off",
+      "places lab calls from the lab's test number to Rouh's number when an administrator presses Run a lab call"
+    ],
+    "accounts": [
+      "Twilio (Account SID and Auth Token on the Keys page)"
+    ],
+    "tables": [
+      "phone_setups",
+      "phone_calls"
+    ],
+    "jobs": [],
+    "remove": "the Anatomy section in rouh/templates/rouh/index.html, callspage.js/.css and their entry in settingsPages (app/runs.js) and globals.d.ts, rouh/calls/, rouh/web/calls.py and its routes in rouh/project/urls.py, the phone socket in rouh/project/asgi.py, /hooks/phone/ and /phone/brain/ in rouh/web/gate.py, the twilio service and _check_twilio in rouh/service_keys.py, the phone use in rouh/modeldefaults.py and rouh/model_standard.json, rouh/models/calls.py, rouh/testing/fake_twilio.py with its variable in tests/e2e/conftest.py and rouh/testing/browser.py, the phone stand-in in rouh/testing/fake_model.py, docs/phone-calls.md, designs/calls/, and this manifest; drop phone_setups and phone_calls with a migration."
+  },
+  "uses": {
+    "tools": []
+  }
+}

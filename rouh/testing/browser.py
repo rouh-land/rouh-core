@@ -452,6 +452,8 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         # `rouh/testing/fake_chat_apps.py`. Signal is at the address typed on its page.
         ROUH_DISCORD_API=os.environ.get("ROUH_TEST_DISCORD_API", "http://127.0.0.1:1/no-discord"),
         ROUH_WHATSAPP_API=os.environ.get("ROUH_TEST_WHATSAPP_API", "http://127.0.0.1:1/no-whatsapp"),
+        # Twilio (`rouh/calls/`): a stand-in only (`rouh/testing/fake_twilio.py`), never the real one.
+        ROUH_TWILIO_API=os.environ.get("ROUH_TEST_TWILIO_API", "http://127.0.0.1:1/no-twilio"),
         # iCloud's CardDAV is a stand-in of this world's own, started below. A
         # world left pointed at contacts.icloud.com would send whatever Apple
         # ID was typed into Settings to Apple.

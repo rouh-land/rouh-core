@@ -154,6 +154,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "slackpage.css" %}">
 <link rel="stylesheet" href="{% asset "huepage.css" %}">
 <link rel="stylesheet" href="{% asset "teamspage.css" %}">
+<link rel="stylesheet" href="{% asset "callspage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
 <link rel="stylesheet" href="{% asset "devicespage.css" %}">
 <link rel="stylesheet" href="{% asset "devicecommands.css" %}">
@@ -3859,6 +3860,13 @@ with {% asset %}, which gives it its hashed address.
                  /api/settings/teams (designs/teams/). {% endcomment %}
             <div id="teamsBody" class="hb-body" aria-busy="false"></div>
           </div>
+          <div class="settings-section" data-section="calls" hidden>
+            {% comment %} Phone calls (`rouh/calls/`). Petar, 5 December 2026: "rouh can you build voice
+                 calling", with the spec "Rouh Phone: Rented Voice with Multiple Vendors". Rouh's number,
+                 its messages and calls, the voice vendors, routing, the call lab and the milestones.
+                 callspage.js draws it from /api/settings/calls (designs/calls/). {% endcomment %}
+            <div id="callsBody" class="hb-body" aria-busy="false"></div>
+          </div>
           <div class="settings-section" data-section="hue" hidden>
             {% comment %} Philips Hue through its cloud (`rouh/hue.py`). Petar, 16 October 2026: "can
                  you build the cloud integration". Connect signs in to his Hue account on
@@ -6078,6 +6086,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "slackpage.js" %}"></script>
 <script defer src="{% asset "huepage.js" %}"></script>
 <script defer src="{% asset "teamspage.js" %}"></script>
+<script defer src="{% asset "callspage.js" %}"></script>
 <script defer src="{% asset "dreamepage.js" %}"></script>
 <script defer src="{% asset "devicecommands.js" %}"></script>
 <script defer src="{% asset "devicespage.js" %}"></script>

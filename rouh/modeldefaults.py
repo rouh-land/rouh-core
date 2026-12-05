@@ -313,6 +313,11 @@ USES: tuple[Use, ...] = (
     Use("chat_summary", "Chats", "Chats' running summaries",
         "Folds a chat's older messages into one running summary, sent in front of its newest ones, once the "
         "chat has been quiet for an hour.", purposes=("chat_summary",)),
+    # Rouh Phone (Petar, 5 December 2026, `rouh/calls/brain.py`): every word Rouh says on a phone call,
+    # whichever vendor carries it; a use of its own, separate from the chats', so it can be a fast one.
+    Use("phone", "Chats", "Phone calls",
+        "Every word Rouh says on a phone call, whichever voice vendor carries it: short answers, written "
+        "while the caller waits.", purposes=("phone",)),
     Use("chat_title", "Chats", "Chat titles",
         "Names a chat from its first exchange, in an emoji and a few words.",
         purposes=("chat_title",)),

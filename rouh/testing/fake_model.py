@@ -1339,6 +1339,41 @@ def a_summary(body: dict) -> str:
 
 
 # --------------------------------------------------------------------------
+# Standing in for the phone call brain (`rouh/calls/brain.py`).
+# --------------------------------------------------------------------------
+#
+# Told apart by the first words of its system prompt, and answered the way the call brain's model is
+# asked to: short spoken words, with a tool mark when the caller leaves a message or says goodbye. A
+# question about where the owner is or lives is turned down. "PHONE SLOW" in the caller's words waits
+# past the brain's fallback, so a test can hear the fallback line.
+
+PHONE = "on a phone call. You are speaking, not writing"
+PHONE_FILE = "phone-"
+PHONE_SLOW_S = 10.0
+
+
+def is_phone(body: dict) -> bool:
+    return PHONE in _flat(body.get("system"))
+
+
+def a_phone_answer(body: dict) -> str:
+    said = last_user_text(body)
+    low = said.lower()
+    bye = re.search(r"\b(bye|that's all|thats all)\b", low)
+    if re.search(r"\b(where|live|address|schedule|afternoon|calendar)\b", low):
+        return "Sorry, I can't share that. I can take a message for them, though."
+    named = re.search(r"\bthis is (\w+)(?: from ([A-Z][\w ]+?))?[.,]", said)
+    name = f"[[name: {named.group(1)}{', ' + named.group(2) if named.group(2) else ''}]] " if named else ""
+    if re.search(r"\b(tell|message|let them know|pass)\b", low):
+        gist = said.strip()
+        return (f"Got it, I'll pass that on. {name}[[message: {gist}]] "
+                + ("Thanks for calling. Goodbye. [[end]]" if bye else "Anything else?"))
+    if bye:
+        return "Thanks for calling. Goodbye. [[end]]"
+    return "Sure. What would you like me to pass on?"
+
+
+# --------------------------------------------------------------------------
 # Standing in for the model that titles a reminder.
 # --------------------------------------------------------------------------
 #
@@ -3274,6 +3309,10 @@ def build_app(record_dir: str) -> FastAPI:
         summing = is_summing(body)
         # And a reminder's one-line title (`rouh/reminder_titles.py`).
         titling = is_titling(body)
+        # And a turn of a phone call (`rouh/calls/brain.py`).
+        phoning = is_phone(body)
+        if phoning and "PHONE SLOW" in last_user_text(body):
+            await asyncio.sleep(PHONE_SLOW_S)
         # And the heartbeat's wake-up check (`heartbeat.wake_check`).
         hbchecking = is_heartbeat_checking(body)
         # And What to raise before a meeting (`rouh/meeting_brief.py`).
@@ -3323,6 +3362,7 @@ def build_app(record_dir: str) -> FastAPI:
             (briefing, BRIEF_FILE, a_brief_part),
             (summing, SUMMARY_FILE, a_summary),
             (titling, TITLING_FILE, a_reminder_title),
+            (phoning, PHONE_FILE, a_phone_answer),
             (hbchecking, HEARTBEAT_CHECK_FILE, a_heartbeat_check),
             (meetingbriefing, MEETING_BRIEF_FILE, a_meeting_brief),
             (meetingslack, MEETING_SLACK_FILE, a_meeting_slack),

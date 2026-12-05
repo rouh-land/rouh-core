@@ -128,6 +128,9 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     env["ROUH_TEAMS_GRAPH"] = os.environ.get("ROUH_TEST_TEAMS_GRAPH", "http://127.0.0.1:1/no-teams")
     # And Spotify (`rouh/spotify.py`), so Connect never sends anybody to Spotify's sign-in; ROUH_TEST_SPOTIFY_API
     # and ROUH_TEST_SPOTIFY_ACCOUNTS point a world at `rouh/testing/fake_spotify.py`.
+    # And Twilio (`rouh/calls/adapters/twilio_relay.py`), so a key typed on a world's Keys page never reaches
+    # it; ROUH_TEST_TWILIO_API points a world at `rouh/testing/fake_twilio.py`.
+    env["ROUH_TWILIO_API"] = os.environ.get("ROUH_TEST_TWILIO_API", "http://127.0.0.1:1/no-twilio")
     env["ROUH_SPOTIFY_API"] = os.environ.get("ROUH_TEST_SPOTIFY_API", "http://127.0.0.1:1/no-spotify")
     env["ROUH_SPOTIFY_ACCOUNTS"] = os.environ.get("ROUH_TEST_SPOTIFY_ACCOUNTS", "http://127.0.0.1:1/no-spotify")
     # And the public sources the watch list looks titles up in (`rouh/watchlist.py`): IMDb's search
