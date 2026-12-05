@@ -11028,7 +11028,7 @@ function mediaDraw(d, locked) {
     var pick = /** @type {HTMLSelectElement} */ (row.querySelector('.mr-pick'));
     pick.textContent = '';
     var def = (r.options || []).filter(function (o) { return o.id === r.default; })[0];
-    var auto = el('option', null, def ? 'Rouh\'s choice: ' + def.label : 'Rouh\'s choice: none with a key');
+    var auto = el('option', null, def ? 'Rouh\'s choice: ' + def.label : 'Rouh\'s choice: none yet');
     /** @type {HTMLOptionElement} */ (auto).value = '';
     pick.appendChild(auto);
     var groups = {};
