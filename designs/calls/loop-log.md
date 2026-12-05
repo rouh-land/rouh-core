@@ -48,3 +48,13 @@ Also, from the first trial in a test world: the line under the headline now says
 1. The prototype's made-up figures still disagreed between a vendor's row and its calls in the member and lab states: the builder now works out every vendor figure (replies, cost a minute, this month, the last call outside the lab, the lab week, green) and each call's own figures from the calls themselves, in every state.
 
 Also, in the page: green is kept for proved only, so a working vendor's pill is plain; the trouble line is listed again in an opened call; "Not set up" is no longer the red of failure; the table's column says "Last call outside the lab", so a lab call proving milestone 1 does not read as a contradiction.
+
+## Round 7: 1 blocker (fix)
+
+1. At desk width the vendor table was wider than its box, its last column cut with no sign of more (the "scrolls sideways" note shows only on a phone): the table now takes its wide minimum only on a phone, where the note says it scrolls, and fits its box at every desk width (checked at 1100, 1280 and 1440).
+
+After round 7, in the real app the Anatomy pane beside the chat is narrower than the prototype's (543 px at 1440), so the table could still be wider than its box at a desk: the "scrolls sideways" note now shows whenever the table is wider than its box, at any width, measured once it is drawn.
+
+## Round 8: 0 blockers (ship)
+
+Left as quality items, in HANDOFF.md under "Dropped, and open".

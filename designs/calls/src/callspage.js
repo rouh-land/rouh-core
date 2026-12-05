@@ -352,7 +352,10 @@
     var c = card('Voice vendors', el('span', 'pcl-help', built + ' of ' + d.vendors.length + ' built'));
     c.appendChild(el('p', 'pcl-help', 'The companies that carry the calls and the voice. Rouh writes every word, whichever carries it. One is built; the rest come one at a time.'));
     c.appendChild(el('p', 'pcl-help', 'Proved (green) only with a real call’s recording and every lab call this week passed.'));
-    c.appendChild(el('p', 'pcl-help pcl-phone-only', 'The table scrolls sideways for latency and cost.'));
+    // Said whenever the table is wider than its box, at any width (measured once it is drawn).
+    var wide = el('p', 'pcl-help', 'The table scrolls sideways for latency and cost.');
+    wide.hidden = true;
+    c.appendChild(wide);
     var scroll = el('div', 'pcl-scroll');
     scroll.tabIndex = 0;
     scroll.setAttribute('role', 'region');
@@ -394,6 +397,7 @@
     t.appendChild(tb);
     scroll.appendChild(t);
     c.appendChild(scroll);
+    requestAnimationFrame(function () { wide.hidden = scroll.scrollWidth <= scroll.clientWidth + 1; });
     var r = el('div', 'pcl-routing');
     r.appendChild(el('h5', 'pcl-sub', 'Routing: tried in this order'));
     [['inbound', 'Calls in'], ['outbound', 'Calls out'], ['sms', 'Texts']].forEach(function (j) {

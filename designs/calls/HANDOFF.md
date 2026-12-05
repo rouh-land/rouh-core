@@ -24,3 +24,5 @@ Rouh's own (`--bg --panel --panel-2 --line --line-soft --text --dim --accent --a
 - Buying a number from the page: left out until the owner says yes to spending (Action 526); the adapter can, behind `buy=True`.
 - Editing the routing order on the page: the API takes it; the page shows it read-only while only one vendor is built.
 - Milestone 1 shows Proved only from a recording on Twilio's own address, never a stand-in's.
+- From the last critic round (quality, not blockers): the green Answering pill beside a plain Working pill; amber "In the lab" and "Next" on a healthy line; latency and cost behind the Call details fold; the greeting hint's default words differ from the greeting Rouh says; "Hand calls over to" says "the next milestone" where it is milestone 3; on a phone, the built vendor as a block of its own rather than a table row.
+- From the trial (open on the Trials list): the "(says)" label beside a name the caller gave is not explained; the line card comes before the messages; numbers are shown unformatted.

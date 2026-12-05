@@ -113,7 +113,7 @@ Read this before you install. It is the honest list.
   Without it, Rouh works fully by typing.
 - **Your own machine, kept on.** Rouh is not a hosted service: it runs where you installed it, and when that machine is off, Rouh is off.
 
-**It reaches you through:** its own web page (desk and phone), Telegram, Slack, Discord, Signal, WhatsApp, iMessage (through a Mac, `docs/imessage.md`), and email through your Google account (Gmail, plus Calendar, Drive and Contacts).
+**It reaches you through:** its own web page (desk and phone), Telegram, Slack, Discord, Signal, WhatsApp, iMessage (through a Mac, `docs/imessage.md`), a phone number of its own that answers calls and takes messages (Twilio first, being proved; `docs/phone-calls.md`), and email through your Google account (Gmail, plus Calendar, Drive and Contacts).
 
 **It does not do yet:**
 

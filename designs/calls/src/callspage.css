@@ -100,8 +100,8 @@
 .pcl-did { margin: 0; padding-left: 18px; color: var(--dim); font-size: 13px; display: grid; gap: 2px; }
 
 .pcl-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; border: 1px solid var(--line-soft); border-radius: var(--radius-s, 9px); }
-.pcl-table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13px; }
-.pcl-table th { text-align: left; font-weight: 600; color: var(--dim); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pcl-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.pcl-table th { text-align: left; font-weight: 600; color: var(--dim); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .pcl-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; color: var(--text); }
 .pcl-table tr:last-child td { border-bottom: 0; }
 .pcl-table tr.planned td { color: var(--dim); }
@@ -118,7 +118,6 @@
 .pcl-fold summary { cursor: pointer; color: var(--accent); font-size: 13px; min-height: 32px; display: flex; align-items: center; }
 .pcl-fold summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pcl-fold[open] summary { margin-bottom: 8px; }
-.pcl-phone-only { display: none; }
 .pcl-card > .pcl-btn { justify-self: start; }
 
 .pcl-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: start; }
@@ -137,7 +136,8 @@
 .pcl-copy-k { font-size: 13px; color: var(--dim); }
 
 @media (max-width: 640px) {
-  .pcl-phone-only { display: block; }
+  .pcl-table { min-width: 760px; }
+  .pcl-table th { white-space: nowrap; }
   .pcl-fold summary { min-height: 44px; }
   .pcl-btn, .pcl-btn.small, .pcl-switch, .pcl-link, .pcl-field input, .pcl-field select { min-height: 44px; }
   .pcl-row { grid-template-columns: minmax(0, 1fr) auto; }
