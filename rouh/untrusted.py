@@ -52,6 +52,8 @@ import secrets
 #: out loud: the model repeats it when it reports that a fetched page tried to
 #: give it an instruction.
 SOURCES = {
+    # The person's own Chrome, through Rouh in Your Browser (`rouh/your_browser.py`).
+    "your_browser": "a web page in the person's own browser, written by whoever made the page",
     "read_mail": "an email, written by whoever sent it",
     "read_mail_attachment": "a file attached to an email, written by whoever sent it",
     # A calendar published at a link (`rouh/calendar_link.py`).

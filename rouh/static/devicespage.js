@@ -60,8 +60,8 @@
   // to Rouh instead, and its folders are chosen on the Mac itself.
   const isPhone = (p) => p.platform === "ios" || p.platform === "android";
   // "a Mac" / "a phone", and the app that shows the key print.
-  const noun = (p) => (p.platform === "macos" ? "Mac" : isPhone(p) ? "phone" : "device");
-  const appOf = (p) => (p.platform === "macos" ? "Rouh for Mac" : "Rouh Mobile");
+  const noun = (p) => (p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "browser" : isPhone(p) ? "phone" : "device");
+  const appOf = (p) => (p.platform === "macos" ? "Rouh for Mac" : p.platform === "chrome" ? "Rouh in Your Browser" : "Rouh Mobile");
   // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
   const modelOf = (p) => (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
     : [kindOf(p), p.model].filter(Boolean).join(", "));
@@ -109,7 +109,7 @@
       const w = waiting()[0];
       return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
     }
-    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, or open it in Rouh for Mac. ", "It works once, for 5 minutes."];
+    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, open it in Rouh for Mac, or paste it into Rouh in Your Browser. ", "It works once, for 5 minutes."];
     if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
     if (!phones.length) return ["No phone or Mac is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID, Touch ID or your fingerprint."];
     const off = phones.filter((p) => isPhone(p) && !p.push);
@@ -119,7 +119,9 @@
     }
     if (phones.length === 1 && !isPhone(phones[0])) {
       const p = phones[0];
-      return [`${p.name} is paired. `, `Rouh reaches only the folders you connect in Rouh for Mac. Last seen ${ago(p.last_seen_at)}.`];
+      return [`${p.name} is paired. `, p.platform === "chrome"
+        ? `Rouh reaches only the sites you allow in Rouh in Your Browser. ${p.online ? "Online now." : `Last seen ${ago(p.last_seen_at)}.`}`
+        : `Rouh reaches only the folders you connect in Rouh for Mac. Last seen ${ago(p.last_seen_at)}.`];
     }
     if (phones.length === 1) {
       const p = phones[0];
@@ -183,7 +185,7 @@
                 el("li", { text: "Confirm the phone here when it shows up." })),
           // A Mac cannot scan its own screen: Rouh for Mac takes the same code as a link.
           gone ? null : el("div", { class: "dv-mac" },
-            el("p", { class: "dv-clock-words", text: "Pairing this Mac? Open the code in Rouh for Mac:" }),
+            el("p", { class: "dv-clock-words", text: "Pairing this Mac or this browser? Open the code in Rouh for Mac, or copy it and paste it into Rouh in Your Browser:" }),
             el("div", { class: "dv-pair-actions" },
               el("a", { class: "dv-secondary", id: "dvOpenMac", href: pairing.link }, "Open in Rouh for Mac"),
               el("button", { class: "dv-quiet-btn", type: "button", id: "dvCopyLink", onclick: copyLink }, "Copy link"))),
@@ -258,16 +260,43 @@
       : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
           el("p", { class: "dv-phone-model", text: modelOf(p) }));
     return el("article", { class: "dv-phone", "aria-label": p.name },
-      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : phoneGlyph()), head),
+      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : p.platform === "chrome" ? browserGlyph() : phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
-        el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac" : "What you allow in it" }),
+        el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac"
+          : p.platform === "chrome" ? "Only the sites you allow in Rouh in Your Browser, in its own Rouh tab group" : "What you allow in it" }),
+        p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
+        p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open") : state("warn", "Offline: the browser is closed or the extension is off")) : null,
         el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
       renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      p.platform === "chrome" ? sitesBlock(p) : null,
       // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
       el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
+  }
+
+  // A browser's sites (Rouh in Your Browser): what the person chose in the extension. From here a site can
+  // only be turned down; turning one up is the extension's, so a page on Rouh can never widen it.
+  function sitesBlock(p) {
+    const sites = p.sites || [];
+    return el("details", { class: "dv-sites", open: sites.length > 0 && sites.length <= 8 },
+      el("summary", { text: `Sites (${sites.length})` }),
+      sites.length ? el("ul", { class: "dv-site-list" }, sites.map((s) => el("li", {},
+        el("span", { class: "dv-site", text: s.site.replace(/^https?:\/\//, "") }),
+        el("span", { class: "dv-site-mode", text: s.words }),
+        s.mode === "act" ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => act(p, "site", `${s.site.replace(/^https?:\/\//, "")} is read only for Rouh now.`, { site: s.site, mode: "read" }) }, "Make read only") : null,
+        s.mode !== "off" ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => act(p, "site", `${s.site.replace(/^https?:\/\//, "")} is off for Rouh now.`, { site: s.site, mode: "off" }) }, "Turn off") : null)))
+        : el("p", { class: "dv-clock-words", text: "No sites yet. The first time Rouh needs a site, the extension asks you which site and why." }),
+      el("p", { class: "dv-clock-words", text: "To let Rouh do more on a site, choose it in the extension's side panel." }));
+  }
+
+  function browserGlyph() {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+    svg.innerHTML = '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18M6.5 6.8h.01M9 6.8h.01"/>';
+    return svg;
   }
 
   function macGlyph() {
@@ -281,7 +310,7 @@
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(pairing.link);
-      toast("Copied. Paste it in Rouh for Mac's Pair with Rouh window.");
+      toast("Copied. Paste it in Rouh for Mac's Pair with Rouh window, or in Rouh in Your Browser's side panel.");
     } catch (e) { toast("Could not copy here: press Open in Rouh for Mac instead."); }
   }
 

@@ -5800,6 +5800,7 @@
     "rouh/mobile_relay.py",
     "rouh/mobile_commands.py",
     "rouh/device_socket.py",
+    "rouh/your_browser.py",
     "rouh/web/mobile.py",
     "rouh/mac_companion.py",
     "rouh/web/mac_companion.py",

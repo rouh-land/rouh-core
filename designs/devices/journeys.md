@@ -21,3 +21,10 @@ Journeys 1, 3, 5 re-walked inside Rouh: Add phone, the QR (decoded from screensh
 10. **Pair my Mac.** Question: how do I get Rouh for Mac on my Rouh? Start: Devices, Add phone or Mac. Data: the same one-time code, and under it "Pairing this Mac? Open the code in Rouh for Mac", with Open in Rouh for Mac (a rouh://pair link Rouh for Mac takes) and Copy link (to paste in its Pair window). Action: Add phone or Mac, Open in Rouh for Mac, then Confirm this Mac with its key print. Target: 3 presses on the computer, under 60 s. Met (proved with the companion's own code against a test Rouh; the press on a real Mac is not proved yet).
 11. **What can Rouh reach on my Mac?** Data: the Mac's card: "Reaches: only the folders you connect in Rouh for Mac", last seen, paired; no phone notifications or phone permissions on it. Action: none. Target: 0 presses, 5 s. Met.
 Must-keep touched: journeys 1, 3, 5 and 7 for phones are unchanged (phones keep their notifications line, Send a test and permissions); journey 3 (Remove) and 7 (Rename) work the same for a Mac, and Remove cuts the Mac's live line at once.
+
+## Small change, 5 December 2026 (task 220, Rouh in Your Browser): a browser on Devices
+Journeys this change touches (each starts on Devices, on a computer):
+8. **Pair this browser.** Question: how do I connect Chrome? Data: the same one-time code. Action: Add phone (the pairing panel), Copy link, paste it into the extension's side panel, then Confirm here. Target: Copy is 1 press; the panel says the code also goes into Rouh in Your Browser.
+9. **Is my browser connected, and where may Rouh act?** Data: Online or Offline now, and its sites with Off, Read only or Read and act. Target: 0 presses, on the browser's card.
+10. **Turn a site down from Rouh.** Action: Make read only, or Turn off. Target: 1 press, with a toast; turning a site up stays in the extension.
+Must keep it touches: Remove (unchanged), the key print on a waiting browser (unchanged, now naming Rouh in Your Browser).

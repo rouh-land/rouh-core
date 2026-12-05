@@ -40,7 +40,9 @@ from email.utils import formatdate
 log = logging.getLogger("rouh.chat_apps")
 
 APPS = ("discord", "signal", "whatsapp", "imessage")
-NAMES = {"discord": "Discord", "signal": "Signal", "whatsapp": "WhatsApp", "imessage": "iMessage"}
+NAMES = {"discord": "Discord", "signal": "Signal", "whatsapp": "WhatsApp", "imessage": "iMessage",
+         # The side panel of Rouh in Your Browser (`rouh/your_browser.py`): only ever the owner's own.
+         "browser": "the Rouh side panel in Chrome"}
 #: What the person is in each app: an id, a number, or (iMessage) a number or an Apple ID address.
 IDENT = {"discord": "Discord user id", "signal": "Signal number", "whatsapp": "WhatsApp number",
          "imessage": "iMessage number or address"}

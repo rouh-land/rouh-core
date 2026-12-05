@@ -144,3 +144,11 @@ dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-h
 /* Rouh for Mac (the desktop companion): the same code, opened as a link on the Mac itself. */
 .dv-mac { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 a.dv-secondary, a.dv-quiet-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* A browser's sites (Rouh in Your Browser). */
+.dv-sites { margin-top: 12px; }
+.dv-sites > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.dv-site-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dv-site-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
+.dv-site { font-weight: 600; overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
+.dv-site-mode { color: var(--dim); font-size: .9em; }

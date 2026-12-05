@@ -265,7 +265,26 @@ def shown(rec: dict, now: float | None = None) -> dict:
         "grants": {g: bool((rec.get("grants") or {}).get(g)) for g in GRANTS},
         "key_print": sha256_b64u(unb64u(rec["device_key"]))[:10] if rec.get("device_key") else "",
         "expires_at": float(rec.get("created_at") or 0) + PAIR_S if rec.get("state") == WAITING else None,
+        **_online_extras(rec),
     }
+
+
+def _online_extras(rec: dict) -> dict:
+    """For a device that keeps a socket open: whether it is connected now; for a browser, its sites."""
+    if rec.get("platform") not in ONLINE_DEVICES:
+        return {}
+    from . import device_socket
+
+    out = {"online": device_socket.online(rec.get("id") or "")}
+    if rec.get("platform") == "chrome":
+        try:
+            from . import your_browser
+
+            out["sites"] = [{"site": s, "mode": m, "words": your_browser.MODE_WORDS[m]}
+                            for s, m in sorted(your_browser.sites_of(rec).items())]
+        except Exception:  # noqa: BLE001 - the page still draws the browser without its sites
+            log.warning("a browser's sites could not be read", exc_info=True)
+    return out
 
 
 def listed(user_id: str, org_id: str) -> dict:

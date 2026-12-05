@@ -53,6 +53,7 @@ import json
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from channels.generic.websocket import AsyncWebsocketConsumer
 
@@ -75,6 +76,15 @@ _handlers: dict[str, list] = {}
 _lock = threading.Lock()
 _ids = itertools.count(1)
 _loop: asyncio.AbstractEventLoop | None = None
+#: The socket's own threads for the database work of a frame. Not the event loop's shared pool: a tool
+#: that waits for a device's answer sits in a thread, and when the shared pool is full of such waits the
+#: very answer they wait for would queue behind them until they give up.
+_tasks: set = set()
+_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="device-socket")
+
+
+async def _off(fn, *args):
+    return await asyncio.get_running_loop().run_in_executor(_POOL, lambda: fn(*args))
 
 
 def _event_for(device_id: str) -> threading.Event:
@@ -238,7 +248,7 @@ class DeviceSocket(AsyncWebsocketConsumer):
         headers = {"Rouh-Device": str(frame.get("device") or ""), "Rouh-Time": str(frame.get("time") or ""),
                    "Rouh-Nonce": str(frame.get("nonce") or ""), "Rouh-Signature": str(frame.get("sig") or "")}
         try:
-            rec = await asyncio.to_thread(mobile.check_request, "WS", PATH, headers, b"")
+            rec = await _off(mobile.check_request, "WS", PATH, headers, b"")
         except mobile.Refused as exc:
             await self.send(text_data=json.dumps({"type": "refused", "words": exc.words}))
             await self.close(code=NOT_SIGNED)
@@ -260,7 +270,7 @@ class DeviceSocket(AsyncWebsocketConsumer):
         got = _pending.get(str(frame.get("id") or ""))
         if got is None or got["device"] != self.device_id or got["future"].done():
             return
-        if await asyncio.to_thread(_paired, self.device_id) is None:
+        if await _off(_paired, self.device_id) is None:
             got["future"].set_result({"ok": False, "code": "revoked", "error": "The device was removed."})
             await self.close(code=REVOKED_CODE)
             return
@@ -300,7 +310,7 @@ class DeviceSocket(AsyncWebsocketConsumer):
                 return None
             return mobile_commands.result(rec, ident, frame)
         try:
-            got = await asyncio.to_thread(take)
+            got = await _off(take)
         except mobile.Refused as exc:
             log.info("device %s: the answer to command %s was not taken: %s", self.device_id, ident, exc.words)
             await self.send(text_data=json.dumps({"type": "command_taken", "id": ident, "ok": False,
@@ -313,7 +323,7 @@ class DeviceSocket(AsyncWebsocketConsumer):
                                               "said": got.get("said") or ""}))
 
     async def _event(self, frame: dict) -> None:
-        rec = await asyncio.to_thread(_paired, self.device_id)
+        rec = await _off(_paired, self.device_id)
         if rec is None:
             await self.close(code=REVOKED_CODE)
             return
@@ -324,9 +334,13 @@ class DeviceSocket(AsyncWebsocketConsumer):
         for fn in list(_handlers.get(kind, ())):
             try:
                 if asyncio.iscoroutinefunction(fn):
-                    await fn(rec, frame)
+                    # Beside the socket, never in its way: a handler that starts a turn of Rouh's (the
+                    # side panel's "Tell Rouh") may wait for this very device's answers, which arrive here.
+                    task = asyncio.ensure_future(fn(rec, frame))
+                    _tasks.add(task)
+                    task.add_done_callback(_tasks.discard)
                 else:
-                    await asyncio.to_thread(fn, rec, frame)
+                    await _off(fn, rec, frame)
             except Exception:  # noqa: BLE001 - one handler never stops the socket
                 log.warning("device event %s handler failed", kind, exc_info=True)
 
