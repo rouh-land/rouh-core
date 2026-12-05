@@ -314,9 +314,12 @@ def qr_svg(text: str) -> str:
     import segno
 
     out = io.BytesIO()
+    # A viewBox and no fixed size (omitsize), so the code scales whole into its box rather than
+    # being clipped at segno's own pixel size; a quiet zone of 4 modules on every side, the
+    # standard's minimum, drawn inside the SVG so it is always even.
     # segno takes only hex colours: a marker colour, then the page's own ink in its place.
-    segno.make(text, error="m").save(out, kind="svg", scale=6, border=2, dark="#010203",
-                                     light=None, xmldecl=False, svgns=True, nl=False)
+    segno.make(text, error="m").save(out, kind="svg", scale=1, border=4, omitsize=True,
+                                     dark="#010203", light=None, xmldecl=False, svgns=True, nl=False)
     return out.getvalue().decode("utf-8").replace("#010203", "currentColor")
 
 

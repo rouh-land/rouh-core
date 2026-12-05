@@ -68,8 +68,9 @@ button:disabled { opacity: .55; cursor: default; }
 .pairing h2, .phones h2, .removed summary { margin: 0; font-size: 20px; line-height: 1.3; }
 .pair-body { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
 @media (max-width: 600px) { .pair-body { grid-template-columns: 1fr; justify-items: start; } }
-.qr { width: 216px; height: 216px; background: var(--qr-ground); color: var(--qr-ink); border-radius: 12px; padding: 8px; display: grid; place-items: center; }
-.qr svg { width: 100%; height: 100%; display: block; }
+.qr { width: 216px; height: 216px; background: var(--qr-ground); color: var(--qr-ink); border-radius: 12px; padding: 0; display: grid; place-items: center; overflow: hidden; }
+/* The quiet zone is inside the SVG (4 modules each side), so the box adds no padding of its own. */
+.qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
 .qr.gone { color: transparent; background: var(--raised); border: 1px dashed var(--line); }
 .steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .steps li::marker { color: var(--dim); font-weight: 600; }
