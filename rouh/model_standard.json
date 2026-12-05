@@ -350,6 +350,24 @@
         ]
       }
     },
+    "phone_photo_read": {
+      "tier": "smart",
+      "why": "Amounts and dates on a receipt must be read right, and a wrong total costs more than the smart model does; one photo at a time, only when Rouh asked for it.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
     "task_icon": {
       "tier": "cheaper",
       "why": "One emoji for each of a list of task titles; nobody waits on it and a small model picks them well.",

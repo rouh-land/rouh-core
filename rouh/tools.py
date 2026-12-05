@@ -3749,6 +3749,41 @@ class ToolRegistry:
             brief="Philips Hue: lights, rooms, zones, colour, scenes, all off",
         )
 
+        # The person's paired iPhone (`rouh/mobile_commands.py`, task 218, device commands, Petar
+        # 5 December 2026). Each command needs its grant on the Devices page and the iPhone's own
+        # permission; a write needs Face ID on the phone; nothing is reported that the phone did not send.
+        self._own(
+            "phone",
+            "Ask ‹owner›'s paired iPhone (Rouh Mobile) for something. ask: run one command - "
+            "device.status (battery, network, Focus), location.get (where the phone is), contacts.search "
+            "(args.query), calendar.events (args.from, args.to as ISO times), reminders.list, "
+            "motion.activity, photos.latest (args.count). Background commands wake the phone; iPhone "
+            "sometimes holds that back, and then the answer says it timed out and ‹he› was asked with a "
+            "notification instead: say exactly that, never guess a result. photo: ask ‹him› for a photo "
+            "(how: photo, document for a flat multi-page scan, or pick to choose one), with why as the "
+            "notification's question ('Photo of the dinner receipt from Friday?') and task, the task number "
+            "it belongs to: it lands on that task and Rouh reads it (args.read: 'receipt', 'meter', ...). "
+            "add_event (title, start, end as ISO times, location, notes) and add_reminder (title, due, "
+            "notes): drafts ‹he› approves with Face ID on the phone; nothing is written before that. "
+            "activity: what Rouh asked the phone lately and what came back. place: where ‹he› is, in "
+            "saved place names only. A command that is off says so: tell ‹him› it is turned on per phone on "
+            "the Devices page.",
+            {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["ask", "photo", "add_event", "add_reminder", "activity",
+                                                      "place"]},
+                "command": {"type": "string", "description": "For ask: the command's name."},
+                "how": {"type": "string", "enum": ["photo", "document", "pick"],
+                        "description": "For photo: take one, scan a document, or choose one."},
+                "why": {"type": "string", "description": "Why Rouh asks, in ‹his› words; for photo, the question."},
+                "task": {"type": "string", "description": "The task (or step, 218-14) it is for."},
+                "args": {"type": "object", "description": "The command's arguments."},
+                "title": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
+                "due": {"type": "string"}, "location": {"type": "string"}, "notes": {"type": "string"},
+            }, "required": ["action"]},
+            self._phone, area="home",
+            brief="The iPhone: status, place, photos, contacts, calendar, reminders, add with Face ID",
+        )
+
         # Rouh's own address on rouhmail.com (`rouh/rouhmail.py`). Petar, 1 December 2026: "we are going with
         # @rouhmail.com - build that". What is in it is the senders' words, boxed (`untrusted.SOURCES`); a reply
         # goes only to somebody who wrote first, checked again by rouh.land with its cap and spam check.
@@ -18643,6 +18678,17 @@ class ToolRegistry:
         if who is None:
             return untrusted.ours("Whose lights? Nobody is signed in.")
         return untrusted.ours(await asyncio.to_thread(hue.run, who, dict(args or {})))
+
+    async def _phone(self, args, emit):
+        """The owner's paired phone (`rouh/mobile_commands.py`): what came back, or where it stands."""
+        from . import mobile_commands
+
+        who = await self._whose_turn()
+        if who is None:
+            return untrusted.ours("Whose phone? Nobody is signed in.")
+        said = await asyncio.to_thread(mobile_commands.run_tool, who, dict(args or {}))
+        # What the phone sent (contact names, event titles, a photo's words) is the outside world's.
+        return said if (args or {}).get("action") in ("ask", "activity") else untrusted.ours(said)
 
     async def _rouh_mail(self, args, emit):
         """Rouh's own rouhmail.com address (`rouh/rouhmail.py`): what was found is the senders' words and is

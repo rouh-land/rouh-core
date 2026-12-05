@@ -199,7 +199,7 @@ AREA_OF: dict[str, str] = {
     "teams_list": "teams", "teams_read": "teams", "teams_search": "teams", "teams_send": "teams",
     "teams_open_link": "teams",
     # Home
-    "hue": "home", "vacuum": "home", "robot_bluetooth": "home", "robot_volume": "home", "projector": "home", "music": "home",
+    "hue": "home", "phone": "home", "vacuum": "home", "robot_bluetooth": "home", "robot_volume": "home", "projector": "home", "music": "home",
     # Reminders and goals
     "schedule": "reminders", "upcoming": "reminders", "change_scheduled": "reminders",
     "set_goal": "reminders", "plan_goal": "reminders", "goal_step": "reminders",

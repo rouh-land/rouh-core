@@ -323,3 +323,166 @@ async def enter(request: HttpRequest):
     request.session[SESSION_KEY] = rec["id"]
     log.info("phone %s signed its web view in for %s", rec["id"], rec["user_id"])
     return HttpResponseRedirect(mobile.safe_path(nxt), status=303)
+
+
+# --- device commands (`rouh/mobile_commands.py`, PROTOCOL.md section 8) ---------------------------
+#
+#     GET  /api/devices/phones/<id>/commands     the catalog, this phone's grants, its activity, saved places
+#     POST /api/devices/phones/<id>/command      {command, mode, scope?}: a grant changed
+#     POST /api/devices/phones/<id>/ask          {command}: ask the phone now (the page's "Ask for its status")
+#     POST /api/devices/places                   {name, lat, lon, radius} | {drop: id}: saved places
+#     GET  /api/mobile/commands/grants           signed: the phone's signed copy of its grants
+#     GET  /api/mobile/commands/pending          signed: the commands it may still answer
+#     POST /api/mobile/commands/<id>/result      signed: {ok, data?, summary?, file?, error?, code?, how?}
+#     POST /api/mobile/commands/<id>/snooze      signed: Not now
+#     POST /api/mobile/commands/revoke           signed: {command, scope?}: off on both sides
+#     GET  /api/mobile/activity                  signed: the activity list, as the app shows it
+#     POST /api/mobile/places/event              signed: {place, event: arrive|leave, at}
+
+
+@only("GET")
+async def phone_commands(request: HttpRequest, device_id: str):
+    from rouh import mobile, mobile_commands as mc
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+
+    def go():
+        rec = mobile._mine(str(me.user_id), str(me.org_id), device_id)
+        return {"catalog": mc.catalog(rec), "modes": {"off": "Off", "ask": "Ask each time", "allow": "Allowed"},
+                **mc.for_page(rec), "places": mc.places(str(me.user_id), str(me.org_id)),
+                "wait_s": int(mc.WAIT_S)}
+    try:
+        return answer(await asyncio.to_thread(go), headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
+@only("POST")
+async def phone_command_grant(request: HttpRequest, device_id: str):
+    from rouh import mobile, mobile_commands as mc
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request)
+
+    def go():
+        rec = mobile._mine(str(me.user_id), str(me.org_id), device_id)
+        fresh = mc.set_mode(rec, str(body.get("command") or ""), str(body.get("mode") or ""),
+                            scope=str(body.get("scope") or ""))
+        return {"ok": True, "grants": mc.grants_of(fresh)}
+    try:
+        return answer(await asyncio.to_thread(go), headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
+@only("POST")
+async def phone_ask(request: HttpRequest, device_id: str):
+    from rouh import mobile, mobile_commands as mc
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request)
+    name = str(body.get("command") or "device.status")
+    if name not in mc.COMMANDS:
+        return refuse("There is no such command.", 400)
+
+    def go():
+        # The person asking their own phone; a write still goes only after Face ID on the phone.
+        got = mc.ask(me, name, body.get("args") or {}, why=str(body.get("why") or "Asked from the Devices page"),
+                     task=str(body.get("task") or ""), device_id=device_id, by="person")
+        return {"ok": True, "command": got, "said": mc.said_for_tool(got)}
+    try:
+        return answer(await asyncio.to_thread(go), headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
+@only("POST")
+async def places_edit(request: HttpRequest):
+    from rouh import mobile, mobile_commands as mc
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request)
+
+    def go():
+        u, o = str(me.user_id), str(me.org_id)
+        got = mc.drop_place(u, o, str(body["drop"])) if body.get("drop") else mc.save_place(u, o, body)
+        return {"ok": True, "places": got}
+    try:
+        return answer(await asyncio.to_thread(go), headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
+@csrf_exempt
+@from_the_app
+@only("GET")
+async def commands_grants(request: HttpRequest):
+    from rouh import mobile_commands as mc
+
+    return await _phone(request, mc.grants_doc)
+
+
+@csrf_exempt
+@from_the_app
+@only("GET")
+async def commands_pending(request: HttpRequest):
+    from rouh import mobile_commands as mc
+
+    return await _phone(request, lambda rec: {"commands": mc.pending(rec), "grants": mc.grants_doc(rec)})
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def command_result(request: HttpRequest, cmd_id: str):
+    from rouh import mobile_commands as mc
+
+    body = body_of(request)
+    return await _phone(request, lambda rec: mc.result(rec, cmd_id, body))
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def command_snooze(request: HttpRequest, cmd_id: str):
+    from rouh import mobile_commands as mc
+
+    return await _phone(request, lambda rec: mc.snooze(rec, cmd_id))
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def command_revoke(request: HttpRequest):
+    from rouh import mobile_commands as mc
+
+    body = body_of(request)
+    return await _phone(request, lambda rec: mc.revoke(rec, str(body.get("command") or "")))
+
+
+@csrf_exempt
+@from_the_app
+@only("GET")
+async def phone_activity(request: HttpRequest):
+    from rouh import mobile_commands as mc
+
+    return await _phone(request, lambda rec: {"activity": mc.activity(rec["id"], 100),
+                                              "catalog": mc.catalog(rec), "grants": mc.grants_of(rec)})
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def place_event(request: HttpRequest):
+    from rouh import mobile_commands as mc
+
+    body = body_of(request)
+    return await _phone(request, lambda rec: mc.place_event(rec, body))

@@ -160,6 +160,7 @@ READ_ACTIONS = {
     "cloudflare": frozenset({"status", "check", "records", "settings", "origin_certificates",
                              "email_routing_status", "email_routing_rules", "zone_settings"}),
     "hue": frozenset({"list"}),
+    "phone": frozenset({"activity", "place"}),
     "vacuum": frozenset({"status"}),
     # The robot's Bluetooth (`one/robot.py`): status and scan only read.
     "robot_bluetooth": frozenset({"status", "scan"}),

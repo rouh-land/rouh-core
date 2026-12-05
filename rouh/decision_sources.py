@@ -3806,10 +3806,66 @@ class ContributionSource(Source):
         return Applied(True, f"{contributions.LABELS[choice]}: run {run_id} is doing it for pull request #{r['number']}.")
 
 
+class PhoneSource(Source):
+    """A write to the person's phone - a calendar event, a reminder - waiting for their approval
+    (`rouh/mobile_commands.py`, task 218, device commands). The question is exactly what will be
+    written, line by line; it is pushed to the phone as an approval, and only an answer signed there
+    with Face ID (channel "phone", `mobile.answer_decision`) sends the write, with that signature in
+    it. An answer given on the computer is refused, and the question stays open for the phone."""
+
+    kind = "phone"
+    label = "Phone"
+    tag = "Phone"
+    notifies = True
+
+    def gate(self, who, ask):
+        from . import decision_gate as gate
+
+        return gate.let_through("Rouh writes to ‹his› phone only with ‹his› Face ID approval.")
+
+    def collect(self, who) -> list[Ask] | None:
+        from . import mobile_commands as mc
+
+        out = []
+        for cmd in mc.approvals_waiting(who):
+            title, question = mc.write_words(cmd["name"], cmd.get("args") or {})
+            what = "event" if cmd["name"] == "calendar.add" else "reminder"
+            out.append(Ask(
+                source_id=cmd["id"], key=decisions.key_of("phone", cmd["id"]), title=title,
+                question=question, why=cmd.get("why") or f"Rouh wants to add this {what} to your iPhone.",
+                then=f"Your iPhone adds this {what}, exactly as shown.", link="/devices",
+                context="Phone", project="Rouh", batch="phone",
+                options=[{"id": "yes", "label": "Approve", "detail": f"Adds the {what} on your iPhone.", "go": True},
+                         {"id": "no", "label": "Decline", "detail": "Nothing is added."}],
+                allow_other=False, answer_type="yes_no", urgency="today", kind="decision",
+                due_at=float(cmd.get("expires_at") or 0) or None, risk="reversible", risk_note="",
+                asked_at=float(cmd.get("created_at") or 0) or None,
+                yes_does=f"Adds this {what} to your iPhone, after Face ID on the phone.",
+                wait_cost="Nothing is added until you approve it on your phone.", blocks=False))
+        return out
+
+    def settled(self, who, row) -> Settled | None:
+        from . import mobile_commands as mc
+
+        cmd = mc._get(row.source_id)
+        if cmd is None or cmd.get("state") == mc.EXPIRED:
+            return Settled(decisions.EXPIRED, result="The request ran out; nothing was added.")
+        return Settled(decisions.WITHDRAWN, result=mc.STATE_WORDS.get(cmd.get("state"), ""))
+
+    async def apply(self, who, row, channel: str) -> Applied:
+        import asyncio
+
+        from . import mobile_commands as mc
+
+        ok, said = await asyncio.to_thread(mc.carry_out_write, who, row.source_id, channel=channel,
+                                           choice=(row.answer or {}).get("choice") or [])
+        return Applied(ok, said)
+
+
 _SOURCES: dict[str, Source] = {s.kind: s for s in (
     TaskSource(), GoalSource(), ApprovalSource(), MailSource(), RunSource(), GateSource(), JobSource(),
     ConflictSource(), DreamSource(), NightlySource(), GeneSource(), MeetingSource(), ContactPicksSource(), AfterMeetingSource(),
-    CaseFixSource(), DelegateSource(), OfflineSource(), PromiseSource(), ContributionSource())}
+    CaseFixSource(), DelegateSource(), OfflineSource(), PromiseSource(), ContributionSource(), PhoneSource())}
 
 
 def sources() -> dict[str, Source]:

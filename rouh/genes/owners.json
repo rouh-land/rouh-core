@@ -5794,13 +5794,16 @@
   },
   "mobile": {
    "name": "Rouh Mobile",
-   "what": "The person's phone as a device of their own Rouh: the Devices page to pair it by a one-time QR, its device and Face ID approval keys, signed requests, per-phone permissions, notifications sealed for each phone and sent through the push relay, and approvals answered from the phone after Face ID.",
+   "what": "The person's phone as a device of their own Rouh: the Devices page to pair it by a one-time QR, its device and Face ID approval keys, signed requests, per-phone permissions, notifications sealed for each phone and sent through the push relay, approvals answered from the phone after Face ID, and device commands (status, photos, place, contacts, calendar, reminders, writes after Face ID) with grants on both sides and an activity list.",
    "files": [
     "rouh/mobile.py",
     "rouh/mobile_relay.py",
+    "rouh/mobile_commands.py",
     "rouh/web/mobile.py",
     "rouh/static/devicespage.*",
+    "rouh/static/devicecommands.*",
     "designs/devices/**",
+    "designs/device-commands/**",
     "rouh/genes/manifests/mobile.json"
    ]
   }

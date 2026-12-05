@@ -329,6 +329,14 @@ USES: tuple[Use, ...] = (
         "on their card is round it. Off, or when it cannot be asked, the square is the picture's middle.",
         can_be_off=True, off_said="Off: a contact's picture is cut from the middle of the picture.",
         purposes=("contact_picture",)),
+    # Task 218, Petar 5 December 2026 (device commands): a photo or scan Rouh asked the phone for
+    # is read, so the phone can show what Rouh understood (`rouh/mobile_commands.py`).
+    Use("phone_photo_read", "Chats", "Photos from the phone",
+        "Reads a photo or scan Rouh asked your phone for - a receipt's amount, date and merchant, a "
+        "meter reading - so the phone shows what Rouh understood for a quick check. Off, the photo is "
+        "still kept on the task, unread.",
+        can_be_off=True, off_said="Off: photos from the phone are kept on their task, unread.",
+        purposes=("phone_photo_read",)),
     Use("task_icon", "Chats", "Task icons",
         "Picks the emoji in front of each new task's title, from its title, many tasks to a "
         "question.", purposes=("task_icon",)),

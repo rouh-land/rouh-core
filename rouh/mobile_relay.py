@@ -156,14 +156,19 @@ def untie_later(platform: str, token: str) -> None:
     _later(untie, platform, token)
 
 
-def send(rec: dict, plain: dict) -> bool:
-    """One sealed notification to one phone. True when the relay says Apple or Google took it."""
+def send(rec: dict, plain: dict, *, wake: bool = False) -> bool:
+    """One sealed notification to one phone. True when the relay says Apple or Google took it.
+
+    `wake` sends it silently, to wake the app in the background for a device command
+    (`rouh/mobile_commands.py`): Apple's background push, which iPhone may hold back."""
     from . import mobile
 
     try:
         envelope = mobile.envelope_for(rec, plain)
         body = {"platform": rec.get("platform"), "push_token": mobile.push_token_of(rec),
                 "id": plain["id"], "envelope": envelope}
+        if wake:
+            body["wake"] = True
         r = _call("POST", "/v1/push", body)
         if r.status_code == 404:
             # Not tied yet (the relay was away at pairing): tie it and try once more.
@@ -202,19 +207,22 @@ async def push_owner(who, **kw) -> int:
         return 0
 
 
-async def push_decision(who, ident) -> int:
+def push_decision_sync(who, ident) -> int:
     """A decision waiting on the person, to their phones, with its answers as the notification's actions."""
     from . import decisions, mobile
 
-    def go() -> int:
-        d = decisions.get(who, ident)
-        if d is None or d.get("status") != decisions.OPEN:
-            return 0
-        title, body = mobile.decision_words(d)
-        return push_owner_sync(who, kind="approval", title=title, body=body,
-                               path=mobile._decision_path(d), decision=d)
+    d = decisions.get(who, ident)
+    if d is None or d.get("status") != decisions.OPEN:
+        return 0
+    title, body = mobile.decision_words(d)
+    return push_owner_sync(who, kind="approval", title=title, body=body,
+                           path=mobile._decision_path(d), decision=d)
+
+
+async def push_decision(who, ident) -> int:
+    """`push_decision_sync`, off the event loop, never in the way of the other channel."""
     try:
-        return await asyncio.to_thread(go)
+        return await asyncio.to_thread(push_decision_sync, who, ident)
     except Exception:  # noqa: BLE001
         log.exception("a decision could not be pushed to the phones")
         return 0

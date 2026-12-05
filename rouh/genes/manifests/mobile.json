@@ -30,7 +30,10 @@
     "permissions": [
       "answers the paired phone's signed requests, and a pairing request on a one-time secret, under /api/mobile/",
       "signs a paired phone's web view in through a one-time address (/m/enter)",
-      "sends sealed notifications to the push relay, which passes them to Apple or Google"
+      "sends sealed notifications to the push relay, which passes them to Apple or Google",
+      "asks a paired phone for device commands (status, photos, place, contacts, calendar, reminders, motion) under a grant per phone and per command, and writes a calendar event or reminder only after the phone's Face ID approval",
+      "keeps photos a phone sends on the task that asked, and reads them with the model of the use phone_photo_read",
+      "the phone tool in Rouh's own turns"
     ],
     "accounts": [
       "the push relay (ROUH_PUSH_RELAY, else push.rouh.land)"
@@ -39,6 +42,6 @@
       "app_state"
     ],
     "jobs": [],
-    "remove": "rouh/mobile.py, rouh/mobile_relay.py, rouh/web/mobile.py and its routes (/devices, which sends on to /anatomy/connections/devices, /api/devices/*, /api/mobile/*, /m/enter), the /api/mobile/ prefix and /m/enter in rouh/web/gate.py with its check of mobile_device in SignInRequired, the same check in rouh/web/consumers.py, _to_phones and _decision_to_phones with their calls in rouh/notices.py, \"phone\" in CHANNELS in rouh/decisions.py, ROUH_PUSH_RELAY in tests/e2e/conftest.py, the Devices section in index.html (`data-section=\"devices\"`), its link and script there, `devices: window.RouhDevices` in settingsPages (app/runs.js) and RouhDevices in globals.d.ts, devicespage.js and devicespage.css, designs/devices/, and this manifest; delete the app_state rows that start mobile:. Remove every phone on the Devices page first, so the relay forgets their push tokens."
+    "remove": "rouh/mobile.py, rouh/mobile_relay.py, rouh/mobile_commands.py, rouh/web/mobile.py and its routes (/devices, which sends on to /anatomy/connections/devices, /api/devices/*, /api/mobile/*, /m/enter), the /api/mobile/ prefix and /m/enter in rouh/web/gate.py with its check of mobile_device in SignInRequired, the same check in rouh/web/consumers.py, _to_phones and _decision_to_phones with their calls in rouh/notices.py, \"phone\" in CHANNELS in rouh/decisions.py, ROUH_PUSH_RELAY in tests/e2e/conftest.py, the Devices section in index.html (`data-section=\"devices\"`), its link and script there, `devices: window.RouhDevices` in settingsPages (app/runs.js) and RouhDevices in globals.d.ts, devicespage.js, devicespage.css, devicecommands.js and devicecommands.css, designs/devices/ and designs/device-commands/, PhoneSource in rouh/decision_sources.py, the phone tool in rouh/tools.py (and its lines in toolsearch.py, toolsides.py, job_policy.py), the use phone_photo_read in rouh/modeldefaults.py and rouh/model_standard.json, the events phone.command and phone.place, and this manifest; delete the app_state rows that start mobile:. Remove every phone on the Devices page first, so the relay forgets their push tokens."
   }
 }

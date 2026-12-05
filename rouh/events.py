@@ -107,6 +107,11 @@ NAMES: dict[str, Kind] = {
     "mail.handled": Kind(False, "An email that arrived was handled. object: mail and its id; "
                                 "props.outcome."),
     "reminder.fired": Kind(False, "A reminder or timed piece of work came due. object: reminder."),
+    "phone.command": Kind(False, "Rouh asked a paired device for something, or the device answered (task 218, "
+                              "`rouh/mobile_commands.py`). object: phone_command. props: command, what (asked, "
+                              "done, timeout, declined, snoozed, approved, refused, failed), state, device, task."),
+    "phone.place": Kind(False, "The phone arrived at or left a saved place. object: place. duration_ms: how long "
+                            "after it happened Rouh heard. props: event (arrive or leave), device."),
     "decision.answered": Kind(False, "A decision waiting on somebody was answered. object: decision; "
                                      "actor: person, or delegate for a trusted contact."),
     "share.opened": Kind(False, "A person opened a page or task shared with them by email. Kept "

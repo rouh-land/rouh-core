@@ -67,7 +67,7 @@ GRANTS = ("location", "contacts", "calendar", "camera", "clipboard")
 GRANT_WORDS = {"location": "Location", "contacts": "Contacts", "calendar": "Calendar",
                "camera": "Camera and photos", "clipboard": "Clipboard"}
 #: What a notification is about, as the app shows it.
-KINDS = ("approval", "job", "message", "reminder", "needs_you")
+KINDS = ("approval", "job", "message", "reminder", "needs_you", "command")
 
 WAITING, PAIRED, REFUSED, REVOKED = "waiting", "paired", "refused", "revoked"
 
@@ -383,8 +383,12 @@ def pair(body: dict) -> dict:
     log.info("phone %s (%s) asked to pair with user %s", device_id, platform, rec["user_id"])
     from . import config as _config
 
+    from . import mobile_commands
+
     return {"state": WAITING, "device_id": device_id, "rouh_box_key": b64u(_public_raw(own.public_key())),
-            "rouh_name": _rouh_name(_config), "words": "Confirm this phone on your computer."}
+            "rouh_name": _rouh_name(_config), "words": "Confirm this phone on your computer.",
+            # The key Rouh signs this phone's commands and grants with (PROTOCOL.md section 8): pinned now.
+            "rouh_cmd_key": mobile_commands.rouh_key(dev)}
 
 
 def _rouh_name(_config=None) -> str:
@@ -561,7 +565,10 @@ def unpair(rec: dict) -> None:
 
 
 def me(rec: dict) -> dict:
-    return {"device": shown(rec), "grants": shown(rec)["grants"], "rouh_name": _rouh_name()}
+    from . import mobile_commands
+
+    return {"device": shown(rec), "grants": shown(rec)["grants"], "rouh_name": _rouh_name(),
+            "commands": mobile_commands.grants_doc(rec)}
 
 
 # --- the web view's sign-in ----------------------------------------------------------------------
@@ -702,6 +709,11 @@ def answer_decision(rec: dict, decision_id: str, body: dict) -> dict:
     if d is None:
         raise Refused("There is no such question.", 404)
     choice = check_approval(rec, d, body)
+    if d.get("source") == "phone":
+        # A write to the phone: keep the very signature made here, so the write carries it.
+        from . import mobile_commands
+
+        mobile_commands.approved_on_phone(rec, d, body)
     try:
         # The Face ID signature covers the digest, and the digest covers the risk and its note: it is
         # the person's confirmation of a gated risk, as typing the risk's word is on the screen.
