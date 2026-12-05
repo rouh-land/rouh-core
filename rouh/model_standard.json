@@ -1308,6 +1308,14 @@
         "smart": ["anthropic", "openai", "google", "xai"]
       }
     },
+    "computer_use": {
+      "tier": "smart",
+      "why": "Each step acts on the person's own Mac from a window's controls and sometimes a screenshot, so it needs the strongest model that sees and keeps to the safety rules (task 219). Whether steps that read only the controls can drop to Cheaper is still an open question of the spec.",
+      "order": {
+        "cheaper": ["openai", "anthropic", "google", "xai"],
+        "smart": ["anthropic", "openai", "google", "xai"]
+      }
+    },
     "synapse_vision": {
       "tier": "cheaper",
       "why": "A picture read into words once, when it is kept: a cheap model that sees is enough to say what it shows and copy its text (task 217, step 217-02).",

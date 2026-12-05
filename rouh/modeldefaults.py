@@ -465,6 +465,16 @@ USES: tuple[Use, ...] = (
         only=ANTHROPIC, needs="Its loop reads the web with Anthropic's own web search and fetch tools, which run on Anthropic's side.",
         fallback="Without an Anthropic key, the first model you have answers it from what it "
                  "knows, without reading the web.", fallback_any=True),
+    # Petar, 5 December 2026 (task 219, "Rouh Computer Use: Spec"): "a computer-use capable model chosen
+    # on Rouh's Models page under a new 'computer use' setting, so it can be swapped as models improve".
+    # It reads an app's accessibility outline and, when the app shows nothing useful, a screenshot of its
+    # window, and answers one step at a time (`rouh/computer_use.py`). Off, Rouh never operates Mac apps.
+    Use("computer_use", "Runs and helpers", "Computer use",
+        "Operates apps on your Mac through Rouh for Mac, one step at a time: reads the window's controls "
+        "(and a screenshot when the app shows none), picks the next step, and stops for your approval "
+        "before anything is sent, deleted, paid, submitted or saved over.",
+        purposes=("computer_use",), can_be_off=True, off_said="Off: Rouh does not operate Mac apps",
+        can_ask=(ANTHROPIC, OPENAI)),
     Use("askai", "Pages", "Ask AI",
         "The Ask AI drawer beside a page, and its edits to the page.", purposes=("askai",),
         only=ANTHROPIC, needs="Its loop of tools, page edits and web search is written for Anthropic's Messages API; it has no OpenAI side yet.",

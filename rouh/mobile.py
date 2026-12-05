@@ -721,6 +721,13 @@ def answer_decision(rec: dict, decision_id: str, body: dict) -> dict:
                                confirm=d.get("risk") or "")
     except decisions.Refused as exc:
         raise Refused(str(exc), 409) from None
+    try:
+        from . import computer_use
+
+        # A computer-use commit keeps the signed answer itself, for the Mac to check (task 219).
+        computer_use.keep_signed(rec, d, body)
+    except Exception:  # noqa: BLE001
+        log.exception("computer use: the signed approval could not be kept")
     log.info("decision %s answered from phone %s", d["id"], rec["id"])
     return {"ok": True, "said": got.get("said") or "Answered."}
 

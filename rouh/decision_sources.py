@@ -3862,10 +3862,82 @@ class PhoneSource(Source):
         return Applied(ok, said)
 
 
+# --- Rouh Computer Use: a committing step on the person's Mac --------------------------------------
+
+
+class ComputerUseSource(Source):
+    """A committing step of computer use (`rouh/computer_use.py`, task 219): send, save over, delete,
+    pay or submit in a Mac app. Its question carries the step's fingerprint, so the Face ID or Touch ID
+    signature on the answer covers exactly that step and its preview; the companion presses only with
+    that signature (`computer_use.keep_signed`). A yes from a page is not signed: the run asks for it on
+    the phone or the Mac instead."""
+
+    kind = "computer_use"
+    label = "Computer use"
+    tag = "Computer use"
+    notifies = False
+
+    def gate(self, who, ask):
+        from . import decision_gate as gate
+
+        return gate.let_through("Rouh is about to send, delete, pay, submit or save over in an app on "
+                                "‹his› Mac, and only ‹he› approves that.")
+
+    def collect(self, who) -> list[Ask] | None:
+        from . import computer_use as cu
+
+        out = []
+        for r in cu.open_commits(who.user_id, who.org_id or ""):
+            out.append(Ask(
+                source_id=r["id"], key=decisions.key_of("computer_use", r["id"]),
+                title=r["title"], question=r["question"],
+                why=f"Rouh is using {r['app_name']} on your Mac and this step commits.",
+                then="Approve with Face ID or Touch ID and Rouh presses it once; decline and nothing is pressed.",
+                context=f"Computer use · {r['app_name']}", project="Rouh", batch="computer_use",
+                options=[{"id": "yes", "label": "Approve", "detail": "Rouh presses it once, now."},
+                         {"id": "no", "label": "Decline", "detail": "Nothing is pressed; the run stops."}],
+                allow_other=False, answer_type="choice", urgency="now", risk=r["risk"],
+                risk_note=f"In {r['app_name']} on your Mac: {r['what']}",
+                asked_at=r["asked"], yes_does=f"Presses “{r['ticket']['label']}” in {r['app_name']} once.",
+                wait_cost=f"Rouh's run in {r['app_name']} waits until you answer.", blocks=True, kind="decision",
+                tags=["Mac"]))
+        return out
+
+    def settled(self, who, row) -> Settled | None:
+        from . import computer_use as cu
+
+        r = cu.commit_rec(row.source_id)
+        if r is None:
+            return Settled(decisions.WITHDRAWN, result="The run is over.")
+        if r["status"] in ("done", "failed", "expired"):
+            return Settled(decisions.APPLIED, said=r.get("said", ""), result=r.get("said", ""))
+        return None
+
+    async def apply(self, who, row, channel: str) -> Applied:
+        from asgiref.sync import sync_to_async
+
+        return await sync_to_async(self._apply, thread_sensitive=True)(row)
+
+    def _apply(self, row) -> Applied:
+        from . import computer_use as cu
+
+        r = cu.commit_rec(row.source_id)
+        if r is None:
+            return Applied(False, "The run is over.")
+        yes = "yes" in ((row.answer or {}).get("choice") or [])
+        if r.get("signed"):
+            return Applied(True, "Approved with Face ID or Touch ID." if yes else "Declined.")
+        r["status"] = "declined" if not yes else "answered_unsigned"
+        cu._put(cu.PREFIX + "commit:" + r["id"], r)
+        if not yes:
+            return Applied(True, "Declined: nothing is pressed.")
+        return Applied(False, "A yes here is not signed. Approve it on your phone or Mac with Face ID or Touch ID.")
+
 _SOURCES: dict[str, Source] = {s.kind: s for s in (
     TaskSource(), GoalSource(), ApprovalSource(), MailSource(), RunSource(), GateSource(), JobSource(),
     ConflictSource(), DreamSource(), NightlySource(), GeneSource(), MeetingSource(), ContactPicksSource(), AfterMeetingSource(),
-    CaseFixSource(), DelegateSource(), OfflineSource(), PromiseSource(), ContributionSource(), PhoneSource())}
+    CaseFixSource(), DelegateSource(), OfflineSource(), PromiseSource(), ContributionSource(), PhoneSource(),
+    ComputerUseSource())}
 
 
 def sources() -> dict[str, Source]:
