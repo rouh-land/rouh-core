@@ -42,7 +42,7 @@ GENES: dict[str, tuple[str, str]] = {
 #: What each group of the navigation holds, in one plain sentence for somebody who has never seen it.
 GROUP_PLAIN: dict[str, str] = {
     "handholding": "The Guide: short lessons that take you through Rouh one step at a time.",
-    "now": "What needs you now: questions waiting for your answer and today's brief.",
+    "now": "What needs you now: questions waiting for your answer, today's brief, and the live browser when Rouh hands it to you.",
     "work": "Your work: tasks with their steps and pages, goals, and what runs on a schedule.",
     "memory": "What Rouh keeps for you: your thoughts, the rules it follows, and people you trust.",
     "evolution": "How Rouh grows: the background work it does, and the new abilities it tries out.",
