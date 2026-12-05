@@ -16,7 +16,7 @@
   "maturity": "accepted",
   "nav": {
     "place": "none",
-    "opens": "address"
+    "opens": "page"
   },
   "touches": {
     "permissions": [],
