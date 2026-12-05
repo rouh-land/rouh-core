@@ -413,6 +413,63 @@ def testers(who, *, archived: bool = False) -> list[dict]:
              "running": counts["running"].get(r.key, 0), "problems": counts["found"].get(r.key, 0)} for r in rows]
 
 
+def testers_page(who, *, archived: bool = False) -> dict:
+    """Everything the Testers page reads (`GET /api/trials/testers`), in five queries, not twenty: the same
+    answer `testers`, `teams`, `default_persona` and `paused_all` give one by one.
+
+    5 December 2026: the page took 12.3 s behind a busy chat turn, 2.1 s of it in 22 queries, because each of
+    those four read the testers (and checked the seed testers were written) again, and the counts read every
+    try there ever was into Python. Each query waits for Python's lock behind a busy turn, so the fewer the
+    better: the person's two settings in one, every tester once (without their long profiles), the teams once,
+    and the counts added up by the database."""
+    from django.db.models import Count, Q
+
+    from rouh.models import UserSetting
+
+    M = _m()
+    fields = [f.name for f in M.TrialTester._meta.concrete_fields if f.name != "profile"]
+    rows = list(M.TrialTester.objects.filter(**_whose(who)).only(*fields).order_by("created_at", "id"))
+    if not rows:
+        ensure_testers(who)
+        rows = list(M.TrialTester.objects.filter(**_whose(who)).only(*fields).order_by("created_at", "id"))
+    live = [r for r in rows if r.archived_at is None]
+    settings = {n: (v, at) for n, v, at in UserSetting.objects.filter(
+        user_id=str(who.user_id), org_id=str(who.org_id or ""), name__in=[DEFAULT_SETTING, PAUSE_SETTING])
+        .values_list("name", "value", "updated_at")}
+    # As `default_persona`: the person's setting, or Vesela, or the first tester there is.
+    got = (settings.get(DEFAULT_SETTING) or (None, None))[0]
+    ids = [r.key for r in live]
+    default = got if got in ids else DEFAULT_PERSONA if DEFAULT_PERSONA in ids else (ids[0] if ids else DEFAULT_PERSONA)
+    # As `paused_all`.
+    paused = False
+    if PAUSE_SETTING in settings:
+        try:
+            paused = bool(json.loads(settings[PAUSE_SETTING][0] or "false"))
+        except ValueError:
+            paused = False
+    team_rows = list(M.TrialTeam.objects.filter(**_whose(who)).order_by("created_at", "id"))
+    tn = {t.key: t.name for t in team_rows}
+    # As `_tester_counts`, added up by the database.
+    tries: dict = {}
+    running: dict = {}
+    for key, n, going in (M.Trial.objects.filter(**_whose(who)).order_by().values("persona")
+                          .annotate(n=Count("id"), going=Count("id", filter=Q(state__in=("queued", "running"))))
+                          .values_list("persona", "n", "going")):
+        tries[key], running[key] = n, going
+    found = dict(M.TrialSighting.objects.filter(**_whose(who), source="persona").order_by().values("persona")
+                 .annotate(n=Count("problem_id", distinct=True)).values_list("persona", "n"))
+    # As `testers`: the default first, then oldest first.
+    shown = sorted(rows if archived else live, key=lambda r: (r.archived_at is not None, r.key != default, r.created_at))
+    listed = [{**tester_brief(r, tn), "default": r.key == default, "tries": tries.get(r.key, 0),
+               "running": running.get(r.key, 0), "problems": found.get(r.key, 0)} for r in shown]
+    # As `teams`: each team with its live testers, oldest first.
+    by: dict = {}
+    for r in live:
+        by.setdefault(r.team if r.team in tn else "", []).append(tester_brief(r, tn))
+    return {"testers": listed, "teams": [team_dict(who, t, members=by.get(t.key, [])) for t in team_rows],
+            "default": default, "paused_all": paused}
+
+
 # --- pausing ------------------------------------------------------------------------------------
 #
 # Petar, 5 November 2026: "Can you please pause vesela and Boris testing. ideally give me a pause button I

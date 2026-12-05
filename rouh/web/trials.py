@@ -347,10 +347,8 @@ async def problem_report(request: HttpRequest, number: int):
 async def testers(request: HttpRequest):
     from rouh import trials
 
-    return await _do(request, _sync(lambda me, b: {"testers": trials.testers(me, archived=bool(b.get("archived"))),
-                                                   "teams": trials.teams(me),
-                                                   "default": trials.default_persona(me),
-                                                   "paused_all": trials.paused_all(me) is not None,
+    # One pass over the testers, their teams and counts (`trials.testers_page`): 5 queries, not 20.
+    return await _do(request, _sync(lambda me, b: {**trials.testers_page(me, archived=bool(b.get("archived"))),
                                                    "sections": list(trials.SECTIONS)}))
 
 
