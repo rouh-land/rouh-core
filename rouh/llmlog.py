@@ -548,10 +548,6 @@ class FalRecording(_Recording, httpx.AsyncClient):
     provider = FAL
 
 
-#: The same client, under the name the queue's side knows it by.
-_FalRecording = FalRecording
-
-
 #: OpenAI's two endpoints that draw a picture (`rouh/imaging_openai.py`).
 IMAGE_ENDPOINTS = ("/images/generations", "/images/edits")
 

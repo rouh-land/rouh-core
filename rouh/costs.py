@@ -201,33 +201,10 @@ FAL_VIDEO_PRICES = {
 }
 
 
-#: What a picture costs on fal, per picture, by resolution where the model has more than one
-#: ("" when it has one price), as each model's page on fal.ai said it on 5 December 2026. GPT Image
-#: on fal is billed by its tokens: the figure is fal's own estimate of one picture at high quality,
-#: its default, about a square 1024. Nano Banana 2.1 is billed by its tokens too: fal's own
-#: estimates of one picture at each resolution.
-FAL_IMAGE_PRICES = {
-    "openai/gpt-image-2.6/flare/text-to-image": {"": 0.053},
-    "openai/gpt-image-2.6/flare/edit": {"": 0.06},
-    "openai/gpt-image-2.6/sunburst/text-to-image": {"": 0.053},
-    "openai/gpt-image-2.6/sunburst/edit": {"": 0.06},
-    "google/nano-banana-2.1": {"1K": 0.040, "2K": 0.059, "4K": 0.134},
-    "google/nano-banana-2.1/edit": {"1K": 0.044, "2K": 0.063, "4K": 0.138},
-    "fal-ai/nano-banana-pro": {"1K": 0.15, "2K": 0.15, "4K": 0.30},
-    "fal-ai/nano-banana-pro/edit": {"1K": 0.15, "2K": 0.15, "4K": 0.30},
-    "blackforestlabs/flux-3.1/text-to-image": {"1k": 0.03, "2k": 0.06, "4k": 0.28},
-    "blackforestlabs/flux-3.1/edit-image": {"1k": 0.03, "2k": 0.06, "4k": 0.28},
-    "blackforestlabs/flux-3.1/fast/text-to-image": {"1k": 0.015, "2k": 0.04, "4k": 0.11},
-    "blackforestlabs/flux-3.1/fast/edit-image": {"1k": 0.015, "2k": 0.04, "4k": 0.11},
-    "blackforestlabs/flux-3/klein/text-to-image": {"": 0.009},
-    "blackforestlabs/flux-3/klein/edit-image": {"": 0.009},
-}
-
-
 def fal_cost(endpoint: str, arguments: dict | None) -> float | None:
-    """What one request to fal at `endpoint` with these arguments costs, from the tables above, or
-    None when it is priced nowhere: a clip by its length, sound and resolution, a picture by its
-    resolution and how many."""
+    """What one clip asked of fal's queue at `endpoint` with these arguments costs, from the table
+    above, or None when it is priced nowhere: by its length, sound and resolution. A picture asked
+    of fal at once is priced by the picture when it comes back (`fal_image_cost`)."""
     endpoint = str(endpoint or "").strip("/")
     said = arguments if isinstance(arguments, dict) else {}
     if endpoint in FAL_VIDEO_PRICES:
@@ -238,17 +215,7 @@ def fal_cost(endpoint: str, arguments: dict | None) -> float | None:
             seconds = 5.0
         return video_cost(endpoint, seconds, sound=bool(said.get("generate_audio")),
                           resolution=str(said.get("resolution") or ""))
-    table = FAL_IMAGE_PRICES.get(endpoint)
-    if not table:
-        return None
-    wanted = str(said.get("resolution") or "")
-    each = table.get(wanted) or table.get(wanted.upper()) or table.get(wanted.lower()) or table.get("") \
-        or min(table.values())
-    try:
-        many = max(1, int(said.get("num_images") or 1))
-    except (TypeError, ValueError):
-        many = 1
-    return round(each * many, 6)
+    return None
 
 
 def video_cost(endpoint: str, seconds: float, *, sound: bool = False,

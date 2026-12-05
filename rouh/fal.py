@@ -2,8 +2,9 @@
 
 ‹owner›, 5 December 2026: "Video: Kling for cheap clips, Veo for premium ones with dialogue." And,
 in the same list, model choice for media through one aggregator, fal being the usual one: one key
-for GPT Image, Nano Banana, FLUX, Kling and Veo. This file is the one place fal is asked, by video
-clips (`rouh/video.py`) and by pictures drawn on fal (`rouh/imaging_fal.py`), so both are written
+for GPT Image, Nano Banana, FLUX, Kling and Veo. This file is where fal's queue is asked, by video
+clips (`rouh/video.py`), and anything else that waits in fal's queue; pictures are asked of fal at
+once by `rouh/imaging_fal.py`, through the same recording client (`llmlog.fal_client`), so both are written
 down, priced and held to the spending limit the same way.
 
 How fal is asked (fal.ai/docs, "Queue", read 5 December 2026)
@@ -80,7 +81,7 @@ def key(org_id: str | None = None, cfg=None) -> str:
         got = providerkeys.key(PROVIDER, org_id, cfg)
     except Exception:                                  # noqa: BLE001 - the installation's own, then
         log.debug("fal's key could not be read from the organisation's keys", exc_info=True)
-    return got or str(getattr(cfg, "fal_key", "") or "")
+    return got or str(getattr(cfg, "fal_api_key", "") or "")
 
 
 def ready(cfg=None, org_id: str | None = None) -> bool:
@@ -94,6 +95,8 @@ def why_not() -> str:
 
 
 def base(cfg=None) -> str:
+    """Where the queue is asked: fal's own, or the stand-in `config.fal_base_url` names, which
+    answers pictures at once and the queue alike (`rouh/testing/fake_fal.py`)."""
     from .config import config as default
 
     cfg = cfg or default
@@ -146,10 +149,10 @@ async def run(endpoint: str, arguments: dict, *, cfg=None, purpose: str = "", co
     """Ask fal's model at `endpoint` with `arguments`, wait for it, and return its result.
 
     `cost_usd` is what it will cost; when it is not said it is worked out from fal's price list
-    (`costs.fal_cost`), so a picture asked here is priced as a clip is: it is the row's cost and
-    what the spending limit is checked against first. `model` is the model as the caller names it,
-    which for fal is its endpoint; the row is written under the endpoint either way. `on_status(state, position)` is awaited
-    on each change of the queue's status: "queued" with the place in the queue, then "working".
+    (`costs.fal_cost`): it is the row's cost and what the spending limit is checked against first.
+    `model` is the model as the caller names it, which for fal is its endpoint; the row is written
+    under the endpoint either way. `on_status(state, position)` is awaited on each change of the
+    queue's status: "queued" with the place in the queue, then "working".
     Raises Failed with the words to say.
     """
     secret = key(org_id or None, cfg)

@@ -659,20 +659,6 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         if "ROUH_STRIPE_API_BASE" not in extra_env:
             env["ROUH_STRIPE_API_BASE"] = stripe["url"]
 
-        # fal's queue (`rouh/testing/fake_fal.py`), for video clips: a real MP4 back, nothing paid.
-        from .fake_fal import KEY as FAL_KEY
-
-        fal_port = free_port()
-        fal_log = str(root / "fal.log")
-        with open(fal_log, "w") as fh:
-            procs.append(subprocess.Popen(
-                [sys.executable, "-m", "rouh.testing.fake_fal", "--port", str(fal_port)],
-                cwd=REPO, env=env, stdout=fh, stderr=subprocess.STDOUT))
-        wait_for(f"http://127.0.0.1:{fal_port}/_calls", procs[-1], fal_log)
-        if "ROUH_FAL_BASE_URL" not in extra_env:
-            env["ROUH_FAL_BASE_URL"] = f"http://127.0.0.1:{fal_port}"
-            env["FAL_KEY"] = FAL_KEY
-
         # Cloudflare's API (`rouh/testing/fake_cloudflare.py`), which knows a few
         # tokens and refuses every other one as Cloudflare does.
         from .fake_cloudflare import FIRST as CF_FIRST, TOKENS as CF_TOKENS

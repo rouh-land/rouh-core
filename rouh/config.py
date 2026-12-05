@@ -695,11 +695,6 @@ class Config:
     #: each offers are a comma-separated list of the provider's own ids; empty for your own
     #: server means whatever it lists at `/models`.
     openrouter_api_key: str = field(default_factory=lambda: _env("OPENROUTER_API_KEY"))
-    #: fal (fal.ai), one key for many media models: video clips and pictures (`rouh/fal.py`). The
-    #: organisation's own, typed on the Models page, wins over this installation's.
-    fal_key: str = field(default_factory=lambda: _env("FAL_KEY"))
-    #: Where fal's queue is asked; empty for fal's own (`llmlog.FAL_QUEUE`). Only a stand-in sets it.
-    fal_base_url: str = field(default_factory=lambda: _env("ROUH_FAL_BASE_URL"))
     openrouter_models: str = field(default_factory=lambda: _env("ROUH_OPENROUTER_MODELS"))
     openrouter_base_url: str = field(default_factory=lambda: _env("ROUH_OPENROUTER_BASE_URL"))
     local_base_url: str = field(default_factory=lambda: _env("ROUH_LOCAL_BASE_URL"))
