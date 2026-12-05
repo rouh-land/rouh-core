@@ -28,7 +28,7 @@ from smoke import Failed, Stack, check, expect
 from checks_tools import fine, post, signed_in, wait_until
 
 CARDDAV, APIFY, VOYAGE, STRIPE, CLOUDFLARE, SLACK = 9004, 9006, 9007, 9008, 9009, 9010
-HUE, DREAME, VOICE, GOOGLE, MEETINGS = 9011, 9012, 9013, 9015, 9016
+HUE, DREAME, VOICE, GOOGLE, MEETINGS, TEAMS = 9011, 9012, 9013, 9015, 9016, 9023
 
 #: What each stand-in takes (rouh/testing/fake_*.py).
 GOOGLE_CLIENT = ("stack-test-client.apps.googleusercontent.com", "stack-test-client-secret")
@@ -37,6 +37,8 @@ SLACK_TOKENS = {"bot": "xoxb-1000-stand-in-bot-token-aaaa", "user": "xoxp-1000-s
                 "app": "xapp-1-A0ROUH-1000-stand-in-app-eeee"}
 HUE_APP = {"client_id": "rouhhuestandinclient", "client_secret": "stand-in-hue-secret-7f3a",
            "app_id": "rouh-stand-in"}
+TEAMS_APP = {"client_id": "3f2a9c1e-5b7d-4e8a-9c21-6d0f4b8a7e13", "tenant_id": "8b1d4c2a-0e6f-4a3b-b5c7-1f9e2d8a6c40",
+             "client_secret": "Fk8Q~stand.in-secret-value-0001"}
 DREAME_ACCOUNT = ("alex@example.com", "stand-in-dreame-password-41")
 CLOUDFLARE_ZONE = ("example.com", "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
                    "cfstand-first-zone-everything-0000000000000aaaa")
@@ -297,6 +299,28 @@ def hue(s: Stack) -> None:
         post(s, "/api/settings/hue/link", {})
     got = fine("hue", s.tool("hue", {"action": "list"}))
     expect("not connected" not in got.lower() and "light" in got.lower(), f"hue list: {got[:400]}")
+
+
+@check("teams")
+def teams(s: Stack) -> None:
+    """Anatomy, Connections, Microsoft Teams: the organisation's Microsoft app, then Connect and
+    Accept on Microsoft's sign-in page in a real Chromium; then teams_list and teams_read answer
+    from Microsoft Graph."""
+    code, said = post(s, "/api/settings/teams/app", TEAMS_APP)
+    expect(code == 200, f"Settings, Teams refused the app: {code} {said}")
+    with signed_in(s) as pg:
+        pg.goto(s.url + "/auth/teams/start")
+        pg.wait_for_selector("#accept", timeout=30000)
+        pg.click("#accept")
+        pg.wait_for_url(re.compile("^" + re.escape(s.url)), timeout=60000)
+        pg.wait_for_load_state()
+        pg.screenshot(path=str(s.out / "teams-connected.png"))
+    code, body, _ = s.get("/api/settings/teams")
+    expect('"connected": true' in body.replace('":true', '": true'), f"teams not connected: {body[:400]}")
+    got = fine("teams_list", s.tool("teams_list", {}))
+    expect("Operations" in got and "Board prep" in got, f"teams_list: {got[:400]}")
+    got = fine("teams_read", s.tool("teams_read", {"where": "Operations / Launch"}))
+    expect("Thursday" in got, f"teams_read: {got[:400]}")
 
 
 @check("mcp.servers")

@@ -27,7 +27,7 @@ PORTS = {
     "model": 9001, "openai": 9002, "compat": 9003, "carddav": 9004, "brevo": 9005,
     "apify": 9006, "voyage": 9007, "stripe": 9008, "cloudflare": 9009, "slack": 9010,
     "hue": 9011, "dreame": 9012, "voice": 9013, "telegram": 9014, "google": 9015,
-    "meetings": 9016, "shop": 9017, "youtube": 9018, "s3": 9019, "mcp": 9022,
+    "meetings": 9016, "shop": 9017, "youtube": 9018, "s3": 9019, "mcp": 9022, "teams": 9023,
 }
 
 #: The address the browser on the test machine comes back to after Google's consent page.
@@ -112,6 +112,11 @@ async def serve(record: str) -> None:
             elif line.startswith(b"LOGOUT"):
                 break
         writer.close()
+
+    # Microsoft's sign-in and Graph (`rouh/testing/fake_teams.py`), a plain HTTP server in a thread
+    # of its own; its sign-in page is published to the browser on the test machine, as Hue's is.
+    from rouh.testing import fake_teams
+    fake_teams.serve(PORTS["teams"], "0.0.0.0")
 
     ssh = await asyncio.start_server(echo, "0.0.0.0", 2222)
     # The owner's server a timed grant opens (runs.proxy-grant): the same echo, on a port no

@@ -282,8 +282,9 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404, {"error": {"code": "NotFound"}})
 
 
-def serve(port: int) -> ThreadingHTTPServer:
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def serve(port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
+    """Serve in a thread of this process (a check of one's own, and the stack test's stand-ins)."""
+    srv = ThreadingHTTPServer((host, port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 

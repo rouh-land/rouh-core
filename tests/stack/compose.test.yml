@@ -34,10 +34,11 @@ services:
         # The last three stand in for public servers a timed grant opens (runs.proxy-grant): the key
         # proxy is told to treat them as public, as nothing on a test machine is.
         aliases: [shop.stack.test, p52.standins, public.stack.test, a.sub.public.stack.test, other.stack.test]
-    # The two sign-in pages a browser on the test machine is sent to.
+    # The three sign-in pages a browser on the test machine is sent to.
     ports:
       - "127.0.0.1:${STACK_GOOGLE_PORT:-19015}:9015"
       - "127.0.0.1:${STACK_HUE_PORT:-19011}:9011"
+      - "127.0.0.1:${STACK_TEAMS_PORT:-19023}:9023"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9001/openapi.json', timeout=4)"]
       interval: 5s
