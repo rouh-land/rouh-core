@@ -29,8 +29,12 @@ from .config import (ANTHROPIC, GOOGLE, LOCAL, OPEN_PROVIDERS, OPENAI, OPENROUTE
 
 log = logging.getLogger("rouh.providerkeys")
 
+#: fal, the aggregator that serves many companies' picture and video models with one key
+#: (`rouh/media.py`): not a text provider, so not in `config.PROVIDERS`, but its key is typed
+#: and kept exactly like Google's and xAI's.
+FAL = "fal"
 #: The providers whose key is typed into Settings.
-TYPED = (GOOGLE, XAI)
+TYPED = (GOOGLE, XAI, FAL)
 #: This installation's own two, typed on the Models page too where the keys folder can be written
 #: (the containers'), checked and kept the way the first run keeps them (`claude_signin.keep_key`).
 CHAT_OWN = (ANTHROPIC, OPENAI)
@@ -48,13 +52,16 @@ def own_writable() -> bool:
 ENV_FIELD = {ANTHROPIC: "anthropic_api_key", OPENAI: "openai_api_key",
              GOOGLE: "google_api_key", XAI: "xai_api_key",
              OPENROUTER: "openrouter_api_key", LOCAL: "local_base_url",
-            # fal, for pictures (`rouh/imaging_fal.py`): read through `key` like any other.
-            "fal": "fal_api_key"}
+             # fal, for pictures and video (`rouh/imaging_fal.py`): this installation's own key
+             # is `config.fal_api_key` (FAL_KEY), read through `key` like any other, and the one
+             # an organisation typed on the Models page wins over it.
+             FAL: "fal_api_key"}
 ENV_NAME = {ANTHROPIC: "ANTHROPIC_API_KEY", OPENAI: "OPENAI_API_KEY",
             GOOGLE: "GEMINI_API_KEY", XAI: "XAI_API_KEY",
-            OPENROUTER: "OPENROUTER_API_KEY", LOCAL: "ROUH_LOCAL_BASE_URL", "fal": "FAL_KEY"}
+            OPENROUTER: "OPENROUTER_API_KEY", LOCAL: "ROUH_LOCAL_BASE_URL", FAL: "FAL_KEY"}
 #: Where each provider's keys are made, for the page.
 WHERE = {GOOGLE: "https://aistudio.google.com/apikey", XAI: "https://console.x.ai/",
+         FAL: "https://fal.ai/dashboard/keys",
          OPENROUTER: "https://openrouter.ai/settings/keys"}
 #: OpenRouter's own address, where its models and their prices are listed too.
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
@@ -269,12 +276,27 @@ def shown(org_id: str | None = None, cfg=None) -> list[dict]:
     return out
 
 
+def _name(provider: str) -> str:
+    return "fal" if provider == FAL else PROVIDER_NAMES.get(provider, provider)
+
+
+def typed_shown(provider: str, org_id: str | None = None, cfg=None) -> dict:
+    """Whether a typed key is set and where it comes from, for one provider: never the key."""
+    cfg = cfg or _config
+    own = _rows(_org(org_id)).get(provider)
+    env = bool(getattr(cfg, ENV_FIELD.get(provider, ""), "") or "")
+    return {"has": bool((own and own[0]) or env),
+            "source": "settings" if own and own[0] else "server" if env else "",
+            "last4": own[1] if own else "", "saved_by": own[2] if own else "",
+            "saved_at": own[3] if own else None, "env": ENV_NAME.get(provider, "")}
+
+
 def save(org_id: str, provider: str, value: str, *, by: str = "") -> None:
     """Keep an organisation's key for Google or xAI, sealed, or remove it with an empty one."""
     provider = str(provider or "").strip().lower()
     if provider not in TYPED:
-        raise Refused(f"Only Google's and xAI's keys are typed in here; {PROVIDER_NAMES.get(provider, provider)}'s "
-                      "is this server's own.")
+        raise Refused(f"Only Google's, xAI's and fal's keys are typed in here; "
+                      f"{PROVIDER_NAMES.get(provider, provider)}'s is this server's own.")
     value = "".join(str(value or "").split())
     from .models import ModelProviderKey
 
@@ -284,7 +306,7 @@ def save(org_id: str, provider: str, value: str, *, by: str = "") -> None:
         log.info("the %s key of %s was removed by %s", provider, org_id, by or "somebody")
         return
     if len(value) < 16 or len(value) > 400:
-        raise Refused(f"That does not look like a {PROVIDER_NAMES[provider]} API key.")
+        raise Refused(f"That does not look like a {_name(provider)} API key.")
     from .encryption import box
 
     ModelProviderKey.objects.update_or_create(

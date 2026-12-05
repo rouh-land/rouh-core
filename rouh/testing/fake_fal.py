@@ -2,7 +2,7 @@
 
 The same idea as `fake_openai.py`'s pictures: `rouh/imaging_fal.py` asks fal by plain HTTP, and
 a test that patched the client would prove only that Rouh meant to send something. So this is
-a real HTTP server that answers `POST /fal-ai/<model>` and `POST /fal-ai/<model>/edit` the way
+a real HTTP server that answers `POST /<model>` and `POST /<model>/edit` the way
 fal's own synchronous endpoint does: `images`, each a link to a picture this server keeps, with
 its size. Point `ROUH_FAL_BASE_URL` at it and give Rouh a `test-...` key as `FAL_KEY`; every
 request lands in the record directory as `fal-...json`, with each picture handed in kept as its
@@ -40,9 +40,17 @@ RATIOS = {"1:1": (1024, 1024), "3:2": (1248, 832), "2:3": (832, 1248), "16:9": (
 SIZES = {"square_hd": (1024, 1024), "square": (512, 512), "landscape_4_3": (1024, 768),
          "portrait_4_3": (768, 1024), "landscape_16_9": (1024, 576),
          "portrait_16_9": (576, 1024)}
-KNOWN = ("fal-ai/nano-banana", "fal-ai/nano-banana-pro", "fal-ai/flux-2-pro")
-#: The most pictures each takes to draw from, as fal and the models' makers say.
-MOST_HANDED = {"fal-ai/nano-banana": 3, "fal-ai/nano-banana-pro": 14, "fal-ai/flux-2-pro": 8}
+#: The most pictures each takes to draw from, as fal and the models' makers say: the three of
+#: references, and the ones the Models page's choice added (GPT Image 2.6, Nano Banana 2.1,
+#: FLUX 3.1 and its Fast, FLUX 3 Klein), which fal serves at `.../text-to-image` and
+#: `.../edit` or `.../edit-image` (`imaging_fal.PATHS`).
+MOST_HANDED = {"fal-ai/nano-banana": 3, "fal-ai/nano-banana-pro": 14, "fal-ai/flux-2-pro": 8,
+               "openai/gpt-image-2.6/flare": 16, "openai/gpt-image-2.6/sunburst": 16,
+               "google/nano-banana-2.1": 14, "blackforestlabs/flux-3.1": 10,
+               "blackforestlabs/flux-3.1/fast": 10, "blackforestlabs/flux-3/klein": 10}
+KNOWN = tuple(MOST_HANDED)
+#: The models that draw one picture a request.
+ONE_A_REQUEST = ("fal-ai/flux-2-pro", "blackforestlabs/flux-3.1", "blackforestlabs/flux-3.1/fast")
 
 _drawings = itertools.count()
 
@@ -134,8 +142,8 @@ def build(record_dir: str) -> FastAPI:
         record(said)
         if not request.headers.get("authorization", "").startswith("Key test-"):
             return JSONResponse({"detail": "Invalid key"}, status_code=401)
-        editing = path.endswith("/edit")
-        model = path.removesuffix("/edit")
+        editing = path.endswith(("/edit", "/edit-image"))
+        model = path.removesuffix("/edit").removesuffix("/edit-image").removesuffix("/text-to-image")
         if model not in KNOWN:
             return JSONResponse({"detail": "Application not found"}, status_code=404)
         words = str(body.get("prompt") or "")
@@ -154,7 +162,10 @@ def build(record_dir: str) -> FastAPI:
             return JSONResponse({"detail": "The content could not be processed because it "
                                            "contained material flagged by a content checker."},
                                 status_code=422)
-        if model == "fal-ai/flux-2-pro":
+        if isinstance(body.get("image_size"), dict):
+            size = (int(body["image_size"].get("width") or 1024),
+                    int(body["image_size"].get("height") or 1024))
+        elif "image_size" in body:
             size = SIZES.get(str(body.get("image_size") or ""), None)
         else:
             size = RATIOS.get(str(body.get("aspect_ratio") or ""), None)
@@ -162,8 +173,7 @@ def build(record_dir: str) -> FastAPI:
             size = handed[0].size if handed else (1024, 1024)
             scale = min(1.0, 1024 / max(size))
             size = (max(64, int(size[0] * scale)), max(64, int(size[1] * scale)))
-        count = 1 if model == "fal-ai/flux-2-pro" else max(1, min(4, int(body.get("num_images")
-                                                                         or 1)))
+        count = 1 if model in ONE_A_REQUEST else max(1, min(4, int(body.get("num_images") or 1)))
         base = str(request.base_url).rstrip("/")
         images = []
         for _ in range(count):

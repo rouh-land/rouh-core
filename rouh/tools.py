@@ -3097,7 +3097,7 @@ class ToolRegistry:
         if self.apify is not None:
             self._linkedin_tools()
 
-        if any(one.ready(self.cfg) for one in imaging.providers()):
+        if imaging.router(self.cfg).ready():
             self._picture_tools()
         self._video_tool()
 
@@ -4382,9 +4382,10 @@ class ToolRegistry:
         the one area to change. These are for when they ask in words, typed or
         said, which is most of the time for a voice assistant.
         """
-        models = [m for one in imaging.providers() if one.ready(self.cfg)
-                  for m in one.models()]
-        model_ids = [m.id for m in models]
+        # Every picture model there is, set up here or not: a key added on the Models page later
+        # makes its models drawable without this list being made again, and a model that cannot
+        # be asked here is drawn with the Models page's choice instead (`imaging.ask_from`).
+        models = [m for one in imaging.providers() for m in one.models()]
         references = {
             "type": "array", "items": {"type": "string"}, "maxItems": max(
                 [m.references for m in models] or [1]),
@@ -4419,10 +4420,11 @@ class ToolRegistry:
             "that order, so say in the prompt what to keep from each and how: \"the woman "
             "in the first picture, her face exactly as it is, as an astronaut; the logo in "
             "the second picture, unchanged, on her helmet\".\n"
-            "It takes from a few seconds to a minute or two; the picture fills in on the "
-            "screen while it is drawn, and you are told when it is there. Each picture "
-            "costs a few cents, the best quality more. Ask for more than one only when "
-            "they want options to pick from.",
+            "It is drawn by the model the Models page has for pictures - OpenAI's own, or GPT "
+            "Image, Nano Banana or FLUX through fal - and takes from a few seconds to a minute or two; the "
+            "picture fills in on the screen while it is drawn, and you are told when it "
+            "is there. Each picture costs a few cents, the best quality more. Ask for "
+            "more than one only when they want options to pick from.",
             {
                 "type": "object",
                 "properties": {
@@ -4441,10 +4443,11 @@ class ToolRegistry:
                     "background": {"type": "string", "enum": list(imaging.BACKGROUNDS),
                                    "description": ("transparent for a logo, an icon or a "
                                                    "sticker to put on something else.")},
-                    "model": {"type": "string", "enum": model_ids,
-                              "description": "; ".join(f"{m.id}: {m.note}" for m in models)
-                              + ". Leave it out unless they asked, or unless the default "
-                              "cannot take as many references as you hand in."},
+                    "model": {"type": "string",
+                              "description": "; ".join(f"{m.id}: {m.label}, {m.note}" for m in models)
+                              + ". Leave it out, so the Models page's choice draws it, unless "
+                              "they asked for a model by name, or unless that choice cannot "
+                              "take as many references as you hand in."},
                     "references": references,
                 },
                 "required": ["prompt"],
@@ -4481,7 +4484,10 @@ class ToolRegistry:
                                   "description": "True for another take on it instead."},
                     "quality": {"type": "string", "enum": qualities},
                     "count": {"type": "integer", "minimum": 1, "maximum": imaging.MOST},
-                    "model": {"type": "string", "enum": model_ids},
+                    "model": {"type": "string",
+                              "description": ("Leave it out unless they asked for a model by name, "
+                                              "or the Models page's choice cannot take as many "
+                                              "references as you hand in.")},
                     "references": references,
                 },
             },

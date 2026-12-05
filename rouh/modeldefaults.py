@@ -1172,6 +1172,12 @@ def _write_manual(org_id: str, by: str, tiers: dict, uses: dict, *, bar=_KEEP, *
               "uses": {u: _kept(v) for u, v in uses.items()}}
     if bar is not None:
         manual["bar"] = bar
+    # The media roles (`rouh/media.py`) are kept in the same row and never moved by Auto, Sync
+    # or Reset of the text models, so whatever writes the rest keeps them as they are.
+    row = _row(org_id)
+    held = (getattr(row, "manual", None) or {}) if row is not None else {}
+    if isinstance(held, dict) and isinstance(held.get("media"), dict):
+        manual["media"] = held["media"]
     _write(org_id, by, manual=manual, **more)
 
 
@@ -1753,6 +1759,16 @@ def shown(org_id: str | None = None, cfg=None, *, who=None) -> dict:
     ask = now.pair("askai")
     out["work_model"], out["work_model_name"] = ask.model, model_name(ask.model)
     out["work_effort"] = ask.effort
+    # Pictures and videos: their roles and providers (`rouh/media.py`), and what the picture
+    # controls offer now, so a change here reaches the composer and the editor at once.
+    from . import imaging, media
+
+    try:
+        out["media"] = media.shown(now.org, cfg)
+        out["media"]["pictures"] = imaging.options(cfg, now.org)
+    except Exception:                       # noqa: BLE001 - the text models still draw
+        log.exception("the media models could not be read")
+        out["media"] = None
     return out
 
 

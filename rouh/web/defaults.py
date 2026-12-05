@@ -22,11 +22,13 @@ use, locks, and the Auto toggle and Sync of each box.
          {"which": "undo_sync"}            what the last Sync or Reset changed, put back
          {"which": "reset", "box"}         the box's manual settings not locked back to the
                                            defaults
+         {"which": "media", "role", "model"}  a picture or video role on a model
+                                           (`rouh/media.py`), or "" for its defaults
     GET  /api/settings/models/share      what would be sent today, exactly, and what double
                                          calls cost this month
     GET  /api/settings/models/sent       exactly what was last sent, or kept as what would
                                          have been sent, for "See exactly what was sent"
-    POST /api/settings/models/keys       {"provider": "google" or "xai", "key"}: an
+    POST /api/settings/models/keys       {"provider": "google", "xai" or "fal", "key"}: an
                                          organisation's own key kept sealed, or removed
                                          with an empty one; never given back
                                          {"provider": "local" or "openrouter", "url", "key",
@@ -74,6 +76,18 @@ async def settings_models(request: HttpRequest):
         return refuse(NOT_ADMIN, 403, **(await sync_to_async(now)()))
     sent = body_of(request)
     by = me.name or me.email or me.user_id
+    if str(sent.get("which") or "") == "media":
+        from rouh import media
+
+        try:
+            await sync_to_async(media.put)(me.org_id, str(sent.get("role") or ""),
+                                           str(sent.get("model") or ""), by=by)
+        except media.Refused as exc:
+            return refuse(str(exc), 400, **(await sync_to_async(now)()))
+        from rouh import runtime
+
+        await runtime.announce_model_defaults()
+        return answer({"ok": True, **(await sync_to_async(now)())})
     try:
         changed = await sync_to_async(modeldefaults.put)(
             me.org_id, str(sent.get("which") or ""),

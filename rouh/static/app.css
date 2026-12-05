@@ -4371,6 +4371,26 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 @media (hover: hover) { .tier-order-btn:hover:not(:disabled) { border-color: var(--accent); } }
 /* The providers, each with whether it can be asked here, and Google's and xAI's keys. */
 .prov-list { display: grid; gap: 0; }
+/* Pictures and video on the Models page (`rouh/media.py`): one row a thing Rouh makes, its
+   name and the model it is on, what it is for under them. "mr-": media roles. */
+#mediaProviders:not(:empty) { margin-bottom: 4px; }
+.mr-list { display: grid; gap: 0; container-type: inline-size; }
+.mr-row {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; align-items: center;
+  padding: 10px 0; border-top: 1px dashed var(--line-soft);
+}
+@container (min-width: 470px) { .mr-row { grid-template-columns: minmax(0, 1fr) minmax(0, 260px); } }
+.mr-name { font-size: 13px; font-weight: 500; color: var(--text); }
+.mr-pick {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
+}
+.mr-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mr-pick:disabled { opacity: 0.55; cursor: not-allowed; }
+.mr-said, .mr-note { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
+.mr-note.warn { color: var(--warn, #e0a050); }
+.mr-note[hidden] { display: none; }
+.pick.pic-pick[hidden] { display: none; }
 .prov-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 0; }
 .prov-row + .prov-row { border-top: 1px dashed var(--line-soft); }
 .prov-name { font-weight: 600; min-width: 84px; }

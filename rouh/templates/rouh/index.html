@@ -3473,6 +3473,26 @@ with {% asset %}, which gives it its hashed address.
                    settings place"). {% endcomment %}
               <p class="settings-help" id="modelsPaying">You pay each provider directly, with your own keys, at their prices. A rouh.land account never starts a bill: models through rouh.land are not offered yet, and if they ever are, the price is shown here first and nothing starts until you choose it.</p>
             </section>
+            {% comment %} Pictures and video (`rouh/media.py`). Petar, 5 December 2026: "Model choice
+                 for media, like it already has for text." fal's one key gives GPT Image, Nano
+                 Banana, FLUX, Kling and Veo; each thing Rouh makes is on one model, picked here,
+                 and with none picked it asks the first of its defaults that has a key. Drawn from
+                 GET /api/settings/models (`media`); a pick is saved the moment it is made. {% endcomment %}
+            <section class="setting-card" aria-labelledby="mediaHead" id="mediaCard" hidden>
+              <div class="models-head">
+                <h4 id="mediaHead">Pictures and video</h4>
+                <button type="button" class="tc-info" id="mediaInfo" aria-expanded="false"
+                        aria-controls="mediaMore" aria-label="About pictures and video">i</button>
+              </div>
+              <p class="settings-help" id="mediaLead"></p>
+              <div class="settings-help models-more" id="mediaMore" hidden>
+                <p>fal is one key for many companies' picture and video models: GPT Image, Nano Banana, FLUX, Kling and Veo. You pay fal directly, per picture or per second of video. OpenAI's own picture models use this server's OpenAI key.</p>
+                <p>Rouh's choice is the first model on its list that has a key here. A model you pick whose key is later removed stands aside the same way, and comes back when the key does.</p>
+              </div>
+              <div class="prov-list" id="mediaProviders"></div>
+              <div class="mr-list" id="mediaRoles"></div>
+              <p class="settings-note" id="mediaLocked" hidden>Only an administrator of your organisation can change these.</p>
+            </section>
             {% comment %} Petar, 6 November 2026: signing the agents in must be simple, with no
                  terminal. Codex's ChatGPT sign-in is one press here, and its page,
                  /setup/codex, carries it on (`rouh/web/codex_signin.py`); Claude Code's is

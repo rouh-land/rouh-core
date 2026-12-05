@@ -76,9 +76,9 @@ _QUALITIES = ("auto", "low", "medium", "high", "xhigh", "max")
 REFERENCES = 16
 
 MODELS = [
-    Model(FLARE, "Flare", "Fast, for everyday pictures and changing an area",
+    Model(FLARE, "GPT Image Flare", "Fast, for everyday pictures and changing an area",
           shapes=_EVERY, qualities=_QUALITIES, references=REFERENCES),
-    Model(SUNBURST, "Sunburst", "Slower, for the finest detail; changes whole pictures only",
+    Model(SUNBURST, "GPT Image Sunburst", "Slower, for the finest detail; changes whole pictures only",
           shapes=_EVERY, qualities=_QUALITIES, masks=False, references=REFERENCES),
 ]
 

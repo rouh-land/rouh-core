@@ -10610,6 +10610,7 @@ function modelsDraw() {
     reset.disabled = locked || MODELS.saving;
   });
   providersDraw(d, locked);
+  mediaDraw(d, locked);
   sharingDraw(d, locked);
   var st = d.standard || {};
   // The public site it is fetched from, by its own name (`rouh/site.py`). 'rouh.it' as the
@@ -10913,10 +10914,17 @@ function pickFill() {
 /* The providers, each with whether it can be asked here. Google's and xAI's keys are typed
    here, kept sealed, and never shown again but for their last four characters; in the
    containers Anthropic's and OpenAI's too, checked and kept the way the first run keeps them. */
-function providersDraw(d, locked) {
-  var box = $('modelProviders');
-  if (!box || !d.providers) return;
-  d.providers.forEach(function (p) {
+/**
+ * @param {any} d
+ * @param {boolean} locked
+ * @param {HTMLElement} [into] where the rows go: the Providers card's list unless said
+ * @param {any[]} [list] the providers to draw there: the text models' unless said
+ */
+function providersDraw(d, locked, into, list) {
+  var box = into || $('modelProviders');
+  var rows = list || d.providers;
+  if (!box || !rows) return;
+  rows.forEach(function (p) {
     var row = box.querySelector('[data-provider="' + p.id + '"]');
     if (!row) {
       row = el('div', 'prov-row');
@@ -10971,6 +10979,81 @@ function providersDraw(d, locked) {
       });
       /** @type {HTMLElement} */ (f.querySelector('.prov-remove')).hidden = p.source !== 'settings';
     }
+  });
+}
+
+/* Pictures and video (`rouh/media.py`): fal's key, and one model for each thing Rouh makes,
+   picked from every provider's, with Rouh's choice (the first default with a key) as the first
+   option. The picture controls are told at once, so the composer and the editor follow. */
+function mediaDraw(d, locked) {
+  var card = $('mediaCard');
+  var m = d.media;
+  if (!card) return;
+  card.hidden = !m;
+  if (!m) return;
+  window.dispatchEvent(new CustomEvent('rouh:pictures', { detail: m.pictures || null }));
+  var fal = (m.providers || []).filter(function (p) { return p.id === 'fal'; });
+  providersDraw(d, locked, $('mediaProviders'), fal);
+  var openai = (m.providers || []).filter(function (p) { return p.id === 'openai'; })[0];
+  var none = (m.roles || []).filter(function (r) { return r.none; }).length;
+  $('mediaLead').textContent = none === (m.roles || []).length
+    ? 'Nothing can make pictures or video yet. Add a fal key to make both.'
+    : (fal[0] && !fal[0].has)
+      ? 'Pictures use ' + (openai && openai.has ? 'OpenAI\'s key' : 'what has a key here') +
+        '. Add a fal key for GPT Image, Nano Banana and FLUX, and for video.'
+      : 'Pick the model for each. Rouh\'s choice is the first on its list with a key here.';
+  $('mediaLocked').hidden = !locked;
+  var box = $('mediaRoles');
+  (m.roles || []).forEach(function (r) {
+    var row = box.querySelector('[data-role="' + r.id + '"]');
+    if (!row) {
+      row = el('div', 'mr-row');
+      row.setAttribute('data-role', r.id);
+      var label = /** @type {HTMLLabelElement} */ (el('label', 'mr-name', r.name));
+      label.htmlFor = 'mediaPick-' + r.id;
+      row.appendChild(label);
+      var sel = /** @type {HTMLSelectElement} */ (el('select', 'mr-pick'));
+      sel.id = 'mediaPick-' + r.id;
+      sel.addEventListener('change', function () {
+        modelsSave({ which: 'media', role: r.id, model: sel.value }, function (out) {
+          var now = ((out.media && out.media.roles) || []).filter(function (x) { return x.id === r.id; })[0];
+          if (now) settingsSay(now.name + ': ' + (now.model_name || 'nothing') + '.', 'good');
+        });
+      });
+      row.appendChild(sel);
+      row.appendChild(el('p', 'mr-said', r.said));
+      row.appendChild(el('p', 'mr-note'));
+      box.appendChild(row);
+    }
+    var pick = /** @type {HTMLSelectElement} */ (row.querySelector('.mr-pick'));
+    pick.textContent = '';
+    var def = (r.options || []).filter(function (o) { return o.id === r.default; })[0];
+    var auto = el('option', null, def ? 'Rouh\'s choice: ' + def.label : 'Rouh\'s choice: none with a key');
+    /** @type {HTMLOptionElement} */ (auto).value = '';
+    pick.appendChild(auto);
+    var groups = {};
+    (r.options || []).forEach(function (o) {
+      if (!groups[o.provider]) {
+        groups[o.provider] = el('optgroup');
+        var has = (m.providers || []).some(function (p) { return p.id === o.provider && p.has; });
+        groups[o.provider].setAttribute('label', o.provider_name + (has ? '' : ' (no key)'));
+        pick.appendChild(groups[o.provider]);
+      }
+      var opt = /** @type {HTMLOptionElement} */ (el('option', null, o.label));
+      opt.value = o.id;
+      opt.title = o.note || '';
+      // A model with no key may still be picked: it is asked once its key is added.
+      groups[o.provider].appendChild(opt);
+    });
+    pick.value = r.picked || '';
+    pick.disabled = locked || MODELS.saving;
+    var note = row.querySelector('.mr-note');
+    note.textContent = r.none ? (!(r.needs || []).length ? r.why_none
+        : (r.needs || []).indexOf('openai') >= 0 ? 'Needs an OpenAI or a fal key.' : 'Needs a fal key.')
+      : r.fell_back ? 'Your pick has no key here, so ' + r.model_name + ' makes them for now.'
+      : r.picked ? '' : 'Now ' + r.model_name + ', through ' + r.provider_name + '.';
+    note.classList.toggle('warn', !!(r.none || r.fell_back));
+    /** @type {HTMLElement} */ (note).hidden = !note.textContent;
   });
 }
 
@@ -11209,12 +11292,13 @@ function modelsShareShow() {
 /* The (i) beside a heading: the help under it, shown and hidden. */
 [['modelsInfoTiers', 'modelsMoreTiers'], ['modelsInfoUses', 'modelsMoreUses'],
   ['tierInfo', 'tierMore'], ['providersInfo', 'providersMore'],
-  ['shareTotalsInfo', 'shareTotalsMore']].forEach(function (pair) {
+  ['shareTotalsInfo', 'shareTotalsMore'], ['mediaInfo', 'mediaMore']].forEach(function (pair) {
   $(pair[0]).addEventListener('click', function () {
     var more = $(pair[1]);
     more.hidden = !more.hidden;
     $(pair[0]).setAttribute('aria-expanded', String(!more.hidden));
-    if (!more.hidden && pair[1] !== 'tierMore' && pair[1] !== 'providersMore') modelsShareShow();
+    if (!more.hidden && pair[1] !== 'tierMore' && pair[1] !== 'providersMore' &&
+        pair[1] !== 'mediaMore') modelsShareShow();
   });
 });
 

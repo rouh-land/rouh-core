@@ -5629,6 +5629,7 @@ class Pictures:
                 raise imaging.ImageFailed("Open a chat first, so the picture has somewhere "
                                           "to go.")
             provider = imaging.provider_for(config, str(msg.get("provider") or ""),
+                                            getattr(tab.me, "org_id", None) or None,
                                             model=str(msg.get("model") or ""))
             ask, question, extra = await asyncio.to_thread(cls._ask, msg, chat, provider)
             if msg.get("type") == "picture_make":
@@ -6352,7 +6353,7 @@ class Session:
                     # What the picture controls offer: each provider, whether
                     # it is set up here, and what each of its models can do
                     # (`imaging.options`).
-                    "pictures": imaging.options(config),
+                    "pictures": imaging.options(config, getattr(self.me, "org_id", None) or None),
                     "transcript": transcript,
                     # Where the page before it ends, for reading back what came
                     # before as the person scrolls up to it (`/api/transcript`),

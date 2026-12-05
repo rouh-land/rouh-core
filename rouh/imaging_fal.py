@@ -32,9 +32,12 @@ How fal is asked, as its model pages and their OpenAPI said on 5 December 2026:
   (`llmlog.fal_client`), without the pictures, and priced by the picture
   (`costs.fal_image_cost`).
 
-The key is this installation's own, `FAL_KEY` in its environment, read through
-`providerkeys.key("fal")` like every provider's, so a key the organisation
-types on the Models page, once there is a place for one, is read the same way.
+The key is read through `providerkeys.key("fal")` like every provider's: the one an
+organisation typed on the Models page, under Pictures and video, or this installation's
+own, `FAL_KEY` in its environment. Which model draws by default is the Models page's
+choice (`rouh/media.py`); the newer models there (GPT Image 2.6 through fal, Nano Banana
+2.1, FLUX 3.1 and its Fast, FLUX 3 Klein) are asked at the paths `PATHS` names, with the
+arguments their schemas name (`body_for`), and only GPT Image 2.6 Flare is told an area.
 """
 from __future__ import annotations
 
@@ -50,10 +53,28 @@ log = logging.getLogger("rouh.imaging.fal")
 NANO = "fal-ai/nano-banana"
 NANO_PRO = "fal-ai/nano-banana-pro"
 FLUX2 = "fal-ai/flux-2-pro"
+#: Added for the Models page's choice (Petar, 5 December 2026: "GPT Image, Nano Banana, FLUX,
+#: Kling and Veo through one key"), as fal listed them that day (api.fal.ai/v1/models).
+GPT_FLARE = "openai/gpt-image-2.6/flare"
+GPT_SUNBURST = "openai/gpt-image-2.6/sunburst"
+NANO_21 = "google/nano-banana-2.1"
+FLUX3 = "blackforestlabs/flux-3.1"
+FLUX3_FAST = "blackforestlabs/flux-3.1/fast"
+KLEIN = "blackforestlabs/flux-3/klein"
 
 _EVERY = ("square", "landscape", "portrait", "wide", "tall", "auto")
 
 MODELS = [
+    Model(GPT_FLARE, "GPT Image 2.6 Flare", "OpenAI's fast picture model, through fal: words "
+          "in pictures, changing an area, from up to 16 of your pictures", shapes=_EVERY,
+          qualities=("auto", "low", "medium", "high", "xhigh", "max"), references=16),
+    Model(GPT_SUNBURST, "GPT Image 2.6 Sunburst", "OpenAI's larger picture model, through fal, "
+          "for the finest detail; changes whole pictures only", shapes=_EVERY,
+          qualities=("auto", "low", "medium", "high", "xhigh", "max"), masks=False,
+          references=16),
+    Model(NANO_21, "Nano Banana 2.1", "Google's newest, through fal: photos, keeping a face or a "
+          "logo from your pictures", shapes=_EVERY, qualities=("auto", "high", "max"),
+          backgrounds=("auto",), masks=False, references=14),
     Model(NANO, "Nano Banana", "Google's, through fal: quick, keeps a face or a logo from "
           "up to 3 of your pictures", shapes=_EVERY, qualities=("auto",),
           backgrounds=("auto",), masks=False, references=3),
@@ -61,19 +82,53 @@ MODELS = [
           "words exactly, from up to 14 of your pictures", shapes=_EVERY,
           qualities=("auto", "high", "max"), backgrounds=("auto",), masks=False,
           references=14),
+    Model(FLUX3, "FLUX 3.1", "Black Forest Labs' newest, through fal: photographic, from up to "
+          "10 of your pictures", shapes=_EVERY, qualities=("auto", "high", "max"),
+          backgrounds=("auto",), masks=False, references=10),
+    Model(FLUX3_FAST, "FLUX 3.1 Fast", "Black Forest Labs' quick one, through fal, for drafts",
+          shapes=_EVERY, qualities=("auto", "high", "max"), backgrounds=("auto",),
+          masks=False, references=10),
+    Model(KLEIN, "FLUX 3 Klein", "Black Forest Labs' small open-weights model, through fal: "
+          "the cheapest", shapes=_EVERY, qualities=("auto",), backgrounds=("auto",),
+          masks=False, references=10),
     Model(FLUX2, "FLUX.2 Pro", "Black Forest Labs', through fal: photographic, from up to 8 "
           "of your pictures", shapes=_EVERY, qualities=("auto",), backgrounds=("auto",),
           masks=False, references=8),
 ]
 
+#: How each model's arguments are written, as fal's schema for it says.
+FAMILY = {GPT_FLARE: "gpt", GPT_SUNBURST: "gpt", NANO_21: "nano", NANO: "nano",
+          NANO_PRO: "nano", FLUX3: "flux3", FLUX3_FAST: "flux3", KLEIN: "klein", FLUX2: "flux2"}
+#: The models whose paths are not `<id>` and `<id>/edit`: (a new picture, one from pictures).
+PATHS = {GPT_FLARE: (GPT_FLARE + "/text-to-image", GPT_FLARE + "/edit"),
+         GPT_SUNBURST: (GPT_SUNBURST + "/text-to-image", GPT_SUNBURST + "/edit"),
+         FLUX3: (FLUX3 + "/text-to-image", FLUX3 + "/edit-image"),
+         FLUX3_FAST: (FLUX3_FAST + "/text-to-image", FLUX3_FAST + "/edit-image"),
+         KLEIN: (KLEIN + "/text-to-image", KLEIN + "/edit-image")}
+#: The families that draw one picture a request, so a set is asked for a request each.
+ONE_A_REQUEST = ("flux2", "flux3")
+
 #: Each shape as Nano Banana's aspect ratio. `auto` is left out of the request.
 RATIOS = {"square": "1:1", "landscape": "3:2", "portrait": "2:3", "wide": "16:9",
           "tall": "9:16"}
-#: Each shape as FLUX.2's size by name.
+#: Each shape as FLUX's size by name.
 SIZES = {"square": "square_hd", "landscape": "landscape_4_3", "portrait": "portrait_4_3",
          "wide": "landscape_16_9", "tall": "portrait_16_9"}
-#: Nano Banana Pro's resolution, by the quality asked for; its own choice is 1K.
+#: Each shape as a size of its own, for GPT Image.
+GPT_SIZES = {"square": {"width": 1024, "height": 1024},
+             "landscape": {"width": 1536, "height": 1024},
+             "portrait": {"width": 1024, "height": 1536},
+             "wide": {"width": 1536, "height": 864},
+             "tall": {"width": 864, "height": 1536}}
+#: Nano Banana's and FLUX 3.1's resolution, by the quality asked for; their own choice is 1K.
 RESOLUTIONS = {"high": "2K", "max": "4K"}
+
+
+def path_for(model: str, editing: bool) -> str:
+    """Where at fal this model draws a new picture, or one from pictures handed in."""
+    pair = PATHS.get(model) or (model, model + "/edit")
+    return pair[1] if editing else pair[0]
+
 
 #: How long one picture may take: Nano Banana Pro at 4K takes a minute or more.
 TIMEOUT = 360.0
@@ -90,10 +145,10 @@ def _client_for():
     return _client
 
 
-def _key(cfg) -> str:
+def _key(cfg, org_id: str | None = None) -> str:
     from . import providerkeys
 
-    return providerkeys.key("fal", None, cfg)
+    return providerkeys.key("fal", org_id, cfg)
 
 
 def _base(cfg) -> str:
@@ -106,19 +161,36 @@ def _data_url(data: bytes, media_type: str) -> str:
 
 def body_for(ask: Ask, model: str, count: int) -> dict:
     """What one request to fal says: the words, the pictures handed in, the shape."""
+    family = FAMILY.get(model, "nano")
     body: dict = {"prompt": prompt_for(ask), "output_format": "png"}
     if ask.images:
         body["image_urls"] = [_data_url(one.data, one.media_type) for one in ask.images]
-    if model == FLUX2:
+    if family == "flux2":
         if ask.shape in SIZES:
             body["image_size"] = SIZES[ask.shape]
         elif ask.editing:
             body["image_size"] = "auto"
         return body
+    if family == "flux3":
+        if ask.shape in RATIOS:
+            body["aspect_ratio"] = RATIOS[ask.shape]
+        if ask.quality in RESOLUTIONS:
+            body["resolution"] = RESOLUTIONS[ask.quality].lower()
+        return body
     body["num_images"] = count
+    if family == "klein":
+        body["image_size"] = SIZES.get(ask.shape, "square_hd")
+        return body
+    if family == "gpt":
+        body["image_size"] = GPT_SIZES.get(ask.shape, "auto")
+        body["quality"] = ask.quality or "auto"
+        body["background"] = ask.background or "auto"
+        if ask.mask and ask.source is not None and model == GPT_FLARE:
+            body["mask_url"] = _data_url(ask.mask, "image/png")
+        return body
     if ask.shape in RATIOS:
         body["aspect_ratio"] = RATIOS[ask.shape]
-    if model == NANO_PRO and ask.quality in RESOLUTIONS:
+    if model in (NANO_PRO, NANO_21) and ask.quality in RESOLUTIONS:
         body["resolution"] = RESOLUTIONS[ask.quality]
     return body
 
@@ -157,12 +229,16 @@ class FalImages(Provider):
     name = "fal"
     label = "fal"
 
+    def __init__(self, org_id: str | None = None) -> None:
+        #: Whose key: an organisation's own, typed on the Models page, wins over FAL_KEY.
+        self.org = org_id
+
     def ready(self, cfg) -> bool:
-        return bool(_key(cfg))
+        return bool(_key(cfg, self.org))
 
     def why_not(self, cfg) -> str:
-        return ("Nano Banana and FLUX are drawn through fal, and this server has no fal key. "
-                "Add FAL_KEY to its environment.")
+        return ("GPT Image, Nano Banana and FLUX are drawn through fal, and there is no fal "
+                "key here. Add one under Pictures and video on the Models page.")
 
     def models(self) -> list[Model]:
         return list(MODELS)
@@ -172,8 +248,8 @@ class FalImages(Provider):
 
     async def make(self, ask: Ask, cfg, partial=None) -> list[Made]:
         model = ask.model or self.default_model(ask.editing)
-        path = model + ("/edit" if ask.editing else "")
-        if model == FLUX2:
+        path = path_for(model, ask.editing)
+        if FAMILY.get(model) in ONE_A_REQUEST:
             asks = [self._ask(cfg, path, body_for(ask, model, 1), model, ask)
                     for _ in range(ask.count)]
         else:
@@ -198,7 +274,7 @@ class FalImages(Provider):
         client = _client_for()
         try:
             response = await client.post(f"{_base(cfg)}/{path}", json=body,
-                                         headers={"Authorization": f"Key {_key(cfg)}"})
+                                         headers={"Authorization": f"Key {_key(cfg, self.org)}"})
         except httpx.TimeoutException as exc:
             raise ImageFailed("fal took too long to draw it. Try again.", retry=True) from exc
         except httpx.HTTPError as exc:

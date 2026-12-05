@@ -809,6 +809,12 @@ function picModel(id, editing) {
   return p.models[0];
 }
 
+// The Models page read again: its picture choices are this page's defaults from now on.
+window.addEventListener('rouh:pictures', function (e) {
+  var o = /** @type {CustomEvent} */ (e).detail;
+  if (o && o.providers) picturesReady(o);
+});
+
 function picturesReady(o) {
   PICS.options = o || null;
   var btn = $('pictureBtn');
@@ -826,9 +832,9 @@ function picChoice() {
   if (PICS.choice) return PICS.choice;
   var kept = null;
   try { kept = safeParse(localStorage.getItem(PIC_KEY) || ''); } catch (e) { kept = null; }
-  PICS.choice = { model: '', shape: 'auto', quality: 'auto', count: 1, background: 'auto' };
+  PICS.choice = { model: '', modelFrom: '', shape: 'auto', quality: 'auto', count: 1, background: 'auto' };
   if (kept && typeof kept === 'object') {
-    ['model', 'shape', 'quality', 'count', 'background'].forEach(function (k) {
+    ['model', 'modelFrom', 'shape', 'quality', 'count', 'background'].forEach(function (k) {
       if (kept[k] != null) PICS.choice[k] = kept[k];
     });
   }
@@ -858,6 +864,7 @@ function picFill() {
   var p = picProvider();
   if (!p) return;
   var c = picChoice();
+  if (c.model && c.modelFrom !== p.default_model) c.model = '';
   fillPick($('picModel'), p.models.map(function (m) {
     return { id: m.id, label: m.label, title: m.note };
   }), c.model || p.default_model);
@@ -875,6 +882,8 @@ function picFill() {
     return { id: b.id, label: b.id === 'auto' ? 'Any background' :
              b.id === 'transparent' ? 'Transparent' : b.label + ' background' };
   }), c.background);
+  // A model that only lets the background be its own choice has nothing to pick here.
+  $('picBackground').hidden = m.backgrounds.length < 2;
 }
 
 ['picModel', 'picShape', 'picQuality', 'picCount', 'picBackground'].forEach(function (id) {
@@ -882,7 +891,11 @@ function picFill() {
   if (!sel) return;
   sel.addEventListener('change', function () {
     var c = picChoice();
-    c.model = $('picModel').value;
+    var p = picProvider();
+    // The model is this device's own only once it differs from the Models page's choice, and
+    // only until that choice changes (`rouh/media.py`): a pick there reaches every device.
+    c.model = p && $('picModel').value === p.default_model ? '' : $('picModel').value;
+    c.modelFrom = p ? p.default_model : '';
     c.shape = $('picShape').value;
     c.quality = $('picQuality').value;
     c.count = Number($('picCount').value) || 1;

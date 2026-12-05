@@ -14,6 +14,11 @@ OpenAI's: they speak in an `Ask` and get back `Made` pictures, and a second
 provider is a second class with the same three methods, registered in
 `PROVIDERS`, with nothing on the chat side touched.
 
+Petar, 5 December 2026: "Model choice for media, like it already has for text." So the model a
+picture is drawn with by default is the Models page's, under Pictures and video
+(`rouh/media.py`): the page and the tools are handed every provider set up here as one
+(`Router`), whose defaults are those choices.
+
 What a picture is, once it is made
 ----------------------------------
 
@@ -250,6 +255,10 @@ class Provider:
     def default_model(self, editing: bool) -> str:
         return self.models()[0].id
 
+    def who(self, model_id: str) -> str:
+        """Whose model this is: the provider that draws with it."""
+        return self.name
+
     def model(self, wanted: str, editing: bool) -> Model:
         known = {m.id: m for m in self.models()}
         return known.get(wanted) or known[self.default_model(editing)]
@@ -258,65 +267,147 @@ class Provider:
         raise NotImplementedError
 
 
-def _openai() -> Provider:
+def _openai(org_id=None) -> Provider:
     from .imaging_openai import OpenAIImages
     return OpenAIImages()
 
 
-def _fal() -> Provider:
+def _fal(org_id=None) -> Provider:
     from .imaging_fal import FalImages
-    return FalImages()
+    return FalImages(org_id)
 
 
-#: Every provider, by name, in the order they are offered. fal, since 5 December
-#: 2026, is one key for Google's Nano Banana and Black Forest Labs' FLUX, the
-#: models that draw best from several pictures handed in (`imaging_fal.py`).
+#: Every provider, by name. fal, since 5 December 2026, is one key for GPT Image, Google's
+#: Nano Banana and Black Forest Labs' FLUX (`imaging_fal.py`). Which one draws by default is
+#: the Models page's choice (`media.pick`), not this order: see `Router`.
 PROVIDERS = {"openai": _openai, "fal": _fal}
 
 
-def providers() -> list[Provider]:
-    return [make() for make in PROVIDERS.values()]
+def providers(org_id: str | None = None) -> list[Provider]:
+    return [make(org_id) for make in PROVIDERS.values()]
 
 
-def provider_for(cfg, name: str = "", model: str = "") -> Provider:
-    """The provider asked for, or the one that draws with the model asked for,
-    or the first one that is set up here.
+class Router(Provider):
+    """Every provider set up here as one: what the picture controls and the tools are handed.
+
+    Petar, 5 December 2026: "Model choice for media, like it already has for text." Its models
+    are all of theirs, its default is the model the Models page has for making or changing
+    pictures (`rouh/media.py`), and a picture is drawn by the provider whose model was picked.
+    With more than one provider set up, each model's label says whose it is.
+    """
+
+    name = "media"
+    label = "Pictures"
+
+    def __init__(self, cfg, org_id: str | None = None) -> None:
+        self.cfg = cfg
+        self.org = org_id
+        self.every = providers(org_id)
+        self.inner = [one for one in self.every if one.ready(cfg)]
+
+    def ready(self, cfg=None) -> bool:
+        return bool(self.inner)
+
+    def why_not(self, cfg=None) -> str:
+        from . import media
+
+        return media.why_none("picture")
+
+    def _owned(self) -> list:
+        many = len(self.inner) > 1
+        out = []
+        for one in self.inner:
+            for m in one.models():
+                if many:
+                    m = Model(**{**m.__dict__, "label": f"{m.label} · {one.label}"})
+                out.append((m, one))
+        return out
+
+    def models(self) -> list[Model]:
+        return [m for m, _ in self._owned()]
+
+    def owner(self, model_id: str) -> Provider:
+        for m, one in self._owned():
+            if m.id == model_id:
+                return one
+        if not self.inner:
+            raise ImageFailed(self.why_not())
+        return self.owner(self.default_model(False)) if model_id else self.inner[0]
+
+    def who(self, model_id: str) -> str:
+        return self.owner(model_id).name
+
+    def default_model(self, editing: bool) -> str:
+        from . import media
+
+        known = {m.id for m in self.models()}
+        try:
+            got = media.pick("picture_edit" if editing else "picture", self.org, self.cfg)
+        except Exception:                  # noqa: BLE001 - the first one set up still draws
+            log.exception("the media choice could not be read")
+            got = None
+        if got is not None and got.id in known:
+            return got.id
+        if self.inner:
+            return self.inner[0].default_model(editing)
+        raise ImageFailed(self.why_not())
+
+    async def make(self, ask: Ask, cfg, partial=None) -> list[Made]:
+        one = self.owner(ask.model or self.default_model(ask.editing))
+        try:
+            return await one.make(ask, cfg, partial)
+        except (ImageFailed, asyncio.CancelledError):
+            raise
+        except Exception as exc:                   # noqa: BLE001 - said, not raised
+            log.exception("making a picture with %s failed", one.name)
+            raise ImageFailed(f"{one.label} could not make the picture: {exc}") from exc
+
+
+def router(cfg, org_id: str | None = None) -> Router:
+    """Every provider set up here, as one, for this organisation (`modeldefaults.org_now`)."""
+    if org_id is None:
+        from .modeldefaults import org_now
+
+        try:
+            org_id = org_now()
+        except Exception:                  # noqa: BLE001 - no database: the environment's keys
+            org_id = None
+    return Router(cfg, org_id)
+
+
+def provider_for(cfg, name: str = "", org_id: str | None = None, model: str = "") -> Provider:
+    """The provider asked for by name, or every one set up here as one (`Router`), which
+    draws with the model asked for when one set up here has it, and otherwise with the
+    Models page's choice.
 
     Raises ImageFailed with what to do when none is.
     """
-    every = providers()
-    if model and not name:
-        for one in every:
-            if one.ready(cfg) and any(m.id == model for m in one.models()):
-                return one
-    if name:
-        for one in every:
+    if name and name != Router.name:
+        for one in providers(org_id):
             if one.name == name:
                 if not one.ready(cfg):
                     raise ImageFailed(one.why_not(cfg))
                 return one
         raise ImageFailed(f"There is no picture provider called {name}.")
-    for one in every:
-        if one.ready(cfg):
-            return one
-    raise ImageFailed(every[0].why_not(cfg) if every else "No picture provider is set up.")
+    every = router(cfg, org_id)
+    if not every.ready():
+        raise ImageFailed(every.why_not())
+    return every
 
 
-def options(cfg) -> dict:
-    """What the page's picture controls offer, built from what each provider says."""
-    out = []
-    for one in providers():
-        ready = one.ready(cfg)
-        out.append({
-            "name": one.name,
-            "label": one.label,
-            "ready": ready,
-            "why_not": "" if ready else one.why_not(cfg),
-            "models": [m.said() for m in one.models()],
-            "default_model": one.default_model(False),
-            "default_edit_model": one.default_model(True),
-        })
-    return {"providers": out, "most": MOST, "prompt_max": PROMPT_MAX}
+def options(cfg, org_id: str | None = None) -> dict:
+    """What the page's picture controls offer: one provider, every one set up here as one, with
+    the Models page's choices as its defaults (`Router`)."""
+    every = router(cfg, org_id)
+    ready = every.ready()
+    out = {"name": every.name, "label": every.label, "ready": ready,
+           "why_not": "" if ready else every.why_not(), "models": [], "default_model": "",
+           "default_edit_model": ""}
+    if ready:
+        out.update(models=[m.said() for m in every.models()],
+                   default_model=every.default_model(False),
+                   default_edit_model=every.default_model(True))
+    return {"providers": [out], "most": MOST, "prompt_max": PROMPT_MAX}
 
 
 def ask_from(said: dict, *, provider: Provider, editing: bool) -> Ask:
@@ -582,7 +673,8 @@ def caption(provider: Provider, ask: Ask) -> str:
 def _made(provider: Provider, ask: Ask, one: Made, *, set_id: str, index: int,
           count: int, extra: dict | None) -> dict:
     made = {
-        "kind": "drawn", "by": provider.name, "model": one.model or ask.model,
+        "kind": "drawn", "by": provider.who(one.model or ask.model),
+        "model": one.model or ask.model,
         "prompt": ask.prompt, "shape": ask.shape, "quality": ask.quality,
         "background": ask.background, "width": one.width, "height": one.height,
         "set": set_id, "index": index, "of": count,
