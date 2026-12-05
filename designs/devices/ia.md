@@ -12,3 +12,11 @@ One page, /devices. A person has 0-3 phones; one page holds every journey withou
 Journey walk: 1 = Add phone (1) + Confirm (2). 2 = the headline (0). 3 = Remove (1) + Remove in the sheet (2). 4 = Permissions (1) + switch (2) - target revised to 2 presses (folded to keep the phone block short). 5 = Refuse (1). 6 = Make a new code (1). 7 = Rename (1), type, Save (2).
 
 Must keep -> where: QR with time left -> pairing panel; confirm/refuse -> pairing panel request; name/model/paired/last seen/notifications -> phone block; rename/remove -> phone block actions; permissions -> phone block disclosure; test -> phone block; relay honesty -> headline + travel line.
+
+## Moved inside Rouh (5 December 2026, step 218-13, small tier)
+
+Petar: "can the devices be an embedded page as part of the entire framework? currently it seems like it loads totally separate page outside of our current layout".
+Devices is now a section of Anatomy, Connections > Devices, at `/anatomy/connections/devices`, inside Rouh's own page: the conversation and the menu stay beside it, and Anatomy's head (Back to Connections, the name Devices, Close) replaces the page's own h1 and Back to Rouh.
+Machine's Devices link opens it there; `/devices` sends on to it, so links already given out still work.
+The section is the same: the verdict and Add phone, the QR whole on white with its 4-module quiet zone, the clock, the three steps and Close, the confirm with key print, the phones, permissions, Send a test, Rename, Remove.
+It uses Rouh's tokens (`app.css`, dark) at Anatomy's type scale, and every class is `dv-`; the prototype's `build.py` stands Rouh's tokens in for it.

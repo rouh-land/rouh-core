@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Devices: the person's phones with Rouh Mobile (devices.html, rouh/web/mobile.py, rouh/mobile.py, task 218).
-// The page reads /api/devices/phones while it is open, and every two seconds only while a pairing waits for a phone.
+// Anatomy, Connections, Devices: the person's phones with Rouh Mobile (rouh/web/mobile.py, rouh/mobile.py, task 218),
+// at /anatomy/connections/devices. A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13),
+// drawn into #dvPage; until then a page of its own at /devices, which now sends on here.
+// Anatomy tells it when it shows and when it is left (`settingsPages` in app/runs.js, window.RouhDevices): it reads
+// /api/devices/phones while it shows, and every two seconds only while a pairing waits for a phone.
 // window.DEVICES_FAKE (the prototype in designs/devices/) stands in for the server with the same answers.
 (function () {
   "use strict";
@@ -29,6 +32,7 @@
       headers: method === "GET" ? {} : { "Content-Type": "application/json" },
       body: method === "GET" ? undefined : JSON.stringify(body || {}),
     });
+    if (r.status === 401) { location.href = "/login"; return {}; }
     let data = {};
     try { data = await r.json(); } catch (e) { data = {}; }
     if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
@@ -76,7 +80,7 @@
     svg.append(p);
     return svg;
   }
-  const state = (kind, words) => el("span", { class: `state ${kind}` }, shape(kind), words);
+  const state = (kind, words) => el("span", { class: `dv-state dv-${kind}` }, shape(kind), words);
   function phoneGlyph() {
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
@@ -91,6 +95,7 @@
   let renaming = null;      // a phone id
   let openPerms = new Set();
   let poll = null, tick = null;
+  let open = false;           // whether Anatomy shows this section now
 
   const live = () => DATA.phones.filter((p) => p.state === "paired");
   const waiting = () => DATA.phones.filter((p) => p.state === "waiting");
@@ -124,61 +129,61 @@
   // --- drawing ---------------------------------------------------------------------------------------
   function draw() {
     const [loud, quiet] = verdict();
-    const v = $("#verdict");
-    v.replaceChildren(loud, el("span", { class: "quiet" }, quiet));
+    const v = $("#dvVerdict");
+    v.replaceChildren(loud, el("span", { class: "dv-quiet" }, quiet));
     // The pairing panel has its own actions while it is open: one primary button on the page.
-    $("#addPhone").hidden = Boolean(waiting().length || pairing || renaming);
+    $("#dvAddPhone").hidden = Boolean(waiting().length || pairing || renaming);
     drawPairing();
     drawPhones();
     drawTravel();
   }
 
   function drawPairing() {
-    const box = $("#pairing");
+    const box = $("#dvPairing");
     const asked = waiting()[0];
     if (!pairing && !asked) { box.hidden = true; box.replaceChildren(); return; }
     box.hidden = false;
     if (asked) {
       const left = Math.max(0, Math.round((asked.expires_at || 0) - now()));
       box.replaceChildren(
-        el("h2", { id: "pairTitle", text: "A phone asked to pair" }),
-        el("div", { class: "ask" },
-          el("p", { class: "ask-title", text: asked.name }),
-          el("dl", { class: "facts" },
+        el("h2", { id: "dvPairTitle", text: "A phone asked to pair" }),
+        el("div", { class: "dv-ask" },
+          el("p", { class: "dv-ask-title", text: asked.name }),
+          el("dl", { class: "dv-facts" },
             el("dt", { text: "Phone" }), el("dd", { text: modelOf(asked) }),
             el("dt", { text: "Asked" }), el("dd", { text: ago(asked.created_at) }),
-            el("dt", { text: "Key print" }), el("dd", { class: "mono", text: asked.key_print }),
+            el("dt", { text: "Key print" }), el("dd", { class: "dv-mono", text: asked.key_print }),
           ),
-          el("p", { class: "clock-words", text: "If this is the phone in your hand, it shows the same key print in Rouh Mobile." }),
-          el("div", { class: "pair-actions" },
-            el("button", { class: "primary", type: "button", id: "confirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, "Confirm this phone"),
-            el("button", { class: "secondary", type: "button", onclick: () => act(asked, "refuse", "Refused. That phone can't reach your Rouh.") }, "Refuse"),
+          el("p", { class: "dv-clock-words", text: "If this is the phone in your hand, it shows the same key print in Rouh Mobile." }),
+          el("div", { class: "dv-pair-actions" },
+            el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, "Confirm this phone"),
+            el("button", { class: "dv-secondary", type: "button", onclick: () => act(asked, "refuse", "Refused. That phone can't reach your Rouh.") }, "Refuse"),
           ),
-          el("p", { class: "clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
+          el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
         ),
       );
       return;
     }
     const left = Math.max(0, Math.round(pairing.expires_at - now()));
     const gone = left <= 0;
-    const qr = el("div", { class: gone ? "qr gone" : "qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
+    const qr = el("div", { class: gone ? "dv-qr dv-gone" : "dv-qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
     if (!gone) qr.innerHTML = pairing.qr;
     box.replaceChildren(
-      el("h2", { id: "pairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
-      el("div", { class: "pair-body" }, qr,
-        el("div", { class: "pair-side" },
+      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
+      el("div", { class: "dv-pair-body" }, qr,
+        el("div", { class: "dv-pair-side" },
           gone
-            ? el("p", { class: "clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
-            : el("ol", { class: "steps" },
+            ? el("p", { class: "dv-clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
+            : el("ol", { class: "dv-steps" },
                 el("li", { text: "Open Rouh Mobile on your phone." }),
                 el("li", { text: "Press Scan and point it at this code." }),
                 el("li", { text: "Confirm the phone here when it shows up." })),
-          gone ? null : el("div", { class: "clock" },
-            el("p", { class: "clock-words", id: "clockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone."),
-            el("div", { class: "bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
-          el("div", { class: "pair-actions" },
-            gone ? el("button", { class: "primary", type: "button", onclick: start }, "Make a new code")
-                 : el("button", { class: "secondary", type: "button", onclick: stopPairing }, "Close")),
+          gone ? null : el("div", { class: "dv-clock" },
+            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone."),
+            el("div", { class: "dv-bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
+          el("div", { class: "dv-pair-actions" },
+            gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
+                 : el("button", { class: "dv-secondary", type: "button", onclick: stopPairing }, "Close")),
         )),
     );
   }
@@ -192,55 +197,55 @@
   }
 
   function drawPhones() {
-    const list = $("#phoneList");
+    const list = $("#dvPhoneList");
     const phones = live();
-    $("#phonesTitle").textContent = phones.length === 1 ? "Your phone" : "Your phones";
-    $("#phones").hidden = !phones.length;
-    $("#empty").hidden = Boolean(phones.length || waiting().length || pairing);
+    $("#dvPhonesTitle").textContent = phones.length === 1 ? "Your phone" : "Your phones";
+    $("#dvPhones").hidden = !phones.length;
+    $("#dvEmpty").hidden = Boolean(phones.length || waiting().length || pairing);
     list.replaceChildren(...phones.map(phoneBlock));
     const gone = removed();
-    $("#removed").hidden = !gone.length;
-    $("#removedCount").textContent = `Removed (${gone.length})`;
-    $("#removedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
+    $("#dvRemoved").hidden = !gone.length;
+    $("#dvRemovedCount").textContent = `Removed (${gone.length})`;
+    $("#dvRemovedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
   }
 
   function phoneBlock(p) {
     const on = DATA.grants.filter((g) => p.grants[g.id]).length;
-    const perms = el("details", { class: "perms", open: openPerms.has(p.id) },
-      el("summary", {}, "Permissions ", el("span", { class: "count", text: `${on} of ${DATA.grants.length} on` })),
-      el("ul", { class: "perm-list" }, ...DATA.grants.map((g) => {
-        const id = `g-${p.id}-${g.id}`;
-        return el("li", { class: "perm" },
-          el("label", { for: id }, g.words, el("span", { class: "sub", text: GRANT_SUB[g.id] || "" })),
-          el("input", { type: "checkbox", role: "switch", class: "switch", id, checked: Boolean(p.grants[g.id]),
+    const perms = el("details", { class: "dv-perms", open: openPerms.has(p.id) },
+      el("summary", {}, "Permissions ", el("span", { class: "dv-count", text: `${on} of ${DATA.grants.length} on` })),
+      el("ul", { class: "dv-perm-list" }, ...DATA.grants.map((g) => {
+        const id = `dv-g-${p.id}-${g.id}`;
+        return el("li", { class: "dv-perm" },
+          el("label", { for: id }, g.words, el("span", { class: "dv-sub", text: GRANT_SUB[g.id] || "" })),
+          el("input", { type: "checkbox", role: "switch", class: "dv-switch", id, checked: Boolean(p.grants[g.id]),
             onchange: (e) => grant(p, g, e.target.checked) }));
       })),
-      el("p", { class: "perm-note", text: "The phone asks you too, the first time Rouh needs each one." }));
+      el("p", { class: "dv-perm-note", text: "The phone asks you too, the first time Rouh needs each one." }));
     perms.addEventListener("toggle", () => { if (perms.open) openPerms.add(p.id); else openPerms.delete(p.id); });
     const head = renaming === p.id
-      ? el("form", { class: "rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#name-${p.id}`).value); } },
-          el("label", { for: `name-${p.id}`, text: "Name of this phone" }),
-          el("input", { id: `name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
-          el("button", { class: "primary", type: "submit" }, "Save"),
-          el("button", { class: "secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
-      : el("div", {}, el("h3", { class: "phone-name", text: p.name }),
-          el("p", { class: "phone-model", text: modelOf(p) }));
-    return el("article", { class: "phone", "aria-label": p.name },
-      el("div", { class: "phone-top" }, el("div", { class: "glyph" }, phoneGlyph()), head),
-      el("dl", { class: "lines" },
+      ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
+          el("label", { for: `dv-name-${p.id}`, text: "Name of this phone" }),
+          el("input", { id: `dv-name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
+          el("button", { class: "dv-primary", type: "submit" }, "Save"),
+          el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
+      : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
+          el("p", { class: "dv-phone-model", text: modelOf(p) }));
+    return el("article", { class: "dv-phone", "aria-label": p.name },
+      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, phoneGlyph()), head),
+      el("dl", { class: "dv-lines" },
         el("dt", { text: "Notifications" }), el("dd", {}, notifLine(p)),
         el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
-      renaming === p.id ? null : el("div", { class: "phone-actions" },
-        el("button", { class: "secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
-        el("button", { class: "quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#name-${p.id}`).focus(); } }, "Rename"),
-        el("button", { class: "quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
+        el("button", { class: "dv-secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
       perms);
   }
 
   function drawTravel() {
     const relay = DATA.relay || {};
-    const t = $("#travel");
+    const t = $("#dvTravel");
     const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
     t.hidden = !live().length;
     t.replaceChildren(
@@ -252,21 +257,22 @@
   // --- what a press does -------------------------------------------------------------------------------
   let toastTimer = null;
   function toast(words, undo) {
-    const t = $("#toast");
+    const t = $("#dvToast");
     t.replaceChildren(el("p", { text: words }));
     if (undo) t.append(el("button", { type: "button", onclick: () => { hideToast(); undo(); } }, "Undo"));
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, 6000);
   }
-  function hideToast() { $("#toast").hidden = true; }
+  function hideToast() { $("#dvToast").hidden = true; }
 
   async function load() {
+    if (!open) return;
     try {
       DATA = await call("GET", "/api/devices/phones");
-      $("#loadSaid").hidden = true;
+      $("#dvLoadSaid").hidden = true;
     } catch (e) {
-      const s = $("#loadSaid"); s.textContent = e.message; s.hidden = false;
+      const s = $("#dvLoadSaid"); s.textContent = e.message; s.hidden = false;
     }
     if (pairing && waiting().length) pairing = null;
     draw();
@@ -274,7 +280,7 @@
   }
 
   function keepPolling() {
-    const wait = Boolean((pairing && pairing.expires_at > now()) || waiting().length);
+    const wait = open && Boolean((pairing && pairing.expires_at > now()) || waiting().length);
     if (wait && !poll) poll = setInterval(() => { if (!document.hidden) load(); }, 2000);
     if (!wait && poll) { clearInterval(poll); poll = null; }
     if (wait && !tick) tick = setInterval(() => { if (pairing && pairing.expires_at <= now()) { draw(); keepPolling(); } else drawPairing(); }, 1000);
@@ -286,10 +292,10 @@
       pairing = await call("POST", "/api/devices/phones/add");
       draw();
       keepPolling();
-      const t = $("#pairTitle"); if (t) { t.tabIndex = -1; t.focus(); }
+      const t = $("#dvPairTitle"); if (t) { t.tabIndex = -1; t.focus(); }
     } catch (e) { toast(e.message); }
   }
-  function stopPairing() { pairing = null; draw(); keepPolling(); $("#addPhone").focus(); }
+  function stopPairing() { pairing = null; draw(); keepPolling(); $("#dvAddPhone").focus(); }
 
   async function act(p, what, words, body) {
     try {
@@ -303,7 +309,7 @@
     try {
       await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/grant`, { grant: g.id, on });
       await load();
-      const sw = document.getElementById(`g-${p.id}-${g.id}`); if (sw) sw.focus();  // keep the keyboard's place
+      const sw = document.getElementById(`dv-g-${p.id}-${g.id}`); if (sw) sw.focus();  // keep the keyboard's place
       toast(`${g.words}: ${on ? "on" : "off"} for ${p.name}.`, () => grant(p, g, !on));
     } catch (e) { toast(e.message); await load(); }
   }
@@ -325,17 +331,38 @@
     } catch (e) { toast(e.message); }
   }
   function askRemove(p) {
-    const d = $("#removeSheet");
-    $("#removeTitle").textContent = `Remove ${p.name}?`;
-    $("#removeGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
+    const d = $("#dvRemoveSheet");
+    $("#dvRemoveTitle").textContent = `Remove ${p.name}?`;
+    $("#dvRemoveGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
     d.showModal();
-    $("#removeCancel").focus();
+    $("#dvRemoveCancel").focus();
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    $("#addPhone").addEventListener("click", start);
-    $("#removeCancel").addEventListener("click", () => $("#removeSheet").close());
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && poll) load(); });
-    load();
-  });
+  function wire() {
+    $("#dvAddPhone").addEventListener("click", start);
+    $("#dvRemoveCancel").addEventListener("click", () => $("#dvRemoveSheet").close());
+    document.addEventListener("visibilitychange", () => { if (open && !document.hidden && poll) load(); });
+  }
+
+  // What Anatomy calls: shown when the section opens, hidden when it is left. A code still running is kept,
+  // so coming back within its 5 minutes shows it again with the time it has left.
+  window.RouhDevices = {
+    shown() {
+      if (open) return;
+      open = true;
+      load();
+    },
+    hidden() {
+      if (!open) return;
+      open = false;
+      keepPolling();
+      hideToast();
+      const d = $("#dvRemoveSheet"); if (d && d.open) d.close();
+    },
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+  // The prototype (designs/devices/) is the section alone, always showing.
+  if (window.DEVICES_FAKE) window.RouhDevices.shown();
 })();

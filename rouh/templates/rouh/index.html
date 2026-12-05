@@ -155,6 +155,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "huepage.css" %}">
 <link rel="stylesheet" href="{% asset "teamspage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
+<link rel="stylesheet" href="{% asset "devicespage.css" %}">
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
 <link rel="stylesheet" href="{% asset "draftedits.css" %}">
@@ -3853,6 +3854,46 @@ with {% asset %}, which gives it its hashed address.
                  dreamepage.js draws it from /api/settings/dreame. {% endcomment %}
             <div id="dreameBody" class="hb-body" aria-busy="false"></div>
           </div>
+          <div class="settings-section" data-section="devices" hidden>
+            {% comment %} Devices: the person's phones with Rouh Mobile (`rouh/mobile.py`,
+                 `rouh/web/mobile.py`, task 218): pair one by a QR that works once for 5
+                 minutes, confirm it by its key print, rename, remove, its five permissions and
+                 a test notification. A page of its own at /devices until 5 December 2026, when
+                 Petar asked for it inside Rouh's layout ("can the devices be an embedded page as
+                 part of the entire framework?", step 218-13); /devices sends on here.
+                 devicespage.js draws it from /api/devices/phones while it shows. {% endcomment %}
+            <div class="dv" id="dvPage">
+              <header class="dv-head">
+                <p class="dv-verdict" id="dvVerdict" aria-live="polite">Looking for your phones...</p>
+                <button type="button" class="dv-primary" id="dvAddPhone">Add phone</button>
+              </header>
+              <p class="dv-said-bad" id="dvLoadSaid" role="alert" hidden></p>
+              <section class="dv-pairing" id="dvPairing" aria-labelledby="dvPairTitle" hidden></section>
+              <section class="dv-empty" id="dvEmpty" hidden>
+                <h2>Rouh on your phone</h2>
+                <p>Rouh Mobile shows this Rouh on your phone, brings its notifications to the lock screen, and lets you approve with Face ID or your fingerprint. The phone holds its own key, and you can remove it here at any time.</p>
+                <p>Rouh Mobile is in testing and not in the App Store yet: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</p>
+              </section>
+              <section class="dv-phones" id="dvPhones" aria-labelledby="dvPhonesTitle" hidden>
+                <h2 id="dvPhonesTitle">Your phones</h2>
+                <div id="dvPhoneList" class="dv-phones"></div>
+                <p class="dv-travel" id="dvTravel"></p>
+              </section>
+              <details class="dv-removed" id="dvRemoved" hidden>
+                <summary id="dvRemovedCount">Removed</summary>
+                <ul id="dvRemovedList"></ul>
+              </details>
+              <dialog class="dv-sheet" id="dvRemoveSheet" aria-labelledby="dvRemoveTitle">
+                <h2 id="dvRemoveTitle">Remove this phone?</h2>
+                <p>It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
+                <div class="dv-sheet-actions">
+                  <button type="button" class="dv-secondary" id="dvRemoveCancel">Cancel</button>
+                  <button type="button" class="dv-primary" id="dvRemoveGo">Remove phone</button>
+                </div>
+              </dialog>
+              <div class="dv-toast" id="dvToast" role="status" aria-live="polite" hidden></div>
+            </div>
+          </div>
           <div class="settings-section" data-section="mcp" hidden>
             {% comment %} MCP servers (`rouh/mcp_servers.py`). Petar, 15 November 2026: "somewhere in
                  anatomy we should have mcps and ability to easily connect one." What MCP is, the
@@ -6016,6 +6057,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "huepage.js" %}"></script>
 <script defer src="{% asset "teamspage.js" %}"></script>
 <script defer src="{% asset "dreamepage.js" %}"></script>
+<script defer src="{% asset "devicespage.js" %}"></script>
 <script defer src="{% asset "mcppage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>
 <script defer src="{% asset "draftedits.js" %}"></script>

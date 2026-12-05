@@ -1,6 +1,6 @@
 # Journeys: Devices (tier: full, a new screen)
 
-Each starts on the Devices page (from the side list, Machine, or from the address /devices), on a computer.
+Each starts on Devices, inside Rouh's own page: Machine > Devices in the menu, Anatomy > Connections > Devices, or the address /devices, which sends on to /anatomy/connections/devices (since 5 December 2026, step 218-13). Before that it was a page of its own.
 
 1. **Pair my new phone** (most frequent). Question: how do I get Rouh on my phone? Data: the QR, the minutes left, then the phone that asked. Action: Add phone, scan with Rouh Mobile, Confirm. Target: 2 presses on the computer, under 60 s end to end.
 2. **Is my phone getting Rouh's notifications?** (most frequent after pairing). Data: the phone's notifications state, its last notification and whether it arrived at the relay, last seen. Action: none, or Send a test. Target: the answer in the first sentence, 0 presses, 5 s; a test in 1 press.
@@ -9,3 +9,9 @@ Each starts on the Devices page (from the side list, Machine, or from the addres
 5. **A phone I don't know asked to pair.** Data: its name, model, key print, when. Action: Refuse. Target: 1 press, 5 s.
 6. **The code ran out before I scanned.** Data: "This code ran out". Action: Make a new code. Target: 1 press.
 7. **Give the phone a name I recognise.** Action: Rename, type, save. Target: 3 presses, 10 s.
+
+## Step 218-13 (small tier): Devices inside Rouh's layout
+
+8. **Open Devices without leaving Rouh.** Question: where are my phones? Start: the menu, Machine > Devices, with a conversation open. Data: the Devices section in the canvas, the conversation still beside it. Action: one press. Target: 1 press, 2 s, the chat and the menu still there. Met.
+9. **An old link to /devices still works.** Start: https://<rouh>/devices. Target: lands on Connections > Devices inside Rouh, 0 presses. Met.
+Journeys 1, 3, 5 re-walked inside Rouh: Add phone, the QR (decoded from screenshots at 1440 and 390 px), Confirm with the key print, Remove with its sheet. Met.

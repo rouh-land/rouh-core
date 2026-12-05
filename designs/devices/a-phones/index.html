@@ -1,214 +1,194 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Devices</title>
-<style>/* SPDX-License-Identifier: Apache-2.0 */
-/* Devices: the person's phones with Rouh Mobile (devices.html, devicespage.js, rouh/mobile.py, task 218).
-   Rouh's standalone-page tokens (as the projector's setup page), one blue accent, both themes. */
-:root {
-  color-scheme: dark;
-  --ground: #0a0c10; --panel: #12161c; --raised: #181d25; --line: #232a34; --ink: #e7ecf3; --dim: #9aa6b5;
-  --accent: #5ec2ff; --accent-hover: #86d2ff; --accent-ink: #04121c; --focus: #e7ecf3;
-  --good: #57d9a3; --warn: #ffc46b; --bad: #ff8f86;
-  --qr-ground: #ffffff; --qr-ink: #0a0c10;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+<style>:root { color-scheme: dark; --bg: #0a0c10; --panel: #12161c; --panel-2: #171c24; --line: #232a34; --text: #e7ecf3;
+  --dim: #8d9aac; --accent: #5ec2ff; --accent-ink: #04121c; --good: #57d9a3; --warn: #f2b45e; --bad: #ff7a70;
+  --radius: 14px; --radius-s: 9px; --shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.35);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --r: 14px;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --ground: #f5f7fa; --panel: #ffffff; --raised: #eef2f6; --line: #d5dbe3; --ink: #10161d; --dim: #4c5767;
-    --accent: #0a6aa8; --accent-hover: #08578a; --accent-ink: #ffffff; --focus: #10161d;
-    --good: #12704a; --warn: #8a5a00; --bad: #b3261e;
-  }
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-  --ground: #f5f7fa; --panel: #ffffff; --raised: #eef2f6; --line: #d5dbe3; --ink: #10161d; --dim: #4c5767;
-  --accent: #0a6aa8; --accent-hover: #08578a; --accent-ink: #ffffff; --focus: #10161d;
-  --good: #12704a; --warn: #8a5a00; --bad: #b3261e;
-}
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--sans); }
-.page { width: min(100% - 32px, 760px); margin: 0 auto; padding: 24px 0 64px; display: grid; gap: 28px; }
-a { color: var(--accent); }
-a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible, dialog:focus-visible {
-  outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px;
-}
-[tabindex="-1"]:focus { outline: none; }
-.back { justify-self: start; font-size: 14px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
-.back:hover { text-decoration: underline; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+.proto { width: min(100% - 24px, 820px); margin: 0 auto; padding: 16px 0; display: grid; gap: 14px; }
+.proto-head { display: flex; align-items: baseline; gap: 12px; font-size: 15px; }
+.proto-head a { color: var(--accent); text-decoration: none; }
+.proto-head h3 { margin: 0; font-size: 16px; }
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Anatomy, Connections, Devices: the person's phones with Rouh Mobile (devicespage.js, rouh/web/mobile.py,
+   rouh/mobile.py, task 218). A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13):
+   until then a page of its own at /devices, with tokens of its own. Now Rouh's tokens (`app.css`) and
+   Anatomy's scale, as Your Rouh (`birthpage.css`): one accent, good and warn only beside a shape and a word.
+   Every class is `dv-`, so nothing here reaches the rest of the page. */
+
+.dv { display: grid; gap: 18px; max-width: 760px; padding: 2px 2px 40px; min-width: 0; }
+.dv :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.dv [tabindex="-1"]:focus { outline: none; }
 
 /* The head: the verdict first, then the one primary action. */
-.head { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: end; }
-.head h1 { margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -.015em; grid-column: 1; }
-.verdict { margin: 0; font-size: 19px; line-height: 1.45; grid-column: 1; max-width: 56ch; text-wrap: pretty; }
-.verdict .quiet { color: var(--dim); }
-.head .primary { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.dv-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+.dv-verdict { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text); max-width: 56ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.dv-verdict .dv-quiet { color: var(--dim); }
 @media (max-width: 600px) {
-  .head { grid-template-columns: 1fr; }
-  .head .primary { grid-column: 1; grid-row: auto; justify-self: start; }
+  .dv-head { grid-template-columns: minmax(0, 1fr); }
+  .dv-head .dv-primary { justify-self: start; }
 }
 
-button { font: inherit; cursor: pointer; }
-.primary, .secondary, .quiet-btn {
-  min-height: 44px; padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 16px;
+.dv button { font: inherit; cursor: pointer; }
+.dv-primary, .dv-secondary, .dv-quiet-btn {
+  min-height: 44px; padding: 8px 16px; border-radius: var(--radius-s); font-weight: 600; font-size: 14px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.primary:active, .secondary:active, .quiet-btn:active { transform: translateY(1px); }
-.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-.secondary:hover { border-color: var(--dim); background: var(--raised); }
-.quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
-.quiet-btn:hover { background: var(--raised); }
-button:disabled { opacity: .55; cursor: default; }
+.dv-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.dv-primary:hover { filter: brightness(1.08); }
+.dv-primary:active, .dv-secondary:active, .dv-quiet-btn:active { transform: translateY(1px); }
+.dv-secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.dv-secondary:hover { border-color: var(--dim); background: var(--panel-2); }
+.dv-quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
+.dv-quiet-btn:hover { background: var(--panel-2); }
+.dv button:disabled { opacity: .55; cursor: default; }
+.dv button:disabled:hover { background: transparent; border-color: var(--line); }
+
+.dv-pairing h2, .dv-phones h2, .dv-empty h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
 
 /* The pairing: the QR and its time, then the phone that asked. */
-.pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; display: grid; gap: 20px; }
-.pairing h2, .phones h2, .removed summary { margin: 0; font-size: 20px; line-height: 1.3; }
-.pair-body { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
-@media (max-width: 600px) { .pair-body { grid-template-columns: 1fr; justify-items: start; } }
-.qr { width: 216px; height: 216px; background: var(--qr-ground); color: var(--qr-ink); border-radius: 12px; padding: 8px; display: grid; place-items: center; }
-.qr svg { width: 100%; height: 100%; display: block; }
-.qr.gone { color: transparent; background: var(--raised); border: 1px dashed var(--line); }
-.steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
-.steps li::marker { color: var(--dim); font-weight: 600; }
-.clock { display: grid; gap: 6px; }
-.clock-words { margin: 0; font-variant-numeric: tabular-nums; color: var(--dim); }
-.clock-words strong { color: var(--ink); }
-.bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
-.bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
-.pair-side { display: grid; gap: 16px; min-width: 0; }
-.pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 18px; min-width: 0; }
+.dv-pair-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 600px) { .dv-pair-body { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+/* The code is always dark on white, whatever Rouh's colours, so any phone's camera reads it. */
+.dv-qr { width: 216px; height: 216px; background: #ffffff; color: #0a0c10; border-radius: 12px; padding: 0; display: grid; place-items: center; overflow: hidden; }
+/* The quiet zone is inside the SVG (4 modules each side), so the box adds no padding of its own. */
+.dv-qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+.dv-qr.dv-gone { color: transparent; background: var(--panel-2); border: 1px dashed var(--line); }
+.dv-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; }
+.dv-steps li::marker { color: var(--dim); font-weight: 600; }
+.dv-clock { display: grid; gap: 6px; }
+.dv-clock-words { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.dv-clock-words strong { color: var(--text); }
+.dv-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.dv-bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
+.dv-pair-side { display: grid; gap: 16px; min-width: 0; }
+.dv-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.ask { display: grid; gap: 12px; }
-.ask-title { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
-.facts dt { color: var(--dim); }
-.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.mono { font-family: var(--mono); font-size: 15px; }
+.dv-ask { display: grid; gap: 12px; }
+.dv-ask-title { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+.dv-facts dt { color: var(--dim); }
+.dv-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dv-mono { font-family: var(--mono); font-size: 14px; }
 
 /* The phones. */
-.phones { display: grid; gap: 14px; }
-.phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: grid; gap: 14px; }
-.phone-top { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
-.glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--raised); display: grid; place-items: center; color: var(--dim); }
-.glyph svg { width: 22px; height: 22px; }
-.phone-name { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
-.phone-model { margin: 2px 0 0; color: var(--dim); font-size: 15px; }
-.state { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
-.state svg { width: 12px; height: 12px; flex: none; }
-.state.good { color: var(--good); }
-.state.warn { color: var(--warn); }
-.state.bad { color: var(--bad); }
-.lines { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
-.lines dt { color: var(--dim); }
-.lines dd { margin: 0; min-width: 0; }
+.dv-phones { display: grid; gap: 12px; }
+.dv-phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.dv-phone-top { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dv-glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; color: var(--dim); }
+.dv-glyph svg { width: 22px; height: 22px; }
+.dv-phone-name { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.dv-phone-model { margin: 2px 0 0; color: var(--dim); font-size: 13.5px; }
+.dv-state { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.dv-state svg { width: 12px; height: 12px; flex: none; }
+.dv-state.dv-good { color: var(--good); }
+.dv-state.dv-warn { color: var(--warn); }
+.dv-state.dv-bad { color: var(--bad); }
+.dv-lines { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 14px; }
+.dv-lines dt { color: var(--dim); }
+.dv-lines dd { margin: 0; min-width: 0; }
 @media (max-width: 480px) {
-  .lines, .facts { grid-template-columns: 1fr; gap: 0; }
-  .lines dd, .facts dd { margin-bottom: 8px; }
+  .dv-lines, .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dv-lines dd, .dv-facts dd { margin-bottom: 8px; }
 }
-.phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 480px) { .phone-actions { flex-wrap: nowrap; gap: 4px; } .phone-actions .secondary { padding-inline: 14px; white-space: nowrap; } .phone-actions .quiet-btn { padding-inline: 10px; } }
-.rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.rename input {
-  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--ground); color: var(--ink); font: inherit;
+.dv-phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { .dv-phone-actions { gap: 4px; } .dv-phone-actions .dv-secondary { padding-inline: 14px; white-space: nowrap; } .dv-phone-actions .dv-quiet-btn { padding-inline: 10px; } }
+.dv-rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dv-rename input {
+  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px;
 }
-.rename label { flex: 1 0 100%; color: var(--dim); font-size: 15px; }
+.dv-rename label { flex: 1 0 100%; color: var(--dim); font-size: 13.5px; }
 
-details.perms { border-top: 1px solid var(--line); padding-top: 4px; }
-details.perms > summary {
-  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600;
+details.dv-perms { border-top: 1px solid var(--line); padding-top: 4px; }
+details.dv-perms > summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px;
 }
-details.perms > summary::-webkit-details-marker { display: none; }
-details.perms > summary::before {
-  content: ""; width: 8px; height: 8px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
+details.dv-perms > summary::-webkit-details-marker { display: none; }
+details.dv-perms > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
   transform: rotate(-45deg); transition: transform .15s ease; margin-right: 4px;
 }
-details.perms[open] > summary::before { transform: rotate(45deg); }
-details.perms > summary .count { color: var(--dim); font-weight: 400; }
-.perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
-.perm { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; min-height: 48px; }
-.perm label { cursor: pointer; }
-.perm .sub { display: block; color: var(--dim); font-size: 14px; }
-.switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--raised);
+details.dv-perms[open] > summary::before { transform: rotate(45deg); }
+details.dv-perms > summary .dv-count { color: var(--dim); font-weight: 400; }
+.dv-perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.dv-perm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; font-size: 14px; }
+.dv-perm label { cursor: pointer; }
+.dv-perm .dv-sub { display: block; color: var(--dim); font-size: 13px; }
+.dv-switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--panel-2);
   border: 1px solid var(--line); position: relative; cursor: pointer; margin: 8px 0; transition: background-color .15s ease; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+.dv-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
   background: var(--dim); transition: transform .15s ease, background-color .15s ease; }
-.switch:checked { background: var(--accent); border-color: var(--accent); }
-.switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
-.perm-note { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+.dv-switch:checked { background: var(--accent); border-color: var(--accent); }
+.dv-switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.dv-perm-note { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
 
-.travel { margin: 0; color: var(--dim); font-size: 15px; max-width: 70ch; }
-.travel .state { font-size: 15px; }
+.dv-travel { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.5; max-width: 70ch; }
+.dv-travel .dv-state { font-size: 13.5px; }
 
 /* No phone yet. */
-.empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r); padding: 28px; display: grid; gap: 12px; justify-items: start; }
-.empty h2 { margin: 0; font-size: 20px; }
-.empty p { margin: 0; color: var(--dim); max-width: 60ch; }
+.dv-empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 10px; justify-items: start; }
+.dv-empty p { margin: 0; color: var(--dim); max-width: 60ch; font-size: 14px; line-height: 1.5; }
 
-details.removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 16px; font-weight: 600; }
-.removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; }
+details.dv-removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 14px; font-weight: 600; }
+.dv-removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; font-size: 14px; }
 
 /* The remove sheet and the toast. */
-dialog.sheet { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); padding: 24px; width: min(100% - 32px, 460px); }
-dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
-dialog.sheet h2 { margin: 0 0 8px; font-size: 20px; overflow-wrap: anywhere; }
-dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
-.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
-  justify-content: space-between;
-  background: var(--ink); color: var(--ground); border-radius: 12px; padding: 8px 8px 8px 16px; display: flex; gap: 12px; align-items: center;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); z-index: 10; }
-.toast p { margin: 0; }
-.toast button { background: transparent; border: 0; color: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; text-decoration: underline; }
-.said-bad { color: var(--bad); margin: 0; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+dialog.dv-sheet { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 22px; width: min(100% - 32px, 460px); }
+dialog.dv-sheet::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.dv-sheet h2 { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
+dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-height: 1.5; }
+.dv-sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dv-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
+  justify-content: space-between; z-index: 60;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; font-size: 14px; box-shadow: var(--shadow); }
+.dv-toast[hidden] { display: none; }
+.dv-toast p { margin: 0; }
+.dv-toast button { background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; cursor: pointer; }
+.dv-said-bad { color: var(--bad); margin: 0; font-size: 14px; }
+.dv [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .dv *, .dv-toast { transition: none !important; } }
 </style>
 </head><body>
-<main class="page">
-  <a class="back" href="/">Back to Rouh</a>
-  <header class="head">
-    <h1>Devices</h1>
-    <p class="verdict" id="verdict" aria-live="polite">Looking for your phones...</p>
-    <button type="button" class="primary" id="addPhone">Add phone</button>
+<div class="proto"><div class="proto-head"><a href="#">&lsaquo; Connections</a><h3>Devices</h3></div>
+<div class="dv" id="dvPage">
+  <header class="dv-head">
+    <p class="dv-verdict" id="dvVerdict" aria-live="polite">Looking for your phones...</p>
+    <button type="button" class="dv-primary" id="dvAddPhone">Add phone</button>
   </header>
-  <p class="said-bad" id="loadSaid" role="alert" hidden></p>
-
-  <section class="pairing" id="pairing" aria-labelledby="pairTitle" hidden></section>
-
-  <section class="empty" id="empty" hidden>
+  <p class="dv-said-bad" id="dvLoadSaid" role="alert" hidden></p>
+  <section class="dv-pairing" id="dvPairing" aria-labelledby="dvPairTitle" hidden></section>
+  <section class="dv-empty" id="dvEmpty" hidden>
     <h2>Rouh on your phone</h2>
     <p>Rouh Mobile shows this Rouh on your phone, brings its notifications to the lock screen, and lets you approve with Face ID or your fingerprint. The phone holds its own key, and you can remove it here at any time.</p>
     <p>Rouh Mobile is in testing and not in the App Store yet: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</p>
   </section>
-
-  <section class="phones" id="phones" aria-labelledby="phonesTitle" hidden>
-    <h2 id="phonesTitle">Your phones</h2>
-    <div id="phoneList" class="phones"></div>
-    <p class="travel" id="travel"></p>
+  <section class="dv-phones" id="dvPhones" aria-labelledby="dvPhonesTitle" hidden>
+    <h2 id="dvPhonesTitle">Your phones</h2>
+    <div id="dvPhoneList" class="dv-phones"></div>
+    <p class="dv-travel" id="dvTravel"></p>
   </section>
-
-  <details class="removed" id="removed" hidden>
-    <summary id="removedCount">Removed</summary>
-    <ul id="removedList"></ul>
+  <details class="dv-removed" id="dvRemoved" hidden>
+    <summary id="dvRemovedCount">Removed</summary>
+    <ul id="dvRemovedList"></ul>
   </details>
-
-  <dialog class="sheet" id="removeSheet" aria-labelledby="removeTitle">
-    <h2 id="removeTitle">Remove this phone?</h2>
+  <dialog class="dv-sheet" id="dvRemoveSheet" aria-labelledby="dvRemoveTitle">
+    <h2 id="dvRemoveTitle">Remove this phone?</h2>
     <p>It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
-    <div class="sheet-actions">
-      <button type="button" class="secondary" id="removeCancel">Cancel</button>
-      <button type="button" class="primary" id="removeGo">Remove phone</button>
+    <div class="dv-sheet-actions">
+      <button type="button" class="dv-secondary" id="dvRemoveCancel">Cancel</button>
+      <button type="button" class="dv-primary" id="dvRemoveGo">Remove phone</button>
     </div>
   </dialog>
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-</main>
-
+  <div class="dv-toast" id="dvToast" role="status" aria-live="polite" hidden></div>
+</div>
+</div>
 <script>// The prototype's stand-in for Rouh's server: made-up phones, the same answers /api/devices/phones gives.
 (function () {
   const T = Date.now() / 1000;
@@ -241,7 +221,7 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
   let made = 0;
   const pairing = () => ({ link: "rouh://pair?u=...", qr: QR, seconds: 300, address: "https://alex.rouh.page",
     expires_at: S.pairing === "gone" && !made++ ? T - 5 : Date.now() / 1000 + 300 });
-  if (S.pairing) setTimeout(() => document.getElementById("addPhone").click(), 50);
+  if (S.pairing) setTimeout(() => document.getElementById("dvAddPhone").click(), 50);
   window.DEVICES_FAKE = async (method, url, body) => {
     if (url === "/api/devices/phones") return JSON.parse(JSON.stringify(data));
     if (url === "/api/devices/phones/add") return pairing();
@@ -257,8 +237,11 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
 })();
 </script>
 <script>// SPDX-License-Identifier: Apache-2.0
-// Devices: the person's phones with Rouh Mobile (devices.html, rouh/web/mobile.py, rouh/mobile.py, task 218).
-// The page reads /api/devices/phones while it is open, and every two seconds only while a pairing waits for a phone.
+// Anatomy, Connections, Devices: the person's phones with Rouh Mobile (rouh/web/mobile.py, rouh/mobile.py, task 218),
+// at /anatomy/connections/devices. A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13),
+// drawn into #dvPage; until then a page of its own at /devices, which now sends on here.
+// Anatomy tells it when it shows and when it is left (`settingsPages` in app/runs.js, window.RouhDevices): it reads
+// /api/devices/phones while it shows, and every two seconds only while a pairing waits for a phone.
 // window.DEVICES_FAKE (the prototype in designs/devices/) stands in for the server with the same answers.
 (function () {
   "use strict";
@@ -287,6 +270,7 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
       headers: method === "GET" ? {} : { "Content-Type": "application/json" },
       body: method === "GET" ? undefined : JSON.stringify(body || {}),
     });
+    if (r.status === 401) { location.href = "/login"; return {}; }
     let data = {};
     try { data = await r.json(); } catch (e) { data = {}; }
     if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
@@ -334,7 +318,7 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
     svg.append(p);
     return svg;
   }
-  const state = (kind, words) => el("span", { class: `state ${kind}` }, shape(kind), words);
+  const state = (kind, words) => el("span", { class: `dv-state dv-${kind}` }, shape(kind), words);
   function phoneGlyph() {
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
@@ -349,6 +333,7 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
   let renaming = null;      // a phone id
   let openPerms = new Set();
   let poll = null, tick = null;
+  let open = false;           // whether Anatomy shows this section now
 
   const live = () => DATA.phones.filter((p) => p.state === "paired");
   const waiting = () => DATA.phones.filter((p) => p.state === "waiting");
@@ -382,61 +367,61 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
   // --- drawing ---------------------------------------------------------------------------------------
   function draw() {
     const [loud, quiet] = verdict();
-    const v = $("#verdict");
-    v.replaceChildren(loud, el("span", { class: "quiet" }, quiet));
+    const v = $("#dvVerdict");
+    v.replaceChildren(loud, el("span", { class: "dv-quiet" }, quiet));
     // The pairing panel has its own actions while it is open: one primary button on the page.
-    $("#addPhone").hidden = Boolean(waiting().length || pairing || renaming);
+    $("#dvAddPhone").hidden = Boolean(waiting().length || pairing || renaming);
     drawPairing();
     drawPhones();
     drawTravel();
   }
 
   function drawPairing() {
-    const box = $("#pairing");
+    const box = $("#dvPairing");
     const asked = waiting()[0];
     if (!pairing && !asked) { box.hidden = true; box.replaceChildren(); return; }
     box.hidden = false;
     if (asked) {
       const left = Math.max(0, Math.round((asked.expires_at || 0) - now()));
       box.replaceChildren(
-        el("h2", { id: "pairTitle", text: "A phone asked to pair" }),
-        el("div", { class: "ask" },
-          el("p", { class: "ask-title", text: asked.name }),
-          el("dl", { class: "facts" },
+        el("h2", { id: "dvPairTitle", text: "A phone asked to pair" }),
+        el("div", { class: "dv-ask" },
+          el("p", { class: "dv-ask-title", text: asked.name }),
+          el("dl", { class: "dv-facts" },
             el("dt", { text: "Phone" }), el("dd", { text: modelOf(asked) }),
             el("dt", { text: "Asked" }), el("dd", { text: ago(asked.created_at) }),
-            el("dt", { text: "Key print" }), el("dd", { class: "mono", text: asked.key_print }),
+            el("dt", { text: "Key print" }), el("dd", { class: "dv-mono", text: asked.key_print }),
           ),
-          el("p", { class: "clock-words", text: "If this is the phone in your hand, it shows the same key print in Rouh Mobile." }),
-          el("div", { class: "pair-actions" },
-            el("button", { class: "primary", type: "button", id: "confirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, "Confirm this phone"),
-            el("button", { class: "secondary", type: "button", onclick: () => act(asked, "refuse", "Refused. That phone can't reach your Rouh.") }, "Refuse"),
+          el("p", { class: "dv-clock-words", text: "If this is the phone in your hand, it shows the same key print in Rouh Mobile." }),
+          el("div", { class: "dv-pair-actions" },
+            el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, "Confirm this phone"),
+            el("button", { class: "dv-secondary", type: "button", onclick: () => act(asked, "refuse", "Refused. That phone can't reach your Rouh.") }, "Refuse"),
           ),
-          el("p", { class: "clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
+          el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
         ),
       );
       return;
     }
     const left = Math.max(0, Math.round(pairing.expires_at - now()));
     const gone = left <= 0;
-    const qr = el("div", { class: gone ? "qr gone" : "qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
+    const qr = el("div", { class: gone ? "dv-qr dv-gone" : "dv-qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
     if (!gone) qr.innerHTML = pairing.qr;
     box.replaceChildren(
-      el("h2", { id: "pairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
-      el("div", { class: "pair-body" }, qr,
-        el("div", { class: "pair-side" },
+      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
+      el("div", { class: "dv-pair-body" }, qr,
+        el("div", { class: "dv-pair-side" },
           gone
-            ? el("p", { class: "clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
-            : el("ol", { class: "steps" },
+            ? el("p", { class: "dv-clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
+            : el("ol", { class: "dv-steps" },
                 el("li", { text: "Open Rouh Mobile on your phone." }),
                 el("li", { text: "Press Scan and point it at this code." }),
                 el("li", { text: "Confirm the phone here when it shows up." })),
-          gone ? null : el("div", { class: "clock" },
-            el("p", { class: "clock-words", id: "clockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone."),
-            el("div", { class: "bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
-          el("div", { class: "pair-actions" },
-            gone ? el("button", { class: "primary", type: "button", onclick: start }, "Make a new code")
-                 : el("button", { class: "secondary", type: "button", onclick: stopPairing }, "Close")),
+          gone ? null : el("div", { class: "dv-clock" },
+            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone."),
+            el("div", { class: "dv-bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
+          el("div", { class: "dv-pair-actions" },
+            gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
+                 : el("button", { class: "dv-secondary", type: "button", onclick: stopPairing }, "Close")),
         )),
     );
   }
@@ -450,55 +435,55 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
   }
 
   function drawPhones() {
-    const list = $("#phoneList");
+    const list = $("#dvPhoneList");
     const phones = live();
-    $("#phonesTitle").textContent = phones.length === 1 ? "Your phone" : "Your phones";
-    $("#phones").hidden = !phones.length;
-    $("#empty").hidden = Boolean(phones.length || waiting().length || pairing);
+    $("#dvPhonesTitle").textContent = phones.length === 1 ? "Your phone" : "Your phones";
+    $("#dvPhones").hidden = !phones.length;
+    $("#dvEmpty").hidden = Boolean(phones.length || waiting().length || pairing);
     list.replaceChildren(...phones.map(phoneBlock));
     const gone = removed();
-    $("#removed").hidden = !gone.length;
-    $("#removedCount").textContent = `Removed (${gone.length})`;
-    $("#removedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
+    $("#dvRemoved").hidden = !gone.length;
+    $("#dvRemovedCount").textContent = `Removed (${gone.length})`;
+    $("#dvRemovedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
   }
 
   function phoneBlock(p) {
     const on = DATA.grants.filter((g) => p.grants[g.id]).length;
-    const perms = el("details", { class: "perms", open: openPerms.has(p.id) },
-      el("summary", {}, "Permissions ", el("span", { class: "count", text: `${on} of ${DATA.grants.length} on` })),
-      el("ul", { class: "perm-list" }, ...DATA.grants.map((g) => {
-        const id = `g-${p.id}-${g.id}`;
-        return el("li", { class: "perm" },
-          el("label", { for: id }, g.words, el("span", { class: "sub", text: GRANT_SUB[g.id] || "" })),
-          el("input", { type: "checkbox", role: "switch", class: "switch", id, checked: Boolean(p.grants[g.id]),
+    const perms = el("details", { class: "dv-perms", open: openPerms.has(p.id) },
+      el("summary", {}, "Permissions ", el("span", { class: "dv-count", text: `${on} of ${DATA.grants.length} on` })),
+      el("ul", { class: "dv-perm-list" }, ...DATA.grants.map((g) => {
+        const id = `dv-g-${p.id}-${g.id}`;
+        return el("li", { class: "dv-perm" },
+          el("label", { for: id }, g.words, el("span", { class: "dv-sub", text: GRANT_SUB[g.id] || "" })),
+          el("input", { type: "checkbox", role: "switch", class: "dv-switch", id, checked: Boolean(p.grants[g.id]),
             onchange: (e) => grant(p, g, e.target.checked) }));
       })),
-      el("p", { class: "perm-note", text: "The phone asks you too, the first time Rouh needs each one." }));
+      el("p", { class: "dv-perm-note", text: "The phone asks you too, the first time Rouh needs each one." }));
     perms.addEventListener("toggle", () => { if (perms.open) openPerms.add(p.id); else openPerms.delete(p.id); });
     const head = renaming === p.id
-      ? el("form", { class: "rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#name-${p.id}`).value); } },
-          el("label", { for: `name-${p.id}`, text: "Name of this phone" }),
-          el("input", { id: `name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
-          el("button", { class: "primary", type: "submit" }, "Save"),
-          el("button", { class: "secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
-      : el("div", {}, el("h3", { class: "phone-name", text: p.name }),
-          el("p", { class: "phone-model", text: modelOf(p) }));
-    return el("article", { class: "phone", "aria-label": p.name },
-      el("div", { class: "phone-top" }, el("div", { class: "glyph" }, phoneGlyph()), head),
-      el("dl", { class: "lines" },
+      ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
+          el("label", { for: `dv-name-${p.id}`, text: "Name of this phone" }),
+          el("input", { id: `dv-name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
+          el("button", { class: "dv-primary", type: "submit" }, "Save"),
+          el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
+      : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
+          el("p", { class: "dv-phone-model", text: modelOf(p) }));
+    return el("article", { class: "dv-phone", "aria-label": p.name },
+      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, phoneGlyph()), head),
+      el("dl", { class: "dv-lines" },
         el("dt", { text: "Notifications" }), el("dd", {}, notifLine(p)),
         el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
-      renaming === p.id ? null : el("div", { class: "phone-actions" },
-        el("button", { class: "secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
-        el("button", { class: "quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#name-${p.id}`).focus(); } }, "Rename"),
-        el("button", { class: "quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
+        el("button", { class: "dv-secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
       perms);
   }
 
   function drawTravel() {
     const relay = DATA.relay || {};
-    const t = $("#travel");
+    const t = $("#dvTravel");
     const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
     t.hidden = !live().length;
     t.replaceChildren(
@@ -510,21 +495,22 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
   // --- what a press does -------------------------------------------------------------------------------
   let toastTimer = null;
   function toast(words, undo) {
-    const t = $("#toast");
+    const t = $("#dvToast");
     t.replaceChildren(el("p", { text: words }));
     if (undo) t.append(el("button", { type: "button", onclick: () => { hideToast(); undo(); } }, "Undo"));
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, 6000);
   }
-  function hideToast() { $("#toast").hidden = true; }
+  function hideToast() { $("#dvToast").hidden = true; }
 
   async function load() {
+    if (!open) return;
     try {
       DATA = await call("GET", "/api/devices/phones");
-      $("#loadSaid").hidden = true;
+      $("#dvLoadSaid").hidden = true;
     } catch (e) {
-      const s = $("#loadSaid"); s.textContent = e.message; s.hidden = false;
+      const s = $("#dvLoadSaid"); s.textContent = e.message; s.hidden = false;
     }
     if (pairing && waiting().length) pairing = null;
     draw();
@@ -532,7 +518,7 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
   }
 
   function keepPolling() {
-    const wait = Boolean((pairing && pairing.expires_at > now()) || waiting().length);
+    const wait = open && Boolean((pairing && pairing.expires_at > now()) || waiting().length);
     if (wait && !poll) poll = setInterval(() => { if (!document.hidden) load(); }, 2000);
     if (!wait && poll) { clearInterval(poll); poll = null; }
     if (wait && !tick) tick = setInterval(() => { if (pairing && pairing.expires_at <= now()) { draw(); keepPolling(); } else drawPairing(); }, 1000);
@@ -544,10 +530,10 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
       pairing = await call("POST", "/api/devices/phones/add");
       draw();
       keepPolling();
-      const t = $("#pairTitle"); if (t) { t.tabIndex = -1; t.focus(); }
+      const t = $("#dvPairTitle"); if (t) { t.tabIndex = -1; t.focus(); }
     } catch (e) { toast(e.message); }
   }
-  function stopPairing() { pairing = null; draw(); keepPolling(); $("#addPhone").focus(); }
+  function stopPairing() { pairing = null; draw(); keepPolling(); $("#dvAddPhone").focus(); }
 
   async function act(p, what, words, body) {
     try {
@@ -561,7 +547,7 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
     try {
       await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/grant`, { grant: g.id, on });
       await load();
-      const sw = document.getElementById(`g-${p.id}-${g.id}`); if (sw) sw.focus();  // keep the keyboard's place
+      const sw = document.getElementById(`dv-g-${p.id}-${g.id}`); if (sw) sw.focus();  // keep the keyboard's place
       toast(`${g.words}: ${on ? "on" : "off"} for ${p.name}.`, () => grant(p, g, !on));
     } catch (e) { toast(e.message); await load(); }
   }
@@ -583,19 +569,40 @@ dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
     } catch (e) { toast(e.message); }
   }
   function askRemove(p) {
-    const d = $("#removeSheet");
-    $("#removeTitle").textContent = `Remove ${p.name}?`;
-    $("#removeGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
+    const d = $("#dvRemoveSheet");
+    $("#dvRemoveTitle").textContent = `Remove ${p.name}?`;
+    $("#dvRemoveGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
     d.showModal();
-    $("#removeCancel").focus();
+    $("#dvRemoveCancel").focus();
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    $("#addPhone").addEventListener("click", start);
-    $("#removeCancel").addEventListener("click", () => $("#removeSheet").close());
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && poll) load(); });
-    load();
-  });
+  function wire() {
+    $("#dvAddPhone").addEventListener("click", start);
+    $("#dvRemoveCancel").addEventListener("click", () => $("#dvRemoveSheet").close());
+    document.addEventListener("visibilitychange", () => { if (open && !document.hidden && poll) load(); });
+  }
+
+  // What Anatomy calls: shown when the section opens, hidden when it is left. A code still running is kept,
+  // so coming back within its 5 minutes shows it again with the time it has left.
+  window.RouhDevices = {
+    shown() {
+      if (open) return;
+      open = true;
+      load();
+    },
+    hidden() {
+      if (!open) return;
+      open = false;
+      keepPolling();
+      hideToast();
+      const d = $("#dvRemoveSheet"); if (d && d.open) d.close();
+    },
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+  // The prototype (designs/devices/) is the section alone, always showing.
+  if (window.DEVICES_FAKE) window.RouhDevices.shown();
 })();
 </script>
 </body></html>

@@ -29,3 +29,11 @@ The QR is always drawn dark on a white tile, in both themes, so a camera reads i
 - No per-kind notification settings or quiet hours yet (the spec puts them in Rouh; a later step).
 - The page polls every 2 s only while a pairing waits; nothing is read in the background otherwise.
 - The phone itself shows the same key print (first 10 characters of base64url(sha256(device key))) so the person can match them: the app must show it.
+
+## Moved inside Rouh (5 December 2026, step 218-13, small tier)
+
+Petar: "can the devices be an embedded page as part of the entire framework? currently it seems like it loads totally separate page outside of our current layout".
+Devices is now a section of Anatomy, Connections > Devices, at `/anatomy/connections/devices`, inside Rouh's own page: the conversation and the menu stay beside it, and Anatomy's head (Back to Connections, the name Devices, Close) replaces the page's own h1 and Back to Rouh.
+Machine's Devices link opens it there; `/devices` sends on to it, so links already given out still work.
+The section is the same: the verdict and Add phone, the QR whole on white with its 4-module quiet zone, the clock, the three steps and Close, the confirm with key print, the phones, permissions, Send a test, Rename, Remove.
+It uses Rouh's tokens (`app.css`, dark) at Anatomy's type scale, and every class is `dv-`; the prototype's `build.py` stands Rouh's tokens in for it.

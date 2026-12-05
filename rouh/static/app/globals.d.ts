@@ -93,6 +93,7 @@ interface Window {
   RouhHue?: any;
   RouhTeams?: any;
   RouhDreame?: any;
+  RouhDevices?: any;
   RouhMcp?: any;
   RouhSkills?: any;
   /** Anatomy, Behaviour, Draft edits (draftedits.js). */

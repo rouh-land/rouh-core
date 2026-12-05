@@ -30,7 +30,7 @@
   let made = 0;
   const pairing = () => ({ link: "rouh://pair?u=...", qr: QR, seconds: 300, address: "https://alex.rouh.page",
     expires_at: S.pairing === "gone" && !made++ ? T - 5 : Date.now() / 1000 + 300 });
-  if (S.pairing) setTimeout(() => document.getElementById("addPhone").click(), 50);
+  if (S.pairing) setTimeout(() => document.getElementById("dvAddPhone").click(), 50);
   window.DEVICES_FAKE = async (method, url, body) => {
     if (url === "/api/devices/phones") return JSON.parse(JSON.stringify(data));
     if (url === "/api/devices/phones/add") return pairing();

@@ -3,7 +3,7 @@
 
 The Devices page, for the signed-in person on their computer:
 
-    GET  /devices                              the page (devices.html, devicespage.js)
+    GET  /devices                              sends on to Anatomy, Connections, Devices (devicespage.js)
     GET  /api/devices/phones                   their phones, the permissions there are, the relay's state
     POST /api/devices/phones/add               a new pairing: its link and its QR, for 5 minutes
     POST /api/devices/phones/<id>/confirm      yes, that phone is mine
@@ -34,10 +34,10 @@ from functools import wraps
 
 from django.contrib.auth import alogin
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
-from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 
+from ..genes import ANATOMY_ROOT, SECTIONS
 from .common import answer, body_of, client_ip, only, public_base, refuse, who
 
 log = logging.getLogger("rouh.web.mobile")
@@ -93,15 +93,18 @@ def _refused(exc) -> object:
 # --- the Devices page ----------------------------------------------------------------------------
 
 
+#: Where the Devices page is: a section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13),
+#: which the gene's manifest places (`genes.SECTIONS`).
+SECTION = f"{ANATOMY_ROOT}/{SECTIONS.get('devices', 'connections')}/devices"
+
+
 @only("GET")
 async def page(request: HttpRequest):
-    me = await asyncio.to_thread(_me, request)
-    if me is None:
-        return refuse("Sign in first.", 401)
-    get_token(request)
-    response = render(request, "rouh/devices.html", {})
-    response["Cache-Control"] = "no-store"
-    return response
+    """/devices, a page of its own until 5 December 2026: Petar asked for it inside Rouh's layout ("can the
+    devices be an embedded page as part of the entire framework?"), so the address, kept for links already
+    given out, sends on to its section, with anything asked after it."""
+    query = request.META.get("QUERY_STRING", "")
+    return HttpResponseRedirect(SECTION + ("?" + query if query else ""))
 
 
 @only("GET")

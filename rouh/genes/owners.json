@@ -5799,7 +5799,6 @@
     "rouh/mobile.py",
     "rouh/mobile_relay.py",
     "rouh/web/mobile.py",
-    "rouh/templates/rouh/devices.html",
     "rouh/static/devicespage.*",
     "designs/devices/**",
     "rouh/genes/manifests/mobile.json"

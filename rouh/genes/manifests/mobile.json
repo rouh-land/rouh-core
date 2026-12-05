@@ -1,7 +1,7 @@
 {
   "id": "mobile",
   "name": "Devices",
-  "title": "Devices: the person's phones with Rouh Mobile, paired by a one-time QR, each with its own keys, notifications sealed end to end and approvals signed after Face ID",
+  "title": "Devices: your phones with Rouh Mobile, for Rouh's notifications and approving with Face ID",
   "aliases": [
     "devices",
     "rouh mobile",
@@ -14,14 +14,17 @@
     "face id"
   ],
   "group": "machine",
-  "route": "/devices",
+  "route": "/anatomy/connections/devices",
+  "anatomy": {
+    "order": 17
+  },
   "icon": "<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18.5h2\"/>",
   "attaches_to": [],
   "maturity": "accepted",
   "nav": {
     "place": "list",
     "order": 30,
-    "opens": "page"
+    "opens": "address"
   },
   "touches": {
     "permissions": [
@@ -36,6 +39,6 @@
       "app_state"
     ],
     "jobs": [],
-    "remove": "rouh/mobile.py, rouh/mobile_relay.py, rouh/web/mobile.py and its routes (/devices, /api/devices/*, /api/mobile/*, /m/enter), the /api/mobile/ prefix and /m/enter in rouh/web/gate.py with its check of mobile_device in SignInRequired, the same check in rouh/web/consumers.py, _to_phones and _decision_to_phones with their calls in rouh/notices.py, \"phone\" in CHANNELS in rouh/decisions.py, ROUH_PUSH_RELAY in tests/e2e/conftest.py, devices.html, devicespage.js and devicespage.css, designs/devices/, and this manifest; delete the app_state rows that start mobile:. Remove every phone on the Devices page first, so the relay forgets their push tokens."
+    "remove": "rouh/mobile.py, rouh/mobile_relay.py, rouh/web/mobile.py and its routes (/devices, which sends on to /anatomy/connections/devices, /api/devices/*, /api/mobile/*, /m/enter), the /api/mobile/ prefix and /m/enter in rouh/web/gate.py with its check of mobile_device in SignInRequired, the same check in rouh/web/consumers.py, _to_phones and _decision_to_phones with their calls in rouh/notices.py, \"phone\" in CHANNELS in rouh/decisions.py, ROUH_PUSH_RELAY in tests/e2e/conftest.py, the Devices section in index.html (`data-section=\"devices\"`), its link and script there, `devices: window.RouhDevices` in settingsPages (app/runs.js) and RouhDevices in globals.d.ts, devicespage.js and devicespage.css, designs/devices/, and this manifest; delete the app_state rows that start mobile:. Remove every phone on the Devices page first, so the relay forgets their push tokens."
   }
 }

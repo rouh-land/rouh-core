@@ -1,168 +1,142 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Devices: the person's phones with Rouh Mobile (devices.html, devicespage.js, rouh/mobile.py, task 218).
-   Rouh's standalone-page tokens (as the projector's setup page), one blue accent, both themes. */
-:root {
-  color-scheme: dark;
-  --ground: #0a0c10; --panel: #12161c; --raised: #181d25; --line: #232a34; --ink: #e7ecf3; --dim: #9aa6b5;
-  --accent: #5ec2ff; --accent-hover: #86d2ff; --accent-ink: #04121c; --focus: #e7ecf3;
-  --good: #57d9a3; --warn: #ffc46b; --bad: #ff8f86;
-  --qr-ground: #ffffff; --qr-ink: #0a0c10;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --r: 14px;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --ground: #f5f7fa; --panel: #ffffff; --raised: #eef2f6; --line: #d5dbe3; --ink: #10161d; --dim: #4c5767;
-    --accent: #0a6aa8; --accent-hover: #08578a; --accent-ink: #ffffff; --focus: #10161d;
-    --good: #12704a; --warn: #8a5a00; --bad: #b3261e;
-  }
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-  --ground: #f5f7fa; --panel: #ffffff; --raised: #eef2f6; --line: #d5dbe3; --ink: #10161d; --dim: #4c5767;
-  --accent: #0a6aa8; --accent-hover: #08578a; --accent-ink: #ffffff; --focus: #10161d;
-  --good: #12704a; --warn: #8a5a00; --bad: #b3261e;
-}
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--sans); }
-.page { width: min(100% - 32px, 760px); margin: 0 auto; padding: 24px 0 64px; display: grid; gap: 28px; }
-a { color: var(--accent); }
-a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible, dialog:focus-visible {
-  outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px;
-}
-[tabindex="-1"]:focus { outline: none; }
-.back { justify-self: start; font-size: 14px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
-.back:hover { text-decoration: underline; }
+/* Anatomy, Connections, Devices: the person's phones with Rouh Mobile (devicespage.js, rouh/web/mobile.py,
+   rouh/mobile.py, task 218). A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13):
+   until then a page of its own at /devices, with tokens of its own. Now Rouh's tokens (`app.css`) and
+   Anatomy's scale, as Your Rouh (`birthpage.css`): one accent, good and warn only beside a shape and a word.
+   Every class is `dv-`, so nothing here reaches the rest of the page. */
+
+.dv { display: grid; gap: 18px; max-width: 760px; padding: 2px 2px 40px; min-width: 0; }
+.dv :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.dv [tabindex="-1"]:focus { outline: none; }
 
 /* The head: the verdict first, then the one primary action. */
-.head { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: end; }
-.head h1 { margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -.015em; grid-column: 1; }
-.verdict { margin: 0; font-size: 19px; line-height: 1.45; grid-column: 1; max-width: 56ch; text-wrap: pretty; }
-.verdict .quiet { color: var(--dim); }
-.head .primary { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.dv-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+.dv-verdict { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text); max-width: 56ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.dv-verdict .dv-quiet { color: var(--dim); }
 @media (max-width: 600px) {
-  .head { grid-template-columns: 1fr; }
-  .head .primary { grid-column: 1; grid-row: auto; justify-self: start; }
+  .dv-head { grid-template-columns: minmax(0, 1fr); }
+  .dv-head .dv-primary { justify-self: start; }
 }
 
-button { font: inherit; cursor: pointer; }
-.primary, .secondary, .quiet-btn {
-  min-height: 44px; padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 16px;
+.dv button { font: inherit; cursor: pointer; }
+.dv-primary, .dv-secondary, .dv-quiet-btn {
+  min-height: 44px; padding: 8px 16px; border-radius: var(--radius-s); font-weight: 600; font-size: 14px;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.primary:active, .secondary:active, .quiet-btn:active { transform: translateY(1px); }
-.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-.secondary:hover { border-color: var(--dim); background: var(--raised); }
-.quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
-.quiet-btn:hover { background: var(--raised); }
-button:disabled { opacity: .55; cursor: default; }
+.dv-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.dv-primary:hover { filter: brightness(1.08); }
+.dv-primary:active, .dv-secondary:active, .dv-quiet-btn:active { transform: translateY(1px); }
+.dv-secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.dv-secondary:hover { border-color: var(--dim); background: var(--panel-2); }
+.dv-quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
+.dv-quiet-btn:hover { background: var(--panel-2); }
+.dv button:disabled { opacity: .55; cursor: default; }
+.dv button:disabled:hover { background: transparent; border-color: var(--line); }
+
+.dv-pairing h2, .dv-phones h2, .dv-empty h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
 
 /* The pairing: the QR and its time, then the phone that asked. */
-.pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; display: grid; gap: 20px; }
-.pairing h2, .phones h2, .removed summary { margin: 0; font-size: 20px; line-height: 1.3; }
-.pair-body { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
-@media (max-width: 600px) { .pair-body { grid-template-columns: 1fr; justify-items: start; } }
-.qr { width: 216px; height: 216px; background: var(--qr-ground); color: var(--qr-ink); border-radius: 12px; padding: 0; display: grid; place-items: center; overflow: hidden; }
+.dv-pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 18px; min-width: 0; }
+.dv-pair-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 600px) { .dv-pair-body { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+/* The code is always dark on white, whatever Rouh's colours, so any phone's camera reads it. */
+.dv-qr { width: 216px; height: 216px; background: #ffffff; color: #0a0c10; border-radius: 12px; padding: 0; display: grid; place-items: center; overflow: hidden; }
 /* The quiet zone is inside the SVG (4 modules each side), so the box adds no padding of its own. */
-.qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
-.qr.gone { color: transparent; background: var(--raised); border: 1px dashed var(--line); }
-.steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
-.steps li::marker { color: var(--dim); font-weight: 600; }
-.clock { display: grid; gap: 6px; }
-.clock-words { margin: 0; font-variant-numeric: tabular-nums; color: var(--dim); }
-.clock-words strong { color: var(--ink); }
-.bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
-.bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
-.pair-side { display: grid; gap: 16px; min-width: 0; }
-.pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+.dv-qr.dv-gone { color: transparent; background: var(--panel-2); border: 1px dashed var(--line); }
+.dv-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; }
+.dv-steps li::marker { color: var(--dim); font-weight: 600; }
+.dv-clock { display: grid; gap: 6px; }
+.dv-clock-words { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.dv-clock-words strong { color: var(--text); }
+.dv-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.dv-bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
+.dv-pair-side { display: grid; gap: 16px; min-width: 0; }
+.dv-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.ask { display: grid; gap: 12px; }
-.ask-title { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
-.facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
-.facts dt { color: var(--dim); }
-.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.mono { font-family: var(--mono); font-size: 15px; }
+.dv-ask { display: grid; gap: 12px; }
+.dv-ask-title { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+.dv-facts dt { color: var(--dim); }
+.dv-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dv-mono { font-family: var(--mono); font-size: 14px; }
 
 /* The phones. */
-.phones { display: grid; gap: 14px; }
-.phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: grid; gap: 14px; }
-.phone-top { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
-.glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--raised); display: grid; place-items: center; color: var(--dim); }
-.glyph svg { width: 22px; height: 22px; }
-.phone-name { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
-.phone-model { margin: 2px 0 0; color: var(--dim); font-size: 15px; }
-.state { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
-.state svg { width: 12px; height: 12px; flex: none; }
-.state.good { color: var(--good); }
-.state.warn { color: var(--warn); }
-.state.bad { color: var(--bad); }
-.lines { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
-.lines dt { color: var(--dim); }
-.lines dd { margin: 0; min-width: 0; }
+.dv-phones { display: grid; gap: 12px; }
+.dv-phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.dv-phone-top { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dv-glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; color: var(--dim); }
+.dv-glyph svg { width: 22px; height: 22px; }
+.dv-phone-name { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.dv-phone-model { margin: 2px 0 0; color: var(--dim); font-size: 13.5px; }
+.dv-state { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.dv-state svg { width: 12px; height: 12px; flex: none; }
+.dv-state.dv-good { color: var(--good); }
+.dv-state.dv-warn { color: var(--warn); }
+.dv-state.dv-bad { color: var(--bad); }
+.dv-lines { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 14px; }
+.dv-lines dt { color: var(--dim); }
+.dv-lines dd { margin: 0; min-width: 0; }
 @media (max-width: 480px) {
-  .lines, .facts { grid-template-columns: 1fr; gap: 0; }
-  .lines dd, .facts dd { margin-bottom: 8px; }
+  .dv-lines, .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dv-lines dd, .dv-facts dd { margin-bottom: 8px; }
 }
-.phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 480px) { .phone-actions { flex-wrap: nowrap; gap: 4px; } .phone-actions .secondary { padding-inline: 14px; white-space: nowrap; } .phone-actions .quiet-btn { padding-inline: 10px; } }
-.rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.rename input {
-  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--ground); color: var(--ink); font: inherit;
+.dv-phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { .dv-phone-actions { gap: 4px; } .dv-phone-actions .dv-secondary { padding-inline: 14px; white-space: nowrap; } .dv-phone-actions .dv-quiet-btn { padding-inline: 10px; } }
+.dv-rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dv-rename input {
+  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px;
 }
-.rename label { flex: 1 0 100%; color: var(--dim); font-size: 15px; }
+.dv-rename label { flex: 1 0 100%; color: var(--dim); font-size: 13.5px; }
 
-details.perms { border-top: 1px solid var(--line); padding-top: 4px; }
-details.perms > summary {
-  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600;
+details.dv-perms { border-top: 1px solid var(--line); padding-top: 4px; }
+details.dv-perms > summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px;
 }
-details.perms > summary::-webkit-details-marker { display: none; }
-details.perms > summary::before {
-  content: ""; width: 8px; height: 8px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
+details.dv-perms > summary::-webkit-details-marker { display: none; }
+details.dv-perms > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
   transform: rotate(-45deg); transition: transform .15s ease; margin-right: 4px;
 }
-details.perms[open] > summary::before { transform: rotate(45deg); }
-details.perms > summary .count { color: var(--dim); font-weight: 400; }
-.perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
-.perm { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; min-height: 48px; }
-.perm label { cursor: pointer; }
-.perm .sub { display: block; color: var(--dim); font-size: 14px; }
-.switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--raised);
+details.dv-perms[open] > summary::before { transform: rotate(45deg); }
+details.dv-perms > summary .dv-count { color: var(--dim); font-weight: 400; }
+.dv-perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.dv-perm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; font-size: 14px; }
+.dv-perm label { cursor: pointer; }
+.dv-perm .dv-sub { display: block; color: var(--dim); font-size: 13px; }
+.dv-switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--panel-2);
   border: 1px solid var(--line); position: relative; cursor: pointer; margin: 8px 0; transition: background-color .15s ease; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+.dv-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
   background: var(--dim); transition: transform .15s ease, background-color .15s ease; }
-.switch:checked { background: var(--accent); border-color: var(--accent); }
-.switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
-.perm-note { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+.dv-switch:checked { background: var(--accent); border-color: var(--accent); }
+.dv-switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.dv-perm-note { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
 
-.travel { margin: 0; color: var(--dim); font-size: 15px; max-width: 70ch; }
-.travel .state { font-size: 15px; }
+.dv-travel { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.5; max-width: 70ch; }
+.dv-travel .dv-state { font-size: 13.5px; }
 
 /* No phone yet. */
-.empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r); padding: 28px; display: grid; gap: 12px; justify-items: start; }
-.empty h2 { margin: 0; font-size: 20px; }
-.empty p { margin: 0; color: var(--dim); max-width: 60ch; }
+.dv-empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 10px; justify-items: start; }
+.dv-empty p { margin: 0; color: var(--dim); max-width: 60ch; font-size: 14px; line-height: 1.5; }
 
-details.removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 16px; font-weight: 600; }
-.removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; }
+details.dv-removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 14px; font-weight: 600; }
+.dv-removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; font-size: 14px; }
 
 /* The remove sheet and the toast. */
-dialog.sheet { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); padding: 24px; width: min(100% - 32px, 460px); }
-dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
-dialog.sheet h2 { margin: 0 0 8px; font-size: 20px; overflow-wrap: anywhere; }
-dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
-.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
-  justify-content: space-between;
-  background: var(--ink); color: var(--ground); border-radius: 12px; padding: 8px 8px 8px 16px; display: flex; gap: 12px; align-items: center;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); z-index: 10; }
-.toast p { margin: 0; }
-.toast button { background: transparent; border: 0; color: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; text-decoration: underline; }
-.said-bad { color: var(--bad); margin: 0; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+dialog.dv-sheet { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 22px; width: min(100% - 32px, 460px); }
+dialog.dv-sheet::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.dv-sheet h2 { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
+dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-height: 1.5; }
+.dv-sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dv-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
+  justify-content: space-between; z-index: 60;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; font-size: 14px; box-shadow: var(--shadow); }
+.dv-toast[hidden] { display: none; }
+.dv-toast p { margin: 0; }
+.dv-toast button { background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; cursor: pointer; }
+.dv-said-bad { color: var(--bad); margin: 0; font-size: 14px; }
+.dv [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .dv *, .dv-toast { transition: none !important; } }
