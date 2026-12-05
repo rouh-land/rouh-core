@@ -115,6 +115,12 @@ COMPAT = (GOOGLE, XAI, OPENROUTER, LOCAL)
 COMPAT_URLS = {GOOGLE: "https://generativelanguage.googleapis.com/v1beta/openai/",
                XAI: "https://api.x.ai/v1", OPENROUTER: "https://openrouter.ai/api/v1"}
 
+#: And since 5 December 2026 fal, one key for many companies' picture models (Google's Nano
+#: Banana, Black Forest Labs' FLUX), asked by plain HTTP at one address a model each
+#: (`rouh/imaging_fal.py`). `config.fal_base_url` puts a stand-in in front of it.
+FAL = "fal"
+FAL_DEFAULT = "https://fal.run"
+
 #: Where Voyage AI answers when nothing says otherwise. A key made in MongoDB
 #: Atlas, where Voyage's keys are made since MongoDB bought it, answers only
 #: at `ai.mongodb.com` and refuses this address with a 403; the server says
@@ -291,6 +297,18 @@ def voyage_client(**options) -> httpx.AsyncClient:
     header, which is never written down.
     """
     return VoyageRecording(**options)
+
+
+def fal_client(**options) -> httpx.AsyncClient:
+    """The HTTP client fal's picture models are asked with, written down the same way.
+
+    fal has no SDK in Rouh: a picture is one POST to the model's own path
+    (`rouh/imaging_fal.py`), so this is a plain `httpx` client whose POSTs each
+    become a row of `llm_requests`, without the pictures handed in or drawn
+    (`_fal_request`, `read_fal_images`). The key goes in the caller's
+    `Authorization` header, which is never written down.
+    """
+    return FalRecording(**options)
 
 
 # --------------------------------------------------------------------------
@@ -476,6 +494,12 @@ class VoyageRecording(_Recording, httpx.AsyncClient):
     provider = VOYAGE
 
 
+class FalRecording(_Recording, httpx.AsyncClient):
+    """A plain HTTP client for fal, writing down every picture asked of it."""
+
+    provider = FAL
+
+
 #: OpenAI's two endpoints that draw a picture (`rouh/imaging_openai.py`).
 IMAGE_ENDPOINTS = ("/images/generations", "/images/edits")
 
@@ -489,6 +513,8 @@ def _is_model_call(request: httpx.Request, provider: str = PROVIDER) -> bool:
     """A request for an answer: `POST /v1/messages`, beta or not, or OpenAI's
     `POST /v1/responses`, or one of OpenAI's for a picture."""
     path = request.url.path.rstrip("/")
+    if provider == FAL:
+        return request.method == "POST"
     if provider == VOYAGE:
         return request.method == "POST" and path.endswith("/embeddings")
     if provider in COMPAT:
@@ -688,8 +714,12 @@ class Entry:
     def _begin(self) -> None:
         from .models import LLMRequest
 
-        picture = is_image_endpoint(self.endpoint)
-        if picture:
+        picture = is_image_endpoint(self.endpoint) or self.provider == FAL
+        if self.provider == FAL:
+            body = _fal_request(self.body, self.endpoint)
+            self.fal_said = {"resolution": str(body.get("resolution") or ""),
+                             "num_images": body.get("num_images") or 1}
+        elif picture:
             body = _image_request(self.body, self.content_type)
         else:
             try:
@@ -808,7 +838,11 @@ class Entry:
                 raw = httpx.Response(self.status or 200, headers=self.headers,
                                      stream=httpx.ByteStream(raw)).read()
         picture = is_image_endpoint(self.endpoint)
-        if picture:
+        if self.provider == FAL:
+            message, error = read_fal_images(raw)
+            if message.get("usage"):
+                message["usage"].update(resolution=getattr(self, "fal_said", {}).get("resolution", ""))
+        elif picture:
             message, error = read_openai_images(raw)
         elif self.provider == VOYAGE or (self.provider == OPENAI
                                          and self.endpoint.rstrip("/").endswith(OTHER_ENDPOINTS)):
@@ -1049,6 +1083,8 @@ def priced(usage, model: str, provider: str, endpoint: str) -> float | None:
         return None
     if provider == LOCAL:
         return 0.0                     # a model on your own server costs nothing per call
+    if provider == FAL:
+        return costs.fal_image_cost(usage, model)
     if provider == OPENROUTER and isinstance(usage.get("reported_cost"), (int, float)):
         return float(usage["reported_cost"])     # OpenRouter says what each answer cost
     if is_image_endpoint(endpoint):
@@ -1599,6 +1635,61 @@ def _image_request(body: bytes, content_type: str) -> dict:
     if out.get("stream") in ("true", "false"):
         out["stream"] = out["stream"] == "true"
     return out
+
+
+def _fal_request(body: bytes, endpoint: str) -> dict:
+    """What a picture was asked of fal with, without the pictures handed in.
+
+    The pictures go up as `data:` addresses in `image_urls`, megabytes each and
+    the person's own, already kept in the chat's files: each is kept as its
+    type and length. The model is the path it was asked at.
+    """
+    try:
+        said = json.loads(body) if body else {}
+    except ValueError:
+        said = {}
+    said = said if isinstance(said, dict) else {}
+    urls = said.get("image_urls")
+    if isinstance(urls, list):
+        said["image_urls"] = [{"type": str(u).split(";", 1)[0].removeprefix("data:"),
+                               "bytes": len(str(u)) * 3 // 4} if str(u).startswith("data:")
+                              else str(u) for u in urls]
+    said["model"] = str(endpoint or "").strip("/")
+    return said
+
+
+def read_fal_images(raw: bytes) -> tuple[dict, dict | None]:
+    """fal's answer to a picture, without the pictures, and its error.
+
+    fal answers with the pictures' addresses (or, asked for them, the pictures
+    as `data:` addresses) and their sizes, and says nothing of tokens: a
+    picture is priced by the picture (`costs.fal_image_cost`), so the count of
+    them is the usage written down.
+    """
+    text = raw.decode("utf-8", errors="replace").strip()
+    try:
+        body = json.loads(text) if text else {}
+    except ValueError:
+        return {}, {"type": "unreadable", "message": text[:500]}
+    if not isinstance(body, dict):
+        return {}, {"type": "unreadable", "message": text[:500]}
+    if "detail" in body and not body.get("images"):
+        detail = body["detail"]
+        if isinstance(detail, list):
+            detail = "; ".join(str(d.get("msg") if isinstance(d, dict) else d) for d in detail)
+        return {}, {"type": "fal_error", "message": str(detail)[:2000]}
+    pictures = []
+    for one in body.get("images") or []:
+        if isinstance(one, dict):
+            pictures.append({"type": "image", "width": one.get("width"), "height": one.get("height"),
+                             "content_type": one.get("content_type") or "",
+                             "bytes": (len(str(one.get("url") or "")) * 3 // 4
+                                       if str(one.get("url") or "").startswith("data:") else 0)})
+    out = {"model": "", "stop_reason": "completed" if pictures else "", "content": pictures,
+           "text": str(body.get("description") or "")}
+    if pictures:
+        out["usage"] = {"images": len(pictures)}
+    return out, None
 
 
 def read_openai_images(raw: bytes) -> tuple[dict, dict | None]:

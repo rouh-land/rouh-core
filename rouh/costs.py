@@ -385,6 +385,37 @@ def request_cost(usage, model: str) -> float | None:
     return cost + (int(searches) * web_search_price() if searches else 0)
 
 
+#: What fal charges for one picture, in dollars, by the model's path with any `/edit` taken
+#: off, as its model pages said on 5 December 2026 (`rouh/imaging_fal.py`). FLUX.2 Pro is
+#: priced by the megapixel, those handed in included: this is its first megapixel, which is
+#: what a picture of the shapes offered is, so a picture made from several is a little more.
+FAL_PER_PICTURE = {
+    "fal-ai/nano-banana": 0.039,
+    "fal-ai/nano-banana-pro": 0.15,
+    "fal-ai/flux-2-pro": 0.03,
+}
+#: Nano Banana Pro at 4K is twice its price.
+FAL_4K = {"fal-ai/nano-banana-pro": 0.30}
+
+
+def fal_image_cost(usage, model: str) -> float | None:
+    """What a call to fal cost: its pictures, at the model's price for one. Nothing for a model
+    priced nowhere, which is "nobody knows" rather than "free"."""
+    if not isinstance(usage, dict):
+        return None
+    base = str(model or "").strip("/").removesuffix("/edit")
+    each = FAL_PER_PICTURE.get(base)
+    if each is None:
+        return None
+    if str(usage.get("resolution") or "").upper() == "4K":
+        each = FAL_4K.get(base, each)
+    try:
+        count = int(usage.get("images") or 0)
+    except (TypeError, ValueError):
+        count = 0
+    return round(each * count, 6)
+
+
 def image_cost(usage, model: str) -> float | None:
     """What drawing one picture cost, from the usage OpenAI sent with it.
 

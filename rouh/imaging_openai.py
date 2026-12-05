@@ -71,11 +71,15 @@ SUNBURST = "gpt-image-2.5-sunburst"
 _EVERY = ("square", "landscape", "portrait", "wide", "tall", "auto")
 _QUALITIES = ("auto", "low", "medium", "high", "xhigh", "max")
 
+#: How many pictures an edit takes: OpenAI's Images API takes up to 16 for a GPT
+#: Image model, the first the one changed and the rest drawn from.
+REFERENCES = 16
+
 MODELS = [
     Model(FLARE, "Flare", "Fast, for everyday pictures and changing an area",
-          shapes=_EVERY, qualities=_QUALITIES),
+          shapes=_EVERY, qualities=_QUALITIES, references=REFERENCES),
     Model(SUNBURST, "Sunburst", "Slower, for the finest detail; changes whole pictures only",
-          shapes=_EVERY, qualities=_QUALITIES, masks=False),
+          shapes=_EVERY, qualities=_QUALITIES, masks=False, references=REFERENCES),
 ]
 
 #: Each shape as the size OpenAI is asked for.

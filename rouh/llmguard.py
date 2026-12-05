@@ -43,6 +43,7 @@ SERVICE = {
     "rouh/synapse/ai.py",       # Synapse's engine: embeddings and structured answers
     "rouh/imaging.py",          # pictures, whose model is picked in the picture editor
     "rouh/imaging_openai.py",
+    "rouh/imaging_fal.py",
 }
 
 #: Where a model may be named: the lists of models and of their facts.
@@ -51,6 +52,7 @@ NAMES_KEPT = {
     "rouh/costs.py",            # what each costs
     "rouh/context_editing.py",  # how much each can read
     "rouh/imaging_openai.py",   # the picture models
+    "rouh/imaging_fal.py",
     "rouh/llmguard.py",
 }
 

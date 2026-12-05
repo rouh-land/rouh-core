@@ -132,6 +132,10 @@ class Model:
     most: int = MOST
     edits: bool = True
     masks: bool = True
+    #: The most pictures it can be handed to draw from in one ask, the one being
+    #: changed included: a photo of the person to keep their face, a logo to keep
+    #: as it is, an earlier picture. 0 for a model that draws from words alone.
+    references: int = 0
 
     def said(self) -> dict:
         return {
@@ -144,6 +148,7 @@ class Model:
             "most": min(self.most, MOST),
             "edits": self.edits,
             "masks": self.masks,
+            "references": self.references,
         }
 
 
@@ -258,21 +263,32 @@ def _openai() -> Provider:
     return OpenAIImages()
 
 
-#: Every provider, by name, in the order they are offered. A second one - Google's
-#: Gemini, when it comes - is one more entry here and a file of its own.
-PROVIDERS = {"openai": _openai}
+def _fal() -> Provider:
+    from .imaging_fal import FalImages
+    return FalImages()
+
+
+#: Every provider, by name, in the order they are offered. fal, since 5 December
+#: 2026, is one key for Google's Nano Banana and Black Forest Labs' FLUX, the
+#: models that draw best from several pictures handed in (`imaging_fal.py`).
+PROVIDERS = {"openai": _openai, "fal": _fal}
 
 
 def providers() -> list[Provider]:
     return [make() for make in PROVIDERS.values()]
 
 
-def provider_for(cfg, name: str = "") -> Provider:
-    """The provider asked for, or the first one that is set up here.
+def provider_for(cfg, name: str = "", model: str = "") -> Provider:
+    """The provider asked for, or the one that draws with the model asked for,
+    or the first one that is set up here.
 
     Raises ImageFailed with what to do when none is.
     """
     every = providers()
+    if model and not name:
+        for one in every:
+            if one.ready(cfg) and any(m.id == model for m in one.models()):
+                return one
     if name:
         for one in every:
             if one.name == name:
@@ -420,6 +436,32 @@ def area_model(provider: Provider, ask: Ask) -> None:
                           + (f"; pick {' or '.join(able)} for that." if able else "."))
 
 
+def reference_model(provider: Provider, ask: Ask, cfg=None) -> None:
+    """Pictures handed in go to a model that can draw from that many.
+
+    Refused in words rather than cut short: a picture left out quietly is a
+    face or a logo the person asked to keep and does not get, and they would
+    not know why. The words name the models that can, so the person can pick one.
+    """
+    handed = len(ask.images)
+    if not handed:
+        return
+    model = provider.model(ask.model, True)
+    if handed <= model.references:
+        return
+    others = [one for one in providers() if one.name == provider.name
+              or (cfg is not None and one.ready(cfg))]
+    able = [m.label for one in others for m in one.models() if m.references >= handed]
+    if model.references <= 0:
+        said = f"{model.label} draws from words alone and cannot be handed pictures"
+    elif model.references == 1:
+        said = f"{model.label} can be handed one picture, and this asks with {handed}"
+    else:
+        said = (f"{model.label} can be handed at most {model.references} pictures, and "
+                f"this asks with {handed}")
+    raise ImageFailed(said + (f"; pick {' or '.join(able)} for that." if able else "."))
+
+
 def check_mask(mask: bytes, source: Source) -> None:
     """Refuse a mask a provider would refuse, with a sentence saying why."""
     if media_of(mask) != "image/png":
@@ -462,6 +504,7 @@ def file_name(prompt: str, index: int, media_type: str, *, edited: bool = False,
 
 async def make(provider: Provider, ask: Ask, cfg, partial=None) -> list[Made]:
     """Ask a provider for pictures, with every failure turned into words."""
+    reference_model(provider, ask, cfg)
     try:
         made = await provider.make(ask, cfg, partial)
     except ImageFailed:
@@ -519,6 +562,9 @@ def caption(provider: Provider, ask: Ask) -> str:
     if ask.source is not None:
         parts.append("area changed" if ask.mask else
                      "variation" if ask.variation else "whole picture changed")
+        if ask.references:
+            parts.append("with your picture" if len(ask.references) == 1 else
+                         f"with {len(ask.references)} of your pictures")
     elif ask.references:
         parts.append("from your picture" if len(ask.references) == 1 else
                      f"from {len(ask.references)} of your pictures")
@@ -910,9 +956,16 @@ async def with_conversation(ask: Ask, messages: list[dict], *, who=None,
         return ask
     from . import llm
 
+    handed = ""
+    if ask.images:
+        names = ", ".join(f"{i + 1}. {one.name}" for i, one in enumerate(ask.images))
+        handed = (f"They hand in {len(ask.images)} picture(s) to draw from, which the model "
+                  f"that draws sees, in this order: {names}. Say what to keep from each, by "
+                  "its place (\"the person in the first picture, their face exactly as it "
+                  "is\", \"the logo in the second picture, unchanged\").\n\n")
     question = (f"The conversation so far:\n{said}\n\n"
                 f"The person now asks for a picture with these words:\n{ask.prompt}\n\n"
-                "Write the description of that picture.")
+                f"{handed}Write the description of that picture.")
     try:
         got = await llm.ask("picture_prompt", system=PROMPT_SYSTEM,
                             messages=[{"role": "user", "content": question}],

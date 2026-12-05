@@ -328,7 +328,8 @@ def _workspace_copy(root) -> str:
 
 
 def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = True,
-          google: bool = False, xai: bool = False, first_run: bool = False, **extra_env):
+          google: bool = False, xai: bool = False, first_run: bool = False, fal: bool = False,
+          **extra_env):
     """Start the stand-in model and a Rouh in front of it. A generator fixture.
 
     `root` is a directory to put everything in, `extra_env` anything a test
@@ -397,6 +398,9 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         ANTHROPIC_API_KEY="test-key-not-a-real-one" if anthropic else "",
         GEMINI_API_KEY="test-gemini-key-not-a-real-one" if google else "",
         XAI_API_KEY="test-xai-key-not-a-real-one" if xai else "",
+        # fal's picture models (`rouh/imaging_fal.py`), whose stand-in is started below.
+        FAL_KEY="test-fal-key-not-a-real-one" if fal else "",
+        ROUH_FAL_BASE_URL="http://127.0.0.1:1/no-fal",
         ROUH_GOOGLE_BASE_URL="http://127.0.0.1:1/no-google/v1beta/openai/",
         ROUH_XAI_BASE_URL="http://127.0.0.1:1/no-xai/v1",
         ANTHROPIC_BASE_URL=f"http://127.0.0.1:{model_port}",
@@ -548,6 +552,19 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
             env["ROUH_GOOGLE_BASE_URL"] = f"http://127.0.0.1:{compat_port}/v1beta/openai/"
         if "ROUH_XAI_BASE_URL" not in extra_env:
             env["ROUH_XAI_BASE_URL"] = f"http://127.0.0.1:{compat_port}/v1"
+
+        # fal's picture models, Nano Banana and FLUX (`fake_fal.py`): requests land beside the
+        # others as `fal-...json`.
+        fal_port = free_port()
+        fal_log = str(root / "fal.log")
+        with open(fal_log, "w") as fh:
+            procs.append(subprocess.Popen(
+                [sys.executable, "-m", "rouh.testing.fake_fal",
+                 "--port", str(fal_port), "--record", requests_dir],
+                cwd=REPO, env=env, stdout=fh, stderr=subprocess.STDOUT))
+        wait_for(f"http://127.0.0.1:{fal_port}/openapi.json", procs[-1], fal_log)
+        if "ROUH_FAL_BASE_URL" not in extra_env:
+            env["ROUH_FAL_BASE_URL"] = f"http://127.0.0.1:{fal_port}"
 
         # A stand-in for iCloud's contacts, with an address book in it, so
         # Settings can be connected for real and the contacts tools answer.

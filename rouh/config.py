@@ -680,6 +680,11 @@ class Config:
     #: sealed (`rouh/providerkeys.py`). Empty: only what Settings holds.
     google_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     xai_api_key: str = field(default_factory=lambda: _env("XAI_API_KEY"))
+    #: fal's key, one key for many companies' picture models (`rouh/imaging_fal.py`), as this
+    #: installation's own, from its environment under the name fal's own tools read. Empty: no
+    #: picture is drawn by fal. `fal_base_url` is only so a test can put a stand-in in front of it.
+    fal_api_key: str = field(default_factory=lambda: _env("FAL_KEY"))
+    fal_base_url: str = field(default_factory=lambda: _env("ROUH_FAL_BASE_URL"))
     #: Where each is asked, when not at their own OpenAI-compatible endpoints
     #: (`llmlog.COMPAT_URLS`): only so a test can put a stand-in in front of them
     #: (`rouh/testing/fake_compat.py`). Empty is the provider's own.

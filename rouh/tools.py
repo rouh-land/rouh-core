@@ -4385,6 +4385,16 @@ class ToolRegistry:
         models = [m for one in imaging.providers() if one.ready(self.cfg)
                   for m in one.models()]
         model_ids = [m.id for m in models]
+        references = {
+            "type": "array", "items": {"type": "string"}, "maxItems": max(
+                [m.references for m in models] or [1]),
+            "description": ("Pictures in this chat to draw from and keep what the prompt "
+                            "says - a photo of the person, a logo, a product, an earlier "
+                            "picture - each by its id or file name, in the order the prompt "
+                            "names them. "
+                            + "; ".join(f"{m.label} takes up to {m.references}" for m in models
+                                        if m.references) + "."),
+        }
         shapes = list(imaging.SHAPES)
         qualities = list(imaging.QUALITIES)
         self._own(
@@ -4402,10 +4412,17 @@ class ToolRegistry:
             "prompt, never this conversation: when the request leans on earlier turns "
             "(\"now make it blue\", \"same again at night\"), write in everything they "
             "settled - the subject, its details, the style, the colours - with the change.\n"
-            "It is drawn by OpenAI and takes from a few seconds to a minute or two; the "
-            "picture fills in on the screen while it is drawn, and you are told when it "
-            "is there. Each picture costs a few cents, the best quality more. Ask for "
-            "more than one only when they want options to pick from.",
+            "When they want something from a picture kept - \"use this photo of me\", "
+            "\"keep our logo\", \"the same dog as before\", \"put this on a mug\" - hand "
+            "those pictures in as references: a photo they attached, a logo, a picture you "
+            "drew earlier, by the id the chat gives it. The model that draws sees them in "
+            "that order, so say in the prompt what to keep from each and how: \"the woman "
+            "in the first picture, her face exactly as it is, as an astronaut; the logo in "
+            "the second picture, unchanged, on her helmet\".\n"
+            "It takes from a few seconds to a minute or two; the picture fills in on the "
+            "screen while it is drawn, and you are told when it is there. Each picture "
+            "costs a few cents, the best quality more. Ask for more than one only when "
+            "they want options to pick from.",
             {
                 "type": "object",
                 "properties": {
@@ -4426,7 +4443,9 @@ class ToolRegistry:
                                                    "sticker to put on something else.")},
                     "model": {"type": "string", "enum": model_ids,
                               "description": "; ".join(f"{m.id}: {m.note}" for m in models)
-                              + ". Leave it out unless they asked."},
+                              + ". Leave it out unless they asked, or unless the default "
+                              "cannot take as many references as you hand in."},
+                    "references": references,
                 },
                 "required": ["prompt"],
             },
@@ -4443,7 +4462,10 @@ class ToolRegistry:
             "(variation true, with no prompt needed).\n"
             "It changes the picture as a whole, as the words say. To change one exact "
             "area and nothing else, tell them to open the picture and use Change an area, "
-            "where they paint the area with a brush.",
+            "where they paint the area with a brush. Other pictures to bring into it - "
+            "\"put our logo on the shirt\", \"make the man look like the photo I sent\" - "
+            "go in references, and the prompt says the picture changed is the first and "
+            "what to take from each of the others.",
             {
                 "type": "object",
                 "properties": {
@@ -4460,6 +4482,7 @@ class ToolRegistry:
                     "quality": {"type": "string", "enum": qualities},
                     "count": {"type": "integer", "minimum": 1, "maximum": imaging.MOST},
                     "model": {"type": "string", "enum": model_ids},
+                    "references": references,
                 },
             },
             self._change_picture,
@@ -4563,9 +4586,36 @@ class ToolRegistry:
         imaging.shown(markers)
         return imaging.said_for_tool(markers, ask)
 
+    async def _references(self, chat: str, args) -> list:
+        """The pictures a tool call hands in to draw from, read off the chat's files.
+
+        A name that is not a picture here is refused in words, never left out:
+        a face or a logo the person asked to keep and does not get is the one
+        thing this is for."""
+        wanted = args.get("references") or []
+        if isinstance(wanted, str):
+            wanted = [wanted]
+        out, seen = [], set()
+        for one in [str(w).strip() for w in wanted if str(w).strip()]:
+            record = await asyncio.to_thread(self._picture_in, chat, one)
+            if record is None:
+                raise imaging.ImageFailed(f"There is no picture called {one} in this chat to "
+                                          "draw from.")
+            if record["id"] in seen:
+                continue
+            seen.add(record["id"])
+            data = await asyncio.to_thread(_files_store().read, record)
+            out.append(imaging.source_from(data, name=record["name"], id=record["id"]))
+        return out
+
+    def _picture_provider(self, args):
+        return imaging.provider_for(self.cfg, model=str(args.get("model") or ""))
+
     async def _make_picture(self, args, emit):
-        provider = imaging.provider_for(self.cfg)
-        ask = imaging.ask_from(args, provider=provider, editing=False)
+        provider = self._picture_provider(args)
+        refs = await self._references(self.memory.answering_chat(), args)
+        ask = imaging.ask_from(args, provider=provider, editing=bool(refs))
+        ask.references = refs
         return await self._draw(provider, ask, emit)
 
     async def _change_picture(self, args, emit):
@@ -4581,8 +4631,9 @@ class ToolRegistry:
         if variation:
             said["prompt"] = imaging.variation_prompt((record.get("made") or {}).get("prompt")
                                                       or "")
-        provider = imaging.provider_for(self.cfg)
+        provider = self._picture_provider(args)
         ask = imaging.ask_from(said, provider=provider, editing=True)
+        ask.references = [r for r in await self._references(chat, args) if r.id != record["id"]]
         ask.variation = variation
         if variation:
             ask.title = imaging.variation_title(record)

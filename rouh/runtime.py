@@ -5628,7 +5628,8 @@ class Pictures:
             if not chat:
                 raise imaging.ImageFailed("Open a chat first, so the picture has somewhere "
                                           "to go.")
-            provider = imaging.provider_for(config, str(msg.get("provider") or ""))
+            provider = imaging.provider_for(config, str(msg.get("provider") or ""),
+                                            model=str(msg.get("model") or ""))
             ask, question, extra = await asyncio.to_thread(cls._ask, msg, chat, provider)
             if msg.get("type") == "picture_make":
                 # The words typed are read with the conversation before them, so
@@ -5673,7 +5674,7 @@ class Pictures:
             ids = [str(i) for i in (msg.get("references") or [])[:imaging.MOST] if i]
             found, _missing = files.resolve(chat, ids)
             pictures = [r for r in found if r.get("media_type") in imaging.EDITABLE]
-            ask = imaging.ask_from(msg, provider=provider, editing=False)
+            ask = imaging.ask_from(msg, provider=provider, editing=bool(pictures))
             ask.references = [imaging.source_from(files.read(r), name=r["name"], id=r["id"])
                               for r in pictures]
             return ask, attachments.stored_content(found, ask.prompt), extra

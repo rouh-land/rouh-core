@@ -47,10 +47,12 @@ def own_writable() -> bool:
 #: The setting each provider's own key is in, for this installation.
 ENV_FIELD = {ANTHROPIC: "anthropic_api_key", OPENAI: "openai_api_key",
              GOOGLE: "google_api_key", XAI: "xai_api_key",
-             OPENROUTER: "openrouter_api_key", LOCAL: "local_base_url"}
+             OPENROUTER: "openrouter_api_key", LOCAL: "local_base_url",
+            # fal, for pictures (`rouh/imaging_fal.py`): read through `key` like any other.
+            "fal": "fal_api_key"}
 ENV_NAME = {ANTHROPIC: "ANTHROPIC_API_KEY", OPENAI: "OPENAI_API_KEY",
             GOOGLE: "GEMINI_API_KEY", XAI: "XAI_API_KEY",
-            OPENROUTER: "OPENROUTER_API_KEY", LOCAL: "ROUH_LOCAL_BASE_URL"}
+            OPENROUTER: "OPENROUTER_API_KEY", LOCAL: "ROUH_LOCAL_BASE_URL", "fal": "FAL_KEY"}
 #: Where each provider's keys are made, for the page.
 WHERE = {GOOGLE: "https://aistudio.google.com/apikey", XAI: "https://console.x.ai/",
          OPENROUTER: "https://openrouter.ai/settings/keys"}

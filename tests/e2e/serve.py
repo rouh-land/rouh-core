@@ -60,6 +60,9 @@ PROVIDER_WORLDS = {
     "talking_xai": dict(anthropic=False, xai=True),
     "talking_nokeys": dict(anthropic=False),
     "talking_all": dict(luna=True, google=True, xai=True),
+    # Pictures by OpenAI and by fal (Nano Banana, FLUX), each a stand-in (`fake_openai.py`,
+    # `fake_fal.py`), for drawing from the person's own pictures.
+    "talking_pictures": dict(luna=True, fal=True),
     # A fresh install of the containers, before its first run (`rouh/web/firstrun.py`).
     "first_run": dict(first_run=True, anthropic=False),
 }
@@ -81,6 +84,7 @@ WORLDS = {
     "talking_xai": "talking with xAI's key alone (the stand-in's), no Anthropic or OpenAI key.",
     "talking_nokeys": "talking with no provider's key at all: type Google's or xAI's into Anatomy, Rouh Land Account, Models.",
     "talking_all": "talking with all four providers' keys: Anthropic, OpenAI, Google and xAI.",
+    "talking_pictures": "talking with OpenAI's and fal's picture models, each a stand-in.",
     "codex_signin_world": ("Rouh's Codex sign-in page (/setup/codex) and a one program that signs Codex in; "
                            "touch <its files>/codex-signin*/codex-home/fake-approve to approve a code. "
                            "ROUH_TEST_REAL_CODEX=/usr/local/bin/codex gets a real code from OpenAI."),

@@ -147,6 +147,7 @@ function drawAttachments() {
     a.chip = chip;
     row.appendChild(chip);
   });
+  if (PICS && PICS.on) picPlaceholder();
   growInput();
 }
 
@@ -761,7 +762,9 @@ var PICS = {
   sets: {},          // set id -> a set of pictures on the screen
   waiting: {},       // the page's own id for an ask -> its set, until named
   seq: 0,
-  choice: null       // what was picked in the bar, kept in this browser
+  choice: null,      // what was picked in the bar, kept in this browser
+  /** @type {any} */
+  merged: null       // every ready provider's models as one, for the options it was made from
 };
 var PIC_KEY = 'rouh.pictures';
 //: What a provider can change. A GIF is shown and saved and not changed.
@@ -781,11 +784,21 @@ var ICON_SAVE = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="tr
 
 /* --- what can be drawn with, here --- */
 
+// What can be drawn with here: the one provider set up, or, with more than
+// one (OpenAI, and fal's Nano Banana and FLUX), their models in one list, the
+// first provider's defaults first. The server finds the provider by the model.
 function picProvider() {
   var o = PICS.options;
   if (!o || !o.providers) return null;
-  for (var i = 0; i < o.providers.length; i++) if (o.providers[i].ready) return o.providers[i];
-  return null;
+  var ready = o.providers.filter(function (p) { return p.ready; });
+  if (ready.length < 2) return ready[0] || null;
+  if (PICS.merged && PICS.merged.from === o) return PICS.merged.p;
+  var first = ready[0];
+  var p = { name: first.name, label: first.label, ready: true, why_not: '', models: [],
+            default_model: first.default_model, default_edit_model: first.default_edit_model };
+  ready.forEach(function (r) { r.models.forEach(function (m) { p.models.push(m); }); });
+  PICS.merged = { from: o, p: p };
+  return p;
 }
 
 function picModel(id, editing) {
@@ -892,12 +905,20 @@ function pictureMode(on) {
     btn.classList.toggle('on', on);
   }
   $('composer').classList.toggle('picture-mode', on);
-  input.placeholder = on ? withSendKeys('Describe the picture') : INPUT_SAID;
+  picPlaceholder();
   sendTip(on ? 'Make the picture' : 'Send');
   $('sendBtn').setAttribute('aria-label', on ? 'Make the picture' : 'Send message');
   if (on) picFill();
   growInput();
   input.focus();
+}
+
+// With pictures beside the box, the words say what to keep from them.
+function picPlaceholder() {
+  if (!PICS.on) { input.placeholder = INPUT_SAID; return; }
+  var kept = attReady().some(function (a) { return PIC_EDITABLE[a.media_type]; });
+  input.placeholder = withSendKeys(kept ? 'Describe the picture, and what to keep from yours'
+                                        : 'Describe it; attach a photo to keep a face or a logo the same');
 }
 
 if ($('pictureBtn')) {
@@ -923,6 +944,19 @@ function sendPicture() {
   var files = attReady();
   var ids = files.filter(function (a) { return PIC_EDITABLE[a.media_type]; })
     .map(function (a) { return a.id; });
+  // Pictures to keep from go to a model that can take that many, said here
+  // rather than after a wait (`imaging.reference_model` says it too).
+  var m = picModel($('picModel').value || c.model, ids.length > 0);
+  if (m && ids.length > (m.references || 0)) {
+    var able = (picProvider() || { models: [] }).models.filter(function (x) {
+      return (x.references || 0) >= ids.length;
+    }).map(function (x) { return x.label; });
+    notify(m.label + (m.references ? ' takes up to ' + m.references + ' of your pictures'
+                                   : ' draws from words alone') +
+           (able.length ? '; pick ' + able.join(' or ') + ' to draw from ' + ids.length + '.' :
+                          '; attach fewer.'), { tone: 'warning' });
+    return;
+  }
   var rid = 'pic' + (++PICS.seq) + '-' + Date.now();
   var ok = send({
     type: 'picture_make', rid: rid, prompt: text,
@@ -1212,6 +1246,9 @@ function showPicture() {
   $('lightboxBar').hidden = false;
   $('lightboxEdit').hidden = !editable;
   $('lightboxMore').hidden = !editable;
+  // Drawn from in a new picture only in the chat it is in, which is where the
+  // server looks for it; a fork shows its parent's pictures and cannot.
+  $('lightboxUse').hidden = !(editable && (!it.session_id || it.session_id === S.sessionId));
   $('lightboxSave').href = it.url + '?download=1';
   $('lightboxSave').setAttribute('download', it.name || '');
   $('lightboxPrev').hidden = !many;
@@ -1245,6 +1282,25 @@ function moreLikeThis(it) {
   scrollDown(true);
 }
 
+// A picture in the chat - the person's photo, a logo, one Rouh drew - put
+// beside the box as a picture to draw from, and the box asking for a picture:
+// "use this photo of me", "keep the logo". It goes up with the words the way
+// a picture attached in the box does (`sendPicture`).
+function useInNewPicture(it) {
+  if (!it || !picProvider()) return;
+  closeImage();
+  if (!shared.attached.some(function (a) { return a.id === it.id; })) {
+    shared.attached.push({
+      key: 'att' + (++attSeq), name: it.name || 'picture', size: it.size || 0,
+      status: 'ready', pct: 1, id: it.id, media_type: it.media_type, kind: 'image',
+      thumb: it.url
+    });
+  }
+  drawAttachments();
+  if (!PICS.on) pictureMode(true);
+  else { picPlaceholder(); input.focus(); }
+}
+
 (function () {
   function keep(id, go) {
     var b = $(id);
@@ -1258,6 +1314,7 @@ function moreLikeThis(it) {
   keep('lightboxNext', function () { stepPicture(1); });
   keep('lightboxEdit', function () { if (LB.items) openEditor(LB.items[LB.at]); });
   keep('lightboxMore', function () { if (LB.items) moreLikeThis(LB.items[LB.at]); });
+  keep('lightboxUse', function () { if (LB.items) useInNewPicture(LB.items[LB.at]); });
   // Download is a link, and the browser follows it; it only must not close
   // the picture on the way.
   keep('lightboxSave', null);
