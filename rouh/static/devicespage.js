@@ -65,13 +65,6 @@
   // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
   const modelOf = (p) => (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
     : [kindOf(p), p.model].filter(Boolean).join(", "));
-  const GRANT_SUB = {
-    location: "Where the phone is, only when Rouh asks; you see each time it did",
-    contacts: "For people who don't sync contacts with Google or iCloud",
-    calendar: "For calendars that live only on the phone",
-    camera: "Rouh asks for a photo; you take or pick it",
-    clipboard: "Sent only when you press, never read on its own",
-  };
 
   // --- shapes (state is never colour alone) ---------------------------------------------------------
   const ns = "http://www.w3.org/2000/svg";
@@ -100,7 +93,6 @@
   let DATA = { phones: [], grants: [], relay: {} };
   let pairing = null;       // {link, qr, expires_at, seconds, address}
   let renaming = null;      // a phone id
-  let openPerms = new Set();
   let poll = null, tick = null;
   let open = false;           // whether Anatomy shows this section now
 
@@ -225,22 +217,14 @@
     $("#dvRemoved").hidden = !gone.length;
     $("#dvRemovedCount").textContent = `Removed (${gone.length})`;
     $("#dvRemovedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
+    if (window.RouhDeviceCommands) window.RouhDeviceCommands.fill(phones);
   }
 
   function phoneBlock(p) {
     if (!isPhone(p)) return deviceBlock(p);
-    const on = DATA.grants.filter((g) => p.grants[g.id]).length;
-    const perms = el("details", { class: "dv-perms", open: openPerms.has(p.id) },
-      el("summary", {}, "Permissions ", el("span", { class: "dv-count", text: `${on} of ${DATA.grants.length} on` })),
-      el("ul", { class: "dv-perm-list" }, ...DATA.grants.map((g) => {
-        const id = `dv-g-${p.id}-${g.id}`;
-        return el("li", { class: "dv-perm" },
-          el("label", { for: id }, g.words, el("span", { class: "dv-sub", text: GRANT_SUB[g.id] || "" })),
-          el("input", { type: "checkbox", role: "switch", class: "dv-switch", id, checked: Boolean(p.grants[g.id]),
-            onchange: (e) => grant(p, g, e.target.checked) }));
-      })),
-      el("p", { class: "dv-perm-note", text: "The phone asks you too, the first time Rouh needs each one." }));
-    perms.addEventListener("toggle", () => { if (perms.open) openPerms.add(p.id); else openPerms.delete(p.id); });
+    // What Rouh may ask this phone, per command, and what it asked lately: drawn by devicecommands.js (task 218,
+    // device commands, 5 December 2026), in place of the five on/off permissions.
+    const perms = el("div", { class: "dv-cmds-slot", "data-phone": p.id });
     const head = renaming === p.id
       ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
           el("label", { for: `dv-name-${p.id}`, text: "Name of this phone" }),
@@ -281,7 +265,9 @@
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
       renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
-        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")));
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
+      el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
   }
 
   function macGlyph() {
@@ -360,14 +346,6 @@
       toast(words);
       await load();
     } catch (e) { toast(e.message); }
-  }
-  async function grant(p, g, on) {
-    try {
-      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/grant`, { grant: g.id, on });
-      await load();
-      const sw = document.getElementById(`dv-g-${p.id}-${g.id}`); if (sw) sw.focus();  // keep the keyboard's place
-      toast(`${g.words}: ${on ? "on" : "off"} for ${p.name}.`, () => grant(p, g, !on));
-    } catch (e) { toast(e.message); await load(); }
   }
   async function rename(p, name) {
     const old = p.name;

@@ -1,0 +1,264 @@
+/* Devices: what Rouh may ask each device, and what it asked lately (`rouh/mobile_commands.py`, task 218, device
+   commands, Petar 5 December 2026). Drawn into each phone card's slot (.dv-cmds-slot) by devicespage.js, and the
+   saved places into #dvPlaces. Generic over the device's own catalog (GET /api/devices/phones/<id>/commands), so a
+   Mac or a browser shows its own commands. Built from designs/device-commands/a-grants. */
+(function () {
+  "use strict";
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const el = (tag, attrs, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+      node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return node;
+  };
+  async function call(method, url, body) {
+    if (window.DEVICES_FAKE) return window.DEVICES_FAKE(method, url, body);
+    const r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: method === "GET" ? {} : { "Content-Type": "application/json", "X-CSRFToken": (document.cookie.match(/(?:^|; )rouh_csrftoken=([^;]+)/) || [])[1] || "" },
+      body: method === "GET" ? undefined : JSON.stringify(body || {}),
+    });
+    let data = {};
+    try { data = await r.json(); } catch (e) { data = {}; }
+    if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
+    return data;
+  }
+  const now = () => (window.DEVICES_NOW ? window.DEVICES_NOW() : Date.now() / 1000);
+  function ago(t) {
+    if (!t) return "";
+    const s = Math.max(0, now() - t);
+    if (s < 60) return "just now";
+    if (s < 3600) { const m = Math.round(s / 60); return `${m} min ago`; }
+    if (s < 86400) { const h = Math.round(s / 3600); return `${h} h ago`; }
+    return new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  function shape(kind) {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 12 12"); svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(ns, kind === "good" ? "circle" : "path");
+    if (kind === "good") { p.setAttribute("cx", "6"); p.setAttribute("cy", "6"); p.setAttribute("r", "5"); }
+    else if (kind === "warn") p.setAttribute("d", "M6 1 11 11H1Z");
+    else if (kind === "wait") p.setAttribute("d", "M6 1a5 5 0 1 0 0 10A5 5 0 0 0 6 1Zm0 2v3.5l2.5 1.5");
+    else p.setAttribute("d", "M1 1h10v10H1Z");
+    p.setAttribute(kind === "wait" ? "stroke" : "fill", "currentColor");
+    if (kind === "wait") { p.setAttribute("fill", "none"); p.setAttribute("stroke-width", "1.6"); }
+    svg.append(p);
+    return svg;
+  }
+  const KIND = { done: "good", failed: "bad", refused: "bad", expired: "bad", timeout: "warn", declined: "warn" };
+  const kindOf = (a) => (a.unreached ? "bad" : KIND[a.state] || "wait");
+  const state = (a) => el("span", { class: `dv-state dv-${kindOf(a)}` }, shape(kindOf(a)), a.state_words);
+
+  const cache = new Map();        // device id -> {catalog, grants, activity, modes}
+  const openGrants = new Set();
+  const openActs = new Set();
+  const showAll = new Set();
+  const SHOWN = 8;
+  const asking = new Map();       // device id -> {busy, said, kind}
+  let places = [];
+  let phonesSeen = [];
+
+  function modeWords(c, m) {
+    if (m === "off") return "Off";
+    if (m === "allow") return "Allowed";
+    return c.kind === "write" ? "Ask, with Face ID" : "Ask each time";
+  }
+  function counts(d) {
+    const n = { allow: 0, ask: 0, off: 0 };
+    for (const g of d.catalog) for (const c of g.commands) n[d.grants[c.name] || "off"]++;
+    return [n.allow && `${n.allow} allowed`, n.ask && `${n.ask} ask each time`, n.off && `${n.off} off`].filter(Boolean).join(", ");
+  }
+
+  async function load(p) {
+    try {
+      const d = await call("GET", `/api/devices/phones/${encodeURIComponent(p.id)}/commands`);
+      cache.set(p.id, d);
+      places = d.places || places;
+    } catch (e) { cache.set(p.id, { error: e.message, catalog: [], grants: {}, activity: [] }); }
+    paint(p);
+    paintPlaces();
+  }
+
+  function paint(p) {
+    const slot = document.querySelector(`.dv-cmds-slot[data-phone="${CSS.escape(p.id)}"]`);
+    if (!slot) return;
+    const d = cache.get(p.id);
+    if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: "Loading what Rouh may ask this phone..." })); return; }
+    if (d.error) { slot.replaceChildren(el("p", { class: "dv-said-bad", role: "alert", text: d.error })); return; }
+    const canAsk = d.catalog.some((g) => g.commands.some((c) => c.name === "device.status"));
+    slot.replaceChildren(canAsk ? askRow(p) : "", actsBlock(p, d), grantsBlock(p, d));
+  }
+
+  function grantsBlock(p, d) {
+    const box = el("details", { class: "dv-perms dv-cmds", open: openGrants.has(p.id) },
+      el("summary", {}, "What Rouh may ask ", el("span", { class: "dv-count", text: counts(d) })),
+      ...d.catalog.map((g) => el("div", { class: "dv-cmd-group", role: "group", "aria-labelledby": `dv-cg-${p.id}-${g.id}` },
+        el("h4", { id: `dv-cg-${p.id}-${g.id}`, text: g.words }),
+        el("ul", { class: "dv-perm-list" }, ...g.commands.map((c) => {
+          const id = `dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}`;
+          const m = d.grants[c.name] || "off";
+          const sub = c.kind === "write" ? "Always needs your Face ID on the phone" : c.screen ? "Needs you on the phone: you take, pick or tap" : "";
+          return el("li", { class: "dv-perm" },
+            el("div", { class: "dv-cmd-words", id: `${id}-l` }, c.words, sub ? el("span", { class: "dv-sub", text: sub }) : null),
+            el("div", { class: "dv-seg", role: "radiogroup", "aria-labelledby": `${id}-l` }, ...c.modes.map((x) => {
+              const rid = `${id}-${x}`;
+              return el("span", { class: "dv-seg-item" },
+                el("input", { type: "radio", name: id, id: rid, value: x, checked: x === m, onchange: () => setMode(p, c, x, m) }),
+                el("label", { for: rid, text: modeWords(c, x) }));
+            })));
+        })))),
+      el("p", { class: "dv-perm-note", text: "Allowed ones can run in the background without asking. The phone keeps its own signed copy of these and refuses anything not allowed there; the iPhone also asks you the first time each one is used." }));
+    box.addEventListener("toggle", () => { if (box.open) openGrants.add(p.id); else openGrants.delete(p.id); });
+    return box;
+  }
+
+  function askRow(p) {
+    const a = asking.get(p.id) || {};
+    return el("div", { class: "dv-ask-row" },
+      el("button", { class: "dv-secondary", type: "button", disabled: a.busy || p.state !== "paired", "aria-busy": a.busy ? "true" : null,
+        onclick: () => askStatus(p) }, a.busy ? "Asking..." : "Ask for its status now"),
+      el("p", { class: "dv-ask-said", "aria-live": "polite" }, a.said ? el("span", { class: `dv-state dv-${a.kind}` }, shape(a.kind), a.said)
+        : p.push === false ? el("span", { class: "dv-dim", text: "Its notifications are off, so a request will not reach it until Rouh is opened on it." }) : ""));
+  }
+
+  function actsBlock(p, d) {
+    const acts = d.activity || [];
+    const today = acts.filter((a) => now() - (a.at || 0) < 86400).length;
+    const last = acts[0];
+    const all = showAll.has(p.id);
+    const rows = all ? acts : acts.slice(0, SHOWN);
+    const box = el("details", { class: "dv-perms dv-acts", open: openActs.has(p.id) },
+      el("summary", {}, "What Rouh asked lately ", el("span", { class: "dv-count",
+        text: last ? `${today} today; last: ${last.words.split(",")[0]}, ${last.state_words.toLowerCase()}, ${ago(last.at)}` : "nothing yet" })),
+      acts.length ? el("ol", { class: `dv-act-list${all ? " dv-act-scroll" : ""}`, tabindex: all ? "0" : null,
+        "aria-label": all ? `All ${acts.length} requests, scrolls inside` : null }, ...rows.map((x) => {
+        const on = d.grants[x.name] && d.grants[x.name] !== "off" && x.state !== "approval";
+        const c = { name: x.name, words: x.words, kind: x.kind };
+        return el("li", { class: "dv-act" },
+          el("div", { class: "dv-act-top" },
+            el("span", { class: "dv-act-what", text: x.words || x.name }), state(x),
+            el("time", { class: "dv-dim", datetime: new Date((x.at || 0) * 1000).toISOString(), text: ago(x.at) })),
+          x.why ? el("p", { class: "dv-act-why", text: x.why }) : null,
+          (x.summary || x.error) ? el("p", { class: `dv-act-got${x.error ? " dv-bad-text" : ""}`, text: x.summary || x.error }) : null,
+          x.extra && (x.extra.site || x.extra.title) ? el("p", { class: "dv-dim", text: [x.extra.title, x.extra.site].filter(Boolean).join(" - ") }) : null,
+          x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
+          (x.task_path || on) ? el("div", { class: "dv-act-do" },
+            x.task_path ? el("a", { class: "dv-act-task", href: x.task_path }, `Task ${x.task}${x.task_title ? `: ${x.task_title}` : ""}`) : null,
+            on ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => setMode(p, c, "off", d.grants[x.name]) }, "Turn off") : null) : null);
+      })) : el("p", { class: "dv-dim dv-act-empty", text: "When Rouh asks this phone for anything - its status, a photo, a contact - each request shows here: when, why, and what came back." }),
+      acts.length > SHOWN ? el("button", { class: "dv-quiet-btn dv-more", type: "button", "aria-expanded": all ? "true" : "false",
+        onclick: () => { if (all) showAll.delete(p.id); else showAll.add(p.id); paint(p); } }, all ? `Show the newest ${SHOWN}` : `Show all ${acts.length}`) : null);
+    box.addEventListener("toggle", () => { if (box.open) openActs.add(p.id); else openActs.delete(p.id); });
+    return box;
+  }
+
+  function toast(words, undo) {
+    const t = $("#dvToast");
+    if (!t) return;
+    t.replaceChildren(el("span", { text: words }), undo ? el("button", { type: "button", class: "dv-quiet-btn", onclick: () => { t.hidden = true; undo(); } }, "Undo") : "");
+    t.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { t.hidden = true; }, 6000);
+  }
+
+  async function setMode(p, c, mode, was) {
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/command`, { command: c.name, mode });
+      const d = cache.get(p.id); if (d) d.grants[c.name] = mode;
+      paint(p);
+      const s = document.getElementById(`dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}-${mode}`); if (s) s.focus();
+      toast(`${c.words}: ${modeWords(c, mode).toLowerCase()} on ${p.name}.`, () => setMode(p, c, was, mode));
+    } catch (e) { toast(`Not saved: ${c.words} stays ${modeWords(c, was).toLowerCase()}. ${e.message}`); paint(p); }
+  }
+
+  async function askStatus(p) {
+    asking.set(p.id, { busy: true, said: `Asking ${p.name}; it has 25 seconds to answer...`, kind: "wait" });
+    paint(p);
+    try {
+      const got = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/ask`, { command: "device.status", why: "Asked from Devices" });
+      const c = got.command || {};
+      const said = c.state === "done" ? c.summary
+        : c.state === "refused" ? `Not asked: it is off for ${p.name}. Set it to Ask each time or Allowed below.`
+        : c.unreached ? `Could not reach ${p.name}: its notification did not go out. Open Rouh on the phone.`
+        : c.state === "timeout" ? `No answer in 25 seconds: iPhone may have held back the background wake. Rouh asked you with a notification on ${p.name} instead.`
+        : c.state === "asked" ? `Asked on ${p.name}: tap Allow once there to answer.` : got.said;
+      asking.set(p.id, { said, kind: c.state === "done" ? "good" : c.state === "refused" || c.unreached ? "bad" : "warn" });
+    } catch (e) { asking.set(p.id, { said: e.message, kind: "bad" }); }
+    await load(p);
+  }
+
+  // --- saved places --------------------------------------------------------------------------------------
+  function paintPlaces() {
+    const box = $("#dvPlaces");
+    if (!box) return;
+    const live = phonesSeen.filter((p) => p.state === "paired");
+    box.hidden = !live.length;
+    if (!live.length) return;
+    const list = places.length ? el("ul", { class: "dv-place-list" }, ...places.map((pl) => el("li", { class: "dv-place" },
+      el("div", {}, el("p", { class: "dv-place-name", text: pl.name }),
+        el("p", { class: "dv-dim", text: [`within ${pl.radius} m`, pl.since ? `${pl.state === "here" ? "Here" : "Left"} ${ago(pl.since)}` : "No arrive or leave yet"].join(" · ") })),
+      el("button", { class: "dv-quiet-btn", type: "button", onclick: () => dropPlace(pl) }, "Remove"))))
+      : el("p", { class: "dv-dim", text: "No places yet. Name one, such as Home or Office, and the phone tells Rouh when you arrive or leave, even with the app closed." });
+    box.replaceChildren(
+      el("h2", { id: "dvPlacesTitle", text: "Saved places" }),
+      el("p", { class: "dv-dim", text: "Coordinates stay in this Rouh; only place names are ever said to anyone. The phone needs Location: Always for this." }),
+      list,
+      el("form", { class: "dv-place-form", onsubmit: addPlace },
+        el("label", { for: "dvPlName", text: "Name" }), el("input", { id: "dvPlName", required: true, maxlength: "60", placeholder: "Gym", autocomplete: "off" }),
+        el("label", { for: "dvPlAt", text: "Latitude, longitude" }), el("input", { id: "dvPlAt", required: true, placeholder: "42.6977, 23.3219", inputmode: "decimal", autocomplete: "off" }),
+        el("label", { for: "dvPlR", text: "Radius, metres" }), el("input", { id: "dvPlR", type: "number", min: "100", max: "2000", step: "50", value: "150" }),
+        el("button", { class: "dv-secondary", type: "submit" }, "Add place")),
+      places.length ? el("button", { class: "dv-secondary dv-send-places", type: "button", onclick: sendPlaces }, `Send ${places.length === 1 ? "this place" : `these ${Math.min(places.length, 20)} places`} to ${live.filter((p) => p.platform === "ios").map((p) => p.name).join(" and ") || "your iPhone"}`) : "");
+  }
+
+  async function addPlace(e) {
+    e.preventDefault();
+    const at = ($("#dvPlAt").value || "").split(/[,\s]+/).filter(Boolean).map(Number);
+    if (at.length !== 2 || at.some((x) => !Number.isFinite(x))) { toast("Write the place as latitude, longitude, such as 42.6977, 23.3219."); return; }
+    try {
+      const got = await call("POST", "/api/devices/places", { name: $("#dvPlName").value, lat: at[0], lon: at[1], radius: Number($("#dvPlR").value) || 150 });
+      places = got.places || places;
+      paintPlaces();
+      toast("Place saved. Send it to the phone so it watches it.");
+    } catch (err) { toast(err.message); }
+  }
+  async function dropPlace(pl) {
+    try {
+      const got = await call("POST", "/api/devices/places", { drop: pl.id });
+      places = got.places || [];
+      paintPlaces();
+      toast(`${pl.name} removed.`, async () => { await call("POST", "/api/devices/places", pl); places.push(pl); paintPlaces(); });
+    } catch (err) { toast(err.message); }
+  }
+  async function sendPlaces() {
+    const live = phonesSeen.filter((p) => p.state === "paired");
+    for (const p of live.filter((x) => x.platform === "ios")) {
+      try { await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/ask`, { command: "location.watch", why: "Watch your saved places" }); }
+      catch (err) { toast(err.message); return; }
+      load(p);
+    }
+    toast("Sent. The phone asks to watch them; if it is off on the phone, the request shows under What Rouh asked lately.");
+  }
+
+  // What devicespage.js calls after it draws the phone cards.
+  window.RouhDeviceCommands = {
+    fill(phones) {
+      phonesSeen = phones || [];
+      for (const p of phonesSeen) {
+        if (p.state !== "paired") continue;
+        if (cache.has(p.id)) paint(p); else { paint(p); load(p); }
+      }
+      paintPlaces();
+    },
+    refresh() { for (const p of phonesSeen) if (p.state === "paired") load(p); },
+  };
+})();

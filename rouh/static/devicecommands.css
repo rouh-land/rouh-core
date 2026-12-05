@@ -1,0 +1,62 @@
+/* Devices: what Rouh may ask, what it asked lately, saved places (devicecommands.js). Rouh's tokens, the dv- look. */
+.dv-cmds-slot { display: grid; gap: 4px; }
+.dv-cmd-group { margin-top: 8px; }
+.dv-cmd-group h4 { margin: 8px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+/* Off / Ask each time / Allowed: one press, the chosen one filled. */
+.dv-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-s, 9px); overflow: hidden; flex: none; }
+.dv-seg-item { position: relative; display: flex; }
+.dv-seg-item + .dv-seg-item { border-left: 1px solid var(--line); }
+.dv-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; pointer-events: none; }
+.dv-seg label { min-height: 44px; display: flex; align-items: center; padding: 0 12px; font-size: 13px; color: var(--dim); cursor: pointer; white-space: nowrap; }
+.dv-seg input:checked + label { background: var(--panel-2); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.dv-seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dv-seg-item:hover label { color: var(--text); }
+.dv-cmd-words { font-size: 14px; min-width: 0; }
+.dv-act-task:focus-visible, .dv-place-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dv-place-form input::placeholder { color: var(--dim); opacity: 1; }
+.dv-act-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.dv-more { justify-self: start; margin-top: 4px; }
+.dv-send-places { justify-self: start; }
+.dv-dim { color: var(--dim); font-size: 13px; margin: 0; }
+.dv-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.dv-ask-said { margin: 0; min-width: 0; font-size: 14px; }
+.dv-ask-said .dv-state { font-weight: 500; }
+.dv-state.dv-wait { color: var(--dim); }
+.dv-act-list { list-style: none; margin: 0; padding: 0; }
+details.dv-acts { display: grid; }
+.dv-act { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; font-size: 14px; min-width: 0; }
+.dv-act-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.dv-act-what { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.dv-act-top time { margin-left: auto; }
+.dv-act-why, .dv-act-got { margin: 0; overflow-wrap: anywhere; }
+.dv-act-why { color: var(--dim); }
+.dv-bad-text { color: var(--bad); }
+.dv-act-task { color: var(--accent); font-size: 13px; text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+.dv-act-task:hover { text-decoration: underline; }
+.dv-act-empty { padding: 8px 0; }
+.dv-places { display: grid; gap: 10px; }
+.dv-places h2 { margin: 0; font-size: 16px; }
+.dv-place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dv-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.dv-place-name { margin: 0; font-weight: 600; }
+.dv-place-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 4px 10px; align-items: end; }
+.dv-place-form label { font-size: 13px; color: var(--dim); grid-row: 1; }
+.dv-place-form input { grid-row: 2; min-height: 44px; min-width: 0; border-radius: var(--radius-s, 9px); border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); font: inherit; padding: 0 10px; }
+.dv-place-form button { grid-row: 2; }
+@media (max-width: 560px) {
+  .dv-place-form { grid-template-columns: 1fr; }
+  .dv-place-form label, .dv-place-form input, .dv-place-form button { grid-row: auto; }
+  .dv-perm { grid-template-columns: 1fr; gap: 6px; }
+  .dv-seg { display: flex; width: 100%; }
+  .dv-seg-item { flex: 1; }
+  .dv-seg label { width: 100%; justify-content: center; padding: 0 6px; }
+  details.dv-perms > summary { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .dv-seg label { transition: none; } }
+.dv-act-do .dv-quiet-btn { padding-inline: 0; }
+/* All the requests: they scroll inside the card, with a fade at the bottom while there is more. */
+.dv-act-scroll { max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--line);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 20px; }
+.dv-act-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

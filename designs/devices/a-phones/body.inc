@@ -15,7 +15,9 @@
     <div id="dvPhoneList" class="dv-phones"></div>
     <p class="dv-travel" id="dvTravel"></p>
   </section>
-  <details class="dv-removed" id="dvRemoved" hidden>
+  <section class="dv-places" id="dvPlaces" aria-labelledby="dvPlacesTitle" hidden></section>
+<div id="deviceExtras"></div>
+<details class="dv-removed" id="dvRemoved" hidden>
     <summary id="dvRemovedCount">Removed</summary>
     <ul id="dvRemovedList"></ul>
   </details>

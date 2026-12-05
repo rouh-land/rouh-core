@@ -393,6 +393,9 @@ async def phone_ask(request: HttpRequest, device_id: str):
 
     def go():
         # The person asking their own phone; a write still goes only after Face ID on the phone.
+        if name == "location.watch":
+            got = mc.watch_places(me, device_id)  # the saved places themselves, never what the page sends
+            return {"ok": True, "command": got, "said": mc.said_for_tool(got)}
         got = mc.ask(me, name, body.get("args") or {}, why=str(body.get("why") or "Asked from the Devices page"),
                      task=str(body.get("task") or ""), device_id=device_id, by="person")
         return {"ok": True, "command": got, "said": mc.said_for_tool(got)}

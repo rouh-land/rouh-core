@@ -336,7 +336,8 @@ def shown(cmd: dict) -> dict:
     c = COMMANDS.get(cmd.get("name") or "", {})
     return {"id": cmd["id"], "name": cmd.get("name"), "words": c.get("words", ""),
             "kind": c.get("kind", ""), "state": cmd.get("state"),
-            "state_words": STATE_WORDS.get(cmd.get("state"), cmd.get("state") or ""),
+            "state_words": ("Could not reach the phone" if cmd.get("push_failed") and cmd.get("state") == TIMEOUT
+                            else STATE_WORDS.get(cmd.get("state"), cmd.get("state") or "")),
             "why": cmd.get("why") or "", "task": cmd.get("task") or "", "task_title": cmd.get("task_title") or "",
             "task_path": _task_path(cmd.get("task") or ""),
             "at": cmd.get("created_at"), "done_at": cmd.get("done_at"),
@@ -438,7 +439,7 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
            "created_at": now, "by": by, "mode": mode, "snoozes": 0, "scope": _short(scope, 120),
            "expires_at": now + LIFE_S["write" if c["kind"] == "write" else "screen" if c.get("screen") else "bg"]}
     if mode == OFF:
-        cmd.update(state=REFUSED, done_at=now, error=f"{c['words']} is off for this phone on the Devices page.")
+        cmd.update(state=REFUSED, done_at=now, error=f"\u201c{c['words']}\u201d is off for this phone on the Devices page.")
         _save(cmd)
         _remember(rec["id"], cmd["id"])
         _event(cmd, "refused")

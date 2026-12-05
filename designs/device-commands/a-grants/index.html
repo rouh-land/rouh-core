@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Devices</title>
+<style>:root { color-scheme: dark; --bg: #0a0c10; --panel: #12161c; --panel-2: #171c24; --line: #232a34; --text: #e7ecf3;
+  --dim: #8d9aac; --accent: #5ec2ff; --accent-ink: #04121c; --good: #57d9a3; --warn: #f2b45e; --bad: #ff7a70;
+  --radius: 14px; --radius-s: 9px; --shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.35);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+.proto { width: min(100% - 24px, 820px); margin: 0 auto; padding: 16px 0; display: grid; gap: 14px; }
+.proto-head { display: flex; align-items: baseline; gap: 12px; font-size: 15px; }
+.proto-head a { color: var(--accent); text-decoration: none; }
+.proto-head h3 { margin: 0; font-size: 16px; }
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Anatomy, Connections, Devices: the person's phones with Rouh Mobile (devicespage.js, rouh/web/mobile.py,
+   rouh/mobile.py, task 218). A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13):
+   until then a page of its own at /devices, with tokens of its own. Now Rouh's tokens (`app.css`) and
+   Anatomy's scale, as Your Rouh (`birthpage.css`): one accent, good and warn only beside a shape and a word.
+   Every class is `dv-`, so nothing here reaches the rest of the page. */
+
+.dv { display: grid; gap: 18px; max-width: 760px; padding: 2px 2px 40px; min-width: 0; }
+.dv :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.dv [tabindex="-1"]:focus { outline: none; }
+
+/* The head: the verdict first, then the one primary action. */
+.dv-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; }
+.dv-verdict { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text); max-width: 56ch; text-wrap: pretty; overflow-wrap: anywhere; }
+.dv-verdict .dv-quiet { color: var(--dim); }
+@media (max-width: 600px) {
+  .dv-head { grid-template-columns: minmax(0, 1fr); }
+  .dv-head .dv-primary { justify-self: start; }
+}
+
+.dv button { font: inherit; cursor: pointer; }
+.dv-primary, .dv-secondary, .dv-quiet-btn {
+  min-height: 44px; padding: 8px 16px; border-radius: var(--radius-s); font-weight: 600; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.dv-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.dv-primary:hover { filter: brightness(1.08); }
+.dv-primary:active, .dv-secondary:active, .dv-quiet-btn:active { transform: translateY(1px); }
+.dv-secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.dv-secondary:hover { border-color: var(--dim); background: var(--panel-2); }
+.dv-quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
+.dv-quiet-btn:hover { background: var(--panel-2); }
+.dv button:disabled { opacity: .55; cursor: default; }
+.dv button:disabled:hover { background: transparent; border-color: var(--line); }
+
+.dv-pairing h2, .dv-phones h2, .dv-empty h2 { margin: 0; font-size: 16px; line-height: 1.3; font-weight: 600; }
+
+/* The pairing: the QR and its time, then the phone that asked. */
+.dv-pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 18px; min-width: 0; }
+.dv-pair-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 600px) { .dv-pair-body { grid-template-columns: minmax(0, 1fr); justify-items: start; } }
+/* The code is always dark on white, whatever Rouh's colours, so any phone's camera reads it. */
+.dv-qr { width: 216px; height: 216px; background: #ffffff; color: #0a0c10; border-radius: 12px; padding: 0; display: grid; place-items: center; overflow: hidden; }
+/* The quiet zone is inside the SVG (4 modules each side), so the box adds no padding of its own. */
+.dv-qr svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+.dv-qr.dv-gone { color: transparent; background: var(--panel-2); border: 1px dashed var(--line); }
+.dv-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 15px; }
+.dv-steps li::marker { color: var(--dim); font-weight: 600; }
+.dv-clock { display: grid; gap: 6px; }
+.dv-clock-words { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.dv-clock-words strong { color: var(--text); }
+.dv-bar { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.dv-bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
+.dv-pair-side { display: grid; gap: 16px; min-width: 0; }
+.dv-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.dv-ask { display: grid; gap: 12px; }
+.dv-ask-title { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.dv-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+.dv-facts dt { color: var(--dim); }
+.dv-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dv-mono { font-family: var(--mono); font-size: 14px; }
+
+/* The phones. */
+.dv-phones { display: grid; gap: 12px; }
+.dv-phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.dv-phone-top { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dv-glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2); display: grid; place-items: center; color: var(--dim); }
+.dv-glyph svg { width: 22px; height: 22px; }
+.dv-phone-name { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.dv-phone-model { margin: 2px 0 0; color: var(--dim); font-size: 13.5px; }
+.dv-state { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.dv-state svg { width: 12px; height: 12px; flex: none; }
+.dv-state.dv-good { color: var(--good); }
+.dv-state.dv-warn { color: var(--warn); }
+.dv-state.dv-bad { color: var(--bad); }
+.dv-lines { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 14px; }
+.dv-lines dt { color: var(--dim); }
+.dv-lines dd { margin: 0; min-width: 0; }
+@media (max-width: 480px) {
+  .dv-lines, .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dv-lines dd, .dv-facts dd { margin-bottom: 8px; }
+}
+.dv-phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { .dv-phone-actions { gap: 4px; } .dv-phone-actions .dv-secondary { padding-inline: 14px; white-space: nowrap; } .dv-phone-actions .dv-quiet-btn { padding-inline: 10px; } }
+.dv-rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dv-rename input {
+  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px;
+}
+.dv-rename label { flex: 1 0 100%; color: var(--dim); font-size: 13.5px; }
+
+details.dv-perms { border-top: 1px solid var(--line); padding-top: 4px; }
+details.dv-perms > summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px;
+}
+details.dv-perms > summary::-webkit-details-marker { display: none; }
+details.dv-perms > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
+  transform: rotate(-45deg); transition: transform .15s ease; margin-right: 4px;
+}
+details.dv-perms[open] > summary::before { transform: rotate(45deg); }
+details.dv-perms > summary .dv-count { color: var(--dim); font-weight: 400; }
+.dv-perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.dv-perm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 48px; font-size: 14px; }
+.dv-perm label { cursor: pointer; }
+.dv-perm .dv-sub { display: block; color: var(--dim); font-size: 13px; }
+.dv-switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--panel-2);
+  border: 1px solid var(--line); position: relative; cursor: pointer; margin: 8px 0; transition: background-color .15s ease; }
+.dv-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--dim); transition: transform .15s ease, background-color .15s ease; }
+.dv-switch:checked { background: var(--accent); border-color: var(--accent); }
+.dv-switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.dv-perm-note { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
+
+.dv-travel { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.5; max-width: 70ch; }
+.dv-travel .dv-state { font-size: 13.5px; }
+
+/* No phone yet. */
+.dv-empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); padding: 22px; display: grid; gap: 10px; justify-items: start; }
+.dv-empty p { margin: 0; color: var(--dim); max-width: 60ch; font-size: 14px; line-height: 1.5; }
+
+details.dv-removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 14px; font-weight: 600; }
+.dv-removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; font-size: 14px; }
+
+/* The remove sheet and the toast. */
+dialog.dv-sheet { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: 22px; width: min(100% - 32px, 460px); }
+dialog.dv-sheet::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.dv-sheet h2 { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
+dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-height: 1.5; }
+.dv-sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dv-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
+  justify-content: space-between; z-index: 60;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; font-size: 14px; box-shadow: var(--shadow); }
+.dv-toast[hidden] { display: none; }
+.dv-toast p { margin: 0; }
+.dv-toast button { background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; cursor: pointer; }
+.dv-said-bad { color: var(--bad); margin: 0; font-size: 14px; }
+.dv [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .dv *, .dv-toast { transition: none !important; } }
+
+/* Devices: what Rouh may ask, what it asked lately, saved places (devicecommands.js). Rouh's tokens, the dv- look. */
+.dv-cmds-slot { display: grid; gap: 4px; }
+.dv-cmd-group { margin-top: 8px; }
+.dv-cmd-group h4 { margin: 8px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+/* Off / Ask each time / Allowed: one press, the chosen one filled. */
+.dv-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-s, 9px); overflow: hidden; flex: none; }
+.dv-seg-item { position: relative; display: flex; }
+.dv-seg-item + .dv-seg-item { border-left: 1px solid var(--line); }
+.dv-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; pointer-events: none; }
+.dv-seg label { min-height: 44px; display: flex; align-items: center; padding: 0 12px; font-size: 13px; color: var(--dim); cursor: pointer; white-space: nowrap; }
+.dv-seg input:checked + label { background: var(--panel-2); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.dv-seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dv-seg-item:hover label { color: var(--text); }
+.dv-cmd-words { font-size: 14px; min-width: 0; }
+.dv-act-task:focus-visible, .dv-place-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dv-place-form input::placeholder { color: var(--dim); opacity: 1; }
+.dv-act-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.dv-more { justify-self: start; margin-top: 4px; }
+.dv-send-places { justify-self: start; }
+.dv-dim { color: var(--dim); font-size: 13px; margin: 0; }
+.dv-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.dv-ask-said { margin: 0; min-width: 0; font-size: 14px; }
+.dv-ask-said .dv-state { font-weight: 500; }
+.dv-state.dv-wait { color: var(--dim); }
+.dv-act-list { list-style: none; margin: 0; padding: 0; }
+details.dv-acts { display: grid; }
+.dv-act { padding: 10px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; font-size: 14px; min-width: 0; }
+.dv-act-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.dv-act-what { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.dv-act-top time { margin-left: auto; }
+.dv-act-why, .dv-act-got { margin: 0; overflow-wrap: anywhere; }
+.dv-act-why { color: var(--dim); }
+.dv-bad-text { color: var(--bad); }
+.dv-act-task { color: var(--accent); font-size: 13px; text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+.dv-act-task:hover { text-decoration: underline; }
+.dv-act-empty { padding: 8px 0; }
+.dv-places { display: grid; gap: 10px; }
+.dv-places h2 { margin: 0; font-size: 16px; }
+.dv-place-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dv-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.dv-place-name { margin: 0; font-weight: 600; }
+.dv-place-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 4px 10px; align-items: end; }
+.dv-place-form label { font-size: 13px; color: var(--dim); grid-row: 1; }
+.dv-place-form input { grid-row: 2; min-height: 44px; min-width: 0; border-radius: var(--radius-s, 9px); border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); font: inherit; padding: 0 10px; }
+.dv-place-form button { grid-row: 2; }
+@media (max-width: 560px) {
+  .dv-place-form { grid-template-columns: 1fr; }
+  .dv-place-form label, .dv-place-form input, .dv-place-form button { grid-row: auto; }
+  .dv-perm { grid-template-columns: 1fr; gap: 6px; }
+  .dv-seg { display: flex; width: 100%; }
+  .dv-seg-item { flex: 1; }
+  .dv-seg label { width: 100%; justify-content: center; padding: 0 6px; }
+  details.dv-perms > summary { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .dv-seg label { transition: none; } }
+.dv-act-do .dv-quiet-btn { padding-inline: 0; }
+/* All the requests: they scroll inside the card, with a fade at the bottom while there is more. */
+.dv-act-scroll { max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--line);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 20px; }
+.dv-act-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head><body>
+<div class="proto"><div class="proto-head"><a href="#">&lsaquo; Connections</a><h3>Devices</h3></div>
+<div class="dv" id="dvPage">
+  <header class="dv-head">
+    <p class="dv-verdict" id="dvVerdict" aria-live="polite">Looking for your phones...</p>
+    <button type="button" class="dv-primary" id="dvAddPhone">Add phone</button>
+  </header>
+  <p class="dv-said-bad" id="dvLoadSaid" role="alert" hidden></p>
+  <section class="dv-pairing" id="dvPairing" aria-labelledby="dvPairTitle" hidden></section>
+  <section class="dv-empty" id="dvEmpty" hidden>
+    <h2>Rouh on your phone</h2>
+    <p>Rouh Mobile shows this Rouh on your phone, brings its notifications to the lock screen, and lets you approve with Face ID or your fingerprint. The phone holds its own key, and you can remove it here at any time.</p>
+    <p>Rouh Mobile is in testing and not in the App Store yet: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</p>
+  </section>
+  <section class="dv-phones" id="dvPhones" aria-labelledby="dvPhonesTitle" hidden>
+    <h2 id="dvPhonesTitle">Your phones</h2>
+    <div id="dvPhoneList" class="dv-phones"></div>
+    <p class="dv-travel" id="dvTravel"></p>
+  </section>
+  <section class="dv-places" id="dvPlaces" aria-labelledby="dvPlacesTitle" hidden></section>
+<div id="deviceExtras"></div>
+<details class="dv-removed" id="dvRemoved" hidden>
+    <summary id="dvRemovedCount">Removed</summary>
+    <ul id="dvRemovedList"></ul>
+  </details>
+  <dialog class="dv-sheet" id="dvRemoveSheet" aria-labelledby="dvRemoveTitle">
+    <h2 id="dvRemoveTitle">Remove this phone?</h2>
+    <p>It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
+    <div class="dv-sheet-actions">
+      <button type="button" class="dv-secondary" id="dvRemoveCancel">Cancel</button>
+      <button type="button" class="dv-primary" id="dvRemoveGo">Remove phone</button>
+    </div>
+  </dialog>
+  <div class="dv-toast" id="dvToast" role="status" aria-live="polite" hidden></div>
+</div>
+</div>
+<script>// The prototype's stand-in for Rouh's server: made-up phones, the same answers /api/devices/phones gives.
+(function () {
+  const T = Date.now() / 1000;
+  const QR = (() => { let s = '<svg viewBox="0 0 29 29" xmlns="http://www.w3.org/2000/svg">'; let seed = 7;
+    for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      const finder = (x < 7 && y < 7) || (x > 21 && y < 7) || (x < 7 && y > 21);
+      const on = finder ? !((x % 22 > 0 && x % 22 < 6 && y % 22 > 0 && y % 22 < 6) && !(x % 22 > 1 && x % 22 < 5 && y % 22 > 1 && y % 22 < 5)) : (seed >> 7) & 1;
+      if (on) s += `<rect x="${x}" y="${y}" width="1" height="1" fill="currentColor"/>`; }
+    return s + "</svg>"; })();
+  const grants = [["location", "Location"], ["contacts", "Contacts"],
+    ["calendar", "Calendar"], ["camera", "Camera and photos"], ["clipboard", "Clipboard"]].map(([id, words]) => ({ id, words }));
+  const g = (on) => Object.fromEntries(grants.map((x) => [x.id, on.includes(x.id)]));
+  const phone = (o) => ({ platform: "ios", model: "iPhone 16 Pro", app_version: "0.1.0", state: "paired", push: true,
+    push_off_why: "", last_push_ok: true, grants: g([]), key_print: "q7Rk2mXa9c", ...o });
+  const which = (location.hash || "#two").slice(1);
+  const S = {
+    empty: { phones: [], relay: {} },
+    pairing: { phones: [], relay: {}, pairing: true },
+    expired: { phones: [], relay: {}, pairing: "gone" },
+    asked: { phones: [phone({ id: "w1", name: "Alex's iPhone", state: "waiting", created_at: T - 12, expires_at: T + 288, last_seen_at: T - 12 })], relay: {} },
+    two: { phones: [
+      phone({ id: "p1", name: "Alex's iPhone", created_at: T - 86400 * 9, paired_at: T - 86400 * 9, last_seen_at: T - 120, last_push_at: T - 240, grants: g(["camera"]) }),
+      phone({ id: "p2", name: "The long name of the work phone Alex keeps in the office drawer", platform: "android", model: "Pixel 9", created_at: T - 86400 * 40, paired_at: T - 86400 * 40, last_seen_at: T - 86400 * 6, push: false, push_off_why: "The phone's push address ran out. Opening Rouh on the phone renews it." }),
+      phone({ id: "r1", name: "Old iPhone", state: "revoked", created_at: T - 86400 * 200, paired_at: T - 86400 * 200, revoked_at: T - 86400 * 30 }),
+    ], relay: { last_ok_at: T - 240 } },
+    relaydown: { phones: [phone({ id: "p1", name: "Alex's iPhone", created_at: T - 86400 * 9, paired_at: T - 86400 * 9, last_seen_at: T - 60, last_push_at: T - 300, last_push_ok: false })],
+      relay: { last_ok_at: T - 7200, last_error: "ConnectError", last_error_at: T - 300 } },
+  }[which] || {};
+  let data = { phones: S.phones || [], grants, relay: S.relay || {} };
+  let made = 0;
+  const pairing = () => ({ link: "rouh://pair?u=...", qr: QR, seconds: 300, address: "https://alex.rouh.page",
+    expires_at: S.pairing === "gone" && !made++ ? T - 5 : Date.now() / 1000 + 300 });
+  if (S.pairing) setTimeout(() => document.getElementById("dvAddPhone").click(), 50);
+  window.DEVICES_FAKE = async (method, url, body) => {
+    if (url === "/api/devices/phones") return JSON.parse(JSON.stringify(data));
+    if (url === "/api/devices/phones/add") return pairing();
+    const m = url.match(/phones\/([^/]+)\/(\w+)$/); const p = data.phones.find((x) => x.id === m[1]); const what = m[2];
+    if (what === "confirm") { p.state = "paired"; p.paired_at = Date.now() / 1000; }
+    if (what === "refuse") data.phones = data.phones.filter((x) => x !== p);
+    if (what === "revoke") { p.state = "revoked"; p.revoked_at = Date.now() / 1000; }
+    if (what === "rename") p.name = body.name.trim();
+    if (what === "grant") p.grants[body.grant] = body.on;
+    if (what === "test") { p.last_push_at = Date.now() / 1000; p.last_push_ok = true; data.relay.last_ok_at = p.last_push_at; return { sent: true }; }
+    return { ok: true };
+  };
+})();
+</script>
+<script>// The prototype's stand-in for the commands endpoints: made-up activity, the real catalog's shape.
+(function () {
+  const T = Date.now() / 1000;
+  const C = (name, words, kind, o = {}) => ({ name, words, kind, screen: !!o.screen, bg: !!o.bg, modes: o.screen || kind === "write" ? ["off", "ask"] : ["off", "ask", "allow"], default: "ask" });
+  const catalog = [
+    { id: "device", words: "This phone", commands: [C("device.status", "Battery, network, app version, Focus", "read", { bg: 1 }), C("clipboard.send", "Send your clipboard when you tap", "read", { screen: 1 })] },
+    { id: "camera", words: "Camera", commands: [C("camera.snap", "Take one photo, front or back", "read", { screen: 1 }), C("camera.scan", "Scan a document into a PDF", "read", { screen: 1 }), C("camera.clip", "Record a short video, up to 30 s", "read", { screen: 1 })] },
+    { id: "photos", words: "Photos", commands: [C("photos.latest", "Your newest photos or screenshots", "read", { bg: 1 }), C("photos.pick", "You choose photos in the picker", "read", { screen: 1 })] },
+    { id: "location", words: "Location", commands: [C("location.get", "Where the phone is now, with accuracy", "read", { bg: 1 }), C("location.watch", "Watch your saved places for arrive and leave", "setup", { bg: 1 })] },
+    { id: "personal", words: "Contacts, calendar, reminders, motion", commands: [C("contacts.search", "Find contacts by name, number or email", "read", { bg: 1 }), C("calendar.events", "Events in a time range", "read", { bg: 1 }), C("reminders.list", "Your Apple Reminders", "read", { bg: 1 }), C("motion.activity", "Walking, driving or still; steps today", "read", { bg: 1 })] },
+    { id: "write", words: "Adds to your phone", commands: [C("calendar.add", "Add an event, after your Face ID approval", "write", { bg: 1 }), C("reminders.add", "Add a reminder, after your Face ID approval", "write", { bg: 1 })] },
+  ];
+  const names = catalog.flatMap((g) => g.commands);
+  const grants = Object.fromEntries(names.map((c) => [c.name, "ask"]));
+  Object.assign(grants, { "device.status": "allow", "contacts.search": "allow", "calendar.events": "allow", "location.get": "off" });
+  const A = (name, state, words, ago, o = {}) => ({ id: `a${Math.random().toString(36).slice(2, 8)}`, name, words: names.find((c) => c.name === name).words,
+    state, state_words: words, at: T - ago, why: "", task: "", task_title: "", task_path: "", summary: "", error: "", ...o });
+  // ?quiet: a phone with no activity and no places yet; ?timeout: the phone does not answer.
+  const which = location.search.slice(1) || "two";
+  const activity = which === "quiet" ? [] : [
+    A("device.status", "done", "Done", 120, { why: "Asked from Devices", summary: "Battery 82%, Wi-Fi, app 0.2.0" }),
+    A("camera.snap", "done", "Done", 3600 * 2, { why: "Photo of the dinner receipt from Friday", task: "218", task_title: "Rouh Mobile: the native app", task_path: "/tasks/218", summary: "receipt.jpg, 1.4 MB, on task 218" }),
+    A("calendar.add", "approval", "Waiting for your approval", 3600 * 3, { why: "Friday dinner with the visitors from the Lisbon office, booked at the place by the river", decision: 41 }),
+    A("location.get", "refused", "Refused", 3600 * 5, { error: "Where the phone is now, with accuracy is off for this phone on the Devices page." }),
+    A("device.status", "timeout", "No answer in time", 3600 * 26, { why: "Morning brief" }),
+    ...Array.from({ length: 24 }, (_, i) => A("contacts.search", "done", "Done", 86400 * 2 + i * 3600, { why: ["Who is Ilina's colleague from the meeting", "The plumber's number for Saturday", "Maria's mother's address for the card"][i % 3], summary: `${1 + (i % 3)} contact${i % 3 ? "s" : ""}` })),
+  ];
+  let places = which === "quiet" ? [] : [
+    { id: "home", name: "Home", lat: 42.6977, lon: 23.3219, radius: 150, state: "here", since: T - 3600 * 3 },
+    { id: "office", name: "Office", lat: 42.68, lon: 23.32, radius: 200, state: "left", since: T - 3600 * 4 },
+  ];
+  const base = window.DEVICES_FAKE;
+  const others = {};  // each other phone's own activity
+  window.DEVICES_FAKE = async (method, url, body) => {
+    if (url === "/api/devices/places") {
+      if (body.drop) places = places.filter((p) => p.id !== body.drop);
+      else places = [...places.filter((p) => p.name !== body.name), { id: `p${places.length + 1}`, radius: 150, ...body }];
+      return { ok: true, places };
+    }
+    const m = url.match(/phones\/([^/]+)\/(commands|command|ask)$/);
+    if (!m) return base(method, url, body);
+    if (m[2] === "commands") return { catalog, grants: m[1] === "p1" ? { ...grants } : Object.fromEntries(names.map((c) => [c.name, "ask"])), activity: m[1] === "p1" ? activity : (others[m[1]] || []), places, modes: {} };
+    if (m[2] === "command") {
+      if (which === "fail") throw new Error("Rouh did not answer. Try again in a moment.");
+      grants[body.command] = body.mode; return { ok: true, grants };
+    }
+    await new Promise((r) => setTimeout(r, which === "timeout" ? 900 : 300));
+    if (body.command === "location.watch") return { ok: true, command: { state: "asked" }, said: "Asked." };
+    if (m[1] !== "p1") {
+      // The other phone's push address ran out: Rouh cannot reach it, and says so.
+      const row = A("device.status", "timeout", "Could not reach the phone", 0, { why: "Asked from Devices", unreached: true });
+      (others[m[1]] = others[m[1]] || []).unshift(row);
+      return { ok: true, command: row, said: "" };
+    }
+    if (which === "unreached") {
+      const row = A("device.status", "timeout", "Could not reach the phone", 0, { why: "Asked from Devices", unreached: true });
+      activity.unshift(row);
+      return { ok: true, command: row, said: "" };
+    }
+    if (which === "timeout") {
+      const row = A("device.status", "timeout", "No answer in time", 0, { why: "Asked from Devices" });
+      activity.unshift(row);
+      return { ok: true, command: row, said: "The phone did not answer in 25 seconds (iPhone sometimes holds back a background wake). The person was asked with a normal notification instead. No result yet." };
+    }
+    const row = A("device.status", "done", "Done", 0, { why: "Asked from Devices", summary: "Battery 81%, Wi-Fi, app 0.2.0, Focus off" });
+    activity.unshift(row);
+    return { ok: true, command: row, said: row.summary };
+  };
+})();
+</script>
+<script>/* Devices: what Rouh may ask each device, and what it asked lately (`rouh/mobile_commands.py`, task 218, device
+   commands, Petar 5 December 2026). Drawn into each phone card's slot (.dv-cmds-slot) by devicespage.js, and the
+   saved places into #dvPlaces. Generic over the device's own catalog (GET /api/devices/phones/<id>/commands), so a
+   Mac or a browser shows its own commands. Built from designs/device-commands/a-grants. */
+(function () {
+  "use strict";
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const el = (tag, attrs, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+      node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return node;
+  };
+  async function call(method, url, body) {
+    if (window.DEVICES_FAKE) return window.DEVICES_FAKE(method, url, body);
+    const r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: method === "GET" ? {} : { "Content-Type": "application/json", "X-CSRFToken": (document.cookie.match(/(?:^|; )rouh_csrftoken=([^;]+)/) || [])[1] || "" },
+      body: method === "GET" ? undefined : JSON.stringify(body || {}),
+    });
+    let data = {};
+    try { data = await r.json(); } catch (e) { data = {}; }
+    if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
+    return data;
+  }
+  const now = () => (window.DEVICES_NOW ? window.DEVICES_NOW() : Date.now() / 1000);
+  function ago(t) {
+    if (!t) return "";
+    const s = Math.max(0, now() - t);
+    if (s < 60) return "just now";
+    if (s < 3600) { const m = Math.round(s / 60); return `${m} min ago`; }
+    if (s < 86400) { const h = Math.round(s / 3600); return `${h} h ago`; }
+    return new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  function shape(kind) {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 12 12"); svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(ns, kind === "good" ? "circle" : "path");
+    if (kind === "good") { p.setAttribute("cx", "6"); p.setAttribute("cy", "6"); p.setAttribute("r", "5"); }
+    else if (kind === "warn") p.setAttribute("d", "M6 1 11 11H1Z");
+    else if (kind === "wait") p.setAttribute("d", "M6 1a5 5 0 1 0 0 10A5 5 0 0 0 6 1Zm0 2v3.5l2.5 1.5");
+    else p.setAttribute("d", "M1 1h10v10H1Z");
+    p.setAttribute(kind === "wait" ? "stroke" : "fill", "currentColor");
+    if (kind === "wait") { p.setAttribute("fill", "none"); p.setAttribute("stroke-width", "1.6"); }
+    svg.append(p);
+    return svg;
+  }
+  const KIND = { done: "good", failed: "bad", refused: "bad", expired: "bad", timeout: "warn", declined: "warn" };
+  const kindOf = (a) => (a.unreached ? "bad" : KIND[a.state] || "wait");
+  const state = (a) => el("span", { class: `dv-state dv-${kindOf(a)}` }, shape(kindOf(a)), a.state_words);
+
+  const cache = new Map();        // device id -> {catalog, grants, activity, modes}
+  const openGrants = new Set();
+  const openActs = new Set();
+  const showAll = new Set();
+  const SHOWN = 8;
+  const asking = new Map();       // device id -> {busy, said, kind}
+  let places = [];
+  let phonesSeen = [];
+
+  function modeWords(c, m) {
+    if (m === "off") return "Off";
+    if (m === "allow") return "Allowed";
+    return c.kind === "write" ? "Ask, with Face ID" : "Ask each time";
+  }
+  function counts(d) {
+    const n = { allow: 0, ask: 0, off: 0 };
+    for (const g of d.catalog) for (const c of g.commands) n[d.grants[c.name] || "off"]++;
+    return [n.allow && `${n.allow} allowed`, n.ask && `${n.ask} ask each time`, n.off && `${n.off} off`].filter(Boolean).join(", ");
+  }
+
+  async function load(p) {
+    try {
+      const d = await call("GET", `/api/devices/phones/${encodeURIComponent(p.id)}/commands`);
+      cache.set(p.id, d);
+      places = d.places || places;
+    } catch (e) { cache.set(p.id, { error: e.message, catalog: [], grants: {}, activity: [] }); }
+    paint(p);
+    paintPlaces();
+  }
+
+  function paint(p) {
+    const slot = document.querySelector(`.dv-cmds-slot[data-phone="${CSS.escape(p.id)}"]`);
+    if (!slot) return;
+    const d = cache.get(p.id);
+    if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: "Loading what Rouh may ask this phone..." })); return; }
+    if (d.error) { slot.replaceChildren(el("p", { class: "dv-said-bad", role: "alert", text: d.error })); return; }
+    const canAsk = d.catalog.some((g) => g.commands.some((c) => c.name === "device.status"));
+    slot.replaceChildren(canAsk ? askRow(p) : "", actsBlock(p, d), grantsBlock(p, d));
+  }
+
+  function grantsBlock(p, d) {
+    const box = el("details", { class: "dv-perms dv-cmds", open: openGrants.has(p.id) },
+      el("summary", {}, "What Rouh may ask ", el("span", { class: "dv-count", text: counts(d) })),
+      ...d.catalog.map((g) => el("div", { class: "dv-cmd-group", role: "group", "aria-labelledby": `dv-cg-${p.id}-${g.id}` },
+        el("h4", { id: `dv-cg-${p.id}-${g.id}`, text: g.words }),
+        el("ul", { class: "dv-perm-list" }, ...g.commands.map((c) => {
+          const id = `dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}`;
+          const m = d.grants[c.name] || "off";
+          const sub = c.kind === "write" ? "Always needs your Face ID on the phone" : c.screen ? "Needs you on the phone: you take, pick or tap" : "";
+          return el("li", { class: "dv-perm" },
+            el("div", { class: "dv-cmd-words", id: `${id}-l` }, c.words, sub ? el("span", { class: "dv-sub", text: sub }) : null),
+            el("div", { class: "dv-seg", role: "radiogroup", "aria-labelledby": `${id}-l` }, ...c.modes.map((x) => {
+              const rid = `${id}-${x}`;
+              return el("span", { class: "dv-seg-item" },
+                el("input", { type: "radio", name: id, id: rid, value: x, checked: x === m, onchange: () => setMode(p, c, x, m) }),
+                el("label", { for: rid, text: modeWords(c, x) }));
+            })));
+        })))),
+      el("p", { class: "dv-perm-note", text: "Allowed ones can run in the background without asking. The phone keeps its own signed copy of these and refuses anything not allowed there; the iPhone also asks you the first time each one is used." }));
+    box.addEventListener("toggle", () => { if (box.open) openGrants.add(p.id); else openGrants.delete(p.id); });
+    return box;
+  }
+
+  function askRow(p) {
+    const a = asking.get(p.id) || {};
+    return el("div", { class: "dv-ask-row" },
+      el("button", { class: "dv-secondary", type: "button", disabled: a.busy || p.state !== "paired", "aria-busy": a.busy ? "true" : null,
+        onclick: () => askStatus(p) }, a.busy ? "Asking..." : "Ask for its status now"),
+      el("p", { class: "dv-ask-said", "aria-live": "polite" }, a.said ? el("span", { class: `dv-state dv-${a.kind}` }, shape(a.kind), a.said)
+        : p.push === false ? el("span", { class: "dv-dim", text: "Its notifications are off, so a request will not reach it until Rouh is opened on it." }) : ""));
+  }
+
+  function actsBlock(p, d) {
+    const acts = d.activity || [];
+    const today = acts.filter((a) => now() - (a.at || 0) < 86400).length;
+    const last = acts[0];
+    const all = showAll.has(p.id);
+    const rows = all ? acts : acts.slice(0, SHOWN);
+    const box = el("details", { class: "dv-perms dv-acts", open: openActs.has(p.id) },
+      el("summary", {}, "What Rouh asked lately ", el("span", { class: "dv-count",
+        text: last ? `${today} today; last: ${last.words.split(",")[0]}, ${last.state_words.toLowerCase()}, ${ago(last.at)}` : "nothing yet" })),
+      acts.length ? el("ol", { class: `dv-act-list${all ? " dv-act-scroll" : ""}`, tabindex: all ? "0" : null,
+        "aria-label": all ? `All ${acts.length} requests, scrolls inside` : null }, ...rows.map((x) => {
+        const on = d.grants[x.name] && d.grants[x.name] !== "off" && x.state !== "approval";
+        const c = { name: x.name, words: x.words, kind: x.kind };
+        return el("li", { class: "dv-act" },
+          el("div", { class: "dv-act-top" },
+            el("span", { class: "dv-act-what", text: x.words || x.name }), state(x),
+            el("time", { class: "dv-dim", datetime: new Date((x.at || 0) * 1000).toISOString(), text: ago(x.at) })),
+          x.why ? el("p", { class: "dv-act-why", text: x.why }) : null,
+          (x.summary || x.error) ? el("p", { class: `dv-act-got${x.error ? " dv-bad-text" : ""}`, text: x.summary || x.error }) : null,
+          x.extra && (x.extra.site || x.extra.title) ? el("p", { class: "dv-dim", text: [x.extra.title, x.extra.site].filter(Boolean).join(" - ") }) : null,
+          x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
+          (x.task_path || on) ? el("div", { class: "dv-act-do" },
+            x.task_path ? el("a", { class: "dv-act-task", href: x.task_path }, `Task ${x.task}${x.task_title ? `: ${x.task_title}` : ""}`) : null,
+            on ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => setMode(p, c, "off", d.grants[x.name]) }, "Turn off") : null) : null);
+      })) : el("p", { class: "dv-dim dv-act-empty", text: "When Rouh asks this phone for anything - its status, a photo, a contact - each request shows here: when, why, and what came back." }),
+      acts.length > SHOWN ? el("button", { class: "dv-quiet-btn dv-more", type: "button", "aria-expanded": all ? "true" : "false",
+        onclick: () => { if (all) showAll.delete(p.id); else showAll.add(p.id); paint(p); } }, all ? `Show the newest ${SHOWN}` : `Show all ${acts.length}`) : null);
+    box.addEventListener("toggle", () => { if (box.open) openActs.add(p.id); else openActs.delete(p.id); });
+    return box;
+  }
+
+  function toast(words, undo) {
+    const t = $("#dvToast");
+    if (!t) return;
+    t.replaceChildren(el("span", { text: words }), undo ? el("button", { type: "button", class: "dv-quiet-btn", onclick: () => { t.hidden = true; undo(); } }, "Undo") : "");
+    t.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { t.hidden = true; }, 6000);
+  }
+
+  async function setMode(p, c, mode, was) {
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/command`, { command: c.name, mode });
+      const d = cache.get(p.id); if (d) d.grants[c.name] = mode;
+      paint(p);
+      const s = document.getElementById(`dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}-${mode}`); if (s) s.focus();
+      toast(`${c.words}: ${modeWords(c, mode).toLowerCase()} on ${p.name}.`, () => setMode(p, c, was, mode));
+    } catch (e) { toast(`Not saved: ${c.words} stays ${modeWords(c, was).toLowerCase()}. ${e.message}`); paint(p); }
+  }
+
+  async function askStatus(p) {
+    asking.set(p.id, { busy: true, said: `Asking ${p.name}; it has 25 seconds to answer...`, kind: "wait" });
+    paint(p);
+    try {
+      const got = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/ask`, { command: "device.status", why: "Asked from Devices" });
+      const c = got.command || {};
+      const said = c.state === "done" ? c.summary
+        : c.state === "refused" ? `Not asked: it is off for ${p.name}. Set it to Ask each time or Allowed below.`
+        : c.unreached ? `Could not reach ${p.name}: its notification did not go out. Open Rouh on the phone.`
+        : c.state === "timeout" ? `No answer in 25 seconds: iPhone may have held back the background wake. Rouh asked you with a notification on ${p.name} instead.`
+        : c.state === "asked" ? `Asked on ${p.name}: tap Allow once there to answer.` : got.said;
+      asking.set(p.id, { said, kind: c.state === "done" ? "good" : c.state === "refused" || c.unreached ? "bad" : "warn" });
+    } catch (e) { asking.set(p.id, { said: e.message, kind: "bad" }); }
+    await load(p);
+  }
+
+  // --- saved places --------------------------------------------------------------------------------------
+  function paintPlaces() {
+    const box = $("#dvPlaces");
+    if (!box) return;
+    const live = phonesSeen.filter((p) => p.state === "paired");
+    box.hidden = !live.length;
+    if (!live.length) return;
+    const list = places.length ? el("ul", { class: "dv-place-list" }, ...places.map((pl) => el("li", { class: "dv-place" },
+      el("div", {}, el("p", { class: "dv-place-name", text: pl.name }),
+        el("p", { class: "dv-dim", text: [`within ${pl.radius} m`, pl.since ? `${pl.state === "here" ? "Here" : "Left"} ${ago(pl.since)}` : "No arrive or leave yet"].join(" · ") })),
+      el("button", { class: "dv-quiet-btn", type: "button", onclick: () => dropPlace(pl) }, "Remove"))))
+      : el("p", { class: "dv-dim", text: "No places yet. Name one, such as Home or Office, and the phone tells Rouh when you arrive or leave, even with the app closed." });
+    box.replaceChildren(
+      el("h2", { id: "dvPlacesTitle", text: "Saved places" }),
+      el("p", { class: "dv-dim", text: "Coordinates stay in this Rouh; only place names are ever said to anyone. The phone needs Location: Always for this." }),
+      list,
+      el("form", { class: "dv-place-form", onsubmit: addPlace },
+        el("label", { for: "dvPlName", text: "Name" }), el("input", { id: "dvPlName", required: true, maxlength: "60", placeholder: "Gym", autocomplete: "off" }),
+        el("label", { for: "dvPlAt", text: "Latitude, longitude" }), el("input", { id: "dvPlAt", required: true, placeholder: "42.6977, 23.3219", inputmode: "decimal", autocomplete: "off" }),
+        el("label", { for: "dvPlR", text: "Radius, metres" }), el("input", { id: "dvPlR", type: "number", min: "100", max: "2000", step: "50", value: "150" }),
+        el("button", { class: "dv-secondary", type: "submit" }, "Add place")),
+      places.length ? el("button", { class: "dv-secondary dv-send-places", type: "button", onclick: sendPlaces }, `Send ${places.length === 1 ? "this place" : `these ${Math.min(places.length, 20)} places`} to ${live.filter((p) => p.platform === "ios").map((p) => p.name).join(" and ") || "your iPhone"}`) : "");
+  }
+
+  async function addPlace(e) {
+    e.preventDefault();
+    const at = ($("#dvPlAt").value || "").split(/[,\s]+/).filter(Boolean).map(Number);
+    if (at.length !== 2 || at.some((x) => !Number.isFinite(x))) { toast("Write the place as latitude, longitude, such as 42.6977, 23.3219."); return; }
+    try {
+      const got = await call("POST", "/api/devices/places", { name: $("#dvPlName").value, lat: at[0], lon: at[1], radius: Number($("#dvPlR").value) || 150 });
+      places = got.places || places;
+      paintPlaces();
+      toast("Place saved. Send it to the phone so it watches it.");
+    } catch (err) { toast(err.message); }
+  }
+  async function dropPlace(pl) {
+    try {
+      const got = await call("POST", "/api/devices/places", { drop: pl.id });
+      places = got.places || [];
+      paintPlaces();
+      toast(`${pl.name} removed.`, async () => { await call("POST", "/api/devices/places", pl); places.push(pl); paintPlaces(); });
+    } catch (err) { toast(err.message); }
+  }
+  async function sendPlaces() {
+    const live = phonesSeen.filter((p) => p.state === "paired");
+    for (const p of live.filter((x) => x.platform === "ios")) {
+      try { await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/ask`, { command: "location.watch", why: "Watch your saved places" }); }
+      catch (err) { toast(err.message); return; }
+      load(p);
+    }
+    toast("Sent. The phone asks to watch them; if it is off on the phone, the request shows under What Rouh asked lately.");
+  }
+
+  // What devicespage.js calls after it draws the phone cards.
+  window.RouhDeviceCommands = {
+    fill(phones) {
+      phonesSeen = phones || [];
+      for (const p of phonesSeen) {
+        if (p.state !== "paired") continue;
+        if (cache.has(p.id)) paint(p); else { paint(p); load(p); }
+      }
+      paintPlaces();
+    },
+    refresh() { for (const p of phonesSeen) if (p.state === "paired") load(p); },
+  };
+})();
+</script>
+<script>// SPDX-License-Identifier: Apache-2.0
+// Anatomy, Connections, Devices: the person's phones with Rouh Mobile (rouh/web/mobile.py, rouh/mobile.py, task 218),
+// at /anatomy/connections/devices. A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13),
+// drawn into #dvPage; until then a page of its own at /devices, which now sends on here.
+// Anatomy tells it when it shows and when it is left (`settingsPages` in app/runs.js, window.RouhDevices): it reads
+// /api/devices/phones while it shows, and every two seconds only while a pairing waits for a phone.
+// window.DEVICES_FAKE (the prototype in designs/devices/) stands in for the server with the same answers.
+(function () {
+  "use strict";
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const el = (tag, attrs, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+      node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return node;
+  };
+
+  // --- the server, or the prototype's stand-in --------------------------------------------------
+  // Every write carries Django's token: csrf.js, loaded first, adds it to each one.
+  async function call(method, url, body) {
+    if (window.DEVICES_FAKE) return window.DEVICES_FAKE(method, url, body);
+    const r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: method === "GET" ? {} : { "Content-Type": "application/json" },
+      body: method === "GET" ? undefined : JSON.stringify(body || {}),
+    });
+    if (r.status === 401) { location.href = "/login"; return {}; }
+    let data = {};
+    try { data = await r.json(); } catch (e) { data = {}; }
+    if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
+    return data;
+  }
+  const now = () => (window.DEVICES_NOW ? window.DEVICES_NOW() : Date.now() / 1000);
+
+  // --- words ---------------------------------------------------------------------------------------
+  function ago(t) {
+    if (!t) return "never";
+    const s = Math.max(0, now() - t);
+    if (s < 60) return "just now";
+    if (s < 3600) { const m = Math.round(s / 60); return `${m} minute${m === 1 ? "" : "s"} ago`; }
+    if (s < 86400) { const h = Math.round(s / 3600); return `${h} hour${h === 1 ? "" : "s"} ago`; }
+    const d = new Date(t * 1000);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  }
+  function day(t) {
+    const d = new Date(t * 1000);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  }
+  const kindOf = (p) => (p.platform === "ios" ? "iPhone" : p.platform === "android" ? "Android phone"
+    : p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "Chrome" : "phone");
+  // A phone is reached by push and has the phone's permissions; a Mac (Rouh for Mac) keeps a line open
+  // to Rouh instead, and its folders are chosen on the Mac itself.
+  const isPhone = (p) => p.platform === "ios" || p.platform === "android";
+  // "a Mac" / "a phone", and the app that shows the key print.
+  const noun = (p) => (p.platform === "macos" ? "Mac" : isPhone(p) ? "phone" : "device");
+  const appOf = (p) => (p.platform === "macos" ? "Rouh for Mac" : "Rouh Mobile");
+  // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
+  const modelOf = (p) => (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
+    : [kindOf(p), p.model].filter(Boolean).join(", "));
+
+  // --- shapes (state is never colour alone) ---------------------------------------------------------
+  const ns = "http://www.w3.org/2000/svg";
+  function shape(kind) {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 12 12");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(ns, kind === "good" ? "circle" : "path");
+    if (kind === "good") { p.setAttribute("cx", "6"); p.setAttribute("cy", "6"); p.setAttribute("r", "5"); }
+    else if (kind === "warn") p.setAttribute("d", "M6 1 11 11H1Z");
+    else p.setAttribute("d", "M1 1h10v10H1Z");
+    p.setAttribute("fill", "currentColor");
+    svg.append(p);
+    return svg;
+  }
+  const state = (kind, words) => el("span", { class: `dv-state dv-${kind}` }, shape(kind), words);
+  function phoneGlyph() {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+    svg.innerHTML = '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>';
+    return svg;
+  }
+
+  // --- what the page holds ---------------------------------------------------------------------------
+  let DATA = { phones: [], grants: [], relay: {} };
+  let pairing = null;       // {link, qr, expires_at, seconds, address}
+  let renaming = null;      // a phone id
+  let poll = null, tick = null;
+  let open = false;           // whether Anatomy shows this section now
+
+  const live = () => DATA.phones.filter((p) => p.state === "paired");
+  const waiting = () => DATA.phones.filter((p) => p.state === "waiting");
+  const removed = () => DATA.phones.filter((p) => p.state === "revoked");
+
+  function verdict() {
+    const phones = live();
+    const relay = DATA.relay || {};
+    if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at) && phones.some((p) => isPhone(p) && p.push))
+      return ["Notifications can't reach your phone right now. ", "They go to Telegram until the push relay answers again."];
+    if (waiting().length) {
+      const w = waiting()[0];
+      return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
+    }
+    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, or open it in Rouh for Mac. ", "It works once, for 5 minutes."];
+    if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
+    if (!phones.length) return ["No phone or Mac is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID, Touch ID or your fingerprint."];
+    const off = phones.filter((p) => isPhone(p) && !p.push);
+    if (off.length) {
+      const p = off[0];
+      return [`${p.name} doesn't get notifications. `, p.push_off_why || "Open Rouh Mobile on it and allow notifications."];
+    }
+    if (phones.length === 1 && !isPhone(phones[0])) {
+      const p = phones[0];
+      return [`${p.name} is paired. `, `Rouh reaches only the folders you connect in Rouh for Mac. Last seen ${ago(p.last_seen_at)}.`];
+    }
+    if (phones.length === 1) {
+      const p = phones[0];
+      return p.last_push_at ? [`${p.name} gets Rouh's notifications. `, `Last one ${ago(p.last_push_at)}.`]
+      : [`${p.name} has notifications on. `, "None sent yet: send a test to see one arrive."];
+    }
+    return [`Your ${phones.length} devices are paired. `, "Each one below says when it was last seen."];
+  }
+
+  // --- drawing ---------------------------------------------------------------------------------------
+  function draw() {
+    const [loud, quiet] = verdict();
+    const v = $("#dvVerdict");
+    v.replaceChildren(loud, el("span", { class: "dv-quiet" }, quiet));
+    // The pairing panel has its own actions while it is open: one primary button on the page.
+    $("#dvAddPhone").hidden = Boolean(waiting().length || pairing || renaming);
+    drawPairing();
+    drawPhones();
+    drawTravel();
+  }
+
+  function drawPairing() {
+    const box = $("#dvPairing");
+    const asked = waiting()[0];
+    if (!pairing && !asked) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false;
+    if (asked) {
+      const left = Math.max(0, Math.round((asked.expires_at || 0) - now()));
+      box.replaceChildren(
+        el("h2", { id: "dvPairTitle", text: `A ${noun(asked)} asked to pair` }),
+        el("div", { class: "dv-ask" },
+          el("p", { class: "dv-ask-title", text: asked.name }),
+          el("dl", { class: "dv-facts" },
+            el("dt", { text: noun(asked)[0].toUpperCase() + noun(asked).slice(1) }), el("dd", { text: modelOf(asked) }),
+            el("dt", { text: "Asked" }), el("dd", { text: ago(asked.created_at) }),
+            el("dt", { text: "Key print" }), el("dd", { class: "dv-mono", text: asked.key_print }),
+          ),
+          el("p", { class: "dv-clock-words", text: `If this is your ${noun(asked)}, it shows the same key print in ${appOf(asked)}.` }),
+          el("div", { class: "dv-pair-actions" },
+            el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, `Confirm this ${noun(asked)}`),
+            el("button", { class: "dv-secondary", type: "button", onclick: () => act(asked, "refuse", `Refused. That ${noun(asked)} can't reach your Rouh.`) }, "Refuse"),
+          ),
+          el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
+        ),
+      );
+      return;
+    }
+    const left = Math.max(0, Math.round(pairing.expires_at - now()));
+    const gone = left <= 0;
+    const qr = el("div", { class: gone ? "dv-qr dv-gone" : "dv-qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
+    if (!gone) qr.innerHTML = pairing.qr;
+    box.replaceChildren(
+      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
+      el("div", { class: "dv-pair-body" }, qr,
+        el("div", { class: "dv-pair-side" },
+          gone
+            ? el("p", { class: "dv-clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
+            : el("ol", { class: "dv-steps" },
+                el("li", { text: "Open Rouh Mobile on your phone." }),
+                el("li", { text: "Press Scan and point it at this code." }),
+                el("li", { text: "Confirm the phone here when it shows up." })),
+          // A Mac cannot scan its own screen: Rouh for Mac takes the same code as a link.
+          gone ? null : el("div", { class: "dv-mac" },
+            el("p", { class: "dv-clock-words", text: "Pairing this Mac? Open the code in Rouh for Mac:" }),
+            el("div", { class: "dv-pair-actions" },
+              el("a", { class: "dv-secondary", id: "dvOpenMac", href: pairing.link }, "Open in Rouh for Mac"),
+              el("button", { class: "dv-quiet-btn", type: "button", id: "dvCopyLink", onclick: copyLink }, "Copy link"))),
+          gone ? null : el("div", { class: "dv-clock" },
+            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone or Mac."),
+            el("div", { class: "dv-bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
+          el("div", { class: "dv-pair-actions" },
+            gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
+                 : el("button", { class: "dv-secondary", type: "button", onclick: stopPairing }, "Close")),
+        )),
+    );
+  }
+
+  const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  function notifLine(p) {
+    if (!p.push) return state("warn", p.push_off_why ? "Off: the phone's push address ran out" : "Off: not allowed on the phone yet");
+    if (p.last_push_at && p.last_push_ok === false) return state("warn", `On, but the last one did not go (${ago(p.last_push_at)})`);
+    return state("good", p.last_push_at ? `On, last one ${ago(p.last_push_at)}` : "On");
+  }
+
+  function drawPhones() {
+    const list = $("#dvPhoneList");
+    const phones = live();
+    $("#dvPhonesTitle").textContent = phones.every(isPhone) ? (phones.length === 1 ? "Your phone" : "Your phones")
+      : (phones.length === 1 ? `Your ${noun(phones[0])}` : "Your devices");
+    $("#dvPhones").hidden = !phones.length;
+    $("#dvEmpty").hidden = Boolean(phones.length || waiting().length || pairing);
+    list.replaceChildren(...phones.map(phoneBlock));
+    const gone = removed();
+    $("#dvRemoved").hidden = !gone.length;
+    $("#dvRemovedCount").textContent = `Removed (${gone.length})`;
+    $("#dvRemovedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
+    if (window.RouhDeviceCommands) window.RouhDeviceCommands.fill(phones);
+  }
+
+  function phoneBlock(p) {
+    if (!isPhone(p)) return deviceBlock(p);
+    // What Rouh may ask this phone, per command, and what it asked lately: drawn by devicecommands.js (task 218,
+    // device commands, 5 December 2026), in place of the five on/off permissions.
+    const perms = el("div", { class: "dv-cmds-slot", "data-phone": p.id });
+    const head = renaming === p.id
+      ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
+          el("label", { for: `dv-name-${p.id}`, text: "Name of this phone" }),
+          el("input", { id: `dv-name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
+          el("button", { class: "dv-primary", type: "submit" }, "Save"),
+          el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
+      : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
+          el("p", { class: "dv-phone-model", text: modelOf(p) }));
+    return el("article", { class: "dv-phone", "aria-label": p.name },
+      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, phoneGlyph()), head),
+      el("dl", { class: "dv-lines" },
+        el("dt", { text: "Notifications" }), el("dd", {}, notifLine(p)),
+        el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
+        el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
+      renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
+        el("button", { class: "dv-secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      perms);
+  }
+
+  // A Mac (or another device that keeps a line open to Rouh): no push, no phone permissions. Its
+  // folders and their switches are chosen on the Mac, in Rouh for Mac.
+  function deviceBlock(p) {
+    const head = renaming === p.id
+      ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
+          el("label", { for: `dv-name-${p.id}`, text: `Name of this ${noun(p)}` }),
+          el("input", { id: `dv-name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
+          el("button", { class: "dv-primary", type: "submit" }, "Save"),
+          el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
+      : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
+          el("p", { class: "dv-phone-model", text: modelOf(p) }));
+    return el("article", { class: "dv-phone", "aria-label": p.name },
+      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : phoneGlyph()), head),
+      el("dl", { class: "dv-lines" },
+        el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac" : "What you allow in it" }),
+        el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
+        el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
+      renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
+      el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
+  }
+
+  function macGlyph() {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+    svg.innerHTML = '<rect x="4" y="5" width="16" height="10.5" rx="1.5"/><path d="M2.5 18.5h19"/>';
+    return svg;
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(pairing.link);
+      toast("Copied. Paste it in Rouh for Mac's Pair with Rouh window.");
+    } catch (e) { toast("Could not copy here: press Open in Rouh for Mac instead."); }
+  }
+
+  function drawTravel() {
+    const relay = DATA.relay || {};
+    const t = $("#dvTravel");
+    const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
+    t.hidden = !live().some(isPhone);
+    t.replaceChildren(
+      "Notifications go through Rouh's push relay, the small service that hands them to Apple and Google. They are sealed on this Rouh for each phone, so the relay can't read them. ",
+      down ? state("warn", `Not answering (last tried ${ago(relay.last_error_at)}); Telegram meanwhile.`)
+           : relay.last_ok_at ? state("good", `Answered ${ago(relay.last_ok_at)}.`) : "");
+  }
+
+  // --- what a press does -------------------------------------------------------------------------------
+  let toastTimer = null;
+  function toast(words, undo) {
+    const t = $("#dvToast");
+    t.replaceChildren(el("p", { text: words }));
+    if (undo) t.append(el("button", { type: "button", onclick: () => { hideToast(); undo(); } }, "Undo"));
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function hideToast() { $("#dvToast").hidden = true; }
+
+  async function load() {
+    if (!open) return;
+    try {
+      DATA = await call("GET", "/api/devices/phones");
+      $("#dvLoadSaid").hidden = true;
+    } catch (e) {
+      const s = $("#dvLoadSaid"); s.textContent = e.message; s.hidden = false;
+    }
+    if (pairing && waiting().length) pairing = null;
+    draw();
+    keepPolling();
+  }
+
+  function keepPolling() {
+    const wait = open && Boolean((pairing && pairing.expires_at > now()) || waiting().length);
+    if (wait && !poll) poll = setInterval(() => { if (!document.hidden) load(); }, 2000);
+    if (!wait && poll) { clearInterval(poll); poll = null; }
+    if (wait && !tick) tick = setInterval(() => { if (pairing && pairing.expires_at <= now()) { draw(); keepPolling(); } else drawPairing(); }, 1000);
+    if (!wait && tick) { clearInterval(tick); tick = null; drawPairing(); }
+  }
+
+  async function start() {
+    try {
+      pairing = await call("POST", "/api/devices/phones/add");
+      draw();
+      keepPolling();
+      const t = $("#dvPairTitle"); if (t) { t.tabIndex = -1; t.focus(); }
+    } catch (e) { toast(e.message); }
+  }
+  function stopPairing() { pairing = null; draw(); keepPolling(); $("#dvAddPhone").focus(); }
+
+  async function act(p, what, words, body) {
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/${what}`, body);
+      if (what === "confirm") pairing = null;
+      toast(words);
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+  async function rename(p, name) {
+    const old = p.name;
+    renaming = null;
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/rename`, { name });
+      await load();
+      toast(`Renamed to ${name.trim()}.`, () => rename({ ...p, name: name.trim() }, old));
+    } catch (e) { toast(e.message); await load(); }
+  }
+  async function test(p) {
+    try {
+      const got = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/test`);
+      toast(got.sent ? `Sent. ${p.name} should show "Test from Rouh" within a few seconds.`
+                     : "It did not go: the push relay did not take it. Rouh will try Telegram for real notifications.");
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+  function askRemove(p) {
+    const d = $("#dvRemoveSheet");
+    $("#dvRemoveTitle").textContent = `Remove ${p.name}?`;
+    $("#dvRemoveGo").textContent = `Remove ${noun(p)}`;
+    $("#dvRemoveGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
+    d.showModal();
+    $("#dvRemoveCancel").focus();
+  }
+
+  function wire() {
+    $("#dvAddPhone").addEventListener("click", start);
+    $("#dvRemoveCancel").addEventListener("click", () => $("#dvRemoveSheet").close());
+    document.addEventListener("visibilitychange", () => { if (open && !document.hidden && poll) load(); });
+  }
+
+  // What Anatomy calls: shown when the section opens, hidden when it is left. A code still running is kept,
+  // so coming back within its 5 minutes shows it again with the time it has left.
+  window.RouhDevices = {
+    shown() {
+      if (open) return;
+      open = true;
+      load();
+    },
+    hidden() {
+      if (!open) return;
+      open = false;
+      keepPolling();
+      hideToast();
+      const d = $("#dvRemoveSheet"); if (d && d.open) d.close();
+    },
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+  // The prototype (designs/devices/) is the section alone, always showing.
+  if (window.DEVICES_FAKE) window.RouhDevices.shown();
+})();
+</script>
+</body></html>

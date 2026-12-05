@@ -156,6 +156,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "teamspage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
 <link rel="stylesheet" href="{% asset "devicespage.css" %}">
+<link rel="stylesheet" href="{% asset "devicecommands.css" %}">
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
 <link rel="stylesheet" href="{% asset "draftedits.css" %}">
@@ -3879,6 +3880,8 @@ with {% asset %}, which gives it its hashed address.
                 <div id="dvPhoneList" class="dv-phones"></div>
                 <p class="dv-travel" id="dvTravel"></p>
               </section>
+              <section class="dv-places" id="dvPlaces" aria-labelledby="dvPlacesTitle" hidden></section>
+              <div id="deviceExtras"></div>
               <details class="dv-removed" id="dvRemoved" hidden>
                 <summary id="dvRemovedCount">Removed</summary>
                 <ul id="dvRemovedList"></ul>
@@ -6057,6 +6060,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "huepage.js" %}"></script>
 <script defer src="{% asset "teamspage.js" %}"></script>
 <script defer src="{% asset "dreamepage.js" %}"></script>
+<script defer src="{% asset "devicecommands.js" %}"></script>
 <script defer src="{% asset "devicespage.js" %}"></script>
 <script defer src="{% asset "mcppage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>
