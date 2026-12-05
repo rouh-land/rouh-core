@@ -2664,17 +2664,34 @@ function toolLine(rec) {
   return said ? said + ' · ' + summary : summary;
 }
 
+// The title a call that started a run gave it, read out of its answer's words, which are JSON
+// cut at 160 characters (`_summarise` in rouh/brain.py): "" when there is none, and the words up
+// to the cut when the cut fell inside it.
+function runTitle(summary) {
+  var m = /"title":\s*"((?:[^"\\]|\\.)*)("|…?$)/.exec(String(summary || ''));
+  if (!m) return '';
+  var t = m[1].replace(/…$/, '');
+  try { t = JSON.parse('"' + t.replace(/\\$/, '') + '"'); } catch (e) { /* kept as it came */ }
+  return m[2] === '"' ? t : t + '…';
+}
+
 function drawTool(rec) {
   var line = toolLine(rec);
+  // A call that started a run names it (`_run_started` in rouh/brain.py): app/build_wait.js
+  // draws how far that run is under this line, live and after a reload, with its title on top,
+  // so this line says only that it started one rather than the raw JSON it answered.
+  var started = rec.done && rec.ok && rec.results && rec.results[0] && rec.results[0].run;
+  if (started) {
+    if (rec.chip.getAttribute('data-run') !== String(started)) {
+      rec.chip.setAttribute('data-run', String(started));
+      rec.chip.setAttribute('data-run-tool', rec.name || '');
+    }
+    var named = runTitle(rec.summary);
+    if (named) rec.chip.setAttribute('data-run-title', named);
+    line = 'started the run below';
+  }
   rec.sum.textContent = line;
   rec.sum.title = line;
-  // A call that started a run names it (`_run_started` in rouh/brain.py): app/build_wait.js
-  // draws how far that run is under this line, live and after a reload.
-  var started = rec.done && rec.ok && rec.results && rec.results[0] && rec.results[0].run;
-  if (started && rec.chip.getAttribute('data-run') !== String(started)) {
-    rec.chip.setAttribute('data-run', String(started));
-    rec.chip.setAttribute('data-run-tool', rec.name || '');
-  }
   var box = rec.body;
   box.textContent = '';
   var command = toolCommand(rec);

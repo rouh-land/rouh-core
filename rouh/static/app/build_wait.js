@@ -19,10 +19,15 @@ import { taskRecs } from 'app/tasks.js';
 var STYLE = [
   '.tools .build-wait { flex: 1 1 100%; max-width: 520px; display: grid; gap: 8px; padding: 10px 12px;',
   '  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s, 6px); font-size: 12.5px; }',
-  '.build-wait-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }',
+  '.build-wait-top { display: flex; gap: 4px 12px; align-items: center; }',
+  '.build-wait-head { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 1.4; overflow-wrap: anywhere; }',
+  '.build-wait-title { font-weight: 650; font-size: 13.5px; color: var(--text); }',
+  '.build-wait-dot { color: var(--dim); }',
+  '.build-wait-when { white-space: nowrap; }',
   '.build-wait-state { font-weight: 650; font-size: 13.5px; color: var(--text); }',
+  '.build-wait-head .build-wait-title + .build-wait-dot + .build-wait-state { font-size: 12.5px; }',
   '.build-wait-time { color: var(--dim); }',
-  '.build-wait-top a { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center;',
+  '.build-wait-top a { flex: none; margin-left: auto; min-height: 44px; white-space: nowrap; display: inline-flex; align-items: center;',
   '  color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }',
   '.build-wait-top a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }',
   '.build-wait-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }',
@@ -57,7 +62,7 @@ function stageOf(said, status) {
   if (status === 'saving') return 4;
   var s = String(said || '');
   if (/land\.sh|git (commit|push)|\bdeploy|landing/i.test(s)) return 4;
-  if (/playwright|browser|e2e\.sh|test world|screenshot|shoot\.mjs|record\.py|selfcheck|\btest/i.test(s)) return 3;
+  if (/playwright|browser|e2e\.sh|rouh-trial|test world|screenshot|shoot\.mjs|record\.py|selfcheck|\btest/i.test(s)) return 3;
   if (/^(Editing|Writing|Creating|Making|Changing)\b/i.test(s)) return 2;
   if (/^(Reading|Searching|Looking|Listing|Finding|Thinking)\b/i.test(s)) return 1;
   return 0;
@@ -81,16 +86,36 @@ function when(v) {
   return isFinite(t) ? t : 0;
 }
 
-/** @param {HTMLElement} box @param {string} id @param {string} tool */
-function draw(box, id, tool) {
+/** The words a head starts with: the run's title, then its state and how long. Each part may be "".
+ * @param {string} title @param {string} state @param {string} time */
+function head(title, state, time) {
+  var p = el('p', 'build-wait-head');
+  if (title) p.appendChild(el('span', 'build-wait-title', title));
+  if (title && (state || time)) p.appendChild(el('span', 'build-wait-dot', ' \u00b7 '));
+  // The state and its time stay on one line together; only the title wraps.
+  if (!state && !time) return p;
+  var tail = el('span', 'build-wait-when');
+  if (state) tail.appendChild(el('span', 'build-wait-state', state));
+  if (state && time) tail.appendChild(document.createTextNode(' '));
+  if (time) tail.appendChild(el('span', 'build-wait-time', time));
+  p.appendChild(tail);
+  return p;
+}
+
+/** @param {HTMLElement} box @param {string} id @param {string} tool @param {string} named */
+function draw(box, id, tool, named) {
   var rec = taskRecs[id];
   box.textContent = '';
   var top = el('div', 'build-wait-top');
+  var title = String((rec && rec.title) || named || '').trim();
   var link = /** @type {HTMLAnchorElement} */ (el('a', null, 'Watch it live'));
   link.href = '/run/' + encodeURIComponent(id);
   if (!rec) {
     box.className = 'build-wait';
-    top.appendChild(el('span', 'build-wait-time', 'This page has no record of this run.'));
+    var said = head(title, '', '');
+    if (title) said.appendChild(el('span', 'build-wait-dot', ' \u00b7 '));
+    said.appendChild(el('span', 'build-wait-time', 'This page has no record of this run.'));
+    top.appendChild(said);
     link.textContent = 'See it on its page';
     top.appendChild(link);
     box.appendChild(top);
@@ -111,8 +136,7 @@ function draw(box, id, tool) {
   var start = when(rec.created_at) || rec.at || Date.now();
   var end = (finished || stopped) ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
   box.className = 'build-wait' + (finished ? ' finished' : stopped ? ' stopped' : asking ? ' asking' : '');
-  top.appendChild(el('span', 'build-wait-state', word));
-  top.appendChild(el('span', 'build-wait-time', ((finished || stopped) ? 'after ' : '') + took(end - start)));
+  top.appendChild(head(title, word, ((finished || stopped) ? 'after ' : '') + took(end - start)));
   if (finished || stopped) link.textContent = 'See the run';
   else if (asking) link.textContent = 'Answer on its page';
   top.appendChild(link);
@@ -154,7 +178,7 @@ function sweep() {
       box.setAttribute('role', 'status');
       chip.insertAdjacentElement('afterend', box);
     }
-    draw(box, id, chip.getAttribute('data-run-tool') || '');
+    draw(box, id, chip.getAttribute('data-run-tool') || '', chip.getAttribute('data-run-title') || '');
   }
 }
 
