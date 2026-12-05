@@ -731,7 +731,11 @@ def plain_of(kind: str, title: str, body: str, path: str, *, decision: dict | No
            "body": re.sub(r"[\x00-\x09\x0b-\x1f\x7f]", "", str(body or "")).strip()[:1200], "path": safe_path(path),
            "at": int(time.time())}
     if decision:
+        # Everything the digest covers travels with it, so the phone's lock screen can show it whole and
+        # check the digest without reaching Rouh first (PROTOCOL.md, section 5).
         out["decision"] = {"id": decision["id"], "number": decision.get("number"),
+                           "title": decision.get("title") or "", "question": decision.get("question") or "",
+                           "risk": decision.get("risk") or "", "risk_note": decision.get("risk_note") or "",
                            "digest": digest_of(decision),
                            "options": [{"id": str(o.get("id")), "label": str(o.get("label") or "")}
                                        for o in decision.get("options") or []]}
