@@ -231,6 +231,56 @@ def hook_settings(run_id: str, key: str, hook_url: str, *, long_timeout: int = 6
     return settings
 
 
+#: How Rouh names a model of the person's own server (`rouh/config.py`, ``LOCAL``).
+LOCAL_PREFIX = "local/"
+
+
+def is_local_model(model: object) -> bool:
+    """Whether a run's model is one of the person's own server's ("local/qwen2.5:7b")."""
+    name = str(model or "").strip()
+    return name.startswith(LOCAL_PREFIX) and len(name) > len(LOCAL_PREFIX)
+
+
+def local_model_env(model: str, rouh_url: str, run_id: str) -> dict[str, str]:
+    """What a Claude Code run on a model of the person's own server is started with, in its settings'
+    ``env`` (Petar, 5 December 2026: background jobs on Ollama, LM Studio, vLLM or llama.cpp at $0).
+
+    Claude Code speaks Anthropic's Messages API; Rouh answers it at ``/internal/localmodel`` and asks
+    the server through Chat Completions (`rouh/local_runs.py`). Every model name Claude Code has - the
+    main one, the small one it titles and summarises with, and a subagent's - is that one model, so
+    nothing is asked of Anthropic. The token is a stand-in that wins over any sign-in or key (Claude
+    Code's order of credentials), so neither ever leaves the worker; Rouh lets the run in by the
+    worker's key, as it does every internal call, and knows whose run it is by its id.
+    """
+    said = _rouh_worker_file()
+    rouh_url = rouh_url or str(said.get("url") or "")
+    if not rouh_url:
+        raise RuntimeError("its model is on your own server, and the program has no address for Rouh "
+                           "(ONE_ROUH_URL) to ask it through")
+    headers = [f"X-Rouh-Job: {run_id}"]
+    key = str(said.get("token") or "")
+    if key:
+        headers.append(f"X-Rouh-Worker-Key: {key}")
+    return {
+        "ANTHROPIC_BASE_URL": f"{rouh_url.rstrip('/')}/internal/localmodel",
+        "ANTHROPIC_AUTH_TOKEN": "rouh-local-run",
+        "ANTHROPIC_CUSTOM_HEADERS": "\n".join(headers),
+        "ANTHROPIC_MODEL": model,
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": model,
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": model,
+        "ANTHROPIC_SMALL_FAST_MODEL": model,
+        "CLAUDE_CODE_SUBAGENT_MODEL": model,
+        # A model on a processor can take minutes over Claude Code's long instructions.
+        "API_TIMEOUT_MS": "1800000",
+        # A server of your own holds tens of thousands of tokens, not Claude's hundreds.
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "8192",
+        # No call home to Anthropic for anything else (updates, reports, the small model's errands).
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        "DISABLE_PROMPT_CACHING": "1",
+    }
+
+
 def session_context(brief: str) -> dict[str, Any]:
     """How a Codex run is told the way this run works, as the SessionStart answer.
 
@@ -253,14 +303,21 @@ def session_context(brief: str) -> dict[str, Any]:
 INSTRUCTIONS_TIMEOUT = 8.0
 
 
-def _rouh_worker_key() -> str:
-    """The key Rouh made for a worker in another container (`rouh/workerkey.py`), or ""."""
+def _rouh_worker_file() -> dict:
+    """What Rouh wrote for a worker in another container (`rouh/workerkey.py`): its key and its
+    address, or {}."""
     path = os.environ.get("ROUH_WORKER_KEY_FILE", "").strip() or "/run/one/rouh-worker.json"
     try:
         with open(path, encoding="utf-8") as fh:
-            return str(json.load(fh).get("token") or "")
-    except (OSError, ValueError, AttributeError):
-        return ""
+            got = json.load(fh)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _rouh_worker_key() -> str:
+    """The key Rouh made for a worker in another container (`rouh/workerkey.py`), or ""."""
+    return str(_rouh_worker_file().get("token") or "")
 
 
 def fetch_instructions(rouh_url: str, *, run_id: str, task: str = "",

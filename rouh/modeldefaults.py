@@ -120,7 +120,7 @@ import time
 from dataclasses import dataclass
 
 from . import modelstandard as standard
-from .config import (CHOICES_OF, DECISIONS_MODELS, EFFORT_NAMES, MODEL_CHOICES, OPEN_PROVIDERS, PROVIDER_NAMES,
+from .config import (CHOICES_OF, DECISIONS_MODELS, EFFORT_NAMES, LOCAL, MODEL_CHOICES, OPEN_PROVIDERS, PROVIDER_NAMES,
                      PROVIDERS, config as _config, current_model, is_choice, is_decisions_model, model_name,
                      provider_of)
 from .modelstandard import (ANTHROPIC, AUTO, BALANCED, BEST, CHEAPER, MODE_NAMES, MODES, OFF,
@@ -235,6 +235,13 @@ class Use:
         """The providers whose models it may ask."""
         return (self.only,) if self.only else (self.can_ask or PROVIDERS)
 
+
+#: What a run on a model of your own server cannot do, said beside each run use that may be on one
+#: (Petar, 5 December 2026): the rest of Claude Code - files, commands, the browser over MCP, Rouh's
+#: own tools - works the same on it (`rouh/local_runs.py`).
+LOCAL_RUNS_CAN_NOT = ("On a model of your own server it costs nothing and needs no cloud key, but it has no "
+                      "web search, which runs on Anthropic's side, and reads pictures only if the model "
+                      "itself does; a small model is slow on a processor and much weaker with tools.")
 
 #: How every use of Trials is set (Petar, 1 December 2026): one question asked of Claude Code on
 #: the worker's own Claude sign-in, so Anthropic's models only and no key needed here.
@@ -377,11 +384,14 @@ USES: tuple[Use, ...] = (
         "tokens, proves the account has credit, before the chats are given the key.",
         only=OPENAI, needs="It checks the OpenAI key that was just pasted.",
         purposes=("key_check_openai",)),
+    # Petar, 5 December 2026: background jobs on a model of your own server too, at $0, as chats
+    # already could. Claude Code asks it through Rouh (`rouh/local_runs.py`), so a run is an
+    # Anthropic model on the Claude sign-in or a model of your own server with no cloud at all.
     Use("code_runs", "Runs and helpers", "Code runs",
         "Every Claude Code run of the one program that Rouh starts, the runs that change "
-        "Rouh's own code among them.",
-        only=ANTHROPIC, needs="Every Claude Code run of the one program is a Claude Code run, and Claude Code asks only Anthropic's models.",
-        subscription=True, needs_key=False,
+        "Rouh's own code among them: on a Claude model, or at $0 on a model of your own server.",
+        can_ask=(ANTHROPIC, LOCAL), subscription=True, needs_key=False,
+        needs=LOCAL_RUNS_CAN_NOT,
         fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
     # Card 1684, 18 October 2026: Rouh merges a clash itself rather than asking Petar.
     # A Claude Code pass run by land.sh, as whichever user lands the work, so the pick
@@ -404,17 +414,16 @@ USES: tuple[Use, ...] = (
     # no key is needed for either.
     Use("nightly_feature_run", "Runs and helpers", "Nightly feature run",
         "The run that researches, picks and builds one new Rouh feature each night: "
-        "Claude Code on a Claude model, Codex on an OpenAI one.", needs_key=False, subscription=True,
-        can_ask=(ANTHROPIC, OPENAI)),
+        "Claude Code on a Claude model or one of your own server's, Codex on an OpenAI one.",
+        needs_key=False, subscription=True, can_ask=(ANTHROPIC, OPENAI, LOCAL)),
     # Petar, 15 October 2026: a refactoring run every night at 03:00, on the subscription as
     # the feature run is (`nightly_refactor.py`), and never the pick for every other run.
     # Its level on Codex, as everywhere, is its model's (`modelstandard.effort`).
     Use("nightly_refactor_run", "Runs and helpers", "Nightly refactoring run",
         "The run that looks over Rouh's code each night and does up to ten refactors side by "
         "side, or fewer and bigger ones, without changing what Rouh does: Claude Code on a Claude "
-        "model, Codex on an OpenAI one, and each of its workers on the same.", needs_key=False,
-        subscription=True,
-        can_ask=(ANTHROPIC, OPENAI)),
+        "model or one of your own server's, Codex on an OpenAI one, and each of its workers on the same.",
+        needs_key=False, subscription=True, can_ask=(ANTHROPIC, OPENAI, LOCAL)),
     Use("workers", "Runs and helpers", "Background workers",
         "Assistant jobs and improve_myself workers, which run in Rouh's own terminals.",
         only=ANTHROPIC, needs="They run Claude Code in Rouh's own terminals, and Claude Code asks only Anthropic's models.",
@@ -555,8 +564,7 @@ USES: tuple[Use, ...] = (
     Use("case_fix_run", "Mail", "Fixing a false alarm",
         "The run a false alarm on a mail or Telegram case starts: it fixes the check that "
         "stopped it, proves it on the cases you marked, and lands it.",
-        only=ANTHROPIC, needs="A Claude Code run of the one program, and Claude Code asks only Anthropic's models.",
-        subscription=True, needs_key=False,
+        can_ask=(ANTHROPIC, LOCAL), needs=LOCAL_RUNS_CAN_NOT, subscription=True, needs_key=False,
         fallback="It runs on your own Claude Code sign-in, so it needs no Anthropic key here."),
     # Petar, 21 October 2026, after a contact's email was started on Cheaper, a
     # routed GPT-6 Luna, which read her ask for edit rights as a hard limit on his accounts: the
@@ -988,7 +996,9 @@ class Now:
         """The model a use asks of these: the first whose provider has a key here, or, for a
         use that signs in by itself (Claude Code, Codex), simply the first."""
         if not use.needs_key:
-            return models[0] if models else NONE
+            # Claude Code and Codex sign in by themselves; a model of your own server is asked only
+            # when that server is set up here and still offers it.
+            return next((m for m in models if company(m) not in OPEN_PROVIDERS or self.can_ask(m)), NONE)
         return next((m for m in models if self.can_ask(m)), NONE)
 
     def _fallback(self, use: Use, choice) -> str:
@@ -1660,7 +1670,7 @@ def _list_shown(models: list, asked: str, doc: dict, now: "Now", use: Use | None
     for m in models:
         shown = _model_shown(m, doc, now)
         shown["asked"] = m == asked
-        if use is not None and not use.needs_key:
+        if use is not None and not use.needs_key and company(m) not in OPEN_PROVIDERS:
             shown["has_key"] = True        # signs in by itself
         out.append(shown)
     return out

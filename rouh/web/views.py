@@ -2490,6 +2490,40 @@ async def code_update_tool(request: HttpRequest):
 
 @csrf_exempt
 @only("POST")
+async def local_model_messages(request: HttpRequest, rest: str = ""):
+    """A background job's Claude Code asking a model of the organisation's own server
+    (`rouh/local_runs.py`): Anthropic's Messages API in, the server's Chat Completions out.
+
+    On the outbox's terms: only this machine, never through the proxy (in the containers the run
+    shows the worker's key, `rouh/workerkey.py`). ``X-Rouh-Job`` names the run, whose owner's server
+    is asked. ``/v1/messages`` answers, streamed when asked, and ``/v1/messages/count_tokens``
+    estimates; nothing else is here.
+    """
+    from django.http import StreamingHttpResponse
+
+    from rouh import local_runs
+
+    if not from_this_machine(request):
+        return answer(local_runs.error_body("Only a run on this machine may ask this.",
+                                            "permission_error"), status=403)
+    body = body_of(request)
+    if rest == "v1/messages/count_tokens":
+        return answer(local_runs.count_tokens(body))
+    if rest != "v1/messages":
+        return answer(local_runs.error_body(f"/{rest} is not here.", "not_found_error"), status=404)
+    job = request.headers.get("X-Rouh-Job", "").strip()[:80]
+    who = await asyncio.to_thread(local_runs.whose, job)
+    status, got = await local_runs.answer(body, job, who)
+    if isinstance(got, dict):
+        return answer(got, status=status)
+    response = StreamingHttpResponse(got, status=status, content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+    return response
+
+
+@csrf_exempt
+@only("POST")
 async def job_tools_tool(request: HttpRequest):
     """A background job listing or calling Rouh's own tools (`rouh/job_gateway.py`).
 

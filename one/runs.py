@@ -813,11 +813,17 @@ class Runs(_RunInteraction):
         key = self._key_for(run_id)
         settings_path = f"{where['own']}/settings.json"
         if engine == "claude":
-            await self.docs.write(settings_path, json.dumps(
-                agents.hook_settings(run_id, key, self.s.hook_url,
-                                     long_timeout=self.s.hook_timeout,
-                                     access=self.s.access),
-                indent=2), mode="600", space=space)
+            settings = agents.hook_settings(run_id, key, self.s.hook_url,
+                                            long_timeout=self.s.hook_timeout, access=self.s.access)
+            model = run.get("model") or self.s.model
+            if agents.is_local_model(model):
+                # A model of the person's own server, asked through Rouh (`rouh/local_runs.py`):
+                # no cloud key or sign-in is used for this run.
+                try:
+                    settings["env"] = agents.local_model_env(model, self.s.rouh_url, run_id)
+                except RuntimeError as exc:
+                    raise RunError(str(exc)) from None
+            await self.docs.write(settings_path, json.dumps(settings, indent=2), mode="600", space=space)
         # What the brief says about who the run works as and where its work
         # is saved.
         told = {"access": self.s.access,

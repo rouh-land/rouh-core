@@ -10688,8 +10688,8 @@ function modelUsesDraw(d, locked) {
     routed.hidden = !routed.textContent;
     var recName = (u.options.filter(function (o) { return o.id === u.recommended; })[0] || {}).name;
     row.querySelector('.mu-why').textContent = (recName ? 'The standard puts it on ' + recName + '. ' : '') +
-      (u.recommended_why || '') + (u.needs ? ' It can only ask ' +
-      (d.provider_names || {})[u.only] + ': ' + u.needs : '') +
+      (u.recommended_why || '') + (u.needs && u.only ? ' It can only ask ' +
+      (d.provider_names || {})[u.only] + ': ' + u.needs : u.needs ? ' ' + u.needs : '') +
       (u.fallback_said && !u.blocked ? ' ' + u.fallback_said : '');
     // A model that cannot be asked here is said plainly under the line, never swapped.
     var stop = row.querySelector('.mu-blocked');

@@ -172,6 +172,16 @@ def engine(who) -> str:
     return "codex" if model and is_openai(model) else "claude"
 
 
+def _on_own_server(who) -> bool:
+    """Whether a night's model is one of your own server's: it pays nobody, whatever Claude Code is
+    signed in with (`rouh/local_runs.py`)."""
+    from . import modeldefaults
+    from .config import LOCAL
+
+    model = modeldefaults.use_model(USE, str(who.org_id) if who is not None else None) or ""
+    return model.startswith(LOCAL + "/")
+
+
 def _models():
     from . import models
 
@@ -968,7 +978,9 @@ async def start(who, *, trying: bool = False) -> str:
         .order_by("-number").first())
     # Before its row, so a night that waits for a plan does not use up a new Rouh's first nights.
     # Start a night now (``trying``) is the owner's own ask, and starts on a key too.
-    plan_why = "" if trying else await on_key_alone(await asyncio.to_thread(engine, who))
+    # A night on a model of your own server pays nobody, whatever Claude Code is signed in with.
+    on_own = await asyncio.to_thread(_on_own_server, who)
+    plan_why = "" if trying or on_own else await on_key_alone(await asyncio.to_thread(engine, who))
     if plan_why:
         return f"tonight's night did not start: {plan_why}"
     row = await asyncio.to_thread(_new_night, who, _free_port())
