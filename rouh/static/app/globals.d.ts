@@ -20,6 +20,8 @@ interface Window {
   /** Every script of the page has run (index.html). */
   rouhScriptsRan: boolean;
   rouhSendPressed: boolean;
+  /** Fork pressed or keyed in the main box, through the form's submit (`forkSubmit`, app/controls.js). */
+  rouhForkSubmit?: () => void;
   /** Hosts app.js hands the pages it frames (app/runs.js). */
   RouhControlHost: Record<string, any>;
   RouhSynapseHost: Record<string, any>;

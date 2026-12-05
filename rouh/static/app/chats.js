@@ -113,7 +113,10 @@ var FORKS = {
   // this tab is in and its strip says the number it was worked out after
   // (`asked`); an older one is behind what the page did, and its say on
   // either is not taken (`FORKS.behind`).
-  asked: 0
+  asked: 0,
+  // Whether the box on screen only forks (`forkBtnPaint`): Send is not drawn,
+  // and Enter, Send's key, asks in a new fork instead.
+  only: false
 };
 
 /* Whether a message from the server about this tab's chat and its strip was
@@ -1562,7 +1565,13 @@ function forkResume(m) {
   forkBtnPaint();
   showStop();
   updateJump();
-  putBack(kept.above, kept.stick);
+  // At the very end of it, whatever was being read when it was left. Petar,
+  // 5 December 2026: back on the chat a fork came off "I am at the very top
+  // where there are random canvas items. I should be always at the very
+  // bottom." Until then the place it was left was put back, measured from its
+  // end at the width it was left at, which on a phone was a screen or more up,
+  // among the cards of earlier answers.
+  putBack(0, true);
   return kept.held;
 }
 
@@ -2491,14 +2500,13 @@ function forkMark(mk) {
   head.appendChild(el('span', 'fork-mark-count', n + (n === 1 ? ' message' : ' messages')));
   head.appendChild(el('span', 'fork-mark-state', open ? 'On the right' : 'Open it'));
   go.appendChild(head);
-  // A fork opened with a file and no words has only its title to say, which
-  // the head says already once there is one.
+  // Nothing of what was said in it under the head: the head is the whole mark.
+  // Petar, 5 December 2026: "the main chat after summarizing the fork should
+  // not include content. It always has the title, icon and color and task
+  // number". What was asked stays in the tooltip.
   var asked = String(mk.asked || '').trim();
-  if (asked || !titled) {
-    go.appendChild(el('span', 'fork-mark-asked' + (asked ? '' : ' is-title'), asked || title));
-  }
   go.title = (open ? 'Go to this fork, open on the right' : 'Open this fork again, on the right of this chat')
-    + ': ' + title;
+    + ': ' + title + (asked && asked !== title ? '\n' + asked : '');
   go.addEventListener('click', function () {
     if (forkAt(mk.id) >= 0) { stripTo(mk.id); return; }
     forkComeNow({ mark: mk });
@@ -2520,10 +2528,10 @@ function detachedMark(mk) {
   var n = Number(mk.messages) || 0;
   head.appendChild(el('span', 'fork-mark-count', n + (n === 1 ? ' message' : ' messages')));
   head.appendChild(el('span', 'fork-mark-state', 'Open the chat'));
-  go.appendChild(head);
-  var asked = String(mk.asked || '').trim();
+  // Its name in the head, and nothing of what was said in it (`forkMark`).
   var title = mk.title || 'New chat';
-  go.appendChild(el('span', 'fork-mark-asked' + (asked ? '' : ' is-title'), asked || title));
+  head.insertBefore(el('span', 'fork-mark-word is-named', title), head.querySelector('.fork-mark-count'));
+  go.appendChild(head);
   go.title = 'Forked from here and detached: a chat of its own now. Press to open it: ' + title;
   go.addEventListener('click', function () { openChat(mk.id); });
   line.appendChild(go);
@@ -2557,10 +2565,9 @@ function taskMark(mk) {
   var named = task.name || (task.number != null ? 'Task ' + task.number : 'Task');
   head.appendChild(el('span', 'fork-mark-word', named));
   head.appendChild(el('span', 'fork-mark-state', 'Open the task'));
+  // The task's icon, colour, number and name are the mark: nothing of what was
+  // said in it (`forkMark`).
   go.appendChild(head);
-  var asked = String(mk.asked || '').trim();
-  go.appendChild(el('span', 'fork-mark-asked' + (asked ? '' : ' is-title'),
-    asked || task.name || mk.title || 'New chat'));
   go.title = 'Started ' + taskWords({ number: task.number, label: named })
     + ' from here. Press to open it.';
   go.addEventListener('click', function () { openTaskThread(task); });
@@ -2588,6 +2595,7 @@ function forkBtnPaint() {
   var can = !ADDR.front && !!chat && (chat.draft ? FORKS.bare && !turns
     : FORKS.bare || turns);
   b.hidden = !can;
+  forkOnlyPaint(can && !chat.fork_of && !S.busy);
   keysHintPaint();
   var typed = !!(input && input.value.trim()) || (shared.attached && shared.attached.length > 0);
   b.disabled = !typed || !!S.busy;
@@ -2607,6 +2615,32 @@ function forkBtnPaint() {
   }
   // Typing, or clearing the box, swaps Stop and Send in their one spot.
   showStop();
+}
+
+/* Fork only. Petar, 5 December 2026: "I would like to see how this chat looks
+   with only fork option, no putting a chat message here. Hide the other button
+   and let it be the default action through keyboard on all devices." So in a
+   chat that is not itself a fork, once there is something in it to fork, Send
+   is not drawn, Fork is the filled button in its place, and Enter (the arrow's
+   key at a desk) asks in a new fork; on a phone or an iPad Return is still a
+   new line (`touchTyping`) and Fork is the one button that sends. A fork's own
+   box keeps Send, or no conversation could be carried on anywhere. While an
+   answer is being written here, Send is back, to add to it (`sendTyped`), and
+   so it is in picture mode, whose Send makes the picture. */
+/** @param {boolean} on */
+function forkOnlyPaint(on) {
+  var send = $('sendBtn'), box = $('composer'), b = $('forkBtn');
+  if (on && send && send.dataset.what && send.dataset.what !== 'Send') on = false;
+  FORKS.only = on;
+  if (box) box.classList.toggle('fork-only', on);
+  // The empty box says so (`hintPut`, put on by `keysHintPaint` straight after).
+  if (input) { if (on) input.dataset.forkOnly = '1'; else delete input.dataset.forkOnly; }
+  if (!b) return;
+  var touch = touchTyping();
+  b.dataset.key = on ? (touch ? '' : 'Enter') : (onMac() ? '⌘' : 'Ctrl') + '+Enter';
+  b.setAttribute('aria-keyshortcuts', on ? 'Enter Meta+Enter Control+Enter'
+    : 'Meta+Enter Control+Enter Meta+Shift+Enter Control+Shift+Enter');
+  b.setAttribute('aria-label', on ? 'Ask in a new fork' : 'Fork this chat');
 }
 
 function onMac() {
@@ -2663,7 +2697,9 @@ function composerKey(e, canFork) {
   if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.altKey) return '';
   if (e.ctrlKey || e.metaKey) return canFork === false ? 'send' : 'fork';
   if (e.shiftKey) return '';
-  return touchTyping() ? '' : 'send';
+  if (touchTyping()) return '';
+  // The main box with only Fork on it (`forkOnlyPaint`): Enter forks.
+  return canFork === 'only' ? 'fork' : 'send';
 }
 
 // For the boxes with nothing to fork: Enter sends, and so does Cmd/Ctrl+Enter.
@@ -2714,13 +2750,17 @@ function hinted() {
    come first when a mode gives some ("Describe the picture"). The hints are taken off before they are
    put on, so setting the words again, or reading them back, never doubles them. */
 var SLASH_SAID = '/ for more';
+// And first, while the box only forks (`forkOnlyPaint`), what it does with what is typed.
+var FORK_SAID = 'Asks in a new side chat (a fork)';
 /** @param {HTMLTextAreaElement} box */
 function hintPut(box) {
   var was = box.getAttribute('placeholder') || '';
   var keys = newLineSaid().slice(3);
-  var words = was.split(' \u00b7 ').filter(function (p) { return p !== SLASH_SAID && p !== keys; }).join(' \u00b7 ');
-  var want = [words, box.dataset.slash ? SLASH_SAID : '', touchTyping() ? '' : keys]
-    .filter(Boolean).join(' \u00b7 ');
+  var words = was.split(' \u00b7 ').filter(function (p) {
+    return p !== SLASH_SAID && p !== keys && p !== FORK_SAID;
+  }).join(' \u00b7 ');
+  var want = [box.dataset.forkOnly ? FORK_SAID : '', words, box.dataset.slash ? SLASH_SAID : '',
+    touchTyping() ? '' : keys].filter(Boolean).join(' \u00b7 ');
   if (want !== was) box.setAttribute('placeholder', want);
 }
 
@@ -2760,7 +2800,10 @@ function keysHintPaint() {
   b.dataset.tip = 'Fork this chat: branch off this message to a new side chat. You can easily close it or switch '
     + 'to parent chat later. Keeps your parent chat clean of the side topics.';
   b.dataset.key = (onMac() ? '⌘' : 'Ctrl') + '+Enter';
-  b.addEventListener('click', function () { sendTyped(true); });
+  // Through the form's submit (`forkSubmit` in app/controls.js), once that has loaded.
+  b.addEventListener('click', function () {
+    if (window.rouhForkSubmit) window.rouhForkSubmit(); else sendTyped(true);
+  });
 }());
 
 // The fork this tab asked for is open: what was typed is drawn in it, the

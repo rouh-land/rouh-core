@@ -10550,11 +10550,14 @@ a.att-name:hover { text-decoration: underline; }
    reads as the place the conversation split and not as a second copy of the
    conversation that split from it. */
 .fork-mark { display: flex; margin: 2px 0 14px; }
+/* A mark is its head alone since 5 December 2026 (`forkMark`), one line each,
+   so marks in a row sit close together. */
+.fork-mark + .fork-mark { margin-top: -8px; }
 .fork-mark-go {
   appearance: none; cursor: pointer; font: inherit; text-align: left;
   display: flex; flex-direction: column; align-items: stretch; gap: 5px;
   flex: 1 1 auto; min-width: 0;
-  padding: 7px 12px 9px; border-radius: var(--radius-s);
+  padding: 8px 12px; border-radius: var(--radius-s);
   background: transparent; color: var(--dim);
   border: 1px dashed var(--line);
   border-left: 3px solid color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -10772,6 +10775,15 @@ a.att-name:hover { text-decoration: underline; }
    symbol"): its name is on its label and in its tooltip, with its key. */
 .tog.fork-btn { color: var(--accent); }
 .tog.fork-btn[hidden] { display: none; }
+/* Fork only (`forkOnlyPaint`, Petar, 5 December 2026): Send is not drawn, and
+   Fork stands in its spot as the filled button, the one to press. */
+.composer.fork-only #sendBtn { display: none; }
+.composer.fork-only .tog.fork-btn {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+  width: 44px;
+}
+.composer.fork-only .tog.fork-btn:hover:not(:disabled) { color: var(--accent-ink); filter: brightness(1.07); }
+.composer.fork-only .tog.fork-btn:disabled { opacity: 0.45; color: var(--accent-ink); }
 
 /* On a phone the row is the pane: a card a little narrower than the screen
    with about forty pixels of each chat beside it at the edges, and a finger

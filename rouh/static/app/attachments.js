@@ -941,6 +941,8 @@ function pictureMode(on) {
   picPlaceholder();
   sendTip(on ? 'Make the picture' : 'Send');
   $('sendBtn').setAttribute('aria-label', on ? 'Make the picture' : 'Send message');
+  // Picture mode keeps Send, which makes the picture, on a box that otherwise only forks.
+  forkBtnPaint();
   if (on) picFill();
   growInput();
   input.focus();

@@ -1870,10 +1870,10 @@ if (input) {
     // `rouh/forks.py`). Ctrl+Enter no longer sends. A phone or an iPad
     // keeps Return as a new line and the arrow sends, keyboard attached or
     // not (`touchTyping`).
-    var does = composerKey(e);
+    var does = composerKey(e, FORKS.only ? 'only' : undefined);
     if (!does) return;
     e.preventDefault();
-    if (does === 'fork') { sendTyped(true); return; }
+    if (does === 'fork') { forkSubmit(); return; }
     $('composer').requestSubmit ? $('composer').requestSubmit() : sendTyped();
   });
   keysPlaceholder(/** @type {HTMLTextAreaElement} */ (input));
@@ -2236,8 +2236,23 @@ function drawTyped(text, files) {
 
 $('composer').addEventListener('submit', function (e) {
   e.preventDefault();
-  sendTyped();
+  // With only Fork on the box (`forkOnlyPaint`) whatever submits it asks in a fork.
+  var asFork = FORKS.only || SUBMIT_FORK.on;
+  SUBMIT_FORK.on = false;
+  sendTyped(asFork);
 });
+
+/* Fork, pressed or keyed, goes through the form's submit like Send does, so
+   what the page adds to a message as it is sent (the answer it replies to,
+   app/new_here.js) goes into a fork too, and is taken off the box after. */
+var SUBMIT_FORK = { on: false };
+function forkSubmit() {
+  var form = /** @type {HTMLFormElement} */ ($('composer'));
+  if (!form.requestSubmit) { sendTyped(true); return; }
+  SUBMIT_FORK.on = true;
+  try { form.requestSubmit(); } finally { SUBMIT_FORK.on = false; }
+}
+window.rouhForkSubmit = forkSubmit;
 // Send pressed before this code had loaded (index.html), carried out once every module
 // after this one has run too: the modules run one after another in one go, and sending
 // now would reach for the picture controls and the attachments before they exist.
