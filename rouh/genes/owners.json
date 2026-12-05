@@ -5801,6 +5801,8 @@
     "rouh/mobile_commands.py",
     "rouh/device_socket.py",
     "rouh/web/mobile.py",
+    "rouh/mac_companion.py",
+    "rouh/web/mac_companion.py",
     "rouh/static/devicespage.*",
     "rouh/static/devicecommands.*",
     "designs/devices/**",

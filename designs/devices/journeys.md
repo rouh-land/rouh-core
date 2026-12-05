@@ -15,3 +15,9 @@ Each starts on Devices, inside Rouh's own page: Machine > Devices in the menu, A
 8. **Open Devices without leaving Rouh.** Question: where are my phones? Start: the menu, Machine > Devices, with a conversation open. Data: the Devices section in the canvas, the conversation still beside it. Action: one press. Target: 1 press, 2 s, the chat and the menu still there. Met.
 9. **An old link to /devices still works.** Start: https://<rouh>/devices. Target: lands on Connections > Devices inside Rouh, 0 presses. Met.
 Journeys 1, 3, 5 re-walked inside Rouh: Add phone, the QR (decoded from screenshots at 1440 and 390 px), Confirm with the key print, Remove with its sheet. Met.
+
+## Task 221-01 (small tier): a Mac on Devices (Rouh for Mac, the desktop companion)
+
+10. **Pair my Mac.** Question: how do I get Rouh for Mac on my Rouh? Start: Devices, Add phone or Mac. Data: the same one-time code, and under it "Pairing this Mac? Open the code in Rouh for Mac", with Open in Rouh for Mac (a rouh://pair link Rouh for Mac takes) and Copy link (to paste in its Pair window). Action: Add phone or Mac, Open in Rouh for Mac, then Confirm this Mac with its key print. Target: 3 presses on the computer, under 60 s. Met (proved with the companion's own code against a test Rouh; the press on a real Mac is not proved yet).
+11. **What can Rouh reach on my Mac?** Data: the Mac's card: "Reaches: only the folders you connect in Rouh for Mac", last seen, paired; no phone notifications or phone permissions on it. Action: none. Target: 0 presses, 5 s. Met.
+Must-keep touched: journeys 1, 3, 5 and 7 for phones are unchanged (phones keep their notifications line, Send a test and permissions); journey 3 (Remove) and 7 (Rename) work the same for a Mac, and Remove cuts the Mac's live line at once.

@@ -48,6 +48,7 @@ from rouh.web import teams as teams_web
 from rouh.web import music as music_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
+from rouh.web import mac_companion as mac_web
 from rouh.web import mobile as mobile_web
 from rouh.web import birth as birth_web
 from rouh.web import landaccount as landaccount_web
@@ -424,6 +425,10 @@ urlpatterns = [
     path("api/mobile/decisions/<str:ident>", mobile_web.decision),
     path("api/mobile/decisions/<str:ident>/answer", mobile_web.decision_answer),
     path("m/enter", mobile_web.enter),
+    # Rouh for Mac, the desktop companion (`rouh/mac_companion.py`): signed by the Mac's device key.
+    path("api/mobile/glance", mac_web.glance),
+    path("api/mobile/send", mac_web.send),
+    path("api/mobile/events", mac_web.events),
     path("projector", projector_web.wall),
     path("projector/setup", projector_web.setup),
     path("api/projector/feed", projector_web.feed),

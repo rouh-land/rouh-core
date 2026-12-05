@@ -158,8 +158,11 @@ def is_write(name: str) -> bool:
 
 
 def default_mode(name: str) -> str:
-    """The spec's defaults: every command asks each time; a write always needs an approval."""
-    return ASK
+    """The spec's defaults: every command asks each time; a write always needs an approval. A
+    device's catalog may name another default for a command of its own (`"default"`: the Mac's
+    folder listing and search are allowed, as its spec's table says)."""
+    own = (COMMANDS.get(name) or {}).get("default")
+    return own if own in MODES and own in modes_of(name) else ASK
 
 
 def modes_of(name: str) -> tuple[str, ...]:

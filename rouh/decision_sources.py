@@ -3830,18 +3830,23 @@ class PhoneSource(Source):
         for cmd in mc.approvals_waiting(who):
             title, question = mc.write_words(cmd["name"], cmd.get("args") or {})
             what = "event" if cmd["name"] == "calendar.add" else "reminder"
+            # Another device's write says what it does in its own words (the Mac's move, write and
+            # Trash: `rouh/mac_companion.py`), from its catalog's "approval_words".
+            own = (mc.COMMANDS.get(cmd["name"]) or {}).get("approval_words")
+            w = own(cmd.get("args") or {}) if callable(own) else {}
             out.append(Ask(
                 source_id=cmd["id"], key=decisions.key_of("phone", cmd["id"]), title=title,
-                question=question, why=cmd.get("why") or f"Rouh wants to add this {what} to your iPhone.",
-                then=f"Your iPhone adds this {what}, exactly as shown.", link="/devices",
-                context="Phone", project="Rouh", batch="phone",
-                options=[{"id": "yes", "label": "Approve", "detail": f"Adds the {what} on your iPhone.", "go": True},
-                         {"id": "no", "label": "Decline", "detail": "Nothing is added."}],
+                question=question, why=cmd.get("why") or w.get("why") or f"Rouh wants to add this {what} to your iPhone.",
+                then=w.get("then") or f"Your iPhone adds this {what}, exactly as shown.", link="/devices",
+                context=w.get("context") or "Phone", project="Rouh", batch="phone",
+                options=[{"id": "yes", "label": "Approve", "detail": w.get("yes") or f"Adds the {what} on your iPhone.",
+                          "go": True},
+                         {"id": "no", "label": "Decline", "detail": w.get("no") or "Nothing is added."}],
                 allow_other=False, answer_type="yes_no", urgency="today", kind="decision",
                 due_at=float(cmd.get("expires_at") or 0) or None, risk="reversible", risk_note="",
                 asked_at=float(cmd.get("created_at") or 0) or None,
-                yes_does=f"Adds this {what} to your iPhone, after Face ID on the phone.",
-                wait_cost="Nothing is added until you approve it on your phone.", blocks=False))
+                yes_does=w.get("yes_does") or f"Adds this {what} to your iPhone, after Face ID on the phone.",
+                wait_cost=w.get("wait_cost") or "Nothing is added until you approve it on your phone.", blocks=False))
         return out
 
     def settled(self, who, row) -> Settled | None:

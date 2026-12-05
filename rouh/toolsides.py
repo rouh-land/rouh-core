@@ -137,7 +137,7 @@ WORDS: dict[str, str] = {
     "teams_list": "lists Teams", "teams_read": "reads Teams", "teams_search": "searches Teams",
     "teams_send": "posts in Teams", "teams_open_link": "opens a Teams link",
     # Home
-    "hue": "the lights", "phone": "your iPhone", "vacuum": "the robot vacuum", "robot_bluetooth": "the robot's Bluetooth", "robot_volume": "how loud the robot speaks",
+    "hue": "the lights", "phone": "your iPhone", "mac": "your Mac", "vacuum": "the robot vacuum", "robot_bluetooth": "the robot's Bluetooth", "robot_volume": "how loud the robot speaks",
     # Reminders and goals
     "schedule": "reminders and repeats", "upcoming": "what is coming", "change_scheduled": "changes a reminder",
     "set_goal": "sets a goal", "plan_goal": "plans a goal", "goal_step": "a goal's step", "goals": "your goals",

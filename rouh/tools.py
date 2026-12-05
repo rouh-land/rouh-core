@@ -3784,6 +3784,39 @@ class ToolRegistry:
             brief="The iPhone: status, place, photos, contacts, calendar, reminders, add with Face ID",
         )
 
+        # The person's Mac (Rouh for Mac, the desktop companion, `rouh/mac_companion.py`, Petar
+        # 5 December 2026): only the folders they connected, each command behind its grant on the
+        # Devices page and checked again on the Mac; a change needs their approval with Touch ID.
+        self._own(
+            "mac",
+            "Reach the folders ‹owner› connected on ‹his› Mac with Rouh for Mac, and nothing else on it. "
+            "folders: the connected folders, each with its id. list: a folder's contents (folder, path inside "
+            "it, depth up to 6). read: a file's text (PDF and Office text too) or its bytes in parts (folder, "
+            "path; offset and length for big ones). search: names and contents (query; folder to narrow it). "
+            "write (folder, path, text; replace: true only when ‹he› asked to replace a file, otherwise it is "
+            "written next to the original), move (folder, path, to_folder, to: the new path inside to_folder) "
+            "and trash (folder, path): each is an approval ‹he› answers with Touch ID on the Mac or Face ID on "
+            "the phone; nothing changes before that, and each can be undone for 30 days (undo: change, the id "
+            "the result names). watch: tell Rouh about new files in a folder (on: true or false). status: is "
+            "the Mac there. activity: what Rouh asked the Mac lately. A Mac that is asleep or offline does not "
+            "answer: say so, never guess what a file says. A command that is off says so: it is turned on per "
+            "Mac, per folder, on the Devices page.",
+            {"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["folders", "list", "read", "search", "write", "move",
+                                                      "trash", "watch", "undo", "status", "activity"]},
+                "folder": {"type": "string", "description": "The connected folder's id (from folders)."},
+                "path": {"type": "string", "description": "The path inside the folder."},
+                "to_folder": {"type": "string"}, "to": {"type": "string"},
+                "query": {"type": "string"}, "text": {"type": "string"},
+                "replace": {"type": "boolean"}, "depth": {"type": "integer"}, "offset": {"type": "integer"},
+                "change": {"type": "string"}, "on": {"type": "boolean"},
+                "why": {"type": "string", "description": "Why Rouh asks, in ‹his› words: shown with an approval."},
+                "task": {"type": "string", "description": "The task (or step) it is for."},
+            }, "required": ["action"]},
+            self._mac, area="home",
+            brief="The Mac: connected folders, read and search; write, move and Trash with Touch ID",
+        )
+
         # Rouh's own address on rouhmail.com (`rouh/rouhmail.py`). Petar, 1 December 2026: "we are going with
         # @rouhmail.com - build that". What is in it is the senders' words, boxed (`untrusted.SOURCES`); a reply
         # goes only to somebody who wrote first, checked again by rouh.land with its cap and spam check.
@@ -18689,6 +18722,16 @@ class ToolRegistry:
         said = await asyncio.to_thread(mobile_commands.run_tool, who, dict(args or {}))
         # What the phone sent (contact names, event titles, a photo's words) is the outside world's.
         return said if (args or {}).get("action") in ("ask", "activity") else untrusted.ours(said)
+
+    async def _mac(self, args, emit):
+        """The owner's Mac (`rouh/mac_companion.py`): what the Mac's files say is boxed; what was done is ours."""
+        from . import mac_companion
+
+        who = await self._whose_turn()
+        if who is None:
+            return untrusted.ours("Whose Mac? Nobody is signed in.")
+        text, boxed = await asyncio.to_thread(mac_companion.run_tool, who, dict(args or {}))
+        return untrusted.wrap(text, "mac") if boxed else untrusted.ours(text)
 
     async def _rouh_mail(self, args, emit):
         """Rouh's own rouhmail.com address (`rouh/rouhmail.py`): what was found is the senders' words and is

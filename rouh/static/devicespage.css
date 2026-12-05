@@ -140,3 +140,7 @@ dialog.dv-sheet p { margin: 0 0 16px; color: var(--dim); font-size: 14px; line-h
 .dv-said-bad { color: var(--bad); margin: 0; font-size: 14px; }
 .dv [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .dv *, .dv-toast { transition: none !important; } }
+
+/* Rouh for Mac (the desktop companion): the same code, opened as a link on the Mac itself. */
+.dv-mac { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+a.dv-secondary, a.dv-quiet-btn { display: inline-flex; align-items: center; text-decoration: none; }

@@ -54,7 +54,14 @@
     const d = new Date(t * 1000);
     return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   }
-  const kindOf = (p) => (p.platform === "ios" ? "iPhone" : p.platform === "android" ? "Android phone" : "phone");
+  const kindOf = (p) => (p.platform === "ios" ? "iPhone" : p.platform === "android" ? "Android phone"
+    : p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "Chrome" : "phone");
+  // A phone is reached by push and has the phone's permissions; a Mac (Rouh for Mac) keeps a line open
+  // to Rouh instead, and its folders are chosen on the Mac itself.
+  const isPhone = (p) => p.platform === "ios" || p.platform === "android";
+  // "a Mac" / "a phone", and the app that shows the key print.
+  const noun = (p) => (p.platform === "macos" ? "Mac" : isPhone(p) ? "phone" : "device");
+  const appOf = (p) => (p.platform === "macos" ? "Rouh for Mac" : "Rouh Mobile");
   // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
   const modelOf = (p) => (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
     : [kindOf(p), p.model].filter(Boolean).join(", "));
@@ -104,26 +111,30 @@
   function verdict() {
     const phones = live();
     const relay = DATA.relay || {};
-    if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at) && phones.some((p) => p.push))
+    if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at) && phones.some((p) => isPhone(p) && p.push))
       return ["Notifications can't reach your phone right now. ", "They go to Telegram until the push relay answers again."];
     if (waiting().length) {
       const w = waiting()[0];
       return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
     }
-    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile. ", "It works once, for 5 minutes."];
+    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, or open it in Rouh for Mac. ", "It works once, for 5 minutes."];
     if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
-    if (!phones.length) return ["No phone is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID or your fingerprint."];
-    const off = phones.filter((p) => !p.push);
+    if (!phones.length) return ["No phone or Mac is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID, Touch ID or your fingerprint."];
+    const off = phones.filter((p) => isPhone(p) && !p.push);
     if (off.length) {
       const p = off[0];
       return [`${p.name} doesn't get notifications. `, p.push_off_why || "Open Rouh Mobile on it and allow notifications."];
+    }
+    if (phones.length === 1 && !isPhone(phones[0])) {
+      const p = phones[0];
+      return [`${p.name} is paired. `, `Rouh reaches only the folders you connect in Rouh for Mac. Last seen ${ago(p.last_seen_at)}.`];
     }
     if (phones.length === 1) {
       const p = phones[0];
       return p.last_push_at ? [`${p.name} gets Rouh's notifications. `, `Last one ${ago(p.last_push_at)}.`]
       : [`${p.name} has notifications on. `, "None sent yet: send a test to see one arrive."];
     }
-    return [`Your ${phones.length} phones get Rouh's notifications. `, "Each one below says when it was last seen."];
+    return [`Your ${phones.length} devices are paired. `, "Each one below says when it was last seen."];
   }
 
   // --- drawing ---------------------------------------------------------------------------------------
@@ -146,18 +157,18 @@
     if (asked) {
       const left = Math.max(0, Math.round((asked.expires_at || 0) - now()));
       box.replaceChildren(
-        el("h2", { id: "dvPairTitle", text: "A phone asked to pair" }),
+        el("h2", { id: "dvPairTitle", text: `A ${noun(asked)} asked to pair` }),
         el("div", { class: "dv-ask" },
           el("p", { class: "dv-ask-title", text: asked.name }),
           el("dl", { class: "dv-facts" },
-            el("dt", { text: "Phone" }), el("dd", { text: modelOf(asked) }),
+            el("dt", { text: noun(asked)[0].toUpperCase() + noun(asked).slice(1) }), el("dd", { text: modelOf(asked) }),
             el("dt", { text: "Asked" }), el("dd", { text: ago(asked.created_at) }),
             el("dt", { text: "Key print" }), el("dd", { class: "dv-mono", text: asked.key_print }),
           ),
-          el("p", { class: "dv-clock-words", text: "If this is the phone in your hand, it shows the same key print in Rouh Mobile." }),
+          el("p", { class: "dv-clock-words", text: `If this is your ${noun(asked)}, it shows the same key print in ${appOf(asked)}.` }),
           el("div", { class: "dv-pair-actions" },
-            el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, "Confirm this phone"),
-            el("button", { class: "dv-secondary", type: "button", onclick: () => act(asked, "refuse", "Refused. That phone can't reach your Rouh.") }, "Refuse"),
+            el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, `Confirm this ${noun(asked)}`),
+            el("button", { class: "dv-secondary", type: "button", onclick: () => act(asked, "refuse", `Refused. That ${noun(asked)} can't reach your Rouh.`) }, "Refuse"),
           ),
           el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
         ),
@@ -178,8 +189,14 @@
                 el("li", { text: "Open Rouh Mobile on your phone." }),
                 el("li", { text: "Press Scan and point it at this code." }),
                 el("li", { text: "Confirm the phone here when it shows up." })),
+          // A Mac cannot scan its own screen: Rouh for Mac takes the same code as a link.
+          gone ? null : el("div", { class: "dv-mac" },
+            el("p", { class: "dv-clock-words", text: "Pairing this Mac? Open the code in Rouh for Mac:" }),
+            el("div", { class: "dv-pair-actions" },
+              el("a", { class: "dv-secondary", id: "dvOpenMac", href: pairing.link }, "Open in Rouh for Mac"),
+              el("button", { class: "dv-quiet-btn", type: "button", id: "dvCopyLink", onclick: copyLink }, "Copy link"))),
           gone ? null : el("div", { class: "dv-clock" },
-            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone."),
+            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone or Mac."),
             el("div", { class: "dv-bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
           el("div", { class: "dv-pair-actions" },
             gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
@@ -199,7 +216,8 @@
   function drawPhones() {
     const list = $("#dvPhoneList");
     const phones = live();
-    $("#dvPhonesTitle").textContent = phones.length === 1 ? "Your phone" : "Your phones";
+    $("#dvPhonesTitle").textContent = phones.every(isPhone) ? (phones.length === 1 ? "Your phone" : "Your phones")
+      : (phones.length === 1 ? `Your ${noun(phones[0])}` : "Your devices");
     $("#dvPhones").hidden = !phones.length;
     $("#dvEmpty").hidden = Boolean(phones.length || waiting().length || pairing);
     list.replaceChildren(...phones.map(phoneBlock));
@@ -210,6 +228,7 @@
   }
 
   function phoneBlock(p) {
+    if (!isPhone(p)) return deviceBlock(p);
     const on = DATA.grants.filter((g) => p.grants[g.id]).length;
     const perms = el("details", { class: "dv-perms", open: openPerms.has(p.id) },
       el("summary", {}, "Permissions ", el("span", { class: "dv-count", text: `${on} of ${DATA.grants.length} on` })),
@@ -243,11 +262,48 @@
       perms);
   }
 
+  // A Mac (or another device that keeps a line open to Rouh): no push, no phone permissions. Its
+  // folders and their switches are chosen on the Mac, in Rouh for Mac.
+  function deviceBlock(p) {
+    const head = renaming === p.id
+      ? el("form", { class: "dv-rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#dv-name-${p.id}`).value); } },
+          el("label", { for: `dv-name-${p.id}`, text: `Name of this ${noun(p)}` }),
+          el("input", { id: `dv-name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
+          el("button", { class: "dv-primary", type: "submit" }, "Save"),
+          el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
+      : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
+          el("p", { class: "dv-phone-model", text: modelOf(p) }));
+    return el("article", { class: "dv-phone", "aria-label": p.name },
+      el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : phoneGlyph()), head),
+      el("dl", { class: "dv-lines" },
+        el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac" : "What you allow in it" }),
+        el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
+        el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
+      renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")));
+  }
+
+  function macGlyph() {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+    svg.innerHTML = '<rect x="4" y="5" width="16" height="10.5" rx="1.5"/><path d="M2.5 18.5h19"/>';
+    return svg;
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(pairing.link);
+      toast("Copied. Paste it in Rouh for Mac's Pair with Rouh window.");
+    } catch (e) { toast("Could not copy here: press Open in Rouh for Mac instead."); }
+  }
+
   function drawTravel() {
     const relay = DATA.relay || {};
     const t = $("#dvTravel");
     const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
-    t.hidden = !live().length;
+    t.hidden = !live().some(isPhone);
     t.replaceChildren(
       "Notifications go through Rouh's push relay, the small service that hands them to Apple and Google. They are sealed on this Rouh for each phone, so the relay can't read them. ",
       down ? state("warn", `Not answering (last tried ${ago(relay.last_error_at)}); Telegram meanwhile.`)
@@ -333,6 +389,7 @@
   function askRemove(p) {
     const d = $("#dvRemoveSheet");
     $("#dvRemoveTitle").textContent = `Remove ${p.name}?`;
+    $("#dvRemoveGo").textContent = `Remove ${noun(p)}`;
     $("#dvRemoveGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
     d.showModal();
     $("#dvRemoveCancel").focus();
