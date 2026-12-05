@@ -142,6 +142,16 @@ class RouhSocket(AsyncWebsocketConsumer):
             await self.close(code=SIGN_IN_AGAIN)
             log.info("websocket refused: a guest account")
             return
+        phone = (self.scope.get("session") or {}).get("mobile_device") if device is None else None
+        if phone:
+            from rouh import mobile
+
+            if not await asyncio.to_thread(mobile.session_ok, str(phone)):
+                # A Rouh Mobile phone removed on the Devices page (`rouh/mobile.py`, task 218).
+                await self.accept()
+                await self.close(code=SIGN_IN_AGAIN)
+                log.info("websocket refused: its phone was removed")
+                return
         from rouh import runtime
         from rouh.tenancy import set_speaker
 

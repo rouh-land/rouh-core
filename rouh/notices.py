@@ -1170,7 +1170,7 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
         return None
     log.info("notice %s (%s): %s", said["id"], kind or "rouh", _cut(title, 80))
     if at_once and phone_text:
-        await _phone_now(who, said["id"], phone_text)
+        await _phone_now(who, said["id"], phone_text, title=title, link=link, kind=kind)
     await tell(who)
     return said
 
@@ -1196,13 +1196,14 @@ def step_told_lately(who, site: str, now: float | None = None) -> bool:
     return bool(told and told[0] == site and (now or time.time()) - told[1] < STEP_COVERS)
 
 
-async def _phone_now(who, row_id: int, text: str) -> str:
+async def _phone_now(who, row_id: int, text: str, *, title: str = "", link: str = "",
+                     kind: str = "") -> str:
     """A notice's phone copy sent now, claimed first so the sweeper never sends it again.
     Only the owner's: the bot reaches their phone and nobody else's."""
     owner = await _owner()
     if not _same(who, owner) or not await asyncio.to_thread(claim, row_id):
         return SKIPPED
-    outcome = await _send(text)
+    outcome = await _send(text, who=owner, title=title, link=link, kind=kind)
     await asyncio.to_thread(phoned, row_id, outcome)
     if outcome == SENT:
         log.info("notice %s went to the phone at once", row_id)
@@ -1238,7 +1239,11 @@ async def phone(text: str, *, kind: str = "", key: str = "", who=None,
                         details=details if summary else "", **shaped)
 
 
-async def _send(text: str) -> str:
+async def _send(text: str, *, who=None, title: str = "", link: str = "", kind: str = "") -> str:
+    """The phone copy: to the person's paired Rouh Mobile phones first (`rouh/mobile_relay.py`), and to
+    Telegram when no phone took it - none paired, or the push relay away (task 218)."""
+    if who is not None and await _to_phones(who, text, title=title, link=link, kind=kind):
+        return SENT
     tg = hooks.telegram
     try:
         if tg is None or not tg.configured():
@@ -1258,6 +1263,34 @@ async def _send(text: str) -> str:
         log.warning("a notice's phone copy did not go: %s: %s", type(exc).__name__, exc)
         return FAILED
     return SENT
+
+
+#: A notice's kind, as Rouh Mobile groups its notifications (`rouh/mobile.py`, KINDS).
+PHONE_KINDS = {"decision": "approval", "job": "job", "run": "job", "reminder": "reminder",
+               "message": "message", "mail": "message", "call": "message"}
+
+
+async def _to_phones(who, text: str, *, title: str = "", link: str = "", kind: str = "") -> bool:
+    try:
+        from . import mobile_relay
+
+        shaped = from_text(text)
+        return await mobile_relay.push_owner(
+            who, kind=PHONE_KINDS.get(kind, "needs_you"), title=title or shaped.get("title") or "Rouh",
+            body=shaped.get("body") or "", path=local_link(link or shaped.get("link") or "/") or "/") > 0
+    except Exception:  # noqa: BLE001 - Telegram is still there
+        log.exception("a notice could not go to the phones")
+        return False
+
+
+async def _decision_to_phones(who, ident: int) -> bool:
+    try:
+        from . import mobile_relay
+
+        return await mobile_relay.push_decision(who, ident) > 0
+    except Exception:  # noqa: BLE001
+        log.exception("a decision could not go to the phones")
+        return False
 
 
 class Sweeper:
@@ -1299,6 +1332,8 @@ class Sweeper:
             if not _same(who, owner):
                 # The bot reaches the owner's phone and nobody else's.
                 outcome = SKIPPED
+            elif row.decision_id and await _decision_to_phones(owner, row.decision_id):
+                outcome = SENT
             elif row.decision_id and hooks.phone_decision is not None:
                 try:
                     outcome = SENT if await hooks.phone_decision(owner, row.decision_id) \
@@ -1307,7 +1342,8 @@ class Sweeper:
                     log.exception("notice %s: its decision could not go to the phone", row.id)
                     outcome = FAILED
             elif row.phone_text:
-                outcome = await _send(row.phone_text)
+                outcome = await _send(row.phone_text, who=owner, title=row.title or "",
+                                      link=row.link or "", kind=row.kind or "")
             else:
                 outcome = SKIPPED
             await asyncio.to_thread(phoned, row.id, outcome)

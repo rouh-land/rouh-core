@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Devices</title>
+<style>/* SPDX-License-Identifier: Apache-2.0 */
+/* Devices: the person's phones with Rouh Mobile (devices.html, devicespage.js, rouh/mobile.py, task 218).
+   Rouh's standalone-page tokens (as the projector's setup page), one blue accent, both themes. */
+:root {
+  color-scheme: dark;
+  --ground: #0a0c10; --panel: #12161c; --raised: #181d25; --line: #232a34; --ink: #e7ecf3; --dim: #9aa6b5;
+  --accent: #5ec2ff; --accent-hover: #86d2ff; --accent-ink: #04121c; --focus: #e7ecf3;
+  --good: #57d9a3; --warn: #ffc46b; --bad: #ff8f86;
+  --qr-ground: #ffffff; --qr-ink: #0a0c10;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --r: 14px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground: #f5f7fa; --panel: #ffffff; --raised: #eef2f6; --line: #d5dbe3; --ink: #10161d; --dim: #4c5767;
+    --accent: #0a6aa8; --accent-hover: #08578a; --accent-ink: #ffffff; --focus: #10161d;
+    --good: #12704a; --warn: #8a5a00; --bad: #b3261e;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f5f7fa; --panel: #ffffff; --raised: #eef2f6; --line: #d5dbe3; --ink: #10161d; --dim: #4c5767;
+  --accent: #0a6aa8; --accent-hover: #08578a; --accent-ink: #ffffff; --focus: #10161d;
+  --good: #12704a; --warn: #8a5a00; --bad: #b3261e;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--sans); }
+.page { width: min(100% - 32px, 760px); margin: 0 auto; padding: 24px 0 64px; display: grid; gap: 28px; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible, dialog:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px;
+}
+[tabindex="-1"]:focus { outline: none; }
+.back { justify-self: start; font-size: 14px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.back:hover { text-decoration: underline; }
+
+/* The head: the verdict first, then the one primary action. */
+.head { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: end; }
+.head h1 { margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -.015em; grid-column: 1; }
+.verdict { margin: 0; font-size: 19px; line-height: 1.45; grid-column: 1; max-width: 56ch; text-wrap: pretty; }
+.verdict .quiet { color: var(--dim); }
+.head .primary { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+@media (max-width: 600px) {
+  .head { grid-template-columns: 1fr; }
+  .head .primary { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+
+button { font: inherit; cursor: pointer; }
+.primary, .secondary, .quiet-btn {
+  min-height: 44px; padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 16px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.primary:active, .secondary:active, .quiet-btn:active { transform: translateY(1px); }
+.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.secondary:hover { border-color: var(--dim); background: var(--raised); }
+.quiet-btn { background: transparent; color: var(--accent); border: 1px solid transparent; padding-inline: 12px; }
+.quiet-btn:hover { background: var(--raised); }
+button:disabled { opacity: .55; cursor: default; }
+
+/* The pairing: the QR and its time, then the phone that asked. */
+.pairing { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 24px; display: grid; gap: 20px; }
+.pairing h2, .phones h2, .removed summary { margin: 0; font-size: 20px; line-height: 1.3; }
+.pair-body { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+@media (max-width: 600px) { .pair-body { grid-template-columns: 1fr; justify-items: start; } }
+.qr { width: 216px; height: 216px; background: var(--qr-ground); color: var(--qr-ink); border-radius: 12px; padding: 8px; display: grid; place-items: center; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.qr.gone { color: transparent; background: var(--raised); border: 1px dashed var(--line); }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.steps li::marker { color: var(--dim); font-weight: 600; }
+.clock { display: grid; gap: 6px; }
+.clock-words { margin: 0; font-variant-numeric: tabular-nums; color: var(--dim); }
+.clock-words strong { color: var(--ink); }
+.bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 1s linear; }
+.pair-side { display: grid; gap: 16px; min-width: 0; }
+.pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.ask { display: grid; gap: 12px; }
+.ask-title { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.facts dt { color: var(--dim); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.mono { font-family: var(--mono); font-size: 15px; }
+
+/* The phones. */
+.phones { display: grid; gap: 14px; }
+.phone { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: grid; gap: 14px; }
+.phone-top { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
+.glyph { width: 40px; height: 40px; border-radius: 10px; background: var(--raised); display: grid; place-items: center; color: var(--dim); }
+.glyph svg { width: 22px; height: 22px; }
+.phone-name { margin: 0; font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+.phone-model { margin: 2px 0 0; color: var(--dim); font-size: 15px; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
+.state svg { width: 12px; height: 12px; flex: none; }
+.state.good { color: var(--good); }
+.state.warn { color: var(--warn); }
+.state.bad { color: var(--bad); }
+.lines { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+.lines dt { color: var(--dim); }
+.lines dd { margin: 0; min-width: 0; }
+@media (max-width: 480px) {
+  .lines, .facts { grid-template-columns: 1fr; gap: 0; }
+  .lines dd, .facts dd { margin-bottom: 8px; }
+}
+.phone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 480px) { .phone-actions { flex-wrap: nowrap; gap: 4px; } .phone-actions .secondary { padding-inline: 14px; white-space: nowrap; } .phone-actions .quiet-btn { padding-inline: 10px; } }
+.rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rename input {
+  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--ground); color: var(--ink); font: inherit;
+}
+.rename label { flex: 1 0 100%; color: var(--dim); font-size: 15px; }
+
+details.perms { border-top: 1px solid var(--line); padding-top: 4px; }
+details.perms > summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600;
+}
+details.perms > summary::-webkit-details-marker { display: none; }
+details.perms > summary::before {
+  content: ""; width: 8px; height: 8px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim);
+  transform: rotate(-45deg); transition: transform .15s ease; margin-right: 4px;
+}
+details.perms[open] > summary::before { transform: rotate(45deg); }
+details.perms > summary .count { color: var(--dim); font-weight: 400; }
+.perm-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.perm { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; min-height: 48px; }
+.perm label { cursor: pointer; }
+.perm .sub { display: block; color: var(--dim); font-size: 14px; }
+.switch { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--raised);
+  border: 1px solid var(--line); position: relative; cursor: pointer; margin: 8px 0; transition: background-color .15s ease; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--dim); transition: transform .15s ease, background-color .15s ease; }
+.switch:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.perm-note { margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+
+.travel { margin: 0; color: var(--dim); font-size: 15px; max-width: 70ch; }
+.travel .state { font-size: 15px; }
+
+/* No phone yet. */
+.empty { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r); padding: 28px; display: grid; gap: 12px; justify-items: start; }
+.empty h2 { margin: 0; font-size: 20px; }
+.empty p { margin: 0; color: var(--dim); max-width: 60ch; }
+
+details.removed > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--dim); font-size: 16px; font-weight: 600; }
+.removed ul { margin: 0; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; }
+
+/* The remove sheet and the toast. */
+dialog.sheet { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); padding: 24px; width: min(100% - 32px, 460px); }
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
+dialog.sheet h2 { margin: 0 0 8px; font-size: 20px; overflow-wrap: anywhere; }
+dialog.sheet p { margin: 0 0 16px; color: var(--dim); }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(100% - 32px, 520px);
+  justify-content: space-between;
+  background: var(--ink); color: var(--ground); border-radius: 12px; padding: 8px 8px 8px 16px; display: flex; gap: 12px; align-items: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); z-index: 10; }
+.toast p { margin: 0; }
+.toast button { background: transparent; border: 0; color: inherit; font-weight: 700; min-height: 44px; padding: 0 12px; text-decoration: underline; }
+.said-bad { color: var(--bad); margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head><body>
+<main class="page">
+  <a class="back" href="/">Back to Rouh</a>
+  <header class="head">
+    <h1>Devices</h1>
+    <p class="verdict" id="verdict" aria-live="polite">Looking for your phones...</p>
+    <button type="button" class="primary" id="addPhone">Add phone</button>
+  </header>
+  <p class="said-bad" id="loadSaid" role="alert" hidden></p>
+
+  <section class="pairing" id="pairing" aria-labelledby="pairTitle" hidden></section>
+
+  <section class="empty" id="empty" hidden>
+    <h2>Rouh on your phone</h2>
+    <p>Rouh Mobile shows this Rouh on your phone, brings its notifications to the lock screen, and lets you approve with Face ID or your fingerprint. The phone holds its own key, and you can remove it here at any time.</p>
+    <p>Rouh Mobile is in testing and not in the App Store yet: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</p>
+  </section>
+
+  <section class="phones" id="phones" aria-labelledby="phonesTitle" hidden>
+    <h2 id="phonesTitle">Your phones</h2>
+    <div id="phoneList" class="phones"></div>
+    <p class="travel" id="travel"></p>
+  </section>
+
+  <details class="removed" id="removed" hidden>
+    <summary id="removedCount">Removed</summary>
+    <ul id="removedList"></ul>
+  </details>
+
+  <dialog class="sheet" id="removeSheet" aria-labelledby="removeTitle">
+    <h2 id="removeTitle">Remove this phone?</h2>
+    <p>It loses access at its next request: Rouh on it signs out and its notifications stop. This can't be undone: to use it again, pair it again.</p>
+    <div class="sheet-actions">
+      <button type="button" class="secondary" id="removeCancel">Cancel</button>
+      <button type="button" class="primary" id="removeGo">Remove phone</button>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</main>
+
+<script>// The prototype's stand-in for Rouh's server: made-up phones, the same answers /api/devices/phones gives.
+(function () {
+  const T = Date.now() / 1000;
+  const QR = (() => { let s = '<svg viewBox="0 0 29 29" xmlns="http://www.w3.org/2000/svg">'; let seed = 7;
+    for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      const finder = (x < 7 && y < 7) || (x > 21 && y < 7) || (x < 7 && y > 21);
+      const on = finder ? !((x % 22 > 0 && x % 22 < 6 && y % 22 > 0 && y % 22 < 6) && !(x % 22 > 1 && x % 22 < 5 && y % 22 > 1 && y % 22 < 5)) : (seed >> 7) & 1;
+      if (on) s += `<rect x="${x}" y="${y}" width="1" height="1" fill="currentColor"/>`; }
+    return s + "</svg>"; })();
+  const grants = [["location", "Location"], ["contacts", "Contacts"],
+    ["calendar", "Calendar"], ["camera", "Camera and photos"], ["clipboard", "Clipboard"]].map(([id, words]) => ({ id, words }));
+  const g = (on) => Object.fromEntries(grants.map((x) => [x.id, on.includes(x.id)]));
+  const phone = (o) => ({ platform: "ios", model: "iPhone 16 Pro", app_version: "0.1.0", state: "paired", push: true,
+    push_off_why: "", last_push_ok: true, grants: g([]), key_print: "q7Rk2mXa9c", ...o });
+  const which = (location.hash || "#two").slice(1);
+  const S = {
+    empty: { phones: [], relay: {} },
+    pairing: { phones: [], relay: {}, pairing: true },
+    expired: { phones: [], relay: {}, pairing: "gone" },
+    asked: { phones: [phone({ id: "w1", name: "Alex's iPhone", state: "waiting", created_at: T - 12, expires_at: T + 288, last_seen_at: T - 12 })], relay: {} },
+    two: { phones: [
+      phone({ id: "p1", name: "Alex's iPhone", created_at: T - 86400 * 9, paired_at: T - 86400 * 9, last_seen_at: T - 120, last_push_at: T - 240, grants: g(["camera"]) }),
+      phone({ id: "p2", name: "The long name of the work phone Alex keeps in the office drawer", platform: "android", model: "Pixel 9", created_at: T - 86400 * 40, paired_at: T - 86400 * 40, last_seen_at: T - 86400 * 6, push: false, push_off_why: "The phone's push address ran out. Opening Rouh on the phone renews it." }),
+      phone({ id: "r1", name: "Old iPhone", state: "revoked", created_at: T - 86400 * 200, paired_at: T - 86400 * 200, revoked_at: T - 86400 * 30 }),
+    ], relay: { last_ok_at: T - 240 } },
+    relaydown: { phones: [phone({ id: "p1", name: "Alex's iPhone", created_at: T - 86400 * 9, paired_at: T - 86400 * 9, last_seen_at: T - 60, last_push_at: T - 300, last_push_ok: false })],
+      relay: { last_ok_at: T - 7200, last_error: "ConnectError", last_error_at: T - 300 } },
+  }[which] || {};
+  let data = { phones: S.phones || [], grants, relay: S.relay || {} };
+  let made = 0;
+  const pairing = () => ({ link: "rouh://pair?u=...", qr: QR, seconds: 300, address: "https://alex.rouh.page",
+    expires_at: S.pairing === "gone" && !made++ ? T - 5 : Date.now() / 1000 + 300 });
+  if (S.pairing) setTimeout(() => document.getElementById("addPhone").click(), 50);
+  window.DEVICES_FAKE = async (method, url, body) => {
+    if (url === "/api/devices/phones") return JSON.parse(JSON.stringify(data));
+    if (url === "/api/devices/phones/add") return pairing();
+    const m = url.match(/phones\/([^/]+)\/(\w+)$/); const p = data.phones.find((x) => x.id === m[1]); const what = m[2];
+    if (what === "confirm") { p.state = "paired"; p.paired_at = Date.now() / 1000; }
+    if (what === "refuse") data.phones = data.phones.filter((x) => x !== p);
+    if (what === "revoke") { p.state = "revoked"; p.revoked_at = Date.now() / 1000; }
+    if (what === "rename") p.name = body.name.trim();
+    if (what === "grant") p.grants[body.grant] = body.on;
+    if (what === "test") { p.last_push_at = Date.now() / 1000; p.last_push_ok = true; data.relay.last_ok_at = p.last_push_at; return { sent: true }; }
+    return { ok: true };
+  };
+})();
+</script>
+<script>// SPDX-License-Identifier: Apache-2.0
+// Devices: the person's phones with Rouh Mobile (devices.html, rouh/web/mobile.py, rouh/mobile.py, task 218).
+// The page reads /api/devices/phones while it is open, and every two seconds only while a pairing waits for a phone.
+// window.DEVICES_FAKE (the prototype in designs/devices/) stands in for the server with the same answers.
+(function () {
+  "use strict";
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const el = (tag, attrs, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+      node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return node;
+  };
+
+  // --- the server, or the prototype's stand-in --------------------------------------------------
+  // Every write carries Django's token: csrf.js, loaded first, adds it to each one.
+  async function call(method, url, body) {
+    if (window.DEVICES_FAKE) return window.DEVICES_FAKE(method, url, body);
+    const r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: method === "GET" ? {} : { "Content-Type": "application/json" },
+      body: method === "GET" ? undefined : JSON.stringify(body || {}),
+    });
+    let data = {};
+    try { data = await r.json(); } catch (e) { data = {}; }
+    if (!r.ok) throw new Error(data.error || "Rouh did not answer. Try again in a moment.");
+    return data;
+  }
+  const now = () => (window.DEVICES_NOW ? window.DEVICES_NOW() : Date.now() / 1000);
+
+  // --- words ---------------------------------------------------------------------------------------
+  function ago(t) {
+    if (!t) return "never";
+    const s = Math.max(0, now() - t);
+    if (s < 60) return "just now";
+    if (s < 3600) { const m = Math.round(s / 60); return `${m} minute${m === 1 ? "" : "s"} ago`; }
+    if (s < 86400) { const h = Math.round(s / 3600); return `${h} hour${h === 1 ? "" : "s"} ago`; }
+    const d = new Date(t * 1000);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  }
+  function day(t) {
+    const d = new Date(t * 1000);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  }
+  const kindOf = (p) => (p.platform === "ios" ? "iPhone" : p.platform === "android" ? "Android phone" : "phone");
+  // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
+  const modelOf = (p) => (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
+    : [kindOf(p), p.model].filter(Boolean).join(", "));
+  const GRANT_SUB = {
+    location: "Where the phone is, only when Rouh asks; you see each time it did",
+    contacts: "For people who don't sync contacts with Google or iCloud",
+    calendar: "For calendars that live only on the phone",
+    camera: "Rouh asks for a photo; you take or pick it",
+    clipboard: "Sent only when you press, never read on its own",
+  };
+
+  // --- shapes (state is never colour alone) ---------------------------------------------------------
+  const ns = "http://www.w3.org/2000/svg";
+  function shape(kind) {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 12 12");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(ns, kind === "good" ? "circle" : "path");
+    if (kind === "good") { p.setAttribute("cx", "6"); p.setAttribute("cy", "6"); p.setAttribute("r", "5"); }
+    else if (kind === "warn") p.setAttribute("d", "M6 1 11 11H1Z");
+    else p.setAttribute("d", "M1 1h10v10H1Z");
+    p.setAttribute("fill", "currentColor");
+    svg.append(p);
+    return svg;
+  }
+  const state = (kind, words) => el("span", { class: `state ${kind}` }, shape(kind), words);
+  function phoneGlyph() {
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "1.8");
+    svg.innerHTML = '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>';
+    return svg;
+  }
+
+  // --- what the page holds ---------------------------------------------------------------------------
+  let DATA = { phones: [], grants: [], relay: {} };
+  let pairing = null;       // {link, qr, expires_at, seconds, address}
+  let renaming = null;      // a phone id
+  let openPerms = new Set();
+  let poll = null, tick = null;
+
+  const live = () => DATA.phones.filter((p) => p.state === "paired");
+  const waiting = () => DATA.phones.filter((p) => p.state === "waiting");
+  const removed = () => DATA.phones.filter((p) => p.state === "revoked");
+
+  function verdict() {
+    const phones = live();
+    const relay = DATA.relay || {};
+    if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at) && phones.some((p) => p.push))
+      return ["Notifications can't reach your phone right now. ", "They go to Telegram until the push relay answers again."];
+    if (waiting().length) {
+      const w = waiting()[0];
+      return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
+    }
+    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile. ", "It works once, for 5 minutes."];
+    if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
+    if (!phones.length) return ["No phone is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID or your fingerprint."];
+    const off = phones.filter((p) => !p.push);
+    if (off.length) {
+      const p = off[0];
+      return [`${p.name} doesn't get notifications. `, p.push_off_why || "Open Rouh Mobile on it and allow notifications."];
+    }
+    if (phones.length === 1) {
+      const p = phones[0];
+      return p.last_push_at ? [`${p.name} gets Rouh's notifications. `, `Last one ${ago(p.last_push_at)}.`]
+      : [`${p.name} has notifications on. `, "None sent yet: send a test to see one arrive."];
+    }
+    return [`Your ${phones.length} phones get Rouh's notifications. `, "Each one below says when it was last seen."];
+  }
+
+  // --- drawing ---------------------------------------------------------------------------------------
+  function draw() {
+    const [loud, quiet] = verdict();
+    const v = $("#verdict");
+    v.replaceChildren(loud, el("span", { class: "quiet" }, quiet));
+    // The pairing panel has its own actions while it is open: one primary button on the page.
+    $("#addPhone").hidden = Boolean(waiting().length || pairing || renaming);
+    drawPairing();
+    drawPhones();
+    drawTravel();
+  }
+
+  function drawPairing() {
+    const box = $("#pairing");
+    const asked = waiting()[0];
+    if (!pairing && !asked) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false;
+    if (asked) {
+      const left = Math.max(0, Math.round((asked.expires_at || 0) - now()));
+      box.replaceChildren(
+        el("h2", { id: "pairTitle", text: "A phone asked to pair" }),
+        el("div", { class: "ask" },
+          el("p", { class: "ask-title", text: asked.name }),
+          el("dl", { class: "facts" },
+            el("dt", { text: "Phone" }), el("dd", { text: modelOf(asked) }),
+            el("dt", { text: "Asked" }), el("dd", { text: ago(asked.created_at) }),
+            el("dt", { text: "Key print" }), el("dd", { class: "mono", text: asked.key_print }),
+          ),
+          el("p", { class: "clock-words", text: "If this is the phone in your hand, it shows the same key print in Rouh Mobile." }),
+          el("div", { class: "pair-actions" },
+            el("button", { class: "primary", type: "button", id: "confirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, "Confirm this phone"),
+            el("button", { class: "secondary", type: "button", onclick: () => act(asked, "refuse", "Refused. That phone can't reach your Rouh.") }, "Refuse"),
+          ),
+          el("p", { class: "clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
+        ),
+      );
+      return;
+    }
+    const left = Math.max(0, Math.round(pairing.expires_at - now()));
+    const gone = left <= 0;
+    const qr = el("div", { class: gone ? "qr gone" : "qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
+    if (!gone) qr.innerHTML = pairing.qr;
+    box.replaceChildren(
+      el("h2", { id: "pairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
+      el("div", { class: "pair-body" }, qr,
+        el("div", { class: "pair-side" },
+          gone
+            ? el("p", { class: "clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
+            : el("ol", { class: "steps" },
+                el("li", { text: "Open Rouh Mobile on your phone." }),
+                el("li", { text: "Press Scan and point it at this code." }),
+                el("li", { text: "Confirm the phone here when it shows up." })),
+          gone ? null : el("div", { class: "clock" },
+            el("p", { class: "clock-words", id: "clockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone."),
+            el("div", { class: "bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
+          el("div", { class: "pair-actions" },
+            gone ? el("button", { class: "primary", type: "button", onclick: start }, "Make a new code")
+                 : el("button", { class: "secondary", type: "button", onclick: stopPairing }, "Close")),
+        )),
+    );
+  }
+
+  const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  function notifLine(p) {
+    if (!p.push) return state("warn", p.push_off_why ? "Off: the phone's push address ran out" : "Off: not allowed on the phone yet");
+    if (p.last_push_at && p.last_push_ok === false) return state("warn", `On, but the last one did not go (${ago(p.last_push_at)})`);
+    return state("good", p.last_push_at ? `On, last one ${ago(p.last_push_at)}` : "On");
+  }
+
+  function drawPhones() {
+    const list = $("#phoneList");
+    const phones = live();
+    $("#phonesTitle").textContent = phones.length === 1 ? "Your phone" : "Your phones";
+    $("#phones").hidden = !phones.length;
+    $("#empty").hidden = Boolean(phones.length || waiting().length || pairing);
+    list.replaceChildren(...phones.map(phoneBlock));
+    const gone = removed();
+    $("#removed").hidden = !gone.length;
+    $("#removedCount").textContent = `Removed (${gone.length})`;
+    $("#removedList").replaceChildren(...gone.map((p) => el("li", { text: `${p.name}, removed on ${day(p.revoked_at)}` })));
+  }
+
+  function phoneBlock(p) {
+    const on = DATA.grants.filter((g) => p.grants[g.id]).length;
+    const perms = el("details", { class: "perms", open: openPerms.has(p.id) },
+      el("summary", {}, "Permissions ", el("span", { class: "count", text: `${on} of ${DATA.grants.length} on` })),
+      el("ul", { class: "perm-list" }, ...DATA.grants.map((g) => {
+        const id = `g-${p.id}-${g.id}`;
+        return el("li", { class: "perm" },
+          el("label", { for: id }, g.words, el("span", { class: "sub", text: GRANT_SUB[g.id] || "" })),
+          el("input", { type: "checkbox", role: "switch", class: "switch", id, checked: Boolean(p.grants[g.id]),
+            onchange: (e) => grant(p, g, e.target.checked) }));
+      })),
+      el("p", { class: "perm-note", text: "The phone asks you too, the first time Rouh needs each one." }));
+    perms.addEventListener("toggle", () => { if (perms.open) openPerms.add(p.id); else openPerms.delete(p.id); });
+    const head = renaming === p.id
+      ? el("form", { class: "rename", onsubmit: (e) => { e.preventDefault(); rename(p, $(`#name-${p.id}`).value); } },
+          el("label", { for: `name-${p.id}`, text: "Name of this phone" }),
+          el("input", { id: `name-${p.id}`, value: p.name, maxlength: "60", autocomplete: "off", required: true }),
+          el("button", { class: "primary", type: "submit" }, "Save"),
+          el("button", { class: "secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
+      : el("div", {}, el("h3", { class: "phone-name", text: p.name }),
+          el("p", { class: "phone-model", text: modelOf(p) }));
+    return el("article", { class: "phone", "aria-label": p.name },
+      el("div", { class: "phone-top" }, el("div", { class: "glyph" }, phoneGlyph()), head),
+      el("dl", { class: "lines" },
+        el("dt", { text: "Notifications" }), el("dd", {}, notifLine(p)),
+        el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
+        el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
+      renaming === p.id ? null : el("div", { class: "phone-actions" },
+        el("button", { class: "secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
+        el("button", { class: "quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+      perms);
+  }
+
+  function drawTravel() {
+    const relay = DATA.relay || {};
+    const t = $("#travel");
+    const down = relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at);
+    t.hidden = !live().length;
+    t.replaceChildren(
+      "Notifications go through Rouh's push relay, the small service that hands them to Apple and Google. They are sealed on this Rouh for each phone, so the relay can't read them. ",
+      down ? state("warn", `Not answering (last tried ${ago(relay.last_error_at)}); Telegram meanwhile.`)
+           : relay.last_ok_at ? state("good", `Answered ${ago(relay.last_ok_at)}.`) : "");
+  }
+
+  // --- what a press does -------------------------------------------------------------------------------
+  let toastTimer = null;
+  function toast(words, undo) {
+    const t = $("#toast");
+    t.replaceChildren(el("p", { text: words }));
+    if (undo) t.append(el("button", { type: "button", onclick: () => { hideToast(); undo(); } }, "Undo"));
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function hideToast() { $("#toast").hidden = true; }
+
+  async function load() {
+    try {
+      DATA = await call("GET", "/api/devices/phones");
+      $("#loadSaid").hidden = true;
+    } catch (e) {
+      const s = $("#loadSaid"); s.textContent = e.message; s.hidden = false;
+    }
+    if (pairing && waiting().length) pairing = null;
+    draw();
+    keepPolling();
+  }
+
+  function keepPolling() {
+    const wait = Boolean((pairing && pairing.expires_at > now()) || waiting().length);
+    if (wait && !poll) poll = setInterval(() => { if (!document.hidden) load(); }, 2000);
+    if (!wait && poll) { clearInterval(poll); poll = null; }
+    if (wait && !tick) tick = setInterval(() => { if (pairing && pairing.expires_at <= now()) { draw(); keepPolling(); } else drawPairing(); }, 1000);
+    if (!wait && tick) { clearInterval(tick); tick = null; drawPairing(); }
+  }
+
+  async function start() {
+    try {
+      pairing = await call("POST", "/api/devices/phones/add");
+      draw();
+      keepPolling();
+      const t = $("#pairTitle"); if (t) { t.tabIndex = -1; t.focus(); }
+    } catch (e) { toast(e.message); }
+  }
+  function stopPairing() { pairing = null; draw(); keepPolling(); $("#addPhone").focus(); }
+
+  async function act(p, what, words, body) {
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/${what}`, body);
+      if (what === "confirm") pairing = null;
+      toast(words);
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+  async function grant(p, g, on) {
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/grant`, { grant: g.id, on });
+      await load();
+      const sw = document.getElementById(`g-${p.id}-${g.id}`); if (sw) sw.focus();  // keep the keyboard's place
+      toast(`${g.words}: ${on ? "on" : "off"} for ${p.name}.`, () => grant(p, g, !on));
+    } catch (e) { toast(e.message); await load(); }
+  }
+  async function rename(p, name) {
+    const old = p.name;
+    renaming = null;
+    try {
+      await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/rename`, { name });
+      await load();
+      toast(`Renamed to ${name.trim()}.`, () => rename({ ...p, name: name.trim() }, old));
+    } catch (e) { toast(e.message); await load(); }
+  }
+  async function test(p) {
+    try {
+      const got = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/test`);
+      toast(got.sent ? `Sent. ${p.name} should show "Test from Rouh" within a few seconds.`
+                     : "It did not go: the push relay did not take it. Rouh will try Telegram for real notifications.");
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+  function askRemove(p) {
+    const d = $("#removeSheet");
+    $("#removeTitle").textContent = `Remove ${p.name}?`;
+    $("#removeGo").onclick = async () => { d.close(); await act(p, "revoke", `${p.name} is removed. To use it again, pair it again.`); };
+    d.showModal();
+    $("#removeCancel").focus();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    $("#addPhone").addEventListener("click", start);
+    $("#removeCancel").addEventListener("click", () => $("#removeSheet").close());
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && poll) load(); });
+    load();
+  });
+})();
+</script>
+</body></html>

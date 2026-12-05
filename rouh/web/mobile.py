@@ -1,0 +1,282 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Rouh Mobile's addresses (`rouh/mobile.py`, task 218).
+
+The Devices page, for the signed-in person on their computer:
+
+    GET  /devices                              the page (devices.html, devicespage.js)
+    GET  /api/devices/phones                   their phones, the permissions there are, the relay's state
+    POST /api/devices/phones/add               a new pairing: its link and its QR, for 5 minutes
+    POST /api/devices/phones/<id>/confirm      yes, that phone is mine
+    POST /api/devices/phones/<id>/refuse       no, it is not
+    POST /api/devices/phones/<id>/revoke       remove it: it ends at its next request
+    POST /api/devices/phones/<id>/rename       {name}
+    POST /api/devices/phones/<id>/grant        {grant, on}
+    POST /api/devices/phones/<id>/test         one test notification, now
+
+The phone's own, open past the gate (`rouh/web/gate.py`) because every one of them checks the phone's
+signature itself, and answers nothing without it (PROTOCOL.md, sections 2, 3 and 6):
+
+    POST /api/mobile/pair                      the pairing request, on the one-time secret
+    GET  /api/mobile/pair/<id>                 signed: waiting, paired, refused or expired
+    POST /api/mobile/session                   signed: a one-time address that signs the web view in
+    POST /api/mobile/push-token                signed
+    GET  /api/mobile/me                        signed
+    GET  /api/mobile/decisions/<id>            signed: a decision as the phone shows it, with its digest
+    POST /api/mobile/decisions/<id>/answer     signed, with the Face ID signature of the approval key
+    POST /api/mobile/unpair                    signed
+    GET  /m/enter?t=<token>                    the one-time address: signs the web view in, bound to the phone
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from django.contrib.auth import alogin
+from django.http import HttpRequest, HttpResponseRedirect
+from django.middleware.csrf import get_token
+from django.shortcuts import render
+from django.views.decorators.csrf import csrf_exempt
+
+from .common import answer, body_of, client_ip, only, public_base, refuse, who
+
+log = logging.getLogger("rouh.web.mobile")
+
+NO_STORE = {"Cache-Control": "no-store"}
+#: Session key naming the phone a web session was made for (read by the gate).
+SESSION_KEY = "mobile_device"
+BACKEND = "rouh.accounts.CaseInsensitiveBackend"
+
+
+def _me(request: HttpRequest):
+    user = getattr(request, "user", None)
+    if user is None or not getattr(user, "is_authenticated", False) or getattr(user, "is_guest", False):
+        return None
+    return who(request)
+
+
+def _refused(exc) -> object:
+    return refuse(exc.words, exc.status)
+
+
+# --- the Devices page ----------------------------------------------------------------------------
+
+
+@only("GET")
+async def page(request: HttpRequest):
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    get_token(request)
+    response = render(request, "rouh/devices.html", {})
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@only("GET")
+async def phones(request: HttpRequest):
+    from rouh import mobile
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    return answer(await asyncio.to_thread(mobile.listed, str(me.user_id), str(me.org_id)), headers=NO_STORE)
+
+
+@only("POST")
+async def add(request: HttpRequest):
+    from rouh import mobile
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    base = public_base(request)
+
+    def make():
+        got = mobile.start_pairing(str(me.user_id), str(me.org_id), base, mobile._rouh_name())
+        got["qr"] = mobile.qr_svg(got["link"])
+        got["address"] = base
+        return got
+    return answer(await asyncio.to_thread(make), headers=NO_STORE)
+
+
+@only("POST")
+async def act(request: HttpRequest, device_id: str, what: str):
+    from rouh import mobile, mobile_relay
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request)
+    u, o = str(me.user_id), str(me.org_id)
+    do = {
+        "confirm": lambda: mobile.confirm(u, o, device_id),
+        "refuse": lambda: mobile.refuse(u, o, device_id),
+        "revoke": lambda: mobile.revoke(u, o, device_id),
+        "rename": lambda: mobile.rename(u, o, device_id, str(body.get("name") or "")),
+        "grant": lambda: mobile.set_grant(u, o, device_id, str(body.get("grant") or ""), bool(body.get("on"))),
+        "test": lambda: {"sent": mobile_relay.test_push(u, o, device_id),
+                         "phone": mobile.shown(mobile._mine(u, o, device_id)),
+                         "relay": mobile_relay.state()},
+    }.get(what)
+    if do is None:
+        return refuse("No such thing to do to a phone.", 404)
+    try:
+        got = await asyncio.to_thread(do)
+    except mobile.Refused as exc:
+        return _refused(exc)
+    log.info("phone %s: %s by %s", device_id, what, u)
+    return answer(got if what == "test" else {"ok": True, "phone": got}, headers=NO_STORE)
+
+
+# --- the phone's own -----------------------------------------------------------------------------
+
+
+def _path(request: HttpRequest) -> str:
+    """The path and query exactly as the phone sent them, which is what it signed."""
+    scope = getattr(request, "scope", None) or {}
+    raw = scope.get("raw_path")
+    if raw:
+        path = bytes(raw).decode("latin-1")
+        query = bytes(scope.get("query_string") or b"").decode("latin-1")
+        return f"{path}?{query}" if query else path
+    return request.get_full_path()
+
+
+def _signed(request: HttpRequest, *, waiting_ok: bool = False) -> dict:
+    from rouh import mobile
+
+    return mobile.check_request(request.method, _path(request), request.headers, request.body or b"",
+                                waiting_ok=waiting_ok)
+
+
+async def _phone(request: HttpRequest, fn, *, waiting_ok: bool = False):
+    """Check the signature, then do `fn(rec)`, both off the event loop."""
+    from rouh import mobile
+
+    def go():
+        rec = _signed(request, waiting_ok=waiting_ok)
+        return fn(rec)
+    try:
+        return answer(await asyncio.to_thread(go), headers=NO_STORE)
+    except mobile.Refused as exc:
+        if exc.status == 401:
+            log.info("phone request refused from %s: %s", client_ip(request), exc.words)
+        return _refused(exc)
+
+
+@csrf_exempt
+@only("POST")
+async def pair(request: HttpRequest):
+    from rouh import mobile
+
+    try:
+        got = await asyncio.to_thread(mobile.pair, body_of(request))
+    except mobile.Refused as exc:
+        log.info("a pairing refused from %s: %s", client_ip(request), exc.words)
+        return _refused(exc)
+    return answer(got, status=202, headers=NO_STORE)
+
+
+@csrf_exempt
+@only("GET")
+async def pair_state(request: HttpRequest, device_id: str):
+    from rouh import mobile
+
+    def fn(rec):
+        if rec["id"] != device_id:
+            raise mobile.Refused("That is another phone's pairing.", 403)
+        return mobile.pair_state(rec)
+    return await _phone(request, fn, waiting_ok=True)
+
+
+@csrf_exempt
+@only("POST")
+async def session(request: HttpRequest):
+    from rouh import mobile
+
+    nxt = body_of(request).get("next") or "/"
+    return await _phone(request, lambda rec: {"url": f"/m/enter?t={mobile.enter_token(rec, nxt)}"})
+
+
+@csrf_exempt
+@only("POST")
+async def push_token(request: HttpRequest):
+    from rouh import mobile
+
+    token = str(body_of(request).get("push_token") or "")
+
+    def fn(rec):
+        mobile.set_push_token(rec, token)
+        return {"ok": True}
+    return await _phone(request, fn)
+
+
+@csrf_exempt
+@only("GET")
+async def me(request: HttpRequest):
+    from rouh import mobile
+
+    return await _phone(request, mobile.me)
+
+
+@csrf_exempt
+@only("POST")
+async def unpair(request: HttpRequest):
+    from rouh import mobile
+
+    def fn(rec):
+        mobile.unpair(rec)
+        return {"ok": True}
+    return await _phone(request, fn)
+
+
+@csrf_exempt
+@only("GET")
+async def decision(request: HttpRequest, ident: str):
+    from rouh import decisions, mobile
+
+    def fn(rec):
+        ref = mobile.decision_ref(ident)
+        d = decisions.get(type("Who", (), {"user_id": rec["user_id"], "org_id": rec["org_id"]})(), ref) \
+            if ref is not None else None
+        if d is None:
+            raise mobile.Refused("There is no such question.", 404)
+        return mobile.decision_for_phone(d)
+    return await _phone(request, fn)
+
+
+@csrf_exempt
+@only("POST")
+async def decision_answer(request: HttpRequest, ident: str):
+    from rouh import mobile
+
+    body = body_of(request)
+    return await _phone(request, lambda rec: mobile.answer_decision(rec, ident, body))
+
+
+@only("GET")
+async def enter(request: HttpRequest):
+    """The one-time address the app opens in its web view: signs it in as the phone's person."""
+    from rouh import mobile
+
+    def take():
+        got = mobile.take_enter(request.GET.get("t") or "")
+        if got is None:
+            return None
+        from rouh.models import User
+
+        rec = got["device"]
+        account = User.objects.filter(pk=rec["user_id"], org_id=rec["org_id"], is_active=True).first()
+        if account is None or getattr(account, "is_guest", False):
+            return None
+        return account, rec, got["next"]
+    got = await asyncio.to_thread(take)
+    if got is None:
+        return render(request, "rouh/refused.html", {
+            "said": "This sign-in link has run out. Open Rouh on your phone again: it signs itself in.",
+            "back": "/"}, status=410)
+    account, rec, nxt = got
+    await alogin(request, account, backend=BACKEND)
+    request.session[SESSION_KEY] = rec["id"]
+    log.info("phone %s signed its web view in for %s", rec["id"], rec["user_id"])
+    return HttpResponseRedirect(mobile.safe_path(nxt), status=303)

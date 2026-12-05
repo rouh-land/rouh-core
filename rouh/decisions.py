@@ -100,8 +100,9 @@ RISK_WORDS = {"reversible": "Can be changed later", "money": "Spends money",
               "sending": "Sends something to someone", "publishing": "Publishes something",
               "irreversible": "Cannot be undone"}
 #: Where an answer was given. A source answered on its own page says its own name. "offline" is
-#: an answer given on a device with no connection, carried out from its outbox (`rouh/offline.py`).
-CHANNELS = ("screen", "telegram", "voice", "email", "offline")
+#: an answer given on a device with no connection, carried out from its outbox (`rouh/offline.py`). "phone"
+#: is Rouh Mobile: an answer signed on the person's paired phone after Face ID (`rouh/mobile.py`).
+CHANNELS = ("screen", "telegram", "voice", "email", "offline", "phone")
 
 #: How long an answer waits before it goes back to its source, so it can be undone.
 UNDO_SECONDS = 8.0

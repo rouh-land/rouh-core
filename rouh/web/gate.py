@@ -148,7 +148,10 @@ OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/s
                         # Rouh Link (`rouh/web/link.py`): the Rouh card, at A2A's two addresses, other
                         # Rouhs' locked envelopes, and other agents' A2A messages. Each is checked by
                         # its view: signatures and keys, never a sign-in.
-                        "/.well-known/agent-card.json", "/.well-known/agent.json", "/link/in", "/link/a2a"})
+                        "/.well-known/agent-card.json", "/.well-known/agent.json", "/link/in", "/link/a2a",
+                        # The phone's one-time address that signs its web view in (`rouh/web/mobile.py`): the
+                        # token in it is the credential, made by a signed request, good once for 60 seconds.
+                        "/m/enter"})
 OPEN_PREFIXES = ("/a/", "/static/", "/internal/", "/login/reset/", "/login/link/", "/hooks/gmail/", "/.well-known/acme-challenge/",
                  "/hooks/stripe/",
                  # A new apps server's one-line setup and its one call back (`rouh/apps_hosting.py`): the
@@ -163,7 +166,10 @@ OPEN_PREFIXES = ("/a/", "/static/", "/internal/", "/login/reset/", "/login/link/
                  "/setup/api/",
                  sharing.ROUTE, "/join/", filelinks.ROUTE, picturelinks.ROUTE,
                  # A connect link opened in a browser: a page saying what it is, holding nothing.
-                 "/link/join/")
+                 "/link/join/",
+                 # Rouh Mobile's phone (`rouh/web/mobile.py`, task 218): pairing on a one-time secret, and
+                 # every other call signed by the phone's own device key, checked by its view.
+                 "/api/mobile/")
 
 #: Where a guest may go, past the addresses open to everybody. A guest is an
 #: account made from an invitation to one shared page, and what it may reach
@@ -381,6 +387,17 @@ class SignInRequired:
 
             await alogout(request)
             return await shared_sign_in_first(request)
+        device = request.session.get("mobile_device")
+        if device:
+            from rouh import mobile
+
+            if not await asyncio.to_thread(mobile.session_ok, str(device)):
+                # A sign-in made for a phone that was removed on the Devices page ends with it (task 218).
+                from django.contrib.auth import alogout
+
+                log.info("%s %s: its phone %s was removed, so its sign-in ends", request.method, request.path, device)
+                await alogout(request)
+                return await shared_sign_in_first(request)
         self._renew(request)
         if getattr(user, "is_guest", False) and not a_guest_may(request.path):
             return guest_refused(request)

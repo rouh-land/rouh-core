@@ -48,6 +48,7 @@ from rouh.web import teams as teams_web
 from rouh.web import music as music_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
+from rouh.web import mobile as mobile_web
 from rouh.web import birth as birth_web
 from rouh.web import landaccount as landaccount_web
 from rouh.web import signin as signin_web
@@ -397,6 +398,21 @@ urlpatterns = [
     path("api/robot/chat", robotchat_web.chat),
     # The projector: the Robot chat full screen on a wall, shown by a Raspberry Pi on a key of its own
     # (`rouh/projector.py`, `rouh/web/projector.py`).
+    # Rouh Mobile (`rouh/mobile.py`, `rouh/web/mobile.py`, task 218): the Devices page for the signed-in
+    # person, and the phone's own addresses, each checked by the phone's signature in its view.
+    path("devices", mobile_web.page),
+    path("api/devices/phones", mobile_web.phones),
+    path("api/devices/phones/add", mobile_web.add),
+    path("api/devices/phones/<str:device_id>/<str:what>", mobile_web.act),
+    path("api/mobile/pair", mobile_web.pair),
+    path("api/mobile/pair/<str:device_id>", mobile_web.pair_state),
+    path("api/mobile/session", mobile_web.session),
+    path("api/mobile/push-token", mobile_web.push_token),
+    path("api/mobile/me", mobile_web.me),
+    path("api/mobile/unpair", mobile_web.unpair),
+    path("api/mobile/decisions/<str:ident>", mobile_web.decision),
+    path("api/mobile/decisions/<str:ident>/answer", mobile_web.decision_answer),
+    path("m/enter", mobile_web.enter),
     path("projector", projector_web.wall),
     path("projector/setup", projector_web.setup),
     path("api/projector/feed", projector_web.feed),
