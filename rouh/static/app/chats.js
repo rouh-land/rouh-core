@@ -627,9 +627,18 @@ document.addEventListener('click', function (e) {
    either way. A line short enough to fit is given room after the title so
    it can rest the same way: the title is always where the eye starts. It
    rests again only when what is in it changes or it changes size, never
-   under a finger that has just moved it because a list came in. */
+   under a finger that has just moved it because a list came in.
+
+   Replaced (5 December 2026): the sliver of the bubble before the title is
+   gone. Petar, with a screenshot of his iPhone: "The title bar also can be
+   scrolled left and right but somehow something is in the way top. The
+   title bar is somehow offset by half a finger. Maybe there was a logo
+   before there." So the title rests at the line's own edge, the edge the
+   canvas glyph keeps from the other side, with nothing showing in front of
+   it; the line still drags to show what is before it. In a fork the strip
+   on the left is the way back, so the fork glyph is not in front of the
+   title on a phone either (app.css). */
 var LINE = { key: '', frame: 0 };
-var LINE_SLIVER = 6;
 
 function showCrumbTitle(name) {
   var title = $('crumbTitle');
@@ -657,9 +666,9 @@ function crumbLineRest(again) {
   var pad = parseFloat(getComputedStyle(line).paddingLeft) || 0;
   // A fork's title begins with the fork glyph in front of it.
   var fork = $('crumbFork');
-  var head = fork && !fork.hidden ? fork : title;
+  var head = fork && !fork.hidden && fork.offsetWidth ? fork : title;
   var at = head.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft;
-  var want = Math.round(at - pad - (chips.length ? LINE_SLIVER : 0));
+  var want = Math.round(at - pad);
   if (want <= 0) { line.scrollLeft = 0; return; }
   var short = want + line.clientWidth - line.scrollWidth;
   if (short > 0) end.style.width = (end.offsetWidth + short) + 'px';
@@ -1180,6 +1189,17 @@ function forkRoomFor(n) {
   return (n > 2 ? 2 : 1) * (forkPx('--strip-peek') + forkPx('--strip-gap'));
 }
 
+/* Whether the chats beside this one are drawn whole, in a row a finger
+   drags. Never, since 5 December 2026: Petar, with a screenshot of a fork on
+   his iPhone whose parent chat stood beside it cut off at the edge, its
+   words, its orb, its "56% full", Settings and Send all showing: "this is
+   the old layout where side of the actual chat is on the side. Please make it
+   the layout of the desktop where the chat itself is not visible, just the
+   title is in a bar that is vertical." So a phone has a desk's strips too
+   (`forkStrip`), and the row of whole chats (`forkPane`, `stripMove`) is
+   drawn nowhere. */
+function forkWholeRow() { return false; }
+
 function forksPaint() {
   var left = $('forkLeft'), right = $('forkRight'), col = $('chatCol'), row = $('forkRow');
   if (!left || !right || !col || !row) return;
@@ -1202,9 +1222,9 @@ function forksPaint() {
   if (self && strip[at].fork_of) {
     self.appendChild(forkX(strip[at]));
   }
-  if (!narrow()) {
-    // At a desk the chat it came off and the fork from it are strips either
-    // side of it, and the rest of the path is behind the count (`forkStrip`).
+  if (!forkWholeRow()) {
+    // The chat it came off and the fork from it are strips either side of
+    // it, and the rest of the path is behind the count (`forkStrip`).
     if (at > 0) left.appendChild(forkStrip(strip[at - 1], at - 1, 'left'));
     if (at < strip.length - 1) right.appendChild(forkStrip(strip[at + 1], at + 1, 'right'));
   } else {
@@ -1842,8 +1862,9 @@ function forkPane(chat, index) {
    and an on arrow, before its name. A press on a strip, an arrow, a row of
    the path or a sideways stroke of a trackpad opens that chat at once
    (`stripGo`). The rest of the strip is not drawn at a desk: the count says
-   it is there and the path lists it. A phone keeps its row of whole chats a
-   finger drags. */
+   it is there and the path lists it. A phone has the same strips since
+   5 December 2026 (`forkWholeRow`), narrower, and its head has no count:
+   the strip beside it is the way back. */
 /** @param {any} chat @param {number} index @param {string} side */
 function forkStrip(chat, index, side) {
   var name = forkName(chat.id);
@@ -2141,9 +2162,9 @@ function forkAt(id) {
 function stripCards() {
   var col = $('chatCol'), row = $('forkRow');
   if (!col || !row || !col.classList.contains('stripped') || !row.clientWidth || ADDR.front) return null;
-  // A desk's strips are not cards a chat slides along: a press there opens
-  // the chat at once (`forkStrip`).
-  if (!narrow()) return null;
+  // Strips are not cards a chat slides along: a press there opens the chat
+  // at once (`forkStrip`).
+  if (!forkWholeRow()) return null;
   var cards = Array.prototype.slice.call(
     row.querySelectorAll('#forkLeft > .fork-pane, #chatSelf, #forkRight > .fork-pane'));
   return cards.length === FORKS.strip.length ? cards : null;
@@ -2155,7 +2176,7 @@ function stripCards() {
 function forkComeNow(how) {
   var row = $('forkRow'), col = $('chatCol'), self = $('chatSelf'), right = $('forkRight');
   if (!row || !col || !self || !right || ADDR.front || !CHATS.active) return false;
-  if (!narrow()) return forkStripComing(how);
+  if (!forkWholeRow()) return forkStripComing(how);
   var was = col.classList.contains('stripped');
   var at = was ? forkAt(CHATS.active) : 0;
   if (at < 0) return false;
@@ -2751,8 +2772,8 @@ function forkTypedArrived(chat) {
   drawTyped(typed.text, typed.files);
 }
 
-// Crossing 900 pixels changes how the strip is drawn - a desk's strips
-// either side, or a phone's row of whole chats - so it is laid out again.
+// Crossing 900 pixels changes how wide the strips are and whether the
+// conversation's track is widened for them, so the strip is laid out again.
 (function () {
   if (!window.matchMedia) return;
   var mq = window.matchMedia('(max-width: 899px)');

@@ -10472,35 +10472,36 @@ a.att-name:hover { text-decoration: underline; }
    head has the count between two arrows in front of the chat's name
    (`forkStrip`, `forkNavPaint` in app/chats.js). The chat being talked in
    takes whatever the strips leave, so the room kept for them never moves
-   the canvas. A phone keeps its row of whole chats. */
+   the canvas. A phone has the same strips since 5 December 2026, narrower
+   (`forkWholeRow` in app/chats.js). */
 .fork-strip, .fork-nav { display: none; }
-@media (min-width: 900px) {
-  .col-chat.stripped .chat-self { flex: 1 1 0; }
-  .col-chat.stripped .fork-pane.fork-strip {
-    appearance: none; font: inherit; cursor: pointer;
-    flex: 0 0 var(--strip-peek); box-sizing: border-box; min-width: 0; min-height: 0;
-    display: flex; flex-direction: column; align-items: center; gap: 12px;
-    /* The chevron's middle level with the glyphs in the chat's head. */
-    padding: calc(var(--top-air) + var(--top-chip) / 2 - 8px) 0 14px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
-    color: var(--dimmer);
-    overflow: hidden;
-    transition: color 140ms ease, background 140ms ease;
-  }
-  .col-chat.stripped .fork-pane.fork-strip:hover { color: var(--text); background: var(--panel-2); }
-  .col-chat.stripped .fork-pane.fork-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .fork-strip svg { display: block; flex: 0 0 auto; }
-  .fork-strip-name {
-    writing-mode: vertical-rl; flex: 0 1 auto; min-height: 0;
-    font-size: 13px; font-weight: 600; letter-spacing: 0.01em; line-height: 1;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  /* Read up the left-hand strip and down the right-hand one, so each faces
-     the chat it stands beside, as the panels' rails do. */
-  .fork-strip.is-left .fork-strip-name { transform: rotate(180deg); }
-  .fork-strip.is-coming { cursor: default; }
-  .fork-strip.is-coming .fork-strip-name { opacity: 0.7; }
+.col-chat.stripped .chat-self { flex: 1 1 0; }
+.col-chat.stripped .fork-pane.fork-strip {
+  appearance: none; font: inherit; cursor: pointer;
+  flex: 0 0 var(--strip-peek); box-sizing: border-box; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  /* The chevron's middle level with the glyphs in the chat's head. */
+  padding: calc(var(--top-air) + var(--top-chip) / 2 - 8px) 0 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--dimmer);
+  overflow: hidden;
+  transition: color 140ms ease, background 140ms ease;
+}
+.col-chat.stripped .fork-pane.fork-strip:hover { color: var(--text); background: var(--panel-2); }
+.col-chat.stripped .fork-pane.fork-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fork-strip svg { display: block; flex: 0 0 auto; }
+.fork-strip-name {
+  writing-mode: vertical-rl; flex: 0 1 auto; min-height: 0;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.01em; line-height: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Read up the left-hand strip and down the right-hand one, so each faces
+   the chat it stands beside, as the panels' rails do. */
+.fork-strip.is-left .fork-strip-name { transform: rotate(180deg); }
+.fork-strip.is-coming { cursor: default; }
+.fork-strip.is-coming .fork-strip-name { opacity: 0.7; }
 
+@media (min-width: 900px) {
   .fork-nav:not([hidden]) {
     display: flex; align-items: stretch; flex: 0 0 auto;
     height: var(--top-chip); box-sizing: border-box;
@@ -10864,6 +10865,9 @@ a.att-name:hover { text-decoration: underline; }
     -webkit-backdrop-filter: blur(12px);
   }
   .crumb-title[hidden] { display: none; }
+  /* A bubble before the title stands a little further off it than the line's own padding, so the title
+     resting at the line's edge has nothing of it showing in front (`crumbLineRest`). */
+  .crumb-line > .crumb-project:not([hidden]) ~ .crumb-title { margin-left: 6px; }
   /* Room after the title: enough that its end is clear of the fade when the
      line is dragged all the way, and more for a line that would fit, so it
      can still rest with the title at its left edge (`crumbLineRest`). */
@@ -12395,15 +12399,16 @@ body.cot-open { overflow: hidden; }
   }
   .crumb-end { min-width: 12px; }
 
-  /* A fork's row starts inside its own card, never over the parent chat peeking at the left: its glyph
-     is 8 pixels in from the card's edge, as the cross is from the other. */
-  .col-chat.stripped .crumb:has(.crumb-fork:not([hidden])) { left: calc(var(--strip-peek) + var(--strip-gap)); }
-  .col-chat.stripped .crumb:has(.crumb-fork:not([hidden])) .crumb-line { padding-left: 8px; }
-  /* The fork's second row: the chip starts where the title starts, under it, and its middle is the
-     cross's, which is under the canvas glyph. The chip is a pill 32 tall, a step below the circles. */
-  .col-chat.stripped .chat-self:has(> .fork-x) .reading-strip {
-    padding-left: calc(7px + var(--top-chip) + var(--top-gap));
-  }
+  /* A fork's row starts inside its own card, never over the strip of the chat it came off: its title is
+     8 pixels in from the card's edge, as the cross is from the other. The strip is the way back to that
+     chat, so the fork glyph that went there too is not drawn in front of the title (Petar, 5 December
+     2026: "The title bar is somehow offset by half a finger"). */
+  .col-chat.stripped:has(#forkLeft:not([hidden])) .crumb { left: calc(var(--strip-peek) + var(--strip-gap)); }
+  .col-chat.stripped:has(#forkLeft:not([hidden])) .crumb-line { padding-left: 8px; }
+  .col-chat.stripped:has(#forkLeft:not([hidden])) .crumb-fork { display: none; }
+  /* The fork's second row: the chip starts where the title starts, under it. The chip is a pill 32 tall,
+     a step below the circles. */
+  .col-chat.stripped .chat-self:has(> .fork-x) .reading-strip { padding-left: 8px; }
   .reading-strip-pill { height: 32px; padding: 0 11px 0 10px; gap: 6px; font-size: 12.5px; }
 }
 
@@ -13384,3 +13389,69 @@ body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn 
 .deft-mark::after { content: attr(data-n); position: absolute; top: 50%; left: -30px; transform: translateY(-50%); min-width: 24px; height: 24px; padding: 0 6px;
   border-radius: 999px; background: var(--accent); color: var(--bg); font: 600 13px/24px var(--sans, inherit); text-align: center; }
 .deft-bar { top: auto; bottom: 16px; }
+
+/* ---------- a phone's strips, and Your questions on the chip's row (Petar, 5 December 2026) ----------
+
+   His screenshot of a fork on his iPhone, and his words: "This is the old layout where side of the actual
+   chat is on the side. Please make it the layout of the desktop where the chat itself is not visible, just
+   the title is in a bar that is vertical", and "The 'your questions' button should be the size of the
+   content pill on its level too. Currently it is hidden between the three circle buttons."
+
+   The strips are a desk's (`forkStrip`), 40 pixels wide. The head floats over the window's top row, so a
+   strip on the right, whose top the canvas glyph covers, starts its chevron under that row; and the orb in
+   the bottom left corner covers the foot of a strip on the left, so its name stops above the orb.
+
+   Your questions (`my_questions` in app/new_here.js) was a bar of its own across the top of the
+   conversation, under the floating head, where only the end of its button showed between the circles.
+   On a phone it is a pill like the Included content one, the same height and type, at the right end of
+   that pill's row. */
+@media (max-width: 899px) {
+  .col-chat.stripped .fork-pane.fork-strip {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 190px);
+    background: var(--panel);
+  }
+  .col-chat.stripped .fork-pane.fork-strip.is-right {
+    padding-top: calc(var(--top-air) * 2 + var(--top-chip) + var(--top-gap, 6px));
+  }
+  .col-chat:has(#chatTabs[hidden]) .calm-myq {
+    position: absolute; z-index: 8; right: 8px; left: auto;
+    top: calc(var(--top-air) + var(--top-chip) - 2px);
+    height: 44px; padding: 0; border: 0; background: none;
+    align-items: center;
+  }
+  .col-chat:has(#chatTabs[hidden]):has(.fork-x) .calm-myq {
+    top: calc(var(--top-air) + var(--top-chip) + var(--top-gap, 6px) + (var(--top-chip) - 44px) / 2);
+  }
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl {
+    min-height: 0; height: 28px; padding: 0 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+    color: var(--dim); border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--panel-2) 86%, transparent);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The pill is drawn small, and its press reaches the whole 44 pixel row. */
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl::after { content: ''; position: absolute; inset: 0; }
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl:hover,
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl[aria-expanded="true"] { color: var(--text); border-color: var(--dim); }
+  .col-chat:has(#chatTabs[hidden]) .calm-myq-list {
+    top: calc(100% + 2px); right: 0; width: min(420px, calc(100vw - 24px - var(--strip-room, 0px)));
+  }
+  /* A question gone back to from the list stands under the head and the pills' row, not behind them. */
+  .col-chat:has(#chatTabs[hidden]):has(#myQuestions:not([hidden])) .transcript .turn.user {
+    scroll-margin-top: calc(var(--top-air) * 2 + var(--top-chip) * 2 + var(--top-gap, 6px) + 16px);
+  }
+  /* The Included content pill keeps clear of it. */
+  .col-chat:has(#myQuestions:not([hidden])) .reading-strip,
+  .col-chat.stripped .chat-self:has(> .fork-x):has(#myQuestions:not([hidden])) .reading-strip {
+    max-width: calc(100% - 170px);
+  }
+  /* And with no Included content pill, the conversation still starts under the row it is on. */
+  .col-chat:has(#chatTabs[hidden]):has(#myQuestions:not([hidden])):has(#readingStrip[hidden]) .transcript {
+    -webkit-mask-image: none; mask-image: none;
+    padding-top: calc(var(--top-air) + var(--top-chip) - 2px + 44px + 4px);
+  }
+}
+@media (max-width: 640px) {
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl { height: 32px; font-size: 12.5px; }
+}
