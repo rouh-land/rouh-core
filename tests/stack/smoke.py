@@ -431,6 +431,41 @@ def chat_robot(s: Stack) -> None:
     expect(got[1].get("chat") == got[0].get("chat"), f"a second press made another chat: {got}")
 
 
+@check("mobile.pairing")
+def mobile_pairing(s: Stack) -> None:
+    """Rouh Mobile's Devices page (`rouh/mobile.py`, task 218): the page opens, Add phone makes a one-time pairing
+    link with its QR, a pairing with a made-up secret is refused, and a phone's call with no signature is refused.
+    Pairing a real phone and its signed calls are checked by a person (CONTAINERS.md)."""
+    token = next((c.split("=", 1)[1] for c in (x.strip() for x in s.cookie.split(";"))
+                  if c.startswith("rouh_csrftoken=")), "")
+
+    def call(path: str, body: dict | None = None, signed_in: bool = True):
+        headers = {"Content-Type": "application/json", "Referer": s.url + "/devices"}
+        if signed_in:
+            headers.update({"Cookie": s.cookie, "X-CSRFToken": token})
+        req = urllib.request.Request(s.url + path, method="POST" if body is not None else "GET", headers=headers,
+                                     data=json.dumps(body).encode() if body is not None else None)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read()
+                return r.status, (json.loads(raw.decode()) if r.headers.get_content_type() == "application/json" else raw)
+        except urllib.error.HTTPError as e:
+            return e.code, {}
+
+    code, page = call("/devices")
+    expect(code == 200 and b"devicespage.js" in page, f"the Devices page did not open: {code}")
+    code, made = call("/api/devices/phones/add", {})
+    expect(code == 200 and str(made.get("link", "")).startswith("rouh://pair?") and "<svg" in made.get("qr", ""),
+           f"Add phone made no pairing link and QR: {code} {str(made)[:200]}")
+    code, _ = call("/api/mobile/pair", {"v": 1, "secret": "A" * 43}, signed_in=False)
+    expect(code == 404, f"a pairing with a made-up secret was not refused: {code}")
+    code, _ = call("/api/mobile/me", signed_in=False)
+    expect(code == 401, f"a phone's call with no signature was not refused: {code}")
+    code, listed = call("/api/devices/phones")
+    expect(code == 200 and isinstance(listed.get("phones"), list) and len(listed.get("grants", [])) == 5,
+           f"the phones list did not answer: {code}")
+
+
 @check("projector.display")
 def projector_display(s: Stack) -> None:
     """The projector (`rouh/projector.py`): the setup page's file carries a display key that reads the
