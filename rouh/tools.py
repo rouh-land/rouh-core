@@ -18179,9 +18179,9 @@ class ToolRegistry:
                 "authorize_purchase.")
         said = await shop_checkout.buy(who, self.memory.answering_chat(), self.browsing, picked,
                                        quantity=quantity)
-        with contextlib.suppress(Exception):
-            evolution.used(shop_catalog.SWITCH, "bought" if "Bought and paid" in said else "picked",
-                           who=who, detail=picked.get("site", ""))
+        if "Bought and paid" in said:
+            with contextlib.suppress(Exception):
+                evolution.used(shop_catalog.SWITCH, "bought", who=who, detail=picked.get("site", ""))
         return said
 
     async def _reddit_search(self, args, emit):

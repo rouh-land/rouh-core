@@ -625,11 +625,15 @@ SERVICES: tuple[Service, ...] = (
                     Field("SHOPIFY_CATALOG_CLIENT_SECRET", "Client secret")),
             check=_check_shop_catalog),
     Service("shopify_agent", "Shopify checkout with your own agent",
-            "Rouh pays for what you buy from Shopify shops with your own Shopify agent instead of Rouh's "
-            "checkout relay. Leave it empty to use the relay.",
-            steps=("Only if Shopify approved an agent of yours to complete checkouts: publish its agent "
-                   "profile at an https address of your own.",
-                   "Give that address, and the client id and secret of the key Shopify approved."),
+            "Leave this empty: Rouh then pays for Shopify purchases through Rouh's own shared checkout "
+            "service. Fill it in only to pay with a shopping agent of your own that Shopify has approved. "
+            "Whenever Shopify will not let an agent pay, Rouh buys on the shop's own checkout page instead.",
+            steps=("For an agent Shopify has approved to finish checkouts. To ask for approval, or to check "
+                   "whether you have it, write to Shopify's developer support at https://shopify.dev/support.",
+                   "Put your agent's profile (the public file that tells Shopify who your agent is) at a secure "
+                   "(https) web address of your own.",
+                   "Give that address here, with the client id and secret of the key Shopify approved. The "
+                   "Shopify Catalog key above is separate: it only makes searching faster."),
             fields=(Field("SHOPIFY_AGENT_PROFILE", "Agent profile address", secret=False,
                           placeholder="https://example.com/ucp-agent.json"),
                     Field("SHOPIFY_AGENT_CLIENT_ID", "Client id", secret=False),
