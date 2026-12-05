@@ -115,11 +115,19 @@ COMPAT = (GOOGLE, XAI, OPENROUTER, LOCAL)
 COMPAT_URLS = {GOOGLE: "https://generativelanguage.googleapis.com/v1beta/openai/",
                XAI: "https://api.x.ai/v1", OPENROUTER: "https://openrouter.ai/api/v1"}
 
-#: And since 5 December 2026 fal, one key for many companies' picture models (Google's Nano
-#: Banana, Black Forest Labs' FLUX), asked by plain HTTP at one address a model each
-#: (`rouh/imaging_fal.py`). `config.fal_base_url` puts a stand-in in front of it.
+#: And since 5 December 2026 fal (fal.ai), one key for many companies' media models, asked by
+#: plain HTTP in two ways, each at its own address. `config.fal_base_url` puts one stand-in in
+#: front of both (`rouh/testing/fake_fal.py`).
+#:
+#: - Pictures (Google's Nano Banana, Black Forest Labs' FLUX) at once, at one address a model
+#:   each (`rouh/imaging_fal.py`): priced by the picture (`costs.fal_image_cost`).
+#: - Video clips (Kling, Veo, `rouh/video.py`) through its queue (`rouh/fal.py`): a request is
+#:   submitted, then its status read and its result fetched, and only the submit is the billed
+#:   call, so only it is a row. fal says no price in its answer: the caller prices the call
+#:   (`priced_by_caller`).
 FAL = "fal"
 FAL_DEFAULT = "https://fal.run"
+FAL_QUEUE = "https://queue.fal.run"
 
 #: Where Voyage AI answers when nothing says otherwise. A key made in MongoDB
 #: Atlas, where Voyage's keys are made since MongoDB bought it, answers only
@@ -130,6 +138,12 @@ VOYAGE_DEFAULT = "https://api.voyageai.com"
 #: What the requests made in this context are for, and whose they are.
 _ABOUT: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
     "rouh_llm_about", default=None)
+
+#: The price of the requests made in this context, worked out by the code asking, for a provider
+#: that says none in its answer (fal): written as the row's cost, and checked against the spending
+#: limit before the request goes out (`priced_by_caller`).
+_PRICED: contextvars.ContextVar[float | None] = contextvars.ContextVar("rouh_llm_priced",
+                                                                      default=None)
 
 #: What `about` may say.
 FIELDS = ("purpose", "subject", "session_id", "turn_id", "user_id", "org_id", "attempt", "asked",
@@ -212,6 +226,18 @@ def about(who=None, **said):
         _ABOUT.reset(token)
 
 
+@contextlib.contextmanager
+def priced_by_caller(usd: float | None):
+    """Say what the requests made inside this block cost, for a provider whose answer says no
+    price (fal, `rouh/fal.py`). The row is written with it, and the spending limit is checked
+    with it before the request goes out, so a dear clip is refused before it is paid for."""
+    token = _PRICED.set(None if usd is None else float(usd))
+    try:
+        yield
+    finally:
+        _PRICED.reset(token)
+
+
 def current() -> dict:
     """What `about` says for requests made here: the purpose, the chat, the turn."""
     return dict(_ABOUT.get() or {})
@@ -287,6 +313,21 @@ def compat_client(provider: str, api_key: str, base_url: str = "", **options):
                               **options)
 
 
+def fal_settled(request_id: str, *, error: str = "") -> None:
+    """A fal request submitted earlier has ended: on a failure, its row says so, and costs
+    nothing, because fal bills only what it made. Nothing to do when it worked."""
+    if not request_id or not error:
+        return
+
+    def write() -> None:
+        from .models import LLMRequest
+
+        LLMRequest.objects.filter(provider=FAL, message_id=str(request_id)).update(
+            status="error", error=str(error)[:4000], error_type="fal_failed", cost_usd=Decimal("0"))
+
+    WRITER.put(write)
+
+
 def voyage_client(**options) -> httpx.AsyncClient:
     """The HTTP client Voyage AI's embeddings are asked with, written down the
     same way.
@@ -300,13 +341,16 @@ def voyage_client(**options) -> httpx.AsyncClient:
 
 
 def fal_client(**options) -> httpx.AsyncClient:
-    """The HTTP client fal's picture models are asked with, written down the same way.
+    """The HTTP client fal is asked with, for pictures and through its queue, written down the
+    same way.
 
-    fal has no SDK in Rouh: a picture is one POST to the model's own path
-    (`rouh/imaging_fal.py`), so this is a plain `httpx` client whose POSTs each
-    become a row of `llm_requests`, without the pictures handed in or drawn
-    (`_fal_request`, `read_fal_images`). The key goes in the caller's
-    `Authorization` header, which is never written down.
+    fal has no SDK in Rouh: both are plain HTTP, so this is a plain `httpx` client whose POSTs
+    each become a row of `llm_requests`. A picture is one POST to the model's own path
+    (`rouh/imaging_fal.py`), kept without the pictures handed in or drawn (`_fal_request`,
+    `read_fal_images`). A submit to the queue (`rouh/fal.py`) is a row priced by the caller
+    (`priced_by_caller`); reading its status and fetching its result are not calls of their own
+    and are not written down. The key goes in the caller's `Authorization` header, which is
+    never written down.
     """
     return FalRecording(**options)
 
@@ -447,7 +491,10 @@ async def _over_limit(request, provider: str):
             body = bytes(request.content)
         except Exception:                           # noqa: BLE001 - a body sent as a stream
             body = b""
-        said = await spending_limit.gate(org, body, str(about_now.get("purpose") or _case_use() or ""))
+        known = _PRICED.get()
+        said = await spending_limit.gate(org, body, str(about_now.get("purpose") or _case_use() or ""),
+                                         known=None if known is None else
+                                         (request.url.path.strip("/"), known))
         if said is None:
             return None
         log.info("a %s call for %s was not sent: the spending limit is reached", provider,
@@ -495,9 +542,14 @@ class VoyageRecording(_Recording, httpx.AsyncClient):
 
 
 class FalRecording(_Recording, httpx.AsyncClient):
-    """A plain HTTP client for fal, writing down every picture asked of it."""
+    """A plain HTTP client for fal, writing down every picture asked of it and every clip
+    submitted to its queue."""
 
     provider = FAL
+
+
+#: The same client, under the name the queue's side knows it by.
+_FalRecording = FalRecording
 
 
 #: OpenAI's two endpoints that draw a picture (`rouh/imaging_openai.py`).
@@ -514,7 +566,9 @@ def _is_model_call(request: httpx.Request, provider: str = PROVIDER) -> bool:
     `POST /v1/responses`, or one of OpenAI's for a picture."""
     path = request.url.path.rstrip("/")
     if provider == FAL:
-        return request.method == "POST"
+        # A picture asked at once, or a submit to the queue: never a status, a result or a
+        # cancel, which are all under `/requests/`.
+        return request.method == "POST" and "/requests/" not in path + "/"
     if provider == VOYAGE:
         return request.method == "POST" and path.endswith("/embeddings")
     if provider in COMPAT:
@@ -599,6 +653,7 @@ class Entry:
         except ValueError:
             self.sdk_retry = 0
         self.about = dict(_ABOUT.get() or {})
+        self.price = _PRICED.get()
         # A turn of a case is the use "case_read", which only the turn's own context says: the
         # record of the call is written later, on the writer's thread (`modeloutcomes`).
         self.use = _case_use()
@@ -728,6 +783,8 @@ class Entry:
                 body = {}
         if not isinstance(body, dict):
             body = {}
+        # fal's model is the endpoint asked (fal-ai/veo3.1), a clip's as a picture's
+        # (`_fal_request`), and the words are its prompt (`picture`, below).
         pieces = self.pieces
         if self.provider in COMPAT:
             # Chat Completions: the system prompt is the conversation's first message, and the
@@ -753,7 +810,7 @@ class Entry:
             body.pop("instructions" if openai else "system", None), self.provider))
         tools = _piece(pieces, "tools", _log_safe(body.pop("tools", None), self.provider))
         messages = body.pop("input" if openai else "messages", None)
-        if picture and body.get("prompt") is not None:
+        if (picture or self.provider == FAL) and body.get("prompt") is not None:
             messages = str(body.pop("prompt"))
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
@@ -838,7 +895,13 @@ class Entry:
                 raw = httpx.Response(self.status or 200, headers=self.headers,
                                      stream=httpx.ByteStream(raw)).read()
         picture = is_image_endpoint(self.endpoint)
-        if self.provider == FAL:
+        if self.provider == FAL and (self.price is not None or is_fal_submit(raw)):
+            # A submit to fal's queue (`rouh/fal.py`): priced by the caller, never by the answer.
+            message, error = read_fal_submit(raw, self.status)
+            if self.price is not None and not error:
+                message["usage"] = {"priced_by": "rouh", "usd": self.price}
+        elif self.provider == FAL:
+            # A picture asked at once (`rouh/imaging_fal.py`): priced by the picture.
             message, error = read_fal_images(raw)
             if message.get("usage"):
                 message["usage"].update(resolution=getattr(self, "fal_said", {}).get("resolution", ""))
@@ -1084,6 +1147,10 @@ def priced(usage, model: str, provider: str, endpoint: str) -> float | None:
     if provider == LOCAL:
         return 0.0                     # a model on your own server costs nothing per call
     if provider == FAL:
+        # A submit to the queue is priced by the caller (`priced_by_caller`), a picture asked at
+        # once by the picture.
+        if isinstance(usage.get("usd"), (int, float)):
+            return float(usage["usd"])
         return costs.fal_image_cost(usage, model)
     if provider == OPENROUTER and isinstance(usage.get("reported_cost"), (int, float)):
         return float(usage["reported_cost"])     # OpenRouter says what each answer cost
@@ -1690,6 +1757,32 @@ def read_fal_images(raw: bytes) -> tuple[dict, dict | None]:
     if pictures:
         out["usage"] = {"images": len(pictures)}
     return out, None
+
+
+def is_fal_submit(raw: bytes) -> bool:
+    """Whether fal's answer is its queue's to a submit (a request's id), not a picture's."""
+    try:
+        body = json.loads(raw.decode("utf-8", errors="replace") or "null")
+    except ValueError:
+        return False
+    return isinstance(body, dict) and bool(body.get("request_id")) and not body.get("images")
+
+
+def read_fal_submit(raw: bytes, status: int | None = None) -> tuple[dict, dict | None]:
+    """fal's answer to a submit: the id of the request in its queue, or why it was refused."""
+    text = raw.decode("utf-8", errors="replace").strip()
+    try:
+        body = json.loads(text) if text else {}
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    if (status or 200) >= 400 or not body.get("request_id"):
+        detail = body.get("detail")
+        if isinstance(detail, list):
+            detail = "; ".join(str(d.get("msg") if isinstance(d, dict) else d) for d in detail)
+        said = str(detail or body.get("error") or body.get("message") or text[:500] or "no answer")
+        return {}, {"type": "fal_refused", "message": said}
+    return {"id": str(body["request_id"]), "stop_reason": "queued", "content": []}, None
 
 
 def read_openai_images(raw: bytes) -> tuple[dict, dict | None]:

@@ -39,7 +39,8 @@ if _missing:   # a new area of the catalogue is put on a side here when it is ma
 
 #: The model's own tools, whatever area the catalogue lists them under: Anthropic's and OpenAI's web search
 #: and web fetch, the provider's code sandbox, and pictures.
-LLM_TOOLS = frozenset({"web_search", "web_fetch", "code_execution", "make_picture", "change_picture"})
+LLM_TOOLS = frozenset({"web_search", "web_fetch", "code_execution", "make_picture", "change_picture",
+                       "make_clip"})
 
 
 def side_of(name: str, area: str | None = None) -> str:
@@ -65,6 +66,7 @@ WORDS: dict[str, str] = {
     # LLM Tools
     "web_search": "searches the web", "web_fetch": "reads a web page", "code_execution": "runs code in a sandbox",
     "make_picture": "draws a picture", "change_picture": "edits a picture", "make_video": "puts a video together",
+    "make_clip": "makes a video clip",
     # Cards and the screen
     "show_on_screen": "draws a card", "what_was_on_screen": "reads what was shown", "show_again": "shows a card again",
     "read_card": "reads a card", "recall_result": "gets an earlier result back", "revise_on_screen": "changes a card",

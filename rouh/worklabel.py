@@ -341,6 +341,11 @@ def _make_video(a):
     return (f"Putting {len(clips)} clips together into a video" if many else "Putting a video together"), _arg(a, "title")
 
 
+@_step("make_clip")
+def _make_clip(a):
+    return ("Making a premium video clip" if a.get("tier") == "premium" else "Making a video clip"), _arg(a, "prompt")
+
+
 @_step("change_picture")
 def _change_picture(a):
     if a.get("variation"):

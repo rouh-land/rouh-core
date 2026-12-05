@@ -179,6 +179,89 @@ IMAGE_PRICES = {
 }
 
 
+#: What fal (fal.ai, one key for many media models, `rouh/fal.py`) charges for a clip, per second of
+#: video made, as each model's own page on fal.ai said it on 5 December 2026: (without sound, with
+#: sound), and per resolution where the model has more than one. fal says no price in its answer,
+#: so a clip is priced here, before it is asked for, from what it asks for (`video_cost`): which is
+#: also what the spending limit is checked against before it goes out (`rouh/spending_limit.py`).
+#: A model with no sound has None for it; a resolution not listed is priced as the dearest listed.
+FAL_VIDEO_PRICES = {
+    # Kling 3.0 Standard: "$0.084 (audio off) or $0.126 (audio on)".
+    "fal-ai/kling-video/v3/standard/text-to-video": {"": (0.084, 0.126)},
+    # Kling 3.0 Pro: "$0.112 (audio off) or $0.168 (audio on)".
+    "fal-ai/kling-video/v3/pro/text-to-video": {"": (0.112, 0.168)},
+    # Kling 4.0 Flash: "$0.094 per second at 720p", 720p only, no sound.
+    "kling/v4/flash/text-to-video": {"720p": (0.094, None)},
+    # Kling 4.0: "$0.157 at 720p, $0.235 at 1080p, or $0.549 at 4K", no sound.
+    "kling/v4/text-to-video": {"720p": (0.157, None), "1080p": (0.235, None), "4k": (0.549, None)},
+    # Veo 3.1 Fast: "$0.10 without audio or $0.15 with audio" at 720p or 1080p, "$0.30 ... or $0.35" at 4k.
+    "fal-ai/veo3.1/fast": {"720p": (0.10, 0.15), "1080p": (0.10, 0.15), "4k": (0.30, 0.35)},
+    # Veo 3.1: "$0.20 without audio or $0.40 with audio" at 720p or 1080p, "$0.40 ... or $0.60" at 4k.
+    "fal-ai/veo3.1": {"720p": (0.20, 0.40), "1080p": (0.20, 0.40), "4k": (0.40, 0.60)},
+}
+
+
+#: What a picture costs on fal, per picture, by resolution where the model has more than one
+#: ("" when it has one price), as each model's page on fal.ai said it on 5 December 2026. GPT Image
+#: on fal is billed by its tokens: the figure is fal's own estimate of one picture at high quality,
+#: its default, about a square 1024. Nano Banana 2.1 is billed by its tokens too: fal's own
+#: estimates of one picture at each resolution.
+FAL_IMAGE_PRICES = {
+    "openai/gpt-image-2.6/flare/text-to-image": {"": 0.053},
+    "openai/gpt-image-2.6/flare/edit": {"": 0.06},
+    "openai/gpt-image-2.6/sunburst/text-to-image": {"": 0.053},
+    "openai/gpt-image-2.6/sunburst/edit": {"": 0.06},
+    "google/nano-banana-2.1": {"1K": 0.040, "2K": 0.059, "4K": 0.134},
+    "google/nano-banana-2.1/edit": {"1K": 0.044, "2K": 0.063, "4K": 0.138},
+    "fal-ai/nano-banana-pro": {"1K": 0.15, "2K": 0.15, "4K": 0.30},
+    "fal-ai/nano-banana-pro/edit": {"1K": 0.15, "2K": 0.15, "4K": 0.30},
+    "blackforestlabs/flux-3.1/text-to-image": {"1k": 0.03, "2k": 0.06, "4k": 0.28},
+    "blackforestlabs/flux-3.1/edit-image": {"1k": 0.03, "2k": 0.06, "4k": 0.28},
+    "blackforestlabs/flux-3.1/fast/text-to-image": {"1k": 0.015, "2k": 0.04, "4k": 0.11},
+    "blackforestlabs/flux-3.1/fast/edit-image": {"1k": 0.015, "2k": 0.04, "4k": 0.11},
+    "blackforestlabs/flux-3/klein/text-to-image": {"": 0.009},
+    "blackforestlabs/flux-3/klein/edit-image": {"": 0.009},
+}
+
+
+def fal_cost(endpoint: str, arguments: dict | None) -> float | None:
+    """What one request to fal at `endpoint` with these arguments costs, from the tables above, or
+    None when it is priced nowhere: a clip by its length, sound and resolution, a picture by its
+    resolution and how many."""
+    endpoint = str(endpoint or "").strip("/")
+    said = arguments if isinstance(arguments, dict) else {}
+    if endpoint in FAL_VIDEO_PRICES:
+        length = str(said.get("duration") or "5").rstrip("s")
+        try:
+            seconds = float(length)
+        except ValueError:
+            seconds = 5.0
+        return video_cost(endpoint, seconds, sound=bool(said.get("generate_audio")),
+                          resolution=str(said.get("resolution") or ""))
+    table = FAL_IMAGE_PRICES.get(endpoint)
+    if not table:
+        return None
+    wanted = str(said.get("resolution") or "")
+    each = table.get(wanted) or table.get(wanted.upper()) or table.get(wanted.lower()) or table.get("") \
+        or min(table.values())
+    try:
+        many = max(1, int(said.get("num_images") or 1))
+    except (TypeError, ValueError):
+        many = 1
+    return round(each * many, 6)
+
+
+def video_cost(endpoint: str, seconds: float, *, sound: bool = False,
+               resolution: str = "") -> float | None:
+    """What one clip of `seconds` costs on fal at this endpoint, or None when it is priced nowhere."""
+    table = FAL_VIDEO_PRICES.get(str(endpoint or "").strip("/"))
+    if not table:
+        return None
+    rates = table.get(resolution) or table.get("") or max(table.values(), key=lambda r: r[0])
+    rate = rates[1] if sound and rates[1] is not None else rates[0]
+    return round(float(seconds) * rate, 6)
+
+
 def _fallback() -> dict:
     """The tables above as a standard's prices say them (`modelstandard.RATES`)."""
     out = {}

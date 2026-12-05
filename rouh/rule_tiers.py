@@ -117,7 +117,7 @@ PLAN: dict[str, dict] = {
     # plan so a Rouh that takes it has them in the same place.
     "youtube": {"with": ["youtube_transcript", "youtube_search"], "topics": []},
     "linkedin": {"with": ["linkedin_search", "linkedin_profile"], "topics": []},
-    "pictures": {"with": ["make_picture", "change_picture"], "topics": []},
+    "pictures": {"with": ["make_picture", "change_picture", "make_clip"], "topics": []},
     "browser": {"with": ["browser"], "topics": []},
     "shipping": {"with": ["browser", "shipping"], "topics": []},
     "job-mail": {"with": ["assistant_job", "worker_outbox"], "topics": []},

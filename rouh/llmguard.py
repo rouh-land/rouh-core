@@ -92,7 +92,7 @@ _SDK_CLIENT = re.compile(r"^(?:Async)?(?:Azure)?(?:Anthropic|OpenAI)(?:Bedrock|V
 
 #: A provider's own address, which only a request past the SDK would need.
 _PROVIDER_HOST = re.compile(r"api\.(?:anthropic|openai|voyageai)\.com|ai\.mongodb\.com|api\.x\.ai"
-                            r"|generativelanguage\.googleapis")
+                            r"|generativelanguage\.googleapis|queue\.fal\.run")
 
 #: Folders that are never Rouh asking: the stand-ins are the far end of a request.
 _SKIP = {"testing", "__pycache__", "static", "templates", "migrations", "tests"}

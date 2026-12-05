@@ -3101,6 +3101,12 @@ class ToolRegistry:
             self._picture_tools()
         self._video_tool()
 
+        # Video clips, on fal: Kling for quick ones, Veo for premium ones with dialogue (`rouh/video.py`).
+        from . import video
+
+        if video.ready(self.cfg):
+            self._clip_tool()
+
         if getattr(self.cfg, "enable_browser", True):
             self._browser_tool()
         self._your_browser_tool()
@@ -4635,6 +4641,78 @@ class ToolRegistry:
                 f"{made.get('seconds', 0):.0f} seconds, {attachments.human_size(int(record.get('size') or 0))}). "
                 f"Give the person this link to watch it: [{record['name']}]({link}). It also shows "
                 "under your answer as a file.")
+
+    def _clip_tool(self) -> None:
+        """One tool that makes a video clip into the chat (`rouh/video.py`)."""
+        from . import video
+
+        quick = video.model_for(video.QUICK, cfg=self.cfg)
+        premium = video.model_for(video.PREMIUM, cfg=self.cfg)
+
+        def price(m, seconds, sound):
+            ask = video.ClipAsk(prompt="", model=m, seconds=seconds, shape="wide",
+                                sound=sound and m.sound, resolution=m.default_resolution)
+            return video.money(m.cost(ask))
+
+        self._own(
+            "make_clip",
+            "Make a short video clip from a description and show it in the chat, where the person "
+            "can play and download it. Use it whenever they ask you to make, generate or create a "
+            "video, a clip, an animation or a moving shot of something, and never unless they asked.\n"
+            f"Two tiers. quick (the default) is {quick.label}: cheap, a {quick.default_seconds}-second "
+            f"clip costs about {price(quick, quick.default_seconds, False)} without sound"
+            + (f", {price(quick, quick.default_seconds, True)} with it" if quick.sound else "")
+            + f". premium is {premium.label}: much better motion and light, and it makes sound with the "
+            f"picture - people speaking the lines you give them, the noise of the place, music; an "
+            f"{premium.default_seconds}-second clip with sound costs about "
+            f"{price(premium, premium.default_seconds, True)}. Use premium when the clip has dialogue or "
+            "anyone speaking, when sound matters, or when they ask for the best quality; quick for "
+            "everything else. Tell them what it cost when it is there.\n"
+            "Write the prompt as a whole description of the shot: the subject and what happens, the "
+            "setting, the camera (close-up, slow push in, drone shot), the style, the light. For "
+            "dialogue, write who says what in quotes, for example: The woman turns and says: \"We made "
+            "it.\" The model sees only the prompt, never this conversation, so write in everything the "
+            "person settled earlier. A clip takes from one to a few minutes; a frame on the screen says "
+            "where it is while it is made. To put several clips, pictures, music or a voice-over "
+            "together into one video, that is make_video, once the clips are made.",
+            {
+                "type": "object",
+                "properties": {
+                    "prompt": {"type": "string", "description": "The whole description of the clip."},
+                    "tier": {"type": "string", "enum": [video.QUICK, video.PREMIUM],
+                             "description": "quick (default) or premium (dialogue, sound, best quality)."},
+                    "seconds": {"type": "integer", "minimum": 3, "maximum": 30,
+                                "description": (f"How long. quick: {quick.seconds[0]} to {quick.seconds[-1]}, "
+                                                f"default {quick.default_seconds}. premium: "
+                                                f"{', '.join(map(str, premium.seconds))}, default "
+                                                f"{premium.default_seconds}. Others become the nearest.")},
+                    "shape": {"type": "string", "enum": list(video.SHAPES),
+                              "description": "wide 16:9 (default), tall 9:16 for a phone, square."},
+                    "sound": {"type": "boolean",
+                              "description": ("Make sound with the picture. Default: off for quick, on for "
+                                              "premium. Turn it on for quick only when they want sound.")},
+                    "model": {"type": "string", "enum": [m.id for m in video.MODELS],
+                              "description": "; ".join(f"{m.id}: {m.note}" for m in video.MODELS)
+                              + ". Leave it out unless they named one."},
+                },
+                "required": ["prompt"],
+            },
+            self._make_clip,
+            area="pictures",
+            brief="Make a short video clip from a description",
+        )
+
+    async def _make_clip(self, args, emit):
+        from . import video
+
+        chat = self.memory.answering_chat()
+        store = _files_store()
+        if store is None or not chat:
+            raise video.ClipFailed("A clip can only be made into a chat.")
+        ask = video.ask_from(args, cfg=self.cfg)
+        mark = await video.make(ask, self.cfg, store=store, chat=chat, send=emit)
+        imaging.shown([mark])
+        return video.said_for_tool(mark, ask)
 
     def _picture_in(self, chat: str, wanted: str):
         """A picture in this chat by its id or its name, or the newest one."""

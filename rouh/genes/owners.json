@@ -1497,6 +1497,15 @@
     "rouh/video_assembly.py"
    ]
   },
+  "video-clips": {
+   "name": "Video clips",
+   "what": "Rouh makes short video clips from a description through fal: Kling for quick, cheap ones and Veo for premium ones with dialogue and sound, priced and held to the spending limit, and shows them as players in the chat.",
+   "files": [
+    "rouh/video.py",
+    "rouh/fal.py",
+    "rouh/testing/fake_fal.py"
+   ]
+  },
   "linkedin-research": {
    "name": "LinkedIn research",
    "what": "Rouh searches LinkedIn by name, shows a card of candidate people to pick from, then harvests the chosen profile.",

@@ -13460,3 +13460,35 @@ body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn 
 @media (max-width: 640px) {
   .col-chat:has(#chatTabs[hidden]) .calm-myq > .ctl { height: 32px; font-size: 12.5px; }
 }
+
+/* ---------- a video clip Rouh makes (`video.make`, app/attachments.js onClip) ---------- */
+
+/* The same frame as a picture's, shaped as the clip: a wide one the width a
+   single picture takes, a tall one narrow enough to sit beside the words. */
+.clips { width: min(100%, 480px); }
+.pic.clip { width: 100%; max-height: none; }
+.pic.clip.is-tall { width: min(100%, 270px); }
+.pic.clip.is-square { width: min(100%, 360px); }
+.pic.clip.is-done { background: #000; }
+.pic.clip.is-failed { background: transparent; border: 0; }
+.clip-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.clip-wait { flex-direction: row; padding: 0 16px; text-align: left; }
+.clip-wait-words { display: grid; gap: 2px; }
+.clip-wait .pic-wait-word { color: var(--text); font-variant-numeric: tabular-nums; }
+.clip-wait-note { font-size: 11px; color: var(--dimmer); }
+/* Over the player's own controls only at the top, out of the way of play. */
+.clip-acts { top: 8px; right: 8px; }
+.clip-acts .pic-act { width: 44px; height: 44px; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .pic.clip.is-working { animation: none; }
+}
+.clip-play {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center;
+  width: 64px; height: 64px; border-radius: 50%; padding: 0 0 0 4px; cursor: pointer;
+  background: rgba(4, 7, 12, 0.72); border: 1px solid rgba(255, 255, 255, 0.24); color: #fff;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.clip-play:hover { background: rgba(4, 7, 12, 0.9); border-color: var(--accent); color: var(--accent); }
+.clip-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.clip-play[hidden] { display: none; }

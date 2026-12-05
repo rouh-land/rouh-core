@@ -64,6 +64,7 @@ export interface ServerMessages {
   ui: { spec: any; in_place?: any; };
   pictures: { set: any; state: any; rid?: any; count?: any; shape?: any; caption?: any; prompt?: any; pictures?: any; missing?: any; cost?: any; said?: any; turn_id?: any; };
   picture_partial: { set: any; slot: any; src: any; };
+  clip: { clip: string; state: 'working' | 'done' | 'failed'; stage?: string; position?: number | null; caption?: string; shape?: string; seconds?: number; prompt?: string; cost?: number | null; file?: any; said?: string; retry?: boolean; turn_id?: any; };
   card_filed: { spec: any; };
   audio_start: { turn_id: any; sample_rate: any; };
   audio_end: { turn_id: any; };

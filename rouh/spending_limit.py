@@ -483,28 +483,55 @@ def estimate(body: bytes) -> tuple[str, float] | None:
     return model, len(text) / 4 * rates["in"] / costs.PER
 
 
-async def gate(org_id: str, body: bytes, purpose: str = "") -> str | None:
+async def gate(org_id: str, body: bytes, purpose: str = "", *,
+               known: tuple[str, float] | None = None) -> str | None:
     """Before a call goes out: the words to refuse it with when the limit is reached and set to
-    stop, or None to send it. Says a dear call as it goes."""
+    stop, or None to send it. Says a dear call as it goes.
+
+    `known` is (model, dollars) for a call whose price is known before it is made, a video clip on
+    fal (`rouh/fal.py`), which is said when dear like any other, and refused when set to stop and
+    it alone would take the day or the month past its limit: a clip is paid for whole, so it is
+    never half spent the way a chat's turn can be stopped part of the way."""
     st = await current(org_id)
     if st is None:
         return None
     expensive = float(st["settings"].get("expensive") or 0)
-    if expensive > 0 and len(body) / 4 * 10.0 / 1_000_000 >= expensive:  # cheap first look: $10/M is dear
+    got = known
+    if got is None and expensive > 0 and len(body) / 4 * 10.0 / 1_000_000 >= expensive:  # $10/M is dear
         try:
             got = estimate(body)
         except Exception:  # noqa: BLE001
             got = None
-        if got and got[1] >= expensive:
-            use = purpose or "a call"
-            await _notify(f"spending-limit:dear:{use}:{st['date']}:{org_id}",
-                          "An unusually expensive call",
-                          f"Rouh is sending a call for {use} on {got[0]} that could cost up to about "
-                          f"{_money(got[1])}, over the {_money(expensive)} you asked to be told about. Less if "
-                          "most of it is read from the cache. Change this figure on What the models cost.")
+    if known is not None and st["state"] != "reached" and st["stops"]:
+        over = would_pass(st, known[1])
+        if over:
+            return over
+    if got is not None and expensive > 0 and got[1] >= expensive:
+        use = purpose or "a call"
+        less = "" if known is not None else " Less if most of it is read from the cache."
+        await _notify(f"spending-limit:dear:{use}:{st['date']}:{org_id}",
+                      "An unusually expensive call",
+                      f"Rouh is sending a call for {use} on {got[0]} that could cost up to about "
+                      f"{_money(got[1])}, over the {_money(expensive)} you asked to be told about.{less} "
+                      "Change this figure on What the models cost.")
     if st["state"] == "reached" and st["stops"]:
         return st["words"]
     return None
+
+
+def would_pass(st: dict, usd: float) -> str:
+    """The words to refuse a call of `usd` dollars with, when it alone would take today or this
+    month past its limit; "" when it fits."""
+    for which, spent, cap in (("day", st["today"], st["daily"]), ("month", st["month"], st["monthly"])):
+        if cap > 0 and spent + usd > cap:
+            left = max(0.0, cap - spent)
+            period = "today" if which == "day" else "this month"
+            limit = "daily" if which == "day" else "monthly"
+            return (f"That would cost about {_money(usd)}, and {_money(left)} is left of your {_money(cap)} "
+                    f"{limit} spending limit {period}, so Rouh did not ask for it. To go ahead, press Allow "
+                    f"${MORE:,.0f} more today or raise the limit, on What the models cost, or ask for "
+                    "something cheaper.")
+    return ""
 
 
 def refusal(request, provider: str, said: str):

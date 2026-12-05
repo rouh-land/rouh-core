@@ -645,8 +645,17 @@ function takeInFile(file) {
 //: Same shape whether the message has just been sent or has been read back
 //: from the server after a reload: name, size, and the picture itself when
 //: there is one.
+// Where a message's files go: above its words, or, in an answer whose words
+// were drawn as parts (`drawParts`, which takes the one body away), above
+// its row of buttons, or last.
+function filesAnchor(turn) {
+  if (turn.body && turn.body.parentNode === turn.turn) return turn.body;
+  return turn.turn.querySelector(':scope > .turn-acts');
+}
+
 function drawTurnFiles(turn, list) {
   if (!turn || !list || !list.length) return;
+  var anchor = filesAnchor(turn);
   // Kept on the message, for a fork taken from it while it is edited
   // (`forkFromEdit`), which draws the same files in the fork.
   turn.turn.__files = list;
@@ -654,7 +663,13 @@ function drawTurnFiles(turn, list) {
   // were drawn (`drawPictureRow`); everything else is a chip.
   var drawn = list.filter(isDrawn);
   if (drawn.length) drawPictureRow(turn, drawn);
-  list = list.filter(function (f) { return !isDrawn(f); });
+  // A clip Rouh made is a player, as it was when it arrived (`clipDone`).
+  list.filter(isClip).forEach(function (f) {
+    var rec = clipBox(f.made && f.made.shape, clipCaptionOf(f.made));
+    turn.turn.insertBefore(rec.box, anchor);
+    clipDone(rec, f, f.made && f.made.cost);
+  });
+  list = list.filter(function (f) { return !isDrawn(f) && !isClip(f); });
   if (!list.length) return;
   var box = el('div', 'turn-files');
   list.forEach(function (f) {
@@ -696,7 +711,7 @@ function drawTurnFiles(turn, list) {
     box.appendChild(chip);
   });
   // Above the words, in the same order they were sent in.
-  turn.turn.insertBefore(box, turn.body);
+  turn.turn.insertBefore(box, anchor);
 }
 
 /* --- a picture, full size --- */
@@ -1187,7 +1202,7 @@ function drawPictureRow(turn, list) {
     var files = sets[key];
     var first = files[0].made || {};
     var rec = picSet({ count: files.length, shape: first.shape, caption: picCaptionOf(first) });
-    turn.turn.insertBefore(rec.box, turn.body);
+    turn.turn.insertBefore(rec.box, filesAnchor(turn));
     rec.turn = turn.turn;
     picDone(rec, files);
   });
@@ -1218,6 +1233,177 @@ function onPictures(m) {
     picDone(rec, m.pictures || [], m.cost, m.missing);
   } else if (m.state === 'failed') {
     picFailed(rec, m.said);
+  }
+  scrollDown();
+}
+
+/* --- a video clip Rouh makes --- */
+
+/*
+ * Petar, 5 December 2026: "Video: Kling for cheap clips, Veo for premium ones
+ * with dialogue." A clip is made on fal (`rouh/video.py`) and takes from one
+ * to a few minutes, so while it is made the chat holds a frame of its shape
+ * saying where it is and how long it has been; when it is there, the frame is
+ * a player, with its download, and the line under it says which model, how
+ * long, sound or not, and what it cost. Read back after a reload, the same
+ * player is drawn from the clip's marker (`drawTurnFiles`).
+ */
+
+var CLIPS = {};
+var CLIP_RATIO = { wide: '16 / 9', tall: '9 / 16', square: '1 / 1' };
+
+// A clip a video model made (`video.make`), or a video put together from
+// clips (`video_assembly.make`, kind `video`): both are drawn as a player.
+function isClip(f) { return !!(f && f.made && (f.made.kind === 'clip' || f.made.kind === 'video')); }
+
+function clipCaptionOf(made) {
+  made = made || {};
+  if (made.caption) return made.caption;
+  var parts = [];
+  if (made.seconds) parts.push(Math.round(Number(made.seconds)) + ' s');
+  if (made.kind === 'video') parts.push('put together' + (made.from && made.from.length ? ' from ' + made.from.length : ''));
+  return parts.join(' · ');
+}
+
+function clipBox(shape, caption) {
+  var box = el('div', 'pics clips');
+  var frame = el('figure', 'pic clip is-' + (CLIP_RATIO[shape] ? shape : 'wide'));
+  frame.style.aspectRatio = CLIP_RATIO[shape] || CLIP_RATIO.wide;
+  var meta = el('div', 'pics-meta');
+  box.appendChild(frame);
+  box.appendChild(meta);
+  var rec = { box: box, frame: frame, meta: meta, caption: caption || '', started: Date.now(),
+              timer: 0, stage: '', position: null };
+  clipMeta(rec, null);
+  return rec;
+}
+
+function clipMeta(rec, cost) {
+  var line = rec.caption || '';
+  if (cost != null && cost > 0) line += (line ? ' · ' : '') + picMoney(cost);
+  rec.meta.textContent = line;
+  rec.meta.hidden = !line;
+}
+
+function clipWaitWord(rec) {
+  var s = Math.max(0, Math.round((Date.now() - rec.started) / 1000));
+  var took = Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  if (rec.stage === 'queued') {
+    return (rec.position ? 'Waiting in line at fal, number ' + (rec.position + 1) : 'Waiting in line at fal') + ' · ' + took;
+  }
+  if (rec.stage === 'working') return 'Making the clip · ' + took;
+  return 'Asking for the clip · ' + took;
+}
+
+function clipWorking(rec) {
+  var frame = rec.frame;
+  if (!frame.classList.contains('is-working')) {
+    frame.className = frame.className.replace(/\bis-(done|failed)\b/g, '') + ' is-working';
+    frame.innerHTML = '';
+    var wait = el('div', 'pic-wait clip-wait');
+    wait.setAttribute('role', 'status');
+    wait.appendChild(el('span', 'pic-spin'));
+    var words = el('span', 'clip-wait-words');
+    words.appendChild(el('span', 'pic-wait-word', ''));
+    words.appendChild(el('span', 'clip-wait-note', 'A clip takes one to a few minutes'));
+    wait.appendChild(words);
+    frame.appendChild(wait);
+  }
+  var word = frame.querySelector('.pic-wait-word');
+  if (word) word.textContent = clipWaitWord(rec);
+  if (!rec.timer) {
+    rec.timer = setInterval(function () {
+      if (!rec.box.isConnected || !rec.frame.classList.contains('is-working')) {
+        clearInterval(rec.timer);
+        rec.timer = 0;
+        return;
+      }
+      var w = rec.frame.querySelector('.pic-wait-word');
+      if (w) w.textContent = clipWaitWord(rec);
+    }, 1000);
+  }
+}
+
+function clipStop(rec) {
+  if (rec.timer) clearInterval(rec.timer);
+  rec.timer = 0;
+}
+
+function clipDone(rec, f, cost) {
+  clipStop(rec);
+  var it = picItem(f);
+  var frame = rec.frame;
+  frame.className = 'pic clip is-done is-' + ((f.made && CLIP_RATIO[f.made.shape]) ? f.made.shape : 'wide');
+  frame.innerHTML = '';
+  var vid = /** @type {HTMLVideoElement} */ (el('video', 'clip-video'));
+  vid.controls = true;
+  vid.preload = 'metadata';
+  vid.playsInline = true;
+  // At a tenth of a second, so the frame shows the clip's first picture
+  // rather than a grey box until it is played.
+  vid.src = it.url + '#t=0.1';
+  vid.setAttribute('aria-label', 'Video clip: ' + ((f.made && f.made.prompt) || it.name || 'made by Rouh'));
+  frame.appendChild(vid);
+  // A play button of the page's own over the clip: the player's controls are
+  // small and, on a phone, hidden until the clip is touched once.
+  var play = el('button', 'clip-play');
+  play.type = 'button';
+  play.setAttribute('aria-label', 'Play the clip');
+  play.title = 'Play the clip';
+  play.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  play.addEventListener('click', function () {
+    var going = vid.play();
+    if (going && going.catch) going.catch(function () { play.hidden = false; });
+    play.hidden = true;
+  });
+  vid.addEventListener('play', function () { play.hidden = true; });
+  vid.addEventListener('ended', function () { play.hidden = false; });
+  frame.appendChild(play);
+  var acts = el('div', 'pic-acts clip-acts');
+  var save = el('a', 'pic-act');
+  save.href = it.url + '?download=1';
+  save.setAttribute('download', it.name || '');
+  save.title = 'Download ' + (it.name || 'the clip');
+  save.setAttribute('aria-label', 'Download the clip');
+  save.innerHTML = ICON_SAVE;
+  acts.appendChild(save);
+  frame.appendChild(acts);
+  if (cost === undefined || cost === null) cost = f.made && f.made.cost;
+  clipMeta(rec, cost == null ? null : Number(cost));
+}
+
+function clipFailed(rec, said) {
+  clipStop(rec);
+  var frame = rec.frame;
+  frame.className = 'pic clip is-failed';
+  frame.style.aspectRatio = '';
+  frame.innerHTML = '';
+  var box = el('div', 'pics-failed');
+  box.setAttribute('role', 'alert');
+  box.appendChild(el('span', 'pics-failed-mark', '!'));
+  box.appendChild(el('span', 'pics-failed-said', said || 'The clip could not be made.'));
+  frame.appendChild(box);
+  clipMeta(rec, null);
+}
+
+/** @param {import('./protocol').FromServer<'clip'>} m */
+function onClip(m) {
+  var rec = CLIPS[m.clip];
+  if (!rec) {
+    rec = clipBox(m.shape, m.caption);
+    picPlace(rec, m);
+    CLIPS[m.clip] = rec;
+  }
+  if (m.caption) rec.caption = m.caption;
+  if (m.state === 'working') {
+    rec.stage = m.stage || rec.stage;
+    rec.position = typeof m.position === 'number' ? m.position : null;
+    clipWorking(rec);
+    clipMeta(rec, null);
+  } else if (m.state === 'done' && m.file) {
+    clipDone(rec, m.file, m.cost);
+  } else if (m.state === 'failed') {
+    clipFailed(rec, m.said);
   }
   scrollDown();
 }
@@ -1906,5 +2092,5 @@ window.addEventListener('pageshow', speakerBackFromAway);
 export { ATT_BLOCKED, ATT_MAX, ATT_SHOWABLE, attExt, attReady, attRetryButton, attSize, attTookIn,
   attUploading,
   clearAttachments, dragHasFiles, drawAttachments, drawTurnFiles, droppedFiles, dropTypes,
-  editorOpen, isDrawn, onPicturePartial, onPictures, openImage, PICS, picturesReady, sendPicture,
+  editorOpen, isDrawn, onClip, onPicturePartial, onPictures, openImage, PICS, picturesReady, sendPicture,
   speakerNudge, takeInFile, unlockAudio };

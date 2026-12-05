@@ -1585,6 +1585,12 @@ def _made_block(record: dict, made: dict, role: str) -> dict:
         text = (f"[A picture Rouh showed in the chat here: {name} (id {ident}, {size}{how} by "
                 f"{made.get('by') or 'a provider'} {made.get('model') or ''}) from the words: "
                 f"\"{made.get('prompt') or ''}\". Saved at {where}.]")
+    elif kind == "clip":
+        sound = "with sound" if made.get("sound") else "without sound"
+        text = (f"[A video clip Rouh showed in the chat here: {name} (id {ident}, "
+                f"{made.get('seconds') or '?'} seconds, {sound}, made by {made.get('label') or made.get('model') or 'a model'} "
+                f"on {made.get('by') or 'a provider'}) from the words: \"{made.get('prompt') or ''}\". "
+                f"Saved at {where}.]")
     elif kind == "area":
         text = (f"[The person painted an area of picture {made.get('from') or ''} to change, "
                 f"shown to them as {name}.]")

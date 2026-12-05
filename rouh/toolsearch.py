@@ -174,6 +174,7 @@ AREA_OF: dict[str, str] = {
     "browser": "live_browser",
     # Pictures
     "make_picture": "pictures", "change_picture": "pictures", "make_video": "pictures",
+    "make_clip": "pictures",
     # Background jobs
     "assistant_job": "jobs", "delegate_task": "jobs", "check_tasks": "jobs",
     "look_at_task": "jobs", "reply_to_task": "jobs", "read_task_log": "jobs",

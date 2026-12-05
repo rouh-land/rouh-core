@@ -1347,6 +1347,11 @@ function drawStored(e, before, last) {
   // they came, and read back they still are (fr_3f1814427840).
   if (!mine && !e.askai && sameAnswer(last, e, before)) {
     drawParts(last, e);
+    // The pictures or the clip a tool of this answer made, written as a row of
+    // their own when the turn ended: read back, they stay under it, as they
+    // were while it was answered (they were lost on a reload until 5 December
+    // 2026, because only the row's words and lines were drawn here).
+    if (e.attachments && e.attachments.length) drawTurnFiles(last, e.attachments);
     return last;
   }
   var turn = newTurn(mine ? 'You' : 'Rouh', mine ? 'user' : 'assistant', before);

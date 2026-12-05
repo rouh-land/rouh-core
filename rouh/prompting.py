@@ -121,7 +121,7 @@ SITUATIONAL = ("tools_all", "tools_any", "tools_none", "provider", "reply", "cha
 #: One not here is named as the tool is.
 TOOLS_SAID = {
     "web_search": "web search", "web_fetch": "web page", "youtube_transcript": "YouTube transcript",
-    "youtube_search": "YouTube search", "linkedin_search": "LinkedIn search", "make_picture": "picture",
+    "youtube_search": "YouTube search", "linkedin_search": "LinkedIn search", "make_picture": "picture", "make_clip": "video clip",
     "browser": "live browser", "shipping": "shipping", "read_rouh_link": "Rouh link",
     "assistant_job": "job", "worker_outbox": "job note", "send_mail": "send mail",
     "look_into": "helper (look_into)", "read_workspace": "workspace", "show_canvas": "canvas",

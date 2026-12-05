@@ -291,7 +291,7 @@ NEVERS = frozenset({
     # a job's own browser is headless, and hands a step to the live one by its report.
     "one_take", "one_give", "browser",
     # Rouh's own model doing the work: a job's own model does it, on its own subscription.
-    "look_into", "make_picture", "change_picture", "synapse_generate",
+    "look_into", "make_picture", "change_picture", "make_clip", "synapse_generate",
     # The heartbeat's own, and the owner's control of it.
     "heartbeat", "quest", "long_work", "heartbeat_end", "heartbeat_ask", "heartbeat_brief",
     "heartbeat_ledger", "heartbeat_next", "heartbeat_thread", "heartbeat_record",
