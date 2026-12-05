@@ -267,7 +267,16 @@ def _checks(who) -> dict:
         "app": (lambda: HostedApp.objects.filter(**me).exists(), "You have an app on Apps."),
         "apps_server": (lambda: AppServer.objects.filter(**me, state="ready").exists(),
                         "Your apps server has called in."),
+        "phone_paired": (lambda: _phone_paired(who), "You have a phone paired on Devices."),
     }
+
+
+def _phone_paired(who) -> bool:
+    """A phone of this person's is paired (Rouh Mobile, `rouh/mobile.py`): not a Mac or a browser."""
+    from . import mobile
+
+    phones = mobile.listed(str(who.user_id), str(who.org_id)).get("phones") or []
+    return any(p.get("state") == mobile.PAIRED and p.get("platform") in mobile.PHONES for p in phones)
 
 
 def status(who) -> dict:

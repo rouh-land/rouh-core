@@ -251,6 +251,9 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; font-weight: 650; color: var(--text);
 }
 .hh-back span { overflow-wrap: anywhere; text-align: left; }
+/* Back keeps its word whole; a long topic name in the crumbs beside it wraps instead (390 px). */
+.hh-ltop > .hh-back { flex: none; }
+.hh-ltop > .hh-crumbs { flex: 1 1 12em; min-width: 0; }
 .hh-back:hover { border-color: var(--dim); }
 .hh-crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
 .hh-crumbs li { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--dim); min-width: 0; }
@@ -409,6 +412,9 @@ a.hh-quiet, a.hh-main { text-decoration: none; }
   border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; font-weight: 650; color: var(--text);
 }
 .hh-back span { overflow-wrap: anywhere; text-align: left; }
+/* Back keeps its word whole; a long topic name in the crumbs beside it wraps instead (390 px). */
+.hh-ltop > .hh-back { flex: none; }
+.hh-ltop > .hh-crumbs { flex: 1 1 12em; min-width: 0; }
 .hh-back:hover { border-color: var(--dim); }
 .hh-crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
 .hh-crumbs li { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--dim); min-width: 0; }
@@ -726,3 +732,6 @@ a.hh-away-btn svg { color: var(--dim); }
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); pointer-events: none;
 }
 .hh-shot-wait .hh-dot, .hh-shot-wait .hh-ring { visibility: hidden; }
+/* On a phone the orb and its cost pill float over the bottom-left of a tip: room under the last words
+   lets every line scroll clear of them (trial 1133). */
+@container hhbody (max-width: 560px) { .hh-lesson { padding-bottom: 104px; } }

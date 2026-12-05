@@ -746,6 +746,7 @@
       "Pick a mode: Best answers every chat on Smart, Saver every chat on Cheaper, and Balanced lets Rouh pick Cheaper when a message is easy.",
       "Saver puts every use paid per use on Cheaper too, and warns that unattended work on the cheap model can make mistakes.",
       "Each tier, Cheaper and Smart, has a model; every use of an AI in Rouh is on one of them.",
+      "Under Providers, your own server lets chats and background jobs use a model running on your own computer, such as Ollama or LM Studio, and your own picture server does the same for pictures. They cost nothing per answer.",
       "Or say what you want, and Rouh changes the setting for you."
      ],
      "says": [
@@ -1528,11 +1529,13 @@
       "Describe the picture and send it. The x on the Picture bar, Stop making a picture, goes back to talking.",
       "Or just ask for a picture in words, typed or spoken.",
       "To change part of one, open the picture full size and press Change an area. Paint over the part, say what should be there instead, and press Change it. The original is kept.",
+      "To keep a face or a logo, attach a photo and say so, such as use this photo of me. Or open a picture full size and press Use in a new picture. Rouh says which picture models can take that many pictures to draw from.",
       "If no picture service is set up, Make a picture is greyed out and says why."
      ],
      "says": [
       "Draw a watercolour of a lighthouse at dusk.",
-      "Make the sky in that picture stormy."
+      "Make the sky in that picture stormy.",
+      "Use this photo of me and put me on a beach at sunset."
      ],
      "talk": true,
      "glyph": "picture"
@@ -1887,20 +1890,20 @@
       "h": 562
      },
      "summary": [
-      "Your Rouh at an address of its own, so your phone reaches it as easily as your desk does."
+      "Two ways to have Rouh on your phone: the Rouh Mobile app on an iPhone, or Rouh's own address in the phone's browser, which works on any phone."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Your Rouh.",
-      "Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
+      "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy, Connections, Devices, then Add phone or Mac, and scan the code with the app. The topic Mobile and your devices has every step.",
+      "For the browser: open the menu, then Anatomy, then Your Rouh. Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
       "Press Show sign-in code and scan it with your phone's camera: it signs you in once, for ten minutes. Then use Share, Add to Home Screen, to keep it like an app.",
       "On the phone, the chat and the canvas take turns, and the orb in the bottom-left corner opens the menu, as on a desk."
      ],
      "says": [
-      "How can I reach you from the browser on my phone?"
+      "How can I reach you from my phone?"
      ],
      "connection": {
       "key": "",
-      "needs": "A Rouh connected to rouh.land. If this Rouh has no relay, the page says so and there is no address to turn on."
+      "needs": "For the browser, a Rouh connected to rouh.land: if this Rouh has no relay, the page says so and there is no address to turn on. For the app, an iPhone."
      },
      "open": {
       "label": "Your Rouh",
@@ -1947,6 +1950,35 @@
      "tag": "Setup"
     },
     {
+     "id": "chat-apps",
+     "title": "Talk to Rouh on iMessage, WhatsApp, Signal or Discord",
+     "minutes": 5,
+     "tag": "Setup",
+     "optional": true,
+     "summary": [
+      "Besides Telegram, Rouh can talk with you in iMessage, WhatsApp, Signal and Discord. What you write there goes to your main chat, and Rouh answers in the same app."
+     ],
+     "how": [
+      "Open the menu, then Anatomy, then Connections, and pick the app. Each page lists its steps.",
+      "iMessage needs a Mac that stays on, signed in with an Apple ID of Rouh's own, never yours, and running the free BlueBubbles server. Paste its address and password and your own number, and press Save: Rouh writes to your iPhone to show it works.",
+      "A trusted contact you link on the page can write to Rouh too, and is handled as by email. Anyone else is ignored, and group chats are passed over.",
+      "Rouh can also send an iMessage for you to anyone you name, after you say yes."
+     ],
+     "says": [
+      "Send an iMessage to Ana saying I am running ten minutes late."
+     ],
+     "connection": {
+      "key": "",
+      "needs": "For iMessage, a Mac that stays on, with an Apple ID of Rouh's own. For the others, an account in that app."
+     },
+     "open": {
+      "label": "iMessage",
+      "href": "/anatomy/connections/imessage"
+     },
+     "talk": true,
+     "glyph": "send"
+    },
+    {
      "id": "icloud-contacts",
      "title": "Bring in your iCloud contacts",
      "minutes": 4,
@@ -1983,11 +2015,290 @@
      "tag": "Setup"
     }
    ],
-   "topics": "Google mail and calendar, new mail alerts, your phone, Telegram, iCloud contacts"
+   "topics": "Google mail and calendar, new mail alerts, your phone, Telegram, iMessage, WhatsApp, Signal and Discord, iCloud contacts"
+  },
+  {
+   "id": "mobile",
+   "n": 5,
+   "title": "Mobile and your devices",
+   "topics": "The Rouh Mobile app, pairing, notifications, Face ID approvals, what Rouh may ask your phone, photos, saved places, what it cannot do yet, Rouh for Mac and your own Chrome",
+   "lessons": [
+    {
+     "id": "mobile-install",
+     "title": "Install Rouh Mobile on your iPhone",
+     "minutes": 3,
+     "tag": "Setup",
+     "summary": [
+      "Rouh Mobile is Rouh's own iPhone app. It shows the same Rouh you use in a browser, and adds what only a phone can do: notifications that arrive with the app closed, approvals with Face ID, and, when you allow it, the phone's camera, photos and location.",
+      "In TestFlight and the App Store it is called Rouh Lives; on your home screen it is just Rouh. For now it is installed through TestFlight, Apple's app for trying an app before it is in the App Store. It is for iPhone only: Android comes later."
+     ],
+     "how": [
+      "Install TestFlight from the App Store.",
+      "Open the TestFlight invite for Rouh Lives, sent to the email of your Apple ID, and press Install. TestFlight offers each newer version by itself.",
+      "Open Rouh on the phone. It asks you to scan a pairing code, which Rouh shows on your computer: that is the next tip."
+     ],
+     "connection": {
+      "key": "",
+      "needs": "An iPhone, and an invite to Rouh Lives in TestFlight until it is in the App Store."
+     },
+     "glyph": "phone"
+    },
+    {
+     "id": "mobile-pair",
+     "title": "Pair your phone with Rouh",
+     "minutes": 3,
+     "summary": [
+      "Pairing keeps your phone signed in to your Rouh, and makes it the only phone that can approve things as you. It uses a key made inside the phone's secure chip, which never leaves it."
+     ],
+     "how": [
+      "On your computer, open the menu, then Anatomy, then Connections, then Devices, and press Add phone or Mac. A code appears. It works once, for 5 minutes.",
+      "In Rouh on the phone, press Scan and point it at the code.",
+      "The phone shows up on Devices with a key print, a short code. Check it is the same as the one on the phone, then press Confirm. Press Refuse for anything you did not just pair.",
+      "On the phone, allow notifications. Back on Devices, press Send a test: it arrives within a few seconds. The next tip says what notifications bring.",
+      "Each phone on Devices has Rename and Remove. Remove cuts it off at once: its next request is refused and it is signed out.",
+      "What Rouh may then ask your phone, and how you limit it, is in the tip What Rouh can ask your phone, later in this topic."
+     ],
+     "says": [
+      "Is my phone paired, and when did you last reach it?"
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "detect": "phone_paired",
+     "talk": true,
+     "glyph": "link"
+    },
+    {
+     "id": "mobile-notify",
+     "title": "Get Rouh's notifications on your phone",
+     "minutes": 2,
+     "summary": [
+      "Once your phone is paired, what Rouh would tell you reaches it as a notification: a decision waiting for you, a finished job, a reminder, a message."
+     ],
+     "how": [
+      "Each notification is sealed (encrypted) for your phone alone before it leaves Rouh. It travels through Rouh's push relay to Apple, and neither of them can read it. Only your phone can open it.",
+      "Press a notification and the app opens on the exact page it is about, already signed in.",
+      "If a notification cannot be opened, the phone says only Rouh needs you, and nothing else.",
+      "If no phone can take a notification, Rouh sends it to Telegram instead, when Telegram is connected."
+     ],
+     "says": [
+      "Remind me in ten minutes to call the bank."
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "talk": true,
+     "glyph": "bell"
+    },
+    {
+     "id": "mobile-approve",
+     "title": "Approve from the lock screen with Face ID",
+     "minutes": 2,
+     "summary": [
+      "When Rouh needs your yes, such as before it sends an email for you, the question comes to your phone. You can answer it from the lock screen, without opening a computer."
+     ],
+     "how": [
+      "Press and hold the notification. It shows the question and what will happen.",
+      "Press Approve and look at the phone: Face ID signs your answer with the phone's own key. Decline says no.",
+      "Rouh checks the signature, and that the question is still the one your phone showed you. If anything changed since, the answer is refused and you are asked again.",
+      "The decision then says it was answered on your phone."
+     ],
+     "says": [
+      "What is waiting for my yes?"
+     ],
+     "talk": true,
+     "glyph": "decision"
+    },
+    {
+     "id": "mobile-commands",
+     "title": "What Rouh can ask your phone",
+     "minutes": 4,
+     "summary": [
+      "Rouh can ask your paired iPhone for 15 things, each only when a piece of work needs it. Every request passes two locks: the iPhone's own permission, which it asks for the first time, and yours on Devices, set for each phone and each of the 15. Everything starts at Ask each time, so nothing runs until you say yes on the phone; the next tip shows where you change that.",
+      "Here they are, in the groups Devices shows them in."
+     ],
+     "sections": [
+      {
+       "title": "This phone",
+       "text": [
+        "Battery, network, app version, Focus: how the phone is doing, such as Battery 64%, Wi-Fi. Focus says unknown for now.",
+        "Send your clipboard when you tap: Rouh asks, and only your tap sends what you copied."
+       ]
+      },
+      {
+       "title": "Camera",
+       "text": [
+        "Take one photo, front or back. Scan a document into a PDF, with the pages flat and cropped. Record a short video, up to 30 seconds.",
+        "All three need you on the screen: Rouh can never take a photo without your finger on the shutter."
+       ]
+      },
+      {
+       "title": "Photos",
+       "text": [
+        "Your newest photos or screenshots, such as the screenshot you just took. Or the photos you choose yourself in the picker."
+       ]
+      },
+      {
+       "title": "Location",
+       "text": [
+        "Where the phone is now, with how accurate that is. iPhone does not always let an app answer this in the background, so it is best effort.",
+        "Watch your saved places for arrive and leave: see the tip Saved places, later in this topic."
+       ]
+      },
+      {
+       "title": "Contacts, calendar, reminders, motion",
+       "text": [
+        "Find contacts by name, number or email. Events in a time range. Your Apple Reminders. Walking, driving or still, and your steps today."
+       ]
+      },
+      {
+       "title": "Adds to your phone",
+       "text": [
+        "Add an event to the phone's calendar, or a reminder to Apple Reminders. Rouh first shows you exactly what it will add, and adds it only after you approve with Face ID on the phone. A yes given on a computer does not count for these."
+       ]
+      }
+     ],
+     "says": [
+      "What can you ask my phone?",
+      "Ask my phone how much battery it has."
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "talk": true,
+     "glyph": "phone"
+    },
+    {
+     "id": "mobile-grants",
+     "title": "Choose what Rouh may ask your phone",
+     "minutes": 3,
+     "summary": [
+      "On Devices, each phone has What Rouh may ask: each of the 15 with Off, Ask each time or Allowed. Everything starts at Ask each time, and every request is listed, so you always see what Rouh asked and why."
+     ],
+     "how": [
+      "Open Devices (menu, Anatomy, Connections, Devices) and open What Rouh may ask under your phone.",
+      "Off: Rouh never asks for it. Ask each time: the phone shows the request, and you press Allow once or Not now. Allowed: Rouh may ask in the background, without bothering you.",
+      "The camera, the picker, the clipboard and the two that add to your phone can never be Allowed: they always need you.",
+      "The phone keeps its own signed copy of your choices, and refuses anything not allowed there, even if Rouh sent it.",
+      "What Rouh asked lately lists every request: when, why, for which task, and what came back. Turn off next to one stops that kind of request at once. In the app, What Rouh asked this phone shows the same, with Revoke this command.",
+      "Ask for its status now tries it out. You get the phone's answer, or a plain timeout: Rouh never makes up an answer it did not get."
+     ],
+     "says": [
+      "What did you ask my phone today, and why?"
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "talk": true,
+     "glyph": "shield"
+    },
+    {
+     "id": "mobile-photo",
+     "title": "Ask your phone for a photo",
+     "minutes": 2,
+     "summary": [
+      "The quickest way to get a receipt, a document or a broken part into a task: ask, and the request comes to your phone with what it is for."
+     ],
+     "how": [
+      "Say what you need, and for which task, in any chat.",
+      "Your phone shows the request with Take photo, Choose photo and Not now. Take photo opens the camera with Rouh's words above it; a document uses the scanner.",
+      "The photo goes only to your own Rouh, straight onto that task. Rouh reads it and says what it understood, such as the amount and the date, so you can check it."
+     ],
+     "says": [
+      "Ask my phone for a photo of the dinner receipt, for task 58."
+     ],
+     "talk": true,
+     "glyph": "camera"
+    },
+    {
+     "id": "mobile-places",
+     "title": "Saved places: when you arrive or leave",
+     "minutes": 3,
+     "optional": true,
+     "summary": [
+      "Name the places that matter, such as Home or Office, and the phone tells Rouh when you arrive or leave, even with the app closed."
+     ],
+     "how": [
+      "On Devices, under Saved places, write a name, the latitude and longitude, and a radius in metres, and press Add place.",
+      "Press Send these places to your phone. The phone needs Location set to Always for this.",
+      "Each place shows when you last arrived or left.",
+      "The coordinates stay in your Rouh. Anyone else is only ever told a place's name, such as arrived at Office, never where it is."
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "glyph": "pin-place"
+    },
+    {
+     "id": "mobile-limits",
+     "title": "What the phone app cannot do yet",
+     "minutes": 2,
+     "summary": [
+      "Rouh Mobile is new. This is what it does not do, so you are not left waiting for it."
+     ],
+     "how": [
+      "Shortcuts and Siri, talking to Rouh by voice in the app, sending things to Rouh from other apps' Share menu, and widgets are not built yet.",
+      "Android is not ready yet: Rouh Mobile is for iPhone only for now.",
+      "No iPhone app may read other apps' notifications or your text messages, so Rouh cannot either.",
+      "Waking the phone in the background is up to iPhone. When the phone does not answer within 25 seconds, Rouh sends you a normal notification instead.",
+      "Pairing, sealed notifications and opening a notification's page have been tried on a real iPhone. The 15 requests have been tried on a simulated phone, not yet on a real one: if one misbehaves, say so in a chat."
+     ],
+     "glyph": "flag"
+    },
+    {
+     "id": "mac-companion",
+     "title": "Rouh for Mac: your folders and Touch ID",
+     "minutes": 3,
+     "optional": true,
+     "summary": [
+      "Rouh for Mac, in the menu bar, joins your Mac to your Rouh the way the phone app does. Rouh can then find, read and file documents in the folders you connect, and nowhere else."
+     ],
+     "how": [
+      "Pair it from Devices: press Add phone or Mac, then Open in Rouh for Mac (or Copy link), and press Confirm when the key prints match.",
+      "In Rouh for Mac, connect the folders Rouh may reach, such as Downloads and Documents. Listing and searching them is allowed from the start; reading a file asks each time.",
+      "Every change, such as moving a file, waits for your approval with Touch ID, in the menu bar or a notification, and has Undo.",
+      "Watch a folder, and Rouh suggests where each new download belongs within seconds.",
+      "In Finder, right-click a file and choose Services, Send to Rouh: it becomes a task with the file on it. Option-Command-R asks Rouh from anywhere.",
+      "It comes with the next Rouh for Mac update: if Rouh for Mac has nothing to pair, update it first. Using the Mac's own apps for you, app by app, is still being tested."
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "glyph": "laptop"
+    },
+    {
+     "id": "your-browser",
+     "title": "Let Rouh work in your own Chrome",
+     "minutes": 3,
+     "optional": true,
+     "summary": [
+      "Rouh in Your Browser, a Chrome extension, lets Rouh work in your own Chrome, on sites where you are already signed in, without ever seeing your passwords. The Live browser is Rouh's own browser; this is yours."
+     ],
+     "how": [
+      "Pair it like a phone: on Devices press Add phone or Mac, and put the code into the extension. Its card on Devices says Online while Chrome is open.",
+      "Rouh works only on the sites you allow, in a Rouh tab group of its own. The first time it needs a site, the extension asks you, and says why.",
+      "Reading a site and doing things on it are allowed separately, site by site. Anything that sends, books or pays waits for your approval in the extension.",
+      "On Devices, a site can be made read only or turned off in one press. Allowing more is done only in the extension's side panel.",
+      "In the side panel, Tell Rouh sends what you write, with the tab you are on, to your main chat.",
+      "It is not in the Chrome Web Store yet."
+     ],
+     "open": {
+      "label": "Devices",
+      "href": "/anatomy/connections/devices"
+     },
+     "glyph": "globe"
+    }
+   ]
   },
   {
    "id": "everyday",
-   "n": 5,
+   "n": 6,
    "title": "Everyday wins",
    "lessons": [
     {
@@ -2331,6 +2642,24 @@
      "glyph": "search"
     },
     {
+     "id": "make-video",
+     "title": "Put a video together",
+     "minutes": 2,
+     "summary": [
+      "Rouh can join the clips, pictures, music and a voice-over in a chat into one video."
+     ],
+     "how": [
+      "Attach the clips, pictures and music to the chat, or have Rouh make the pictures there.",
+      "Say the order, the music, and what the voice-over should say. Rouh can say it in its own voice, or use a recording you attach.",
+      "The video is kept with the chat's files and plays in the browser. The first one takes a little longer, while Rouh sets up its video tool. Music from Spotify cannot go into a video."
+     ],
+     "says": [
+      "Make one video of these three clips with the song I attached, and say Happy birthday Ana at the start."
+     ],
+     "talk": true,
+     "glyph": "video"
+    },
+    {
      "id": "browser",
      "title": "Have Rouh use a website while you watch",
      "minutes": 3,
@@ -2345,9 +2674,10 @@
      ],
      "how": [
       "Say what to do and on which site.",
-      "Watch it work in the Live browser (menu, Now, Live browser).",
+      "Watch it work in the Live browser: menu, Now, Live browser. It is always there; while Rouh waits for you it says Waiting for you, with a red dot.",
       "When it needs you, for a login, a code or a payment, press Take control, do that part, then press Hand back.",
-      "Rouh never types your passwords and never presses the final Book or Pay for you."
+      "Rouh never types your passwords and never presses the final Book or Pay for you.",
+      "You can take it over at any time, not only when Rouh asks."
      ],
      "says": [
       "Find a table for two on Friday evening on a restaurant's own website, and stop before booking."
@@ -2358,13 +2688,33 @@
      },
      "talk": true,
      "glyph": "globe"
+    },
+    {
+     "id": "shop",
+     "title": "Find something to buy",
+     "minutes": 2,
+     "optional": true,
+     "summary": [
+      "Ask for a product, and Rouh first searches the catalog of shops on Shopify, then shows what it found with pictures, prices, stock and delivery."
+     ],
+     "how": [
+      "It is new: turn it on in Evolution, Mutations, Shop from Shopify's catalog.",
+      "Say what you want, and your price limit.",
+      "Press Pick this under the one you want. Picking buys nothing.",
+      "Rouh then goes to that shop's own checkout in the Live browser, and pays only after you approve the purchase."
+     ],
+     "says": [
+      "Find me wireless earbuds under 80 euros that ship here."
+     ],
+     "talk": true,
+     "glyph": "card"
     }
    ],
-   "topics": "Reminders, email, calendar, morning brief, contacts, lights, looking things up"
+   "topics": "Reminders, email, calendar, morning brief, contacts, lights, looking things up, videos, shopping"
   },
   {
    "id": "tasks",
-   "n": 6,
+   "n": 7,
    "title": "Work with tasks",
    "lessons": [
     {
@@ -2620,7 +2970,7 @@
   },
   {
    "id": "delegate",
-   "n": 7,
+   "n": 8,
    "title": "Let Rouh work for you",
    "lessons": [
     {
@@ -2939,7 +3289,7 @@
   },
   {
    "id": "apps",
-   "n": 8,
+   "n": 9,
    "title": "Your apps",
    "topics": "Apps Rouh builds for you, a server of your own, setting it up, changing and rolling back",
    "lessons": [
@@ -3050,7 +3400,7 @@
   },
   {
    "id": "yours",
-   "n": 9,
+   "n": 10,
    "title": "Make it yours",
    "lessons": [
     {
@@ -3251,7 +3601,7 @@
   },
   {
    "id": "security",
-   "n": 10,
+   "n": 11,
    "title": "Security",
    "lessons": [
     {
@@ -3671,7 +4021,7 @@
   },
   {
    "id": "power",
-   "n": 11,
+   "n": 12,
    "title": "Power user",
    "lessons": [
     {
@@ -3690,7 +4040,8 @@
      "how": [
       "Open Synapse (menu, Anatomy, under Behaviour).",
       "Open a dataset to see what is in it.",
-      "Ask what Rouh knows about someone, and where it learned it."
+      "Ask what Rouh knows about someone, and where it learned it.",
+      "When you decide something new, Rouh keeps the new choice as the current one and marks the old one replaced, so it is not offered again. It keeps facts about the old choice, such as its price."
      ],
      "says": [
       "What do you know about my accountant?",
@@ -3781,6 +4132,35 @@
      "tag": "Setup"
     },
     {
+     "id": "teams",
+     "title": "Connect Microsoft Teams",
+     "minutes": 6,
+     "tag": "Setup",
+     "optional": true,
+     "summary": [
+      "Read, search and post in your Microsoft Teams chats and channels from Rouh."
+     ],
+     "how": [
+      "Open the menu, then Anatomy, then Connections, then Microsoft Teams.",
+      "An administrator of your Microsoft 365 organisation registers an app once, by the four steps on the page, and pastes its client ID, tenant ID and client secret.",
+      "Press Connect and sign in on Microsoft's own page. If a permission waits for your administrator's consent, the page names it, with the link to give it; Check now picks it up.",
+      "Rouh posts in Teams in your name only after you say yes."
+     ],
+     "says": [
+      "What did the team say in Teams about the budget today?"
+     ],
+     "connection": {
+      "key": "",
+      "needs": "A Microsoft 365 account, and an administrator who can register an app in Microsoft Entra."
+     },
+     "open": {
+      "label": "Microsoft Teams",
+      "href": "/anatomy/connections/teams"
+     },
+     "talk": true,
+     "glyph": "hash"
+    },
+    {
      "id": "payments",
      "title": "Set up payments and Stripe",
      "minutes": 4,
@@ -3853,6 +4233,31 @@
      "talk": true,
      "glyph": "plug",
      "tag": "Setup"
+    },
+    {
+     "id": "skills",
+     "title": "Give Rouh a ready-made skill",
+     "minutes": 3,
+     "optional": true,
+     "summary": [
+      "People share thousands of skills: ready instructions that teach an AI agent one job, such as making a spreadsheet report. Rouh can search them, check them and install one, so every job it starts can use it."
+     ],
+     "how": [
+      "Open the menu, then Anatomy, then Connections, then Skills.",
+      "Search in plain words. The results mix abilities from the Gene Pool and skills from the open skill pools, each labelled with what it is.",
+      "Before a skill comes in, Rouh checks its licence and reads every file for danger. A skill with no licence, or a dangerous one, is not installed.",
+      "When nothing fits, Build it, always last in the list, has Rouh build the ability itself.",
+      "Remove sets a skill aside, with Undo."
+     ],
+     "says": [
+      "Find a skill for making Excel reports."
+     ],
+     "open": {
+      "label": "Skills",
+      "href": "/anatomy/connections/skills"
+     },
+     "talk": true,
+     "glyph": "egg"
     },
     {
      "id": "cloudflare",
@@ -3993,7 +4398,7 @@
      "glyph": "egg"
     }
    ],
-   "topics": "Rouh's memory up close, your team's tools: meetings and Slack, payments, domains, changing Rouh itself; all optional"
+   "topics": "Rouh's memory up close, your team's tools: meetings, Slack and Teams, payments, domains, new skills, models on your own computer, changing Rouh itself; all optional"
   }
  ],
  "features": [
@@ -4091,7 +4496,10 @@
   "incognito": "<path d=\"M3 11h18M6 11l1.5-5h9L18 11\"/><circle cx=\"7.5\" cy=\"16\" r=\"2.5\"/><circle cx=\"16.5\" cy=\"16\" r=\"2.5\"/><path d=\"M10 16h4\"/>",
   "coins": "<ellipse cx=\"12\" cy=\"7\" rx=\"7\" ry=\"3\"/><path d=\"M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7\"/><path d=\"M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5\"/>",
   "chart": "<path d=\"M4 20V4M4 20h16\"/><path d=\"M8 16v-4M12 16V8M16 16v-6\"/>",
-  "server": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"7\" rx=\"1.5\"/><rect x=\"4\" y=\"13\" width=\"16\" height=\"7\" rx=\"1.5\"/><path d=\"M8 7.5h.01M8 16.5h.01M12 7.5h5M12 16.5h5\"/>"
+  "server": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"7\" rx=\"1.5\"/><rect x=\"4\" y=\"13\" width=\"16\" height=\"7\" rx=\"1.5\"/><path d=\"M8 7.5h.01M8 16.5h.01M12 7.5h5M12 16.5h5\"/>",
+  "camera": "<path d=\"M4 8h3l1.5-2.5h7L17 8h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>",
+  "laptop": "<rect x=\"5\" y=\"5\" width=\"14\" height=\"10\" rx=\"1.5\"/><path d=\"M2.5 18.5h19\"/>",
+  "pin-place": "<path d=\"M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.3\"/>"
  },
  "without_chat_note": "A lesson whose things to say need the chat says so while the chat cannot answer (review 51, problem 372): its own `without_chat` words when it has them, else the way to its own page (`open`), else that it waits for the chat."
 }

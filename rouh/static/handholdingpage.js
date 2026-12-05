@@ -1288,10 +1288,14 @@
     var c = l.connection;
     var box = el('div', 'hh-conn');
     var s = c.key ? status(c.key) : null;
-    var row = el('div', 'hh-conn-row');
-    row.appendChild(el('span', 'hh-k', 'This connection now'));
-    if (s) { row.appendChild(badge(s)); } else { row.appendChild(el('span', 'hh-k', 'Rouh cannot see this one for itself: tick it when it works.')); }
-    box.appendChild(row);
+    // Only a connection Rouh can see has a state to show; one it cannot see shows what it needs alone
+    // (trial 1133: "tick it when it works" named a tick box that is not there).
+    if (s) {
+      var row = el('div', 'hh-conn-row');
+      row.appendChild(el('span', 'hh-k', 'This connection now'));
+      row.appendChild(badge(s));
+      box.appendChild(row);
+    }
     if (s && s.said) { box.appendChild(el('p', 'hh-said hh-said-' + s.kind, s.said)); }
     if (c.needs) {
       var dl = el('dl', 'hh-facts');
