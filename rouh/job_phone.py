@@ -149,6 +149,17 @@ def stuck_text(title: str, why: str, link: str, *, whole: bool = False,
     return "\n".join(lines + _links(link, chat))
 
 
+def stopped_text(title: str, why: str, link: str, *, whole: bool = False,
+                 chat: str = "") -> str:
+    """The message for a job that stopped before it finished, with nothing for the person
+    to do about it but know (`one_jobs.cut_short`). As in `page_text`."""
+    lines = [f"⏹ Stopped: {_short(title, 120) or 'a job'}"]
+    said = _short(why, None if whole else SUMMARY)
+    if said:
+        lines.append(said)
+    return "\n".join(lines + _links(link, chat))
+
+
 def _said(text: str) -> str:
     return hashlib.sha256(str(text or "").strip().encode("utf-8")).hexdigest()[:12]
 
@@ -180,6 +191,9 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
     if kind in ("needs_you", "unfinished"):
         why = str(result.get("reason") or "")
         return "stuck", stuck_text(title, why or summary, run, whole=whole, chat=talk)
+    if kind == "cut_short":
+        return "stopped", stopped_text(title, str(result.get("reason") or summary), run,
+                                       whole=whole, chat=talk)
     if kind == "change":
         sha = str(result.get("sha") or "")[:7]
         if not result.get("live"):
@@ -217,6 +231,19 @@ def claim(job_id: str, what: str) -> bool:
     except IntegrityError:
         return False
     return True
+
+
+def told(job_id: str) -> bool:
+    """Whether anything of this job's report was ever said: its one message (`claim`) or its
+    report (`one_jobs.OneLander.report`, which claims ``reported`` once it has drawn or said it).
+    False when it cannot be read, so a doubt is told rather than kept quiet."""
+    from .models.memory import AppState
+
+    try:
+        return AppState.objects.filter(key__startswith=f"{CLAIM}{job_id}:").exists()
+    except Exception:  # noqa: BLE001 - a doubt is told
+        log.exception("could not read whether job %s was reported", job_id)
+        return False
 
 
 async def send(telegram, job_id: str, what: str, text: str) -> str:

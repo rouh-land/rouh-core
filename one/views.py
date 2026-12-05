@@ -112,6 +112,26 @@ def between_turns(run: dict[str, Any]) -> bool:
                               and bool(run.get("paused_at")))
 
 
+def cut_off(run: dict[str, Any], how: str) -> bool:
+    """Whether a run of Claude Code went away by itself in the middle of a turn.
+
+    Claude Code can leave with exit code 0 while it is still working: its session ends
+    (``agent.ended``, reason "other") and the process goes, tidily, with nothing having
+    asked it to and nothing on its prompt. The exit code says nothing went wrong; the run
+    says its turn never ended. On 5 December 2026 run 3fd049d1 went that way 90 seconds
+    into a fix to the native app, was called done with nothing saved, archived, and its
+    checkout removed, and the chat that asked for it never heard a word.
+
+    So a run nobody asked to end, that nobody had taken over, that had not finished its
+    turn (`between_turns`), is cut off: never done, and started again in its own
+    conversation like any other process that stopped by itself (``Runs._on_exit``).
+    A run of Codex is left out: its turn's end is read from its session file after the
+    process, so the order of the two says nothing.
+    """
+    return (how == "exited" and run.get("kind") == "agent" and not run.get("driver")
+            and agents.engine_of(run.get("engine")) != "codex" and not between_turns(run))
+
+
 def work_left(body: dict[str, Any]) -> str:
     """What a run left behind that never reached its target branch, in words.
 
@@ -189,7 +209,7 @@ def ended_state(run: dict[str, Any], how: str, code: int | None, signal: int | N
     state = "failed"
     if how not in BY_ITSELF:
         state = "done"
-    elif signal is None and code in (0, None):
+    elif signal is None and code in (0, None) and not cut_off(run, how):
         state = "done"
     elif stopped(signal, code) and delivered(run):
         state = "done"

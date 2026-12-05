@@ -752,8 +752,31 @@ def next_woken():
     return prompt, 0
 
 
+def cut_off():
+    """The session ends by itself, mid-turn, exit code 0 (``CUTOFF``)."""
+    hook("SessionEnd", reason="other")
+    os._exit(0)
+
+
+def cut_off_again():
+    """Whether this start of the session is one ``CUTOFF`` said would end by itself too."""
+    try:
+        with open(TRANSCRIPT + ".cutoff") as fh:
+            left = int(fh.read().strip() or 0)
+    except (OSError, ValueError):
+        return False
+    if left <= 0:
+        return False
+    with open(TRANSCRIPT + ".cutoff", "w") as fh:
+        fh.write(str(left - 1))
+    return True
+
+
 def work(prompt):
     """Carry out one prompt, then end the turn, doing any follow-up the Stop hook gives."""
+    if cut_off_again():
+        prompted(prompt)
+        cut_off()
     said = None
     again = False
     tidying = 0.0
@@ -808,6 +831,15 @@ def work(prompt):
                 said = f"You answered: {read_line()}"
             elif line.startswith("CRASH: "):
                 sys.exit(int(line[7:]))
+            elif line.startswith("CUTOFF: "):
+                # As run 3fd049d1 went on 5 December 2026: the session ends ("other") and the
+                # process exits 0 in the middle of the turn, with nothing asking it to. And
+                # again on each of the next n-1 starts of this session, before any work.
+                left = int(line[8:] or 1) - 1
+                if left > 0:
+                    with open(TRANSCRIPT + ".cutoff", "w") as fh:
+                        fh.write(str(left))
+                cut_off()
             elif line.startswith("LINES: "):
                 out("".join(f"line {i:02d}\n" for i in range(1, int(line[7:]) + 1)))
             elif line.startswith("SUGGEST: "):

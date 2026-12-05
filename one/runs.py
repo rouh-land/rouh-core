@@ -47,13 +47,17 @@ from . import agents, billing, codex_signin, codexhome, drops, rules, sealed, su
 from .documents import DocumentsError
 from .hookbodies import CLOSING_TEXT
 from .terminals import read_exit, session_alive
-from .views import (API_ERROR, ENDED, OVER_COST, OVER_MEMORY, between_turns, delivered,
+from .views import (API_ERROR, ENDED, OVER_COST, OVER_MEMORY, between_turns, cut_off, delivered,
                     ended_state, work_left)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .program import Program
 
 log = logging.getLogger("one.runs")
+
+#: Why a run is over that went away in the middle of its turn and could not be carried on
+#: (`views.cut_off`): said on the run, to the phone, and by Rouh in the chat it came from.
+CUT_OFF_WHY = "it was interrupted on our side, not by anything you did, and could not be restarted"
 
 #: Claude Code's own questions on its screen that only a terminal can answer.
 TERMINAL_QUESTIONS = frozenset({"permission_prompt", "elicitation_dialog", "agent_needs_input"})
@@ -2510,6 +2514,11 @@ class Runs(_RunInteraction):
         # out; the number itself is kept below either way.
         died_badly = ended_state(run, how or "exited", code, sig) == "failed"
         what = f"signal {sig}" if sig is not None else f"exit code {code}"
+        # Gone with exit code 0 in the middle of its turn (`views.cut_off`): a failure to
+        # carry on from, never a finish, and said as what it was rather than as a number.
+        cut = how is None and cut_off(run, "exited") and sig is None and code in (0, None)
+        if cut:
+            what = "nothing asking it to, in the middle of its turn"
         resuming = run_id in self._codex_resuming
         self._codex_resuming.discard(run_id)
         if (died_badly and run.get("billing_resuming")
@@ -2541,7 +2550,8 @@ class Runs(_RunInteraction):
                 "why": f"it stopped by itself with {what}", "code": code, "signal": sig})
             self._spawn(self.launch(run_id, resume=True))
             return
-        await self._end(run, how=how, code=code, sig=sig, forced=forced)
+        await self._end(run, how=how, code=code, sig=sig, forced=forced,
+                        why=CUT_OFF_WHY if cut else None)
 
     def _sweeps(self, run: dict[str, Any], died_badly: bool) -> bool:
         """Whether a run's end lands what it left: an agent's, in a repository, between turns.
@@ -2632,6 +2642,9 @@ class Runs(_RunInteraction):
             self.p.tell(run_id, f"{run['title']} was lost"
                                 + (f": {why}" if why else "") + (f", and {left}." if left else "."),
                         reason="lost")
+        elif died_badly and why == CUT_OFF_WHY:
+            self.p.tell(run_id, f"{run['title']} stopped part way through: {why}"
+                                + (f", and {left}." if left else "."), reason="failed")
         elif died_badly and why:
             self.p.tell(run_id, f"{run['title']} {why}.", reason="failed")
         elif died_badly:

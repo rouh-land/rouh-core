@@ -167,6 +167,33 @@ def undelivered_note(entry: dict) -> str:
             "since has made it moot.")
 
 
+def cut_short(body: dict) -> bool:
+    """Whether a run's ``run.ended`` says it ended without finishing, with nothing left behind.
+
+    ``ok`` is the program's own word (`one/runs.py`, ``Runs._end``): false for a run that
+    went away in the middle of its turn and could not be carried on, one lost with the
+    program, one that could not start. Such a run has no turn's end to report, so until 5
+    December 2026 nothing was said at all: run 3fd049d1 stopped 90 seconds in, and the
+    chat that asked for it heard nothing. An entry from before ``ok`` was written has none,
+    and is read as it was then.
+    """
+    return body.get("ok") is False and not body.get("sent_back")
+
+
+def cut_short_why(body: dict, run: dict | None = None) -> str:
+    """Why a run ended without finishing, in words, for the card and for Rouh to say."""
+    why = " ".join(str(body.get("why") or (run or {}).get("ended_why") or "").split())
+    if why:
+        return why
+    how = str(body.get("how") or "")
+    if how == "lost":
+        return "it was lost when the program running it stopped"
+    if how == "failed-to-start":
+        return "it could not start"
+    # The exit code and the signal stay on the run's page, out of what the person reads.
+    return "it was interrupted on our side"
+
+
 def _live_words(summary: str, live: bool, deployed: str) -> str:
     """Whether a change is live, in words and with no commit, for the foot of its report, or ""
     when its own closing words say so already (Petar, 4 December 2026: no hashes on screen)."""
@@ -321,7 +348,8 @@ class OneLander(Lander):
             # commit what it left, or to wait for a command it started - so the
             # turn is not over and its next one is what there is to report.
             return None
-        if kind == "run.ended" and not _left_behind(body) and body.get("how") != API_ERROR:
+        if kind == "run.ended" and not _left_behind(body) and body.get("how") != API_ERROR \
+                and not cut_short(body):
             return None  # the run ended with its work saved; its turn was reported when it landed
         if _saving(entry) or _paused(entry):
             return None
@@ -344,7 +372,51 @@ class OneLander(Lander):
             # person to be emailed goes inside what Rouh is told (`Lander._say`,
             # `rouh/outbox.py`).
             with answering_in(runs.reports_to(run_id)), outbox.reporting(run_id):
-                return await self._report(run_id, kind, body)
+                result = await self._report(run_id, kind, body)
+            if result and result.get("kind") not in (None, "carried_on", "silent", "deployed"):
+                # Written down for good, so a reader after a restart - the heartbeat's
+                # `heartbeat_reported` - can tell a run that was told from one that never was.
+                from . import job_phone
+
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(job_phone.claim, run_id, "reported")
+            return result
+
+    async def tell_unreported(self, run_id: str) -> str:
+        """Report an ended run whose chat was never told about it, now. What was said, or "".
+
+        For the heartbeat, which may find a run nobody reported and was until 5 December 2026
+        able to mark it reported with nothing reaching the chat it came from (run 3fd049d1).
+        The run is read back from the program, and reported by what it is now: a run that
+        finished a turn and is done, as its turn's end; anything else - cut off, lost, failed,
+        unfinished - as stopped before it finished. "" for a run still going, or one Rouh did
+        not start, whose report is not Rouh's to give.
+        """
+        try:
+            run = (await self.one.ask("run", run=run_id, entries=0)).get("run") or {}
+        except Exception as exc:
+            log.warning("could not read run %s to report it late: %s", run_id, exc)
+            return ""
+        state = str(run.get("state") or "")
+        if not run or state not in ("done", "failed", "unfinished", "lost", "reaped"):
+            return ""
+        if state == "done" and int(run.get("turns") or 0) > 0 and run.get("last_message"):
+            entry = {"kind": "agent.stopped", "run": run_id, "body": {}}
+        else:
+            why = str(run.get("ended_why") or "")
+            left = str(run.get("left") or "")
+            if not why:
+                why = "it was interrupted on our side before it finished"
+            entry = {"kind": "run.ended", "run": run_id,
+                     "body": {"ok": False, "how": run.get("how") or "exited", "why": why,
+                              "left": left,
+                              "saved": bool(run.get("saved") or run.get("landed"))}}
+        result = await self.report(entry)
+        kind = str((result or {}).get("kind") or "")
+        if kind in ("", "carried_on", "silent", "deployed"):
+            return ""
+        return ("it stopped before it finished" if kind == "cut_short"
+                else "it finished") + ", and that is now said in the chat it came from"
 
     async def _report(self, run_id: str, kind, body: dict) -> dict | None:
         """The report itself, inside the lock and inside its own thread."""
@@ -428,6 +500,8 @@ class OneLander(Lander):
             pass
         if kind == "run.ended" and body.get("how") == API_ERROR:
             await self._show_api_failed(run_id, title, final, result, run, body)
+        elif kind == "run.ended" and not _left_behind(body):
+            await self._show_cut_short(run_id, title, result, run, body)
         elif kind == "run.ended":
             await self._show_left_behind(run_id, title, final, result, run, body)
         elif run.get("stalled") and (kind in ("agent.pause-ended", "work.landed") or (
@@ -723,6 +797,37 @@ class OneLander(Lander):
             f"{cwd or 'nowhere it can be found'}, and card {card_id} says so. Tell the person "
             "plainly, in one or two short sentences, that it did not finish and that its work "
             "is not on main. Do not say it is done. Do not start anything.]"
+        )
+
+    async def _show_cut_short(self, run_id, title, result, run, body) -> None:
+        """The run is over before it finished, and nothing of it is left behind to save.
+
+        Never a Done, and never silence: the chat it came from is told that it stopped,
+        why, and what that means for its work (`cut_short`).
+        """
+        why = cut_short_why(body, run)
+        earlier = bool(body.get("saved") or run.get("landed"))
+        left = str(body.get("left") or "")
+        stopped = f"It stopped part way through, because {why}."
+        if left:
+            said = (f"Its earlier work is on main, but the rest is not ({left}). {stopped}"
+                    if earlier else f"None of it reached main ({left}). {stopped}")
+        elif earlier:
+            said = (f"What it saved before then is on main; nothing after that was changed. "
+                    f"{stopped}")
+        else:
+            said = f"Nothing was changed: it stopped part way through, because {why}."
+        said += " Ask again to start it over."
+        blocks = [{"block": "text", "text": said}]
+        card_id = await self._card(f"Stopped: {title}", blocks,
+                                   foot={"ended": run_report.STOPPED, "why": "it did not finish"})
+        result.update(kind="cut_short", card_id=card_id, saved=earlier, reason=said)
+        log.warning("one run %s stopped before it finished: %s", run_id, why)
+        await self._say(
+            f'[The job "{title}" did not finish. {said} Card {card_id} '
+            "says so. Tell the person plainly, in one or two short sentences, that it stopped, "
+            "why, and what that means for its work, as said here. Do not say it is done. "
+            "Do not start anything.]"
         )
 
     async def _show_api_failed(self, run_id, title, final, result, run, body) -> None:

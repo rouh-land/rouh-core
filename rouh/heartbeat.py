@@ -2508,11 +2508,19 @@ class Heartbeat:
         row = await asyncio.to_thread(state_of, _Who(beat.user_id, beat.org_id))
         if row is None:
             return "There is no heartbeat here."
+        # Never quietly: a run that came from a conversation which was never told about it is
+        # told there first, by the same report its end would have given (`OneLander.
+        # tell_unreported`). On 5 December 2026 a beat marked run 3fd049d1 reported, an hour
+        # after it had stopped 90 seconds in, and its chat never heard a word.
+        said = await _tell_if_untold(run)
         await asyncio.to_thread(heartbeat_jobs.mark_handled, row,
                                 [f"unreported:{run}", f"reported:{run}"])
         if str(text or "").strip():
             await asyncio.to_thread(heartbeat_jobs.write_record, beat.user_id, beat.org_id,
                                     heartbeat_jobs.subject("run", run), text, beat_id=beat.id)
+        if said:
+            return (f"Run {run} had never been reported in the chat it came from: {said}. "
+                    "It is marked reported: no duty brings it up again.")
         return f"Run {run} is marked reported: no duty brings it up again."
 
     # --- the owner's controls -------------------------------------------------------------
@@ -3114,3 +3122,27 @@ def _when(ts: float | None, now: float) -> str:
     if moment.date() == (today - timedelta(days=1)).date():
         return "Yesterday " + moment.strftime("%H:%M")
     return moment.strftime("%d %b %H:%M")
+
+
+async def _tell_if_untold(run_id: str) -> str:
+    """Tell the chat a run came from about it, when nothing of its report was ever said there.
+
+    What was said, or "": for a run with no chat of its own (its report stays on the run,
+    `runs.report_stays`), one already told (`job_phone.told`), one still going, or where
+    Rouh is not attached to the one program. Never raises."""
+    from . import job_phone, runs
+
+    try:
+        if await asyncio.to_thread(runs.report_stays, run_id):
+            return ""
+        if await asyncio.to_thread(job_phone.told, run_id):
+            return ""
+        from .runtime import OneFeed
+
+        lander = getattr(OneFeed, "lander", None)
+        if lander is None or not hasattr(lander, "tell_unreported"):
+            return ""
+        return await lander.tell_unreported(run_id)
+    except Exception:  # noqa: BLE001 - marking it still goes on
+        log.exception("could not tell run %s's chat about it", run_id)
+        return ""

@@ -356,6 +356,8 @@ def details_from(final_text: str, blocks, overview: str = "") -> str:
         kind, label = one.get("block"), str(one.get("label") or "").strip()
         if kind == "text":
             text = str(one.get("text") or "").strip()
+            if text and text == str(overview or "").strip():
+                continue  # said already, as the overview
             if text and whole and text in said:
                 if placed:
                     continue
@@ -1132,7 +1134,7 @@ class Lander:
         """
         # A night of the nightly feature run whose turn ended short of its target is not finished:
         # Rouh sends it back to work (`nightly_feature.watch`), so only what needs him is said now.
-        needs_him = result.get("kind") in ("needs_you", "unfinished") or (
+        needs_him = result.get("kind") in ("needs_you", "unfinished", "cut_short") or (
             result.get("kind") == "change" and not result.get("live"))
         if not needs_him:
             from . import nightly_feature
