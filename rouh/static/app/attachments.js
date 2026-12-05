@@ -857,6 +857,11 @@ function fillPick(sel, items, value) {
   });
   sel.value = String(value);
   if (sel.value !== String(value) && items.length) sel.value = String(items[0].id);
+  // A choice with one answer is no choice: a model that has no qualities or backgrounds to pick
+  // (your own picture server's, `imaging_local`) shows none. The model's own name always shows.
+  var only = items.length < 2 && sel.id !== 'picModel' && sel.id !== 'peModel';
+  sel.hidden = only;
+  sel.style.display = only ? 'none' : '';
 }
 
 // The bar's choices, from what the model picked in it can draw.

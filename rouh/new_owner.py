@@ -98,6 +98,23 @@ STEPS: dict[str, dict] = {
             "http://its-address:11434/v1, and press Save.",
             "Put the model on a use or a tier below. It costs nothing per answer, but a small model is "
             "slow on a processor and much weaker than Smart's.",
+        ]},    # Facts read on 5 December 2026 from Black Forest Labs' own page, "FLUX 3 Image Klein: open
+    # weights, 5.6B parameters" (bfl.ai/blog/flux-3-image-klein): its Hugging Face name, 8 GB for the
+    # INT8 build, and the FLUX Kommunity License's line at 5 million dollars of revenue.
+    "local_pictures": {
+        "where": "https://huggingface.co/black-forest-labs/flux-3-image-klein",
+        "site": "FLUX 3 Image Klein on Hugging Face",
+        "summary": "No picture server yet? How to run one",
+        "steps": [
+            "You need a computer with an NVIDIA graphics card with 8 GB or more, on this network.",
+            "Get an open picture model, such as FLUX 3 Image Klein: free to use, also for work, while "
+            "your business earns under 5 million dollars a year.",
+            "Run it with a program that answers the way OpenAI's picture API does, such as "
+            "stable-diffusion.cpp's sd-server or LocalAI, and check that it lists the model you picked.",
+            "Type the program's address above, as Rouh's server reaches it: http://192.168.1.20:1234/v1 "
+            "for another computer, or http://host.docker.internal:1234/v1 for the computer Rouh runs on, "
+            "and press Save. Rouh checks that it answers, and from then on draws your pictures there, at "
+            "no cost per picture.",
         ]},
 }
 

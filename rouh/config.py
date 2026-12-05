@@ -700,6 +700,12 @@ class Config:
     local_base_url: str = field(default_factory=lambda: _env("ROUH_LOCAL_BASE_URL"))
     local_api_key: str = field(default_factory=lambda: _env("ROUH_LOCAL_API_KEY"))
     local_models: str = field(default_factory=lambda: _env("ROUH_LOCAL_MODELS"))
+    # A server of the organisation's own that draws pictures and speaks OpenAI's Images API
+    # (`rouh/imaging_local.py`), such as stable-diffusion.cpp's sd-server or LocalAI serving
+    # FLUX 3 Image Klein; the Models page's own setting wins over these.
+    local_image_base_url: str = field(default_factory=lambda: _env("ROUH_LOCAL_IMAGE_BASE_URL"))
+    local_image_api_key: str = field(default_factory=lambda: _env("ROUH_LOCAL_IMAGE_API_KEY"))
+    local_image_models: str = field(default_factory=lambda: _env("ROUH_LOCAL_IMAGE_MODELS"))
     #: Whether Rouh hands the OpenAI key to the one program, for runs of Codex
     #: billed to the API (`one/billing.py`). On this server it does. In the
     #: containers (`deploy/container/`) it does not: the program runs in the

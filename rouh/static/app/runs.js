@@ -11061,15 +11061,21 @@ function mediaDraw(d, locked) {
    address (your own server only), a key, and the models it offers, all kept sealed. Your own server
    with no models named offers every model it lists. */
 function serverSaid(p) {
-  if (!p.has) return p.id === 'local' ? 'Not set up' : 'No key';
+  if (!p.has) return p.id === 'openrouter' ? 'No key'
+    : p.pictures ? 'Not set up. Once it is, Rouh draws your pictures here instead of OpenAI.'
+    // Two rows by address, one for words and one for pictures, so each says which it is (trial 1107).
+    : 'Not set up. For chat models; pictures have their own server, below.';
   var n = (p.models || []).length;
   var what = n + ' model' + (n === 1 ? '' : 's');
-  if (p.id === 'local') return p.url + ' · ' + what + (p.source === 'server' ? ', this server\'s setting' : '');
+  if (p.pictures) what = 'draws your pictures with ' + (p.models || []).join(', ');
+  if (p.id !== 'openrouter') return p.url + ' · ' + what + (p.source === 'server' ? ', this server\'s setting' : '');
   return (p.source === 'server' ? 'This server\'s key' : 'Key ending ' + p.last4) + ' · ' + what;
 }
 
 function serverForm(p) {
-  var local = p.id === 'local';
+  // Your own server, for words or (`pictures`, since 5 December 2026) for pictures: both by address.
+  var local = p.id !== 'openrouter';
+  var pics = !!p.pictures;
   var form = /** @type {HTMLFormElement} */ (el('form', 'prov-form prov-server' + (local ? '' : ' no-url')));
   /** @param {string} cls @param {string} label @param {string} hint @param {string} type */
   function field(cls, label, hint, type) {
@@ -11085,11 +11091,13 @@ function serverForm(p) {
     return input;
   }
   // Text, not url: the browser would refuse an address typed without http://, which Rouh accepts.
-  var url = local ? field('prov-url', 'Address', 'http://host.docker.internal:11434/v1', 'text') : null;
+  var url = local ? field('prov-url', 'Address', pics ? 'http://192.168.1.20:1234/v1'
+    : 'http://host.docker.internal:11434/v1', 'text') : null;
   if (url) url.inputMode = 'url';
   var key = field('prov-secret', local ? 'Key, if it needs one' : 'API key',
-    local ? 'Leave empty for Ollama' : 'sk-or-...', 'password');
-  var models = field('prov-models', 'Models', local ? 'Empty for every model it has'
+    local ? (pics ? 'Leave empty if it has none' : 'Leave empty for Ollama') : 'sk-or-...', 'password');
+  var models = field('prov-models', 'Models', pics ? 'Empty for every model it lists'
+    : local ? 'Empty for every model it has'
     : 'meta-llama/llama-3.2-3b-instruct, qwen/qwen-2.5-7b-instruct', 'text');
   var acts = el('span', 'prov-acts');
   var save = /** @type {HTMLButtonElement} */ (el('button', 'ctl small prov-save', 'Save'));
@@ -11127,6 +11135,22 @@ function serverFill(row, p) {
   /** @type {HTMLElement} */ (form.querySelector('.prov-remove')).hidden = !mine;
 }
 
+/* What a Save or Remove came to, said again under the row's own buttons, where the eye is: the
+   line at the top of the page is out of sight on a phone (trial 1103). */
+function serverSaidBeside(provider, said, ok) {
+  var row = document.querySelector('#modelProviders [data-provider="' + provider + '"]');
+  if (!row) return;
+  var line = /** @type {HTMLElement|null} */ (row.querySelector('.prov-said'));
+  if (!line) {
+    line = el('p', 'prov-said');
+    line.setAttribute('role', 'status');
+    var form = row.querySelector('.prov-form');
+    row.insertBefore(line, form ? form.nextSibling : null);
+  }
+  line.textContent = said;
+  line.classList.toggle('bad', !ok);
+}
+
 function serverSave(sent) {
   if (MODELS.saving) return;
   MODELS.saving = true;
@@ -11140,8 +11164,9 @@ function serverSave(sent) {
     MODELS.saving = false;
     if (answer.out && answer.out.tiers) MODELS.data = answer.out;
     modelsDraw();
-    if (!answer.ok) settingsSay(answer.out.error || 'That was not saved.', 'bad');
-    else settingsSay(answer.out.said || 'Saved.', 'good');
+    var said = answer.ok ? (answer.out.said || 'Saved.') : (answer.out.error || 'That was not saved.');
+    settingsSay(said, answer.ok ? 'good' : 'bad');
+    serverSaidBeside(sent.provider, said, answer.ok);
   }).catch(function () {
     MODELS.saving = false;
     modelsDraw();

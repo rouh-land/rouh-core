@@ -1477,10 +1477,11 @@
   },
   "image-generation": {
    "name": "Image generation",
-   "what": "Rouh generates and edits pictures through a provider-neutral imaging interface, backed by OpenAI's image API and by fal (GPT Image, Nano Banana, FLUX), with the model the Models page has for pictures, keeping faces, logos and earlier pictures handed in as references.",
+   "what": "Rouh generates and edits pictures through a provider-neutral imaging interface, backed by OpenAI's image API, by fal (GPT Image, Nano Banana, FLUX) and by a picture server of the person's own that speaks OpenAI's (such as FLUX 3 Image Klein on stable-diffusion.cpp's sd-server), with the model the Models page has for pictures, keeping faces, logos and earlier pictures handed in as references.",
    "files": [
     "rouh/imaging.py",
     "rouh/imaging_fal.py",
+    "rouh/imaging_local.py",
     "rouh/imaging_openai.py",
     "rouh/media.py"
    ]

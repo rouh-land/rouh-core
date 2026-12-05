@@ -154,7 +154,7 @@ async def settings_models_keys(request: HttpRequest):
         return refuse(NOT_ADMIN, 403, **(await sync_to_async(now)()))
     sent = body_of(request)
     provider = str(sent.get("provider") or "").strip().lower()
-    if provider in providerkeys.OPEN_PROVIDERS:
+    if provider in providerkeys.SERVERS:
         # OpenRouter, or a server of the organisation's own by its address (G23): its address, its key
         # (absent keeps the one kept) and the models it offers, checked against what it lists first.
         try:
@@ -168,9 +168,15 @@ async def settings_models_keys(request: HttpRequest):
         from rouh import runtime
 
         await runtime.announce_model_defaults()
-        said = (f"Saved, with {len(kept)} model{'s' if len(kept) != 1 else ''}: " + ", ".join(kept[:8])
-                + ("..." if len(kept) > 8 else "") + ". Put one on a tier, or on a use, below." if kept
-                else "Removed.")
+        if kept and provider == providerkeys.PICTURES:
+            # Said beside the Save on the page: that the server answered, and that the model named is
+            # the one it has, not the box's example (trial 1103).
+            said = (f"Saved. Rouh reached your picture server, and it draws your pictures there now, "
+                    f"with {', '.join(kept[:8])}, instead of OpenAI.")
+        else:
+            said = (f"Saved, with {len(kept)} model{'s' if len(kept) != 1 else ''}: " + ", ".join(kept[:8])
+                    + ("..." if len(kept) > 8 else "") + ". Put one on a tier, or on a use, below." if kept
+                    else "Removed.")
         return answer({"ok": True, **(await sync_to_async(now)()), "said": said})
     # A key pasted with what was around it, or into the other company's box, is cleaned and kept as
     # its own company's (`rouh/new_owner.py`, key_clean); off, it is what was typed.

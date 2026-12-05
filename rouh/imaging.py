@@ -277,10 +277,16 @@ def _fal(org_id=None) -> Provider:
     return FalImages(org_id)
 
 
+def _local(org_id=None) -> Provider:
+    from .imaging_local import LocalImages
+    return LocalImages(org_id)
+
+
 #: Every provider, by name. fal, since 5 December 2026, is one key for GPT Image, Google's
 #: Nano Banana and Black Forest Labs' FLUX (`imaging_fal.py`). Which one draws by default is
 #: the Models page's choice (`media.pick`), not this order: see `Router`.
-PROVIDERS = {"openai": _openai, "fal": _fal}
+#: A picture server of the person's own (`imaging_local.py`) is listed first, by the same rule.
+PROVIDERS = {"local_pictures": _local, "openai": _openai, "fal": _fal}
 
 
 def providers(org_id: str | None = None) -> list[Provider]:

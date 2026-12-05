@@ -46,11 +46,16 @@ VIDEO = "video"
 
 OPENAI = "openai"
 FAL = "fal"
+#: A picture server of the person's own, by its address (`rouh/imaging_local.py`): the same
+#: string as `providerkeys.PICTURES`, never "local", which is the server that answers in words.
+LOCAL_PICTURES = "local_pictures"
 
-PROVIDER_NAMES = {OPENAI: "OpenAI", FAL: "fal"}
+PROVIDER_NAMES = {LOCAL_PICTURES: "Your own picture server", OPENAI: "OpenAI", FAL: "fal"}
 
 #: What each provider is, for the page.
 PROVIDER_SAID = {
+    LOCAL_PICTURES: "Pictures drawn on your own hardware, such as FLUX 3 Image Klein, at no cost each. "
+                    "Its address goes under Providers, above.",
     OPENAI: "OpenAI's own picture models, with this server's OpenAI key.",
     FAL: "One key for many companies' picture and video models: GPT Image, Nano Banana, FLUX, "
          "Kling and Veo. You pay fal per picture or per second of video.",
@@ -124,13 +129,27 @@ FAL_MODELS = [
 ]
 
 
-def catalogue() -> list[MediaModel]:
-    """Every media model there is to pick, OpenAI's own first."""
-    return _openai_pictures() + _fal_pictures() + list(FAL_MODELS)
+def _local_pictures(org_id: str | None = None) -> list[MediaModel]:
+    """The models a picture server of the organisation's own offers, once its address is saved."""
+    try:
+        from . import imaging_local
+
+        listed = imaging_local.model_ids(org_id)
+    except Exception:                      # noqa: BLE001 - no record read is no server
+        log.debug("the picture server's models could not be read", exc_info=True)
+        return []
+    return [MediaModel(ours, IMAGE, LOCAL_PICTURES, name,
+                       "On your own server: costs nothing per picture", masks=True)
+            for ours, name in listed]
 
 
-def model(model_id: str) -> MediaModel | None:
-    return next((m for m in catalogue() if m.id == model_id), None)
+def catalogue(org_id: str | None = None) -> list[MediaModel]:
+    """Every media model there is to pick: your own picture server's, then OpenAI's own, then fal's."""
+    return _local_pictures(org_id) + _openai_pictures() + _fal_pictures() + list(FAL_MODELS)
+
+
+def model(model_id: str, org_id: str | None = None) -> MediaModel | None:
+    return next((m for m in catalogue(org_id) if m.id == model_id), None)
 
 
 @dataclass(frozen=True)
@@ -199,6 +218,8 @@ def why_not(provider: str) -> str:
         return "This server has no OpenAI key."
     if provider == FAL:
         return "There is no fal key: add one under Pictures and video on the Models page."
+    if provider == LOCAL_PICTURES:
+        return "No picture server of your own is set up: add its address under Providers on the Models page."
     return f"{PROVIDER_NAMES.get(provider, provider)} is not set up here."
 
 
@@ -217,9 +238,9 @@ def fits(role: Role, m: MediaModel) -> bool:
     return m.kind == role.kind and (m.edits or not role.edits)
 
 
-def options(role_id: str) -> list[MediaModel]:
+def options(role_id: str, org_id: str | None = None) -> list[MediaModel]:
     role = BY_ID[role_id]
-    return [m for m in catalogue() if fits(role, m)]
+    return [m for m in catalogue(org_id) if fits(role, m)]
 
 
 def chosen(org_id: str | None = None) -> dict:
@@ -241,14 +262,19 @@ def _pick(role: Role, picked: str, org_id, cfg) -> tuple[MediaModel | None, bool
     def can(m: MediaModel) -> bool:
         return askable(m, org_id, cfg, readies)
 
-    first = model(picked) if picked else None
+    first = model(picked, org_id) if picked else None
     if first is not None and fits(role, first) and can(first):
         return first, True
+    # A picture server of the person's own comes before every default once it is saved: setting
+    # it up is saying where pictures are to be drawn (Petar, 5 December 2026).
+    for m in _local_pictures(org_id):
+        if fits(role, m) and can(m):
+            return m, False
     for one in role.defaults:
         m = model(one)
         if m is not None and fits(role, m) and can(m):
             return m, False
-    for m in options(role.id):
+    for m in options(role.id, org_id):
         if can(m):
             return m, False
     return None, False
@@ -272,8 +298,9 @@ def why_none(role_id: str, org_id: str | None = None, cfg=None) -> str:
     if providers == [FAL]:
         return (f"{role.name} needs a fal key, and there is none. Add one under Pictures and video on the "
                 "Models page.")
-    return (f"{role.name} needs an OpenAI or a fal key, and there is neither. Add a fal key "
-            "under Pictures and video on the Models page.")
+    return (f"{role.name} needs an OpenAI or a fal key, or a picture server of your own, and there is "
+            "none. Add a fal key under Pictures and video, or your server's address under Providers, "
+            "on the Models page.")
 
 
 def put(org_id: str, role_id: str, model_id: str, *, by: str = "") -> None:
@@ -286,7 +313,7 @@ def put(org_id: str, role_id: str, model_id: str, *, by: str = "") -> None:
     role = BY_ID[role_id]
     model_id = str(model_id or "").strip()
     if model_id:
-        m = model(model_id)
+        m = model(model_id, org_id)
         if m is None or not fits(role, m):
             raise Refused(f"{model_id} is not a model for {role.name.lower()}.")
     row = modeldefaults._row(org_id)
@@ -333,8 +360,8 @@ def shown(org_id: str | None = None, cfg=None) -> dict:
             "default": default.id if default else "",
             "fell_back": bool(picked.get(role.id)) and not own,
             "none": now is None, "why_none": "" if now else why_none(role.id, org_id, cfg),
-            "needs": [] if now else sorted({m.provider for m in options(role.id)
+            "needs": [] if now else sorted({m.provider for m in options(role.id, org_id)
                                             if not readies.get(m.provider)}),
             "options": [{**m.said(), "ready": askable(m, org_id, cfg, dict(readies))}
-                        for m in options(role.id)]})
+                        for m in options(role.id, org_id)]})
     return {"providers": providers, "roles": roles}

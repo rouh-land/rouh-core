@@ -13086,6 +13086,8 @@ html.fw-ts-biggest #transcript, html.fw-ts-biggest #input { zoom: 1.3; }
 .step-tick input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .b-text ol.step-list > li.step-done { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--dimmer); }
 /* A refused key, kept in its box with the reason under it (`rouh/new_here.py`, key_kept). */
+.prov-said { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--good, var(--text)); }
+.prov-said.bad { color: var(--bad); }
 .prov-refused { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--bad); }
 .prov-key[aria-invalid="true"] { border-color: var(--bad); }
 /* Answer with a press (`rouh/new_here.py`, tap_choices): the choices Rouh's answer offers. */

@@ -33,6 +33,23 @@ log = logging.getLogger("rouh.providerkeys")
 #: (`rouh/media.py`): not a text provider, so not in `config.PROVIDERS`, but its key is typed
 #: and kept exactly like Google's and xAI's.
 FAL = "fal"
+
+#: A server of the organisation's own that draws pictures, the way `LOCAL` answers in words: any
+#: program that speaks OpenAI's Images API (`/images/generations`, `/images/edits`) at its address,
+#: such as stable-diffusion.cpp's sd-server or LocalAI running FLUX 3 Image Klein (Petar, 5 December
+#: 2026). Kept like `LOCAL`, sealed in its own row, and never one of `config.PROVIDERS`: its models
+#: draw (`rouh/imaging_local.py`) and are never on a tier.
+PICTURES = "local_pictures"
+#: Every provider kept as an address, a key and its models.
+SERVERS = OPEN_PROVIDERS + (PICTURES,)
+#: What the page calls it.
+PICTURES_NAME = "Your own picture server"
+
+
+def _server_name(provider: str) -> str:
+    return PICTURES_NAME if provider == PICTURES else PROVIDER_NAMES.get(provider, provider)
+
+
 #: The providers whose key is typed into Settings.
 TYPED = (GOOGLE, XAI, FAL)
 #: This installation's own two, typed on the Models page too where the keys folder can be written
@@ -55,10 +72,12 @@ ENV_FIELD = {ANTHROPIC: "anthropic_api_key", OPENAI: "openai_api_key",
              # fal, for pictures and video (`rouh/imaging_fal.py`): this installation's own key
              # is `config.fal_api_key` (FAL_KEY), read through `key` like any other, and the one
              # an organisation typed on the Models page wins over it.
-             FAL: "fal_api_key"}
+             FAL: "fal_api_key",
+             PICTURES: "local_image_base_url"}
 ENV_NAME = {ANTHROPIC: "ANTHROPIC_API_KEY", OPENAI: "OPENAI_API_KEY",
             GOOGLE: "GEMINI_API_KEY", XAI: "XAI_API_KEY",
-            OPENROUTER: "OPENROUTER_API_KEY", LOCAL: "ROUH_LOCAL_BASE_URL", FAL: "FAL_KEY"}
+            OPENROUTER: "OPENROUTER_API_KEY", LOCAL: "ROUH_LOCAL_BASE_URL", FAL: "FAL_KEY",
+            PICTURES: "ROUH_LOCAL_IMAGE_BASE_URL"}
 #: Where each provider's keys are made, for the page.
 WHERE = {GOOGLE: "https://aistudio.google.com/apikey", XAI: "https://console.x.ai/",
          FAL: "https://fal.ai/dashboard/keys",
@@ -125,7 +144,7 @@ def server(provider: str, org_id: str | None = None, cfg=None) -> dict:
     "settings" or "server", or {} for none. The organisation's own, typed on the Models page and
     kept sealed, wins over this installation's environment."""
     cfg = cfg or _config
-    if provider not in OPEN_PROVIDERS:
+    if provider not in SERVERS:
         return {}
     sealed = (_rows(_org(org_id)).get(provider) or ("",))[0]
     if sealed:
@@ -147,11 +166,12 @@ def server(provider: str, org_id: str | None = None, cfg=None) -> dict:
         url = str(getattr(cfg, "openrouter_base_url", "") or "") or OPENROUTER_URL
         listed = str(getattr(cfg, "openrouter_models", "") or "")
     else:
-        url = str(getattr(cfg, "local_base_url", "") or "")
+        head = "local_image" if provider == PICTURES else "local"
+        url = str(getattr(cfg, f"{head}_base_url", "") or "")
         if not url:
             return {}
-        k = str(getattr(cfg, "local_api_key", "") or "")
-        listed = str(getattr(cfg, "local_models", "") or "")
+        k = str(getattr(cfg, f"{head}_api_key", "") or "")
+        listed = str(getattr(cfg, f"{head}_models", "") or "")
     models = [{"id": f"{provider}/{m}", "name": m} for m in listed.replace(",", " ").split() if m]
     return {"url": url, "key": k, "models": models, "source": "server"}
 
@@ -170,11 +190,11 @@ def models_of(provider: str, org_id: str | None = None, cfg=None) -> list[dict]:
 def key(provider: str, org_id: str | None = None, cfg=None) -> str:
     """The key to ask this provider with, for this organisation, or "" for none."""
     cfg = cfg or _config
-    if provider in OPEN_PROVIDERS:
+    if provider in SERVERS:
         got = server(provider, org_id, cfg)
         if not got.get("url"):
             return ""
-        return str(got.get("key") or "") or (NO_KEY if provider == LOCAL else "")
+        return str(got.get("key") or "") or (NO_KEY if provider in (LOCAL, PICTURES) else "")
     if provider in TYPED:
         sealed = (_rows(_org(org_id)).get(provider) or ("",))[0]
         if sealed:
@@ -273,6 +293,17 @@ def shown(org_id: str | None = None, cfg=None) -> list[dict]:
                     "last4": own[1] if own else "", "saved_by": own[2] if own else "",
                     "saved_at": own[3] if own else None, "env": ENV_NAME[p],
                     "where": WHERE.get(p, "")})
+    # The picture server last, after every provider that answers in words: it draws, and is never
+    # on a tier, so it is told apart by `pictures`.
+    got = server(PICTURES, org, cfg)
+    own = rows.get(PICTURES)
+    out.append({"id": PICTURES, "name": PICTURES_NAME, "typed": True, "open": True, "pictures": True,
+                "has": bool(key(PICTURES, org, cfg)), "source": got.get("source", ""),
+                "url": got.get("url", ""), "has_key": bool(got.get("key")),
+                "last4": str(got.get("key") or "")[-4:],
+                "models": [m["name"] for m in models_of(PICTURES, org, cfg)],
+                "saved_by": own[2] if own else "", "saved_at": own[3] if own else None,
+                "env": ENV_NAME[PICTURES], "where": ""})
     return out
 
 
@@ -337,8 +368,8 @@ def _url_ok(provider: str, url: str) -> str:
         raise Refused(f"{seen.hostname} is one of Rouh's own parts, not a model server.")
     if seen.username or seen.password:
         raise Refused("Put the server's key in the key box, not in its address.")
-    if provider == LOCAL and not seen.path.rstrip("/"):
-        url += "/v1"            # Ollama, LM Studio, vLLM and llama.cpp all answer under /v1
+    if provider in (LOCAL, PICTURES) and not seen.path.rstrip("/"):
+        url += "/v1"            # Ollama, LM Studio, vLLM, llama.cpp, sd-server and LocalAI answer under /v1
     return url
 
 
@@ -355,6 +386,9 @@ def _listed(provider: str, url: str, key_: str) -> list[str]:
                       "server listens for other machines, not only for itself.") from None
     if got.status_code in (401, 403):
         raise Refused(f"{url} refused the key ({got.status_code}).")
+    if got.status_code == 404 and provider == PICTURES:
+        # A picture server need not list its models: it is reached, and the models are the ones named.
+        return []
     if got.status_code >= 400:
         raise Refused(f"{url}/models answered {got.status_code}: is it an OpenAI-compatible address, "
                       "ending in /v1?")
@@ -384,13 +418,14 @@ def save_server(org_id: str, provider: str, *, url: str = "", key_: str | None =
     import json
 
     provider = str(provider or "").strip().lower()
-    if provider not in OPEN_PROVIDERS:
-        raise Refused(f"{PROVIDER_NAMES.get(provider, provider)} is not a server of your own.")
+    if provider not in SERVERS:
+        raise Refused(f"{_server_name(provider)} is not a server of your own.")
     from .models import ModelProviderKey
 
     held = server(provider, org_id) if (_rows(_org(org_id)).get(provider) or ("",))[0] else {}
     k = str(held.get("key") or "") if key_ is None else "".join(str(key_ or "").split())
-    removing = (provider == LOCAL and not str(url or "").strip()) or (provider == OPENROUTER and not k)
+    removing = ((provider in (LOCAL, PICTURES) and not str(url or "").strip())
+                or (provider == OPENROUTER and not k))
     if removing:
         ModelProviderKey.objects.filter(org_id=str(org_id), provider=provider).delete()
         forget()
@@ -408,14 +443,14 @@ def save_server(org_id: str, provider: str, *, url: str = "", key_: str | None =
             wanted.append(m)
     if check:
         there = _listed(provider, url, k)
-        if not wanted and provider == LOCAL:
+        if not wanted and provider in (LOCAL, PICTURES):
             wanted = there[:MOST_MODELS]
         missing = [m for m in wanted if there and m not in there]
         if missing:
             raise Refused(f"{url} has no model called {missing[0]}." + (
                 " It has " + ", ".join(there[:12]) + "." if there else ""))
     if not wanted:
-        raise Refused("Name at least one model, by its id at " + PROVIDER_NAMES[provider] + ".")
+        raise Refused("Name at least one model, by its id at " + _server_name(provider) + ".")
     if len(wanted) > MOST_MODELS:
         raise Refused(f"At most {MOST_MODELS} models.")
     from .encryption import box
