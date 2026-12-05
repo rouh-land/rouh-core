@@ -5799,6 +5799,7 @@
     "rouh/mobile.py",
     "rouh/mobile_relay.py",
     "rouh/mobile_commands.py",
+    "rouh/device_socket.py",
     "rouh/web/mobile.py",
     "rouh/static/devicespage.*",
     "rouh/static/devicecommands.*",

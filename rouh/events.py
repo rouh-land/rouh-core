@@ -55,7 +55,7 @@ ACTORS = ("person", "rouh", "job", "run", "delegate", "system")
 
 #: Where it came from.
 SOURCES = ("web", "telegram", "mail", "voice", "scheduler", "server", "discord", "signal", "whatsapp",
-           "imessage")
+           "imessage", "browser")
 
 
 @dataclass(frozen=True)

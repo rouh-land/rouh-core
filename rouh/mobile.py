@@ -62,7 +62,11 @@ LIST = PREFIX + "devices:"
 PAIRING = PREFIX + "pair:"
 ENTER = PREFIX + "enter:"
 
-PLATFORMS = ("ios", "android")
+#: A phone is reached by a sealed push; a device that stays online (the Chrome extension, task
+#: "Rouh in Your Browser") keeps a socket open instead (`rouh/device_socket.py`).
+PHONES = ("ios", "android")
+ONLINE_DEVICES = ("chrome", "macos")
+PLATFORMS = PHONES + ONLINE_DEVICES
 GRANTS = ("location", "contacts", "calendar", "camera", "clipboard")
 GRANT_WORDS = {"location": "Location", "contacts": "Contacts", "calendar": "Calendar",
                "camera": "Camera and photos", "clipboard": "Clipboard"}
@@ -350,7 +354,7 @@ def pair(body: dict) -> dict:
 
     platform = str(body.get("platform") or "")
     if platform not in PLATFORMS:
-        raise Refused("A phone is an iPhone or an Android phone.", 400)
+        raise Refused("A device is an iPhone, an Android phone, the Chrome extension or Rouh for Mac.", 400)
     keys = {}
     for name in ("device_key", "approval_key", "box_key"):
         try:
@@ -368,7 +372,8 @@ def pair(body: dict) -> dict:
     device_id = b64u(secrets.token_bytes(12))
     own = ec.generate_private_key(ec.SECP256R1())
     key = push_key(own, keys["box_key"], device_id)
-    name = _short(body.get("name"), NAME_MOST) or ("iPhone" if platform == "ios" else "Android phone")
+    name = _short(body.get("name"), NAME_MOST) or {"ios": "iPhone", "android": "Android phone",
+                                                    "chrome": "Chrome", "macos": "Mac"}.get(platform, "Device")
     dev = {
         "id": device_id, "user_id": rec["user_id"], "org_id": rec["org_id"], "name": name,
         "platform": platform, "model": _short(body.get("model"), 40),
@@ -445,6 +450,9 @@ def revoke(user_id: str, org_id: str, device_id: str) -> dict:
         rec["push_key"] = ""
         _save(rec)
         _forget_session(device_id)
+        from . import device_socket
+
+        device_socket.drop(device_id)
         log.info("phone %s revoked for user %s", device_id, user_id)
         if token:
             from . import mobile_relay

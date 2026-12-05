@@ -80,6 +80,7 @@ from django.urls import path, re_path  # noqa: E402
 
 from rouh import onebridge, reqtiming  # noqa: E402
 from rouh.onebridge import Socket as OneSocket  # noqa: E402
+from rouh.device_socket import DeviceSocket  # noqa: E402
 from rouh.web.consumers import NoSuchSocket, RouhSocket  # noqa: E402
 
 log = logging.getLogger("rouh")
@@ -96,12 +97,18 @@ class _SameSiteOnly(OriginValidator):
 
 _routes = ProtocolTypeRouter({
     "http": get_asgi_application(),
-    "websocket": _SameSiteOnly(AuthMiddlewareStack(URLRouter([
+    # A device's socket (the browser extension, the Mac) comes from a page of its own, such as
+    # chrome-extension://..., and carries no cookie: it is let past the same-site check because it
+    # does nothing until its first frame is signed by a paired device's key (`rouh/device_socket.py`).
+    "websocket": URLRouter([
+        path("ws/device", DeviceSocket.as_asgi()),
+        re_path(r"", _SameSiteOnly(AuthMiddlewareStack(URLRouter([
         path("ws", RouhSocket.as_asgi()),
         # The one program's socket, through Rouh where no nginx sends it there (`rouh/onebridge.py`).
         path("one/ws", OneSocket.as_asgi()) if onebridge.on() else path("one/ws", NoSuchSocket.as_asgi()),
         re_path(r"", NoSuchSocket.as_asgi()),
-    ])), settings.ALLOWED_HOSTS),
+    ])), settings.ALLOWED_HOSTS)),
+    ]),
 })
 
 
