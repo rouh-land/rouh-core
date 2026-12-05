@@ -44,6 +44,7 @@ from rouh.web import phoneapi
 from rouh.web import filesapi
 from rouh.web import home as home_web
 from rouh.web import hue as hue_web
+from rouh.web import teams as teams_web
 from rouh.web import music as music_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
@@ -946,6 +947,15 @@ urlpatterns = [
     path("api/settings/hue/disconnect", hue_web.disconnect),
     path("auth/hue/start", hue_web.start),
     path("auth/hue/callback", hue_web.callback),
+    # Microsoft Teams through Microsoft Graph: the organisation's Microsoft app and each person's
+    # own Microsoft 365 sign-in (`rouh/web/teams.py`).
+    path("api/settings/teams", teams_web.page),
+    path("api/settings/teams/app", teams_web.save_app),
+    path("api/settings/teams/app/remove", teams_web.remove_app),
+    path("api/settings/teams/check", teams_web.check),
+    path("api/settings/teams/disconnect", teams_web.disconnect),
+    path("auth/teams/start", teams_web.start),
+    path("auth/teams/callback", teams_web.callback),
     # A Dreame robot vacuum through the Dreamehome cloud: each person's own Dreamehome account, and
     # the robot for the Home page (`rouh/web/dreame.py`).
     path("api/settings/dreame", dreame_web.page),

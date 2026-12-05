@@ -243,7 +243,7 @@ OWN_UNLESS = {
 #: has its class said here. A tool in none of these lists is risky all the same (`classify`).
 RISKS = frozenset({
     # Sending, forwarding and posting, in the owner's name or Rouh's.
-    "send_mail", "forward_mail", "forward_thread", "send_telegram", "slack_send", "slack_join",
+    "send_mail", "forward_mail", "forward_thread", "send_telegram", "slack_send", "slack_join", "teams_send",
     "reply_to_doc_comment", "comment_on_doc", "handle_email_again",
     # Mail changed: marked, labelled, moved or binned; and how new mail is told.
     "modify_mail",

@@ -162,6 +162,21 @@ def _hue(me) -> list[tuple[str, str]]:
     return []
 
 
+def _teams(me) -> list[tuple[str, str]]:
+    """The Microsoft sign-in lapsed, or a permission still waits for an administrator (`rouh/teams.py`)."""
+    from . import teams
+    from .models import TeamsConnection
+
+    row = TeamsConnection.objects.filter(**_whose(me)).first()
+    if row is None:
+        return []
+    if row.lapsed_at:
+        return [("teams", "Microsoft Teams needs connecting again")]
+    if teams.missing(row):
+        return [("teams", "Microsoft Teams waits for an administrator's consent")]
+    return []
+
+
 def _dreame(me) -> list[tuple[str, str]]:
     """The Dreamehome sign-in lapsed: neither its refresh token nor its password works (`rouh/dreame.py`)."""
     from .models import DreameConnection
@@ -329,6 +344,7 @@ CHECKS = {
     "cloudflare": _cloudflare,
     "slack": _slack,
     "hue": _hue,
+    "teams": _teams,
     "dreame": _dreame,
     "mcp": _mcp,
     "models": _models,

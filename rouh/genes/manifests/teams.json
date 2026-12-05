@@ -1,0 +1,50 @@
+{
+  "id": "teams",
+  "name": "Microsoft Teams",
+  "title": "Microsoft Teams: your teams, channels and chats through your own Microsoft 365 sign-in",
+  "aliases": [
+    "teams",
+    "microsoft teams",
+    "ms teams",
+    "microsoft 365",
+    "office 365",
+    "entra"
+  ],
+  "group": "machine",
+  "route": "/anatomy/connections/teams",
+  "anatomy": {
+    "order": 26
+  },
+  "icon": "<rect x=\"3.5\" y=\"7\" width=\"10\" height=\"10\" rx=\"1.5\"/><path d=\"M6.5 10h4\"/><path d=\"M8.5 10v4.5\"/><circle cx=\"17\" cy=\"6.5\" r=\"2\"/><path d=\"M15.5 10h4a1 1 0 0 1 1 1v3.5a3 3 0 0 1-3 3h-.5\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "reads the person's Microsoft Teams teams, channels, chats and messages live through Microsoft Graph with their own delegated Microsoft 365 sign-in, when they ask in a conversation; keeps none of it",
+      "searches their Teams messages with Microsoft Search, and opens a Teams message link they paste",
+      "posts a message or a reply in a Teams channel or chat in the person's own name (Microsoft's delegated route has no other sender), only on their yes (teams_send, gated as sending)"
+    ],
+    "accounts": [
+      "Microsoft 365 (Microsoft Entra ID and Microsoft Graph)"
+    ],
+    "tables": [
+      "teams_apps",
+      "teams_connections"
+    ],
+    "jobs": [],
+    "remove": "the Anatomy section in rouh/templates/rouh/index.html, teamspage.js/.css and their entry in settingsPages (app/runs.js) and globals.d.ts, teams_ in orb.js's API_NAME, rouh/teams.py, rouh/web/teams.py and its routes, the teams_* tools in rouh/tools.py with the teams area in rouh/toolsearch.py and rouh/toolsides.py, teams_send in gates.py, job_policy.py, his_word.py, mail_turn.py and prompting.py, the teams_* sources in untrusted.py, _teams in rouh/anatomy.py, rouh/models/teams.py, rouh/testing/fake_teams.py and its two variables in tests/e2e/conftest.py, designs/teams/, and this manifest; drop teams_apps and teams_connections with a migration."
+  },
+  "uses": {
+    "tools": [
+      "teams_list",
+      "teams_read",
+      "teams_search",
+      "teams_open_link",
+      "teams_send"
+    ]
+  }
+}

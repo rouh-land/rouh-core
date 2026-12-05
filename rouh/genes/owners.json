@@ -1385,6 +1385,16 @@
     "rouh/static/huepage.*"
    ]
   },
+  "teams": {
+   "files": [
+    "rouh/teams.py",
+    "rouh/models/teams.py",
+    "rouh/web/teams.py",
+    "rouh/static/teamspage.*",
+    "rouh/testing/fake_teams.py",
+    "designs/teams/**"
+   ]
+  },
   "dreame": {
    "files": [
     "rouh/dreame.py",

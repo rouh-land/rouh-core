@@ -29,7 +29,7 @@ NAMES = {ROUH: "Rouh Tools", LLM: "LLM Tools"}
 #: Every area of the catalogue, on its side.
 AREA_SIDE: dict[str, str] = {
     "screen": ROUH, "gmail": ROUH, "calendar": ROUH, "drive": ROUH, "contacts": ROUH, "research": ROUH,
-    "live_browser": ROUH, "pictures": LLM, "jobs": ROUH, "one": ROUH, "tasks": ROUH, "slack": ROUH,
+    "live_browser": ROUH, "pictures": LLM, "jobs": ROUH, "one": ROUH, "tasks": ROUH, "slack": ROUH, "teams": ROUH,
     "home": ROUH, "memory": ROUH, "reminders": ROUH, "heartbeat": ROUH, "self": ROUH, "synapse": ROUH,
     "other": ROUH,
 }
@@ -131,6 +131,9 @@ WORDS: dict[str, str] = {
     # Slack
     "slack_channels": "lists channels", "slack_read": "reads Slack", "slack_search": "searches Slack",
     "slack_join": "joins a channel", "slack_send": "posts to Slack", "slack_link": "links Slack",
+    # Microsoft Teams
+    "teams_list": "lists Teams", "teams_read": "reads Teams", "teams_search": "searches Teams",
+    "teams_send": "posts in Teams", "teams_open_link": "opens a Teams link",
     # Home
     "hue": "the lights", "vacuum": "the robot vacuum", "robot_bluetooth": "the robot's Bluetooth", "robot_volume": "how loud the robot speaks",
     # Reminders and goals

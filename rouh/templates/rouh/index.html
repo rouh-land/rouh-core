@@ -153,6 +153,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "changespage.css" %}">
 <link rel="stylesheet" href="{% asset "slackpage.css" %}">
 <link rel="stylesheet" href="{% asset "huepage.css" %}">
+<link rel="stylesheet" href="{% asset "teamspage.css" %}">
 <link rel="stylesheet" href="{% asset "dreamepage.css" %}">
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
@@ -3803,6 +3804,14 @@ with {% asset %}, which gives it its hashed address.
                  slackpage.js draws it from /api/settings/slack. {% endcomment %}
             <div id="slackBody" class="hb-body" aria-busy="false"></div>
           </div>
+          <div class="settings-section" data-section="teams" hidden>
+            {% comment %} Microsoft Teams through Microsoft Graph (`rouh/teams.py`). Petar, 5 December
+                 2026: "can you integrate microsoft teams?". The organisation's Microsoft app (an
+                 Entra app registration) is typed in once by an administrator, its secret sealed;
+                 Connect signs the person in on Microsoft's own page. teamspage.js draws it from
+                 /api/settings/teams (designs/teams/). {% endcomment %}
+            <div id="teamsBody" class="hb-body" aria-busy="false"></div>
+          </div>
           <div class="settings-section" data-section="hue" hidden>
             {% comment %} Philips Hue through its cloud (`rouh/hue.py`). Petar, 16 October 2026: "can
                  you build the cloud integration". Connect signs in to his Hue account on
@@ -5975,6 +5984,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "changespage.js" %}"></script>
 <script defer src="{% asset "slackpage.js" %}"></script>
 <script defer src="{% asset "huepage.js" %}"></script>
+<script defer src="{% asset "teamspage.js" %}"></script>
 <script defer src="{% asset "dreamepage.js" %}"></script>
 <script defer src="{% asset "mcppage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>

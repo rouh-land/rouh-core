@@ -139,6 +139,10 @@ SOURCES = {
     "slack_channels": "Slack conversation names and topics, written by whoever made them",
     "slack_read": "Slack messages, each written by the person it names",
     "slack_search": "Slack messages, each written by the person it names",
+    "teams_list": "Microsoft Teams team, channel and chat names, written by whoever made them",
+    "teams_read": "Microsoft Teams messages, each written by the person it names",
+    "teams_search": "Microsoft Teams messages, each written by the person it names",
+    "teams_open_link": "a Microsoft Teams message, written by the person it names",
     # A Slack case's reading of the owner's meetings, tasks and files (`rouh/slack_team.py`), boxed
     # by the tool itself.
     "find_for_them": "‹owner›'s meetings, tasks and files, which quote whoever wrote or said them",

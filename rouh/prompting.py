@@ -127,7 +127,7 @@ TOOLS_SAID = {
     "look_into": "helper (look_into)", "read_workspace": "workspace", "show_canvas": "canvas",
     "decisions": "decisions", "publish_task": "publish task", "one_runs": "one program",
     "reply_to_task": "reply to a job", "update_contact_profile": "contacts", "save_pet": "contacts",
-    "meeting_people": "meeting guests", "send_telegram": "Telegram", "slack_send": "Slack",
+    "meeting_people": "meeting guests", "send_telegram": "Telegram", "slack_send": "Slack", "teams_send": "Teams",
 }
 
 #: How each other condition is said, as the end of "only when ...".

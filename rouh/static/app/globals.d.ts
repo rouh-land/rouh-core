@@ -91,6 +91,7 @@ interface Window {
   RouhChanges?: any;
   RouhSlack?: any;
   RouhHue?: any;
+  RouhTeams?: any;
   RouhDreame?: any;
   RouhMcp?: any;
   RouhSkills?: any;

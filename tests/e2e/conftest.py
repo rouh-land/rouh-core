@@ -120,6 +120,10 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     # Settings in a world never reaches Slack, and Connect never sends anybody to Hue's sign-in.
     env["ROUH_SLACK_API"] = "http://127.0.0.1:1/no-slack"
     env["ROUH_HUE_API"] = "http://127.0.0.1:1/no-hue"
+    # And Microsoft's sign-in and Graph (`rouh/teams.py`), so Connect never sends anybody to Microsoft;
+    # ROUH_TEST_TEAMS_LOGIN and ROUH_TEST_TEAMS_GRAPH point a world at `rouh/testing/fake_teams.py`.
+    env["ROUH_TEAMS_LOGIN"] = os.environ.get("ROUH_TEST_TEAMS_LOGIN", "http://127.0.0.1:1/no-teams")
+    env["ROUH_TEAMS_GRAPH"] = os.environ.get("ROUH_TEST_TEAMS_GRAPH", "http://127.0.0.1:1/no-teams")
     # And Spotify (`rouh/spotify.py`), so Connect never sends anybody to Spotify's sign-in; ROUH_TEST_SPOTIFY_API
     # and ROUH_TEST_SPOTIFY_ACCOUNTS point a world at `rouh/testing/fake_spotify.py`.
     env["ROUH_SPOTIFY_API"] = os.environ.get("ROUH_TEST_SPOTIFY_API", "http://127.0.0.1:1/no-spotify")

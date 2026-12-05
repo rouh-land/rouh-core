@@ -383,7 +383,7 @@ var KIND_OF_NAME = (function () {
 
 // Rouh's own tools that reach a service outside this machine on the
 // person's behalf - mail, calendar, Drive, Slack, payments - drawn as API.
-var API_NAME = /^(?:mail_|read_mail|read_recent_mail|draft_mail|send_|forward_|modify_mail|slack_|stripe|cloudflare|payments|shipping|calendar|list_calendar|read_calendar|create_calendar|update_calendar|delete_calendar|restore_calendar|share_calendar|add_shared_calendar|when_free|block_my_time|upcoming|drive|search_drive|list_drive|copy_drive|upload_drive|write_drive|manage_drive|share_drive|create_drive|create_shared_drive|list_shared_drives|add_shared_drive|doc|read_doc|create_doc|edit_doc|comment_on_doc|edit_sheet|edit_slides|find_slides|contact|search_contacts|save_contact|update_contact|meeting_|hue|public_holidays|notify_owner|notify_petar|request_from_rouh|one_|assistant_job|delegate_task)/i;
+var API_NAME = /^(?:mail_|read_mail|read_recent_mail|draft_mail|send_|forward_|modify_mail|slack_|teams_|stripe|cloudflare|payments|shipping|calendar|list_calendar|read_calendar|create_calendar|update_calendar|delete_calendar|restore_calendar|share_calendar|add_shared_calendar|when_free|block_my_time|upcoming|drive|search_drive|list_drive|copy_drive|upload_drive|write_drive|manage_drive|share_drive|create_drive|create_shared_drive|list_shared_drives|add_shared_drive|doc|read_doc|create_doc|edit_doc|comment_on_doc|edit_sheet|edit_slides|find_slides|contact|search_contacts|save_contact|update_contact|meeting_|hue|public_holidays|notify_owner|notify_petar|request_from_rouh|one_|assistant_job|delegate_task)/i;
 
 /* Which kind a tool call is. Covers every vocabulary that reaches the orb:
    Claude Code's tools inside a job, Codex's, MCP servers', and Rouh's own.
