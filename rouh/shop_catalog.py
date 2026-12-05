@@ -35,11 +35,13 @@ expect, and the checkout link to open in the live browser. That link (Shopify's 
 which puts the item in a cart and opens the shop's real checkout) is where the browser goes; from
 there everything is the existing purchase flow, unchanged.
 
-**The seam for checkout by protocol.** UCP also has carts and a checkout an agent completes
-itself, without a browser. Shopify gives ``complete_checkout`` only to the Token tier, and only to
-an agent it has granted that permission to, after verifying its agent profile. Rouh has neither,
-so `checkout_by_protocol` says so and the browser buys; nothing here pretends to check out. When
-the permission is granted, that function is where the cart and checkout calls go.
+**Checkout by protocol** (5 December 2026, Petar's "option 1", `rouh/shop_checkout.py`). UCP also
+has a checkout an agent completes itself, without a browser, which Shopify gives only to an agent
+whose key it has granted that permission. Rouh, the project, is that one agent for every Rouh,
+through Rouh's checkout relay (`deploy/shop-relay/`); a Rouh may use a key of its own instead.
+`choose` asks which way this Rouh pays (`shop_checkout.way`) and says it (`checkout_by_protocol`):
+through Shopify's checkout with ``buy``, or, while the relay waits for Shopify's approval or cannot
+be reached, on the shop's own checkout in the live browser as before.
 """
 from __future__ import annotations
 
@@ -387,8 +389,9 @@ def chosen(spec: dict | None, number: int, index: int, who) -> tuple[dict | None
     return products[index], ""
 
 
-def hand_off(p: dict, number: int, index: int, quantity: int = 1) -> str:
-    """What the model does next to buy `p`: the existing purchase flow, from the checkout link."""
+def hand_off(p: dict, number: int, index: int, quantity: int = 1, way=None) -> str:
+    """What the model does next to buy `p`: through Shopify's own checkout when this Rouh may
+    (`rouh/shop_checkout.py`, `way`), else the existing purchase flow, from the checkout link."""
     quantity = max(1, min(int(quantity or 1), 20))
     link = p.get("checkout") or p.get("url")
     if quantity > 1 and p.get("checkout"):
@@ -401,29 +404,47 @@ def hand_off(p: dict, number: int, index: int, quantity: int = 1) -> str:
     if not p.get("available"):
         return (f"Number {index + 1} on card {number}, {p['title']} from {p['shop']}, is out of "
                 "stock in Shopify's catalog. Say so, and offer another from the card.")
-    return (
+    picked = (
         f"Picked: number {index + 1} on card {number}, {p['title']}"
         + (f" ({p['variant']})" if p.get("variant") else "")
         + f", {quantity} x {p['price']} from {p['shop']}, site {p['site']}"
         + (f", delivery estimate {p['shipping']}" if p.get("shipping") else "")
-        + (f"; about {total} in all before taxes" if total else "") + ".\n"
-        + checkout_by_protocol() + "\n"
+        + (f"; about {total} in all before taxes" if total else "") + ".\n")
+    authorize = (
         "To buy it: only when the owner has asked in their own words to buy, order or pay for it, "
         f"call browser authorize_purchase with site {p['site']}, what \"{p['title'][:80]}\", amount "
         f"the total you expect{f' (about {total}, delivery estimated)' if total else ''}, its "
-        "currency and their words quoted exactly. Then browser open this checkout link, which puts "
+        "currency and their words quoted exactly. ")
+    ask = ("If the owner has not said to buy it yet, say what it costs with delivery and ask "
+           "whether to buy it; do not authorize or buy until they do.")
+    if way is not None and getattr(way, "protocol", False):
+        return (picked + checkout_by_protocol(way) + "\n" + authorize
+                + f"Then call shop_catalog buy with card {number}, number {index + 1}"
+                + (f" and quantity {quantity}" if quantity > 1 else "")
+                + ": it makes Shopify's checkout with the owner's door address, checks the total "
+                  "against what was authorized and the card's caps, and pays with the vault's card, "
+                  "with no browser. Say only what its result says. " + ask)
+    return (
+        picked + checkout_by_protocol(way) + "\n" + authorize
+        + "Then browser open this checkout link, which puts "
         f"it in a cart on the shop's own checkout: {link}\n"
         "From there it is the usual purchase: fill_shipping, fill_card, the shop's required boxes, "
         "place_order, and say only what its result says. The delivery and the total on the "
-        "checkout are the shop's; Shopify's figure is an estimate. If the owner has not said to "
-        "buy it yet, say what it costs with delivery and ask whether to buy it; do not open the "
-        "checkout until they do.")
+        "checkout are the shop's; Shopify's figure is an estimate. " + ask)
 
 
-def checkout_by_protocol() -> str:
-    """The seam for UCP's own checkout. Not granted to this Rouh, so it says so and nothing is
-    called: carts and checkouts go here when Shopify grants complete_checkout."""
-    return CHECKOUT_ACCESS
+def checkout_by_protocol(way=None) -> str:
+    """How the product is paid for: through Shopify's own checkout (UCP) when this Rouh may, by
+    Rouh's checkout relay or its own key (`rouh/shop_checkout.py`), else why not."""
+    if way is not None and getattr(way, "protocol", False):
+        return ("It is paid through Shopify's own checkout (UCP), with no browser, by "
+                + ("this Rouh's own Shopify key." if way.kind == "own" else
+                   f"Rouh's checkout relay ({way.holder}), Rouh's one agent approved by Shopify."))
+    why = getattr(way, "why", "") if way is not None else ""
+    return (CHECKOUT_ACCESS if not why else
+            f"Checking out by protocol, without a browser, is not open to this Rouh now: {why}. So "
+            "the product is bought on the shop's own checkout in the live browser, as every "
+            "purchase is.")
 
 
 # --- the tool ---------------------------------------------------------------------------------
@@ -440,13 +461,17 @@ DESCRIPTION = (
     "option). max_price in whole units of the currency. The card is numbered; do not read it out, "
     "say how many and what stands out.\n"
     "- choose {card, number, quantity?}: the product the owner picked off a search card, read back "
-    "as the card shows it, with what to do to buy it: the shop's own checkout in the live browser, "
-    "through authorize_purchase and the usual purchase steps. Choosing buys nothing.")
+    "as the card shows it, with what to do to buy it: through Shopify's own checkout with no "
+    "browser when this Rouh may, else the shop's own checkout in the live browser, both after "
+    "authorize_purchase on the owner's own words. Choosing buys nothing.\n"
+    "- buy {card, number, quantity?}: after authorize_purchase, pay for the product picked through "
+    "Shopify's own checkout (UCP), only when choose said this Rouh may: the owner's door address, the "
+    "vault's card and its caps, the total checked against the authorization.")
 
 SCHEMA = {
     "type": "object",
     "properties": {
-        "action": {"type": "string", "enum": ["search", "choose"]},
+        "action": {"type": "string", "enum": ["search", "choose", "buy"]},
         "query": {"type": "string", "description": "search: what to look for, in plain words."},
         "max_price": {"type": "number", "description": "search: the most one may cost, in whole "
                                                        "units, such as 80."},
@@ -457,9 +482,9 @@ SCHEMA = {
                                                   "beanshipper.com."},
         "limit": {"type": "integer", "description": f"search: how many, default {DEFAULT}, at most "
                                                     f"{MOST}."},
-        "card": {"type": "integer", "description": "choose: the search card's number."},
-        "number": {"type": "integer", "description": "choose: the product's number on it, from 1."},
-        "quantity": {"type": "integer", "description": "choose: how many, default 1."},
+        "card": {"type": "integer", "description": "choose, buy: the search card's number."},
+        "number": {"type": "integer", "description": "choose, buy: the product's number on it, from 1."},
+        "quantity": {"type": "integer", "description": "choose, buy: how many, default 1."},
     },
     "required": ["action"],
 }

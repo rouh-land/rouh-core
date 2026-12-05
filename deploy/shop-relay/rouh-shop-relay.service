@@ -1,0 +1,21 @@
+[Unit]
+Description=Rouh's checkout relay (one Shopify agent for every Rouh)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rouh-shop-relay
+Group=rouh-shop-relay
+EnvironmentFile=/etc/rouh-shop-relay/env
+WorkingDirectory=/var/lib/rouh-shop-relay
+ExecStart=/usr/bin/python3 /opt/rouh-shop-relay/shop_relay.py serve
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/rouh-shop-relay
+
+[Install]
+WantedBy=multi-user.target

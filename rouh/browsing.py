@@ -1765,6 +1765,12 @@ class Desk:
         held[purchase.site] = purchase
         return ""
 
+    def purchase_for(self, who, site: str):
+        """The live purchase the owner authorized on `site`, whatever page is open: a product
+        bought through Shopify's checkout protocol has no page (`rouh/shop_checkout.py`)."""
+        found = self._purchases.get((who.org_id, who.user_id), {}).get(site)
+        return found if found is not None and found.live else None
+
     def _purchase_on(self, key: tuple[str, str], url: str):
         """The live purchase whose page this is: its shop's, or a payment page the shop sent
         the browser to."""

@@ -1249,7 +1249,9 @@ async def settle(who, purchase, outcome: str, words: str = "") -> bool:
         log.info("the payment at %s for %s %s was confirmed by the page (charge %s)",
                  charge.merchant, total, currency, cid)
         await tell(None, f"\U0001f6d2 Rouh ordered {purchase.what} at {charge.merchant} for "
-                         f"{total} {currency} on your {named}, and the page confirmed it is paid"
+                         f"{total} {currency} on your {named}, and "
+                         + (f"Shopify confirmed it is paid ({words})" if words.startswith("Shopify order")
+                            else "the page confirmed it is paid")
                          + (f".\nBilled to {billed}" if billed else "")
                          + f".\nDelivered to {charge.delivered_to or 'your address'}."
                          + f"\nYou asked: \u201c{purchase.words[:300]}\u201d"

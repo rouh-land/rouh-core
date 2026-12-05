@@ -133,8 +133,6 @@ READS = frozenset({
     "reddit_search",
     # An EU trade mark read from EUIPO's public register (`rouh/trade_marks.py`).
     "eu_trade_mark",
-    # Products in Shopify's catalog (`rouh/shop_catalog.py`): it reads, and choosing buys nothing.
-    "shop_catalog",
     # Reads that were in no table until 20 November 2026 (task 191, 191-02 package 1.7), so each
     # was unknown, and unknown always waited for the owner: 10 of the 50 decisions waiting on 19
     # November were one of these. Each reads and changes nothing.
@@ -147,6 +145,9 @@ READS = frozenset({
 #: Tools that read with some actions and change something with the rest: the actions that
 #: only read. A call with any other action, or none, is `RISKY`.
 READ_ACTIONS = {
+    # Products in Shopify's catalog (`rouh/shop_catalog.py`): search and choose only read, and
+    # choosing buys nothing; buy pays through Shopify's checkout (`rouh/shop_checkout.py`), risky.
+    "shop_catalog": frozenset({"search", "choose"}),
     "agent_instructions": frozenset({"list"}),
     "thoughts": frozenset({"list", "read"}),
     "watch_list": frozenset({"list", "read", "tonight", "lists"}),
@@ -196,7 +197,7 @@ READ_UNLESS = {"meeting_people": ("research_now",),
                }
 #: The action a tool takes when none is given, where it has one.
 DEFAULT_ACTION = {"stripe": "status", "page_comments": "list", "payments": "status",
-                  "update_rouh": "check"}
+                  "update_rouh": "check", "shop_catalog": "search"}
 
 #: Tools that write only inside the job's own work, whatever their arguments.
 OWNS = frozenset({

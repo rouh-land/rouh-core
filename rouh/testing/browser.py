@@ -401,6 +401,16 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         # fal's picture models (`rouh/imaging_fal.py`), whose stand-in is started below.
         FAL_KEY="test-fal-key-not-a-real-one" if fal else "",
         ROUH_FAL_BASE_URL="http://127.0.0.1:1/no-fal",
+        # Rouh's checkout relay and the shops it pays (`rouh/shop_checkout.py`): never the real
+        # ones from a world. ROUH_TEST_SHOP_RELAY_URL points it at a relay run on this machine, its
+        # shops `rouh/testing/fake_ucp_shop.py`; ROUH_TEST_SHOP_CATALOG_API at that stand-in's
+        # catalog (Shopify's own otherwise).
+        ROUH_SHOP_RELAY_URL=os.environ.get("ROUH_TEST_SHOP_RELAY_URL", "http://127.0.0.1:1/no-shop-relay/"),
+        ROUH_UCP_SHOP_ENDPOINT=os.environ.get("ROUH_TEST_UCP_SHOP_ENDPOINT",
+                                              "http://127.0.0.1:1/no-shop/{shop}/api/ucp/mcp"),
+        ROUH_SHOP_TOKEN_URL=os.environ.get("ROUH_TEST_SHOP_TOKEN_URL", "http://127.0.0.1:1/no-shopify-token"),
+        **({"ROUH_SHOP_CATALOG_API": os.environ["ROUH_TEST_SHOP_CATALOG_API"]}
+           if os.environ.get("ROUH_TEST_SHOP_CATALOG_API") else {}),
         ROUH_GOOGLE_BASE_URL="http://127.0.0.1:1/no-google/v1beta/openai/",
         ROUH_XAI_BASE_URL="http://127.0.0.1:1/no-xai/v1",
         ANTHROPIC_BASE_URL=f"http://127.0.0.1:{model_port}",

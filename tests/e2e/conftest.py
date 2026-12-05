@@ -157,6 +157,16 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     # ROUH_TEST_LINK_MAILBOX points a world at a stand-in mailbox of its own (the relay's own
     # mailbox.py, run on this machine).
     env["ROUH_LINK_MAILBOX"] = os.environ.get("ROUH_TEST_LINK_MAILBOX", "http://127.0.0.1:1/no-mailbox/")
+    # Rouh's checkout relay and the shops it pays (`rouh/shop_checkout.py`): a world never reaches the
+    # real relay or a real shop's checkout. ROUH_TEST_SHOP_RELAY_URL points it at a relay run on this
+    # machine (`deploy/shop-relay/shop_relay.py`, its shops `rouh/testing/fake_ucp_shop.py`), and
+    # ROUH_TEST_SHOP_CATALOG_API at that stand-in's catalog; the catalog is Shopify's own otherwise.
+    env["ROUH_SHOP_RELAY_URL"] = os.environ.get("ROUH_TEST_SHOP_RELAY_URL", "http://127.0.0.1:1/no-shop-relay/")
+    env["ROUH_UCP_SHOP_ENDPOINT"] = os.environ.get("ROUH_TEST_UCP_SHOP_ENDPOINT",
+                                                   "http://127.0.0.1:1/no-shop/{shop}/api/ucp/mcp")
+    env["ROUH_SHOP_TOKEN_URL"] = os.environ.get("ROUH_TEST_SHOP_TOKEN_URL", "http://127.0.0.1:1/no-shopify-token")
+    if os.environ.get("ROUH_TEST_SHOP_CATALOG_API"):
+        env["ROUH_SHOP_CATALOG_API"] = os.environ["ROUH_TEST_SHOP_CATALOG_API"]
     # Strangers and the open network are held off (`rouh/link/me.py`); ROUH_TEST_LINK_OPEN=1 lifts the
     # hold in a world, to prove what is built behind it.
     env["ROUH_LINK_OPEN"] = os.environ.get("ROUH_TEST_LINK_OPEN", "0")

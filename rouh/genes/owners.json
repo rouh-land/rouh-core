@@ -1214,7 +1214,11 @@
   },
   "shop-catalog": {
    "files": [
-    "rouh/shop_catalog.py"
+    "rouh/shop_catalog.py",
+    "rouh/shop_checkout.py",
+    "rouh/ucp.py",
+    "rouh/testing/fake_ucp_shop.py",
+    "deploy/shop-relay/**"
    ]
   },
   "profile": {

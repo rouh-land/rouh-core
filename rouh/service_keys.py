@@ -311,6 +311,35 @@ def _check_shop_catalog(v: dict) -> tuple[dict, str]:
     return v, "Shopify gave Rouh a token for that key"
 
 
+def _check_shop_agent(v: dict) -> tuple[dict, str]:
+    """A Shopify agent of the owner's own, instead of Rouh's checkout relay (`rouh/shop_checkout.py`,
+    the second way): its published profile reads as a UCP profile, and its key gives a token."""
+    from . import shop_catalog, shop_checkout
+
+    url = v[shop_checkout.OWN_PROFILE].strip()
+    if not url.startswith("https://"):
+        raise Refused("The profile's address starts with https://.")
+    try:
+        r = _http("GET", url, headers={"Accept": "application/json"})
+        doc = r.json() if r.status_code == 200 else {}
+    except ValueError:
+        doc = {}
+    if not isinstance(doc, dict) or not isinstance(doc.get("ucp"), dict):
+        raise Refused("That address does not answer with a UCP agent profile. Publish the profile first, "
+                      "then give its exact address (Shopify follows no redirects).")
+    if not shop_catalog.check_key(v.get(shop_checkout.OWN_ID, ""), v.get(shop_checkout.OWN_SECRET, "")):
+        raise Refused("Shopify did not give a token for that key. Copy the client id and secret from the "
+                      "Dev Dashboard, Catalogs, the key Shopify approved.")
+    return {**v, shop_checkout.OWN_PROFILE: url}, "Shopify gave Rouh a token for that key and the profile reads"
+
+
+def _after_shop_agent() -> None:
+    from . import shop_checkout
+
+    shop_checkout._own_agent.clear()
+    shop_checkout.forget_status()
+
+
 def _check_meetings(v: dict) -> tuple[dict, str]:
     url = re.sub(r"/api/v1/?$", "", v["MEETING_LIBRARY_URL"].strip().rstrip("/"))
     if not url.startswith("https://") and not url.startswith("http://127.0.0.1"):
@@ -595,6 +624,17 @@ SERVICES: tuple[Service, ...] = (
             fields=(Field("SHOPIFY_CATALOG_CLIENT_ID", "Client id", secret=False),
                     Field("SHOPIFY_CATALOG_CLIENT_SECRET", "Client secret")),
             check=_check_shop_catalog),
+    Service("shopify_agent", "Shopify checkout with your own agent",
+            "Rouh pays for what you buy from Shopify shops with your own Shopify agent instead of Rouh's "
+            "checkout relay. Leave it empty to use the relay.",
+            steps=("Only if Shopify approved an agent of yours to complete checkouts: publish its agent "
+                   "profile at an https address of your own.",
+                   "Give that address, and the client id and secret of the key Shopify approved."),
+            fields=(Field("SHOPIFY_AGENT_PROFILE", "Agent profile address", secret=False,
+                          placeholder="https://example.com/ucp-agent.json"),
+                    Field("SHOPIFY_AGENT_CLIENT_ID", "Client id", secret=False),
+                    Field("SHOPIFY_AGENT_CLIENT_SECRET", "Client secret")),
+            check=_check_shop_agent, after=_after_shop_agent),
     Service("brevo", "Rouh's own letters (Brevo)", "Pages shared by email and password resets, sent from Rouh's address.",
             steps=("In app.brevo.com, open Settings, SMTP & API, API keys, and make one.",
                    "Add the address the letters come from as a sender there, then give it here."),

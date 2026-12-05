@@ -1383,6 +1383,8 @@ def _meeting_hours(a):
 def _shop_catalog(a):
     if _arg(a, "action") == "choose":
         return "Reading the product picked", ""
+    if _arg(a, "action") == "buy":
+        return "Paying through Shopify's checkout", ""
     query = _arg(a, "query", "q")
     what = f'Looking in Shopify\'s catalog for "{query}"' if query else "Looking in Shopify's catalog"
     return what, (query if len(what) > WHAT_MAX else "")

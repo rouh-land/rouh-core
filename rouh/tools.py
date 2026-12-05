@@ -18083,7 +18083,7 @@ class ToolRegistry:
                 "Shopping from Shopify's catalog is turned off (Evolution, Mutations, Other "
                 "switches). Find the product by browsing shops in the live browser instead.")
         action = str(args.get("action") or "search").strip().lower()
-        if action == "choose":
+        if action in ("choose", "buy"):
             try:
                 number, index = int(args.get("card")), int(args.get("number")) - 1
             except (TypeError, ValueError):
@@ -18099,11 +18099,16 @@ class ToolRegistry:
                 quantity = int(args.get("quantity") or 1)
             except (TypeError, ValueError):
                 quantity = 1
+            if action == "buy":
+                return await self._shop_buy(who, picked, quantity)
             with contextlib.suppress(Exception):
                 evolution.used(shop_catalog.SWITCH, "picked", who=who, detail=picked.get("site", ""))
-            return untrusted.ours(shop_catalog.hand_off(picked, number, index, quantity))
+            from . import shop_checkout
+
+            way = await asyncio.to_thread(shop_checkout.way, who)
+            return untrusted.ours(shop_catalog.hand_off(picked, number, index, quantity, way))
         if action != "search":
-            return untrusted.ours("The action is search or choose.")
+            return untrusted.ours("The action is search, choose or buy.")
         country = str(args.get("country") or "").strip()
         postal = ""
         if not country and who is not None:
@@ -18151,6 +18156,33 @@ class ToolRegistry:
             "unless the owner already said. When they pick one, call shop_catalog choose with card "
             f"{card_id} and its number. If none fits, browse shops in the live browser.\n"
             + untrusted.wrap(shop_catalog.text(found), untrusted.SOURCES["shop_catalog"]))
+
+    async def _shop_buy(self, who, picked: dict, quantity: int) -> str:
+        """The product picked, paid for through Shopify's own checkout for the purchase the owner
+        authorized on its site (`rouh/shop_checkout.py`), under the same rules as place_order."""
+        from . import evolution, shop_catalog, shop_checkout
+
+        if who is None:
+            return untrusted.ours("There is nobody signed in on this turn.")
+        why = self._no_purchase_here()
+        if why:
+            return untrusted.ours(f"Not bought: {why}")
+        if not picked.get("available"):
+            return untrusted.ours(f"Not bought: {picked.get('title')} is out of stock in Shopify's "
+                                  "catalog.")
+        found = self.browsing.purchase_for(who, picked.get("site") or "") \
+            if self.browsing is not None else None
+        if protected.away() and (found is None or found.source != "clockwork"):
+            return untrusted.ours(
+                f"{browsing.STOPPED} The next step, to pay, is refused: in something scheduled only "
+                "a purchase the words stored with it ask for is paid, authorized in it with "
+                "authorize_purchase.")
+        said = await shop_checkout.buy(who, self.memory.answering_chat(), self.browsing, picked,
+                                       quantity=quantity)
+        with contextlib.suppress(Exception):
+            evolution.used(shop_catalog.SWITCH, "bought" if "Bought and paid" in said else "picked",
+                           who=who, detail=picked.get("site", ""))
+        return said
 
     async def _reddit_search(self, args, emit):
         """Posts on Reddit matching a query (`rouh/reddit.py`)."""
