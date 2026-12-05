@@ -94,7 +94,8 @@ AREAS: tuple[tuple[str, str, str], ...] = (
     ("research", "Web, YouTube and LinkedIn", "searching and reading the live web, YouTube, "
                                               "people on LinkedIn, and a helper that researches"),
     ("live_browser", "Live browser", "the real browser the person watches and can take over"),
-    ("pictures", "Pictures", "drawing new pictures and images, and changing ones in this chat"),
+    ("pictures", "Pictures and video", "drawing new pictures and images, changing ones in this chat, "
+                                       "and putting clips, pictures, music and a voice-over into one video"),
     ("jobs", "Background jobs", "work handed to a worker: starting it, watching it, "
                                 "answering it"),
     ("one", "The one program", "runs of Claude Code in the one program"),
@@ -172,7 +173,7 @@ AREA_OF: dict[str, str] = {
     # Live browser
     "browser": "live_browser",
     # Pictures
-    "make_picture": "pictures", "change_picture": "pictures",
+    "make_picture": "pictures", "change_picture": "pictures", "make_video": "pictures",
     # Background jobs
     "assistant_job": "jobs", "delegate_task": "jobs", "check_tasks": "jobs",
     "look_at_task": "jobs", "reply_to_task": "jobs", "read_task_log": "jobs",

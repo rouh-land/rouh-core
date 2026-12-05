@@ -64,7 +64,7 @@ def keep(name: str, area: str | None, reads: dict) -> bool:
 WORDS: dict[str, str] = {
     # LLM Tools
     "web_search": "searches the web", "web_fetch": "reads a web page", "code_execution": "runs code in a sandbox",
-    "make_picture": "draws a picture", "change_picture": "edits a picture",
+    "make_picture": "draws a picture", "change_picture": "edits a picture", "make_video": "puts a video together",
     # Cards and the screen
     "show_on_screen": "draws a card", "what_was_on_screen": "reads what was shown", "show_again": "shows a card again",
     "read_card": "reads a card", "recall_result": "gets an earlier result back", "revise_on_screen": "changes a card",

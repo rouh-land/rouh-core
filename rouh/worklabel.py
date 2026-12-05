@@ -334,6 +334,13 @@ def _make_picture(a):
     return (f"Drawing {count} pictures" if many else "Drawing a picture"), _arg(a, "prompt")
 
 
+@_step("make_video")
+def _make_video(a):
+    clips = a.get("clips")
+    many = isinstance(clips, list) and len(clips) > 1
+    return (f"Putting {len(clips)} clips together into a video" if many else "Putting a video together"), _arg(a, "title")
+
+
 @_step("change_picture")
 def _change_picture(a):
     if a.get("variation"):

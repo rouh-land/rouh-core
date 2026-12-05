@@ -388,6 +388,10 @@ ACCEPT = "*/*"
 INLINE_SAFE: frozenset[str] = frozenset({
     "image/png", "image/jpeg", "image/gif", "image/webp",
     "application/pdf", "text/plain",
+    # Played in the browser's own player, which runs no script, and only when its bytes are an
+    # MP4's (`_is_mp4`, read in `serving`): anything else called .mp4 is downloaded. A video Rouh
+    # put together (`rouh/video_assembly.py`) plays where its link opens.
+    "video/mp4",
 })
 
 #: The first bytes each format starts with. A file whose name says one thing and
@@ -629,7 +633,20 @@ def serving(record: dict, download: bool = False) -> tuple[str, str]:
     media = record.get("media_type") or "application/octet-stream"
     if download or media not in INLINE_SAFE:
         return "application/octet-stream", "attachment"
+    # A .mp4 is taken by its name alone (TYPES), so its bytes are looked at before it is played.
+    if media == "video/mp4" and not _is_mp4(record.get("path") or ""):
+        return "application/octet-stream", "attachment"
     return media, "inline"
+
+
+def _is_mp4(path: str) -> bool:
+    """Whether the file starts the way every MP4 does: a box whose type is `ftyp`."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(12)
+    except OSError:
+        return False
+    return len(head) >= 12 and head[4:8] == b"ftyp"
 
 
 def picture_named_truly(name: str, data: bytes | bytearray) -> str:

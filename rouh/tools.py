@@ -3099,6 +3099,7 @@ class ToolRegistry:
 
         if any(one.ready(self.cfg) for one in imaging.providers()):
             self._picture_tools()
+        self._video_tool()
 
         if getattr(self.cfg, "enable_browser", True):
             self._browser_tool()
@@ -4465,6 +4466,77 @@ class ToolRegistry:
             area="pictures",
             brief="Change a picture in this chat by describing the change",
         )
+
+    def _video_tool(self) -> None:
+        """One finished video from the clips, pictures, music and voice-over in this chat
+        (`rouh/video_assembly.py`)."""
+        self._own(
+            "make_video",
+            "Put clips, pictures, music and a voice-over together into one finished video (MP4), "
+            "kept in this chat. Use it when the person asks to combine, join, edit together, "
+            "assemble or cut a video from clips or pictures in this chat, to add music or a "
+            "voice-over to them, or to turn pictures into a slideshow video. The clips and "
+            "pictures are files in this chat: ones the person attached, pictures make_picture "
+            "drew, or clips a video model made. Music is an audio file in the chat; Spotify "
+            "music cannot be put into a video. The voice-over is either words Rouh says in its "
+            "own voice (voice_over), or a recording in the chat (voice_file). Each piece is "
+            "fitted into one frame with black bars, never cropped, the music loops and fades "
+            "under everything, and when the voice-over is longer than the pictures the last "
+            "frame is held until it ends. It runs on this machine and costs nothing but the "
+            "voice; it takes from seconds to a few minutes, and the first video ever made "
+            "first puts ffmpeg in place, which adds a minute. Afterwards say in a few words that "
+            "it is there, with the link you are given.",
+            {
+                "type": "object",
+                "properties": {
+                    "clips": {"type": "array", "items": {"type": "string"},
+                              "description": ("The clips and pictures, in the order they are shown, "
+                                              "each by its id or file name as the chat names it. "
+                                              "Leave it out for every video clip in the chat, oldest "
+                                              "first.")},
+                    "picture_seconds": {"type": "number", "minimum": 0.5, "maximum": 60,
+                                        "description": "How long each picture is shown. Default 3."},
+                    "music": {"type": "string",
+                              "description": "An audio file in the chat, by id or name, to play under it."},
+                    "music_volume": {"type": "number", "minimum": 0, "maximum": 1,
+                                     "description": ("0 to 1. Default 0.25 under a voice-over, 0.8 "
+                                                     "without one.")},
+                    "voice_over": {"type": "string",
+                                   "description": ("The words to say over the video, in Rouh's own "
+                                                   "voice, exactly as they are to be said.")},
+                    "voice_file": {"type": "string",
+                                   "description": "A recording in the chat, by id or name, as the voice-over instead."},
+                    "clip_sound": {"type": "boolean",
+                                   "description": "Keep the clips' own sound. Default true."},
+                    "shape": {"type": "string", "enum": ["wide", "tall", "square"],
+                              "description": ("wide 16:9, tall 9:16 (phones, reels), square. Leave "
+                                              "it out for the first clip's own shape.")},
+                    "title": {"type": "string", "description": "What the video file is called."},
+                },
+            },
+            self._make_video,
+            area="pictures",
+            brief="Put clips, pictures, music and a voice-over together into one video",
+        )
+
+    async def _make_video(self, args, emit):
+        from . import attachments, video_assembly
+
+        chat = self.memory.answering_chat()
+        store = _files_store()
+        if store is None or not chat:
+            return "A video can only be made in a chat."
+        try:
+            record = await video_assembly.make(args or {}, self.cfg, store=store, chat=chat)
+        except video_assembly.VideoFailed as exc:
+            return f"No video was made: {exc.said}"
+        imaging.shown([attachments.marker(record)])
+        made = record.get("made") or {}
+        link = f"/attachments/{record.get('session_id') or chat}/{record['id']}"
+        return (f"The video is made and kept in this chat: {record['name']} (id {record['id']}, "
+                f"{made.get('seconds', 0):.0f} seconds, {attachments.human_size(int(record.get('size') or 0))}). "
+                f"Give the person this link to watch it: [{record['name']}]({link}). It also shows "
+                "under your answer as a file.")
 
     def _picture_in(self, chat: str, wanted: str):
         """A picture in this chat by its id or its name, or the newest one."""

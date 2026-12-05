@@ -1482,6 +1482,13 @@
     "rouh/imaging_openai.py"
    ]
   },
+  "video-assembly": {
+   "name": "Video assembly",
+   "what": "Rouh puts clips, pictures, music and a voice-over in its own voice together into one finished MP4 in the chat, with ffmpeg it installs into its extra environment the first time.",
+   "files": [
+    "rouh/video_assembly.py"
+   ]
+  },
   "linkedin-research": {
    "name": "LinkedIn research",
    "what": "Rouh searches LinkedIn by name, shows a card of candidate people to pick from, then harvests the chosen profile.",
