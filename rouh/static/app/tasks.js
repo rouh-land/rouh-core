@@ -884,7 +884,8 @@ function webPaint(was) {
   if (!st) {
     $('webImg').hidden = true;
     none.hidden = false;
-    none.textContent = 'The browser is closed. Ask Rouh to go to a website, and it opens here.';
+    none.textContent = 'The browser is closed. Ask Rouh in the chat to go to a website: it opens here, '
+                    + 'and Take control lets you use it yourself at any time.';
   } else if ($('webImg').hidden) {
     none.hidden = false;
     none.textContent = 'Waiting for the browser’s screen…';
