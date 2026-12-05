@@ -190,6 +190,10 @@ var TASK_FIELDS = ['model', 'actual_model','title', 'status', 'mode', 'created_a
   // A job that died, and what became of that: whether its card can start
   // it again, and the job that did, once one has (`runtime._how_the_dead_restart`).
   'restartable', 'restarted_as',
+  // A run of the one program: whether any of its work reached its target, and why it ended
+  // when its status does not say (`runs.task_row`), so the chat's card under the line that
+  // started it never calls a run that changed nothing "Finished" (`app/build_wait.js`).
+  'landed', 'ended_why',
   // The conversation it was started from, which its report goes into, or ""
   // for a run no conversation started (`runs.report_chat`). Its card has a
   // button to it (`chatButton`).

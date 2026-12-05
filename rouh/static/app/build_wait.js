@@ -44,6 +44,7 @@ var STYLE = [
   '.build-wait.finished .build-wait-steps li::before { background: var(--good); opacity: 1; }',
   '.build-wait.finished .build-wait-state { color: var(--good); }',
   '.build-wait.stopped .build-wait-state { color: var(--bad); }',
+  '.build-wait-again { justify-self: start; min-height: 44px; }',
   '.build-wait-now { margin: 0; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical;',
   '  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }',
   '.build-wait.finished .build-wait-now { -webkit-line-clamp: 3; line-clamp: 3; }',
@@ -125,9 +126,16 @@ function draw(box, id, tool, named) {
   var detail = String(rec.detail || '');
   var finished = status === 'done' || status === 'idle' || status === 'reaped';
   var stopped = status === 'failed' || status === 'lost';
+  // Over, and none of its work reached its target (`landed`, the program's word, `runs.task_row`).
+  // A run that changes Rouh is then stopped, whatever its exit said: run 3fd049d1 (5 December 2026)
+  // ended 90 seconds in, saved nothing, and this card said "Finished" with all four stages ticked.
+  var unchanged = (finished || stopped) && rec.landed === false;
+  if (unchanged && (tool === 'improve_myself' || rec.kind === 'mutation')) { finished = false; stopped = true; }
   var asking = status === 'waiting';
   var stage = Math.max(reached[id] || 0, stageOf(detail, status));
   reached[id] = stage;
+  // Nothing it did was kept, so no stage past reading was done, whatever its last line said.
+  if (unchanged) stage = 1;
   var word = finished ? 'Finished' : stopped ? 'Stopped' : asking ? 'Waiting for you'
     : status === 'saving' ? 'Going live'
     : status === 'queued' || (status === 'starting' && /^Queued/.test(detail)) ? 'Waiting its turn'
@@ -147,7 +155,7 @@ function draw(box, id, tool, named) {
     var n = i + 1;
     var li = el('li');
     li.appendChild(el('span', null, name));
-    if (finished || n < stage) li.className = 'done';
+    if (unchanged ? n < stage || (finished && n === stage) : finished || n < stage) li.className = 'done';
     else if (n === stage && stopped) { li.className = 'broke'; li.textContent = '';
       li.appendChild(el('span', null, name + ', stopped here')); }
     else if (n === stage) { li.className = 'now'; li.setAttribute('aria-current', 'step'); }
@@ -155,6 +163,12 @@ function draw(box, id, tool, named) {
   });
   box.appendChild(ol);
   var line = asking ? String(rec.asking || detail || 'It is waiting for you.') : detail;
+  if (unchanged && stopped) {
+    // Why, in its own words, and never its last command, which is not a reason.
+    line = String(rec.ended_why || '').trim();
+    line = (line ? line.charAt(0).toUpperCase() + line.slice(1).replace(/\.?$/, '.')
+      : 'It ended before it had saved any change.') + ' Nothing was changed.';
+  }
   if (!line && !finished) line = status === 'starting' ? 'Getting its checkout ready' : 'Thinking about its next step';
   if (line) {
     var now = el('p', 'build-wait-now');
@@ -163,6 +177,31 @@ function draw(box, id, tool, named) {
     now.title = line;
     box.appendChild(now);
   }
+  if (unchanged && stopped && !rec.restarted_as) box.appendChild(againButton(id, title || 'that run'));
+}
+
+/** @type {Record<string, boolean>} the runs this page has already asked to start again */
+var askedAgain = Object.create(null);
+
+/** Start again: asked in this chat, as if typed, so Rouh starts the same work fresh.
+ * @param {string} id @param {string} title */
+function againButton(id, title) {
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'ctl small build-wait-again',
+    askedAgain[id] ? 'Asked to start again' : 'Start again'));
+  b.type = 'button';
+  b.disabled = !!askedAgain[id];
+  b.addEventListener('click', function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('input'));
+    var form = /** @type {HTMLFormElement | null} */ (document.getElementById('composer'));
+    if (!box || !form) return;
+    box.value = 'Start "' + title + '" again from the beginning. It stopped before it finished and changed nothing.';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    askedAgain[id] = true;
+    b.disabled = true;
+    b.textContent = 'Asked to start again';
+    if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  return b;
 }
 
 /** Every line that started a run gets its block, and every block is drawn again. */

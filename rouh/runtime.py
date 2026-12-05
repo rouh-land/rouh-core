@@ -1960,7 +1960,7 @@ async def task_list() -> list[dict]:
     if crew is not None:
         with contextlib.suppress(Exception):
             await crew.reconcile()
-    live = {rid: {"terminal": r.get("terminal")} for rid, r in list(OneFeed.runs.items())}
+    live = {rid: OneFeed.live_of(r) for rid, r in list(OneFeed.runs.items())}
 
     # On a thread: every run and its owner, which held the loop - and every tab
     # with it - for 100 to 300 ms on each connect (23 October 2026).
@@ -2288,6 +2288,13 @@ class OneFeed:
         for run_node in (tree or {}).get("children") or ():
             walk(run_node, str(run_node.get("id") or ""))
 
+    @staticmethod
+    def live_of(run: dict) -> dict:
+        """What of a program's run is the program's to say on its row: whether a terminal has it
+        open, whether its work landed, and why it ended (`runs.task_row`)."""
+        return {"terminal": run.get("terminal"), "landed": run.get("landed"),
+                "saved": run.get("saved"), "ended_why": run.get("ended_why")}
+
     @classmethod
     async def on_runs(cls, run_list: list, full: bool = False) -> None:
         """Every run on connecting, then each one that changed, onto the task list.
@@ -2330,7 +2337,7 @@ class OneFeed:
             # of the one place the task list and check_tasks are answered from
             # and cannot say anything different from either of them.
             runs.one_run(run)
-            row = runs.row_for(run["id"], live={"terminal": run.get("terminal")})
+            row = runs.row_for(run["id"], live=cls.live_of(run))
             if row is None:
                 continue
             row = owning.decorate([row], "run")[0]
@@ -2338,7 +2345,8 @@ class OneFeed:
             # when what the line says changes. Whether its terminal is open,
             # and whether the person archived it, are on the line too, so both
             # are part of what "changed" means.
-            key = (row["status"], row["title"], row["detail"], row["summary"], row["archived"], row["terminal"])
+            key = (row["status"], row["title"], row["detail"], row["summary"], row["archived"], row["terminal"],
+                   row.get("landed"), row.get("ended_why"))
             if cls.shown.get(run["id"]) == key:
                 continue
             cls.shown[run["id"]] = key

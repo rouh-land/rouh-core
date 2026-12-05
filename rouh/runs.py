@@ -1360,6 +1360,13 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
         # A run of the program says what it is doing itself, and whether a
         # terminal has it open is the program's to answer.
         out["terminal"] = (live or {}).get("terminal")
+        if "landed" in (live or {}):
+            # Whether any of its work reached its target, and why it ended when that is not
+            # plain: the card under the chat's line that started it never calls a run that
+            # saved nothing "Finished" with its stages ticked (`app/build_wait.js`; run
+            # 3fd049d1, 5 December 2026, showed all four stages done and had changed nothing).
+            out["landed"] = bool(live.get("landed") or live.get("saved"))
+            out["ended_why"] = str(live.get("ended_why") or "")[:300]
     if status == "queued":
         # What it waits for, in words, and the runs it waits behind by number and name,
         # so every list says it rather than a bare "Starting" (task 207).
