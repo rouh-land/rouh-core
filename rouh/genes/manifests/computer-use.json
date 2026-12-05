@@ -1,0 +1,36 @@
+{
+  "id": "computer-use",
+  "name": "Computer use",
+  "title": "Computer use: Rouh operates apps on your Mac through Rouh for Mac, reading the window's controls first, stopping for your Face ID or Touch ID before anything is sent, deleted, paid, submitted or saved over",
+  "aliases": [
+    "computer use",
+    "use my mac",
+    "operate mac apps",
+    "mac apps",
+    "control my mac",
+    "accessibility",
+    "app grants"
+  ],
+  "group": "machine",
+  "route": null,
+  "icon": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8\"/><path d=\"M12 16v4\"/><path d=\"m10 9 2 2 4-4\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "nav": {
+    "place": "none"
+  },
+  "touches": {
+    "permissions": [
+      "sends computer-use steps (apps.list, app.open, app.tree, app.text, app.screenshot, app.press, app.set, app.menu, input.click/type/key/scroll, app.script, app.commit) to a paired Mac through the device-command layer, each only for an app the person granted on that Mac (off, read only, read and act; Keychain Access, System Settings, Terminal, password managers and banking apps never)",
+      "puts every committing step (send, save over, delete, pay, submit) to the person as a decision whose question carries the step's fingerprint, and hands the Mac only an answer signed with Face ID or Touch ID",
+      "asks the model of the use computer_use for one step at a time, from a window's accessibility outline and, when the app shows none, a screenshot of that one window",
+      "keeps every step and its after-screenshot for 7 days"
+    ],
+    "accounts": [],
+    "tables": [
+      "app_state (cu:grants:<device>, cu:activity:<device>, cu:commit:<id>, cu:commits)"
+    ],
+    "jobs": [],
+    "remove": "Delete rouh/computer_use.py and this manifest, ComputerUseSource and its entry in _SOURCES in rouh/decision_sources.py, the keep_signed call in mobile.answer_decision (rouh/mobile.py), the use computer_use in rouh/modeldefaults.py and rouh/model_standard.json, and the computer-use entry in rouh/genes/owners.json; delete the app_state rows that start cu: and the folder computer-use/ under the data directory. The Mac side is rouh-land/rouh-mac Sources/ComputerUse*, which does nothing unless Rouh sends it steps."
+  }
+}

@@ -5806,6 +5806,14 @@
     "designs/device-commands/**",
     "rouh/genes/manifests/mobile.json"
    ]
+  },
+  "computer-use": {
+   "name": "Computer use",
+   "what": "Rouh operates apps on the person's Mac through Rouh for Mac: per-app grants, both-sides safety checks, the look-decide-check-act-verify loop on the model of the use computer_use, committing steps only after a Face ID or Touch ID approval of that exact step, and a 7-day activity list.",
+   "files": [
+    "rouh/computer_use.py",
+    "rouh/genes/manifests/computer-use.json"
+   ]
   }
  }
 }
