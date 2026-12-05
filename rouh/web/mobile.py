@@ -30,9 +30,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import wraps
 
 from django.contrib.auth import alogin
-from django.http import HttpRequest, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
@@ -45,6 +46,37 @@ NO_STORE = {"Cache-Control": "no-store"}
 #: Session key naming the phone a web session was made for (read by the gate).
 SESSION_KEY = "mobile_device"
 BACKEND = "rouh.accounts.CaseInsensitiveBackend"
+
+
+#: The pages the app's own calls come from: its web view is a page of its own, so every call of the
+#: phone to its Rouh is cross-origin, and a phone's web view sends none of them (not even the pairing)
+#: unless Rouh says it may. capacitor://localhost is the iPhone app's page, https://localhost Android's.
+#: Nothing here rides on a cookie: every call carries its own one-time secret or the device key's
+#: signature, so credentials are never allowed and no other page gains anything from this.
+APP_ORIGINS = frozenset({"capacitor://localhost", "ionic://localhost", "https://localhost", "http://localhost"})
+APP_HEADERS = "Content-Type, Rouh-Device, Rouh-Time, Rouh-Nonce, Rouh-Signature"
+
+
+def from_the_app(view):
+    """Let the app's web view make this call: answer its pre-check (OPTIONS) and mark the answer."""
+    @wraps(view)
+    async def wrapped(request: HttpRequest, *args, **kwargs):
+        origin = request.headers.get("Origin", "")
+        allowed = origin in APP_ORIGINS
+        if request.method == "OPTIONS":
+            if not allowed:
+                return HttpResponse(status=403)
+            response = HttpResponse(status=204)
+            response["Access-Control-Allow-Methods"] = "GET, POST"
+            response["Access-Control-Allow-Headers"] = APP_HEADERS
+            response["Access-Control-Max-Age"] = "600"
+        else:
+            response = await view(request, *args, **kwargs)
+        if allowed:
+            response["Access-Control-Allow-Origin"] = origin
+            response["Vary"] = ", ".join(v for v in (response.get("Vary"), "Origin") if v)
+        return response
+    return wrapped
 
 
 def _me(request: HttpRequest):
@@ -165,6 +197,7 @@ async def _phone(request: HttpRequest, fn, *, waiting_ok: bool = False):
 
 
 @csrf_exempt
+@from_the_app
 @only("POST")
 async def pair(request: HttpRequest):
     from rouh import mobile
@@ -178,6 +211,7 @@ async def pair(request: HttpRequest):
 
 
 @csrf_exempt
+@from_the_app
 @only("GET")
 async def pair_state(request: HttpRequest, device_id: str):
     from rouh import mobile
@@ -190,6 +224,7 @@ async def pair_state(request: HttpRequest, device_id: str):
 
 
 @csrf_exempt
+@from_the_app
 @only("POST")
 async def session(request: HttpRequest):
     from rouh import mobile
@@ -199,6 +234,7 @@ async def session(request: HttpRequest):
 
 
 @csrf_exempt
+@from_the_app
 @only("POST")
 async def push_token(request: HttpRequest):
     from rouh import mobile
@@ -212,6 +248,7 @@ async def push_token(request: HttpRequest):
 
 
 @csrf_exempt
+@from_the_app
 @only("GET")
 async def me(request: HttpRequest):
     from rouh import mobile
@@ -220,6 +257,7 @@ async def me(request: HttpRequest):
 
 
 @csrf_exempt
+@from_the_app
 @only("POST")
 async def unpair(request: HttpRequest):
     from rouh import mobile
@@ -231,6 +269,7 @@ async def unpair(request: HttpRequest):
 
 
 @csrf_exempt
+@from_the_app
 @only("GET")
 async def decision(request: HttpRequest, ident: str):
     from rouh import decisions, mobile
@@ -246,6 +285,7 @@ async def decision(request: HttpRequest, ident: str):
 
 
 @csrf_exempt
+@from_the_app
 @only("POST")
 async def decision_answer(request: HttpRequest, ident: str):
     from rouh import mobile
