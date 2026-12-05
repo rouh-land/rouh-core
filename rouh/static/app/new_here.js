@@ -1812,5 +1812,339 @@ if (gladOn('web_links') || gladOn('answer_contents')) {
   }());
 }
 
+/* ---------- night 63: rouh/first_kind.py ---------- */
+
+/** @type {{on: string[]}} */
+var KIND = (function () {
+  try {
+    var node = document.getElementById('rouhFirstKind');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function kindOn(name) { return KIND.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function kindUsed(name, event, detail) {
+  fetch('/api/first-kind', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** The tables of the finished answers. @returns {HTMLTableElement[]} */
+function kindTables() {
+  /** @type {HTMLTableElement[]} */
+  var got = [];
+  answersDone().forEach(function (turn) {
+    answerBodies(turn).forEach(function (body) {
+      body.querySelectorAll('table').forEach(function (t) { got.push(/** @type {HTMLTableElement} */ (t)); });
+    });
+  });
+  return got;
+}
+
+/** A table of an answer in a box of its own, once: what both table genes hang on.
+ * @param {HTMLTableElement} table @returns {HTMLElement} */
+function kindWrap(table) {
+  var up = table.parentElement;
+  if (up && up.classList.contains('kind-table')) return up;
+  var box = el('div', 'kind-table');
+  table.parentNode && table.parentNode.insertBefore(box, table);
+  box.appendChild(table);
+  return box;
+}
+
+/* table_more */
+
+/** @param {HTMLTableElement} table */
+function moreSides(table) {
+  var box = table.parentElement;
+  if (!box) return;
+  var over = table.scrollWidth > table.clientWidth + 2;
+  box.classList.toggle('kind-more-right', over && table.scrollLeft + table.clientWidth < table.scrollWidth - 2);
+  box.classList.toggle('kind-more-left', over && table.scrollLeft > 2);
+  // The first column stays put only when there is more to see and it is the row's name.
+  var firstRow = table.rows[0];
+  table.classList.toggle('kind-held', over && !!firstRow && firstRow.cells.length >= 3);
+}
+
+function moreDraw() {
+  kindTables().forEach(function (table) {
+    kindWrap(table);
+    moreSides(table);
+    if (table.dataset.kindMore) return;
+    table.dataset.kindMore = '1';
+    table.addEventListener('scroll', function () {
+      moreSides(table);
+      if (table.scrollLeft > 8 && table.dataset.kindMore !== 'told') {
+        table.dataset.kindMore = 'told';
+        kindUsed('table_more', 'scrolled', table.rows.length + ' rows, ' + (table.rows[0] ? table.rows[0].cells.length : 0) + ' columns');
+      }
+    }, { passive: true });
+  });
+}
+
+/* table_copy */
+
+var COPY_TABLE_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/>'
+  + '<path d="M3 10h18M9 4v16"/></svg>';
+
+/** @param {HTMLTableElement} table @returns {string[][]} */
+function tableCells(table) {
+  return Array.prototype.map.call(table.rows, function (/** @type {HTMLTableRowElement} */ row) {
+    return Array.prototype.map.call(row.cells, function (/** @type {HTMLElement} */ c) {
+      return String(c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
+    });
+  });
+}
+
+/** @param {string} s */
+function htmlSafe(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+/** @param {HTMLTableElement} table @param {HTMLButtonElement} b */
+function tableCopy(table, b) {
+  var cells = tableCells(table);
+  var tsv = cells.map(function (r) { return r.join('\t'); }).join('\n');
+  var html = '<table>' + cells.map(function (r, i) {
+    var tag = i === 0 && table.tHead ? 'th' : 'td';
+    return '<tr>' + r.map(function (c) { return '<' + tag + '>' + htmlSafe(c) + '</' + tag + '>'; }).join('') + '</tr>';
+  }).join('') + '</table>';
+  var said = function (/** @type {boolean} */ ok) {
+    var label = /** @type {HTMLElement | null} */ (b.querySelector('.kind-copy-say'));
+    if (label) label.textContent = ok ? 'Copied: paste it into a spreadsheet' : 'Could not copy';
+    window.setTimeout(function () { if (label) label.textContent = 'Copy table'; }, 2500);
+    if (ok) kindUsed('table_copy', 'copied', cells.length + ' rows, ' + (cells[0] ? cells[0].length : 0) + ' columns');
+  };
+  var plain = function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tsv).then(function () { said(true); }, function () { said(false); });
+    else said(false);
+  };
+  try {
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([tsv], { type: 'text/plain' }),
+        'text/html': new Blob([html], { type: 'text/html' })
+      })]).then(function () { said(true); }, plain);
+      return;
+    }
+  } catch (err) { /* the plain words instead */ }
+  plain();
+}
+
+function copyDraw() {
+  kindTables().forEach(function (table) {
+    var box = kindWrap(table);
+    if (box.querySelector(':scope > .kind-copy') || table.rows.length < 2) return;
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'kind-copy'));
+    b.type = 'button';
+    b.innerHTML = COPY_TABLE_ICON;
+    b.appendChild(el('span', 'kind-copy-say', 'Copy table'));
+    b.title = 'Copy this table, to paste into Google Sheets, Excel or Numbers as rows and columns';
+    b.addEventListener('click', function () { tableCopy(table, b); });
+    box.appendChild(b);
+  });
+}
+
+/* asked_before */
+
+/** A question's words, as they are compared. @param {string} s @returns {string[]} */
+function askWords(s) {
+  return String(s || '').toLowerCase().replace(/^>.*$/gm, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+}
+
+/** How alike two questions are, from 0 to 1. @param {string[]} a @param {string[]} b */
+function askAlike(a, b) {
+  if (!a.length || !b.length) return 0;
+  var A = new Set(a), B = new Set(b), both = 0;
+  A.forEach(function (w) { if (B.has(w)) both += 1; });
+  return both / (A.size + B.size - both);
+}
+
+/** The latest earlier question like this one that was answered, with its answer, or null.
+ * @param {string} text @returns {{ask: Element, answer: Element, words: string} | null} */
+function askedBefore(text) {
+  var mine = askWords(text);
+  if (mine.length < 3 || text.trim().length < 12) return null;
+  var t = $('transcript');
+  if (!t) return null;
+  var asks = Array.prototype.slice.call(t.querySelectorAll('.turn.user:not(.steered):not(.waiting)')).reverse();
+  for (var i = 0; i < asks.length; i++) {
+    var ask = asks[i];
+    var said = Array.prototype.map.call(ask.querySelectorAll('.turn-body'), function (/** @type {HTMLElement} */ b) {
+      return String(b.innerText || b.textContent || '');
+    }).join(' ');
+    if (askAlike(mine, askWords(said)) < 0.8) continue;
+    // Its answer: the first finished answer after it, before the next question.
+    for (var n = ask.nextElementSibling; n; n = n.nextElementSibling) {
+      if (n.classList.contains('turn') && n.classList.contains('user')) break;
+      if (n.matches('.turn.assistant:not(.typing):not(.partial)')) {
+        var words = said.replace(/\s+/g, ' ').trim();
+        return { ask: ask, answer: n, words: words.length > 70 ? words.slice(0, 70).replace(/\s+\S*$/, '') + '…' : words };
+      }
+    }
+  }
+  return null;
+}
+
+var BEFORE = { timer: 0, got: /** @type {{ask: Element, answer: Element, words: string} | null} */ (null), off: '' };
+
+function beforeDraw() {
+  var row = $('askedBeforeRow');
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!row || !box) return;
+  var text = box.value;
+  BEFORE.got = text.trim() && text.trim() !== BEFORE.off ? askedBefore(text) : null;
+  row.hidden = !BEFORE.got;
+  var said = $('askedBeforeWords');
+  if (said && BEFORE.got) said.textContent = '"' + BEFORE.got.words + '"';
+}
+
+if (kindOn('asked_before')) {
+  (function () {
+    var form = $('composer');
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var inBox = $('composerBox');
+    if (!form || !box || !inBox) return;
+    var row = el('div', 'page-about kind-before');
+    row.id = 'askedBeforeRow';
+    row.hidden = true;
+    row.setAttribute('role', 'status');
+    var p = el('p');
+    p.appendChild(el('b', null, 'You asked this before: '));
+    var words = el('span');
+    words.id = 'askedBeforeWords';
+    p.appendChild(words);
+    var go = el('button', 'ctl small', 'See the answer');
+    go.type = 'button';
+    go.addEventListener('click', function () {
+      var got = BEFORE.got;
+      if (!got) return;
+      BEFORE.off = (/** @type {HTMLTextAreaElement} */ (box)).value.trim();
+      // The row goes once the chat has moved: the box shrinking first would read as the chat
+      // growing, and the chat would be put back at its end.
+      window.setTimeout(function () { row.hidden = true; }, 900);
+      got.answer.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      got.answer.classList.remove('kept-flash');
+      void (/** @type {HTMLElement} */ (got.answer)).offsetWidth;
+      got.answer.classList.add('kept-flash');
+      kindUsed('asked_before', 'seen', got.words.slice(0, 60));
+    });
+    var x = el('button', 'ask-quote-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Ask it again anyway');
+    x.title = 'Ask it again anyway';
+    x.addEventListener('click', function () { BEFORE.off = (/** @type {HTMLTextAreaElement} */ (box)).value.trim(); row.hidden = true; box.focus(); });
+    row.append(p, go, x);
+    form.insertBefore(row, inBox);
+    box.addEventListener('input', function () {
+      window.clearTimeout(BEFORE.timer);
+      BEFORE.timer = window.setTimeout(beforeDraw, 450);
+    });
+    form.addEventListener('submit', function () { window.clearTimeout(BEFORE.timer); row.hidden = true; BEFORE.got = null; BEFORE.off = ''; });
+  }());
+}
+
+/* swipe_reply */
+
+/** Reply to an answer: with Reply to this answer where it is on, else its first words quoted in the box. @param {Element} turn */
+function swipeReply(turn) {
+  var b = /** @type {HTMLElement | null} */ (turn.querySelector(':scope > .turn-acts .act-reply'));
+  if (b) { b.click(); return; }
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box) return;
+  var words = replyQuote(turn);
+  if (!words) return;
+  var had = box.value.replace(/\s+$/, '');
+  box.value = (had ? had + '\n\n' : '') + '> ' + words + '\n\n';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
+
+if (kindOn('swipe_reply')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var SWIPE_AT = 64;
+    /** @type {{turn: HTMLElement | null, x: number, y: number, on: boolean, dx: number}} */
+    var sw = { turn: null, x: 0, y: 0, on: false, dx: 0 };
+    var back = function () {
+      if (sw.turn) {
+        var t = sw.turn;
+        t.classList.remove('kind-swiping', 'kind-swipe-ready');
+        t.style.transform = '';
+        t.classList.add('kind-swipe-back');
+        window.setTimeout(function () { t.classList.remove('kind-swipe-back'); }, 220);
+      }
+      sw = { turn: null, x: 0, y: 0, on: false, dx: 0 };
+    };
+    tr.addEventListener('touchstart', function (e) {
+      back();
+      if (e.touches.length !== 1) return;
+      var t = e.target instanceof Element ? e.target : null;
+      var turn = t ? t.closest('.turn.assistant:not(.typing):not(.partial)') : null;
+      if (!turn || !t || t.closest('table, pre, code, a, button, input, textarea, select, .kind-table, [contenteditable="true"]')) return;
+      sw.turn = /** @type {HTMLElement} */ (turn);
+      sw.x = e.touches[0].clientX;
+      sw.y = e.touches[0].clientY;
+    }, { passive: true });
+    tr.addEventListener('touchmove', function (e) {
+      if (!sw.turn || e.touches.length !== 1) return;
+      var dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+      if (!sw.on) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { back(); return; }
+        if (dx < 14 || Math.abs(dy) > dx * 0.6) return;
+        sw.on = true;
+        sw.turn.classList.add('kind-swiping');
+      }
+      e.preventDefault();
+      sw.dx = Math.max(0, Math.min(dx, 110));
+      sw.turn.style.transform = 'translateX(' + Math.round(sw.dx * 0.7) + 'px)';
+      sw.turn.classList.toggle('kind-swipe-ready', sw.dx >= SWIPE_AT);
+    }, { passive: false });
+    var done = function () {
+      var turn = sw.turn, far = sw.on && sw.dx >= SWIPE_AT;
+      back();
+      if (turn && far) {
+        swipeReply(turn);
+        kindUsed('swipe_reply', 'swiped', answerLength(turn) + ' letters');
+      }
+    };
+    tr.addEventListener('touchend', done);
+    tr.addEventListener('touchcancel', back);
+  }());
+}
+
+if (kindOn('table_more') || kindOn('table_copy')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var timer = 0;
+    var draw = function () {
+      if (kindOn('table_more')) moreDraw();
+      if (kindOn('table_copy')) copyDraw();
+    };
+    new MutationObserver(function (changes) {
+      // Its own boxes and buttons are not a change of the chat.
+      var ours = changes.every(function (c) {
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) {
+          return n instanceof Element && (n.classList.contains('kind-table') || n.classList.contains('kind-copy') || n.tagName === 'TABLE');
+        });
+      });
+      if (ours) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(draw, 700);
+    }).observe(tr, { childList: true, subtree: true });
+    window.addEventListener('resize', function () {
+      if (kindOn('table_more')) kindTables().forEach(moreSides);
+    });
+    window.setTimeout(draw, 700);
+  }());
+}
+
 
 export { newHereOn, newHereUsed, doorOn };

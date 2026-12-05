@@ -2321,3 +2321,351 @@ if (nimbleOn('touch_fix') && NIMBLE.code && !FRAMED) {
 
 
 export { troubleOpen };
+
+/* ---------- night 63: rouh/build_deft.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var DEFT = (function () {
+  try {
+    var node = document.getElementById('rouhBuildDeft');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function deftOn(name) { return DEFT.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function deftUsed(name, event, detail) {
+  realFetch('/api/build-deft', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A brief opened in Start a run on Rouh's code, its caret at the end. @param {string} brief */
+function deftStart(brief) {
+  oneStartOpen({ brief: brief, space: DEFT.code, agent: 'claude' });
+  window.setTimeout(function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }, 60);
+}
+
+/* brief_view */
+
+/** Where the words of what is in view are never read from. */
+var VIEW_SKIP = '[hidden], [aria-hidden="true"], dialog, script, style, noscript, template, .notice, #pointAtBar, .deft-bar, '
+  + '.deft-mark, .xterm, .one-term-wrap, iframe, .sr-only, .visually-hidden';
+
+/** The headings and first words of what is on the screen now, as a brief is told them; "" when nothing. */
+function viewLine() {
+  /** @type {string[]} */
+  var lines = [];
+  /** @type {Set<string>} */
+  var seen = new Set();
+  // On a screen beside the chat, the screen is what was looked at; the chat only on its own address.
+  var chatScreen = location.pathname === '/' || /^\/chat(\/|$)/.test(location.pathname);
+  var all = document.querySelectorAll('h1, h2, h3, h4, p, li, tr, dt, dd, blockquote, figcaption, label, a[href], .turn-body');
+  for (var i = 0; i < all.length && lines.length < 10; i++) {
+    var n = /** @type {HTMLElement} */ (all[i]);
+    if (n.closest(VIEW_SKIP)) continue;
+    if (!chatScreen && n.closest('#chatCol')) continue;
+    // The smallest part that says it: a paragraph rather than the answer that holds it.
+    if (n.classList.contains('turn-body') && n.querySelector('p, li, h1, h2, h3, h4, td')) continue;
+    if (/^(P|DD|DT|LABEL|A)$/.test(n.tagName) && n.parentElement && n.parentElement.closest('li, td, th, p')) continue;
+    var r = n.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
+    var cs = getComputedStyle(n);
+    if (cs.visibility !== 'visible' || cs.display === 'none') continue;
+    // A table's row is one line, its cells parted by a bar.
+    var words = n.tagName === 'TR'
+      ? Array.prototype.map.call(/** @type {HTMLTableRowElement} */ (n).cells, function (/** @type {HTMLElement} */ c) {
+        return String(c.innerText || '').replace(/\s+/g, ' ').trim();
+      }).join(' | ')
+      : String(n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim();
+    if (words.length < 3 || seen.has(words)) continue;
+    seen.add(words);
+    if (words.length > 100) words = words.slice(0, 100).replace(/\s+\S*$/, '') + '…';
+    lines.push('- ' + (/^H\d$/.test(n.tagName) ? 'Heading: ' : '') + words);
+  }
+  if (!lines.length) return '';
+  return ['What was in view on ' + screenName() + ' (' + location.pathname + '), from the top of the window down:'].concat(lines).join('\n');
+}
+
+var VIEW = { line: '' };
+
+if (deftOn('brief_view') && DEFT.code && !FRAMED) {
+  (function () {
+    var dlg = $('oneStartDialog');
+    var form = $('oneStartForm');
+    if (!dlg || !form) return;
+    // Read as Start a run opens, before it covers the screen.
+    new MutationObserver(function () {
+      if ((/** @type {HTMLDialogElement} */ (dlg)).open && !PRESS_ASIDE.on) VIEW.line = viewLine();
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    // Into the brief as it is sent: in capture, so before Start a run reads it.
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== DEFT.code || !VIEW.line) return;
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!box || !box.value.trim() || box.value.indexOf('What was in view on ') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + VIEW.line;
+      deftUsed('brief_view', 'started', location.pathname + ' ' + (VIEW.line.split('\n').length - 1) + ' lines');
+      VIEW.line = '';
+    }, true);
+  }());
+}
+
+/* squashed_pics */
+
+/** The first picture on the screen drawn out of its own shape, or null.
+ * @returns {{node: HTMLImageElement, drawn: string, own: string, way: string} | null} */
+function squashFind() {
+  var imgs = document.querySelectorAll('img');
+  for (var i = 0; i < imgs.length; i++) {
+    var img = /** @type {HTMLImageElement} */ (imgs[i]);
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight || img.closest(CUT_SKIP)) continue;
+    var src = img.currentSrc || img.src || '';
+    if (/\.svg(\?|#|$)|^data:image\/svg/i.test(src)) continue;
+    var cs = getComputedStyle(img);
+    if (cs.objectFit !== 'fill' || cs.visibility !== 'visible' || cs.display === 'none') continue;
+    var w = img.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var h = img.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (w < 24 || h < 24) continue;
+    var r = img.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) continue;
+    var off = (w / h) / (img.naturalWidth / img.naturalHeight);
+    if (off > 0.9 && off < 1.1) continue;
+    return { node: img, drawn: Math.round(w) + ' by ' + Math.round(h), own: img.naturalWidth + ' by ' + img.naturalHeight,
+      way: off > 1 ? 'stretched wide' : 'squashed thin' };
+  }
+  return null;
+}
+
+var SQUASH = { timer: 0, path: '' };
+
+function squashLook() {
+  var path = location.pathname;
+  try { if (sessionStorage.getItem('rouh.squash.' + path)) return; } catch (err) { /* said in this page only */ }
+  if (document.querySelector('dialog[open]')) return;
+  var got = squashFind();
+  if (!got) return;
+  try { sessionStorage.setItem('rouh.squash.' + path, '1'); } catch (err) { /* said in this page only */ }
+  var name = got.node.getAttribute('alt') || 'A picture';
+  var brief = [
+    'A picture on a screen of Rouh\'s is drawn out of its own shape, and the screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight + ', '
+      + partSaid(got.node) + ' is ' + got.way + ': it is drawn ' + got.drawn + ' px, and its own shape is ' + got.own
+      + ' (' + (/^data:/.test(got.node.currentSrc || got.node.src) ? 'a picture written into the page'
+        : String(got.node.currentSrc || got.node.src).slice(0, 120)) + ').',
+    '',
+    'Keep its shape (object-fit, or one side set and the other auto), at 390 and 1440, and land it.'
+  ].join('\n');
+  notify('A picture here is out of shape.', {
+    tone: 'warning', kind: 'squashed_pics',
+    body: '"' + name.slice(0, 40) + '" on ' + screenName() + ' is ' + got.way + '. '
+      + (DEFT.code ? 'Fix it starts a run to keep its shape.' : 'Tell whoever looks after this Rouh.'),
+    action: DEFT.code ? {
+      label: 'Fix it',
+      run: function () { deftUsed('squashed_pics', 'fixed', path + ' ' + got.drawn + ' of ' + got.own); deftStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+function squashSoon() {
+  window.clearTimeout(SQUASH.timer);
+  SQUASH.timer = window.setTimeout(squashLook, 3000);
+}
+
+if (deftOn('squashed_pics') && !FRAMED) {
+  window.addEventListener('load', squashSoon);
+  squashSoon();
+  window.setInterval(function () {
+    if (location.pathname !== SQUASH.path) { SQUASH.path = location.pathname; squashSoon(); }
+  }, 1000);
+}
+
+/* keys_check */
+
+/** What Tab reaches by itself. */
+var KEYS_REACH = 'a[href], button, input, select, textarea, summary, iframe, label, [tabindex], [contenteditable="true"], [contenteditable=""]';
+
+/** The parts of the screen behind Start a run a mouse can press and Tab cannot reach, and those
+ * that jump the Tab order: a line for each kind, at most 10. */
+function keysLook() {
+  var dlg = $('oneStartDialog');
+  /** @type {{line: string, same: string, more: number}[]} */
+  var rows = [];
+  /** @param {string} what @param {Element} n */
+  var add = function (what, n) {
+    var same = what + '|' + n.tagName + '|' + Array.prototype.slice.call(n.classList, 0, 2).join('.');
+    var had = rows.filter(function (row) { return row.same === same; })[0];
+    if (had) { had.more += 1; return; }
+    if (rows.length < 10) rows.push({ line: what + ': ' + partSaid(n), same: same, more: 0 });
+  };
+  var all = document.querySelectorAll('body *');
+  for (var i = 0; i < all.length && i < 6000; i++) {
+    var n = all[i];
+    if ((dlg && dlg.contains(n)) || n.closest('svg, .deft-bar, .deft-mark, #pointAtBar, .notice') || !shownNow(n)) continue;
+    var tab = n.getAttribute('tabindex');
+    if (tab !== null && parseInt(tab, 10) > 0) { add('It jumps the Tab order (tabindex ' + tab + ')', n); continue; }
+    if (n.matches(KEYS_REACH) || n.closest(KEYS_REACH)) continue;
+    var cs = getComputedStyle(n);
+    var says = cs.cursor === 'pointer' && !(n.parentElement && getComputedStyle(n.parentElement).cursor === 'pointer');
+    if (says || n.hasAttribute('onclick')) add('A mouse can press it and Tab never reaches it', n);
+  }
+  return rows.map(function (row) { return row.line + (row.more ? ', and ' + row.more + ' more like it' : ''); });
+}
+
+if (deftOn('keys_check') && DEFT.code && !FRAMED) {
+  (function () {
+    var row = briskRow('keysCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Find what on the screen behind a mouse can press and the keyboard\'s Tab never reaches.'));
+    var go = el('button', 'ctl small', 'Check with the keyboard');
+    go.type = 'button';
+    go.id = 'keysCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'keysCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var found = keysLook();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      deftUsed('keys_check', 'checked', location.pathname + ' ' + found.length + ' found');
+      if (!found.length) {
+        out.appendChild(el('p', 'brisk-check-say', 'Everything a mouse can press on ' + where + ' can be reached with Tab too, in order.'));
+        return;
+      }
+      out.appendChild(el('p', 'brisk-check-say', found.length === 1 ? '1 thing on ' + where + ' does not work from the keyboard:'
+        : found.length + (found.length === 10 ? ' or more' : '') + ' things on ' + where + ' do not work from the keyboard:'));
+      var ul = el('ul', 'brisk-check-list');
+      found.forEach(function (f) { ul.appendChild(el('li', null, f.replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+/g, ''))); });
+      out.appendChild(ul);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd(['What does not work from the keyboard on ' + where + ', in a window ' + window.innerWidth + ' by ' + window.innerHeight + ':']
+          .concat(found.map(function (f) { return '- ' + f; })).join('\n')
+          + '\n\nMake each a real button or link that Tab reaches in reading order, with a visible focus, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* mark_many */
+
+/** The parts marked, in the order they were pressed. @type {{node: Element, said: string, ring: HTMLElement}[]} */
+var DEFT_MARKS = [];
+
+function marksPlace() {
+  DEFT_MARKS.forEach(function (m) {
+    var r = m.node.getBoundingClientRect();
+    m.ring.style.left = Math.round(r.left - 3) + 'px';
+    m.ring.style.top = Math.round(r.top - 3) + 'px';
+    m.ring.style.width = Math.round(r.width + 6) + 'px';
+    m.ring.style.height = Math.round(r.height + 6) + 'px';
+    m.ring.hidden = !m.node.isConnected;
+  });
+}
+
+function marksClear() {
+  DEFT_MARKS.forEach(function (m) { m.ring.remove(); });
+  DEFT_MARKS = [];
+  marksBar();
+}
+
+function marksBar() {
+  var bar = $('deftMarkBar');
+  if (!DEFT_MARKS.length) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = el('div', 'point-at-bar deft-bar');
+    bar.id = 'deftMarkBar';
+    bar.setAttribute('role', 'status');
+    bar.appendChild(el('p', null, ''));
+    var go = el('button', 'ctl small primary', 'Start a run');
+    go.type = 'button';
+    go.addEventListener('click', function () {
+      var parts = DEFT_MARKS.map(function (m, i) { return (i + 1) + '. ' + m.said; });
+      var path = location.pathname;
+      deftUsed('mark_many', 'started', path + ' ' + DEFT_MARKS.length + ' parts');
+      marksClear();
+      deftStart(['On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight
+        + ', these ' + parts.length + ' parts:'].concat(parts).concat(['', 'What is wrong with each: ']).join('\n'));
+    });
+    var x = el('button', 'ctl small', 'Clear');
+    x.type = 'button';
+    x.addEventListener('click', marksClear);
+    bar.append(go, x);
+    document.body.appendChild(bar);
+  }
+  var p = bar.querySelector('p');
+  if (p) p.textContent = DEFT_MARKS.length === 1 ? '1 part marked. Shift and ' + (/Mac/.test(navigator.platform) ? 'Option' : 'Alt') + '-press more.'
+    : DEFT_MARKS.length + ' parts marked.';
+}
+
+/** @param {Element} n */
+function markToggle(n) {
+  for (var i = 0; i < DEFT_MARKS.length; i++) {
+    if (DEFT_MARKS[i].node === n) {
+      DEFT_MARKS[i].ring.remove();
+      DEFT_MARKS.splice(i, 1);
+      DEFT_MARKS.forEach(function (m, j) { m.ring.dataset.n = String(j + 1); });
+      marksBar();
+      return;
+    }
+  }
+  if (DEFT_MARKS.length >= 12) return;
+  var ring = el('div', 'point-at-ring deft-mark');
+  ring.dataset.n = String(DEFT_MARKS.length + 1);
+  document.body.appendChild(ring);
+  DEFT_MARKS.push({ node: n, said: partSaid(n), ring: ring });
+  marksPlace();
+  marksBar();
+}
+
+if (deftOn('mark_many') && DEFT.code && !FRAMED) {
+  (function () {
+    // Tells the page's link rule (`helpers.js`) that Shift and Alt on a link is a mark, not the browser's.
+    document.documentElement.classList.add('deft-marking');
+    var row = briskRow('markManyRow');
+    if (row && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+      row.classList.add('brisk-tip');
+      row.appendChild(el('p', 'brief-where-say', 'Several things to fix? Hold Shift and ' + (/Mac/.test(navigator.platform) ? 'Option' : 'Alt')
+        + ' and press each part of a screen, then Start a run: one run gets them all.'));
+    } else if (row) row.remove();
+    /** @param {Event} e */
+    var ours = function (e) {
+      var m = /** @type {MouseEvent} */ (e);
+      if (!m.altKey || !m.shiftKey || m.button !== 0 || POINT.on) return null;
+      var t = e.target instanceof Element ? e.target : null;
+      if (!t || t.closest('dialog[open], input, textarea, select, [contenteditable="true"], .xterm, .one-term-wrap, iframe, .deft-bar')) return null;
+      return t;
+    };
+    // On the window, in capture, so before Alt-press (alt_fix) and the part's own listeners.
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (type) {
+      window.addEventListener(type, function (e) { if (ours(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    });
+    window.addEventListener('click', function (e) {
+      if (!ours(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var n = pointUnder(e.clientX, e.clientY);
+      if (n) markToggle(n);
+    }, true);
+    window.addEventListener('scroll', function () { if (DEFT_MARKS.length) marksPlace(); }, true);
+    window.addEventListener('resize', function () { if (DEFT_MARKS.length) marksPlace(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && DEFT_MARKS.length && !document.querySelector('dialog[open]')) marksClear(); });
+  }());
+}

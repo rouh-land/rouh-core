@@ -1213,6 +1213,28 @@ def _first_glad(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _build_deft(request: HttpRequest) -> dict:
+    """Which of night 63's four genes for building Rouh faster are on here (`rouh/build_deft.py`)."""
+    from rouh import build_deft
+
+    try:
+        return build_deft.for_page(who(request))
+    except Exception:
+        log.warning("build_deft: not read for the page", exc_info=True)
+        return {"on": []}
+
+
+def _first_kind(request: HttpRequest) -> dict:
+    """Which of night 63's four genes for somebody new are on here (`rouh/first_kind.py`)."""
+    from rouh import first_kind
+
+    try:
+        return first_kind.for_page(who(request))
+    except Exception:
+        log.warning("first_kind: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _newcomer(request: HttpRequest) -> dict:
     """Which of night 51's four genes for a newcomer are on here, and what they need (`rouh/newcomer.py`)."""
     from rouh import newcomer
@@ -1336,6 +1358,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_CALM": _first_calm(request),
         "BUILD_NIMBLE": _build_nimble(request),
         "FIRST_GLAD": _first_glad(request),
+        "BUILD_DEFT": _build_deft(request),
+        "FIRST_KIND": _first_kind(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

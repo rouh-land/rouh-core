@@ -5598,6 +5598,159 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "n63-brief-view": {
+   "name": "What was in view, in a run's brief",
+   "what": "A run started on Rouh's code is given the headings and first words of what was on the screen as Start a run opened, so it knows which part of a long screen was meant.",
+   "switch": "brief_view",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was given what was in view on the screen behind"
+    }
+   },
+   "files": [
+    "rouh/build_deft.py",
+    "rouh/web/build_deft.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n63-squashed-pics": {
+   "name": "A picture squashed out of shape says so, with Fix it",
+   "what": "A picture on one of Rouh's screens drawn more than a tenth wider or taller than its own shape is said once for that screen, with Fix it, which opens Start a run on Rouh's code with it written.",
+   "switch": "squashed_pics",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on a notice that a picture on a screen is out of shape"
+    }
+   },
+   "files": [
+    "rouh/build_deft.py",
+    "rouh/web/build_deft.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n63-keys-check": {
+   "name": "Check it with the keyboard, in Start a run",
+   "what": "Start a run on Rouh's code has Check with the keyboard: it lists the parts of the screen behind that a mouse can press and Tab never reaches, and those that jump the Tab order, with Put it in the brief.",
+   "switch": "keys_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check with the keyboard in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_deft.py",
+    "rouh/web/build_deft.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n63-mark-many": {
+   "name": "Mark several parts, then one run",
+   "what": "Holding Shift and Alt (Option) while pressing parts of a screen marks each with a number, and Start a run opens with every marked part written in, so one run fixes them all.",
+   "switch": "mark_many",
+   "signals": {
+    "events": {
+     "started": "You marked parts of a screen with Shift and Alt and pressed Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_deft.py",
+    "rouh/web/build_deft.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/helpers.js"
+   ]
+  },
+  "n63-table-more": {
+   "name": "A wide table shows there is more to the side",
+   "what": "A table in an answer wider than the chat keeps its first column in place and shows a shade on the side with more, so its hidden columns are found.",
+   "switch": "table_more",
+   "signals": {
+    "events": {
+     "scrolled": "You scrolled a wide table in an answer sideways"
+    }
+   },
+   "files": [
+    "rouh/first_kind.py",
+    "rouh/web/first_kind.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n63-asked-before": {
+   "name": "You asked this before",
+   "what": "Typing a question already asked and answered in this chat shows, above the box, that it was asked before, with See the answer.",
+   "switch": "asked_before",
+   "signals": {
+    "events": {
+     "seen": "You pressed See the answer on You asked this before"
+    }
+   },
+   "files": [
+    "rouh/first_kind.py",
+    "rouh/web/first_kind.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n63-table-copy": {
+   "name": "Copy a table for a spreadsheet",
+   "what": "A table in an answer has Copy table, which copies it so it pastes into Google Sheets, Excel or Numbers as rows and columns.",
+   "switch": "table_copy",
+   "signals": {
+    "events": {
+     "copied": "You pressed Copy table under a table in an answer"
+    }
+   },
+   "files": [
+    "rouh/first_kind.py",
+    "rouh/web/first_kind.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n63-swipe-reply": {
+   "name": "Swipe an answer to reply to it",
+   "what": "On a phone, an answer swiped to the right is replied to: its first words are quoted above the box, ready to type.",
+   "switch": "swipe_reply",
+   "signals": {
+    "events": {
+     "swiped": "You swiped an answer to the right to reply to it"
+    }
+   },
+   "files": [
+    "rouh/first_kind.py",
+    "rouh/web/first_kind.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

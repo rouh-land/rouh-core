@@ -4399,3 +4399,34 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"answer_contents", "quote_part", "read_place", "web_links"' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first glad genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-deft")
+def build_deft(s: Stack) -> None:
+    """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
+    wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_deft
+page = build_deft.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
+    "counted": build_deft.used(who, "keys_check", "checked", "/ 2 found"),
+    "refused": build_deft.used(who, "mark_many", "checked", "x")}))
+"""))
+    expect('"brief_view", "keys_check", "mark_many", "squashed_pics"' in out and '"code": "rouh"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build deft genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-kind")
+def first_kind(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_kind
+page = first_kind.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_kind.used(who, "table_copy", "copied", "3 rows, 4 columns"),
+    "refused": first_kind.used(who, "swipe_reply", "copied", "x")}))
+"""))
+    expect('"asked_before", "swipe_reply", "table_copy", "table_more"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first kind genes did not do what they should: {out[-600:]}")

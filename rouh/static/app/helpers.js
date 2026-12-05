@@ -193,6 +193,9 @@ window.addEventListener('click', function (e) {
   // the link around a button pressed with Shift unless it is told not to.
   var inner = t.closest('button, input, select, textarea, label');
   if (inner && a.contains(inner)) { e.preventDefault(); return; }
+  // Shift and Alt together mark a part where Mark several parts is on (`rouh/build_deft.py`,
+  // mark_many, which listens next): that press is the page's, not the browser's.
+  if (e.altKey && e.shiftKey && document.documentElement.classList.contains('deft-marking')) return;
   if (browserTakes(e)) { e.stopImmediatePropagation(); return; }
   if (a.hasAttribute('data-inapp')) e.preventDefault();
 }, true);
