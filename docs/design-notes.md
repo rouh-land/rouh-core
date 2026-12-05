@@ -855,7 +855,7 @@ sign-in: a username and a password, on an account of your own.
 - **Uses a real browser for your errands, and you watch it live** (`rouh/browsing.py`).
   Petar, 24 September 2026, answering task 60's research into Meta's Muse: "for now I only want 9 - the live visual browser."
   The `browser` tool opens a site, reads the page as an outline in which everything it can act on carries a ref, and clicks, types, picks from lists and presses keys by those refs - the outline Playwright MCP reads, so a page is read here the way every background run already reads one.
-  **The Live browser** is where you see it: a layer on the canvas that opens by itself when Rouh starts an errand in the chat you are in, a row in the sidebar while a browser is open, and `/browser` as an address.
+  **The Live browser** is where you see it: a layer on the canvas that opens by itself when Rouh starts an errand in the chat you are in, a link in Now that is always there (saying who has the browser, with a red dot while a hand-over waits on you), and `/browser` as an address.
   Its screen streams live, only while somebody is watching, and what Rouh is doing is written under it with a ring round the thing it is about to press.
   At a desk the page is laid out 1024 wide and drawn as tall as the box; on a phone it is laid out for the phone and drawn one to one, and a phone is offered it in a note rather than being taken away from the conversation.
   **Take control** stops Rouh and gives you the mouse, the wheel, the keys and the address bar (and a box to type into, on a phone); **Hand back** gives it back, and Rouh is told in the errand's own chat where the page is now and whether you clicked and typed - never what you typed.

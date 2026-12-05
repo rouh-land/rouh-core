@@ -761,8 +761,8 @@ function restartTask(rec) {
    It opens by itself on the screen that is in the errand's chat, when Rouh
    starts an errand or hands the browser over; at a phone's width it says so
    instead, with a button, rather than taking the person away from the
-   conversation they are reading. The row in the sidebar opens it whenever a
-   browser is open. */
+   conversation they are reading. The row in the sidebar, in Now, opens it
+   at any time. */
 
 var WEB = { viewing: false, state: null, frameW: 1024, frameH: 720,
             moveAt: 0, wheel: null, touchY: null, note: null };
@@ -791,15 +791,26 @@ function webState(m) {
 }
 
 function webRow() {
-  // In Now, among the navigation's links, and only while a browser is open.
-  var row = $('webRow'), who = $('webRowWho');
+  // In Now, among the navigation's links, always: the page says when the
+  // browser is closed. Until 5 December 2026 it was drawn only while a
+  // browser was open, so it was missing whenever the person went looking
+  // for it. While one is open it says who has it, and while Rouh or a job
+  // has handed it over and waits on the person it says so with a dot, the
+  // same "go and look" dot as every other link's.
+  var row = $('webRow'), who = $('webRowWho'), dot = $('webRowDot');
   if (!row) return;
   var st = WEB.state;
-  row.hidden = !st;
-  if (!st) return;
-  who.textContent = st.control !== 'person' ? 'Rouh' : st.asked ? 'Waiting for you' : 'Yours';
-  who.className = 'sb-web-who' + (st.control === 'person' ? ' yours' : ' busy');
+  var waiting = !!(st && st.control === 'person' && st.asked);
+  row.hidden = false;
   row.classList.toggle('on', webViewing());
+  if (dot) dot.hidden = !waiting;
+  row.title = waiting ? 'The live browser is waiting for you: ' + (st.why || 'Rouh needs you there')
+            : 'Watch the browser Rouh is using, and take it over';
+  if (!who) return;
+  // At a phone's width the long words would cut the link's own name short.
+  who.textContent = !st ? '' : st.control !== 'person' ? 'Rouh'
+                  : waiting ? (narrow() ? 'Waiting' : 'Waiting for you') : 'Yours';
+  who.className = 'sb-web-who' + (!st ? '' : st.control === 'person' ? ' yours' : ' busy');
 }
 
 function webOpen() {

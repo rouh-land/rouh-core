@@ -5675,6 +5675,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .sb-web-who { flex: 0 0 auto; font-size: 11px; color: var(--dimmer); }
 .sb-web-who.busy { color: var(--accent); }
 .sb-web-who.yours { color: var(--warn); }
+.sb-web-who:empty { display: none; }
 
 /* ---------- a run, read (card 723) ----------
 

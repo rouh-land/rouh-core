@@ -20,11 +20,14 @@
     "order": 30,
     "opens": "own",
     "row": "webRow",
-    "while": "browser-open",
     "marks": [
       {
         "id": "webRowWho",
         "class": "sb-web-who"
+      },
+      {
+        "id": "webRowDot",
+        "class": "sb-row-dot"
       }
     ]
   },
@@ -39,7 +42,7 @@
       "browser_logins"
     ],
     "jobs": [],
-    "remove": "Remove the browser tool (rouh/browsing.py) from the tool registry, then this manifest; the row only shows while a browser is open."
+    "remove": "Remove the browser tool (rouh/browsing.py) from the tool registry, then this manifest; the row is always in Now, and says who has the browser while one is open."
   },
   "uses": {
     "tools": [
