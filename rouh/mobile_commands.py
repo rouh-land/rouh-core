@@ -85,6 +85,8 @@ COMMANDS: dict[str, dict] = {
     "clipboard.send": {"kind": "read", "screen": True, "group": "device",
                        "words": "Send your clipboard when you tap", "ask": "your clipboard"},
 }
+#: The phone's own commands (iPhone and Android), fixed here: other kinds add theirs to COMMANDS later.
+PHONE_COMMANDS = tuple(COMMANDS)
 GROUPS = [("device", "This phone"), ("camera", "Camera"), ("photos", "Photos"),
           ("location", "Location"), ("personal", "Contacts, calendar, reminders, motion"),
           ("write", "Adds to your phone")]
@@ -132,12 +134,11 @@ _WAITERS: dict[str, threading.Event] = {}
 
 
 def register_commands(platform: str, catalog: dict[str, dict]) -> None:
-    """Another device kind's commands, in the same shape as `COMMANDS` (kind, bg, screen, group, words, ask)."""
+    """Another device kind's commands, in the same shape as `COMMANDS` (kind, bg, screen, group, words, ask).
+    A name the phone has too (device.status) keeps the phone's entry; the other kind's own is in its catalog."""
     CATALOGS[platform] = dict(catalog)
     for name, c in catalog.items():
-        COMMANDS.setdefault(name, {**c, "platforms": [platform]})
-        if platform not in COMMANDS[name].setdefault("platforms", [platform]):
-            COMMANDS[name]["platforms"].append(platform)
+        COMMANDS.setdefault(name, dict(c))
 
 
 def register_transport(platform: str, fn) -> None:
@@ -150,7 +151,7 @@ def catalog_of(rec: dict) -> dict[str, dict]:
     platform = str(rec.get("platform") or "ios")
     if platform in CATALOGS:
         return CATALOGS[platform]
-    return {n: c for n, c in COMMANDS.items() if not c.get("platforms")}
+    return {n: COMMANDS[n] for n in PHONE_COMMANDS}
 
 
 def is_write(name: str) -> bool:
@@ -431,7 +432,7 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
     if name not in catalog_of(rec):
         raise Refused(f"A {rec.get('platform') or 'phone'} does not take {name}.", 400)
     mode = mode_of(rec, name, scope)
-    c = COMMANDS[name]
+    c = catalog_of(rec)[name]
     now = time.time()
     cmd = {"id": b64u(secrets.token_bytes(9)), "device_id": rec["id"], "user_id": rec["user_id"],
            "org_id": rec["org_id"], "name": name, "args": _clean_args(name, args or {}),
@@ -1052,7 +1053,7 @@ def watch_places(who, device_id: str = "") -> dict:
 
 def catalog(rec: dict | None = None) -> list[dict]:
     """A device's commands, grouped, with the modes each may be set to (the iPhone's without a device)."""
-    cat = catalog_of(rec) if rec else {n: c for n, c in COMMANDS.items() if not c.get("platforms")}
+    cat = catalog_of(rec) if rec else {n: COMMANDS[n] for n in PHONE_COMMANDS}
     named = dict(GROUPS)
     order = [g for g, _ in GROUPS] + [c["group"] for c in cat.values() if c["group"] not in named]
     out = []
