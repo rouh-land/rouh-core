@@ -11,3 +11,13 @@ Drafted by Rouh from Petar's words and the audit (task 216); nobody was asked.
 7. **Change who answers all my chats.** Starts: Settings beside the box. Question: "does this switch change only this chat?" Data: the section says it is all chats. Target: understood in 3 s.
 
 Must keep touched: Send/Stop/Fork, the existing slash list items, "/ for more", Answer with API as one switch.
+
+## Small change, 5 December 2026: fullness as a line on the box's edge
+
+Petar: "Remove the line above my chat input that says Claude Code Opus 5.5 36% full ... The fullness of the chat, we should add as a 3 pixel thick horizontal line on the top edge of the fixed input area ... You can tap it, hover it and it will tell you 36% full then."
+The model and "Claude Code" are on the chat's detailed debug page; the box loses the row they were on.
+
+1. **How full is it?** Glance: the 3 px line on the top edge of the box (the composer's own top border on a phone), filled to the share. Exact share: hover on a desk, tap on a phone, says "36% full" and the tokens. Target: 0 clicks for a glance, 1 hover or tap and 2 s for the number, at 1440 and 390 px.
+2. **Shorten a nearly full conversation.** From 80% the line and its words are amber; the words say "nearly full" and carry Shorten. Target: 2 presses (the line, then Shorten), 5 s; or type /compact. Claude Code still shortens by itself at 100%.
+
+Must keep touched: Shorten at 80%, the warning colour, the slash list, Send/Stop/Fork, the orb and its day's cost clear of the words.

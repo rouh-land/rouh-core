@@ -1,11 +1,13 @@
 /* The chat's Claude Code session, at the message box (rouh/claude_code_chats.py; Petar, 4 December 2026,
  * task 216: what Hermes and OpenClaw have and Rouh's code run chat did not).
  *
- * - The session line, over the box (`#ccLine`), only in a chat answered by Claude Code: the model, how full
- *   the conversation Claude Code holds is. No price: on a Claude plan nobody is billed it, so it misled (Petar,
- *   4 December 2026); /usage says what the same use would cost on the API, on demand. From 80% full it says "nearly full" in the warning colour, with a
- *   Shorten button that sends /compact (a command sent while an answer is being written waits for it to end,
- *   rouh/claude_code_chats.py `steer_in`). A session not started yet says "new session".
+ * - How full it is, as a 3 px line on the top edge of the box (`#ccLine`), only in a chat answered by Claude
+ *   Code, filled to the share of the conversation Claude Code holds (Petar, 5 December 2026: the line over
+ *   the box that said "Claude Code · Opus 5.5 · 36% full" took room; the model and Claude Code are on the
+ *   chat's detailed debug page). Hover, or a tap on a phone, says "36% full" and how many tokens. From 80%
+ *   full the line and its words are in the warning colour, and the words carry a Shorten button that sends
+ *   /compact (a command sent while an answer is being written waits for it to end, rouh/claude_code_chats.py
+ *   `steer_in`); at 100% Claude Code shortens it by itself. A session not started yet says "new session".
  * - The chat's commands, for the slash list over the box (`ccCommands`, drawn by app/easy_start.js): the
  *   server's own list (`claude_code_chats.COMMANDS`), so a command and its words are written in one place.
  *
@@ -23,7 +25,7 @@ import { $, el } from 'app/helpers.js';
 
 /** What each chat's line says, by chat id, and the chat on this tab. */
 var CC = { /** @type {Record<string, CcLine>} */ by: {}, chat: '' };
-/** The share at which the line warns and offers Shorten. */
+/** The share at which the line warns and its words offer Shorten. */
 var FULL = 80;
 
 /** @param {number} n */
@@ -43,45 +45,57 @@ function ccCommands() {
   return now && Array.isArray(now.commands) ? now.commands : [];
 }
 
+/** The words over the line: open while pinned by a press, and on a desk while the pointer is over it. */
+function popOpen(/** @type {boolean} */ open) {
+  var edge = $('ccLine'), btn = $('ccEdgeBtn');
+  if (!edge || !btn) return;
+  edge.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function draw() {
-  var line = $('ccLine');
-  if (!line) return;
+  var edge = $('ccLine'), btn = $('ccEdgeBtn'), pop = $('ccPop');
+  if (!edge || !btn || !pop) return;
   var now = ccNow();
-  line.textContent = '';
-  line.hidden = !now;
-  if (!now) return;
+  edge.hidden = !now;
+  pop.textContent = '';
+  if (!now) { popOpen(false); return; }
   var used = Number(now.used || 0), window_ = Number(now.window || 0);
   var share = window_ ? Math.min(100, Math.round(100 * used / window_)) : 0;
-  line.classList.toggle('full', !!window_ && share >= FULL);
-  // "Claude Code ·" and the model's name; on a phone only the name, which ends in an ellipsis when long.
-  line.appendChild(el('span', now.model_name ? 'cc-brand' : 'cc-brand solo', now.model_name ? 'Claude Code ·' : 'Claude Code'));
-  if (now.model_name) {
-    var name = el('span', 'cc-name', now.model_name);
-    name.title = 'Claude Code · ' + now.model_name;
-    line.appendChild(name);
-  }
-  if (!window_) {
-    line.appendChild(el('span', 'cc-new', 'new session'));
-    return;
-  }
-  var meter = el('span', 'cc-meter');
-  meter.title = k(used) + ' of ' + k(window_) + ' tokens in the conversation Claude Code holds';
-  var bar = el('span', 'cc-bar');
-  bar.setAttribute('aria-hidden', 'true');
-  var fill = el('i', '');
-  fill.style.width = share + '%';
-  bar.appendChild(fill);
-  meter.appendChild(bar);
-  meter.appendChild(el('span', 'cc-share', share + '% full' + (share >= FULL ? ', nearly full' : '')));
-  line.appendChild(meter);
-  if (share >= FULL) {
+  var full = !!window_ && share >= FULL;
+  edge.classList.toggle('full', full);
+  var fill = /** @type {HTMLElement | null} */ (edge.querySelector('.cc-edge-line i'));
+  if (fill) fill.style.width = share + '%';
+  var says = !window_ ? 'New session' : share + '% full' + (full ? ', nearly full' : '');
+  btn.setAttribute('aria-label', 'This chat: ' + says.toLowerCase() + '. Press for more');
+  pop.appendChild(el('span', 'cc-share', says));
+  if (window_) pop.appendChild(el('span', 'cc-tokens', k(used) + ' of ' + k(window_) + ' tokens in this chat\'s Claude Code session'));
+  else pop.appendChild(el('span', 'cc-tokens', 'the next message starts this chat\'s Claude Code session'));
+  if (full) {
     var b = el('button', 'cc-shorten', 'Shorten');
     b.type = 'button';
     b.title = 'Shorten the conversation Claude Code holds, keeping a summary (/compact)';
-    b.addEventListener('click', function () { ccSend('/compact'); });
-    line.appendChild(b);
+    b.addEventListener('click', function () { popOpen(false); ccSend('/compact'); });
+    pop.appendChild(b);
   }
 }
+
+(function wire() {
+  var edge = $('ccLine'), btn = $('ccEdgeBtn');
+  if (!edge || !btn) return;
+  btn.addEventListener('click', function () { popOpen(!edge.classList.contains('open')); });
+  // A press anywhere else, or Escape, closes the words a press opened.
+  document.addEventListener('pointerdown', function (e) {
+    if (edge.classList.contains('open') && !edge.contains(/** @type {Node} */ (e.target))) popOpen(false);
+  }, true);
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !edge.classList.contains('open')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    popOpen(false);
+    btn.focus();
+  }, true);
+})();
 
 /** A command sent as the person would send it: typed into the box and sent. @param {string} words */
 function ccSend(words) {

@@ -1248,10 +1248,17 @@ with {% asset %}, which gives it its hashed address.
           <button type="button" class="pic-bar-x" id="pictureOff" title="Back to talking to Rouh"
                   aria-label="Stop making a picture">&times;</button>
         </div>
-        {% comment %} The chat's Claude Code session, while Claude Code answers it: the model, how full its
-             conversation is and what it has cost at list prices, and Shorten when nearly full
-             (app/codechat.js, rouh/claude_code_chats.py; designs/code-run-chat). {% endcomment %}
-        <div class="cc-line" id="ccLine" aria-live="off" aria-label="This chat's Claude Code session" hidden></div>
+        {% comment %} How full the chat's Claude Code session is, while Claude Code answers it: a 3 px line
+             on the top edge of the box, filled to the share used (Petar, 5 December 2026: "we should
+             add as a 3 pixel thick horizontal line on the top edge of the fixed input area"). Hover or
+             tap says "36% full", with Shorten when nearly full. The model and Claude Code itself are
+             on the chat's detailed debug page, not here (app/codechat.js, rouh/claude_code_chats.py;
+             designs/code-run-chat). {% endcomment %}
+        <div class="cc-edge" id="ccLine" hidden>
+          <button type="button" class="cc-edge-hit" id="ccEdgeBtn" aria-expanded="false" aria-controls="ccPop"
+                  aria-label="How full this chat is"><span class="cc-edge-line" aria-hidden="true"><i></i></span></button>
+          <div class="cc-pop" id="ccPop" role="group" aria-label="How full this chat is"></div>
+        </div>
         <label class="sr-only" for="input">Message</label>
         {% comment %} Enter sends, Shift+Enter is a new line and Cmd+Enter (Ctrl+Enter off
              a Mac, or either with Shift) forks; Ctrl+Enter no longer sends.

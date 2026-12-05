@@ -1885,7 +1885,7 @@ if (input) {
 if (composerBox) {
   composerBox.addEventListener('mousedown', function (e) {
     var t = e.target;
-    if (t && t.closest && t.closest('button, select, a, textarea, input, label')) return;
+    if (t && t.closest && t.closest('button, select, a, textarea, input, label, .cc-pop')) return;
     e.preventDefault();
     if (input) input.focus();
   });
