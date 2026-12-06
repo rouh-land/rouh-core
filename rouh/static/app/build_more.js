@@ -1862,8 +1862,7 @@ function faintLook() {
   try { sessionStorage.setItem('rouh.faint.' + path, '1'); } catch (err) { /* said in this page only */ }
   var ratio = Math.round(got.ratio * 10) / 10;
   var part = partSaid(got.node);
-  var theme = document.documentElement.dataset.theme
-    || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  var theme = themeNow();
   var words = String(/** @type {HTMLElement} */ (got.node).innerText || got.node.textContent || '').replace(/\s+/g, ' ').trim();
   if (words.length > 60) words = words.slice(0, 60).replace(/\s+\S*$/, '') + '…';
   var brief = [
@@ -2667,5 +2666,430 @@ if (deftOn('mark_many') && DEFT.code && !FRAMED) {
     window.addEventListener('scroll', function () { if (DEFT_MARKS.length) marksPlace(); }, true);
     window.addEventListener('resize', function () { if (DEFT_MARKS.length) marksPlace(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && DEFT_MARKS.length && !document.querySelector('dialog[open]')) marksClear(); });
+  }());
+}
+
+/* ---------- night 64: rouh/build_sure.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var SURE = (function () {
+  try {
+    var node = document.getElementById('rouhBuildSure');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function sureOn(name) { return SURE.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function sureUsed(name, event, detail) {
+  realFetch('/api/build-sure', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** Where a screen's own words are never read from: the chat's messages are what was said, not the screen's words. */
+var SURE_SKIP = CUT_SKIP + ', #transcript .turn, pre, code, kbd, .sure-bar, .deft-bar, .brisk-check';
+
+/** The words of the screen behind, as text nodes whose part is shown, the open dialog left out.
+ * @param {Element | null} dlg @param {number} most @returns {Text[]} */
+function sureTexts(dlg, most) {
+  /** @type {Text[]} */
+  var got = [];
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  /** @type {Map<Element, boolean>} */
+  var seen = new Map();
+  for (var n = walk.nextNode(); n && got.length < most; n = walk.nextNode()) {
+    var t = /** @type {Text} */ (n);
+    if (!t.nodeValue || !t.nodeValue.trim()) continue;
+    var up = t.parentElement;
+    if (!up) continue;
+    var ok = seen.get(up);
+    if (ok === undefined) {
+      ok = !(dlg && dlg.contains(up)) && !up.closest(SURE_SKIP) && shownNow(up);
+      seen.set(up, ok);
+    }
+    if (ok) got.push(t);
+  }
+  return got;
+}
+
+/* brief_look */
+
+/** The theme the screen is drawn in, from its own background: Rouh is dark whatever the system asks
+ * for, unless its own theme says otherwise. */
+function themeNow() {
+  var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(document.body).backgroundColor || '');
+  if (!m) return document.documentElement.dataset.theme || 'dark';
+  return (0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3])) / 255 > 0.5 ? 'light' : 'dark';
+}
+
+/** How the screen looks now, in one line for a run's brief. */
+function lookLine() {
+  var root = document.documentElement;
+  var mm = function (/** @type {string} */ q) { return !!(window.matchMedia && window.matchMedia(q).matches); };
+  var theme = themeNow();
+  var rootPx = parseFloat(getComputedStyle(root).fontSize) || 16;
+  var tr = $('transcript');
+  var chatPx = tr ? Math.round(parseFloat(getComputedStyle(tr).fontSize) || 0) : 0;
+  var zoom = window.visualViewport && window.visualViewport.scale && Math.abs(window.visualViewport.scale - 1) > 0.02
+    ? ', pinched in to ' + Math.round(window.visualViewport.scale * 100) + '%' : '';
+  var ua = navigator.userAgent;
+  var browser = (/Edg\/(\d+)/.exec(ua) && 'Edge ' + (/Edg\/(\d+)/.exec(ua) || [])[1])
+    || (/(?:Chrome|CriOS)\/(\d+)/.exec(ua) && 'Chrome ' + (/(?:Chrome|CriOS)\/(\d+)/.exec(ua) || [])[1])
+    || (/Firefox\/(\d+)/.exec(ua) && 'Firefox ' + (/Firefox\/(\d+)/.exec(ua) || [])[1])
+    || (/Version\/(\d+[.\d]*).*Safari/.exec(ua) && 'Safari ' + (/Version\/(\d+[.\d]*)/.exec(ua) || [])[1]) || 'a browser';
+  var system = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS'
+    : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
+  var said = ['the ' + theme + ' theme',
+    'text at ' + Math.round(rootPx / 16 * 100) + '%' + (chatPx ? ' (the chat at ' + chatPx + ' px)' : ''),
+    'a screen of ' + (Math.round(window.devicePixelRatio * 100) / 100) + ' device pixels to a CSS pixel' + zoom];
+  if (mm('(prefers-reduced-motion: reduce)')) said.push('less motion asked for');
+  if (mm('(prefers-contrast: more)')) said.push('more contrast asked for');
+  if (mm('(forced-colors: active)')) said.push('forced colours on');
+  said.push(browser + (system ? ' on ' + system : ''));
+  said.push('language ' + (navigator.language || 'not said'));
+  return 'How the screen looked: ' + said.join(', ') + '.';
+}
+
+var LOOK = { line: '' };
+
+if (sureOn('brief_look') && SURE.code && !FRAMED) {
+  (function () {
+    var dlg = $('oneStartDialog');
+    var form = $('oneStartForm');
+    if (!dlg || !form) return;
+    // Read as Start a run opens, before it covers the screen.
+    new MutationObserver(function () {
+      if ((/** @type {HTMLDialogElement} */ (dlg)).open && !PRESS_ASIDE.on) LOOK.line = lookLine();
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    // Into the brief as it is sent: in capture, so before Start a run reads it.
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== SURE.code || !LOOK.line) return;
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!box || !box.value.trim() || box.value.indexOf('How the screen looked: ') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + LOOK.line;
+      sureUsed('brief_look', 'started', location.pathname + ' ' + LOOK.line.slice(23, 80));
+      LOOK.line = '';
+    }, true);
+  }());
+}
+
+/* screen_junk */
+
+/** What a screen should never show a person, each with how it is said. */
+var JUNK = [
+  { re: /\bundefined\b/, said: '"undefined"' },
+  { re: /\bNaN\b/, said: '"NaN"' },
+  { re: /\[object [A-Z][A-Za-z]*\]/, said: '"[object Object]"' },
+  { re: /\{\{[^{}]{0,40}\}\}/, said: 'a "{{ }}" left in' },
+  { re: /\$\{[^{}]{0,40}\}/, said: 'a "${ }" left in' },
+  { re: /^\s*null\s*$/, said: '"null"' }
+];
+
+/** The first words on the screen a person should never see, or null.
+ * @returns {{node: Element, words: string, said: string} | null} */
+function junkFind() {
+  var texts = sureTexts(document.querySelector('dialog[open]'), 4000);
+  for (var i = 0; i < texts.length; i++) {
+    var v = texts[i].nodeValue || '';
+    for (var j = 0; j < JUNK.length; j++) {
+      if (!JUNK[j].re.test(v)) continue;
+      var up = /** @type {Element} */ (texts[i].parentElement);
+      var r = up.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) continue;
+      var words = String(/** @type {HTMLElement} */ (up).innerText || v).replace(/\s+/g, ' ').trim();
+      if (words.length > 70) words = words.slice(0, 70).replace(/\s+\S*$/, '') + '…';
+      return { node: up, words: words, said: JUNK[j].said };
+    }
+  }
+  return null;
+}
+
+var JUNKED = { timer: 0, path: '' };
+
+function junkLook() {
+  var path = location.pathname;
+  try { if (sessionStorage.getItem('rouh.junk.' + path)) return; } catch (err) { /* said in this page only */ }
+  if (document.querySelector('dialog[open]') || document.documentElement.classList.contains('sure-editing')) return;
+  var got = junkFind();
+  if (!got) return;
+  try { sessionStorage.setItem('rouh.junk.' + path, '1'); } catch (err) { /* said in this page only */ }
+  var brief = [
+    'A screen of Rouh\'s shows words from its code that a person should never see, and the screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight + ', '
+      + partSaid(got.node) + ' shows ' + got.said + ': "' + got.words + '".',
+    '',
+    'Find where the value is missing or not turned into words, show what it should say (or nothing, or "not known yet"), check it at 390 and 1440, and land it.'
+  ].join('\n');
+  notify('Something here shows ' + got.said + '.', {
+    tone: 'warning', kind: 'screen_junk',
+    body: 'On ' + screenName() + ', "' + got.words + '" shows words from the code, not for a person. '
+      + (SURE.code ? 'Fix it starts a run to show what it should.' : 'Tell whoever looks after this Rouh.'),
+    action: SURE.code ? {
+      label: 'Fix it',
+      run: function () { sureUsed('screen_junk', 'fixed', path + ' ' + got.said); deftStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+function junkSoon() {
+  window.clearTimeout(JUNKED.timer);
+  JUNKED.timer = window.setTimeout(junkLook, 3000);
+}
+
+if (sureOn('screen_junk') && !FRAMED) {
+  window.addEventListener('load', junkSoon);
+  junkSoon();
+  window.setInterval(function () {
+    if (location.pathname !== JUNKED.path) { JUNKED.path = location.pathname; junkSoon(); }
+  }, 1000);
+}
+
+/* words_check */
+
+/** Rouh's writing rules a screen's own words can be checked against. */
+var WORD_RULES = [
+  { re: /—/, said: 'A long dash, where Rouh writes a plain dash' },
+  { re: /\bclick here\b/i, said: '"Click here", where the link should say where it goes' },
+  { re: /\b([A-Za-z]{2,})\s+\1\b/i, said: 'A word written twice' },
+  { re: /\b(TODO|FIXME|lorem ipsum)\b/i, said: 'Words left in from building it' },
+  { re: /\b(e\.g\.|i\.e\.|etc\.)/i, said: 'Latin shorthand, where plain words read better ("for example", "that is")' },
+  { re: /[!?]{2,}/, said: 'Two or more ! or ? together' },
+  { re: /\b[A-Z]{2,}(?:\s+[A-Z]{2,}){2,}\b/, said: 'Words in capitals, which read as shouting' }
+];
+
+/** The screen's own words behind Start a run that break the rules: a line for each, at most 12. */
+function wordsLook() {
+  var dlg = $('oneStartDialog');
+  /** @type {{line: string, same: string, more: number}[]} */
+  var rows = [];
+  var texts = sureTexts(dlg, 6000);
+  for (var i = 0; i < texts.length; i++) {
+    var v = String(texts[i].nodeValue || '').replace(/\s+/g, ' ').trim();
+    for (var j = 0; j < WORD_RULES.length; j++) {
+      var m = WORD_RULES[j].re.exec(v);
+      if (!m) continue;
+      var at = Math.max(0, m.index - 30);
+      var bit = (at ? '…' : '') + v.slice(at, m.index + m[0].length + 30).trim() + (m.index + m[0].length + 30 < v.length ? '…' : '');
+      var same = WORD_RULES[j].said + '|' + v.slice(0, 60);
+      var had = rows.filter(function (row) { return row.same === same; })[0];
+      if (had) { had.more += 1; continue; }
+      var where = /\(([^()]*)\), \d+ by \d+ at -?\d+,-?\d+$/.exec(partSaid(/** @type {Element} */ (texts[i].parentElement)));
+      if (rows.length < 12) rows.push({ line: WORD_RULES[j].said + ': "' + bit + '"' + (where ? ' (' + where[1] + ')' : ''), same: same, more: 0 });
+    }
+  }
+  return rows.map(function (row) { return row.line + (row.more ? ', and ' + row.more + ' more like it' : ''); });
+}
+
+if (sureOn('words_check') && SURE.code && !FRAMED) {
+  (function () {
+    var row = briskRow('wordsCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Check the screen behind\'s own words against Rouh\'s writing rules.'));
+    var go = el('button', 'ctl small', 'Check the words');
+    go.type = 'button';
+    go.id = 'wordsCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'wordsCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var found = wordsLook();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      sureUsed('words_check', 'checked', location.pathname + ' ' + found.length + ' found');
+      if (!found.length) {
+        out.appendChild(el('p', 'brisk-check-say', 'The words on ' + where + ' keep to the rules it checks: no long dash, no "click here", no word twice, nothing left in from building it, no shorthand, no shouting.'));
+        return;
+      }
+      out.appendChild(el('p', 'brisk-check-say', found.length === 1 ? '1 thing in the words on ' + where + ':'
+        : found.length + (found.length === 12 ? ' or more' : '') + ' things in the words on ' + where + ':'));
+      var ul = el('ul', 'brisk-check-list');
+      found.forEach(function (f) { ul.appendChild(el('li', null, f.replace(/ \([^()]*\)(, and \d+ more like it)?$/, '$1'))); });
+      out.appendChild(ul);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd(['What Check the words found on ' + where + ':'].concat(found.map(function (f) { return '- ' + f; })).join('\n')
+          + '\n\nWrite each in plain words, keeping to Rouh\'s writing rules, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* words_edit */
+
+/** The words being changed: each text node pressed, in its own box while it is typed on.
+ * @type {{text: Text, was: string, box: HTMLElement, said: string}[]} */
+var EDITS = [];
+
+/** The text node under a point, or null. @param {number} x @param {number} y @returns {{node: Text, at: number} | null} */
+function textAt(x, y) {
+  var d = /** @type {any} */ (document);
+  if (d.caretRangeFromPoint) {
+    var r = d.caretRangeFromPoint(x, y);
+    if (r && r.startContainer && r.startContainer.nodeType === 3) return { node: r.startContainer, at: r.startOffset };
+  } else if (d.caretPositionFromPoint) {
+    var p = d.caretPositionFromPoint(x, y);
+    if (p && p.offsetNode && p.offsetNode.nodeType === 3) return { node: p.offsetNode, at: p.offset };
+  }
+  return null;
+}
+
+/** The words pressed: the text node under the point, or else the last words of the part pressed, the caret at their end.
+ * @param {number} x @param {number} y @returns {{node: Text, at: number} | null} */
+function textPressed(x, y) {
+  var hit = textAt(x, y);
+  if (hit && (hit.node.nodeValue || '').trim()) return hit;
+  var n = document.elementFromPoint(x, y);
+  if (!n) return null;
+  /** @type {Text | null} */
+  var last = null;
+  for (var c = n.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && (c.nodeValue || '').trim()) last = /** @type {Text} */ (c);
+  return last ? { node: last, at: String(last.nodeValue || '').replace(/\s+$/, '').length } : null;
+}
+
+function editsBar() {
+  var bar = $('sureEditBar');
+  if (!bar) return;
+  var n = editsChanged().length;
+  var p = bar.querySelector('p');
+  if (p) p.textContent = n ? n + (n === 1 ? ' change. ' : ' changes. ') + 'Press more words, or Done.'
+    : 'Press any words on the screen and type the new ones.';
+}
+
+/** The parts whose words were changed, with what they were and what they are now. */
+function editsChanged() {
+  return EDITS.filter(function (e) { return String(e.box.innerText || '').replace(/\s+/g, ' ').trim() !== e.was.replace(/\s+/g, ' ').trim(); })
+    .map(function (e) { return { was: e.was.replace(/\s+/g, ' ').trim(), now: String(e.box.innerText || '').replace(/\s+/g, ' ').trim(), said: e.said }; });
+}
+
+/** The screen put back as it was, and Start a run open again; with the changes written in when done.
+ * @param {boolean} done */
+function editsEnd(done) {
+  var changed = done ? editsChanged() : [];
+  EDITS.forEach(function (e) {
+    e.text.nodeValue = e.was;
+    if (e.box.isConnected) e.box.replaceWith(e.text);
+  });
+  EDITS = [];
+  document.documentElement.classList.remove('sure-editing');
+  var bar = $('sureEditBar');
+  if (bar) bar.remove();
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  if (dlg && !dlg.open) dlg.showModal();
+  if (!changed.length) { var b = $('wordsEditBtn'); if (b) b.focus(); return; }
+  briskAdd(['Change these words on ' + screenName() + ' (' + location.pathname + '), where they are written in the code:']
+    .concat(changed.map(function (c, i) { return (i + 1) + '. From "' + c.was + '" to "' + c.now + '" (' + c.said + ')'; }))
+    .join('\n') + '\n\nChange each wherever the same words are shown, keep the rest as it is, and land it.');
+  sureUsed('words_edit', 'started', location.pathname + ' ' + changed.length + ' changed');
+}
+
+/** A text node of the screen, put in a box that can be typed in, the caret where it was pressed.
+ * @param {Text} text @param {number} at */
+function editsTake(text, at) {
+  var up = text.parentElement;
+  if (!up) return;
+  var box = /** @type {HTMLElement} */ (el('span', 'sure-edit'));
+  box.contentEditable = 'true';
+  box.spellcheck = true;
+  box.setAttribute('role', 'textbox');
+  box.setAttribute('aria-label', 'New words for "' + String(text.nodeValue || '').trim().slice(0, 40) + '"');
+  EDITS.push({ text: text, was: String(text.nodeValue || ''), box: box, said: partSaid(up) });
+  text.replaceWith(box);
+  box.appendChild(text);
+  box.focus();
+  var sel = window.getSelection();
+  if (sel) {
+    var r = document.createRange();
+    r.setStart(text, Math.min(at, (text.nodeValue || '').length));
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+  box.addEventListener('input', editsBar);
+}
+
+function editsStart() {
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  if (!dlg) return;
+  dlg.close();
+  document.documentElement.classList.add('sure-editing');
+  var bar = el('div', 'point-at-bar sure-bar');
+  bar.id = 'sureEditBar';
+  bar.setAttribute('role', 'status');
+  bar.appendChild(el('p', null, ''));
+  var done = el('button', 'ctl small primary', 'Done');
+  done.type = 'button';
+  done.addEventListener('click', function () { editsEnd(true); });
+  var stop = el('button', 'ctl small', 'Cancel');
+  stop.type = 'button';
+  stop.addEventListener('click', function () { editsEnd(false); });
+  bar.append(done, stop);
+  document.body.appendChild(bar);
+  editsBar();
+}
+
+if (sureOn('words_edit') && SURE.code && !FRAMED) {
+  (function () {
+    var row = briskRow('wordsEditRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Is it the wording? Change the words on the screen where they are, and each change is written here.'));
+    var go = el('button', 'ctl small', 'Change words here');
+    go.type = 'button';
+    go.id = 'wordsEditBtn';
+    go.addEventListener('click', editsStart);
+    row.appendChild(go);
+    var editing = function () { return document.documentElement.classList.contains('sure-editing'); };
+    /** @param {Event} e */
+    var outside = function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      return !!t && !t.closest('#sureEditBar');
+    };
+    // The screen's own listeners hear nothing while words are changed. The pointer's press is not
+    // prevented, or the mouse's press after it, which takes the words, would never come.
+    window.addEventListener('pointerdown', function (e) {
+      if (editing() && outside(e)) e.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('mousedown', function (e) {
+      if (!editing() || !outside(e)) return;
+      var t = /** @type {Element} */ (e.target);
+      e.stopImmediatePropagation();
+      if (t.closest('.sure-edit')) return;
+      e.preventDefault();
+      var hit = textPressed(e.clientX, e.clientY);
+      var up = hit && hit.node.parentElement;
+      if (!hit || !up || !(hit.node.nodeValue || '').trim() || up.closest(CUT_SKIP + ', #sureEditBar, .sure-edit')) return;
+      editsTake(hit.node, hit.at);
+    }, true);
+    ['pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu'].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (!editing() || !outside(e)) return;
+        e.stopImmediatePropagation();
+        if (type !== 'pointerup' && type !== 'mouseup') e.preventDefault();
+      }, true);
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!editing()) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); editsEnd(false); return; }
+      var t = e.target instanceof Element ? e.target : null;
+      if (!t || !t.closest('.sure-edit')) return;
+      // Its own words only: the screen's keys stay out of it, and Enter finishes this part.
+      e.stopImmediatePropagation();
+      if (e.key === 'Enter') { e.preventDefault(); (/** @type {HTMLElement} */ (t)).blur(); editsBar(); }
+    }, true);
   }());
 }

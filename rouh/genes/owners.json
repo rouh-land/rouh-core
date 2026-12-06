@@ -5827,6 +5827,158 @@
     "rouh/computer_use.py",
     "rouh/genes/manifests/computer-use.json"
    ]
+  },
+  "n64-brief-look": {
+   "name": "How the screen looked, in a run's brief",
+   "what": "A run started on Rouh's code is told the theme, the text size, the zoom, the browser and the language the screen was seen in, so a fault seen only in one of them can be found again.",
+   "switch": "brief_look",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was told how the screen looked"
+    }
+   },
+   "files": [
+    "rouh/build_sure.py",
+    "rouh/web/build_sure.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-screen-junk": {
+   "name": "A screen showing \"undefined\" says so, with Fix it",
+   "what": "Words from the code a person should never see on a screen, such as \"undefined\", \"NaN\" or \"[object Object]\", are said once for that screen, with Fix it, which starts a run with them written.",
+   "switch": "screen_junk",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on the notice that a screen shows words from its code"
+    }
+   },
+   "files": [
+    "rouh/build_sure.py",
+    "rouh/web/build_sure.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-words-check": {
+   "name": "Check the words, in Start a run",
+   "what": "Start a run on Rouh's code has Check the words, which lists the screen's own words that break Rouh's writing rules, with Put it in the brief.",
+   "switch": "words_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check the words in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_sure.py",
+    "rouh/web/build_sure.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-words-edit": {
+   "name": "Change the words where they are",
+   "what": "Start a run on Rouh's code has Change words here: the words on the screen behind are typed over where they stand, and Done writes each change into the brief and puts the screen back.",
+   "switch": "words_edit",
+   "signals": {
+    "events": {
+     "started": "You changed words on a screen with Change words here and pressed Done, and they were written into Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_sure.py",
+    "rouh/web/build_sure.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-list-continue": {
+   "name": "Lists you type go on by themselves",
+   "what": "A new line after a list item in the chat's box starts the next item by itself, the number counted on, and a new line on an empty item ends the list.",
+   "switch": "list_continue",
+   "signals": {
+    "events": {
+     "continued": "You started a new line in a list you were typing and its next item began by itself"
+    }
+   },
+   "files": [
+    "rouh/first_warm.py",
+    "rouh/web/first_warm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-long-paste": {
+   "name": "A long paste offered as a file",
+   "what": "Pasting a long text into the chat's box says how long it is, with Make it a file, which attaches it as a text file instead.",
+   "switch": "long_paste",
+   "signals": {
+    "events": {
+     "filed": "You pressed Make it a file after pasting a long text"
+    }
+   },
+   "files": [
+    "rouh/first_warm.py",
+    "rouh/web/first_warm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-chat-find": {
+   "name": "Find in this chat",
+   "what": "A long chat has Find in this chat: the words typed are marked in every message, with how many there are, and Up and Down go from one to the next.",
+   "switch": "chat_find",
+   "signals": {
+    "events": {
+     "found": "You searched a chat with Find in this chat and were taken to what it found"
+    }
+   },
+   "files": [
+    "rouh/first_warm.py",
+    "rouh/web/first_warm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n64-answer-hold": {
+   "name": "Hold an answer for what you can do with it",
+   "what": "On a phone, holding a finger on an answer opens a sheet of everything that can be done with it, as big named rows.",
+   "switch": "answer_hold",
+   "signals": {
+    "events": {
+     "chosen": "You held an answer and chose something to do with it from the sheet"
+    }
+   },
+   "files": [
+    "rouh/first_warm.py",
+    "rouh/web/first_warm.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

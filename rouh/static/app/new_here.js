@@ -2147,4 +2147,438 @@ if (kindOn('table_more') || kindOn('table_copy')) {
 }
 
 
+/* ---------- night 64: rouh/first_warm.py ---------- */
+
+/** @type {{on: string[]}} */
+var WARM = (function () {
+  try {
+    var node = document.getElementById('rouhFirstWarm');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function warmOn(name) { return WARM.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function warmUsed(name, event, detail) {
+  fetch('/api/first-warm', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** Words put in the chat's box where the caret is, kept in the box's own undo where the browser has it.
+ * @param {HTMLTextAreaElement} box @param {number} from @param {number} to @param {string} words */
+function warmPut(box, from, to, words) {
+  // The browser's editing works on the part that has the focus: a button pressed has it otherwise.
+  if (document.activeElement !== box) box.focus();
+  box.setSelectionRange(from, to);
+  var done = false;
+  // An empty insert deletes nothing in every browser: taking words out is a delete.
+  try { done = words ? document.execCommand('insertText', false, words) : (from === to || document.execCommand('delete')); } catch (err) { done = false; }
+  if (!done) {
+    box.setRangeText(words, from, to, 'end');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
+/* list_continue */
+
+var LIST = { told: false };
+
+if (warmOn('list_continue')) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var form = $('composer');
+    if (!box) return;
+    var t = box;
+    t.addEventListener('input', function (e) {
+      var kind = /** @type {InputEvent} */ (e).inputType;
+      if (kind !== 'insertLineBreak' && kind !== 'insertParagraph') return;
+      var at = t.selectionStart;
+      if (at !== t.selectionEnd || at < 1 || t.value.charAt(at - 1) !== '\n') return;
+      var start = t.value.lastIndexOf('\n', at - 2) + 1;
+      var line = t.value.slice(start, at - 1);
+      var m = /^(\s*)(?:([-*•])|(\d{1,3})([.)]))(\s+)(.*)$/.exec(line);
+      if (!m) return;
+      if (!m[6].trim()) {
+        // A new line on an empty item ends the list: the item's mark and that new line go, as in a notes app.
+        warmPut(t, start, at, '');
+        return;
+      }
+      var mark = m[1] + (m[2] ? m[2] : (Number(m[3]) + 1) + m[4]) + m[5];
+      warmPut(t, at, at, mark);
+      if (!LIST.told) {
+        LIST.told = true;
+        warmUsed('list_continue', 'continued', m[2] ? 'a bulleted list' : 'a numbered list, item ' + (Number(m[3]) + 1));
+      }
+    });
+    if (form) form.addEventListener('submit', function () { LIST.told = false; });
+  }());
+}
+
+/* long_paste */
+
+/** How long a paste is before it is offered as a file: about 500 words. */
+var LONG_PASTE = 3000;
+
+var PASTED = { words: '', from: 0 };
+
+/** A file's name for pasted words: their first words and the time. @param {string} words */
+function pasteName(words) {
+  var first = words.trim().split(/\s+/).slice(0, 5).join(' ').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'pasted-text';
+  var d = new Date();
+  var two = function (/** @type {number} */ n) { return (n < 10 ? '0' : '') + n; };
+  return first + '-' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + '-' + two(d.getHours()) + two(d.getMinutes()) + '.txt';
+}
+
+if (warmOn('long_paste')) {
+  (function () {
+    var form = $('composer');
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var inBox = $('composerBox');
+    if (!form || !box || !inBox) return;
+    var t = box;
+    var row = el('div', 'page-about kind-before warm-paste');
+    row.id = 'longPasteRow';
+    row.hidden = true;
+    row.setAttribute('role', 'status');
+    var p = el('p');
+    var said = el('span');
+    said.id = 'longPasteSay';
+    p.appendChild(said);
+    var go = el('button', 'ctl small', 'Make it a file');
+    go.type = 'button';
+    go.id = 'longPasteBtn';
+    var x = el('button', 'ask-quote-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Keep it in the message');
+    x.title = 'Keep it in the message';
+    row.append(p, go, x);
+    form.insertBefore(row, inBox);
+    var hide = function () { row.hidden = true; PASTED.words = ''; };
+    x.addEventListener('click', function () { hide(); t.focus(); });
+    go.addEventListener('click', function () {
+      var words = PASTED.words;
+      if (!words) return;
+      var at = t.value.indexOf(words, Math.max(0, PASTED.from - 2));
+      if (at < 0) at = t.value.indexOf(words);
+      if (at < 0) { hide(); return; }
+      // The words out of the box, the box's space around them tidied.
+      var before = t.value.slice(0, at).replace(/[ \t]+$/, ''), after = t.value.slice(at + words.length).replace(/^[ \t]+/, '');
+      warmPut(t, 0, t.value.length, (before + (before && after && !/\n$/.test(before) ? '\n' : '') + after).replace(/^\s+$/, ''));
+      var file = new File([words], pasteName(words), { type: 'text/plain' });
+      // Attached as a pasted file is: the chat's own paste of a file takes it (app/attachments.js).
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      } catch (err) { /* a browser that cannot hand a file over this way keeps the words in the box */ }
+      warmUsed('long_paste', 'filed', words.split(/\s+/).length + ' words');
+      hide();
+      t.focus();
+    });
+    t.addEventListener('paste', function (e) {
+      var words = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+      if (!words || words.length < LONG_PASTE) return;
+      PASTED.words = words;
+      PASTED.from = t.selectionStart;
+      var count = words.trim().split(/\s+/).length;
+      var lines = words.split('\n').length;
+      said.textContent = '';
+      said.appendChild(el('b', null, 'That is long: '));
+      said.appendChild(document.createTextNode('about ' + count.toLocaleString() + ' words' + (lines > 3 ? ' on ' + lines.toLocaleString() + ' lines' : '')
+        + '. As a file it is read just the same, and the chat stays easy to read.'));
+      row.hidden = false;
+    });
+    t.addEventListener('input', function () { if (!row.hidden && t.value.indexOf(PASTED.words) < 0) hide(); });
+    form.addEventListener('submit', hide);
+  }());
+}
+
+/* chat_find */
+
+/** How many messages a chat has before Find in this chat is offered. */
+var FIND_FEWEST = 6;
+
+/** @type {{ranges: Range[], at: number, q: string, told: string}} */
+var FIND = { ranges: [], at: -1, q: '', told: '' };
+
+/** @returns {any} */
+function findHighlights() {
+  var c = /** @type {any} */ (window.CSS);
+  return c && c.highlights && typeof (/** @type {any} */ (window)).Highlight === 'function' ? c.highlights : null;
+}
+
+function findPaint() {
+  var hl = findHighlights();
+  if (!hl) return;
+  var H = /** @type {any} */ (window).Highlight;
+  hl.set('warm-find', new H(...FIND.ranges));
+  hl.set('warm-find-now', FIND.at >= 0 && FIND.ranges[FIND.at] ? new H(FIND.ranges[FIND.at]) : new H());
+}
+
+/** Counted from the newest, as the chat is read back: 1 is the latest place the words were said. */
+function findCount() {
+  var c = $('chatFindCount');
+  var where = $('chatFindWhere');
+  if (!c) return;
+  var n = FIND.ranges.length;
+  c.textContent = !FIND.q ? '' : !n ? 'None in this chat' : (n - FIND.at) + ' of ' + n + (n > 1 ? ', newest first' : '');
+  if (!where) return;
+  var r = FIND.at >= 0 ? FIND.ranges[FIND.at] : null;
+  where.hidden = !r;
+  if (!r) return;
+  // Which message it is in, and the words around it, so a match can be passed over without going to it.
+  var up = r.startContainer.parentElement;
+  var turn = up ? up.closest('.turn') : null;
+  var v = String(r.startContainer.nodeValue || '');
+  var from = Math.max(0, r.startOffset - 30), to = Math.min(v.length, r.endOffset + 40);
+  var around = (from ? '…' : '') + v.slice(from, to).replace(/\s+/g, ' ').trim() + (to < v.length ? '…' : '');
+  where.textContent = (turn && turn.classList.contains('user') ? 'In your message: ' : 'In Rouh\'s answer: ') + '"' + around + '"';
+}
+
+/** Every place the words are in the chat's messages, in order. @param {string} q @returns {Range[]} */
+function findAll(q) {
+  /** @type {Range[]} */
+  var got = [];
+  var tr = $('transcript');
+  if (!tr || !q) return got;
+  var low = q.toLowerCase();
+  tr.querySelectorAll('.turn > .turn-body').forEach(function (body) {
+    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    for (var n = walk.nextNode(); n && got.length < 500; n = walk.nextNode()) {
+      var v = String(n.nodeValue || '').toLowerCase();
+      for (var i = v.indexOf(low); i >= 0 && got.length < 500; i = v.indexOf(low, i + low.length)) {
+        var r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + low.length);
+        got.push(r);
+      }
+    }
+  });
+  return got;
+}
+
+/** Go to one of what was found. @param {number} i */
+function findGo(i) {
+  findEnds();
+  if (!FIND.ranges.length) { FIND.at = -1; findPaint(); findCount(); return; }
+  // One at a time, never round from the newest to the oldest: an end is an end.
+  FIND.at = Math.max(0, Math.min(FIND.ranges.length - 1, i));
+  findEnds();
+  findPaint();
+  findCount();
+  var r = FIND.ranges[FIND.at];
+  var up = r.startContainer.parentElement;
+  if (up) up.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (FIND.told !== FIND.q) {
+    FIND.told = FIND.q;
+    warmUsed('chat_find', 'found', FIND.ranges.length + ' found for ' + FIND.q.length + ' letters');
+  }
+}
+
+/** Older and Newer pressable only while there is one that way. */
+function findEnds() {
+  var older = /** @type {HTMLButtonElement | null} */ ($('chatFindOlder'));
+  var newer = /** @type {HTMLButtonElement | null} */ ($('chatFindNewer'));
+  if (older) older.disabled = FIND.at <= 0;
+  if (newer) newer.disabled = FIND.at < 0 || FIND.at >= FIND.ranges.length - 1;
+}
+
+function findClose() {
+  var panel = $('chatFind');
+  if (panel) panel.hidden = true;
+  FIND = { ranges: [], at: -1, q: '', told: '' };
+  var hl = findHighlights();
+  if (hl) { hl.delete('warm-find'); hl.delete('warm-find-now'); }
+  var b = $('chatFindBtn');
+  if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+}
+
+var FIND_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+
+if (warmOn('chat_find')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentNode) return;
+    var bar = el('div', 'calm-myq warm-find-bar');
+    bar.id = 'chatFindBar';
+    bar.hidden = true;
+    var b = el('button', 'ctl small warm-find-btn');
+    b.type = 'button';
+    b.id = 'chatFindBtn';
+    b.innerHTML = FIND_ICON;
+    b.appendChild(el('span', null, 'Find in this chat'));
+    // Named for a phone too, where only its picture shows.
+    b.setAttribute('aria-label', 'Find in this chat');
+    b.title = 'Find words in this chat';
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-controls', 'chatFind');
+    bar.appendChild(b);
+    var panel = el('div', 'warm-find');
+    panel.id = 'chatFind';
+    panel.setAttribute('role', 'search');
+    panel.hidden = true;
+    var q = /** @type {HTMLInputElement} */ (el('input', 'warm-find-q'));
+    // A plain box: a search box draws a clear cross of its own beside Close.
+    q.type = 'text';
+    q.enterKeyHint = 'search';
+    q.id = 'chatFindQ';
+    q.placeholder = 'Words to find';
+    q.setAttribute('aria-label', 'Find in this chat');
+    q.autocomplete = 'off';
+    var count = el('span', 'warm-find-count');
+    count.id = 'chatFindCount';
+    count.setAttribute('aria-live', 'polite');
+    var up = el('button', 'ctl small warm-find-step', '↑ Older');
+    up.type = 'button';
+    up.id = 'chatFindOlder';
+    up.disabled = true;
+    up.title = 'The one before it, further up the chat (Enter)';
+    var down = el('button', 'ctl small warm-find-step', '↓ Newer');
+    down.type = 'button';
+    down.id = 'chatFindNewer';
+    down.disabled = true;
+    down.title = 'The one after it, further down the chat (Shift and Enter)';
+    var whereLine = el('p', 'warm-find-where');
+    whereLine.id = 'chatFindWhere';
+    whereLine.hidden = true;
+    var x = el('button', 'ask-quote-x', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close Find');
+    x.title = 'Close Find (Escape)';
+    panel.append(q, count, up, down, x, whereLine);
+    tr.parentNode.insertBefore(bar, tr);
+    tr.parentNode.insertBefore(panel, tr);
+    b.addEventListener('click', function () {
+      if (!panel.hidden) { findClose(); return; }
+      panel.hidden = false;
+      b.setAttribute('aria-expanded', 'true');
+      q.focus();
+      q.select();
+    });
+    var timer = 0;
+    q.addEventListener('input', function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        FIND.q = q.value.trim().length >= 2 ? q.value.trim() : '';
+        FIND.ranges = findAll(FIND.q);
+        // From the newest: what was said last is the likeliest to be looked for.
+        findGo(FIND.ranges.length - 1);
+        if (!FIND.q) findCount();
+      }, 250);
+    });
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); findGo(FIND.at + (e.shiftKey ? 1 : -1)); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); findClose(); }
+    });
+    up.addEventListener('click', function () { findGo(FIND.at - 1); });
+    down.addEventListener('click', function () { findGo(FIND.at + 1); });
+    x.addEventListener('click', findClose);
+    var draw = function () {
+      bar.hidden = tr.querySelectorAll('.turn').length < FIND_FEWEST && panel.hidden;
+      // Next to Your questions, where that is shown, rather than a bar of its own.
+      var myq = $('myQuestions');
+      if (myq && !myq.hidden) { if (b.parentNode !== myq) myq.insertBefore(b, myq.firstChild); bar.hidden = true; }
+      else if (b.parentNode !== bar) bar.appendChild(b);
+    };
+    var dt = 0;
+    new MutationObserver(function () { window.clearTimeout(dt); dt = window.setTimeout(draw, 800); }).observe(tr, { childList: true });
+    window.setTimeout(draw, 900);
+  }());
+}
+
+/* answer_hold */
+
+var HOLD_ANSWER_MS = 550;
+
+/** @type {{timer: number, x: number, y: number, opened: number, swallow: boolean}} */
+var HOLDA = { timer: 0, x: 0, y: 0, opened: 0, swallow: false };
+
+/** What can be done with an answer: the buttons under it, by their names. @param {Element} turn */
+function holdActs(turn) {
+  return Array.prototype.slice.call(turn.querySelectorAll(':scope > .turn-acts button, :scope > .turn-acts [role="button"]'))
+    .filter(function (/** @type {HTMLButtonElement} */ b) { return !b.disabled && !b.closest('[hidden]') && (b.getAttribute('aria-label') || b.title || String(b.innerText || '').trim()); });
+}
+
+/** The sheet of what can be done with an answer. @param {Element} turn */
+function holdOpen(turn) {
+  var acts = holdActs(turn);
+  if (!acts.length) return;
+  var old = $('answerHold');
+  if (old) old.remove();
+  var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'warm-hold'));
+  dlg.id = 'answerHold';
+  var words = String(/** @type {HTMLElement} */ (turn.querySelector('.turn-body') || turn).innerText || '').replace(/\s+/g, ' ').trim();
+  dlg.setAttribute('aria-label', 'What you can do with this answer');
+  dlg.appendChild(el('p', 'warm-hold-say', words.length > 90 ? words.slice(0, 90).replace(/\s+\S*$/, '') + '…' : words));
+  var list = el('div', 'warm-hold-list');
+  acts.forEach(function (/** @type {HTMLElement} */ b) {
+    var name = b.getAttribute('aria-label') || b.title || String(b.innerText || '').trim();
+    var row = el('button', 'warm-hold-row');
+    row.type = 'button';
+    var icon = b.querySelector('svg');
+    if (icon) { var c = /** @type {Element} */ (icon.cloneNode(true)); c.setAttribute('aria-hidden', 'true'); row.appendChild(c); }
+    row.appendChild(el('span', null, name));
+    row.addEventListener('click', function () {
+      dlg.close();
+      b.click();
+      warmUsed('answer_hold', 'chosen', name);
+    });
+    list.appendChild(row);
+  });
+  var close = el('button', 'warm-hold-row warm-hold-close', 'Close');
+  close.type = 'button';
+  close.addEventListener('click', function () { dlg.close(); });
+  list.appendChild(close);
+  dlg.appendChild(list);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', function () { dlg.remove(); });
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  var sel = window.getSelection();
+  if (sel) sel.removeAllRanges();
+}
+
+if (warmOn('answer_hold')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    tr.classList.add('warm-holding');
+    var cancel = function () { window.clearTimeout(HOLDA.timer); HOLDA.timer = 0; };
+    tr.addEventListener('pointerdown', function (e) {
+      cancel();
+      if (e.pointerType !== 'touch') return;
+      var t = e.target instanceof Element ? e.target : null;
+      var turn = t ? t.closest('.turn.assistant:not(.typing):not(.partial)') : null;
+      if (!turn || !t || t.closest('a, button, input, textarea, select, table, pre, code, img, video, .turn-acts, [contenteditable="true"]')) return;
+      HOLDA.x = e.clientX; HOLDA.y = e.clientY;
+      HOLDA.timer = window.setTimeout(function () {
+        HOLDA.timer = 0; HOLDA.opened = Date.now(); HOLDA.swallow = true;
+        holdOpen(/** @type {Element} */ (turn));
+      }, HOLD_ANSWER_MS);
+    });
+    tr.addEventListener('pointermove', function (e) {
+      if (HOLDA.timer && (Math.abs(e.clientX - HOLDA.x) > 10 || Math.abs(e.clientY - HOLDA.y) > 10)) cancel();
+    });
+    tr.addEventListener('pointerup', cancel);
+    tr.addEventListener('pointercancel', cancel);
+    tr.addEventListener('scroll', cancel, { passive: true });
+    // The phone's own menu and its choice of a word do not come over the sheet.
+    tr.addEventListener('contextmenu', function (e) { if (HOLDA.timer || Date.now() - HOLDA.opened < 1500) e.preventDefault(); });
+    // The finger lifted after the sheet opened presses nothing, on the sheet or under it; the next press is a press.
+    window.addEventListener('click', function (e) {
+      if (!HOLDA.swallow) return;
+      HOLDA.swallow = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('pointerdown', function () { if (HOLDA.swallow && Date.now() - HOLDA.opened > 50) HOLDA.swallow = false; }, true);
+  }());
+}
+
 export { newHereOn, newHereUsed, doorOn };
