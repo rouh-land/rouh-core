@@ -96,6 +96,7 @@ article { display:flex; flex-direction:column; padding:16px 20px; min-height:100
 .pcl-msg { padding: 10px 0; display: grid; gap: 6px; }
 .pcl-msg-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .pcl-who { font-weight: 600; color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.pcl-who-note { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
 .pcl-when, .pcl-len, .pcl-why { color: var(--dim); font-size: 13px; }
 .pcl-gist { margin: 0; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
 .pcl-msg-a { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -254,8 +255,17 @@ article { display:flex; flex-direction:column; padding:16px 20px; min-height:100
   function who(c) {
     if (c.caller_kind === 'owner') return 'You';
     if (c.caller_name) return c.caller_name;
-    if (c.said_name) return c.said_name + ' (says)';
+    if (c.said_name) return c.said_name;
     return c.from || 'A withheld number';
+  }
+  /* The caller's name as an element: a name they only said on the call carries a plain note that
+     nobody checked it, never a bare "(says)" (trial problem 11555). */
+  function whoEl(c) {
+    var w = el('span', 'pcl-who', who(c));
+    if (c.caller_kind !== 'owner' && !c.caller_name && c.said_name) {
+      w.appendChild(el('span', 'pcl-who-note', 'Name given by the caller, not checked'));
+    }
+    return w;
   }
   var OUTCOME = { message: 'Message', answered: 'Answered', transferred: 'Handed over', fallback: 'Trouble',
                   failed: 'Failed', missed: 'Missed', plain: 'Plain answer', live: 'On the line' };
@@ -448,7 +458,7 @@ article { display:flex; flex-direction:column; padding:16px 20px; min-height:100
       var li = el('li', 'pcl-msg');
       li.setAttribute('data-call', m.id);
       var head = el('div', 'pcl-msg-h');
-      head.appendChild(el('strong', 'pcl-who', who(m)));
+      head.appendChild(whoEl(m));
       head.appendChild(el('span', 'pcl-when', when(m.started_at)));
       li.appendChild(head);
       li.appendChild(el('p', 'pcl-gist', m.message));
@@ -531,7 +541,7 @@ article { display:flex; flex-direction:column; padding:16px 20px; min-height:100
       var b = el('button', 'pcl-row');
       b.type = 'button';
       b.setAttribute('aria-expanded', isOpen(x.id, 'c') ? 'true' : 'false');
-      b.appendChild(el('span', 'pcl-who', who(x)));
+      b.appendChild(whoEl(x));
       b.appendChild(el('span', 'pcl-when', when(x.started_at)));
       b.appendChild(el('span', 'pcl-len', secs(x.duration_s)));
       b.appendChild(el('span', 'pcl-out', OUTCOME[x.outcome] || x.outcome));
@@ -776,9 +786,14 @@ article { display:flex; flex-direction:column; padding:16px 20px; min-height:100
     if (!d) { root.appendChild(el('p', 'pcl-help', S.error || 'Reading the phone line…')); return; }
     var page = el('div', 'pcl-page');
     if (S.error && !S.at) { var e = el('p', 'pcl-error', S.error); e.setAttribute('role', 'alert'); page.appendChild(e); }
-    page.appendChild(lineCard(d));
+    /* Who called comes first once the line is answering and well: the line's card then follows the
+       calls. A line that needs something (no keys, no number, answering off, a failed check) stays on
+       top, where its next step is (trial problem 11554). */
+    var lineFine = /\bgood\b/.test(headline(d).pill.className) && (d.messages.length || d.calls.length);
+    if (!lineFine) page.appendChild(lineCard(d));
     page.appendChild(messagesCard(d));
     page.appendChild(callsCard(d));
+    if (lineFine) page.appendChild(lineCard(d));
     page.appendChild(vendorsCard(d));
     page.appendChild(labCard(d));
     page.appendChild(setupCard(d));

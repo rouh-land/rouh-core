@@ -76,6 +76,7 @@
 .pcl-msg { padding: 10px 0; display: grid; gap: 6px; }
 .pcl-msg-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .pcl-who { font-weight: 600; color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.pcl-who-note { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
 .pcl-when, .pcl-len, .pcl-why { color: var(--dim); font-size: 13px; }
 .pcl-gist { margin: 0; color: var(--text); line-height: 1.5; overflow-wrap: anywhere; }
 .pcl-msg-a { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
