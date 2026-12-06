@@ -287,8 +287,11 @@ async def _on_say(rec: dict, frame: dict) -> None:
     url = str(frame.get("url") or "")[:1000]
     title = _short(frame.get("title"), 160)
     if url:
+        # The panel names the tab by its title and address, not its number: a model that guessed a
+        # number got "That tab is closed" (task 220, step 220-07), so it is told where the number is.
         words += (f"\n\n(Said in the Rouh side panel of my Chrome, about the tab \"{title or url}\" "
-                  f"({url}), which is now in Rouh's tab group: use your_browser on it.)")
+                  f"({url}), which is now in Rouh's tab group: use your_browser on it. Its tab id is "
+                  f"the one at that address in your_browser's tabs; never guess a tab id.)")
     who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
     hub = runtime.chat_app_hub
     owner = await asyncio.to_thread(hub.owner)
