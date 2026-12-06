@@ -105,7 +105,28 @@ def public_base(request: HttpRequest) -> str:
     name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
     if name.lower() in config.public_host_list():
         return f"{request.scheme}://{host.lower()}"
+    # Its own names on rouh.page, through the relay, are Rouh's too (task 220, step 220-07): a hosted
+    # Rouh, or one at home, is reached only there while its public URL stays this machine's, and a
+    # pairing code made on Devices carried http://127.0.0.1:8420, which no browser or phone can reach.
+    relayed = _relay_name(name.lower())
+    if relayed:
+        return relayed
     return config.public_url.rstrip("/")
+
+
+def _relay_name(name: str) -> str:
+    """The https address of `name` when it is one of this Rouh's own names on the relay while the
+    relay is on, else "". The relay always answers on https, whatever the request's scheme says here."""
+    try:
+        from rouh import relay
+
+        held = relay.read()
+        if not held.get("on") or name not in [n.lower() for n in relay.hostnames(held)]:
+            return ""
+        port = int(held.get("https_port") or 443)
+    except Exception:  # noqa: BLE001 - no relay, no such name
+        return ""
+    return f"https://{name}" + ("" if port == 443 else f":{port}")
 
 
 def from_this_machine(request: HttpRequest) -> bool:
