@@ -4430,3 +4430,34 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"asked_before", "swipe_reply", "table_copy", "table_more"' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first kind genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-sure")
+def build_sure(s: Stack) -> None:
+    """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
+    wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_sure
+page = build_sure.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
+    "counted": build_sure.used(who, "words_check", "checked", "/ 2 found"),
+    "refused": build_sure.used(who, "words_edit", "checked", "x")}))
+"""))
+    expect('"brief_look", "screen_junk", "words_check", "words_edit"' in out and '"code": "rouh"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build sure genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-warm")
+def first_warm(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_warm
+page = first_warm.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_warm.used(who, "chat_find", "found", "5 found for 4 letters"),
+    "refused": first_warm.used(who, "answer_hold", "found", "x")}))
+"""))
+    expect('"answer_hold", "chat_find", "list_continue", "long_paste"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first warm genes did not do what they should: {out[-600:]}")
