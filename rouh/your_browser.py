@@ -395,6 +395,8 @@ async def run_async(who, args: dict) -> dict:
 
 
 ACTIONS = tuple(COMMANDS)
+#: How long Rouh waits once when the extension says the person is typing in the tab (its window is 15 s).
+TYPING_WAIT_S = 16.0
 
 
 def run(who, args: dict) -> dict:
@@ -429,12 +431,22 @@ def run(who, args: dict) -> dict:
         "screenshot": bool(args.get("screenshot")) or None,
     }.items() if v not in (None, "")}
     task = _short(args.get("task"), 20)
-    try:
-        got = mobile_commands.ask(who, cmd, payload, why=why or f"Rouh asks for {CATALOG[cmd]['ask']}",
-                                  task=task, task_title=_short(args.get("task_title"), 120),
-                                  device_id=rec["id"], wait_s=TIMEOUTS.get(cmd, 30.0))
-    except mobile.Refused as exc:
-        return {"words": exc.words, "ours": True}
+    for attempt in (1, 2):
+        try:
+            got = mobile_commands.ask(who, cmd, payload, why=why or f"Rouh asks for {CATALOG[cmd]['ask']}",
+                                      task=task, task_title=_short(args.get("task_title"), 120),
+                                      device_id=rec["id"], wait_s=TIMEOUTS.get(cmd, 30.0))
+        except mobile.Refused as exc:
+            return {"words": exc.words, "ours": True}
+        if attempt == 1 and got.get("state") != mobile_commands.DONE and (
+                got.get("code") == "person_typing" or str(got.get("error") or "").startswith("The person is typing")):
+            # The extension leaves a tab alone for 15 s after typing in it, and the browser counts Rouh's own
+            # typing too (it types with insertText, which Chrome marks as trusted): so a submit right after
+            # Rouh filled a form was refused as "the person is typing" (task 220, step 220-07). Wait it out
+            # once; if the person really is typing, the second answer says so again and goes to the model.
+            time.sleep(TYPING_WAIT_S)
+            continue
+        break
     return answer_of(rec, got)
 
 
