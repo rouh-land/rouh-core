@@ -16,6 +16,11 @@
      password field is not counted at all.
    - **The tab** (`page.loaded`, `page.shown`, `page.hidden`): opened, in sight,
      out of sight, and how long it was in sight.
+   - **The phone's edges** (`ui.edges`), on a touch screen only: what the browser says the
+     status bar, the notch and the home indicator take (the safe area), and which controls
+     sit under them, as their keys. Once for each way the screen is shown (the size, the
+     open orb), so what the iPhone app really shows can be read from its own page
+     (Petar, 6 December 2026: "I continue to have this problem").
 
    Events wait in memory and go every few seconds, a batch at a time, and at once
    when the tab is hidden or closed, with `keepalive` so a closing tab still gets
@@ -248,6 +253,58 @@
     else if (!shownAt) { shownAt = Date.now(); event('page.shown'); }
   });
   window.addEventListener('pagehide', function () { if (shownAt) hidden(); else send(true); });
+
+  /* ---- the phone's edges ---- */
+  var EDGE_SEEN = {};
+  function edgeOf(probe, side) { return Math.round(parseFloat(getComputedStyle(probe)['padding' + side]) || 0); }
+  function edges() {
+    try {
+      var probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+        'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+      document.body.appendChild(probe);
+      var t = edgeOf(probe, 'Top'), r = edgeOf(probe, 'Right'), b = edgeOf(probe, 'Bottom'), l = edgeOf(probe, 'Left');
+      probe.remove();
+      var W = window.innerWidth, H = window.innerHeight;
+      var layer = document.getElementById('orbLayer');
+      var orb = layer && layer.dataset.orb === 'open';
+      var seen = [W, H, t, r, b, l, orb].join(',');
+      if (EDGE_SEEN[seen]) return;
+      EDGE_SEEN[seen] = true;
+      // The strips an iPhone keeps for itself; where the browser says 0, an iPhone's own 44 px top.
+      var top = t || 44, covered = [], tops = {};
+      var all = document.querySelectorAll(CONTROL);
+      for (var i = 0; i < all.length && covered.length < 20; i++) {
+        var el = all[i], box = el.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2 || box.bottom <= 0 || box.top >= H) continue;
+        var cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity === 0) continue;
+        if (box.top < top || (b && box.bottom > H - b) || (l && box.left < l) || (r && box.right > W - r)) {
+          covered.push(keyOf(el) + '@' + Math.round(box.left) + ',' + Math.round(box.top));
+        }
+      }
+      ['orb-close', 'orb-cog', 'orb-sound', 'orb-usage'].forEach(function (c) {
+        var el = document.querySelector('.' + c);
+        if (el && el.getClientRects().length) tops[c.replace('-', '_') + '_y'] = Math.round(el.getBoundingClientRect().top);
+      });
+      event('ui.edges', { count: covered.length, props: {
+        app: /RouhMobile\//.test(navigator.userAgent), top: t, right: r, bottom: b, left: l,
+        width: W, height: H, orb: orb, covered: covered, orb_tops: tops,
+        css_edge: getComputedStyle(document.documentElement).getPropertyValue('--sa-t').trim().slice(0, 40)
+      } });
+    } catch (err) { /* an event is never worth an error on the page */ }
+  }
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    var edgeTimer = 0;
+    var edgesSoon = function () { clearTimeout(edgeTimer); edgeTimer = setTimeout(edges, 900); };
+    window.addEventListener('load', edgesSoon);
+    window.addEventListener('resize', edgesSoon);
+    setTimeout(function () {
+      edgesSoon();
+      var layer = document.getElementById('orbLayer');
+      if (layer && window.MutationObserver) new MutationObserver(edgesSoon).observe(layer, { attributes: true, attributeFilter: ['data-orb'] });
+    }, 1500);
+  }
 
   event('page.loaded', { props: {
     width: window.innerWidth, height: window.innerHeight,

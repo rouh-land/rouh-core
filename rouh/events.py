@@ -90,6 +90,12 @@ NAMES: dict[str, Kind] = {
                          "after the field lost the focus: props.since_blur, "
                          "props.taps_while_typing); props.x, y, ms, fingers, and the screen: vvh, "
                          "vvtop, scale, ih, ch, top. Never what was typed."),
+    "ui.edges": Kind(True, "On a touch screen: the safe area the browser reports (props.top, right, "
+                           "bottom, left, in CSS pixels; --sa-t as props.css_edge), the window "
+                           "(width, height), whether the orb is open (orb), whether the page is in "
+                           "the iPhone app (app), and the controls under the phone's edges "
+                           "(covered: key@x,y; count: how many) with the open orb's controls' tops "
+                           "(orb_tops). Once per way the screen is shown, per page load."),
     # --- the server ---
     "chat.message_sent": Kind(False, "A person's message reached Rouh. count: its length in "
                                      "characters; source: web, voice, telegram, discord, signal, whatsapp or imessage. Never its words."),
