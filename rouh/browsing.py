@@ -259,6 +259,33 @@ class Reading:
 # ---------------------------------------------------------------------------
 
 
+#: Sites whose saved local storage is never put back into a browser: Chromium will not let
+#: anything script the Chrome Web Store's own pages, and when Playwright puts storage into
+#: one while a context starts, Chromium ends itself (SIGTRAP) and takes the browser with it.
+#: Seen 6 December 2026: once the Chrome Web Store dashboard had been used, every open of the
+#: live browser crashed it, and the fallback without the logins then asked the dead browser.
+#: Only the storage is left out; the cookies, which are the sign-in, are kept.
+_NO_STORAGE_HOSTS = ("chrome.google.com", "chromewebstore.google.com")
+
+
+def loadable(state: dict | None) -> dict | None:
+    """A saved state as a browser can be given it: the same, less the local storage of the
+    sites Chromium will not take it for (`_NO_STORAGE_HOSTS`)."""
+    if not isinstance(state, dict):
+        return None
+    origins = [o for o in state.get("origins") or []
+               if isinstance(o, dict)
+               and (urlsplit(str(o.get("origin") or "")).hostname or "") not in _NO_STORAGE_HOSTS]
+    return {**state, "origins": origins}
+
+
+def cookies_only(state: dict | None) -> dict | None:
+    """The sign-ins of a saved state without any site's local storage."""
+    if not isinstance(state, dict):
+        return None
+    return {"cookies": list(state.get("cookies") or []), "origins": []}
+
+
 class Logins:
     """Each person's saved logins: the browser's storage state, sealed.
 
@@ -909,24 +936,11 @@ class Desk:
             errand = self._errands.get(key)
             if errand is not None:
                 return errand
-            jail = Jail(self.cfg)
-            browser = await self._launch(jail)
             state = None
             if self.logins is not None:
                 with contextlib.suppress(Exception):
                     state = await asyncio.to_thread(self.logins.load, who.user_id, who.org_id)
-            try:
-                context = await browser.new_context(
-                    viewport=VIEWPORT, accept_downloads=False, storage_state=state,
-                    timezone_id=clock.zone_of(who).key, locale="en-GB")
-            except Exception:
-                # A saved state the browser will not take is not a reason to
-                # have no browser at all.
-                log.warning("the saved logins were refused; starting without them",
-                            exc_info=True)
-                context = await browser.new_context(
-                    viewport=VIEWPORT, accept_downloads=False,
-                    timezone_id=clock.zone_of(who).key, locale="en-GB")
+            jail, browser, context = await self._context(who, state)
             errand = Errand(user_id=who.user_id, org_id=who.org_id, chat=chat,
                             browser=browser, context=context, jail=jail)
             page = await context.new_page()
@@ -946,6 +960,64 @@ class Desk:
                 self._sweeper = asyncio.create_task(self._sweep())
             log.info("a browser was opened for %s", who.user_id)
             return errand
+
+    async def _relaunch(self, jail: Jail, *, seconds: float = 45.0):
+        """A fresh browser after one ended. The browser container starts its Chromium again
+        by itself when one ends, which takes some seconds, so the connection is tried again
+        until it answers or `seconds` have gone."""
+        until = time.monotonic() + seconds
+        while True:
+            try:
+                return await self._launch(jail)
+            except CannotBrowse:
+                if time.monotonic() >= until:
+                    raise
+                await asyncio.sleep(2)
+
+    async def _context(self, who, state):
+        """A browser and a context for `who`, with as much of their saved logins as it takes.
+
+        Tried in turn: the saved state as a browser can take it (`loadable`), then its cookies
+        alone, then nothing. A try that ended the browser (a Chromium that crashed on what it
+        was given) is followed by a fresh browser, never by another call on the dead one, and
+        the saved logins in the database are left as they are.
+        """
+        tries = [("the saved logins", loadable(state))] if state else []
+        if state and (state.get("origins") or []):
+            tries.append(("the saved sign-ins without the sites' stored data",
+                          cookies_only(state)))
+        tries.append(("no saved logins", None))
+        jail, browser = Jail(self.cfg), None
+        for n, (what, given) in enumerate(tries):
+            if browser is None or not browser.is_connected():
+                if browser is not None:
+                    with contextlib.suppress(Exception):
+                        await browser.close()
+                    jail.cleanup()
+                    jail = Jail(self.cfg)
+                    browser = await self._relaunch(jail)
+                else:
+                    browser = await self._launch(jail)
+            try:
+                context = await browser.new_context(
+                    viewport=VIEWPORT, accept_downloads=False, storage_state=given,
+                    timezone_id=clock.zone_of(who).key, locale="en-GB")
+            except Exception:
+                if n == len(tries) - 1:
+                    with contextlib.suppress(Exception):
+                        await browser.close()
+                    jail.cleanup()
+                    raise
+                # A saved state the browser will not take is not a reason to have no
+                # browser at all.
+                log.warning("the browser would not start with %s (%s); trying with %s",
+                            what, "it ended" if not browser.is_connected() else "refused",
+                            tries[n + 1][0], exc_info=True)
+                continue
+            if n:
+                log.warning("the browser was opened with %s", what)
+            return jail, browser, context
+        raise CannotBrowse("the browser would not start")
 
     def _watch_page(self, errand: Errand, page) -> None:
         page.on("dialog", lambda dialog: asyncio.ensure_future(self._dialog(errand, dialog)))
