@@ -11751,6 +11751,13 @@ html.demo #notices, html.demo .nt-count { display: none !important; }
 .sb-demo { margin-left: auto; width: auto; min-width: 40px; padding: 0 9px; gap: 6px;
   grid-auto-flow: column; }
 .sb-demo ~ .sb-home { margin-left: 0; }
+/* Reload, just before Demo (app/notices.js, `reloadNow`): it takes the push to the right edge, and
+   Demo sits beside it. It turns once while the page goes. */
+.sb-reload { margin-left: auto; }
+.sb-reload ~ .sb-demo { margin-left: 0; }
+.sb-reload.spinning svg { animation: sb-reload-turn 700ms linear infinite; }
+@keyframes sb-reload-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sb-reload.spinning svg { animation: none; } }
 /* The eye is in the navigation only, beside the house, at every width (Petar, 21 November 2026:
    "the eye should be only in the navigation"); the purple edge round the screen is what says demo
    mode is on while the navigation is shut. */

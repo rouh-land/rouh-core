@@ -444,6 +444,16 @@ with {% asset %}, which gives it its hashed address.
       {% comment %} The Free Chat link that stood beside the eye, a demo from 3 December 2026, was taken out
            the same day when Claude Code became the default chat (Petar: "remove the temporary free chat demo
            on top of the navigation"; `rouh/claude_code_chats.py`): Chat opens it. /free still opens a free chat. {% endcomment %}
+      {% comment %} Reload, beside Demo (app/notices.js, `reloadNow`). Petar, 6 December 2026, for
+           the iPhone app, which has no browser's reload: "Maybe put a small refresh button top of the
+           menu next to demo." It loads the page again as the build Rouh is serving now. {% endcomment %}
+      <button id="reloadBtn" class="sb-tool sb-reload" type="button"
+              aria-label="Reload Rouh" title="Reload: load the page again, as the newest version">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.5v4.2h-4.2"/>
+        </svg>
+      </button>
       <button id="demoBtn" class="sb-tool sb-demo" type="button" aria-pressed="false"
               aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
               aria-label="Turn on demo mode" title="Demo mode">

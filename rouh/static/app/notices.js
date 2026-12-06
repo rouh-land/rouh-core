@@ -71,6 +71,7 @@
  */
 import { $, el, linkTo } from 'app/helpers.js';
 import { send } from 'app/socket.js';
+import { A, MIC } from 'app/voice.js';
 import { goToAddress, renderMarkdown } from 'app/cards.js';
 import { sidebarDone } from 'app/controls.js';
 
@@ -1126,11 +1127,80 @@ function noteBuild(theirs) {
   BUILD.commit = pageCommit();
   // The full-screen orb, left open as a display, takes the new build by itself (app/orb.js, `orbCatchUp`).
   window.dispatchEvent(new Event('rouh:behind'));
+  // In the iPhone app, just back in front, the new build is taken at once (`catchUp`).
+  if (inApp() && Date.now() - BACK.at < BACK_WINDOW) catchUp('back');
   // A run's notice already in the list may be the one that left this page behind.
   merge();
   if (NT.mode !== 'list') NT.mode = fresh().length ? 'stack' : 'off';
   draw();
 }
+
+/* ---------- Reload, and the iPhone app catching up by itself ----------
+   Petar, 6 December 2026: "On the browser, I can refresh the page or open another tab. On the
+   app, what would be the equivalent of that?" ... "Maybe put a small refresh button top of the
+   menu next to demo." Not a pull-down: "we are not a browser and there are many different pages
+   and content and chats and types of screens". The button reloads the page the way Rouh is
+   serving it now: the service worker is asked to look for a newer copy of itself first, and the
+   page itself always comes from the network when there is one (sw.js), so no saved copy stands
+   in for it. And the iPhone app (rouh-mobile, whose web view says RouhMobile/), brought back to
+   the front behind a new build, takes it by itself - but never over words not yet sent, an open
+   microphone or an open dialog, and never twice in ten minutes. */
+
+/** Inside Rouh's own iPhone or Android app. */
+function inApp() { return /RouhMobile\//.test(navigator.userAgent || ''); }
+
+/** Load the page again, as the build Rouh is serving now. */
+function reloadNow() {
+  var done = function () { location.reload(); };
+  try {
+    var sw = navigator.serviceWorker;
+    if (!sw || !sw.getRegistration) { done(); return; }
+    // At most a second for the worker to look; the reload goes either way.
+    var later = setTimeout(done, 1000);
+    sw.getRegistration().then(function (reg) { return reg ? reg.update() : null; })
+      .catch(function () {}).then(function () { clearTimeout(later); done(); });
+  } catch (err) { done(); }
+}
+
+var BACK = { at: 0 };
+/** How long after coming back to the front a newer build is still taken by itself: the socket
+ *  says which build is live as it reconnects, which can take a few seconds on a phone. */
+var BACK_WINDOW = 30000;
+var CAUGHT_UP = 'rouh.app.caughtUp';
+
+/** Whether nothing would be lost by loading the page again now. */
+function safeToReload() {
+  var input = /** @type {HTMLTextAreaElement|null} */ ($('input'));
+  if (input && input.value.trim()) return false;
+  var typing = /** @type {HTMLInputElement|null} */ (document.activeElement);
+  if (typing && /^(INPUT|TEXTAREA)$/.test(typing.tagName) && typing.value) return false;
+  if (typing && typing.isContentEditable) return false;
+  if (A.stream || MIC.opening) return false;
+  if (document.querySelector('dialog[open]')) return false;
+  return true;
+}
+
+/** The app, back in front and behind: the new build, if nothing would be lost. @param {string} why */
+function catchUp(why) {
+  if (!inApp() || !BUILD.behind || document.hidden || !safeToReload()) return;
+  var last = 0;
+  try { last = Number(sessionStorage.getItem(CAUGHT_UP)) || 0; } catch (err) { return; }
+  if (Date.now() - last < 600000) return;
+  try { sessionStorage.setItem(CAUGHT_UP, String(Date.now())); } catch (err) { return; }
+  console.info('rouh: the app takes the new build by itself (' + why + ')');
+  reloadNow();
+}
+
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) return;
+  BACK.at = Date.now();
+  catchUp('back in front');
+});
+
+(function wireReload() {
+  var btn = $('reloadBtn');
+  if (btn) btn.addEventListener('click', function () { btn.classList.add('spinning'); reloadNow(); });
+}());
 
 (function wire() {
   // The bell is a link to the page of every one since 26 November 2026 (`notificationsOpen` in
