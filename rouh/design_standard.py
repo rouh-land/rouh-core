@@ -112,7 +112,7 @@ Everything that you build or change that a person sees follows one design proces
 
 **Rules for every build.** One self-contained page that makes no network requests (no CDN, no Google Fonts). All data in one object, so every count agrees on every view. Tokens as CSS custom properties, for both themes. One accent colour. Semantic colours differ in lightness and come with a shape or a label, and are never the colour of a button or the brand. One primary button for each view. Each view starts with a headline sentence, then summary visuals, then detail. Real buttons, links and labelled inputs, touch targets of at least 44 px, and a visible focus. A designed empty state, never a blank box. It works at 390 px with no sideways scroll. No left-border cards, gradient washes or emoji.
 
-**The record, which landing checks (Rouh's code).** In a checkout of Rouh's code, keep the record of the design with `tools/design/record.py`, in `.design/` (never committed). The design files of the full tier are committed with the code, in `{DESIGNS}/<screen>/` (`brief.md`, `journeys.md`, `ia.md`, `states.md`, `loop-log.md`, `HANDOFF.md` and the direction `a-<name>/index.html`, with made-up names and data only, no screenshots), and copied to the task's step folder when the run has a task. The prototype comes before the code: run `designs {DESIGNS}/<screen>` before you change the screen's files, because landing refuses a full-tier change whose screen files were already changed when its prototype was first checked. A new screen file (a new script, style sheet or template) is always the full tier. `start --tier full|small --what "..."`, then `journey "<name>" --target "..." --met` (or `--missed`) for each journey, `designs <folder>` for the prototype of the full tier, `critic --round N --blockers K` after each critic round, `screens --url <test world> --user <login> --password <password> <each changed address>` after the real code is built (it checks the real screens at 1440 and 390 px, dark and light), and `cost --usd <amount>`. Landing (the `design` check of `rouh/buildchecks.py`, which `./land.sh`, `rouh-land` in the containers and the core's check of every proposal all run) does not push a change to the screen (`rouh/static/`, `rouh/templates/`, `one/static/`) when the record is missing, when a journey is missed, when the screen check found a fault (sideways scroll, cut text, a panel that covers the page, a page that draws almost nothing, a script error, a broken image, a request to another site), when a full-tier design has no critic round or still has blockers, when a full-tier change has no committed `{DESIGNS}/<screen>/` folder or was built before its prototype, when a new screen file comes with only the small tier, or when the screen files changed after the check. A commit that changes those files but truly changes nothing that a person sees (types, comments, a refactor that the screenshot comparisons prove) says so with a line `{NONE_LINE} - <why>` in its own commit message; the line covers only that commit's files.
+**The record, which landing checks (Rouh's code).** In a checkout of Rouh's code, keep the record of the design with `tools/design/record.py`, in `.design/` (never committed). The design files of the full tier are committed with the code, in `{DESIGNS}/<screen>/` (`brief.md`, `journeys.md`, `ia.md`, `states.md`, `loop-log.md`, `HANDOFF.md` and the direction `a-<name>/index.html`, with made-up names and data only, no screenshots), and copied to the task's step folder when the run has a task. The prototype comes before the code: run `designs {DESIGNS}/<screen>` before you change the screen's files, because landing refuses a full-tier change whose screen files were already changed when its prototype was first checked. A new screen file (a new script, style sheet or template) is always the full tier. `start --tier full|small --what "..."`, then `journey "<name>" --target "..." --met` (or `--missed`) for each journey, `designs <folder>` for the prototype of the full tier, `critic --round N --blockers K` after each critic round, `screens --url <test world> --user <login> --password <password> <each changed address>` after the real code is built (it checks the real screens at 1440 and 390 px, dark and light), and `cost --usd <amount>`. Landing (the `design` check of `rouh/buildchecks.py`, which `./land.sh`, `rouh-land` in the containers and the core's check of every proposal all run) does not push a change to the screen (`rouh/static/`, `rouh/templates/`, `one/static/`) when the record is missing, when a journey is missed, when the screen check found a fault (sideways scroll, cut text, a panel that covers the page, a page that draws almost nothing, a script error, a broken image, a request to another site), when a full-tier design has no critic round or still has blockers, when a full-tier change has no committed `{DESIGNS}/<screen>/` folder or was built before its prototype, when a new screen file comes with only the small tier, or when the screen files changed after the check (that one alone the landing mends by itself: it checks the same screens again, in a test world of its own, on exactly the code it is about to push, and blocks only if that check finds a fault; it still saves time to run `screens` again yourself after your last screen edit). A commit that changes those files but truly changes nothing that a person sees (types, comments, a refactor that the screenshot comparisons prove) says so with a line `{NONE_LINE} - <why>` in its own commit message; the line covers only that commit's files.
 
 In your last message, say in one or two short lines under How: the tier, the journeys and whether each was met, the result of the check at both widths, the critic rounds (full tier), and the time and the cost."""
 
@@ -302,13 +302,28 @@ def summary(rec: dict) -> str:
 
 def check(repo: Path | str, before: str, after: str, record: Path | str | None = None) -> tuple[bool, str]:
     """Whether a change may land as far as its design goes, and the sentence that says why."""
+    ok, said, _stale_only = judge(repo, before, after, record)
+    return ok, said
+
+
+#: The exit of ``check`` when the only thing wrong is that screen files changed after the screen
+#: check: a machine can mend that by checking the same screens again on the code that lands
+#: (``record.py refresh``), and landing does, by itself (rouh/buildchecks.py, ``design``).
+STALE_ONLY = 3
+
+
+def judge(repo: Path | str, before: str, after: str,
+          record: Path | str | None = None) -> tuple[bool, str, bool]:
+    """``check``, and whether the record fails only because screen files changed after the screen
+    check (an edit after it, or main's own change to the same file brought in by the replay onto
+    main). Every other fault, a genuine design failure, is never "stale only"."""
     repo = Path(repo)
     rc, out = _git(["diff", "--name-only", before, after, "--", *SCREEN_PATHS], repo)
     if rc != 0:
-        return True, "the design check could not read what changed, so it did not stop the landing"
+        return True, "the design check could not read what changed, so it did not stop the landing", False
     changed = [p for p in out.split() if is_screen(p)]
     if not changed:
-        return True, "the design check: no screen changed"
+        return True, "the design check: no screen changed", False
     # A "Design: none" line covers only the screen files of its own commit (test run t-full, 7 November
     # 2026: one such line in any commit had let every screen change in the landing through).
     _, shas = _git(["rev-list", f"{before}..{after}"], repo)
@@ -322,7 +337,8 @@ def check(repo: Path | str, before: str, after: str, record: Path | str | None =
         else:
             needs |= {f for f in files.split() if f in changed}
     if not needs:
-        return True, f"the design check: {len(changed)} screen file(s) changed, each in a commit that says \"{said[:160]}\""
+        return (True, f"the design check: {len(changed)} screen file(s) changed, each in a commit that says "
+                f"\"{said[:160]}\"", False)
     changed = sorted(needs)
     _, added = _git(["diff", "--name-only", "--diff-filter=A", before, after, "--", *SCREEN_PATHS], repo)
     new_files = sorted(p for p in added.split() if p in needs and p.endswith(NEW_SCREEN))
@@ -336,7 +352,7 @@ def check(repo: Path | str, before: str, after: str, record: Path | str | None =
            "(start, journey, screens, and critic on the full tier), or, if nothing a person sees changes, say so in a "
            f"commit message line \"{NONE_LINE} - <why>\".")
     if not rec.get("tier"):
-        return False, f"this changes the screen ({first}) and there is no design record in {RECORD}. {how}"
+        return False, f"this changes the screen ({first}) and there is no design record in {RECORD}. {how}", False
     wrong = []
     journeys = rec.get("journeys") or []
     if not journeys:
@@ -368,9 +384,9 @@ def check(repo: Path | str, before: str, after: str, record: Path | str | None =
             wrong.append("the full tier's prototype was never checked with shoot.mjs (record.py designs)")
         elif not designs[-1].get("ok"):
             wrong.append("the prototype's last shoot.mjs check had faults")
+    stale = []
     if screens:
         files = rec.get("files") or {}
-        stale = []
         for f in changed:
             rc, sha = _git(["rev-parse", f"{after}:{f}"], repo)
             now = sha.strip() if rc == 0 else "deleted"
@@ -379,10 +395,11 @@ def check(repo: Path | str, before: str, after: str, record: Path | str | None =
         if stale:
             wrong.append(f"{len(stale)} screen file(s) changed after the screen check, the first {stale[0]}: run record.py screens again")
     if wrong:
-        return False, f"this changes the screen ({first}) and its design record does not pass: " + "; ".join(wrong) + ". " + how
+        return (False, f"this changes the screen ({first}) and its design record does not pass: " + "; ".join(wrong)
+                + ". " + how, bool(stale) and len(wrong) == 1)
     j = len(journeys)
     tail = f", {len(rec.get('critic') or [])} critic round(s), no blocker left" if rec.get("tier") == "full" else ""
-    return True, (f"the design check ({rec['tier']} tier): {j} journey(s) met, no fault at 1440 or 390 px{tail}")
+    return True, (f"the design check ({rec['tier']} tier): {j} journey(s) met, no fault at 1440 or 390 px{tail}"), False
 
 
 def designs_wrong(repo: Path | str, after: str, rec: dict) -> list[str]:
@@ -432,14 +449,14 @@ def main(argv=None) -> int:
     if a.cmd == "text":
         print(FOR_AGENTS)
         return 0
-    ok, said = check(a.repo, a.before, a.after, a.record or None)
+    ok, said, stale_only = judge(a.repo, a.before, a.after, a.record or None)
     print(said)
-    return 0 if ok else 1
+    return 0 if ok else (STALE_ONLY if stale_only else 1)
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["BUILD_STAGE", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
+__all__ = ["BUILD_STAGE", "STALE_ONLY", "judge", "DESIGNS", "DESIGN_FILES", "FOR_AGENTS", "designs_wrong", "FOR_PAGE_EDITS", "SCREEN_PATHS", "TIERS", "blobs_now", "check",
            "find_skill", "for_runs", "is_screen", "screen_files", "skill_report", "stage_section", "summary"]

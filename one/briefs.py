@@ -292,6 +292,25 @@ If the change will not come right, or a check cannot finish, leave the work unco
 Your last message is what the person sees about this whole run: write it in the shape you were given for it (Needs you, always first, saying nothing when nothing waits on the person; Result; How; Didn't go to plan, only when something did not), saying what you checked and what it said, and anything you left undone, in about 120 words.
 """
 
+FIX_THE_CHECKS = """Your work is committed, but landing it on `{target}` was refused by a check every change passes before it goes live, so none of it is live yet:
+
+{reason}
+
+This is yours to fix, and nobody else will: the program sent it back to you rather than to the person. Fix exactly what it says, in this checkout:
+
+1. If it is the design record (tools/design/record.py), do what it names: check the screens again on the code as it is now (`record.py screens` in a fresh `./e2e.sh serve` world, the same addresses), fix any fault it finds, or write the journey, critic round or committed design folder that is missing. Never weaken or skip the check, and never write a `Design: none` line for a change a person can see.
+2. If it is another check, run it the way its sentence says, fix the code, and run it again until it passes.
+3. Commit what you changed. The program lands it again when your turn ends; nobody has to approve that.
+
+If it truly cannot be made to pass, say plainly why and what it would need, in your last message, in the shape you were given for it.
+"""
+
+
+def fix_the_checks(reason: str, *, target: str | None = None) -> str:
+    """What a run whose finished work a check refused is told, at its turn's end or carried on."""
+    return FIX_THE_CHECKS.format(target=target or "main", reason=(reason or "it did not say why").strip()[:2400])
+
+
 #: Nothing here writes the brief a run gets when its work clashes with main any
 #: more. ``land.sh`` does, because it is the thing that knows what collided: it
 #: hands back both sides, the file list, the branch that holds the work exactly

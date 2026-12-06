@@ -50,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -93,6 +94,10 @@ class Ctx:
     every: bool = False
     tree: str = ""
     home: Path = HOME
+    #: Whether a failure a machine can mend is mended here and checked again (`--repair`): only
+    #: where the change's checkout is on disk at `after` and a test world can be stood up, which is
+    #: land.sh and bin/rouh-land, never the core.
+    repair: bool = False
     py: str = sys.executable or "python3"
     said: list[str] = field(default_factory=list)
     _tmp: list[str] = field(default_factory=list)
@@ -299,7 +304,79 @@ def design(c: Ctx) -> str:
     rc, said = c.module(c.home, *args, "--record", record or os.devnull)
     if rc == 0:
         return _last(said)
-    raise Failed("Nothing was pushed: " + _last(said), "design=false")
+    mended = ""
+    # One budget for every try, inside the landing's own time limit (one/documents.py gives it 1900 s).
+    deadline = time.monotonic() + REPAIR_WAIT
+    for attempt in range(1, REPAIR_TRIES + 1):
+        # Only the one mechanical fault (design_standard.STALE_ONLY): screen files changed after the
+        # screen check, by a late edit or by main's own change brought in by the replay. The screens
+        # are checked again, on exactly the code that lands, and the check is asked again; a fault
+        # that check finds, and every other way a record fails, still blocks (Petar, 6 December 2026:
+        # a fixable gate failure must never strand finished work; the gate itself is not weakened).
+        if rc != STALE_ONLY or not c.repair or c.record_json:
+            break
+        ok, how = refresh_screens(c, attempt, deadline - time.monotonic())
+        mended = how
+        if not ok:
+            raise Failed("Nothing was pushed: " + _last(said) + f" The landing checked the screens again itself "
+                         f"and could not finish: {how.rstrip('.')}. {REPAIRABLE}", "design=false")
+        rc, said = c.module(c.home, *args, "--record", record or os.devnull)
+        if rc == 0:
+            return f"{_last(said)} (the screens were checked again by the landing itself: {how})"
+    raise Failed("Nothing was pushed: " + _last(said) + (f" (the landing checked the screens again itself: {mended})"
+                                                         if mended else ""), "design=false")
+
+
+#: How many times a stale screen record is mended and checked again before the landing gives up.
+REPAIR_TRIES = 2
+#: The exit of `design_standard check` when only screen files changed after the screen check.
+STALE_ONLY = 3
+#: Said, word for word, on a refusal a machine can mend and could not this time (a test world that
+#: would not start): the one program reads it as technical and lands the work again by itself on a
+#: back-off (one/runs.py, ``technical``), so it never becomes the person's question.
+REPAIRABLE = "A machine can mend this: the work is landed again by itself."
+#: The longest the screens are given to be checked again, test world and all.
+REPAIR_WAIT = float(os.environ.get("ROUH_DESIGN_REPAIR_WAIT", "900"))
+
+
+def refresh_screens(c: Ctx, attempt: int, budget: float = REPAIR_WAIT) -> tuple[bool, str]:
+    """`tools/design/record.py refresh` in the change's own checkout: a test world stood up, the
+    record's screens checked again on the code at `after`, the world taken down. (ok, what it said)."""
+    if budget < 60:
+        return False, "there was no time left to check the screens again"
+    repo = Path(c.repo)
+    head = c.git("rev-parse", "HEAD").stdout.strip()
+    if head != c.after:
+        return False, f"the checkout is at {head[:12] or 'nothing'}, not at the change {c.after[:12]}"
+    tool = repo / "tools" / "design" / "record.py"
+    if not tool.is_file():
+        return False, "the change has no tools/design/record.py"
+    c.say(f"the screen files changed after the screen check; checking the screens again on {c.after[:12]} "
+          f"(try {attempt} of {REPAIR_TRIES})")
+    proc = subprocess.Popen([c.py, str(tool), "refresh", "--since", c.before, "--wait", str(int(budget * 0.6))],
+                            cwd=str(repo), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            stdin=subprocess.DEVNULL)
+    try:
+        stdout, stderr = proc.communicate(timeout=budget)
+    except subprocess.TimeoutExpired:
+        # Asked to stop first, so it takes its test world down with it (record.py, cmd_refresh).
+        proc.terminate()
+        try:
+            proc.communicate(timeout=120)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+        return False, f"the screens were not checked again within {int(budget)} s"
+    got = subprocess.CompletedProcess(proc.args, proc.returncode, stdout, stderr)
+    out = (got.stdout + got.stderr).strip()
+    for line in out.splitlines()[-12:]:
+        c.say(line.strip()[:300])
+    if got.returncode == 0:
+        return True, _last(got.stdout) or "checked again"
+    if got.returncode == 1:
+        # The screens were checked and found a fault: a genuine design failure, the run's to fix.
+        return True, _first_fail(out)
+    return False, _last(out)[:300] or f"record.py refresh ended {got.returncode}"
 
 
 #: The page's scripts and the list of what they may read behind the screen (`rouh/background_guard.py`).
@@ -389,6 +466,8 @@ def main(argv=None) -> int:
     r.add_argument("--all", action="store_true", help="every check, whatever the change touches")
     r.add_argument("--tree", default="", help="check this folder as the change (no history: code checks)")
     r.add_argument("--home", default="", help="where the diff checks' modules come from")
+    r.add_argument("--repair", action="store_true",
+                   help="mend what a machine can (a stale screen record) in --repo, then check again")
     sub.add_parser("list")
     a = ap.parse_args(argv)
     if a.cmd == "list":
@@ -398,7 +477,8 @@ def main(argv=None) -> int:
     if not a.tree and not (a.repo and a.before):
         ap.error("run needs --repo and --before, or --tree")
     ctx = Ctx(repo=a.repo, before=a.before, after=a.after, record=a.record, record_json=a.record_json,
-              every=a.all or bool(a.tree), tree=a.tree, home=Path(a.home).resolve() if a.home else HOME)
+              every=a.all or bool(a.tree), tree=a.tree, home=Path(a.home).resolve() if a.home else HOME,
+              repair=a.repair and os.environ.get("ROUH_DESIGN_REPAIR", "1") == "1")
     if a.repo and not a.tree:
         ctx.after = ctx.git("rev-parse", a.after).stdout.strip() or a.after
     got = run(ctx, kinds=tuple(k for k in a.kinds.split(",") if k),
@@ -422,4 +502,4 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["CHECKS", "Check", "Ctx", "Failed", "KINDS", "answer", "main", "run"]
+__all__ = ["CHECKS", "Check", "Ctx", "Failed", "KINDS", "REPAIRABLE", "answer", "main", "refresh_screens", "run"]

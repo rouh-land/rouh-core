@@ -15,6 +15,10 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
                                                                 committed with the change
     python3 tools/design/record.py critic --round 1 --blockers 3 [--report path]
     python3 tools/design/record.py screens --url http://127.0.0.1:PORT --user U --password P / /evolution/trials
+    python3 tools/design/record.py refresh [--since REF]          the same screens checked again on the code
+                                                                as it is now, in a test world it stands up
+                                                                and takes down itself (what landing does
+                                                                when a screen file changed after the check)
     python3 tools/design/record.py cost --usd 12.40              what the run cost, when it is known
     python3 tools/design/record.py show
 
@@ -271,12 +275,131 @@ def cmd_screens(a) -> int:
                           + ("".join("\n     " + f for f in faults)))
                 ctx.close()
         browser.close()
-    rec["screens"] = {"at": time.time(), "url": base, "pages": results, "faults": total}
+    if a.add and rec.get("screens", {}).get("pages"):
+        # One more batch of the same check: the pages before it are kept, and the faults counted across all.
+        results = {**rec["screens"]["pages"], **results}
+        total = sum(len(v.get("faults") or []) for views in results.values() for v in views.values())
+    # How it was checked, so landing can check the same screens again by itself (`refresh`): the
+    # world, how long each page settled, and whether it needed a cookie rather than a sign-in.
+    rec["screens"] = {"at": time.time(), "url": base, "pages": results, "faults": total,
+                      "world": a.world or rec.get("screens", {}).get("world") or "",
+                      "settle": a.settle, "cookie": bool(a.cookie), "signed_in": bool(a.user)}
     rec["files"] = ds.blobs_now(ROOT, ds.screen_files(ROOT, a.since))
     save(rec)
     print(f"{total} fault(s) on {len(a.paths)} screen(s) at 1440 and 390 px, dark and light."
           + ("" if total else " Now look at every screenshot yourself."))
     return 1 if total else 0
+
+
+#: The test world `refresh` stands up when the record does not name one: Rouh, signed in.
+REFRESH_WORLD = "rouh"
+#: Paths checked in one go: about seven at once stalled the second sign-in on a busy machine.
+REFRESH_BATCH = 4
+
+
+def cmd_refresh(a) -> int:
+    """The record's screens checked again on the code as it is now, by a machine, with nobody there.
+
+    For the one fault a machine can mend (rouh/design_standard.py, STALE_ONLY): a screen file changed
+    after the screen check, by an edit after it or by main's own change to the same file that the
+    replay onto main brought in. Landing calls it (rouh/buildchecks.py, ``design``), so finished work
+    is never stranded on it (6 December 2026). The pages, the world and the settle are the record's
+    own; a test world is stood up with ./e2e.sh serve and taken down after. Exit 0 checked with no
+    fault, 1 checked and a fault found (a real design failure, which still blocks), 2 not checked."""
+    rec = load()
+    screens = rec.get("screens") or {}
+    paths = sorted(screens.get("pages") or {})
+    if not rec.get("tier") or not paths:
+        print("refresh: no screens were ever checked here, so there is nothing to check again", file=sys.stderr)
+        return 2
+    if screens.get("cookie"):
+        print("refresh: these screens were checked with a cookie (the one program's page), which a machine "
+              "cannot stand up again by itself", file=sys.stderr)
+        return 2
+    dirty = subprocess.run(["git", "-c", "safe.directory=*", "status", "--porcelain", "--", *ds.SCREEN_PATHS],
+                           cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    if dirty:
+        print("refresh: the screen files hold changes that are not committed: " + dirty.splitlines()[0],
+              file=sys.stderr)
+        return 2
+    world = screens.get("world") or REFRESH_WORLD
+    settle = max(int(screens.get("settle") or 0), 9000)
+    import signal
+
+    # Stopped from outside (landing's time limit), it still takes its world down: the finally below.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(2))
+    log_path = ROOT / ".design" / "refresh-world.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"refresh: standing up the test world {world} to check {len(paths)} screen(s) again", flush=True)
+    with open(log_path, "w") as log:
+        proc = subprocess.Popen(["./e2e.sh", "serve", world], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        url, user, password = _world_up(proc, log_path, a.wait)
+        if not url:
+            tail = log_path.read_text(errors="replace").strip().splitlines()[-3:]
+            print("refresh: the test world did not come up: " + " / ".join(tail)[:300], file=sys.stderr)
+            return 2
+        py = ROOT / ".venv-e2e" / "bin" / "python"
+        rc = 0
+        for n in range(0, len(paths), REFRESH_BATCH):
+            batch = paths[n:n + REFRESH_BATCH]
+            args = [str(py if py.exists() else sys.executable), str(Path(__file__).resolve()), "screens", "--url", url,
+                    "--settle", str(settle), "--since", a.since, "--world", world]
+            if user and screens.get("signed_in", True):
+                args += ["--user", user, "--password", password]
+            if n:
+                args.append("--add")
+            began = time.time()
+            got = subprocess.run([*args, *batch], cwd=ROOT, capture_output=True, text=True)
+            print((got.stdout + got.stderr).strip()[-3000:], flush=True)
+            # A check that broke (a traceback also ends 1) wrote nothing: that is "not checked", never a fault.
+            if got.returncode not in (0, 1) or float((load().get("screens") or {}).get("at") or 0) < began:
+                return 2
+            rc = max(rc, got.returncode)
+        rec = load()
+        rec.setdefault("refreshed", []).append({"at": time.time(), "by": "refresh", "world": world,
+                                                "faults": (rec.get("screens") or {}).get("faults", 0)})
+        save(rec)
+        return rc
+    finally:
+        _stop_world(proc)
+
+
+def _world_up(proc, log_path: Path, wait: float) -> tuple[str, str, str]:
+    """(address, user, password) once ./e2e.sh serve says its world is up, or ("", "", "")."""
+    import re
+
+    end = time.time() + wait
+    while time.time() < end:
+        text = log_path.read_text(errors="replace") if log_path.exists() else ""
+        if "Drive it with a real browser" in text:
+            up = text.split(": up", 1)[-1]
+            url = re.search(r"https?://127\.0\.0\.1:\d+", up)
+            who = re.search(r"sign in\s+(\S+)\s*/\s*(\S+)", up)
+            return (url.group(0) if url else "", who.group(1) if who else "", who.group(2) if who else "")
+        if proc.poll() is not None:
+            return "", "", ""
+        time.sleep(2)
+    return "", "", ""
+
+
+def _stop_world(proc) -> None:
+    """Take the world down the way a person does (Ctrl-C, so it tears down), then for good."""
+    import signal
+
+    if proc.poll() is not None:
+        return
+    for sig, grace in ((signal.SIGINT, 60), (signal.SIGTERM, 20), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            return
+        try:
+            proc.wait(timeout=grace)
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def _open(page, url: str, tries: int = 3) -> None:
@@ -381,8 +504,14 @@ def main(argv=None) -> int:
                    help="a cookie for the address, such as the one program's paired browser's "
                         "(its page has no password to sign in with); may be given more than once")
     s.add_argument("--since", default="origin/main", help="what the screen files are compared with")
+    s.add_argument("--world", default="", help="the ./e2e.sh serve world the address is (kept, for refresh)")
+    s.add_argument("--add", action="store_true", help="keep the pages checked before and add these")
     s.add_argument("paths", nargs="+")
     s.set_defaults(fn=cmd_screens)
+    s = sub.add_parser("refresh")
+    s.add_argument("--since", default="origin/main", help="what the screen files are compared with")
+    s.add_argument("--wait", type=float, default=600.0, help="seconds to wait for the test world")
+    s.set_defaults(fn=cmd_refresh)
     sub.add_parser("show").set_defaults(fn=cmd_show)
     a = ap.parse_args(argv)
     return a.fn(a)

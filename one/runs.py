@@ -588,6 +588,11 @@ class Runs(_RunInteraction):
         #: Claude Code says it took it (its UserPromptSubmit hook).
         self._typing: dict[str, asyncio.Event] = {}
         self.fix_tries: dict[str, int] = {}
+        # Finished work a check refused (``check_refused``): per run, how many times it was sent
+        # back to the run to fix, and the runs the program carried on for it after they ended,
+        # whose end is then not a notice to the person.
+        self.check_tries: dict[str, int] = {}
+        self.carried_to_fix: set[str] = set()
         # Landing again what a technical failure left (``land_stranded``): per checkout, how
         # many times it was tried and when it may be tried next.
         self.stranded_tries: dict[str, tuple[int, float]] = {}
@@ -1658,6 +1663,26 @@ class Runs(_RunInteraction):
         # arrives as ``needs_person`` and is never sent back, because only the
         # person can answer it.
         handback = str(result.get("handback") or "")
+        if self.check_refused(result) and not driving:
+            # A check refused finished work (the design record, the page's types ...). It is the
+            # run's to fix, never the person's (Petar, 6 December 2026: "either don't make this stop
+            # or if it did, restart it"). At its turn's end it goes straight back to the run; after
+            # it has ended, the run is carried on with it. Bounded, as a merge queue bounds its
+            # retries: only once those are spent does the one notice below reach the person.
+            tries = self.check_tries.get(run_id, 0)
+            if tries < self.CHECK_FIX_TRIES:
+                self.check_tries[run_id] = tries + 1
+                follow = agents.fix_the_checks(reason, target=run.get("target"))
+                # ``sent_back`` at a turn's end (the same turn carries on); ``carried_on`` when it is
+                # carried on afresh: either way the turn is not over and Rouh reports neither.
+                self.list.append("work.not-landed", run=run_id, body={
+                    "reason": reason, "files": files, "checks": True, "try": tries + 1,
+                    **({"sent_back": True} if at_turn_end else {"carried_on": True}), **about})
+                if at_turn_end:
+                    return follow
+                self.carried_to_fix.add(run_id)
+                self._spawn(self._carry_on_to_fix(run_id, follow, reason))
+                return None
         if (result.get("clash") and handback and not result.get("needs_person")
                 and self.fix_tries.get(run_id, 0) < 1 and not driving):
             self.fix_tries[run_id] = self.fix_tries.get(run_id, 0) + 1
@@ -1666,7 +1691,7 @@ class Runs(_RunInteraction):
             return handback
         self.list.append("work.not-landed", run=run_id, body={
             "reason": reason, "files": files, "sent_back": False, **about})
-        if not result.get("needs_person") and tell:
+        if not result.get("needs_person") and tell and not self.repairable(result):
             # A conflict the person has to decide reaches them through the
             # conflict card, out loud and on their phone (rouh/conflicts.py),
             # which carries both sides and the four choices. A second, plainer
@@ -1733,14 +1758,57 @@ class Runs(_RunInteraction):
         except Exception:
             return ""
 
-    @staticmethod
-    def technical(result: dict[str, Any]) -> bool:
+    #: How many times finished work a check refused goes back to its run before the person hears.
+    CHECK_FIX_TRIES = 2
+    #: rouh/buildchecks.py's REPAIRABLE, word for word: a refusal a machine mends (a stale screen
+    #: record whose screens could not be checked again this time), landed again by itself.
+    REPAIRABLE = "A machine can mend this: the work is landed again by itself."
+
+    @classmethod
+    def repairable(cls, result: dict[str, Any]) -> bool:
+        """Whether a landing was refused only for what landing mends by itself, given another try."""
+        return cls.REPAIRABLE in str(result.get("reason") or "")
+
+    @classmethod
+    def check_refused(cls, result: dict[str, Any]) -> bool:
+        """Whether a check before going live refused the work (rouh/buildchecks.py): the run's to fix."""
+        reason = str(result.get("reason") or "")
+        if result.get("landed") or cls.repairable(result) or result.get("clash"):
+            return False
+        if result.get("needs_person") or result.get("conflict") or result.get("parked"):
+            return False
+        return bool(result.get("checks_refused")) or reason.startswith(("Nothing was handed on", "Nothing was pushed"))
+
+    async def _carry_on_to_fix(self, run_id: str, text: str, reason: str) -> None:
+        """Carry an ended run on with what the check said, once its end has been written down."""
+        for _ in range(120):
+            run = self.views.runs.get(run_id)
+            if run is None or run["state"] in ENDED or run["state"] == "idle":
+                break
+            await asyncio.sleep(1)
+        run = self.views.runs.get(run_id)
+        if run is None:
+            return
+        try:
+            how = await self.say(run_id, text, by="program")
+            self.list.append("work.carried-to-fix", run=run_id, body={"how": how, "reason": reason[:600]})
+        except Exception as exc:  # RunError: a run that cannot be carried on; anything else alike
+            self.carried_to_fix.discard(run_id)
+            self.list.append("work.carried-to-fix", run=run_id, body={"how": "could not", "why": str(exc)[:300]})
+            self.p.tell(run_id, f"{run['title']}: its work could not be saved to main, and it could not be "
+                                f"carried on to fix it ({exc}). {reason}", reason="not-landed")
+
+    @classmethod
+    def technical(cls, result: dict[str, Any]) -> bool:
         """Whether a landing that did not land failed for a reason that is not the work's own."""
         reason = str(result.get("reason") or "")
         if result.get("landed") or reason == "nothing new to land":
             return False
         if result.get("needs_person") or result.get("conflict") or result.get("parked"):
             return False
+        if cls.repairable(result):
+            # A stale screen record the landing could not check again this time: the next try does.
+            return True
         if ("collides" in reason or "did not take it" in reason or "Nothing was handed on" in reason
                 or "Nothing was pushed" in reason):
             # A collision is the writer's to reconcile; checks the change failed (rouh/buildchecks.py,
@@ -2626,7 +2694,11 @@ class Runs(_RunInteraction):
             "saved": bool(run.get("landed")), "target": run.get("target"), **leaves,
             **({"forced": forced} if forced else {}), **({"why": why} if why else {}),
             # Its commits were tried at its end and would not land: what the landing said.
-            **({"land_reason": land_why[:400]} if land_why else {})})
+            **({"land_reason": land_why[:400]} if land_why else {}),
+            # Not a turn to report: the run is carried on to fix what a check refused, or the
+            # landing mends the refusal by itself on its next try (Rouh reports neither as over).
+            **({"sent_back": True} if run_id in self.carried_to_fix
+               or (land_why and self.repairable({"reason": land_why})) else {})})
         if left and leaves.get("unsaved") and land_why:
             left = f"{left}: landing them was tried as it ended and failed, because {land_why[:300]}"
         if state == "reaped" and left:
@@ -2635,6 +2707,12 @@ class Runs(_RunInteraction):
             self.p.tell(run_id, f"{run['title']} was stopped after "
                                 f"{hours(self.s.run_lifetime)} with nothing happening, "
                                 f"and {left}.", reason="reaped")
+        elif state == "unfinished" and (run_id in self.carried_to_fix
+                                        or self.repairable({"reason": land_why})):
+            # Not the person's: the run is carried on to fix what a check refused, or landing
+            # mends it by itself on its next try (``land_stranded``). Written down, not said.
+            self.list.append("work.unfinished", run=run_id, body={
+                "why": left[:400], "carried_on": run_id in self.carried_to_fix, "told": False})
         elif state == "unfinished":
             self.p.tell(run_id, f"{run['title']} ended unfinished: {left}.", reason="unfinished")
         elif state == "lost":

@@ -760,9 +760,15 @@ build_checks() {
     rm -rf -- "$copy"
     return 0
   fi
+  # --repair: a stale screen record (a screen file changed after the screen check, or the replay
+  # brought in main's own change to it) is mended here, by checking the same screens again on the
+  # code about to be pushed, and the checks are asked again (6 December 2026). Only given to a
+  # buildchecks that knows it.
+  local repair=()
+  grep -q -- '"--repair"' "$home/rouh/buildchecks.py" 2>/dev/null && repair=(--repair)
   out=$(cd "$home" && ROUH_DESIGN_GUARD="$(setting ROUH_DESIGN_GUARD 1)" "$PY" -m rouh.buildchecks run \
     --repo "$REPO" --before "$TARGET_REF" --after HEAD --record "$REPO/.design/record.json" \
-    --home "$home" 2>"$copy/.said"); rc="$?"
+    --home "$home" "${repair[@]}" 2>"$copy/.said"); rc="$?"
   while IFS= read -r said; do say "${said#buildchecks: }"; done <"$copy/.said"
   rm -rf -- "$copy"
   [ "$rc" = "0" ] && return 0

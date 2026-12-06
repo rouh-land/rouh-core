@@ -128,7 +128,7 @@ def turn_over(entry: dict) -> bool:
     """
     body = entry.get("body") or {}
     return (entry.get("kind") in DONE_KINDS and bool(entry.get("run")) and not _saving(entry)
-            and not _paused(entry) and not body.get("sent_back"))
+            and not _paused(entry) and not body.get("sent_back") and not body.get("carried_on"))
 
 
 #: The run states a run is in when its turn has carried on, read back from the
@@ -343,9 +343,10 @@ class OneLander(Lander):
     async def report(self, entry: dict) -> dict | None:
         run_id, kind = str(entry.get("run")), entry.get("kind")
         body = entry.get("body") or {}
-        if body.get("sent_back"):
+        if body.get("sent_back") or body.get("carried_on"):
             # The program handed the turn straight back - to fix a clash, to
-            # commit what it left, or to wait for a command it started - so the
+            # commit what it left, or to wait for a command it started - or
+            # carried the ended run on to fix what a check refused, so the
             # turn is not over and its next one is what there is to report.
             return None
         if kind == "run.ended" and not _left_behind(body) and body.get("how") != API_ERROR \

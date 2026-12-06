@@ -64,6 +64,7 @@ from .briefs import (
     _rules_for,
     compose_brief,
     finish_the_work,
+    fix_the_checks,
     first_prompt,
     session_brief,
     workspace_layout,

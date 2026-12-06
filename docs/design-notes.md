@@ -1890,6 +1890,40 @@ coming back:
   at once. Telling the run that its landing failed says so; it is never a
   question for the person.
 
+#### A check that refuses finished work never strands it
+
+Petar, 6 December 2026, after two finished runs ("Rouh Phone: rented voice
+calling", "Import memories from ChatGPT, Claude") were stranded by the design
+check's "screen file(s) changed after the screen check" and each became a
+"Needs you" card: "either don't make this stop or if it did, restart it -
+whatever is the best professional solution for such situations. imagine
+millions of people are using this."
+So a refusal is handled the way a merge queue handles a failed check, in three
+layers, and the gate itself is not weakened:
+
+1. **Landing mends what a machine can.** `rouh/design_standard.py` says when the
+   only thing wrong with a design record is that screen files changed after the
+   screen check (exit 3, `STALE_ONLY`): an edit after it, or main's own change
+   to the same file brought in by the replay. `land.sh` and `bin/rouh-land`
+   run the checks with `--repair`, and the `design` check of
+   `rouh/buildchecks.py` then runs `tools/design/record.py refresh` in the
+   change's checkout: a test world of its own (`./e2e.sh serve`, the world the
+   record names), the record's own screens checked again at 1440 and 390 px,
+   dark and light, on exactly the commit about to be pushed, the world taken
+   down, and the check asked again, at most twice. A fault that check finds,
+   and every other way a record fails, still blocks. The core never repairs:
+   it has no checkout and no world.
+2. **The run fixes what is its own.** A refusal by a check (`check_refused` in
+   `one/runs.py`) goes back to the run with what the check said
+   (`briefs.FIX_THE_CHECKS`): at its turn's end into the same turn, and after
+   it ended by carrying it on (`_carry_on_to_fix`). Twice at most; only then
+   does the one notice reach the person, and a run carried on is not reported
+   as over, unfinished or needing anybody.
+3. **What a machine could not mend this time is landed again by itself.** A
+   repair that could not run (a world that would not start) ends its sentence
+   with `buildchecks.REPAIRABLE`, which makes the refusal technical: nobody is
+   told, and `land_stranded` lands it again on its back-off.
+
 ## The one program
 
 `one/` is a separate program, from task 30's step 07, running beside Rouh on

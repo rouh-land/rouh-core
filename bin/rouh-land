@@ -46,13 +46,21 @@ TECHNICAL = (" This is a technical failure, not a question for the person: leave
              "and end your turn; the program lands it again by itself.")
 
 
+#: rouh/buildchecks.py's REPAIRABLE, word for word: a refusal a machine mends, landed again by itself.
+REPAIRABLE = "A machine can mend this: the work is landed again by itself."
+
+
 def say(**answer) -> int:
     answer.setdefault("landed", False)
     reason = str(answer.get("reason") or "")
     # A check that did not pass (rouh/buildchecks.py, the design check among them) is the run's to fix,
     # never a technical failure the program retries. `design` is False on a design refusal, which the
     # earlier `not answer.get("design")` read as "not a design refusal" and marked technical.
-    if (answer.get("state") == "error" and "design" not in answer and not answer.get("checks_refused")
+    if REPAIRABLE in reason:
+        # A check refused it for a reason a machine mends (a stale screen record whose screens could
+        # not be checked again this time): landed again by itself, never the run's or the person's.
+        answer["technical"] = True
+    elif (answer.get("state") == "error" and "design" not in answer and not answer.get("checks_refused")
             and "did not take it" not in reason and TECHNICAL.strip() not in reason):
         answer["technical"] = True
         answer["reason"] = reason + TECHNICAL
@@ -367,9 +375,13 @@ def build_checks(path: str, before: str) -> tuple[str, str]:
                                ":!rouh/templates"], cwd=path, capture_output=True)
         subprocess.run(["tar", "-x", "-C", str(home)], input=arch.stdout, check=False)
         print("rouh-land: the checks before a change goes live (rouh/buildchecks.py)", file=sys.stderr, flush=True)
+        # --repair: what a machine can mend it mends here, in the run's checkout, and checks again (a
+        # stale screen record after a late edit or the fit onto newer code), so finished work is not
+        # stranded on it (6 December 2026). Only a buildchecks that knows the flag is given it.
+        repair = ["--repair"] if '"--repair"' in (home / "rouh" / "buildchecks.py").read_text(errors="replace") else []
         got = subprocess.run([sys.executable, "-m", "rouh.buildchecks", "run", "--repo", path, "--before", before,
                               "--after", "HEAD", "--record", str(Path(path) / ".design" / "record.json"),
-                              "--home", str(home)], cwd=str(home), capture_output=True, text=True)
+                              "--home", str(home), *repair], cwd=str(home), capture_output=True, text=True)
         for line in got.stderr.splitlines():
             print("rouh-land: " + line.removeprefix("buildchecks: "), file=sys.stderr, flush=True)
         answer = {}
