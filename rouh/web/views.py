@@ -1307,6 +1307,24 @@ def _release_number() -> str:
         return ""
 
 
+def _phone_unpaired(request: HttpRequest) -> str:
+    """The Rouh's name when this page is open in Rouh Mobile (its user agent says "RouhMobile/") on a web
+    view that was not signed in through a paired phone's one-time address (/m/enter keeps the phone in the
+    session), else "". The page then offers "Pair this phone" (task 218, step 218-23: a hosted Rouh's first
+    run, or a sign-in, done inside the app, pairs the same phone without a second screen)."""
+    try:
+        if "RouhMobile/" not in request.META.get("HTTP_USER_AGENT", ""):
+            return ""
+        from rouh import mobile
+        from rouh.web.mobile import SESSION_KEY
+
+        if request.session.get(SESSION_KEY):
+            return ""
+        return mobile._rouh_name() or "Rouh"
+    except Exception:  # noqa: BLE001 - only an offer
+        return ""
+
+
 def _page_for(request: HttpRequest) -> HttpResponse:
     """The one page, with the values the server fills in."""
     from rouh import demo_style
@@ -1412,6 +1430,9 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "OWNER": offline_owner(who(request)),
         # Demo mode's style and first script, the first thing in the head (`rouh/demo_style.py`).
         "DEMO_HEAD": demo_style.head(),
+        # Rouh Mobile's web view, signed in but not through a paired phone (task 218, step 218-23): the bar
+        # that offers to pair this phone (`_phone_unpaired`), with the Rouh's own name.
+        "PHONE_UNPAIRED": _phone_unpaired(request),
     })
     response["Cache-Control"] = "no-store, must-revalidate"
     # Said to the service worker too, which keeps this page for opening with no connection

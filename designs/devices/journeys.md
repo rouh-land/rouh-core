@@ -28,3 +28,23 @@ Journeys this change touches (each starts on Devices, on a computer):
 9. **Is my browser connected, and where may Rouh act?** Data: Online or Offline now, and its sites with Off, Read only or Read and act. Target: 0 presses, on the browser's card.
 10. **Turn a site down from Rouh.** Action: Make read only, or Turn off. Target: 1 press, with a toast; turning a site up stays in the extension.
 Must keep it touches: Remove (unchanged), the key print on a waiting browser (unchanged, now naming Rouh in Your Browser).
+
+## Small change, 6 December 2026 (task 218, step 218-23): pairing on the same phone
+
+Rouh Mobile now signs people up and in on the phone itself, so the phone is often the only screen: there is
+no computer to show a code. These journeys are added; the ones above are unchanged outside the app.
+
+7. **Pair the phone I'm holding** (after a hosted Rouh's first run, or a sign-in, inside Rouh Mobile).
+   "I'm in my Rouh on my phone. Make this phone get notifications."
+   Starts: any page of Rouh in the app's web view that was not opened by a paired phone. Answer needed: that
+   this phone is not paired, and one way to do it. Action: Pair this phone on the bar; the app takes the
+   code by itself, comes back to Devices showing its key print; Confirm.
+   Target: **2 taps, under 15 s**, no second screen. "Not now" hides the bar for the visit.
+8. **New phone, old one gone** (a lost or replaced phone).
+   "I set up my new phone. My old one shouldn't get anything any more."
+   Starts: Confirm of the new phone in the app. Answer needed: which other phones are still paired, with
+   model and last seen. Action: Remove beside the old one (and its confirm), then Done back to the app.
+   Target: **3 taps**, under 20 s.
+
+Must-keep touched: the key print and Confirm/Refuse before any phone is paired (never skipped in the app);
+Remove keeps its confirm; nothing changes in a normal browser.

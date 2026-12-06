@@ -152,3 +152,26 @@ a.dv-secondary, a.dv-quiet-btn { display: inline-flex; align-items: center; text
 .dv-site-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
 .dv-site { font-weight: 600; overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
 .dv-site-mode { color: var(--dim); font-size: .9em; }
+
+/* In Rouh Mobile, after Confirm: the other phones, each with Remove (task 218, step 218-23). */
+.dv-tidy { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dv-tidy li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel-2); min-width: 0; }
+.dv-tidy li > div { min-width: 0; display: grid; gap: 2px; }
+a.dv-primary { text-decoration: none; }
+
+/* Rouh Mobile's web view, not signed in through a paired phone: the offer to pair it, above the app in the
+   page's flow, so it pushes the app down and covers nothing (index.html, task 218, step 218-23). */
+.pair-bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--panel); border-bottom: 1px solid var(--line); color: var(--text); }
+.pair-bar[hidden] { display: none; }
+/* Rouh's round chat button sits in the top right corner over whatever is first: keep the words clear of it. */
+@media (max-width: 760px) { .pair-bar { padding-right: max(64px, env(safe-area-inset-right, 0px)); } }
+.pair-bar-words { margin: 0; font-size: 14px; line-height: 1.45; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.pair-bar-quiet { color: var(--dim); }
+.pair-bar-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.pair-bar-go, .pair-bar-later { min-height: 44px; padding: 8px 16px; border-radius: var(--radius-s); font: inherit; font-weight: 600; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; }
+.pair-bar-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.pair-bar-later { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.pair-bar-go:focus-visible, .pair-bar-later:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

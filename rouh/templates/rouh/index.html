@@ -262,6 +262,19 @@ with {% asset %}, which gives it its hashed address.
   <span>Loading…</span>
 </div>
 
+{% comment %} Rouh Mobile's web view, not signed in through a paired phone (task 218, step 218-23): offer to
+     pair this phone here, without a second screen. In the page's flow above the app, so it pushes it down
+     and covers nothing; "Not now" hides it for this visit (devicespage.js). {% endcomment %}
+{% if PHONE_UNPAIRED %}
+<div class="pair-bar" id="pairBar" role="region" aria-label="Pair this phone">
+  <p class="pair-bar-words">This phone isn't paired with <span class="rouh-name">{{ PHONE_UNPAIRED }}</span> yet. <span class="pair-bar-quiet">Pair it to get notifications and approve with Face ID.</span></p>
+  <div class="pair-bar-actions">
+    <a class="pair-bar-go" id="pairBarGo" href="/anatomy/connections/devices?pair=phone">Pair this phone</a>
+    <button type="button" class="pair-bar-later" id="pairBarLater">Not now</button>
+  </div>
+</div>
+{% endif %}
+
 <main class="app" id="app" data-orb="corner">
 
   {% comment %} 1. The sidebar: where you are, and everywhere else you could be.

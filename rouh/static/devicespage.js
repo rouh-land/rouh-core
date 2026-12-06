@@ -96,6 +96,25 @@
   let poll = null, tick = null;
   let open = false;           // whether Anatomy shows this section now
 
+  // --- Rouh Mobile's own web view (task 218, step 218-23: pairing on the same phone) ---------------
+  // In the app there is no second screen to scan: the code's rouh://pair link is opened by the app itself,
+  // which pairs, then brings this page back with ?confirm=<its id> to be confirmed here. After a Confirm (or
+  // Refuse) the page hands back to the app with rouh://paired. The address asked is read from the page's own
+  // navigation, since Anatomy may have tidied the address bar by the time this runs.
+  const inApp = /RouhMobile\//.test(navigator.userAgent || "") || Boolean(window.DEVICES_IN_APP);
+  const asked = (() => {
+    let href = location.href;
+    try { const nav = performance.getEntriesByType("navigation")[0]; if (nav && nav.name) href = nav.name; } catch (e) { /* the address bar */ }
+    try { const q = new URL(href, location.href).searchParams; return { pair: q.get("pair") === "phone", confirm: q.get("confirm") || "" }; }
+    catch (e) { return { pair: false, confirm: "" }; }
+  })();
+  let selfPair = inApp && asked.pair;   // make a code and open it in the app, once
+  let tidy = null;                       // {id, name}: the phone just confirmed here, before handing back
+  const backToApp = (id, refused) => {
+    const to = `rouh://paired?device=${encodeURIComponent(id)}${refused ? "&refused=1" : ""}`;
+    if (window.DEVICES_GO) window.DEVICES_GO(to); else location.href = to;
+  };
+
   const live = () => DATA.phones.filter((p) => p.state === "paired");
   const waiting = () => DATA.phones.filter((p) => p.state === "waiting");
   const removed = () => DATA.phones.filter((p) => p.state === "revoked");
@@ -109,6 +128,7 @@
       const w = waiting()[0];
       return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
     }
+    if (pairing && pairing.expires_at > now() && inApp) return ["Pairing this phone with your Rouh. ", "The code works once, for 5 minutes."];
     if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, open it in Rouh for Mac, or paste it into Rouh in Your Browser. ", "It works once, for 5 minutes."];
     if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
     if (!phones.length) return ["No phone or Mac is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID, Touch ID or your fingerprint."];
@@ -137,7 +157,7 @@
     const v = $("#dvVerdict");
     v.replaceChildren(loud, el("span", { class: "dv-quiet" }, quiet));
     // The pairing panel has its own actions while it is open: one primary button on the page.
-    $("#dvAddPhone").hidden = Boolean(waiting().length || pairing || renaming);
+    $("#dvAddPhone").hidden = Boolean(waiting().length || pairing || renaming || tidy);
     drawPairing();
     drawPhones();
     drawTravel();
@@ -145,7 +165,8 @@
 
   function drawPairing() {
     const box = $("#dvPairing");
-    const asked = waiting()[0];
+    if (tidy) { box.hidden = false; drawTidy(box); return; }
+    const asked = waiting().find((p) => p.id === wantConfirm()) || waiting()[0];
     if (!pairing && !asked) { box.hidden = true; box.replaceChildren(); return; }
     box.hidden = false;
     if (asked) {
@@ -162,7 +183,7 @@
           el("p", { class: "dv-clock-words", text: `If this is your ${noun(asked)}, it shows the same key print in ${appOf(asked)}.` }),
           el("div", { class: "dv-pair-actions" },
             el("button", { class: "dv-primary", type: "button", id: "dvConfirmPhone", onclick: () => act(asked, "confirm", `${asked.name} is paired.`) }, `Confirm this ${noun(asked)}`),
-            el("button", { class: "dv-secondary", type: "button", onclick: () => act(asked, "refuse", `Refused. That ${noun(asked)} can't reach your Rouh.`) }, "Refuse"),
+            el("button", { class: "dv-secondary", type: "button", id: "dvRefusePhone", onclick: () => act(asked, "refuse", `Refused. That ${noun(asked)} can't reach your Rouh.`) }, "Refuse"),
           ),
           el("p", { class: "dv-clock-words" }, "Refused by itself in ", el("strong", { text: clock(left) }), " if you do nothing."),
         ),
@@ -171,6 +192,7 @@
     }
     const left = Math.max(0, Math.round(pairing.expires_at - now()));
     const gone = left <= 0;
+    if (inApp) { drawSelfPair(box, left, gone); return; }
     const qr = el("div", { class: gone ? "dv-qr dv-gone" : "dv-qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
     if (!gone) qr.innerHTML = pairing.qr;
     box.replaceChildren(
@@ -198,6 +220,43 @@
         )),
     );
   }
+
+  // In the app: no code to scan, the phone pairs itself through the code's link.
+  function drawSelfPair(box, left, gone) {
+    box.replaceChildren(
+      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Pair this phone" }),
+      el("div", { class: "dv-pair-side" },
+        el("p", { class: "dv-clock-words", text: gone
+          ? "A code works once, for 5 minutes. Make a new one to pair this phone."
+          : "This phone pairs itself: Rouh Mobile takes the code, shows a key print, and comes back here for you to confirm it." }),
+        gone ? null : el("div", { class: "dv-clock" },
+          el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left.")),
+        el("div", { class: "dv-pair-actions" },
+          gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
+               : el("a", { class: "dv-primary", id: "dvPairThis", href: pairing.link }, "Pair this phone"),
+          gone ? null : el("button", { class: "dv-secondary", type: "button", onclick: stopPairing }, "Close"))),
+    );
+  }
+
+  // In the app, after Confirm: the person's other phones, to remove the ones they no longer use (a new or lost
+  // phone), then back to the app.
+  function drawTidy(box) {
+    const others = live().filter((p) => isPhone(p) && p.id !== tidy.id);
+    box.replaceChildren(
+      el("h2", { id: "dvPairTitle", text: `${tidy.name} is paired` }),
+      el("p", { class: "dv-clock-words", text: !others.length ? "No other phone is paired now. Press Done to go back to Rouh."
+        : others.length === 1 ? "Remove your other phone if you no longer use it. A removed phone signs out of Rouh and gets no more notifications."
+        : "Remove the phones you no longer use. A removed phone signs out of Rouh and gets no more notifications." }),
+      !others.length ? null : el("ul", { class: "dv-tidy" }, ...others.map((p) => el("li", {},
+        el("div", {}, el("p", { class: "dv-ask-title", text: p.name }),
+          el("p", { class: "dv-clock-words", text: `${modelOf(p)}. Last seen ${ago(p.last_seen_at)}.` })),
+        el("button", { class: "dv-secondary", type: "button", onclick: () => askRemove(p) }, "Remove")))),
+      el("div", { class: "dv-pair-actions" },
+        el("button", { class: "dv-primary", type: "button", id: "dvTidyDone", onclick: () => { const id = tidy.id; tidy = null; backToApp(id, false); } }, "Done")),
+    );
+  }
+
+  const wantConfirm = () => asked.confirm;
 
   const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -348,6 +407,15 @@
     if (pairing && waiting().length) pairing = null;
     draw();
     keepPolling();
+    if (selfPair) { selfPair = false; await start(); if (pairing && pairing.link) openLinkInApp(pairing.link); return; }
+    if (inApp && asked.confirm && waiting().some((p) => p.id === asked.confirm)) {
+      const b = $("#dvConfirmPhone"); if (b) b.focus();
+    }
+  }
+
+  // The app takes rouh:// itself; the page's "Pair this phone" stays as the way in if it did not.
+  function openLinkInApp(link) {
+    if (window.DEVICES_GO) window.DEVICES_GO(link); else location.href = link;
   }
 
   function keepPolling() {
@@ -372,6 +440,13 @@
     try {
       await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/${what}`, body);
       if (what === "confirm") pairing = null;
+      if (inApp && what === "refuse") { backToApp(p.id, true); return; }
+      if (inApp && what === "confirm") {
+        await load();
+        if (live().some((x) => isPhone(x) && x.id !== p.id)) { tidy = { id: p.id, name: p.name }; draw(); const t = $("#dvPairTitle"); if (t) { t.tabIndex = -1; t.focus(); } return; }
+        backToApp(p.id, false);
+        return;
+      }
       toast(words);
       await load();
     } catch (e) { toast(e.message); }
@@ -402,7 +477,31 @@
     $("#dvRemoveCancel").focus();
   }
 
+  // The bar above the app (index.html) that offers to pair this phone: "Not now" hides it for this visit.
+  // On Devices itself the page's own panel pairs the phone: one "Pair this phone" on screen, not two.
+  function barHere(on) {
+    const bar = document.getElementById("pairBar");
+    if (!bar) return;
+    let later = false;
+    try { later = sessionStorage.getItem("rouh-pair-bar") === "later"; } catch (e) { /* shown */ }
+    bar.hidden = !on || later;
+  }
+
+  function wireBar() {
+    const bar = document.getElementById("pairBar");
+    if (!bar) return;
+    let later = false;
+    try { later = sessionStorage.getItem("rouh-pair-bar") === "later"; } catch (e) { /* no storage: shown */ }
+    if (later || open) { bar.hidden = true; if (later) return; }
+    const no = document.getElementById("pairBarLater");
+    if (no) no.addEventListener("click", () => {
+      bar.hidden = true;
+      try { sessionStorage.setItem("rouh-pair-bar", "later"); } catch (e) { /* hidden for now anyway */ }
+    });
+  }
+
   function wire() {
+    wireBar();
     $("#dvAddPhone").addEventListener("click", start);
     $("#dvRemoveCancel").addEventListener("click", () => $("#dvRemoveSheet").close());
     document.addEventListener("visibilitychange", () => { if (open && !document.hidden && poll) load(); });
@@ -414,11 +513,13 @@
     shown() {
       if (open) return;
       open = true;
+      barHere(false);
       load();
     },
     hidden() {
       if (!open) return;
       open = false;
+      barHere(true);
       keepPolling();
       hideToast();
       const d = $("#dvRemoveSheet"); if (d && d.open) d.close();
