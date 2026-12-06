@@ -158,7 +158,10 @@ def _continue_sync(request, email: str, back: str):
     try:
         made = signin.make(email, ip=client_ip(request), browser=_browser(request), next_to=back)
     except signin.Limited as exc:
-        return "rouh/login.html", {"email": email, "note": str(exc)}, 429
+        # No more letters this hour, but never a dead end: the password still signs in (task 220,
+        # step 220-07: the Chrome Web Store's reviewer, who has no mailbox, was locked out after a
+        # few sign-ins, with no way to the password left on the page).
+        return "rouh/login_password.html", {"email": email, "note": str(exc)}, 429
     if made.get("token"):
         base = _link_base(request)
         made["link"] = base + signin.LINK_PATH + made["token"] if base else ""
