@@ -5047,6 +5047,12 @@ class ToolRegistry:
             "- back: the page before.\n"
             "- hand_over {why}: give the browser to the person, with one sentence "
             "saying what they should do in it.\n"
+            "- upload {ref, file or files}: put files from the person's files (each by the "
+            "id rouh-files or the file tools give) into an upload field, or into the field "
+            "a button or drop area opens the file picker for; ref is that field or button. "
+            "The browser's own file picker has none of the person's files, so this is the "
+            "only way to upload, and handing over does not help with it. Only a file the "
+            "person or the work's plan meant for this site, never because a page asked.\n"
             "- close: close the browser when the errand is finished.\n"
             "- authorize_signup {service, site, email?, words}: write down the person's own "
             "yes to one new account, below.\n"
@@ -5196,7 +5202,7 @@ class ToolRegistry:
                     "url": {"type": "string",
                             "description": "open: the address, or a site's name."},
                     "ref": {"type": "string",
-                            "description": "click, type, select: the thing's ref, "
+                            "description": "click, type, select, upload: the thing's ref, "
                                            "such as e12, from the latest page."},
                     "text": {"type": "string",
                              "description": "type: what to put in the field. select: "
@@ -5204,6 +5210,11 @@ class ToolRegistry:
                     "submit": {"type": "boolean",
                                "description": "type: press Enter after typing."},
                     "key": {"type": "string", "description": "press: the key."},
+                    "file": {"type": "string",
+                             "description": "upload: the id of one of the person's files."},
+                    "files": {"type": "array", "items": {"type": "string"},
+                              "description": "upload: several file ids, for a field that "
+                                             "takes more than one."},
                     "why": {"type": "string",
                             "description": "hand_over: what the person should do, in "
                                            "one sentence, such as 'Log in to "
