@@ -12556,7 +12556,7 @@ body.cot-open { overflow: hidden; }
 @media (max-width: 640px) {
   .col-chat.stripped:has(#chatTabs[hidden]) .chat-self > .fork-x {
     position: fixed; z-index: 9;
-    top: calc(env(safe-area-inset-top, 0px) + var(--top-air));
+    top: calc(var(--screen-top, 0px) + env(safe-area-inset-top, 0px) + var(--top-air));
     right: calc(var(--sb-pad) + var(--top-chip) + var(--top-gap));
     box-shadow: none;
     background: color-mix(in srgb, var(--panel-2) 86%, transparent);
@@ -13693,4 +13693,127 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
   /* The box on a line of its own, then the count with Older, Newer and Close, then where the match is. */
   .col-chat:has(#chatTabs[hidden]) .warm-find-q { flex-basis: 100%; }
   .col-chat:has(#chatTabs[hidden]) .warm-find-count { margin-right: auto; padding-left: 4px; }
+}
+
+/* ---------- the head of a chat on a phone, and its Find sheet (Petar, 6 December 2026, task 218) ----------
+   designs/phone-chat-head. Four things he asked for from the iPhone app:
+
+   1. "If I press the input and the keyboard appears, somehow the title row disappears (scrolls away with
+      content) but the second row stays." The title row, the canvas glyph and a fork's cross are fixed to the
+      window, and the page under them (the body) is fixed to where the window is, `--screen-top`, which is
+      not 0 while iOS has slid the window to show a field. The second row is inside the body and went with
+      it; the title row stayed behind, above what could be seen. So the fixed row is placed from the same
+      point as the body.
+   2. "I would like the phone status bar to be transparent so it shows the content underneath." While a
+      conversation is the pane, its scroller reaches up under the clock, and keeps the same room at its
+      top, so every button stays where it was and only the words go under the status bar.
+   3. Your questions is not a pill of its own on the row any more: the row is the Included content pill and
+      the search icon, and the questions are the second tab of Find.
+   4. Open, Find takes the place of both rows: one line of tabs, Search and List messages, with Done at its
+      end, the box with a cross in it that clears it, and the list of his own messages, newest first.
+   A desk is unchanged: the tabs, the clear cross and the list are not drawn there. */
+.warm-find-tabs, .warm-find-clear, .warm-find-listpane { display: none; }
+.warm-find-box { display: contents; }
+@media (max-width: 899px) {
+  /* 1. The row on top, placed from where the page is. */
+  .crumb { top: calc(var(--screen-top, 0px) + env(safe-area-inset-top, 0px)); }
+  #canvasToggle { top: calc(var(--screen-top, 0px) + var(--top-air) + env(safe-area-inset-top, 0px)); }
+
+  /* 2. The conversation under the clock. Only sideways is anything clipped on the way up to the body, whose
+     own overflow ends at its padding's edge, which is the top of the glass. */
+  .app[data-pane="chat"]:not(.projects-open):has(#chatTabs[hidden]),
+  .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) .panel-transcript {
+    overflow-x: clip; overflow-y: visible;
+  }
+  .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) .transcript {
+    margin-top: calc(0px - var(--sa-t));
+  }
+  /* Under the clock the words are still there, only fainter, so the time, the signal and the battery stay
+     readable over them: the same colour all the way up, never a band. */
+  .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) #transcript {
+    -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.4) 0, rgb(0 0 0 / 0.4) calc(var(--sa-t) * 0.75), #000 calc(var(--sa-t) + 12px));
+    mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.4) 0, rgb(0 0 0 / 0.4) calc(var(--sa-t) * 0.75), #000 calc(var(--sa-t) + 12px));
+  }
+  /* The same room at its top as before: a first row the status bar's height, less the gap after it. */
+  .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) .transcript::before {
+    content: ''; display: block; height: var(--sa-t); margin-bottom: -12px;
+  }
+  /* A message gone back to stands under the two rows, not under the clock. */
+  .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) #transcript .turn.user {
+    scroll-margin-top: calc(var(--sa-t) + var(--top-air) * 2 + var(--top-chip) * 2 + var(--top-gap, 6px) + 16px);
+  }
+
+  /* 3. The row: the Included content pill on the left, the search icon alone on the right. */
+  .col-chat:has(#chatTabs[hidden]) #myQuestionsBtn,
+  .col-chat:has(#chatTabs[hidden]) #myQuestionsList { display: none; }
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn {
+    width: 32px; height: 32px; margin-right: 3px; border-radius: 999px;
+  }
+  .col-chat:has(#myQuestions:not([hidden])) .reading-strip,
+  .col-chat.stripped .chat-self:has(> .fork-x):has(#myQuestions:not([hidden])) .reading-strip {
+    max-width: calc(100% - 60px);
+  }
+
+  /* 4. Find open: both rows give way to its sheet. */
+  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .crumb,
+  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .reading-strip,
+  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .calm-myq,
+  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .fork-x,
+  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .chat-self > .fork-x { display: none; }
+  body:has(#chatFind:not([hidden])):has(> .app[data-pane="chat"]) #canvasToggle { display: none; }
+  .col-chat:has(#chatTabs[hidden]) .warm-find {
+    top: var(--top-air); left: 8px; right: 8px; gap: 6px 6px;
+    box-shadow: 0 8px 24px color-mix(in srgb, #000 28%, transparent);
+  }
+  .col-chat:has(#chatTabs[hidden]) .warm-find > .ask-quote-x { display: none; }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-tabs {
+    display: flex; align-items: center; gap: 4px; flex: 1 1 100%; min-width: 0;
+    border-bottom: 1px solid var(--line-soft); margin: -2px 0 0;
+  }
+  .warm-find-tab {
+    min-height: 44px; padding: 0 12px; margin-bottom: -1px; font: inherit; font-size: 14px; font-weight: 600;
+    color: var(--dim); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
+  }
+  .warm-find-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .warm-find-tab:focus-visible, .warm-find-done:focus-visible, .warm-find-clear:focus-visible, .warm-find-msg:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-s);
+  }
+  .warm-find-done {
+    margin-left: auto; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600;
+    color: var(--accent); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
+  }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-box { display: block; position: relative; flex: 1 1 100%; min-width: 0; }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-box > .warm-find-q { width: 100%; padding-right: 48px; font-size: 16px; }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-clear {
+    display: grid; place-items: center; position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0;
+    color: var(--dim); background: none; border: 0; cursor: pointer;
+  }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-clear[hidden] { display: none; }
+  .warm-find-clear > span {
+    display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
+    background: var(--line); color: var(--text);
+  }
+  /* List messages: the box, the count and the steps make way for the list, which scrolls inside the sheet. */
+  .col-chat:has(#chatTabs[hidden]) .warm-find[data-tab="list"] > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) {
+    display: none;
+  }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-listpane { display: block; flex: 1 1 100%; min-width: 0; }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-listpane[hidden] { display: none; }
+  .warm-find-list {
+    list-style: none; margin: 0; padding: 0;
+    max-height: min(60vh, calc(var(--screen-h, 100dvh) - 220px)); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .warm-find-list > li + li { border-top: 1px solid var(--line-soft); }
+  .warm-find-msg {
+    display: block; width: 100%; min-height: 44px; padding: 10px; text-align: left; font: inherit; font-size: 14px;
+    line-height: 1.4; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
+  }
+  .warm-find-msg:hover { background: var(--accent-soft); }
+  .warm-find-none { padding: 12px 10px; font-size: 14px; color: var(--dim); }
+  .warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
+  /* The conversation keeps room for the sheet over it, so the first match can come out from under it. */
+  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .transcript {
+    scroll-padding-top: calc(var(--sa-t) + var(--top-air) + 190px);
+    padding-top: calc(var(--top-air) + 200px);
+  }
 }

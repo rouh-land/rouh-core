@@ -150,6 +150,7 @@
    "what": "What Rouh shows: the page with its conversation, canvas and orb, every card it draws and the pages it opens on the canvas.",
    "core": true,
    "files": [
+    "designs/phone-chat-head/**",
     "rouh/artifacts.py",
     "rouh/asking.py",
     "rouh/composing.py",

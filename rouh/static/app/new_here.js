@@ -2388,9 +2388,57 @@ function findEnds() {
   if (newer) newer.disabled = FIND.at < 0 || FIND.at >= FIND.ranges.length - 1;
 }
 
+/** Which of the Find sheet's two tabs is open: Search, or List messages (on a phone, where the tabs show).
+ * @param {string} which */
+function findTab(which) {
+  var panel = $('chatFind');
+  if (!panel) return;
+  var list = which === 'list';
+  panel.setAttribute('data-tab', list ? 'list' : 'find');
+  var tf = $('chatFindTabFind'), tl = $('chatFindTabList');
+  if (tf) { tf.setAttribute('aria-selected', String(!list)); tf.tabIndex = list ? -1 : 0; }
+  if (tl) { tl.setAttribute('aria-selected', String(list)); tl.tabIndex = list ? 0 : -1; }
+  var pl = $('chatFindListPane');
+  if (pl) pl.hidden = !list;
+  if (list) {
+    findListDraw();
+    var q = /** @type {HTMLInputElement | null} */ ($('chatFindQ'));
+    if (q && document.activeElement === q) q.blur();
+  }
+}
+
+/** The person's own messages in this chat, newest first: Your questions, as a tab of Find on a phone. */
+function findListDraw() {
+  var ul = $('chatFindList');
+  if (!ul) return;
+  ul.textContent = '';
+  var mine = myQuestions().reverse();
+  if (!mine.length) {
+    var li0 = el('li', 'warm-find-none', 'You have not written in this chat yet.');
+    ul.appendChild(li0);
+    return;
+  }
+  mine.slice(0, 200).forEach(function (q) {
+    var li = el('li');
+    var go = el('button', 'warm-find-msg', q.words);
+    go.type = 'button';
+    go.addEventListener('click', function () {
+      findClose();
+      q.turn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      q.turn.classList.remove('kept-flash');
+      void (/** @type {HTMLElement} */ (q.turn)).offsetWidth;
+      q.turn.classList.add('kept-flash');
+      calmUsed('my_questions', 'jumped', q.words.slice(0, 60));
+    });
+    li.appendChild(go);
+    ul.appendChild(li);
+  });
+}
+
 function findClose() {
   var panel = $('chatFind');
   if (panel) panel.hidden = true;
+  findTab('find');
   FIND = { ranges: [], at: -1, q: '', told: '' };
   var hl = findHighlights();
   if (hl) { hl.delete('warm-find'); hl.delete('warm-find-now'); }
@@ -2431,6 +2479,45 @@ if (warmOn('chat_find')) {
     q.placeholder = 'Words to find';
     q.setAttribute('aria-label', 'Find in this chat');
     q.autocomplete = 'off';
+    // The phone's sheet: one line of tabs, Search and List messages, with Done at its end (Petar, 6 December
+    // 2026). On a desk the tabs, the clear cross and the list are not drawn, and Find is as it was.
+    var tabs = el('div', 'warm-find-tabs');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Find in this chat');
+    var tf = el('button', 'warm-find-tab', 'Search');
+    tf.type = 'button';
+    tf.id = 'chatFindTabFind';
+    tf.setAttribute('role', 'tab');
+    tf.setAttribute('aria-selected', 'true');
+    var tl = el('button', 'warm-find-tab', 'List messages');
+    tl.type = 'button';
+    tl.id = 'chatFindTabList';
+    tl.setAttribute('role', 'tab');
+    tl.setAttribute('aria-selected', 'false');
+    tl.setAttribute('aria-controls', 'chatFindListPane');
+    tl.tabIndex = -1;
+    var done = el('button', 'warm-find-done', 'Done');
+    done.type = 'button';
+    done.title = 'Close Find (Escape)';
+    tabs.append(tf, tl, done);
+    var box = el('div', 'warm-find-box');
+    var clear = el('button', 'warm-find-clear');
+    clear.type = 'button';
+    clear.id = 'chatFindClear';
+    clear.hidden = true;
+    clear.setAttribute('aria-label', 'Clear the words');
+    clear.innerHTML = '<span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" '
+      + 'stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span>';
+    box.append(q, clear);
+    var listPane = el('div', 'warm-find-listpane');
+    listPane.id = 'chatFindListPane';
+    listPane.setAttribute('role', 'tabpanel');
+    listPane.setAttribute('aria-labelledby', 'chatFindTabList');
+    listPane.hidden = true;
+    var listUl = el('ul', 'warm-find-list');
+    listUl.id = 'chatFindList';
+    listUl.setAttribute('aria-label', 'Your messages in this chat, newest first');
+    listPane.append(el('p', 'warm-find-list-say', 'Every message you wrote in this chat, newest first. Press one to go to it.'), listUl);
     var count = el('span', 'warm-find-count');
     count.id = 'chatFindCount';
     count.setAttribute('aria-live', 'polite');
@@ -2451,7 +2538,7 @@ if (warmOn('chat_find')) {
     x.type = 'button';
     x.setAttribute('aria-label', 'Close Find');
     x.title = 'Close Find (Escape)';
-    panel.append(q, count, up, down, x, whereLine);
+    panel.append(tabs, box, count, up, down, x, whereLine, listPane);
     tr.parentNode.insertBefore(bar, tr);
     tr.parentNode.insertBefore(panel, tr);
     b.addEventListener('click', function () {
@@ -2463,6 +2550,7 @@ if (warmOn('chat_find')) {
     });
     var timer = 0;
     q.addEventListener('input', function () {
+      clear.hidden = !q.value;
       window.clearTimeout(timer);
       timer = window.setTimeout(function () {
         FIND.q = q.value.trim().length >= 2 ? q.value.trim() : '';
@@ -2479,6 +2567,26 @@ if (warmOn('chat_find')) {
     up.addEventListener('click', function () { findGo(FIND.at - 1); });
     down.addEventListener('click', function () { findGo(FIND.at + 1); });
     x.addEventListener('click', findClose);
+    done.addEventListener('click', findClose);
+    clear.addEventListener('click', function () {
+      q.value = '';
+      q.dispatchEvent(new Event('input'));
+      q.focus();
+    });
+    tf.addEventListener('click', function () { findTab('find'); q.focus(); });
+    tl.addEventListener('click', function () { findTab('list'); });
+    tabs.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      var t = e.target instanceof Element ? e.target : null;
+      if (!t || !t.classList.contains('warm-find-tab')) return;
+      e.preventDefault();
+      var next = t === tf ? tl : tf;
+      findTab(next === tl ? 'list' : 'find');
+      next.focus();
+    });
+    panel.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden && e.target !== q) { e.preventDefault(); e.stopPropagation(); findClose(); }
+    });
     var draw = function () {
       bar.hidden = tr.querySelectorAll('.turn').length < FIND_FEWEST && panel.hidden;
       // Next to Your questions, where that is shown, rather than a bar of its own.
