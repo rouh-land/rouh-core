@@ -144,6 +144,10 @@ function homeOffer() {
 
 if (easyOn('home_screen') && !FRAMED) {
   (function () {
+    // Inside Rouh's own iPhone or Android app (rouh-mobile, whose web view says RouhMobile/) it is
+    // an app already, with no Share button to press: nothing to offer, and no use to count
+    // (6 December 2026, found while looking into covered buttons in the app).
+    if (/RouhMobile\//.test(navigator.userAgent || '')) return;
     if (standalone()) {
       // Opened from the home screen after it was offered here: that is the use.
       if (kept('home') === 'offered') {
