@@ -61,6 +61,7 @@ from .hue import HueApp, HueConnection
 from .teams import TeamsApp, TeamsConnection
 from .calls import PhoneCall, PhoneSetup
 from .spotify import SpotifyApp, SpotifyConnection
+from .shop import ShopConnection
 from .rouhmail import RouhMailbox, RouhMailMessage
 from .connections import ConnectionIncident, ConnectionTrouble
 from .mcp import McpServer

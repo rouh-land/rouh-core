@@ -1218,8 +1218,12 @@
    "files": [
     "rouh/shop_catalog.py",
     "rouh/shop_checkout.py",
+    "rouh/shop_mcp.py",
+    "rouh/web/shop.py",
+    "rouh/models/shop.py",
     "rouh/ucp.py",
     "rouh/testing/fake_ucp_shop.py",
+    "rouh/testing/fake_shop_mcp.py",
     "deploy/shop-relay/**"
    ]
   },

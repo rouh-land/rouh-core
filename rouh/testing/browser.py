@@ -409,6 +409,7 @@ def start(root, with_voice: bool = False, luna: bool = False, anthropic: bool = 
         ROUH_UCP_SHOP_ENDPOINT=os.environ.get("ROUH_TEST_UCP_SHOP_ENDPOINT",
                                               "http://127.0.0.1:1/no-shop/{shop}/api/ucp/mcp"),
         ROUH_SHOP_TOKEN_URL=os.environ.get("ROUH_TEST_SHOP_TOKEN_URL", "http://127.0.0.1:1/no-shopify-token"),
+        ROUH_SHOP_MCP_URL=os.environ.get("ROUH_TEST_SHOP_MCP_URL", "http://127.0.0.1:1/no-shop-mcp/"),
         **({"ROUH_SHOP_CATALOG_API": os.environ["ROUH_TEST_SHOP_CATALOG_API"]}
            if os.environ.get("ROUH_TEST_SHOP_CATALOG_API") else {}),
         ROUH_GOOGLE_BASE_URL="http://127.0.0.1:1/no-google/v1beta/openai/",

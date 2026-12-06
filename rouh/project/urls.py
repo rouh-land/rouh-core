@@ -47,6 +47,7 @@ from rouh.web import hue as hue_web
 from rouh.web import teams as teams_web
 from rouh.web import calls as calls_web
 from rouh.web import music as music_web
+from rouh.web import shop as shop_web
 from rouh.web import rouhmail as rouhmail_web
 from rouh.web import projector as projector_web
 from rouh.web import mac_companion as mac_web
@@ -1054,6 +1055,10 @@ urlpatterns = [
     path("api/music/disconnect", music_web.disconnect),
     path("auth/spotify/start", music_web.start),
     path("auth/spotify/callback", music_web.callback),
+    # Sign in with Shop, for buying through Shop MCP inside Rouh, by way of Rouh's relay (`rouh/web/shop.py`).
+    path("auth/shop/start", shop_web.start),
+    path("auth/shop/callback", shop_web.callback),
+    path("api/shop/disconnect", shop_web.disconnect),
     # The account's silos and the source rules that label things with them (`rouh/web/silos.py`).
     path("api/settings/silos", silos_web.page),
     path("api/settings/silos/add", silos_web.add),

@@ -172,6 +172,9 @@ def clean_env(*prefixes: str) -> dict[str, str]:
     env["ROUH_SHOP_TOKEN_URL"] = os.environ.get("ROUH_TEST_SHOP_TOKEN_URL", "http://127.0.0.1:1/no-shopify-token")
     if os.environ.get("ROUH_TEST_SHOP_CATALOG_API"):
         env["ROUH_SHOP_CATALOG_API"] = os.environ["ROUH_TEST_SHOP_CATALOG_API"]
+    # Shop MCP, for buying with a Shop sign-in (`rouh/shop_mcp.py`): never the real one from a world;
+    # ROUH_TEST_SHOP_MCP_URL points it at `rouh/testing/fake_shop_mcp.py` on this machine.
+    env["ROUH_SHOP_MCP_URL"] = os.environ.get("ROUH_TEST_SHOP_MCP_URL", "http://127.0.0.1:1/no-shop-mcp/")
     # Strangers and the open network are held off (`rouh/link/me.py`); ROUH_TEST_LINK_OPEN=1 lifts the
     # hold in a world, to prove what is built behind it.
     env["ROUH_LINK_OPEN"] = os.environ.get("ROUH_TEST_LINK_OPEN", "0")

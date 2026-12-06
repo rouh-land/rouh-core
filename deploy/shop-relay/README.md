@@ -5,7 +5,7 @@ Shopify approves one agent per key and published agent profile, and every person
 It holds the one approved Shopify key, publishes the one agent profile, and completes UCP checkouts (UCP: the Universal Commerce Protocol, Shopify's and Google's open standard for agents that shop) for each Rouh that asks.
 
 Who holds it is a setting, never code: `SHOP_RELAY_HOLDER`, `SHOP_RELAY_HOLDER_URL` and `SHOP_RELAY_CONTACT` in its settings file.
-BigBongo holds it now; when the foundation (task 129) takes it over, those three lines change, and so do the key and, if it moves, the address every Rouh is pointed at (`ROUH_SHOP_RELAY_URL`, `https://rouh.land/shop/` unless set).
+TwoGears EOOD holds it now; when the foundation (task 129) takes it over, those three lines change, and so do the key and, if it moves, the address every Rouh is pointed at (`ROUH_SHOP_RELAY_URL`, `https://rouh.land/shop/` unless set).
 
 | File | What it is |
 |---|---|
@@ -68,6 +68,37 @@ curl -s https://rouh.land/shop/
 
 To bring it up to date, run `install.sh` again; it keeps the settings and the signing key.
 To stop it: `systemctl disable --now rouh-shop-relay` and take the location out of nginx; every Rouh then buys in its browser, saying the relay could not be reached.
+
+## Sign in with Shop (Shop MCP)
+
+Petar, 6 December 2026: every Rouh buys through Shopify inside Rouh, not only on the shop's page.
+Shopify's support said the same day that with Shop MCP (Shopify's hosted MCP server, `https://mcp.shop.com/`) no special approval is needed: the buyer signs in with their Shop account, and `complete_checkout` then works in the agent, paid with Shop Pay.
+A distributed app registers one OAuth client of its own in Shopify's Dev Dashboard; this relay holds it for every Rouh, and its one redirect URL is `https://rouh.land/shopify/callback`.
+
+- A Rouh asks `v1/shop-signin` (signed) with its own address to come back to, a state and the PKCE S256 challenge of a verifier only it holds; the relay answers Shop's authorize URL (`https://accounts.shop.app/oauth/authorize`, scopes `openid personal_agent`, resource `https://mcp.shop.com`) with a state of its own, bound to that install.
+- Shop sends the browser to `/shopify/callback`; the relay keeps only the code's hash, spends its state, and sends the browser on to that Rouh's `/auth/shop/callback`.
+- That Rouh asks `v1/shop-token` with the code and its verifier: only the install that started the sign-in, once, within ten minutes, and only when the verifier matches. The relay changes the code at `https://accounts.shop.app/oauth/token` with the client secret and answers the tokens to that Rouh, keeping none of them.
+- `v1/shop-refresh` and `v1/shop-revoke` do the same for a refresh token the Rouh holds. Each person's tokens live sealed in their own Rouh only (`rouh/shop_mcp.py`, table `shop_connections`).
+- Search is not here (Petar's decision, 129-11): each Rouh searches the catalog on its own. The relay is for buying only.
+- Until `SHOP_APP_CLIENT_ID` and `SHOP_APP_CLIENT_SECRET` are set, `GET /shop/` and `status` say `shop_signin: waiting`, no Rouh offers Sign in with Shop, and every Rouh buys on the shop's own checkout page as before.
+
+In a Rouh, the person picks a product off a catalog card, presses Sign in with Shop once, and Rouh makes the checkout with their Shop account (`shop_catalog checkout`) and draws it: the exact total and how it is made up, the shop, the delivery, the Shop Pay method and the shop's terms.
+It pays (`shop_catalog pay`) only after the person approves that exact total in their own words after it was shown, inside the card vault's caps (the vault card with the Shop Pay card's last four digits, else the chat's), with the Shop Pay instrument sent back exactly as the checkout offered it; Rouh never handles a card.
+If Shopify will not complete it (`requires_escalation`), nothing is paid and the purchase goes on on the shop's own checkout page in the live browser.
+
+### What the holder enters in Shopify's Dev Dashboard
+
+Under the TwoGears EOOD organisation, at `https://dev.shopify.com/dashboard`:
+
+1. Create an app. Name: `Rouh`.
+2. Versions, Release: under Access, Select scopes, choose **Shop App**, and select `shop_app:oauth` and `personal_agent`.
+3. Redirect URLs: `https://rouh.land/shopify/callback` (only this one).
+4. Release, then copy the Client ID and Client secret from Settings.
+
+Then on rouh.land, in `/etc/rouh-shop-relay/env`: `SHOP_APP_CLIENT_ID=` and `SHOP_APP_CLIENT_SECRET=` with those two, and `systemctl restart rouh-shop-relay`.
+Every Rouh sees Sign in with Shop within ten minutes.
+The OAuth `scope` the relay asks for is `openid personal_agent`; `shop_app:oauth` is a Dev Dashboard scope only and is never sent in it.
+If Shopify's sign-in refuses with `invalid_scope`, check that the app's released version has the `personal_agent` scope and the `https://mcp.shop.com` resource enabled (Shopify's own words: basic Shop OAuth provisioning alone does not grant it).
 
 ## The holder's commands
 

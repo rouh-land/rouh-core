@@ -5,7 +5,7 @@ Petar, 5 December 2026 ("option 1"): Rouh is not one universal agent - every per
 own install - while Shopify approves one agent per key and published profile. So Rouh, the project,
 registers once with Shopify as a single agent platform, and this small service is that agent. It
 holds the one approved Shopify key, publishes the one agent profile, and completes checkouts on
-behalf of each Rouh that asks. Who holds it is a setting (``SHOP_RELAY_HOLDER``...): BigBongo now,
+behalf of each Rouh that asks. Who holds it is a setting (``SHOP_RELAY_HOLDER``...): TwoGears EOOD now,
 the foundation (task 129) later, with nothing in the code to change.
 
 What it promises every Rouh, and Shopify:
@@ -111,6 +111,32 @@ class Settings:
         self.registrations_per_hour = number("SHOP_RELAY_REGISTRATIONS_PER_HOUR", 10)
         self.auto_cutoff_fails = number("SHOP_RELAY_AUTO_CUTOFF_FAILS", 5)
         self.max_age = number("SHOP_RELAY_MAX_AGE", 300)
+        #: Sign in with Shop (Shop MCP, `https://mcp.shop.com/`): the one Shop OAuth client every
+        #: Rouh signs its person in through, registered by the holder in Shopify's Dev Dashboard
+        #: (Shop App scopes). Its secret stays here; each person's tokens go to their own Rouh and
+        #: are never kept here.
+        self.shop_client_id = env("SHOP_APP_CLIENT_ID")
+        self.shop_client_secret = env("SHOP_APP_CLIENT_SECRET")
+        self.shop_accounts = env("SHOP_ACCOUNTS_URL", "https://accounts.shop.app").rstrip("/")
+        self.shop_resource = env("SHOP_MCP_RESOURCE", "https://mcp.shop.com").rstrip("/")
+        self.shop_scopes = env("SHOP_APP_SCOPES", "openid personal_agent")
+        self.shop_redirect = env("SHOP_APP_REDIRECT_URL", "https://rouh.land/shopify/callback")
+        self.signins_per_hour = number("SHOP_RELAY_SIGNINS_PER_HOUR", 12)
+        self.refreshes_per_hour = number("SHOP_RELAY_REFRESHES_PER_HOUR", 60)
+        self.signin_life = number("SHOP_RELAY_SIGNIN_LIFE", 900)
+
+    @property
+    def callback_path(self) -> str:
+        from urllib.parse import urlsplit
+
+        return urlsplit(self.shop_redirect).path or "/shopify/callback"
+
+    def signin_open(self) -> tuple[bool, str]:
+        """Whether people may sign in with Shop through this relay now, and why not."""
+        if not (self.shop_client_id and self.shop_client_secret):
+            return False, ("Sign in with Shop is not set up yet: the relay's holder has not "
+                           "installed the Shop OAuth client from Shopify's Dev Dashboard.")
+        return True, ""
 
     @property
     def profile_url(self) -> str:
@@ -175,6 +201,11 @@ def setup() -> None:
             shop TEXT, checkout TEXT, amount INTEGER, currency TEXT, outcome TEXT, detail TEXT);
         CREATE INDEX IF NOT EXISTS actions_install_at ON actions (install, at);
         CREATE TABLE IF NOT EXISTS nonces (nonce TEXT PRIMARY KEY, at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS signins (
+            state TEXT PRIMARY KEY, install TEXT NOT NULL, back TEXT NOT NULL, back_state TEXT,
+            challenge TEXT NOT NULL, made_at REAL NOT NULL, code_hash TEXT, came_at REAL,
+            done_at REAL);
+        CREATE INDEX IF NOT EXISTS signins_code ON signins (code_hash);
         """)
     try:
         os.chmod(S.db, 0o600)
@@ -313,6 +344,7 @@ def status_public() -> dict:
             "profile": S.profile_url, "endpoint": S.public_url + "/v1/",
             "checkout": "open" if open_ else "waiting", "why": why,
             "stand_in": bool(S.shop_endpoint), "ucp_version": ucp.VERSION,
+            **signin_public(),
             "limits": {"per_minute": S.per_minute, "checkouts_per_hour": S.checkouts_per_hour,
                        "completes_per_day": S.completes_per_day}}
 
@@ -339,13 +371,14 @@ def register(key: str, body: dict, ip: str) -> dict:
                          str(body.get("address") or row["address"] or "")[:200],
                          str(body.get("version") or "")[:40], time.time(), row["id"]))
     return {"install": row["id"], "state": row["state"], "why": row["why"] or "",
-            **{k: v for k, v in status_public().items() if k in ("checkout", "profile", "limits")}}
+            **{k: v for k, v in status_public().items()
+               if k in ("checkout", "profile", "limits", "shop_signin", "shop_signin_why")}}
 
 
 def install_status(row) -> dict:
     open_, why = S.checkout_open()
     return {"install": row["id"], "state": row["state"], "checkout": "open" if open_ else "waiting",
-            "why": why, "holder": S.holder, "profile": S.profile_url, "stand_in": bool(S.shop_endpoint),
+            "why": why, "holder": S.holder, **signin_public(), "profile": S.profile_url, "stand_in": bool(S.shop_endpoint),
             "completes_left_today": max(0, S.completes_per_day
                                         - count(row["id"], "complete", time.time() - 86400))}
 
@@ -455,6 +488,228 @@ def buyer_ip(body: dict, ip: str) -> str:
     return ip
 
 
+# --- Sign in with Shop ---------------------------------------------------------------------------
+#
+# Shop MCP (`https://mcp.shop.com/`, Shopify's hosted MCP server) lets a person who signed in with
+# their Shop account complete a checkout inside their agent, paid with Shop Pay. A distributed app
+# registers one OAuth client (Dev Dashboard, Shop App scopes), with one fully-qualified https
+# redirect URL. Every Rouh is its own install, so the relay holds that one client and its secret,
+# and routes each sign-in back to the Rouh that started it:
+#
+# 1. A Rouh asks ``v1/shop-signin`` (signed) with where its person's browser goes back to (its own
+#    address), its own state and the PKCE challenge of a verifier only it holds. The relay keeps a
+#    state of its own for the sign-in, bound to that install, and answers Shop's authorize URL.
+# 2. Shop sends the browser to ``/shopify/callback`` with a code and the relay's state. The relay
+#    keeps only the code's hash, spends the state, and sends the browser on to the Rouh's own
+#    address with the code and the Rouh's state.
+# 3. That Rouh asks ``v1/shop-token`` (signed) with the code and its verifier. Only the install the
+#    sign-in was started by, only once, only in the next minutes. The relay changes the code for
+#    tokens with the client secret and answers them to that Rouh, keeping none of them.
+# 4. ``v1/shop-refresh`` and ``v1/shop-revoke`` do the same for a refresh token the Rouh holds.
+
+SHOP_CODE_LIFE = 600
+
+
+def signin_public() -> dict:
+    open_, why = S.signin_open()
+    return {"shop_signin": "open" if open_ else "waiting", "shop_signin_why": why,
+            "shop_redirect": S.shop_redirect}
+
+
+def _back_ok(url: str) -> bool:
+    """Where a browser may be sent back to: a Rouh's https address, or this machine's own for a test."""
+    from urllib.parse import urlsplit
+
+    try:
+        u = urlsplit(url)
+    except ValueError:
+        return False
+    if u.username or u.password or not u.hostname or u.fragment:
+        return False
+    if u.scheme == "https":
+        return True
+    return u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost", "::1")
+
+
+def _b64url_ok(text: str, least: int, most: int) -> bool:
+    import re
+
+    return bool(re.fullmatch(r"[A-Za-z0-9_\-.~]{%d,%d}" % (least, most), text or ""))
+
+
+def shop_signin(row, body: dict) -> dict:
+    """Shop's authorize URL for one sign-in this install starts."""
+    from urllib.parse import urlencode
+
+    open_, why = S.signin_open()
+    if not open_:
+        raise Answer(409, "shop_signin_waiting", why)
+    back = str(body.get("back") or "").strip()[:500]
+    back_state = str(body.get("state") or "").strip()[:200]
+    challenge = str(body.get("code_challenge") or "").strip()
+    if not _back_ok(back):
+        raise Answer(400, "bad_back", "Say this Rouh's own https address to send the browser back to.")
+    if not _b64url_ok(back_state, 16, 200) or not _b64url_ok(challenge, 43, 128):
+        raise Answer(400, "bad_request", "Give a state and a PKCE S256 code challenge.")
+    if count(row["id"], "shop-signin", time.time() - 3600) >= S.signins_per_hour:
+        raise Answer(429, "rate_limited", f"At most {S.signins_per_hour} Shop sign-ins an hour from one Rouh.")
+    import secrets
+
+    state = secrets.token_urlsafe(32)
+    now = time.time()
+    with _db_lock, db() as con:
+        con.execute("DELETE FROM signins WHERE made_at < ?", (now - 86400,))
+        con.execute("INSERT INTO signins (state, install, back, back_state, challenge, made_at) "
+                    "VALUES (?,?,?,?,?,?)", (state, row["id"], back, back_state, challenge, now))
+    write(row["id"], "shop-signin", "started")
+    q = {"response_type": "code", "client_id": S.shop_client_id, "redirect_uri": S.shop_redirect,
+         "scope": S.shop_scopes, "resource": S.shop_resource, "state": state,
+         "code_challenge": challenge, "code_challenge_method": "S256"}
+    return {"url": f"{S.shop_accounts}/oauth/authorize?" + urlencode(q), "expires_in": S.signin_life}
+
+
+def shop_callback(query: str) -> tuple[int, str, str]:
+    """Shop's way back: (status, the address to send the browser on to, or "", words if not)."""
+    from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+
+    q = {k: v[0] for k, v in parse_qs(query or "", keep_blank_values=True).items() if v}
+    state = (q.get("state") or "")[:200]
+    with _db_lock, db() as con:
+        row = con.execute("SELECT * FROM signins WHERE state=?", (state,)).fetchone() if state else None
+        if row is None or row["came_at"] or time.time() - row["made_at"] > S.signin_life:
+            return 400, "", ("This Shop sign-in link is unknown, already used or too old. Go back to "
+                             "Rouh and press Sign in with Shop again.")
+        code = (q.get("code") or "")[:2000]
+        con.execute("UPDATE signins SET came_at=?, code_hash=? WHERE state=?",
+                    (time.time(), hashlib.sha256(code.encode()).hexdigest() if code else "", state))
+    back = {"state": row["back_state"] or ""}
+    if code:
+        back["code"] = code
+    else:
+        back["error"] = (q.get("error") or "no_code")[:80]
+        if q.get("error_description"):
+            back["error_description"] = q["error_description"][:300]
+    write(row["install"], "shop-callback", "code" if code else back["error"])
+    u = urlsplit(row["back"])
+    joined = (u.query + "&" if u.query else "") + urlencode(back)
+    return 303, urlunsplit((u.scheme, u.netloc, u.path, joined, "")), ""
+
+
+def _shop_token_call(form: dict, path: str = "/oauth/token") -> dict:
+    """One call to Shop's token or revoke endpoint with the client's own credentials."""
+    import urllib.error
+    import urllib.request
+    from urllib.parse import urlencode
+
+    raw = urlencode(form).encode()
+    basic = base64.b64encode(f"{S.shop_client_id}:{S.shop_client_secret}".encode()).decode()
+    req = urllib.request.Request(S.shop_accounts + path, data=raw, method="POST", headers={
+        "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json",
+        "Authorization": "Basic " + basic, "User-Agent": "Rouh checkout relay"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            text = r.read(200_000)
+            status = r.status
+    except urllib.error.HTTPError as exc:
+        text, status = exc.read(20_000), exc.code
+    except (urllib.error.URLError, OSError) as exc:
+        raise Answer(502, "shop_unreachable", f"Shop's sign-in could not be reached ({type(exc).__name__}).") from None
+    finally:
+        raw = b""
+    try:
+        got = json.loads(text or b"{}")
+    except ValueError:
+        got = {}
+    if status >= 400:
+        said = str(got.get("error_description") or got.get("error") or f"HTTP {status}")[:200]
+        raise Answer(422 if status < 500 else 502, str(got.get("error") or "shop_refused")[:60],
+                     f"Shop refused it: {said}")
+    return got if isinstance(got, dict) else {}
+
+
+def _tokens(got: dict) -> dict:
+    if not got.get("access_token"):
+        raise Answer(502, "shop_bad_answer", "Shop's sign-in answered without an access token.")
+    return {k: got[k] for k in ("access_token", "refresh_token", "expires_in", "scope", "token_type")
+            if got.get(k) not in (None, "")}
+
+
+def shop_token(row, body: dict) -> dict:
+    """A code from this install's own sign-in, changed for tokens once; nothing of them kept."""
+    open_, why = S.signin_open()
+    if not open_:
+        raise Answer(409, "shop_signin_waiting", why)
+    code = str(body.get("code") or "")[:2000]
+    verifier = str(body.get("code_verifier") or "")
+    if not code or not _b64url_ok(verifier, 43, 128):
+        raise Answer(400, "bad_request", "Give the code and its PKCE verifier.")
+    digest = hashlib.sha256(code.encode()).hexdigest()
+    with _db_lock, db() as con:
+        found = con.execute("SELECT * FROM signins WHERE code_hash=? AND install=?",
+                            (digest, row["id"])).fetchone()
+        if found is None or found["done_at"] or time.time() - (found["came_at"] or 0) > SHOP_CODE_LIFE:
+            raise Answer(403, "unknown_signin", "That Shop sign-in was not started by this Rouh, was "
+                         "already used, or is too old. Sign in with Shop again.")
+        expect = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        if expect != found["challenge"]:
+            raise Answer(403, "bad_verifier", "That verifier is not the one this sign-in started with.")
+        con.execute("UPDATE signins SET done_at=? WHERE state=?", (time.time(), found["state"]))
+    try:
+        got = _shop_token_call({"grant_type": "authorization_code", "code": code,
+                                "redirect_uri": S.shop_redirect, "code_verifier": verifier})
+    except Answer as exc:
+        write(row["id"], "shop-token", "refused", detail=exc.body.get("error", ""))
+        raise
+    finally:
+        code = verifier = ""
+    write(row["id"], "shop-token", "signed_in")
+    return _tokens(got)
+
+
+def shop_refresh(row, body: dict) -> dict:
+    open_, why = S.signin_open()
+    if not open_:
+        raise Answer(409, "shop_signin_waiting", why)
+    token = str(body.get("refresh_token") or "")[:4000]
+    if not token:
+        raise Answer(400, "bad_request", "Give the refresh token.")
+    if count(row["id"], "shop-refresh", time.time() - 3600) >= S.refreshes_per_hour:
+        raise Answer(429, "rate_limited", f"At most {S.refreshes_per_hour} Shop renewals an hour from one Rouh.")
+    try:
+        got = _shop_token_call({"grant_type": "refresh_token", "refresh_token": token})
+    except Answer as exc:
+        write(row["id"], "shop-refresh", "refused", detail=exc.body.get("error", ""))
+        raise
+    finally:
+        token = ""
+    write(row["id"], "shop-refresh", "renewed")
+    return _tokens(got)
+
+
+def shop_revoke(row, body: dict) -> dict:
+    open_, why = S.signin_open()
+    if not open_:
+        raise Answer(409, "shop_signin_waiting", why)
+    token = str(body.get("token") or "")[:4000]
+    if not token:
+        raise Answer(400, "bad_request", "Give the token to revoke.")
+    try:
+        _shop_token_call({"token": token, "token_type_hint": "refresh_token"}, "/oauth/revoke")
+    finally:
+        token = ""
+    write(row["id"], "shop-revoke", "revoked")
+    return {"revoked": True}
+
+
+def _page(status_line: str, said: str) -> bytes:
+    import html
+
+    return (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,"
+            f"initial-scale=1'><title>Sign in with Shop</title><body style='font:16px/1.5 system-ui,"
+            f"sans-serif;max-width:32rem;margin:3rem auto;padding:0 16px'><h1 style='font-size:1.3rem'>"
+            f"{html.escape(status_line)}</h1><p>{html.escape(said)}</p></body>").encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "RouhShopRelay/1"
     sys_version = ""
@@ -476,7 +731,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
+        if path == S.callback_path:
+            try:
+                status, to, said = shop_callback(query)
+            except Exception as exc:  # noqa: BLE001 - said as a type, never the query
+                sys.stderr.write(f"error on {path}: {type(exc).__name__}\n")
+                status, to, said = 500, "", "The relay failed on this sign-in. Try again from Rouh."
+            if to:
+                self.send_response(303)
+                self.send_header("Location", to)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+            return self.send(status, _page("Sign in with Shop did not finish", said),
+                             kind="text/html; charset=utf-8")
         if path in (S.prefix, S.prefix.rstrip("/")):
             return self.send(200, status_public())
         if path == S.prefix + "ucp-agent.json":
@@ -515,6 +786,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, complete(row, form, self.ip()))
             if what == "cancel":
                 return self.send(200, cancel(row, form, self.ip()))
+            if what == "shop-signin":
+                return self.send(200, shop_signin(row, form))
+            if what == "shop-token":
+                return self.send(200, shop_token(row, form))
+            if what == "shop-refresh":
+                return self.send(200, shop_refresh(row, form))
+            if what == "shop-revoke":
+                return self.send(200, shop_revoke(row, form))
             raise Answer(404, "not_found", "No such action.")
         except Answer as exc:
             return self.send(exc.status, exc.body)
@@ -557,8 +836,10 @@ def main(argv=None) -> int:
         server = ThreadingHTTPServer((host or "127.0.0.1", int(port)), Handler)
         server.daemon_threads = True
         open_, why = S.checkout_open()
+        sopen, swhy = S.signin_open()
         sys.stderr.write(f"Rouh checkout relay on {S.listen}{S.prefix}, profile {S.profile_url}, "
-                         f"checkout {'open' if open_ else 'waiting: ' + why}\n")
+                         f"checkout {'open' if open_ else 'waiting: ' + why}, Sign in with Shop "
+                         f"{'open at ' + S.shop_redirect if sopen else 'waiting: ' + swhy}\n")
         server.serve_forever()
         return 0
     if a.what == "installs":

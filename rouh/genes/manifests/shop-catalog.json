@@ -12,7 +12,10 @@
     "ucp",
     "checkout relay",
     "shopify checkout",
-    "agent checkout"
+    "agent checkout",
+    "shop mcp",
+    "sign in with shop",
+    "shop pay"
   ],
   "group": "machine",
   "route": null,
@@ -24,7 +27,8 @@
     "events": {
       "searched": "You asked Rouh to find a product, and it drew products from Shopify's catalog",
       "picked": "You picked a product off a card of products from Shopify's catalog",
-      "bought": "Rouh paid for a product you picked through Shopify's own checkout, with no browser"
+      "bought": "Rouh paid for a product you picked through Shopify's own checkout, with no browser (Shop Pay or Rouh's relay)",
+      "checkout": "Rouh made a Shopify checkout with your Shop account for you to approve"
     }
   },
   "nav": {
@@ -34,16 +38,20 @@
     "permissions": [
       "searches Shopify's public catalog, with no key or with the owner's Catalog API key",
       "pays only for a purchase the owner authorized in their own words (authorize_purchase), with the vault's card under its caps, to their door address: through Shopify's checkout (UCP) by Rouh's checkout relay or the owner's own Shopify agent, else on the shop's own checkout in the live browser",
-      "sends the card, for one payment, to the shop's card handler's tokenizer through the relay (or directly with the owner's own agent); never to a model, a log or the relay's records"
+      "sends the card, for one payment, to the shop's card handler's tokenizer through the relay (or directly with the owner's own agent); never to a model, a log or the relay's records",
+      "with Sign in with Shop: makes checkouts with the owner's own Shop account through Shop MCP (https://mcp.shop.com/) and pays them with Shop Pay only after the owner approved the exact total shown, inside the vault card's caps; Rouh never sees the card"
     ],
     "accounts": [
       "Shopify Catalog (Global Catalog MCP), optional API key from Shopify's Dev Dashboard",
       "Rouh's checkout relay (ROUH_SHOP_RELAY_URL, https://rouh.land/shop/ unless set), which knows this Rouh by its birth key",
-      "optional: the owner's own Shopify agent (profile address and key), Anatomy, Connections, Keys"
+      "optional: the owner's own Shopify agent (profile address and key), Anatomy, Connections, Keys",
+      "the owner's Shop account (Sign in with Shop, through the one Shop OAuth client Rouh's relay holds at https://rouh.land/shopify/callback); the tokens are kept sealed in this Rouh only"
     ],
-    "tables": [],
+    "tables": [
+      "shop_connections"
+    ],
     "jobs": [],
-    "remove": "Turn the switch shop_catalog off in Evolution, Mutations, and Rouh browses shops as before. To remove it for good: rouh/shop_catalog.py, the shop_catalog tool and _shop_catalog in rouh/tools.py (and its strip in _only_the_models), its lines in rouh/toolsearch.py, rouh/untrusted.py, rouh/toolsides.py, rouh/worklabel.py and rouh/job_policy.py, the Shopify Catalog service in rouh/service_keys.py, productsBlock in rouh/static/app/cards.js with its .shc- rules in rouh/static/app.css and its line in protocol.d.ts, rouh/shop_checkout.py, rouh/ucp.py, rouh/testing/fake_ucp_shop.py and deploy/shop-relay/, the shopify_agent service in rouh/service_keys.py, Desk.purchase_for in rouh/browsing.py, the shop lines in tests/e2e/conftest.py and rouh/testing/browser.py, and this manifest. The relay itself runs on rouh.land (deploy/shop-relay/README.md says how to stop it)."
+    "remove": "Turn the switch shop_catalog off in Evolution, Mutations, and Rouh browses shops as before. To remove it for good: rouh/shop_catalog.py, the shop_catalog tool and _shop_catalog in rouh/tools.py (and its strip in _only_the_models), its lines in rouh/toolsearch.py, rouh/untrusted.py, rouh/toolsides.py, rouh/worklabel.py and rouh/job_policy.py, the Shopify Catalog service in rouh/service_keys.py, productsBlock in rouh/static/app/cards.js with its .shc- rules in rouh/static/app.css and its line in protocol.d.ts, rouh/shop_checkout.py, rouh/shop_mcp.py, rouh/web/shop.py with its three routes in rouh/project/urls.py, rouh/models/shop.py (table shop_connections), rouh/ucp.py, rouh/testing/fake_ucp_shop.py and deploy/shop-relay/, the shopify_agent service in rouh/service_keys.py, Desk.purchase_for in rouh/browsing.py, the shop lines in tests/e2e/conftest.py and rouh/testing/browser.py, and this manifest. The relay itself runs on rouh.land (deploy/shop-relay/README.md says how to stop it)."
   },
   "uses": {
     "tools": [

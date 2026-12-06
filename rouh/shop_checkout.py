@@ -4,7 +4,7 @@ Petar, 5 December 2026, in "Shopify Catalog Shopping", choosing "option 1": ever
 its own install, while Shopify approves one agent per key and published agent profile. So Rouh, the
 project, registers once with Shopify as one agent platform, and every Rouh sends the checkouts it is
 asked to make through that agent: Rouh's checkout relay (`deploy/shop-relay/`), held by whoever
-holds Rouh's agreement with Shopify (BigBongo now, the foundation of task 129 later; the relay's
+holds Rouh's agreement with Shopify (TwoGears EOOD now, the foundation of task 129 later; the relay's
 settings, never this code). Option 2 stays a setting: a Rouh may use a Shopify key and an agent
 profile of its own instead (Anatomy, Connections, Keys, "Shopify checkout with your own agent").
 
@@ -73,13 +73,20 @@ class Unavailable(Exception):
 
 @dataclass
 class Way:
-    kind: str            # "own", "relay" or "browser"
+    kind: str            # "shop", "own", "relay" or "browser"
     why: str = ""        # why not the protocol, for "browser"
     holder: str = ""     # whose agent pays: the relay's holder, or "your own Shopify key"
+    #: Sign in with Shop is offered and this person has not signed in yet (`rouh/shop_mcp.py`).
+    signin: bool = False
 
     @property
     def protocol(self) -> bool:
         return self.kind in ("own", "relay")
+
+    @property
+    def shop(self) -> bool:
+        """Through Shop MCP, with the person's own Shop account, paid with Shop Pay."""
+        return self.kind == "shop"
 
 
 def relay_url() -> str:
@@ -212,7 +219,30 @@ def forget_status() -> None:
 
 
 def way(who) -> Way:
-    """How this Rouh would pay for a product from Shopify's catalog now."""
+    """How this Rouh would pay for a product from Shopify's catalog now: through Shop MCP with the
+    person's own Shop account when they signed in with Shop (`rouh/shop_mcp.py`), else as before,
+    saying when Sign in with Shop is offered."""
+    w = _way(who)
+    if w.kind == "own" or not relay_on():
+        return w
+    try:
+        from . import relay, shop_mcp
+
+        if relay.chose_connected() is False:
+            return w
+        org = str(getattr(who, "org_id", "") or "")
+        _identity(org)
+        if not shop_mcp.signin_open(org)[0]:
+            return w
+        if shop_mcp.signed_in(who):
+            return Way("shop", holder="your Shop account")
+        w.signin = w.kind == "browser"
+    except Exception:  # noqa: BLE001 - Sign in with Shop is an extra, never a reason to stop
+        log.debug("shop: whether Sign in with Shop is offered could not be read", exc_info=True)
+    return w
+
+
+def _way(who) -> Way:
     if own_set():
         return Way("own", holder="your own Shopify key")
     if not relay_on():
@@ -349,6 +379,10 @@ async def buy(who, chat: str, desk, p: dict, *, quantity: int = 1) -> str:
         return untrusted.ours(f"Not bought again: the purchase on {site} already has a payment "
                               f"(charge #{purchase.charge_id}). Say what became of it.")
     w = await asyncio.to_thread(way, who)
+    if w.shop:
+        return untrusted.ours("Not bought this way: ‹owner› is signed in with Shop, so it is bought with "
+                              "their Shop account. Call shop_catalog checkout for it, show the total, and "
+                              "pay with shop_catalog pay only after their yes to that exact total.")
     if not w.protocol:
         return untrusted.ours(browser_text(p, w.why))
     org = str(who.org_id)
