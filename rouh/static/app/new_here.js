@@ -2594,8 +2594,24 @@ if (warmOn('chat_find')) {
       if (myq && !myq.hidden) { if (b.parentNode !== myq) myq.insertBefore(b, myq.firstChild); bar.hidden = true; }
       else if (b.parentNode !== bar) bar.appendChild(b);
     };
+    // On an iPad and a desk the icon stands at the right end of the Included content row, wherever the
+    // title row above it ends.
+    var place = function () {
+      var rs = $('readingStrip');
+      if (!rs) return;
+      var top = rs.offsetTop + 'px';
+      [$('myQuestions'), bar].forEach(function (row) { if (row) row.style.setProperty('--strip-top', top); });
+    };
+    var rsEl = $('readingStrip');
+    var crumbEl = document.querySelector('.panel-transcript > .crumb');
+    if (typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(place);
+      if (rsEl) ro.observe(rsEl);
+      if (crumbEl) ro.observe(crumbEl);
+    }
     var dt = 0;
-    new MutationObserver(function () { window.clearTimeout(dt); dt = window.setTimeout(draw, 800); }).observe(tr, { childList: true });
+    new MutationObserver(function () { window.clearTimeout(dt); dt = window.setTimeout(function () { draw(); place(); }, 800); }).observe(tr, { childList: true });
+    window.setTimeout(place, 900);
     window.setTimeout(draw, 900);
   }());
 }

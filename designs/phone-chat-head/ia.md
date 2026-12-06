@@ -8,4 +8,4 @@
   - Search: the box with an X inside on the right that clears it, then the count with Older and Newer, then where the match is;
   - List messages: a scrollable list of the person's messages, newest first; pressing one closes the sheet and goes to it.
 - Old home -> new home: Your questions (row 2) -> List messages tab of the Find sheet. Find's x -> Done in the tab row.
-- Desk: unchanged.
+- iPad (900 px and wider) and desk: the two rows are in the page's flow, not floating. Row 2's search icon sits at the right end of the Included content row (its own small row, right-aligned, when there is no pill). Find opens at the top of the conversation in place of both rows, with the same tabs, Done, clear cross and list. Under 900 px (an iPad held upright, a phone) the phone's layout applies.

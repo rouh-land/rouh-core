@@ -9,17 +9,19 @@
 
 His goal: "Debug missing title, add visible area under iPhone status bar, gain more space on the normal page by removing 'your questions' and grouping those under a minimal search icon as they represent one journey of finding something. More space without cutting out functionality."
 
+5. (Later the same day) "Oh, and btw, make it as close as possible to this on iPad/desktop too." This replaces "a desk is not changed".
+
 ## What this is
 The top of a conversation in Rouh on a phone (390 px, the iPhone app's web view, edge to edge): two floating rows over the words, and the Find sheet they open.
 
 ## Who comes here, and how often
-The owner, many times a day, on an iPhone, often typing with the keyboard up. A desk is not changed by this work.
+The owner, many times a day, on an iPhone, often typing with the keyboard up; also on an iPad and a desk, where the same head and Find sheet apply as near as their layout allows.
 
 ## The journeys
 See journeys.md (5).
 
 ## Freedom
-The phone's head and Find sheet may be rethought. The desk stays as it is.
+The head and Find sheet may be rethought, at every width.
 
 ## Must keep
 - Title row: the chat's name, its dots menu, the fork's cross, the canvas button, all where they are now.

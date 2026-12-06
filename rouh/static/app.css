@@ -13683,6 +13683,7 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
   .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn { position: relative; z-index: 1; width: 30px; padding: 0;
     justify-content: center; margin-right: 6px; }
   .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn span { display: none; }
+.calm-myq > .warm-find-btn, .calm-myq .warm-find-btn { margin: 0 0 0 auto; }
   .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn::after { inset: -8px -4px; }
   /* Room above the first message too, so the first match can come out from under the Find row. */
   .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .transcript { scroll-padding-top: calc(var(--top-air) + var(--top-chip) + 150px);
@@ -13711,9 +13712,87 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
       the search icon, and the questions are the second tab of Find.
    4. Open, Find takes the place of both rows: one line of tabs, Search and List messages, with Done at its
       end, the box with a cross in it that clears it, and the list of his own messages, newest first.
-   A desk is unchanged: the tabs, the clear cross and the list are not drawn there. */
-.warm-find-tabs, .warm-find-clear, .warm-find-listpane { display: none; }
-.warm-find-box { display: contents; }
+   The same on an iPad and a desk, as near as their layout allows (Petar, the same day: "make it as close as
+   possible to this on iPad/desktop too"): there the head is two rows in the page's flow, so the search icon
+   sits at the right end of the Included content row, and Find, open, takes the place of both. */
+
+/* 3. The row: Your questions is the second tab of Find, and Find is one round icon. */
+#myQuestionsBtn, #myQuestionsList { display: none; }
+.calm-myq > .warm-find-btn {
+  width: 32px; height: 32px; min-height: 0; padding: 0; justify-content: center; border-radius: 999px;
+}
+.calm-myq > .warm-find-btn span { display: none; }
+.calm-myq > .warm-find-btn, .calm-myq .warm-find-btn { margin: 0 0 0 auto; }
+.calm-myq > .warm-find-btn { position: relative; }
+.calm-myq > .warm-find-btn::after { content: ''; position: absolute; inset: -6px; }
+
+/* 4. Find open: both rows give way to its sheet. */
+.col-chat:has(#chatFind:not([hidden])) .crumb,
+.col-chat:has(#chatFind:not([hidden])) .reading-strip,
+.col-chat:has(#chatFind:not([hidden])) .calm-myq,
+.col-chat:has(#chatFind:not([hidden])) .chat-self > .fork-x { display: none; }
+.warm-find > .ask-quote-x { display: none; }
+.warm-find-tabs {
+  display: flex; align-items: center; gap: 4px; flex: 1 1 100%; min-width: 0;
+  border-bottom: 1px solid var(--line-soft); margin: -2px 0 0;
+}
+.warm-find-tab {
+  min-height: 44px; padding: 0 12px; margin-bottom: -1px; font: inherit; font-size: 14px; font-weight: 600;
+  color: var(--dim); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
+}
+.warm-find-tab:hover { color: var(--text); }
+.warm-find-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.warm-find-tab:focus-visible, .warm-find-done:focus-visible, .warm-find-clear:focus-visible, .warm-find-msg:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-s);
+}
+.warm-find-done {
+  margin-left: auto; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600;
+  color: var(--accent); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
+}
+.warm-find-done:hover { background: var(--accent-soft); }
+.warm-find-box { display: block; position: relative; flex: 1 1 260px; min-width: 0; }
+.warm-find-box > .warm-find-q { width: 100%; padding-right: 48px; }
+.warm-find-clear {
+  display: grid; place-items: center; position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0;
+  color: var(--dim); background: none; border: 0; cursor: pointer;
+}
+.warm-find-clear[hidden] { display: none; }
+.warm-find-clear > span {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
+  background: var(--line); color: var(--text);
+}
+.warm-find-clear:hover > span { background: var(--dim); color: var(--bg); }
+/* List messages: the box, the count and the steps make way for the list, which scrolls inside the sheet. */
+.warm-find[data-tab="list"] > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
+.warm-find-listpane { display: block; flex: 1 1 100%; min-width: 0; }
+.warm-find-listpane[hidden] { display: none; }
+.warm-find-list {
+  list-style: none; margin: 0; padding: 0;
+  max-height: min(60vh, calc(var(--screen-h, 100dvh) - 220px)); overflow-y: auto; overscroll-behavior: contain;
+}
+.warm-find-list > li + li { border-top: 1px solid var(--line-soft); }
+.warm-find-msg {
+  display: block; width: 100%; min-height: 44px; padding: 10px; text-align: left; font: inherit; font-size: 14px;
+  line-height: 1.4; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
+}
+.warm-find-msg:hover { background: var(--accent-soft); }
+.warm-find-none { padding: 12px 10px; font-size: 14px; color: var(--dim); }
+.warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
+
+/* An iPad and a desk: the search icon at the right end of the Included content row, and the sheet at the top
+   of the conversation, in the flow, where the two rows were. */
+@media (min-width: 900px) {
+  .panel-transcript:has(> #readingStrip:not([hidden])) > .calm-myq {
+    position: absolute; z-index: 3; right: 12px; top: var(--strip-top, 41px); height: 32px;
+    padding: 0; border: 0; background: none; align-items: center;
+  }
+  .panel-transcript:has(> #readingStrip:not([hidden])) > .reading-strip { padding-right: 56px; }
+  .panel-transcript:has(> #readingStrip[hidden]) > .calm-myq { padding: 4px 12px; }
+  .calm-myq > .warm-find-btn { color: var(--dim); background: var(--panel-2); border: 1px solid var(--line); }
+  .calm-myq > .warm-find-btn:hover, .calm-myq > .warm-find-btn[aria-expanded="true"] { color: var(--text); border-color: var(--dim); }
+  .warm-find { padding: 6px 12px 8px; }
+}
+
 @media (max-width: 899px) {
   /* 1. The row on top, placed from where the page is. */
   .crumb { top: calc(var(--screen-top, 0px) + env(safe-area-inset-top, 0px)); }
@@ -13742,75 +13821,29 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
   .app[data-pane="chat"]:not(.projects-open) .col-chat:has(#chatTabs[hidden]) #transcript .turn.user {
     scroll-margin-top: calc(var(--sa-t) + var(--top-air) * 2 + var(--top-chip) * 2 + var(--top-gap, 6px) + 16px);
   }
-
-  /* 3. The row: the Included content pill on the left, the search icon alone on the right. */
-  .col-chat:has(#chatTabs[hidden]) #myQuestionsBtn,
-  .col-chat:has(#chatTabs[hidden]) #myQuestionsList { display: none; }
-  .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn {
-    width: 32px; height: 32px; margin-right: 3px; border-radius: 999px;
+  /* The head's pills nearly solid, so the words passing under them never read through the title (his
+     screenshot: the chat's words over "Native app safe-area fixes"); the blur stays for the edges. */
+  .crumb .crumb-project, .crumb .crumb-act, #canvasToggle, .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn,
+  .col-chat:has(#chatTabs[hidden]) .reading-strip-pill, .col-chat.stripped:has(#chatTabs[hidden]) .chat-self > .fork-x {
+    background: color-mix(in srgb, var(--panel-2) 97%, transparent);
   }
+  /* The title row's circles are 38 across and take a press across 44. */
+  .crumb .crumb-act { position: relative; }
+  .crumb .crumb-act::after, #canvasToggle::after { content: ''; position: absolute; inset: -3px; border-radius: 999px; }
+  /* The search icon in line with the canvas glyph above it. */
+  .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn { width: 32px; height: 32px; margin-right: 3px; }
   .col-chat:has(#myQuestions:not([hidden])) .reading-strip,
   .col-chat.stripped .chat-self:has(> .fork-x):has(#myQuestions:not([hidden])) .reading-strip {
     max-width: calc(100% - 60px);
   }
-
-  /* 4. Find open: both rows give way to its sheet. */
-  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .crumb,
-  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .reading-strip,
-  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .calm-myq,
-  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .fork-x,
-  .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .chat-self > .fork-x { display: none; }
+  /* The sheet floats over the conversation in the room the two rows had. */
   body:has(#chatFind:not([hidden])):has(> .app[data-pane="chat"]) #canvasToggle { display: none; }
   .col-chat:has(#chatTabs[hidden]) .warm-find {
     top: var(--top-air); left: 8px; right: 8px; gap: 6px 6px;
     box-shadow: 0 8px 24px color-mix(in srgb, #000 28%, transparent);
   }
-  .col-chat:has(#chatTabs[hidden]) .warm-find > .ask-quote-x { display: none; }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-tabs {
-    display: flex; align-items: center; gap: 4px; flex: 1 1 100%; min-width: 0;
-    border-bottom: 1px solid var(--line-soft); margin: -2px 0 0;
-  }
-  .warm-find-tab {
-    min-height: 44px; padding: 0 12px; margin-bottom: -1px; font: inherit; font-size: 14px; font-weight: 600;
-    color: var(--dim); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
-  }
-  .warm-find-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-  .warm-find-tab:focus-visible, .warm-find-done:focus-visible, .warm-find-clear:focus-visible, .warm-find-msg:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-s);
-  }
-  .warm-find-done {
-    margin-left: auto; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600;
-    color: var(--accent); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
-  }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-box { display: block; position: relative; flex: 1 1 100%; min-width: 0; }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-box > .warm-find-q { width: 100%; padding-right: 48px; font-size: 16px; }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-clear {
-    display: grid; place-items: center; position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0;
-    color: var(--dim); background: none; border: 0; cursor: pointer;
-  }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-clear[hidden] { display: none; }
-  .warm-find-clear > span {
-    display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
-    background: var(--line); color: var(--text);
-  }
-  /* List messages: the box, the count and the steps make way for the list, which scrolls inside the sheet. */
-  .col-chat:has(#chatTabs[hidden]) .warm-find[data-tab="list"] > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) {
-    display: none;
-  }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-listpane { display: block; flex: 1 1 100%; min-width: 0; }
-  .col-chat:has(#chatTabs[hidden]) .warm-find-listpane[hidden] { display: none; }
-  .warm-find-list {
-    list-style: none; margin: 0; padding: 0;
-    max-height: min(60vh, calc(var(--screen-h, 100dvh) - 220px)); overflow-y: auto; overscroll-behavior: contain;
-  }
-  .warm-find-list > li + li { border-top: 1px solid var(--line-soft); }
-  .warm-find-msg {
-    display: block; width: 100%; min-height: 44px; padding: 10px; text-align: left; font: inherit; font-size: 14px;
-    line-height: 1.4; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer;
-  }
-  .warm-find-msg:hover { background: var(--accent-soft); }
-  .warm-find-none { padding: 12px 10px; font-size: 14px; color: var(--dim); }
-  .warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-box { flex-basis: 100%; }
+  .col-chat:has(#chatTabs[hidden]) .warm-find-box > .warm-find-q { font-size: 16px; }
   /* The conversation keeps room for the sheet over it, so the first match can come out from under it. */
   .col-chat:has(#chatTabs[hidden]):has(#chatFind:not([hidden])) .transcript {
     scroll-padding-top: calc(var(--sa-t) + var(--top-air) + 190px);

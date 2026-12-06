@@ -106,6 +106,14 @@ mark.now { background: var(--accent); color: var(--panel); }
 .phone.typing .words { bottom: 420px; }
 .phone.finding .row1, .phone.finding .row2 { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* A desk: the rows are in the flow over the conversation, no clock, no keyboard. */
+.phone.desk { max-width: none; border-radius: 12px; }
+.wrap:has(.phone.desk) { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
+.phone.desk .sbar { display: none; }
+.phone.desk { --sa-t: 0px; }
+.phone.desk .words { -webkit-mask-image: none; mask-image: none; }
+.phone.desk .row1 .pill, .phone.desk .ctx { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.phone.desk .row1 { border-bottom: 1px solid var(--line-soft); padding-bottom: 6px; }
 @media (prefers-reduced-motion: no-preference) { .turn { transition: outline-color .2s; } }
 </style>
 </head>
@@ -120,6 +128,7 @@ mark.now { background: var(--accent); color: var(--panel); }
       <button type="button" data-state="search" aria-pressed="false">Search</button>
       <button type="button" data-state="list" aria-pressed="false">List messages</button>
       <button type="button" data-state="nocontext" aria-pressed="false">No context pill</button>
+      <button type="button" data-state="desk" aria-pressed="false">Desk width</button>
     </div>
   </section>
   <div class="phone" id="phone">
@@ -217,6 +226,7 @@ document.querySelectorAll('[data-state]').forEach(b => b.addEventListener('click
   if (s === 'search') { open('find'); phone.classList.add('typing'); $('kb').hidden = false; q.value = 'title'; q.dispatchEvent(new Event('input')); }
   if (s === 'list') open('list');
   document.querySelector('.row2 > button:first-child').hidden = s === 'nocontext';
+  phone.classList.toggle('desk', s === 'desk');
 }));
 </script>
 </body>

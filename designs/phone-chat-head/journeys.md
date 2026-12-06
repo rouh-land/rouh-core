@@ -9,3 +9,5 @@ Petar's own four points are the spine, in his order. Most frequent: 1 and 3.
 5. **Get out of Find**. Starts: the Find sheet. Question: "how do I get my chat back?" Data: Done in the tab row. Action: Done or Escape. Target: 1 press; both rows come back.
 
 Must-keep items these touch: the title row, the context pill, Find's count and Older/Newer, the list of my questions.
+
+The same journeys 3, 4 and 5 on an iPad and a desk, with the same targets (Petar's follow-up: "as close as possible to this on iPad/desktop too").

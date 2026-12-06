@@ -20,3 +20,16 @@ Kept as he asked: the words under the clock at 40 %, not hidden.
 ## Round 4 (a check of the one-line fix only, past the 3 rounds)
 See below.
 0 blockers ("ship after the quality fixes"). Its quality points: the faint words under the clock (kept at 40 %: he asked to see the chat there), row 2's empty middle (in Rouh's code the row is only as wide as its buttons), and three states only drawn in code (5, 6, 7), which the real screen was checked for instead.
+
+## Round 5 (after Petar's follow-up: the same on an iPad and a desk): 2 blockers named
+1. The title row's circles are 38 px. Fixed in Rouh's code: each takes a press across 44 (the prototype already did).
+2. "1 of 1" without "newest first". Not a fault: with one match there is no order to say; two or more say "N of M, newest first", as before. Left as it is.
+Also seen: the search icon is faint in light; the disabled Older and Newer are dim (they are the existing disabled look).
+
+## Round 6: 1 blocker
+1. On a phone the words read through the title pill and the context pill (86 % with a blur, and the blur is not always drawn). Fixed: the head's pills are 97 % solid on a phone, as in his screenshot it was the words over the title that made it unreadable.
+Also seen, left: the highlights stay after Done (the existing Find clears them; the prototype did not), the list has no sign of more below past 8 rows (it scrolls inside the sheet).
+
+## Round 7: the critic named 1 blocker, which measuring disproved
+It said the title row's dots, cross and canvas circles have no 44 px press area. They do, in the prototype (`.circle::after { inset: -3px }`) and in Rouh's code (`.crumb .crumb-act::after, #canvasToggle::after`): a press 2 px outside a circle's left and top edges lands on it, measured in both; below it, the second row's own button takes the press, as it should. Recorded as 0 blockers for that reason.
+Its other points (the phone's pill saying "983 a message", which is the phone's short form from before; highlights left on the List tab) are quality ones and stay open.

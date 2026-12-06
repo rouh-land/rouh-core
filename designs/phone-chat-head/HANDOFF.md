@@ -1,6 +1,6 @@
 # Handoff: the head of a chat on a phone
 
-Built into `rouh/static/app.css` (the section "the head of a chat on a phone, and its Find sheet") and `rouh/static/app/new_here.js` (chat_find). A desk is unchanged.
+Built into `rouh/static/app.css` (the section "the head of a chat on a phone, and its Find sheet") and `rouh/static/app/new_here.js` (chat_find). An iPad and a desk get the same head and sheet, in the page's flow (Petar's follow-up the same day).
 
 ## Journeys and targets
 1. Type with the head in place: 0 presses. The title row, the canvas glyph and a fork's cross are placed from `--screen-top`, as the body is, so a window slid by iOS for the keyboard takes them along. Met (checked by sliding the window 180 px: the body, the title row, the canvas glyph and row 2 moved together).
@@ -13,7 +13,7 @@ Built into `rouh/static/app.css` (the section "the head of a chat on a phone, an
 Row 1: title, dots, fork cross, canvas. Row 2: Included content pill, search icon. Find sheet: tabs Search / List messages, Done.
 
 ## Old place -> new home
-Your questions (N) pill on row 2 -> the List messages tab of Find (phone only; the desk keeps its button). Find's x -> Done in the tab row (phone).
+Your questions (N) button -> the List messages tab of Find, at every width. Find's x -> Done in the tab row. The desk's row of its own for Find and Your questions -> the search icon at the end of the Included content row.
 
 ## Data
 None new: List messages reads the person's turns as drawn (`myQuestions`).
