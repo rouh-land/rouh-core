@@ -59,15 +59,15 @@
     return c.from || 'A withheld number';
   }
   /* The caller's name as an element: a name they only said on the call carries a plain note that
-     nobody checked it, never a bare "(says)" (trial problem 11555). */
+     nobody checked it, never a bare "(says)" (trial problems 11555, 12515). */
   function whoEl(c) {
     var w = el('span', 'pcl-who', who(c));
     if (c.caller_kind !== 'owner' && !c.caller_name && c.said_name) {
-      w.appendChild(el('span', 'pcl-who-note', 'Name given by the caller, not checked'));
+      w.appendChild(el('span', 'pcl-who-note', 'Name the caller gave'));
     }
     return w;
   }
-  var OUTCOME = { message: 'Message', answered: 'Answered', transferred: 'Handed over', fallback: 'Trouble',
+  var OUTCOME = { message: 'Message', answered: 'Answered, no message', transferred: 'Handed over', fallback: 'Trouble',
                   failed: 'Failed', missed: 'Missed', plain: 'Plain answer', live: 'On the line' };
 
   function call(method, url, body) {
