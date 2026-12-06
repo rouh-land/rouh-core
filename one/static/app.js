@@ -1002,7 +1002,8 @@
       case "run.hardware": return ["Graphics card", b.given && b.given.length ? "given to this run" : `locked out${b.why ? `: ${b.why}` : ""}`, b.given && b.given.length ? "good" : ""];
       // A box the person named for this run, put in its folder; never what is in it.
       case "run.boxes": return ["Handed boxes", `${(b.numbers || []).map((n) => `box ${n}`).join(", ")}, as files in .secrets`, "person"];
-      case "run.boxes-shredded": return ["Boxes shredded", b.shredded ? `${b.shredded} file${b.shredded === 1 ? "" : "s"} overwritten and deleted` : "nothing was left to shred", "good"];
+      // Only the run's own copies, the files in .secrets; the boxes themselves stay on the Boxes page.
+      case "run.boxes-shredded": return ["Box copies deleted", b.shredded ? `the run's ${b.shredded === 1 ? "copy" : `${b.shredded} copies`} in .secrets, overwritten and deleted; the boxes themselves are kept` : "no copy was left to delete", "good"];
       // A run's first prompt is the person's request with the program's own
       // instructions after a line of three dashes; only the request is theirs.
       case "agent.prompted": return ["Told", String(b.text || "").split("\n---\n")[0]];

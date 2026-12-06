@@ -440,7 +440,7 @@ def brief_lines(handed: dict) -> str:
     if not lines:
         return ""
     return ("Boxes handed to you. The person named these boxes for this job. Each is a file in the "
-            "folder you start in, readable only by you, and it is shredded when you finish. Use them "
+            "folder you start in, readable only by you, and this copy is deleted when you finish (the person's box itself stays). Use them "
             "as your agent instructions say for a box handed to a job: never print or log what is in "
             "one, and feed it in only through stdin or a file.\n" + "\n".join(lines))
 

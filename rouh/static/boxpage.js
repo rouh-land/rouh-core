@@ -248,7 +248,7 @@
     head.appendChild(num);
     head.appendChild(el('h5', 'bx-title', b.label || 'Box ' + b.number));
     head.appendChild(el('span', 'bx-pill bx-pill-' + b.kind, b.kind_said));
-    head.appendChild(el('span', 'bx-when', when(b.made_at)));
+    head.appendChild(el('span', 'bx-when', 'Saved ' + when(b.made_at)));
     li.appendChild(head);
 
     if (shown) {
@@ -274,9 +274,10 @@
     // Its last hand-over to a job, as a file it never read aloud (rouh/boxes.py, for_job).
     if (b.used_at) {
       var used = el('p', 'bx-given bx-used');
-      used.appendChild(el('span', '', 'Last used by a job ' + when(b.used_at) +
-        (b.used_ended === 'shredded' ? ', and shredded when it ended' :
-          b.used_ended === 'expired' ? ', never collected' : '')));
+      // `shredded` is only the job's own copy of the box, a file in its folder; the box stays here.
+      used.appendChild(el('span', '', 'Last used by a job on ' + when(b.used_at) +
+        (b.used_ended === 'shredded' ? '. The job’s copy was deleted when it ended; this box is still here.' :
+          b.used_ended === 'expired' ? '. The job never collected it; this box is still here.' : '.')));
       if (b.used_run) {
         used.appendChild(button('bx-link', 'Open the job', function () {
           if (host().go) { host().go('/run/' + encodeURIComponent(b.used_run)); }
@@ -375,9 +376,8 @@
           'whenever you want one, or fill the one above.'));
       } else {
         sec.appendChild(el('p', 'bx-hint', 'Rouh never sees what is in a box, or its name. To give it ' +
-          'one, say its number: “open box ' + list[0].number + '”. To let a job use one without Rouh ' +
-          'reading it, name the box, by number or name, when you ask for the job: it gets the box as a ' +
-          'file, shredded when the job ends.'));
+          'one, say its number: “open box ' + list[0].number + '”. Name a box when you ask for a job, and ' +
+          'the job gets its own copy, deleted when it ends; the box stays here.'));
         var ul = el('ul', 'bx-list');
         list.forEach(function (b) { ul.appendChild(row(b)); });
         sec.appendChild(ul);

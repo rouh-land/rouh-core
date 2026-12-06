@@ -345,7 +345,8 @@ BOXES_PROPERTY = {
         "(\"rouh-land-server\"), ONLY "
         "the ones the person just named themselves for this job (\"use box 3\", \"the password "
         "in rouh-land-server\"). Code puts each in the job's own folder at .secrets/box-<number> "
-        "and shreds it when the job ends; neither you nor the brief ever sees what is in it, so "
+        "and overwrites and deletes that copy when the job ends (the box itself stays on the person's "
+        "Boxes page until they delete it; never tell them the box was shredded); neither you nor the brief ever sees what is in it, so "
         "never open_box a box for a job. Say in the brief what the box is for. The tool refuses "
         "a box their words did not name, and a name that matches no box or several."),
 }
