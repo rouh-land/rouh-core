@@ -2366,7 +2366,7 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
   }
   .app .canvas-layer.settings-view { padding-bottom: 12px; }
   .app .canvas-layer.run-view {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(12px + var(--sa-b, env(safe-area-inset-bottom, 0px)));
   }
   /* And at the foot whether or not the run's words fill the screen. */
   .app .run-view > .one-foot { margin-top: auto; }
@@ -8550,11 +8550,11 @@ a.att-name:hover { text-decoration: underline; }
      through at the foot of the screen. */
   .canvas {
     grid-area: pane; min-width: 0; min-height: 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: var(--sa-b, env(safe-area-inset-bottom, 0px));
   }
   /* A layer is laid against the padding box and a padding cannot move it, so
      a run, the tasks and the list of chats are lifted by the same inset. */
-  .canvas-layer { bottom: env(safe-area-inset-bottom, 0px); }
+  .canvas-layer { bottom: var(--sa-b, env(safe-area-inset-bottom, 0px)); }
   /* The projects are the one pane here, the same way the conversation and
      the canvas each are. `grid-area` on its own leaves the explicit row and
      column a wide screen gave it, and a named area with a line number still
@@ -8679,7 +8679,7 @@ a.att-name:hover { text-decoration: underline; }
   .composer {
     flex: 0 0 auto;
     padding: 8px 10px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(8px + var(--sa-b, env(safe-area-inset-bottom, 0px)));
     background: var(--bg-2);
     border-top: 1px solid var(--line);
   }
@@ -11521,7 +11521,7 @@ button.tc-fold[aria-expanded="true"]::before { transform: rotate(45deg); top: 7p
 }
 .app .canvas-layer.settings-view { padding-bottom: 12px; }
 .app .canvas-layer.run-view {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(12px + var(--sa-b, env(safe-area-inset-bottom, 0px)));
 }
 /* The circle is a target for a finger, so 66 across, and round at every
    size it passes through on its way to being the row, which is a pill. */
@@ -13554,6 +13554,11 @@ body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn 
   --sa-b: env(safe-area-inset-bottom, 0px);
   --sa-l: env(safe-area-inset-left, 0px);
 }
+/* With an on-screen keyboard up the foot of the page is the top of the keys,
+   and the home indicator is under them: no room is kept for it then, or the
+   text box floats a band of nothing above the keyboard (Petar, 6 December
+   2026). setScreenHeight() in app/controls.js puts the class on. */
+html.kb-up { --sa-b: 0px; }
 /* The open orb's controls, and a finger's worth to press round each 30 px circle. */
 .orb-close { top: calc(8px + var(--sa-t)); right: calc(10px + var(--sa-r)); }
 .orb-cog { top: calc(8px + var(--sa-t)); right: calc(48px + var(--sa-r)); }

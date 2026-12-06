@@ -1558,6 +1558,8 @@ function screenMetrics() {
   var vv = window.visualViewport;
   if (!vv) return;
   var root = document.documentElement;
+  // The visible height with no keyboard up, read whenever nobody is typing.
+  var fullHeight = 0;
 
   function setScreenHeight() {
     /* Zoomed in, by a pinch or by Safari deciding a field wanted a closer
@@ -1585,6 +1587,18 @@ function screenMetrics() {
     var m = screenMetrics();
     root.style.setProperty('--screen-h', m.seen + 'px');
     root.style.setProperty('--screen-top', m.top + 'px');
+    /* Whether an on-screen keyboard is up, for the stylesheet: the foot of
+       the page is then the top of the keyboard, not the foot of the glass,
+       and the home indicator's room under the text box is a band of nothing
+       between the two. Petar, 6 December 2026, an iPhone in General Chat:
+       "Why do we have that empty space there?" - iOS keeps
+       `safe-area-inset-bottom` at 34 with the keyboard up. The height with
+       nobody typing is the yardstick, because with
+       `interactive-widget=resizes-content` (and in an app whose web view is
+       resized for the keyboard) the layout viewport shrinks too. */
+    var typing = typingHere();
+    if (!typing) fullHeight = m.seen;
+    root.classList.toggle('kb-up', typing && fullHeight - m.seen > 120);
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
     growInput();
