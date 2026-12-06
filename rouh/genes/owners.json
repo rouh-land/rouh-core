@@ -812,6 +812,7 @@
   "browser": {
    "files": [
     "rouh/browsing.py",
+    "rouh/browser_files.py",
     "rouh/checkout_fields.py",
     "rouh/browser_handoff.py",
     "rouh/fetchfallback.py",

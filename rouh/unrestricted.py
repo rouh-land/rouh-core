@@ -693,6 +693,7 @@ NO_UNDO = {
     "deploy_myself": "No undo here: a deploy is put back by deploying the commit before it.",
     "improve_myself": "No undo here: a change to Rouh is put back by reverting its commit.",
     "share_drive_file": "No undo here: take the access away again with take_off_files.",
+    "browser": "No undo here: a file put into a site's page is that site's; remove it there.",
 }
 
 

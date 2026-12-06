@@ -189,9 +189,8 @@ ACTIONS = ("open", "look", "click", "type", "select", "press", "back",
            "hand_over", "close", "fill_password", "upload")
 
 #: What `upload` puts into one page at most: ten files, 50 MB in all (the most Playwright
-#: hands a page from outside it).
-UPLOAD_FILES = 10
-UPLOAD_BYTES = 50 * 1024 * 1024
+#: hands a page from outside it), held in `rouh/browser_files.py`.
+from .browser_files import MOST_BYTES as UPLOAD_BYTES, MOST_FILES as UPLOAD_FILES  # noqa: E402,F401
 
 #: What a page's `autocomplete` says when a field holds something Rouh must
 #: never type: a password, a one-time code, a card's number or its code, and
@@ -1424,9 +1423,14 @@ class Desk:
 
     # --- Rouh's side -------------------------------------------------------
 
-    async def act(self, who, chat: str, args: dict) -> str:
+    async def act(self, who, chat: str, args: dict, *, picked=None) -> str:
         """One `browser` tool call. Returns the page, boxed as somebody
-        else's words, or a sentence of Rouh's own (`untrusted.ours`)."""
+        else's words, or a sentence of Rouh's own (`untrusted.ours`).
+
+        `picked` is what an upload puts into the page, already judged Rouh's own
+        (`rouh/browser_files.py`); nothing else is ever uploaded."""
+        if picked is not None:
+            args = {**(args or {}), "_picked": picked}
         if who is None:
             return untrusted.ours(
                 "There is nobody signed in on this turn, so there is no browser to use.")
@@ -2085,35 +2089,46 @@ class Desk:
             "over, or ask them, and say exactly what this step is.")
 
     async def _upload(self, errand: Errand, target, name: str, args: dict) -> str:
-        """Put files of the person's own file store into a page's upload field.
+        """Put some of Rouh's own files into a page's upload field.
 
         The browser runs in a box of its own with no files of the person's in it
-        (`Jail`), so its own file picker has nothing to choose from, and a person who
-        takes it over cannot pick one either. Petar, 6 December 2026, publishing Rouh in
-        Your Browser: the live browser registered the Chrome Web Store account and then
-        could not give the store its zip. So Rouh's side reads the file and hands its
-        bytes to the page (Playwright's payloads, put into the field inside the page),
-        and the box stays shut. Only files on the person's own list in the store
-        (`rouh/filestore.py`), by their id, at most `UPLOAD_FILES` and `UPLOAD_BYTES`.
+        (`Jail`, or the browser container), so its own file picker has nothing to choose
+        from, and a person who takes it over cannot pick one either. Petar, 6 December
+        2026, publishing Rouh in Your Browser: the live browser registered the Chrome Web
+        Store account and then could not give the store its zip; "you should be able to
+        uplaod the extension. you run and build the files". So Rouh's side reads the
+        files and hands their bytes to the page (Playwright's payloads, put into the
+        field inside the page), and the box stays shut.
+
+        Which files may go is `rouh/browser_files.py`'s alone: Rouh's files (the store,
+        the person's own only), the tasks' folders, the old attachments and Drive, never
+        a key or a secret, at most `UPLOAD_FILES` and `UPLOAD_BYTES`. The tool resolves
+        them (Drive needs its Google connection) and hands them in as `_picked`. A button
+        that opens the picker is pressed under the same guard as any click. Only the file
+        is set: the button that then uploads, publishes or submits is a click of its own.
+        Each upload is a line of What Rouh did, with the files and the site.
         """
-        given = args.get("files") if args.get("files") is not None else args.get("file")
-        ids = [str(x).strip() for x in (given if isinstance(given, list) else [given])
-               if str(x or "").strip()]
-        if not ids:
-            return untrusted.ours(
-                "Upload needs file: the id of a file in the person's files (rouh-files "
-                "list gives each id), or files: a list of them.")
-        if len(ids) > UPLOAD_FILES:
-            return untrusted.ours(f"Upload takes at most {UPLOAD_FILES} files at a time.")
-        got = await asyncio.to_thread(_own_files, errand.org_id, errand.user_id, ids)
-        if isinstance(got, str):
-            return untrusted.ours(got)
-        names = ", ".join(f["name"] for f in got)
-        site = _bare(_page_url(errand.page))
+        from . import browser_files
+
+        got = args.get("_picked")
+        if got is None:
+            given = args.get("files") if args.get("files") is not None else args.get("file")
+            try:
+                got = await browser_files.pick_all(self.cfg, None, given,
+                                                   (errand.org_id, errand.user_id))
+            except browser_files.NotOurs as exc:
+                return untrusted.ours(f"Not uploaded: {exc}.")
+        if not got:
+            return untrusted.ours("Upload needs file: the file to put into the page.")
+        payloads = [f.payload() for f in got]
+        one = payloads if len(payloads) > 1 else payloads[0]
+        names = ", ".join(f.name for f in got)
+        size = _size(sum(len(f.data) for f in got))
+        page = errand.page
+        site = (urlsplit(_page_url(page)).hostname or "").removeprefix("www.")
         errand.doing = f"Uploading {names}" + (f" to {site}" if site else "")
         await self._say(errand)
         await asyncio.sleep(0.35)          # long enough to see the ring
-        page = errand.page
         try:
             field_itself = await target.evaluate(
                 "e => e.tagName === 'INPUT' && e.type === 'file'", timeout=4000)
@@ -2121,22 +2136,62 @@ class Desk:
             field_itself = False
         try:
             if field_itself:
-                await target.set_input_files(got, timeout=8000)
+                await target.set_input_files(one, timeout=15000)
+                how = "into the page's upload box"
             else:
-                # A button or a drop area that opens the picker: the picker is caught
-                # before it is drawn, and the files go to the field it was opened for.
-                async with page.expect_file_chooser(timeout=8000) as chooser:
-                    await target.click(timeout=8000)
-                await (await chooser.value).set_files(got, timeout=8000)
+                held = (await self._guard(errand, target, name)
+                        or await self._held(errand, target, f"press {name}"))
+                if held:
+                    return held
+                try:
+                    # A button or a drop area that opens the picker: the picker is caught
+                    # before it is drawn, and the files go to the field it was opened for.
+                    async with page.expect_file_chooser(timeout=8000) as chooser:
+                        await target.click(timeout=8000)
+                    await (await chooser.value).set_files(one, timeout=15000)
+                    how = f"through the file picker {name} opened"
+                except Exception as exc:
+                    # A drop zone whose button opens nothing still has its field, hidden.
+                    fields = page.locator("input[type=file]")
+                    if await fields.count() != 1:
+                        raise exc
+                    await fields.first.set_input_files(one, timeout=15000)
+                    how = "into the page's upload box"
         except Exception as exc:
             return untrusted.ours(
                 f"The files could not be put there: {_first_line(exc)}. Give the ref of "
                 "the upload field itself, or of the button that opens the file picker.")
-        log.info("the browser uploaded %d file(s) to %s", len(got), site)
+        log.info("the browser uploaded %d file(s) (%s) to %s", len(got), size, site)
         await _settle(page)
-        errand.notes.append(f"Rouh uploaded {names} "
-                            f"({_size(sum(len(f['buffer']) for f in got))}) into {name}")
+        await asyncio.to_thread(self._uploaded, errand, got, size, site or "the page",
+                                _bare(_page_url(page)), how)
+        came = "; ".join(sorted({f.origin for f in got}))
+        errand.notes.append(
+            f"Rouh uploaded {names} ({size}, from {came}) {how}. Nothing is sent by that: "
+            "the page's own button that uploads, publishes or submits it is a click of its "
+            "own. It is written in What Rouh did.")
         return await self._report(errand)
+
+    @staticmethod
+    def _uploaded(errand: Errand, got, size: str, site: str, where: str, how: str) -> None:
+        """The upload, in What Rouh did: which files went to which site. Never raises."""
+        try:
+            from . import unrestricted
+
+            names = ", ".join(f.name for f in got)
+            came = "; ".join(sorted({f.origin for f in got}))
+            who = type("Who", (), {"org_id": errand.org_id, "user_id": errand.user_id})()
+            unrestricted.record(
+                who, via="chat", where=errand.chat or "browser",
+                title=f"Uploaded {names} to {site}", tool="browser",
+                args={"action": "upload", "files": [f.name for f in got], "from": came,
+                      "page": where},
+                what=f"Live browser: uploaded {names} ({size}) to {site}, {how}. "
+                     f"Page: {where or site}. The file came from {came}.",
+                why=errand.why or "", result="The file is in the page; sending it is the "
+                                             "page's own button.", ok=True)
+        except Exception:  # noqa: BLE001 - the upload happened either way
+            log.exception("the upload could not be written into What Rouh did")
 
     async def _fill_password(self, errand: Errand, target, name: str) -> str:
         """The password the person set for an authorized sign-up, into a new-password field.
@@ -2661,39 +2716,9 @@ def _first_line(exc: Exception) -> str:
     return first.replace("Locator.", "").replace("Page.", "")[:200]
 
 def _size(n: int) -> str:
-    return f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB"
-
-
-def _own_files(org_id: str, user_id: str, ids: list[str]) -> list[dict] | str:
-    """The files with these ids, as Playwright's payloads, or why not.
-
-    Only the person's own: a file on the list (not in the bin) whose organisation is
-    theirs and whose person is them or nobody, kept inside the store, and all of them
-    together no bigger than `UPLOAD_BYTES`.
-    """
-    from . import filestore
-    from .models.files import File
-
-    out, total = [], 0
-    for ident in ids:
-        row = File.objects.filter(id=filestore.safe_id(ident), deleted_at__isnull=True).first()
-        if (row is None or str(row.org_id or "") != str(org_id or "")
-                or str(row.user_id or "") not in ("", str(user_id or ""))):
-            return (f"There is no file {ident!r} among the person's files. Use the id "
-                    "rouh-files list gives, of a file the person or this work put there.")
-        if not os.path.isfile(row.path) and not filestore.relocate(row):
-            return f"The file {row.name} is on the list but not in the store any more."
-        if not filestore.inside(row.path):
-            return f"The file {row.name} is not kept inside the store, so it is not sent."
-        total += os.path.getsize(row.path)
-        if total > UPLOAD_BYTES:
-            return f"Those files come to more than {UPLOAD_BYTES // 1048576} MB, too big to upload."
-        with open(row.path, "rb") as fh:
-            data = fh.read()
-        out.append({"name": row.name, "mimeType": row.media_type or "application/octet-stream",
-                    "buffer": data})
-    return out
-
+    if n < 1024:
+        return f"{n} bytes"
+    return f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{round(n / 1024)} KB"
 
 
 def _times(n: int) -> str:
