@@ -422,6 +422,7 @@ def _render(request: HttpRequest, screen: str, *, status: int = 200, **values) -
     from rouh import hosted
 
     values.setdefault("hosted", hosted.enabled())
+    values.setdefault("known_email", hosted.owner_email())
     response = render(request, "rouh/firstrun.html", {"screen": screen, **values}, status=status)
     response["Cache-Control"] = "no-store"
     # No other site is told this page's address. Not "no-referrer", which
@@ -504,11 +505,16 @@ async def setup(request: HttpRequest) -> HttpResponse:
 
 def _you_values(choice: str, said: dict, problems: dict) -> dict:
     """What the you screen draws: what was typed, what was wrong, the password's rules from the
-    start (`rouh/password_rules.py`), and which kind of Rouh was chosen, which the words follow."""
-    from rouh import password_rules
+    start (`rouh/password_rules.py`), and which kind of Rouh was chosen, which the words follow.
+    A hosted Rouh fills in the email its customer signed up with (`hosted.owner_email`), so the
+    whole setup asks for it once (Petar, 7 December 2026: "one email for entire setup")."""
+    from rouh import hosted, password_rules
 
+    known = hosted.owner_email()
+    if known and "email" not in said:
+        said = {**said, "email": known}
     return {"said": said, "problems": problems, "connected": choice == "connected",
-            "service": service_name(),
+            "service": service_name(), "known_email": known,
             "password_rules": password_rules.for_page({"email": said.get("email", "")}, username_is_email=True)}
 
 

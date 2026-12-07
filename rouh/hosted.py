@@ -60,8 +60,32 @@ RESTORE_FILE = "restore.json"
 FIRST_WAIT, MOST_WAIT = 10.0, 300.0
 
 
+#: The email the customer signed up with on rouh.land, written into the settings by the cell's first
+#: start (rouh-land `hosted/userdata.py`, `owner_email`): the first run fills it in rather than asking
+#: for it again (Petar, 7 December 2026: "one email for entire setup").
+EMAIL_SETTING = "ROUH_HOSTED_EMAIL"
+
+
 def enabled() -> bool:
     return (os.environ.get(SETTING) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def owner_email() -> str:
+    """The email this hosted Rouh's customer signed up with, or "" when it is not hosted or none came."""
+    if not enabled():
+        return ""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    email = (os.environ.get(EMAIL_SETTING) or "").strip().lower()
+    if not email:
+        return ""
+    try:
+        validate_email(email)
+    except ValidationError:
+        log.warning("hosted: %s is not an email address; the first run asks for one", EMAIL_SETTING)
+        return ""
+    return email
 
 
 def _org() -> str:

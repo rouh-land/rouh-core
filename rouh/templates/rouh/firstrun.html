@@ -173,7 +173,7 @@
    {% csrf_token %}
    <button type="submit" name="choice" value="connected" class="kind primary{% if chosen == 'connected' %} was{% endif %}" aria-describedby="connectedHelps">
     <span class="k-name">Connected Rouh</span>
-    <span class="k-what">{% if hosted %}A new Rouh, with your{% else %}Your{% endif %} free {{ service }} account, made with the email you type next, and a service that helps your Rouh with:</span>
+    <span class="k-what">{% if hosted %}A new Rouh, with your{% else %}Your{% endif %} free {{ service }} account, made with {% if known_email %}your email, <b class="to">{{ known_email }}</b>,{% else %}the email you type next,{% endif %} and a service that helps your Rouh with:</span>
     <span class="k-list" id="connectedHelps">
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Models:</b> which model to use for what, at the best price.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Security:</b> fixes as soon as they are out.</span></span>
@@ -319,7 +319,7 @@
    <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254"
           value="{{ said.email }}" required{% if problems.email %} aria-invalid="true" aria-describedby="emailBad"{% endif %}>{% if problems.email %}
    <p class="missing" id="emailBad">{{ problems.email }}</p>{% endif %}
-   <p class="small">{% if connected %}You sign in to this Rouh with it. Once Rouh can send email, a link to it is how you sign in.{% else %}You sign in to this Rouh with it and your password. An {{ independent }} sends no email, so nothing is ever sent to it unless you connect Gmail or a mail service later.{% endif %}</p>
+   <p class="small" id="emailHelp"{% if known_email %} data-known="{{ known_email }}" data-other="You sign in to this Rouh with it, and {{ service }} sends your code to it."{% endif %}>{% if known_email and said.email == known_email %}The email you signed up with on {{ service }}, filled in for you. You sign in to this Rouh with it. Change it only if you want another.{% elif known_email %}You sign in to this Rouh with it, and {{ service }} sends your code to it.{% elif connected %}You sign in to this Rouh with it. Once Rouh can send email, a link to it is how you sign in.{% else %}You sign in to this Rouh with it and your password. An {{ independent }} sends no email, so nothing is ever sent to it unless you connect Gmail or a mail service later.{% endif %}</p>
   </div>
   <div class="field">
    <label for="password1">{% if connected %}Password, for when Rouh cannot email you{% else %}Password{% endif %}</label>
@@ -338,6 +338,15 @@
  </form>
  <a class="back" href="/setup/connect">Back</a>
  <script>
+  // The line under a filled-in email says so only while it is still the one from the sign-up.
+  (function () {
+    var help = document.getElementById('emailHelp'), box = document.getElementById('email');
+    if (!help || !box || !help.dataset.known) return;
+    var filled = help.textContent;
+    box.addEventListener('input', function () {
+      help.textContent = box.value.trim().toLowerCase() === help.dataset.known ? filled : help.dataset.other;
+    });
+  }());
   // The time zone is this computer's, so nobody is asked for it.
   (function () {
     var z = '';
