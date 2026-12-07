@@ -106,10 +106,19 @@
   .info p{margin-top:8px;color:#c5ccd6}
   .bigname{font-size:17px;color:#c5ccd6}
   .bigname b{color:#e8ecf1;font-size:22px;display:block;margin-top:2px}
-  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  /* Anthropic, OpenAI and Google: three in a row, stacked on a phone. */
+  .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  @media (max-width:560px){.tiles{grid-template-columns:minmax(0,1fr)}}
   .tile{position:relative;display:grid;gap:2px;padding:14px;border-radius:12px;border:1px solid #2b333d;
         background:#11151a;color:#e8ecf1;text-decoration:none;min-height:96px;align-content:start}
-  .tile:hover{border-color:#4c8dff;text-decoration:none}
+  /* Only where there is a pointer that hovers: on a phone a hover outline stays on the card last
+     tapped and reads as a choice (trial 1198). */
+  @media (hover:hover){.tile:hover{border-color:#4c8dff;text-decoration:none}}
+  .tile:focus-visible{outline:2px solid #4c8dff;outline-offset:2px}
+  .worked{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;margin:0 0 12px;padding:12px 14px;
+          border-radius:12px;border:1px solid rgba(143,224,170,.6);background:#101a14;color:#e8ecf1;font-size:14px}
+  .worked .ck{width:22px;height:22px;border-radius:50%;background:#8fe0aa;color:#04070c;display:grid;place-items:center}
+  .saved{margin:0 0 10px;color:#c5ccd6;font-size:14px}
   .tile b{font-size:16px}
   .tile span{font-size:13px;color:#c5ccd6}
   .tile small{font-size:12px;color:#8b95a3}
@@ -425,13 +434,16 @@
 
 {% elif screen == "brain" %}
  <h2>Choose the AI <span class="rn">{{ name }}</span> thinks with</h2>
- <p class="lead">Choose a company and paste its key. One is enough.</p>
+ <p class="lead">Choose a company and paste its key. One is enough.</p>{% if works %}
+ <p class="worked" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Your {{ works.name }} key works.</b> <span class="rn">{{ name }}</span> can think with {{ works.product }} now. Press Start talking, or add another company's key too.</span></p>{% endif %}
  <div class="tiles">
   <a class="tile{% if keys.anthropic == 'ok' %} ok{% endif %}" href="/setup/brain/anthropic">{% if keys.anthropic == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
-   <b>Anthropic</b><span>Claude · recommended</span>{% if keys.anthropic == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% else %}<small>Chat and terminals</small>{% endif %}</a>
+   <b>Anthropic</b><span>Claude, recommended</span>{% if keys.anthropic == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.anthropic %}<small>Key saved, ends {{ ends.anthropic }}</small>{% else %}<small>Chat and terminals</small>{% endif %}</a>
   <a class="tile{% if keys.openai == 'ok' %} ok{% endif %}" href="/setup/brain/openai">{% if keys.openai == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
-   <b>OpenAI</b><span>ChatGPT</span>{% if keys.openai == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% else %}<small>Chat and terminals</small>{% endif %}</a>
- </div>{% if keys.anthropic == 'ok' or keys.openai == 'ok' %}
+   <b>OpenAI</b><span>ChatGPT</span>{% if keys.openai == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.openai %}<small>Key saved, ends {{ ends.openai }}</small>{% else %}<small>Chat and terminals</small>{% endif %}</a>
+  <a class="tile{% if keys.google == 'ok' %} ok{% endif %}" href="/setup/brain/google">{% if keys.google == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
+   <b>Google</b><span>Gemini</span>{% if keys.google == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.google %}<small>Key saved, ends {{ ends.google }}</small>{% else %}<small>Chat</small>{% endif %}</a>
+ </div>{% if keys.anthropic == 'ok' or keys.openai == 'ok' or keys.google == 'ok' %}
  <form method="post" action="/setup/brain">
   {% csrf_token %}<input type="hidden" name="do" value="done">
   <button type="submit">Start talking</button>
@@ -488,7 +500,8 @@
  <div class="keycols">
   <section aria-labelledby="pasteHead">
    <h3 id="pasteHead">Paste your key</h3>{% if problem %}
-   <div class="bad" role="alert"><p>{{ problem }}</p></div>{% endif %}{% if state == "no_credit" %}
+   <div class="bad" role="alert"><p>{{ problem }}</p></div>{% endif %}{% if state == "ok" and ends %}
+   <p class="saved">A {{ c.name }} key that works is saved, ending in {{ ends }}. Paste another only to replace it.</p>{% endif %}{% if state == "no_credit" %}
    <form method="post" action="/setup/brain/{{ company }}" class="check">
     {% csrf_token %}<input type="hidden" name="do" value="again">
     <button type="submit">Check again</button>
@@ -496,24 +509,32 @@
    <form method="post" action="/setup/brain/{{ company }}" class="check">
     {% csrf_token %}
     <div class="field">
-     <label for="key">{% if state == "no_credit" %}Or paste another {{ c.name }} key{% else %}Your {{ c.name }} key, starting {{ c.starts }}{% endif %}</label>
+     <label for="key">{% if state == "no_credit" or state == "ok" and ends %}Or paste another {{ c.name }} key{% else %}Your {{ c.name }} key, starting {{ c.starts }}{% endif %}</label>
      <input id="key" name="key" type="password" autocomplete="off" autocapitalize="none" autocorrect="off"
             spellcheck="false" placeholder="{{ c.starts }}…"{% if state != "no_credit" %} autofocus{% endif %}>
     </div>
     <button type="submit"{% if state == "no_credit" %} class="second"{% endif %}>Check it</button>
    </form>
    <div class="checking" id="checking" role="status" hidden><span class="spin" aria-hidden="true"></span><p>Checking with {{ c.name }}…</p></div>
-   <p class="small"><span class="rn">{{ name }}</span> needs a key to think and answer you, so this step can't be skipped.</p>
+{% if not ends %}
+   <p class="small"><span class="rn">{{ name }}</span> needs a key to think and answer you, so this step can't be skipped.</p>{% endif %}
    <a class="back" href="/setup/brain">Back</a>
   </section>
   <section aria-labelledby="howHead">
-   <h3 id="howHead">How to get {% if company == "anthropic" %}a Claude{% else %}an OpenAI{% endif %} key</h3>
+   <h3 id="howHead">How to get {% if company == "anthropic" %}a Claude{% elif company == "google" %}a Google{% else %}an OpenAI{% endif %} key</h3>
  {% if company == "anthropic" %}
    <ol class="guide">
     <li><b>Make an account.</b> Open the Claude Console and press <i>Continue with Google</i>, or type your email.<br><a class="out" href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">Open the Console <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg></a></li>
     <li><b>Buy $20 of credit.</b> Settings → Billing → <i>Buy credits</i> → 20. It is prepaid: leave auto-reload off and nothing more is ever charged. When it runs out, <span class="rn">{{ name }}</span> stops and tells you.</li>
     <li><b>Make the key.</b> Settings → API keys → <i>Create key</i>. Name: <span class="rn">{{ name }}</span>.</li>
     <li><b>Copy it now.</b> It starts with sk-ant- and is shown only once. Paste it in the box.</li>
+   </ol>
+ {% elif company == "google" %}
+   <ol class="guide">
+    <li><b>Sign in.</b> Open Google AI Studio and sign in with your Google account.<br><a class="out" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Open Google AI Studio <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg></a></li>
+    <li><b>Make the key.</b> Press <i>Create API key</i>, and pick or make a project for it. Name: <span class="rn">{{ name }}</span>.</li>
+    <li><b>Free to start.</b> A new key works free, with low daily limits. For more, press <i>Set up billing</i> beside the key: you then pay only for what <span class="rn">{{ name }}</span> uses.</li>
+    <li><b>Copy it.</b> It starts with AIza. Paste it in the box.</li>
    </ol>
  {% else %}
    <ol class="guide">

@@ -500,6 +500,10 @@
       "tier": "cheaper",
       "why": "A few tokens to see whether a pasted OpenAI key has credit: the cheapest model is enough."
     },
+    "key_check_google": {
+      "tier": "cheaper",
+      "why": "A few tokens to see whether a pasted Google key works: the cheapest model is enough."
+    },
     "code_runs": {
       "tier": "smart",
       "why": "Writes and changes code that lands on main: a weaker model costs more in fixes than it saves.",

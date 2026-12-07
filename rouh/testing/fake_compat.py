@@ -21,7 +21,9 @@ How it answers:
   (`extra_content`) comes with each call, and a request that hands back a call of this
   server's without its signature is refused with Google's words.
 - `SLOWLY` writes the answer a word at a time, for the Stop button. A key that is not
-  `test-...` is refused with 401.
+  `test-...` (or, for the first run's key check, Google-shaped `AIzaTest...`) is refused: with
+  401, or as Google itself does on its model list, with 400 "API key not valid".
+- `GET .../models` lists the provider's models, as the first run's key check asks it.
 - The usage says the first 1,000 tokens of the prompt were read from the cache.
 
     python -m rouh.testing.fake_compat --port 8099 --record /tmp/requests
@@ -114,9 +116,12 @@ def build_app(record_dir: str) -> FastAPI:
         with open(os.path.join(record_dir, name), "w") as fh:
             json.dump(body, fh, indent=1)
 
-    async def complete(request: Request, provider: str):
+    def known(request: Request) -> bool:
         key = request.headers.get("authorization", "")
-        if not key.startswith("Bearer test-"):
+        return key.startswith("Bearer test-") or key.startswith("Bearer AIzaTest")
+
+    async def complete(request: Request, provider: str):
+        if not known(request):
             return JSONResponse({"error": {"message": "API key not valid. Please pass a valid API key.",
                                            "code": 401, "status": "UNAUTHENTICATED"}}, status_code=401)
         body = await request.json()
@@ -181,6 +186,19 @@ def build_app(record_dir: str) -> FastAPI:
     @app.post("/v1/chat/completions")
     async def xai(request: Request):
         return await complete(request, "xai")
+
+    def listed(request: Request, ids: tuple):
+        if not known(request):
+            return JSONResponse({"error": {"message": "API key not valid. Please pass a valid API key.",
+                                           "code": 400, "status": "INVALID_ARGUMENT"}}, status_code=400)
+        return {"object": "list", "data": [{"id": f"models/{m}", "object": "model", "owned_by": "google"}
+                                           for m in ids]}
+
+    @app.get("/v1beta/openai/models")
+    async def google_models(request: Request):
+        from rouh.config import GOOGLE_CHOICES
+
+        return listed(request, tuple(m for m, _ in GOOGLE_CHOICES))
 
     return app
 

@@ -205,6 +205,7 @@ USES = {
     "provider_check_openai": "Checking OpenAI is back",
     "key_check_anthropic": "Checking a new Anthropic key",
     "key_check_openai": "Checking a new OpenAI key",
+    "key_check_google": "Checking a new Google key",
     "synapse_xray": "Memory: reading new items (X-ray)",
     "synapse_xray_section": "Memory: reading long items in parts",
     "synapse_tier": "Memory: sorting items",

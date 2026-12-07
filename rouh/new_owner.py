@@ -224,17 +224,20 @@ def clean(raw: str) -> str:
 
 
 def whose(key: str) -> str:
-    """Whose key this is by how it starts: "anthropic", "openai", or "" for one that says neither."""
+    """Whose key this is by how it starts: "anthropic", "openai", "google" (a Gemini API key, AIza...),
+    or "" for one that says none of them."""
     if key.startswith("sk-ant-"):
         return "anthropic"
+    if key.startswith("AIza"):
+        return "google"
     if key.startswith("sk-"):
         return "openai"
     return ""
 
 
 def tidy(provider: str, raw: str, who=None) -> tuple[str, str, str]:
-    """`(provider, key, said)`: a pasted key with what is around it taken off, and an Anthropic or
-    OpenAI key typed in the other one's box kept as its own company's, while `key_clean` is on.
+    """`(provider, key, said)`: a pasted key with what is around it taken off, and an Anthropic,
+    OpenAI or Google key typed in another one's box kept as its own company's, while `key_clean` is on.
     `said` is the sentence that tells the person it moved, or "". Off, it is what was typed, with
     only the white space taken out, as before."""
     from . import switches
@@ -248,9 +251,9 @@ def tidy(provider: str, raw: str, who=None) -> tuple[str, str, str]:
         return provider, plain, ""
     said = ""
     own = whose(key)
-    moved = provider in ("anthropic", "openai") and own and own != provider
+    moved = provider in ("anthropic", "openai", "google") and own and own != provider
     if moved:
-        names = {"anthropic": "Anthropic", "openai": "OpenAI"}
+        names = {"anthropic": "Anthropic", "openai": "OpenAI", "google": "Google"}
         said = f"That was an {names[own]} key, so it was kept as {names[own]}'s."
         provider = own
     if key != plain or moved:

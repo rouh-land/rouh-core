@@ -40,7 +40,7 @@ and a restart of Rouh land where the person was:
    Birthday and URL, each a plain line; or independent, "Your Rouh is ready". Either way it always answers
    to Rouh, and the owner may give it a nickname (changed any time on Anatomy,
    Rouh Land Account, Rouh profile).
-4. ``/setup/brain``: an Anthropic or OpenAI key, required, with each company's
+4. ``/setup/brain``: an Anthropic, OpenAI or Google key, required, with each company's
    guide shown beside the box from the start and the key checked the moment it
    is pasted (decision 3).
 5. ``/setup/voice``: optional, and only while there is no ElevenLabs key (task 98,
@@ -152,13 +152,20 @@ GREETED = ("{note} {name} has just finished setting up this Rouh and opened Gene
 KIND_SAID = {True: "It is a Connected Rouh: it has a rouh.land account and its own URL through rouh.land's relay.",
              False: "It is an Independent Rouh: it has no rouh.land account and no URL of its own."}
 
-#: The two companies whose key gives Rouh a brain on this page: their chats and their terminals.
+#: The companies whose key gives Rouh a brain on this page: their chats (and, for Anthropic and
+#: OpenAI, their terminals). Google beside them since 7 December 2026 (Petar: "on the screen between
+#: choosing claude and openai, add google"): its key answers the chats through `rouh/compat.py`, and
+#: is kept as the organisation's own Google key, the one the Models page shows (`providerkeys.save`).
 COMPANIES = {
     "anthropic": {"name": "Anthropic", "product": "Claude", "starts": "sk-ant-",
                   "console": "the Claude Console", "use": "key_check_anthropic"},
     "openai": {"name": "OpenAI", "product": "ChatGPT", "starts": "sk-",
                "console": "the OpenAI Platform", "use": "key_check_openai"},
+    "google": {"name": "Google", "product": "Gemini", "starts": "AIza",
+               "console": "Google AI Studio", "use": "key_check_google"},
 }
+#: How each company's key starts, to say which box a key pasted into the wrong one belongs in.
+_LOOKS = (("sk-ant-", "anthropic", "an Anthropic"), ("AIza", "google", "a Google"), ("sk-", "openai", "an OpenAI"))
 
 
 # --- the code ------------------------------------------------------------------------------------
@@ -1141,10 +1148,12 @@ def _shape(company: str, key: str) -> str:
     c = COMPANIES[company]
     if not key:
         return f"Paste your {c['name']} key."
-    if company == "openai" and key.startswith("sk-ant-"):
-        return "That is an Anthropic key. Go back and tap Anthropic to paste it there."
-    if company == "anthropic" and key.startswith("sk-") and not key.startswith("sk-ant-"):
-        return "That looks like an OpenAI key. Go back and tap OpenAI to paste it there."
+    for head, other, said in _LOOKS:
+        if key.startswith(head):
+            if other != company:
+                return (f"That looks like {said} key. Go back and tap {COMPANIES[other]['name']} to paste "
+                        "it there.")
+            break
     if not key.startswith(c["starts"]):
         return (f"That isn't a {c['name']} key: they start with {c['starts']}. Copy the key again from "
                 f"{c['console']}.")
@@ -1170,6 +1179,13 @@ def _no_credit(exc: BaseException) -> bool:
             or getattr(exc, "code", "") == "insufficient_quota")
 
 
+def _bad_key(exc: BaseException) -> bool:
+    """Google answers a key it does not know with 400 "API key not valid", not with 401."""
+    from rouh import llm
+
+    return _status(exc) == 400 and "api key not valid" in llm.failure(exc).lower()
+
+
 def _model_list_failure(company: str, exc: BaseException) -> Check:
     """What the company's model-list failure says about a pasted key."""
     import anthropic
@@ -1178,7 +1194,7 @@ def _model_list_failure(company: str, exc: BaseException) -> Check:
     from rouh import llm
 
     c = COMPANIES[company]
-    if isinstance(exc, (anthropic.AuthenticationError, openai.AuthenticationError)):
+    if isinstance(exc, (anthropic.AuthenticationError, openai.AuthenticationError)) or _bad_key(exc):
         return Check("wrong", f"{c['name']} doesn't know this key. It may have a typing mistake, or it "
                               f"was deleted (revoked) in {c['console']}. Copy it again, or make a new one.")
     if isinstance(exc, (anthropic.PermissionDeniedError, openai.PermissionDeniedError)):
@@ -1200,6 +1216,8 @@ def _key_trial_failure(company: str, exc: BaseException) -> Check:
 
     c = COMPANIES[company]
     if isinstance(exc, (anthropic.APIStatusError, openai.APIStatusError)):
+        if _bad_key(exc):
+            return _model_list_failure(company, exc)
         if _no_credit(exc):
             return Check("no_credit", no_credit_words(company))
         if _status(exc) == 429:
@@ -1221,12 +1239,17 @@ async def check_key(company: str, key: str, user) -> Check:
 
     from rouh import llm, llmlog
     from rouh.config import config
+    from rouh.providerkeys import ENV_FIELD
 
     c = COMPANIES[company]
     who = await asyncio.to_thread(_who, user)
     with llmlog.about(who, purpose=c["use"], subject=company):
-        client = llmlog.client(key, max_retries=0) if company == "anthropic" else \
-            llmlog.openai_client(key, max_retries=0)
+        if company == "anthropic":
+            client = llmlog.client(key, max_retries=0)
+        elif company == "google":
+            client = llmlog.compat_client("google", key, config.google_base_url, max_retries=0)
+        else:
+            client = llmlog.openai_client(key, max_retries=0)
         try:
             await asyncio.wait_for(client.models.list(), 30)
         except (anthropic.APIStatusError, openai.APIStatusError,
@@ -1234,10 +1257,13 @@ async def check_key(company: str, key: str, user) -> Check:
             return _model_list_failure(company, exc)
     # The key, and only this key, for the one question: the chats are not given it until it works.
     trial = copy.copy(config)
-    setattr(trial, "anthropic_api_key" if company == "anthropic" else "openai_api_key", key)
+    setattr(trial, ENV_FIELD[company], key)
+    # Google's key is the organisation's own once kept, and that one would win over the trial's:
+    # an organisation with no row is asked here, so only the pasted key is.
+    org = "first-run-key-check" if company == "google" else None
     try:
         await llm.ask(c["use"], messages="Reply with the word OK.", max_tokens=16, who=who,
-                      cfg=trial, timeout=45)
+                      cfg=trial, timeout=45, org_id=org)
     except (anthropic.APIStatusError, openai.APIStatusError,
             anthropic.APIConnectionError, openai.APIConnectionError, asyncio.TimeoutError, llm.Cannot) as exc:
         return _key_trial_failure(company, exc)
@@ -1267,8 +1293,14 @@ def _held(user, company: str) -> str:
 
 
 def _works(user, company: str, key: str) -> None:
-    """A key that works: Rouh's chats have it from this moment (`claude_signin.keep_key`)."""
-    claude_signin.keep_key(key, company)
+    """A key that works: Rouh's chats have it from this moment (`claude_signin.keep_key`), or for
+    Google, as the organisation's own Google key (`providerkeys.save`), the one the Models page shows."""
+    if company == "google":
+        from rouh import providerkeys
+
+        providerkeys.save(str(user.org_id), "google", key, by=str(getattr(user, "username", "") or ""))
+    else:
+        claude_signin.keep_key(key, company)
     held = record(user)
     pending = dict(held.get("pending") or {})
     pending.pop(company, None)
@@ -1288,8 +1320,20 @@ async def _terminal_on_key() -> None:
         log.info("first run: Claude Code was not switched to the key now")
 
 
-def _brain_values(user) -> dict:
-    return {"name": _rouh_name(user), "keys": key_states(user),
+def key_ends(user) -> dict:
+    """The last four characters of each company's key that works, for the page to say it is saved."""
+    states = key_states(user)
+    keys = record(user).get("keys") or {}
+    return {company: str((keys.get(company) or {}).get("last4") or "") for company in COMPANIES
+            if states.get(company) == "ok"}
+
+
+def _brain_values(user, works: str = "") -> dict:
+    states = key_states(user)
+    return {"name": _rouh_name(user), "keys": states, "ends": key_ends(user),
+            # The company whose key was just checked and kept: the page says so, once (trial 1198:
+            # "I tapped Check it and got sent back with no 'Key works'").
+            "works": COMPANIES[works] if works in COMPANIES and states.get(works) == "ok" else None,
             "claude_later": claude_signin.enabled()}
 
 
@@ -1337,7 +1381,8 @@ async def brain(request: HttpRequest) -> HttpResponse:
             await asyncio.to_thread(_save, user, done_at=time.time())
             await asyncio.to_thread(_greet, user)
             return _go(after_brain())
-    return await asyncio.to_thread(_render, request, "brain", **await asyncio.to_thread(_brain_values, user))
+    return await asyncio.to_thread(_render, request, "brain",
+                                   **await asyncio.to_thread(_brain_values, user, request.GET.get("works", "")))
 
 
 # --- 5. a voice, optional ------------------------------------------------------------------------
@@ -1400,7 +1445,8 @@ async def company_key(request: HttpRequest, company: str, how: bool = False) -> 
     c = COMPANIES[company]
     states = await asyncio.to_thread(key_states, user)
     values = {"company": company, "c": c, "name": await asyncio.to_thread(_rouh_name, user),
-              "state": states.get(company, ""), "how": how}
+              "state": states.get(company, ""), "how": how,
+              "ends": (await asyncio.to_thread(key_ends, user)).get(company, "")}
     if request.method != "POST":
         if values["state"] == "no_credit":
             values["problem"] = no_credit_words(company)
@@ -1428,7 +1474,7 @@ async def company_key(request: HttpRequest, company: str, how: bool = False) -> 
         await asyncio.to_thread(_works, user, company, key)
         if company == "anthropic":
             await _terminal_on_key()
-        return _go(f"{PATH}/brain")
+        return _go(f"{PATH}/brain?works={company}")
     if got.state == "no_credit":
         await asyncio.to_thread(_hold, user, company, key)
         values["state"] = "no_credit"

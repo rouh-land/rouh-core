@@ -123,7 +123,7 @@ from . import modelstandard as standard
 from .config import (CHOICES_OF, DECISIONS_MODELS, EFFORT_NAMES, LOCAL, MODEL_CHOICES, OPEN_PROVIDERS, PROVIDER_NAMES,
                      PROVIDERS, config as _config, current_model, is_choice, is_decisions_model, model_name,
                      provider_of)
-from .modelstandard import (ANTHROPIC, AUTO, BALANCED, BEST, CHEAPER, MODE_NAMES, MODES, OFF,
+from .modelstandard import (ANTHROPIC, AUTO, GOOGLE, BALANCED, BEST, CHEAPER, MODE_NAMES, MODES, OFF,
                             OPENAI, SAVER, SMART, TIER_NAMES, TIERS)
 
 log = logging.getLogger("rouh.modeldefaults")
@@ -397,6 +397,11 @@ USES: tuple[Use, ...] = (
         "tokens, proves the account has credit, before the chats are given the key.",
         only=OPENAI, needs="It checks the OpenAI key that was just pasted.",
         purposes=("key_check_openai",)),
+    Use("key_check_google", "Setting up", "Checking a new Google key",
+        "When a key is pasted on the first run's brain screen, one tiny question to Google's "
+        "Gemini, a few tokens, proves the key works, before the chats are given it.",
+        only=GOOGLE, needs="It checks the Google key that was just pasted.",
+        purposes=("key_check_google",)),
     # Petar, 5 December 2026: background jobs on a model of your own server too, at $0, as chats
     # already could. Claude Code asks it through Rouh (`rouh/local_runs.py`), so a run is an
     # Anthropic model on the Claude sign-in or a model of your own server with no cloud at all.
