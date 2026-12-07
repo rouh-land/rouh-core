@@ -1197,6 +1197,7 @@
   "payments": {
    "files": [
     "rouh/payments.py",
+    "rouh/purchase_cards.py",
     "rouh/web/payments.py",
     "rouh/static/paymentspage.*"
    ]
