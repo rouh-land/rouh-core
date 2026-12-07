@@ -376,7 +376,33 @@ async def logout(request: HttpRequest) -> HttpResponse:
     user = await request.auser()
     if user.is_authenticated:
         log.info("%s signed out from %s", user.username, client_ip(request))
+    phone = request.session.get("mobile_device") if user.is_authenticated else None
+    if phone:
+        # Signed out inside Rouh Mobile's web view (task 218): the phone's pairing ends with it, or the
+        # app would sign itself straight back in from the pairing it keeps, then the app is told to forget
+        # everything on the phone and show its welcome screen.
+        await asyncio.to_thread(_end_phone, str(phone), str(user.pk), getattr(user, "org_id", None))
     await alogout(request)
-    response = HttpResponseRedirect("/login", status=303)
+    response = (_ToTheApp("rouh://signed-out", status=303) if phone
+                else HttpResponseRedirect("/login", status=303))
     response.delete_cookie(OLD_COOKIE, path="/")
     return response
+
+
+class _ToTheApp(HttpResponseRedirect):
+    """A redirect to the app's own rouh:// link, which only Rouh Mobile's web view follows (Django allows
+    http, https and ftp only)."""
+    allowed_schemes = ["rouh"]
+
+
+def _end_phone(device_id: str, user_id: str, org_id) -> None:
+    """The phone a web session was made for, revoked: its keys are refused from now on (`rouh/mobile.py`)."""
+    from rouh import mobile
+
+    try:
+        rec = mobile._device(device_id)
+        if rec and str(rec.get("user_id")) == user_id and (org_id is None or str(rec.get("org_id")) == str(org_id)):
+            mobile.unpair(rec)
+            log.info("phone %s unpaired by signing out in its web view", device_id)
+    except Exception:  # noqa: BLE001 - signing out never fails on the phone's record
+        log.exception("phone %s could not be unpaired on sign-out", device_id)
