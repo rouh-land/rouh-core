@@ -4461,3 +4461,34 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"answer_hold", "chat_find", "list_continue", "long_paste"' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first warm genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-tidy")
+def build_tidy(s: Stack) -> None:
+    """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
+    wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_tidy
+page = build_tidy.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
+    "counted": build_tidy.used(who, "focus_check", "checked", "/ 1 of 36"),
+    "refused": build_tidy.used(who, "nudge_part", "checked", "x")}))
+"""))
+    expect('"brief_kept", "focus_check", "nudge_part", "text_overlap"' in out and '"code": "rouh"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build tidy genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-easy")
+def first_easy(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_easy
+page = first_easy.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_easy.used(who, "chat_from_answer", "started", "90 letters carried"),
+    "refused": first_easy.used(who, "edge_swipe", "started", "x")}))
+"""))
+    expect('"chat_from_answer", "drop_anywhere", "edge_swipe", "tip_wait"' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first easy genes did not do what they should: {out[-600:]}")
