@@ -36,3 +36,8 @@ At a desk the head is a text title, not a pill, so "Settings looks like the titl
 - Settings keeps its sliders icon beside the word at every width.
 - The wave stands first and the microphone after it, so the microphone is at the right end of the idle line; with text the wave gives way and the microphone stands right before Fork.
 - The attach menu by the same rule as the box: pill rows 44 px tall, the menu's corners 22 + 6 = 28 px, the focus ring round.
+
+## Third follow-up, the same day
+- The idle line is a circle tall plus 6 px round it (48 px with the border); its words have no air of their own.
+- Make a picture's settings: one row of 34 px pills that slides sideways on a phone, the close a 34 px circle held at the row's right end with the same 6 px to the box's edge; the Claude Code fullness line is always on the box's top edge, never through the row.
+- The fork icon goes down: the branch leaves the line at the top and its arrow points right at the bottom.

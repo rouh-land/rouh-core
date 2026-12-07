@@ -1046,8 +1046,9 @@ function forkIcon(size) {
   svg.setAttribute('stroke-width', '2');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
-  // Petar's pick, 19 November 2026 ("6c"), the same as the Fork button's.
-  svg.innerHTML = '<path d="M7 3v18"/><path d="M7 15c0-5 4-8 11-8"/><path d="m15 4 3 3-3 3"/>';
+  // Petar's pick, 19 November 2026 ("6c"), the same as the Fork button's; turned upside down on 7 December 2026,
+  // so the branch goes down ("I want to have the sense that the flow is going down, not up").
+  svg.innerHTML = '<path d="M7 3v18"/><path d="M7 9c0 5 4 8 11 8"/><path d="m15 20 3-3-3-3"/>';
   return svg;
 }
 

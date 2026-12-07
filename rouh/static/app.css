@@ -13976,9 +13976,12 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 .act.act-sayall { width: auto; padding: 0 9px 0 7px; white-space: nowrap; gap: 4px; display: inline-flex; align-items: center; font-size: 12px; }
 .act-sayall .act-state { font-weight: 600; }
 .act-sayall[aria-checked="true"] { color: var(--accent); }
-/* The fullness line of a Claude Code chat stays on the idle line's top edge, not in its row. */
-#composerBox.idle { position: relative; }
-#composerBox.idle .cc-edge { position: absolute; left: 0; right: 0; top: 0; --cc-round: 999px; }
+/* The fullness line of a Claude Code chat is on the box's top edge whatever the box holds: placed against the box
+   rather than in its column, so neither the idle line's row nor the picture settings above the words can put it
+   through the middle of something (Petar, 7 December 2026: the "Any background" row cut in half by it). */
+#composerBox { position: relative; }
+#composerBox .cc-edge { position: absolute; left: 0; right: 0; top: 0; }
+#composerBox.idle .cc-edge { --cc-round: 999px; }
 
 /* The strips of the forks that are not open, beside the chat, with half circles at the top and the foot, the
    same roundness as the buttons (Petar, 7 December 2026: "Top and bottom should be half circles basically"). */
@@ -13997,3 +14000,41 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .attach-pop { --pop-pad: 6px; padding: var(--pop-pad); border-radius: calc(44px / 2 + var(--pop-pad)); }
 .attach-item { border-radius: 999px; padding: 0 16px 0 14px; }
 .attach-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+
+/* The idle line hugs its circles (Petar, 7 December 2026: "a bit too wide (big in height) should just wrap around
+   the circles"): the words are exactly a circle tall, with no air of their own above or below, so the line is a
+   circle and the 6 pixels round it. Typing a second line opens the box, which grows as it always did. */
+#composerBox.idle .composer-input {
+  height: var(--ctl-h, 34px) !important; min-height: 0; overflow: hidden;
+  padding-top: calc((var(--ctl-h, 34px) - var(--line-h)) / 2); padding-bottom: 0;
+  white-space: nowrap;
+}
+
+/* Make a picture's settings (Petar, 7 December 2026: "this generate image layout is totally broken"): one row of
+   round pills the height of the box's circles, which slides sideways where it does not fit (a phone), and the close
+   a small circle that stays at the row's right end, the pills passing under its soft edge to say there is more. The row's 6 pixels
+   of room keep the first pill concentric in the box's corner, and the fullness line stays on the box's top edge. */
+#composerBox .pic-bar {
+  flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: 6px;
+  padding: var(--ctl-pad) 0 0 var(--ctl-pad); scrollbar-width: none; overscroll-behavior-x: contain;
+}
+#composerBox .pic-bar::-webkit-scrollbar { display: none; }
+#composerBox .pic-bar .pick.pic-pick {
+  flex: 0 0 auto; max-width: none; width: auto; height: var(--ctl-h, 34px); border-radius: 999px;
+  padding: 0 28px 0 12px; font-size: 13px;
+  background-position: right 15px center, right 11px center;
+}
+#composerBox .pic-bar-name { flex: 0 0 auto; height: var(--ctl-h, 34px); padding: 0 12px 0 10px; }
+#composerBox .pic-bar-x {
+  position: sticky; right: 0; flex: 0 0 auto; margin-left: auto;
+  width: var(--ctl-h, 34px); height: var(--ctl-h, 34px); border-radius: 50%;
+  display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line);
+  /* Its own 6 pixels to the box's edge, painted over so no pill shows past it, and a soft edge on its left. */
+  margin-right: var(--ctl-pad);
+  box-shadow: calc(var(--ctl-pad) + 1px) 0 0 0 var(--panel), -14px 0 10px -4px var(--panel);
+}
+#composerBox .pic-bar-x:focus-visible, #composerBox .pic-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 899px) {
+  /* iOS zooms into a field under 16 pixels. */
+  #composerBox .pic-bar .pick.pic-pick { font-size: 16px; }
+}
