@@ -107,9 +107,9 @@ async def join_page(request: HttpRequest, token: str):
             name = mine.tagged
         except Exception:  # noqa: BLE001
             name = ""
-    # Never moved to another name (Petar, 19 November 2026): the page answers on whichever of this
-    # Rouh's names it was opened on, a link sent on a chosen name keeps opening while that name is
-    # answered, and the link it hands on to the visitor's own Rouh is always the born-name one.
+    # The page answers on whichever of this Rouh's names it was opened on (a link sent on the born
+    # name still opens there), and the link it shows and hands on to the visitor's own Rouh is on the
+    # Rouh's current address, the one every link uses (Petar, 7 December 2026).
     from rouh.link import peers
 
     here = request.build_absolute_uri("/").rstrip("/")
@@ -124,6 +124,15 @@ async def join_page(request: HttpRequest, token: str):
         response = render(request, "rouh/link_join.html", {"name": name, "link": link, "own": own})
         response["Cache-Control"] = "no-store, private"
         return response
+    user = await request.auser()
+    if not user.is_authenticated:
+        # Its own person may be signed in on another of this Rouh's addresses: asked there first, once
+        # (`gate.hop_first`), so they see their own link rather than a visitor's page.
+        from .gate import hop_first
+
+        hop = await sync_to_async(hop_first)(request)
+        if hop is not None:
+            return hop
     from urllib.parse import urlencode
 
     from rouh import birth

@@ -44,6 +44,22 @@
 .ph-limit { margin: 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
 .ph-limit.none { color: var(--bad); }
 .ph-old b { color: var(--text); font-weight: 600; font-family: var(--mono); font-size: 12.5px; }
+/* What a change does to the links already sent (7 December 2026): a quiet box, its heading in words,
+   and the tick that lets Change address through when links would stop. */
+.ph-warn {
+  max-width: 560px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--panel-2); display: grid; gap: 6px; overflow-wrap: anywhere;
+}
+.ph-warn-h { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.ph-warn-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.ph-warn-list b { color: var(--text); font-weight: 600; font-family: var(--mono); font-size: 12.5px; }
+.ph-confirm {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; line-height: 1.4;
+  color: var(--text); cursor: pointer;
+}
+.ph-confirm input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ph-need { margin: 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.ph-confirm input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ph-edit .hb-actions { margin-top: 2px; }
 .ph-spin {
   display: inline-block; width: 12px; height: 12px; border-radius: 50%;

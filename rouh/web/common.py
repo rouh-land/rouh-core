@@ -123,10 +123,9 @@ def _relay_name(name: str) -> str:
         held = relay.read()
         if not held.get("on") or name not in [n.lower() for n in relay.hostnames(held)]:
             return ""
-        port = int(held.get("https_port") or 443)
+        return relay.origin(name, held)
     except Exception:  # noqa: BLE001 - no relay, no such name
         return ""
-    return f"https://{name}" + ("" if port == 443 else f":{port}")
 
 
 def from_this_machine(request: HttpRequest) -> bool:

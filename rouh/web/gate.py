@@ -140,6 +140,10 @@ TOKEN_PATHS = frozenset({"/api/task", "/api/projector/feed", "/api/projector/spo
 OPEN_PATHS = frozenset({"/shared/in", "/shared/in/back", "/login", "/setup", "/setup/connect", "/setup/you",
                         # A hosted Rouh's Bring back your copy, on the setup code like the two before it.
                         "/setup/restore", "/setup/restore/state", "/phone/in", "/login/forgot",
+                        # The owner's link opened on another of this Rouh's addresses: asks whether this
+                        # browser is signed in here, and answers only with a one-time code for one of
+                        # this Rouh's own addresses (`relay.hop_chain`, `web/relay.phone_hop`).
+                        "/phone/hop",
                         "/login/help", "/login/passkey/options", "/login/passkey/verify", "/logout", "/healthz",
                         "/favicon.ico", "/auth/google/callback", "/login/common-passwords",
                         "/api/hooks/meeting-library", "/hooks/whatsapp", "/hooks/imessage",
@@ -201,6 +205,9 @@ def _plain_through_relay(request: HttpRequest) -> str:
     if base and asked in relay.hostnames(held) and asked != held.get("hostname"):
         # The owner's own name (step 140-13): sent on to https on the same name.
         base = base.replace(f"//{held.get('hostname')}", f"//{asked}", 1)
+    if base.startswith("http://"):
+        # A test world's stand-in names, served plainly (`relay.origin`): nothing to move to.
+        return ""
     return base + request.get_full_path() if base else ""
 
 
@@ -223,6 +230,16 @@ def through_edge(request: HttpRequest) -> bool:
         return True
     own = edge_domain()
     return bool(own) and (request.headers.get("host") or "").split(":")[0].strip().lower() == own
+
+
+def relay_retired(request: HttpRequest) -> bool:
+    """Whether the request came on a relay name this Rouh gave up (`relay.retired_host`)."""
+    from rouh import relay
+
+    try:
+        return relay.retired_host(request.headers.get("host") or "")
+    except Exception:  # noqa: BLE001 - no relay state
+        return False
 
 
 def _local_only_from_outside(request: HttpRequest) -> bool:
@@ -311,6 +328,31 @@ async def shared_sign_in_first(request: HttpRequest) -> HttpResponse:
     return sign_in_first(request)
 
 
+def hop_first(request: HttpRequest) -> HttpResponse | None:
+    """A page opened here by a browser not signed in here: first asks this Rouh's other addresses
+    whether it is signed in on one of them (`relay.hop_chain`), once in `relay.HOP_AGAIN` seconds,
+    so its owner opens their own links wherever they signed in (Petar, 7 December 2026). None when
+    there is nothing to ask: a fetch, a frame, no other address, or asked already."""
+    from rouh import relay
+
+    if request.method != "GET" or wants_json(request) or request.path.startswith(pages.ROUTE) \
+            or request.COOKIES.get(relay.HOP_COOKIE):
+        return None
+    try:
+        here = relay.here_origin(request)
+        chain = relay.hop_chain(here) if here else []
+    except Exception:  # noqa: BLE001 - never in the way of the page itself
+        log.exception("hop: the other addresses could not be listed")
+        return None
+    if not chain:
+        return None
+    response = HttpResponseRedirect(chain[0] + relay.HOP_PATH + "?" + urlencode(
+        {"back": here, "next": next_page(request.get_full_path()), "i": 0}), status=303)
+    response.set_cookie(relay.HOP_COOKIE, "1", max_age=relay.HOP_AGAIN, httponly=True, samesite="Lax")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 def guest_refused(request: HttpRequest) -> HttpResponse:
     """What a guest gets anywhere but the pages shared with them.
 
@@ -356,6 +398,11 @@ class SignInRequired:
         to_https = _plain_through_relay(request)
         if to_https:
             return HttpResponseRedirect(to_https, status=301)
+        if relay_retired(request):
+            # A chosen name this Rouh gave up: it stops at once, and sends nobody anywhere (Petar,
+            # 7 December 2026: "their old links will immediately stop working with old name").
+            return HttpResponse("Nothing answers at this address any more.", status=404,
+                                content_type="text/plain; charset=utf-8")
         if _local_only_from_outside(request):
             log.warning("%s %s through the relay, refused: it is for this computer only", request.method, request.path)
             return HttpResponse("Not found", status=404, content_type="text/plain")
@@ -385,6 +432,9 @@ class SignInRequired:
         await sync_to_async(dbwork.release)()
         if not user.is_authenticated:
             log.info("%s %s without a sign-in", request.method, request.path)
+            hop = await asyncio.to_thread(hop_first, request)
+            if hop is not None:
+                return hop
             return await shared_sign_in_first(request)
         request.user = user
         from rouh import landshare

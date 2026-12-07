@@ -144,18 +144,17 @@ def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: s
 
 
 def join_base(fallback: str = "") -> str:
-    """Where this Rouh's connect links point: its born relay name, never the one its owner chose.
-
-    Petar, 19 November 2026: connect links stay on the born name, as share links do
-    (`relay.share_address`): the chosen name can change, and a link sent on it would stop opening,
-    while the born name answers for as long as this Rouh does. Before the relay, its own address."""
+    """Where this Rouh's connect links point: its current relay address, as every link it makes does
+    (`relay.share_address`; Petar, 7 December 2026: one address for everything, the born name for
+    backup only). A rename moves it; a link sent on the old chosen name is sent again. Before the
+    relay, its own address."""
     from rouh import relay
 
     try:
-        born = relay.share_address()
+        here = relay.share_address()
     except Exception:  # noqa: BLE001 - no relay state: the Rouh's own address
-        born = ""
-    return (born or fallback).rstrip("/")
+        here = ""
+    return (here or fallback).rstrip("/")
 
 
 def qr_svg(link: str) -> str:

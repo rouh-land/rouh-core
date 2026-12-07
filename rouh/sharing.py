@@ -156,15 +156,16 @@ def link_for(public_url: str, token: str) -> str:
     assistant has no browser to ask, and the link it hands over is going into
     a message to somebody else, so it is built from the address this Rouh is
     reached at from outside (`config.public_url`), or, on a Rouh reached through
-    the relay, its born name (`share_base`).
+    the relay, its current address there (`share_base`).
     """
     return share_base(public_url) + path_for(token)
 
 
 def share_base(fallback: str = "") -> str:
-    """The start of every link this Rouh shares, with no slash at the end: its born relay name while
-    the relay is on, never the name its owner chose, so a link never changes (Petar, 19 November
-    2026: "sharing links should be with the id of the rouh and never change"); else ``fallback``."""
+    """The start of every link this Rouh shares, with no slash at the end: its current relay address
+    while the relay is on, the name its owner chose once it works (`relay.share_address`; Petar,
+    7 December 2026: "we should not have two links and we should always use only the new one"),
+    never the born name, which is backup access only; else ``fallback``."""
     try:
         from . import relay
 

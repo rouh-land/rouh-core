@@ -14,6 +14,12 @@
    from outside) and says when it is done, or that the old address was put back
    (`relay.change_name`).
 
+   One address (7 December 2026, Petar: "we should not have two links and we should always use only
+   the new one"): every link the Rouh makes uses the address shown here, and the born name, once a
+   name is chosen, is "backup and emergency access", said under the address and never offered to
+   share. Before a change the editor says in plain words what it does to the links already sent, and
+   Save waits for a tick that says so was read (the server asks for it too).
+
    Drawn into `#phoneBody` from `/api/settings/phone`, read again every few seconds while it shows
    and the URL is on; Your Rouh (`birthpage.js`) tells it how the Rouh stands with rouh.land
    (`land`), and it tells Your Rouh's headline and tiles what it found. Anatomy tells it when it
@@ -162,11 +168,17 @@
         page.appendChild(editor(d));
       } else {
         var addr = el('p', 'ph-address');
-        var a = el('a', '', shown.replace(/^https:\/\//, ''));
-        a.href = shown;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        addr.appendChild(a);
+        if (mv) {
+          // While it moves, the address is the one it is moving to, not yet a link; the backup address
+          // that answers meanwhile is said under it, never shown as the one to use.
+          addr.appendChild(el('span', '', d.rename.to));
+        } else {
+          var a = el('a', '', bare(shown));
+          a.href = shown;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          addr.appendChild(a);
+        }
         if (admin && d.on && !mv && L.kind !== 'stopped') {
           var ch = el('button', 'ph-change', 'Change');
           ch.type = 'button';
@@ -251,16 +263,23 @@
     tell();
   }
 
-  /* Under the address and in Change (Petar, 19 November 2026): a chosen name is the way in, and
-     every link this Rouh shares is on the born name, which never changes (`relay.share_address`). */
+  /** A whole address as it is read: no scheme. @param {string} u */
+  function bare(u) { return String(u || '').replace(/^https?:\/\//, ''); }
+
+  /* Under the address (Petar, 7 December 2026): every link the Rouh makes uses this address, and the
+     born name, once another is chosen, is only for backup and emergencies (`relay.share_address`,
+     `relay.backup_address`). */
   /** @param {any} d */
   function sharedLine(d) {
-    var born = String(d.share || d.address || '').replace(/^https:\/\//, '');
     var p = el('p', 'settings-help ph-shared');
     p.id = 'phShared';
-    p.appendChild(document.createTextNode('The name you choose is how you reach your Rouh. Links you share always use '));
-    p.appendChild(el('b', '', born));
-    p.appendChild(document.createTextNode(', which never changes, so renaming never breaks a shared link.'));
+    if (d.rename && d.rename.state === 'working') {
+      // Between the old name, gone at once, and the new one, not ready yet: the backup address answers.
+      p.textContent = 'While it moves, your Rouh answers at its backup address. Links you share use ' + d.rename.to + ' once it is ready.';
+      return p;
+    }
+    p.textContent = 'Every link you share uses this address.'
+      + (d.backup ? ' ' + bare(d.backup) + ' is backup and emergency access only, for when this address is not working. Don’t share it.' : '');
     return p;
   }
 
@@ -384,7 +403,58 @@
     line.className = 'ph-verdict ' + (v === 'ok' ? 'ok' : v === 'bad' || v === 'error' ? 'bad' : 'wait');
     line.innerHTML = v === 'ok' ? MARKS.ok : v === 'bad' || v === 'error' ? MARKS.bad : v === 'checking' ? MARKS.wait : '';
     line.appendChild(el('span', '', E.why));
-    if (save) save.disabled = P.busy || v !== 'ok' || noneLeft();
+    if (save) save.disabled = P.busy || v !== 'ok' || noneLeft() || !confirmed();
+    // Why Change address is off when only the tick is missing.
+    var need = $('phNeed');
+    if (need) need.hidden = !(v === 'ok' && !noneLeft() && !confirmed());
+  }
+
+  /** Whether the tick under the warning is on, or there is none to tick (nothing sent can break). */
+  function confirmed() {
+    var box = /** @type {HTMLInputElement | null} */ ($('phConfirm'));
+    return !box || box.checked;
+  }
+
+  /* What a change does to the links already sent, in plain words, before Save (Petar, 7 December
+     2026: "If someone changes the url, they should be warned that all their shares will be void
+     effective immediately"). The links' paths never change, only the name in front of them. */
+  /** @param {any} d */
+  function warning(d) {
+    var cur = d.current || d.hostname;
+    var c = d.changes || { left: 2, limit: 2, days: 15, held_days: 30 };
+    var box = el('div', 'ph-warn');
+    box.id = 'phOld';
+    var list = el('ul', 'ph-warn-list');
+    /** @param {Array<string | Node>} parts */
+    function item(parts) {
+      var li = el('li');
+      parts.forEach(function (x) { li.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+      list.appendChild(li);
+    }
+    var breaks = !!(d.chosen && cur === d.chosen);
+    if (breaks) {
+      box.appendChild(el('p', 'ph-warn-h', 'Before you change it'));
+      item(['Every link you’ve sent on ', el('b', '', cur), ' stops working at once: shared pages, tasks, connect links, all of them. Nothing forwards them.']);
+      item(['Each link works again with the new address in place of ', el('b', '', cur), ', so you’ll need to send them again.']);
+      item(['Phones and bookmarks that use ', el('b', '', cur), ' need the new address too.']);
+      item([cur + ' is kept for you for ' + (c.held_days || 30) + ' days, so nobody else can take it.']);
+    } else {
+      box.appendChild(el('p', 'ph-warn-h', 'What changes'));
+      item(['Every link Rouh makes from now on uses the new address.']);
+      item(['Links you’ve already sent on ', el('b', '', cur), ' keep working: it stays as backup and emergency access.']);
+    }
+    item(['It counts toward your limit of ' + (c.limit || 2) + ' changes in any ' + (c.days || 15) + ' days, below.']);
+    box.appendChild(list);
+    if (breaks) {
+      var ok = el('label', 'ph-confirm');
+      var tick = /** @type {HTMLInputElement} */ (el('input'));
+      tick.type = 'checkbox';
+      tick.id = 'phConfirm';
+      ok.appendChild(tick);
+      ok.appendChild(el('span', '', 'I understand that links I’ve sent on ' + cur + ' stop working now.'));
+      box.appendChild(ok);
+    }
+    return box;
   }
 
   /** @param {any} d */
@@ -417,36 +487,32 @@
     line.id = 'phVerdict';
     line.setAttribute('aria-live', 'polite');
     f.appendChild(line);
-    var cur = d.current || d.hostname;
-    var old = el('p', 'ph-old');
-    old.id = 'phOld';
-    if (d.chosen && cur === d.chosen) {
-      old.appendChild(el('b', '', cur));
-      old.appendChild(document.createTextNode(' stops working when you save. Phones and bookmarks that use it will need the new address. '
-        + 'It is kept for you for ' + ((d.changes && d.changes.held_days) || 15) + ' days before anyone else can take it. '
-        + d.hostname + ', the address it was born with, keeps working.'));
-    } else {
-      old.appendChild(el('b', '', cur));
-      old.appendChild(document.createTextNode(' is the address it was born with and keeps working, so phones signed in on it go on working. '
-        + 'Your Rouh opens on the new one from then on.'));
-    }
-    f.appendChild(old);
-    f.appendChild(sharedLine(d));
+    f.appendChild(warning(d));
     f.appendChild(changesLine(d));
+    var need = el('p', 'ph-need');
+    need.id = 'phNeed';
+    need.hidden = true;
+    need.textContent = 'Tick the box above to change it.';
+    f.appendChild(need);
     var acts = el('div', 'hb-actions');
-    var save = /** @type {HTMLButtonElement} */ (el('button', 'ctl small primary', 'Save'));
+    var save = /** @type {HTMLButtonElement} */ (el('button', 'ctl small primary', 'Change address'));
     save.type = 'submit';
     save.id = 'phSave';
     acts.appendChild(save);
     acts.appendChild(button('Cancel', 'yr-quiet', closeEditor));
     f.appendChild(acts);
+    f.addEventListener('change', function (e) {
+      if (e.target && /** @type {HTMLElement} */ (e.target).id === 'phConfirm') verdict();
+    });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!P.edit || P.edit.verdict !== 'ok' || P.busy) return;
+      if (!P.edit || P.edit.verdict !== 'ok' || P.busy || !confirmed()) return;
       var n = plain(P.edit.value);
       clearTimeout(P.edit.timer);
       P.edit = null;
-      call('POST', '/api/settings/phone/name', { name: n }).then(function (j) {
+      call('POST', '/api/settings/phone/name', { name: n, confirm: true }).then(function (j) {
+        // This page was on the name just given up, which stops at once: on, signed in, at the born address.
+        if (j && !j.error && j.go) { location.href = j.go; return; }
         if (j && j.error) {
           // Refused before anything moved: the editor comes back with the reason.
           P.edit = { value: n, verdict: 'bad', why: j.error, seq: 0, timer: 0 };
@@ -501,13 +567,31 @@
     said.appendChild(el('span', '', R.said));
     box.appendChild(said);
     if (R.state === 'done' && R.from && (d.addresses || []).indexOf(R.from) < 0) {
-      box.appendChild(el('p', 'hb-note', R.from + ' no longer works. Phones and bookmarks that used it need the new address: '
-        + 'Show sign-in code signs a phone in on it.'));
+      box.appendChild(el('p', 'hb-note', R.from + ' no longer works, and nothing forwards from it. Send the links you shared on it again, '
+        + 'with ' + R.from + ' changed to ' + R.to + ' in each. Show sign-in code signs a phone in on the new address.'));
     }
     var acts = el('div', 'hb-actions');
+    var to = d.share || d.preferred;
+    if (R.state === 'done' && to && bare(to) !== location.host) {
+      // This browser is still on the backup address: one press, signed in, to the new one.
+      acts.appendChild(button('Open ' + bare(to), 'primary', moveTo));
+    }
     acts.appendChild(button('OK', 'yr-quiet', function () { call('POST', '/api/settings/phone/name', { do: 'seen' }); }));
     box.appendChild(acts);
     return box;
+  }
+
+  /** This browser, signed in, to the Rouh's address, back on this card (`/phone/in` with a code). */
+  function moveTo() {
+    fetch('/api/settings/phone/signin', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+      body: JSON.stringify({ purpose: 'open' }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        if (j && j.link) location.href = j.link + '&next=' + encodeURIComponent('/anatomy/your-rouh');
+        else { P.error = (j && j.error) || 'Could not open the new address.'; draw(); }
+      })
+      .catch(function () { P.error = 'Rouh could not be reached.'; draw(); });
   }
 
   /* Your Rouh's headline and URL tile follow this card. */

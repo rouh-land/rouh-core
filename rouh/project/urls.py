@@ -247,6 +247,7 @@ urlpatterns = [
     path("api/link/spaces/<str:sid>/act", link_web.api_space_act),
     path("api/link/spaces/<str:sid>/log", link_web.api_space_log),
     path("phone/in", relay_web.phone_in),
+    path("phone/hop", relay_web.phone_hop),
     path("setup/claude", claude_signin_web.page),
     path("setup/claude/state", claude_signin_web.state),
     # And Codex's, with a ChatGPT plan (`rouh/web/codex_signin.py`).

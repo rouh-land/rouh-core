@@ -202,6 +202,19 @@ def hostnames(held: dict | None = None) -> list[str]:
     return [n for i, n in enumerate(names) if n and n not in names[:i]]
 
 
+def origin(host: str, held: dict | None = None) -> str:
+    """One of this Rouh's relay names as a whole address: https, and the port when it is not 443.
+
+    ``ROUH_RELAY_SCHEME=http`` is for a test world only, whose stand-in names (``*.localhost``) are
+    served plainly on the world's own port: the relay itself always answers on https."""
+    if not host:
+        return ""
+    held = read() if held is None else held
+    scheme = "http" if os.environ.get("ROUH_RELAY_SCHEME", "").strip().lower() == "http" else "https"
+    port = int(held.get("https_port") or 443)
+    return f"{scheme}://{host}" + ("" if port == 443 and scheme == "https" else f":{port}")
+
+
 def preferred_address(held: dict | None = None) -> str:
     """The address to show and open: the chosen one once its certificate covers it, else the born one."""
     held = read() if held is None else held
@@ -209,28 +222,51 @@ def preferred_address(held: dict | None = None) -> str:
     chosen = str(held.get("chosen") or "")
     if not base or not chosen or chosen not in _cert_names(held):
         return base
-    port = int(held.get("https_port") or 443)
-    return f"https://{chosen}" + ("" if port == 443 else f":{port}")
+    return origin(chosen, held)
 
 
 def share_address(held: dict | None = None) -> str:
-    """Where every link this Rouh shares points: its born name, never the chosen one.
+    """Where every link this Rouh makes points: its current address, the name its owner chose.
 
-    Petar, 19 November 2026: "sharing links should be with the id of the rouh and never change. you
-    can change the url and that will help you with access to rouh. but sharing links should be
-    always with the original url." The born name is rouh.land's for good and answers for as long as
-    this Rouh does, so a link sent before or after any number of changes of the chosen name opens."""
-    return address(held)
+    Petar, 7 December 2026: "we should not have two links and we should always use only the new one.
+    For everything - sharing, co-working, live etc. The dignified cumulus can stay as access for
+    backup and emergency but not for sharing and daily work." So a share, a connect link, a letter
+    and a copy button all use the chosen name once it works (`preferred_address`), and the born name
+    until one is chosen. A rename moves them all: the path of a link never changes, only its name,
+    and the old chosen name stops answering at once (`retired_host`), so links sent on it are sent
+    again. This replaced 19 November 2026's rule, when every shared link was on the born name.
+
+    A link already sent on the born name still opens there (it is backup access, for good), and
+    everything Rouh draws or copies says it on this address from now on."""
+    return preferred_address(held)
+
+
+def backup_address(held: dict | None = None) -> str:
+    """The born address while a chosen name is the Rouh's address: "backup and emergency access, not
+    for sharing" (Petar, 7 December 2026). "" when the born name is the address itself."""
+    held = read() if held is None else held
+    born = address(held)
+    return born if born and share_address(held) != born else ""
 
 
 def address(held: dict | None = None) -> str:
     """The born address, whole: https and the port when it is not 443; "" before the claim."""
     held = read() if held is None else held
-    host = held.get("hostname") or ""
-    if not host:
-        return ""
-    port = int(held.get("https_port") or 443)
-    return f"https://{host}" + ("" if port == 443 else f":{port}")
+    return origin(str(held.get("hostname") or ""), held)
+
+
+def retired_host(host: str, held: dict | None = None) -> bool:
+    """Whether ``host`` is a name on the relay's domain that is not this Rouh's any more: a chosen name
+    it gave up. Petar, 7 December 2026: "their old links will immediately stop working with old name
+    and work with new name." The relay drops the name's route once frpc starts again without it; this
+    makes it stop at once, here, in the seconds before that (`gate.SignInRequired`), and never redirects."""
+    host = str(host or "").split(":")[0].strip().lower().rstrip(".")
+    if not host or not host.endswith("." + domain()):
+        return False
+    held = read() if held is None else held
+    if not held.get("hostname"):
+        return False
+    return host not in hostnames(held)
 
 
 def allow_host(host: str = "") -> None:
@@ -601,8 +637,7 @@ def name_progress(held: dict | None = None, now: float | None = None) -> dict:
     if not chosen:
         return {"state": "none", "name": "", "said": "", "detail": ""}
     since = float(held.get("chosen_at") or 0)
-    port = int(held.get("https_port") or 443)
-    url = f"https://{chosen}" + ("" if port == 443 else f":{port}")
+    url = origin(chosen, held)
     out = {"name": chosen, "address": url, "since": since, "until": since + NAME_PATIENCE,
            "detail": _name_detail(held)}
     if chosen in _cert_names(held) and float(held.get("chosen_ok_at") or 0) >= since:
@@ -653,9 +688,10 @@ CHANGES_ALLOWED = 2
 CHANGES_DAYS = 15
 CHANGES_WINDOW = CHANGES_DAYS * 24 * 3600.0
 #: How long a chosen name that was given up is kept for this Rouh before anyone else may take it.
-#: rouh.land's rule, 30 days until Petar made it 15 on 19 November 2026: the hold itself is
-#: rouh.land's (rouh-land/rouh-land, `birth/relay.py`, `QUARANTINE_DAYS`); this is what Rouh says.
-NAME_HELD_DAYS = 15
+#: rouh.land's rule (rouh-land/rouh-land, `birth/relay.py`, `QUARANTINE_DAYS`); this is what Rouh says.
+#: 30 days, 15 from 19 November 2026, 30 again from 7 December 2026, when every link moved onto the
+#: chosen name, so a renamed Rouh's old links never land on a stranger's Rouh for a month.
+NAME_HELD_DAYS = 30
 #: How often the change is looked at while it is on its way.
 RENAME_LOOK = 3.0
 #: How long the result of a change stays on the card unless the person closes it.
@@ -869,7 +905,7 @@ def rename_status(held: dict | None = None, now: float | None = None) -> dict | 
     certified = to in _cert_names(held)
     routed = certified or float(held.get("name_routed_at") or 0) >= since
     checked = certified and float(held.get("chosen_ok_at") or 0) >= since and held.get("chosen") == to
-    steps = [("land", "Kept for you on rouh.land", True),
+    steps = [("land", "The new name is yours on rouh.land", True),
              ("route", "The relay routes it here", routed),
              ("cert", "Its own certificate, from Let's Encrypt", certified),
              ("check", "It answers from outside", checked or state == "done")]
@@ -1681,8 +1717,10 @@ def status() -> dict:
         "preferred": preferred_address(held),
         "current": current_host(held),
         "rename": rename_status(held),
-        # Where every shared link points, which never changes (`share_address`).
+        # Where every link this Rouh makes points: its current address (`share_address`), and the born
+        # one, kept for backup and emergency access only, while a chosen name is the address.
         "share": share_address(held),
+        "backup": backup_address(held),
         "changes": changes_left(held),
         "domain": domain(),
         "service": urlsplit(service_url()).hostname or "",
@@ -1730,6 +1768,106 @@ def signin_link(user, purpose: str = "phone", base: str = "") -> dict:
     link = f"{url}{SIGNIN_PATH}?code={code}"
     return {"link": link, "address": url, "qr": birth_qr(link), "until": time.time() + SIGNIN_SECONDS,
             "seconds": SIGNIN_SECONDS, "name": getattr(birth.current(str(user.org_id)), "name", "")}
+
+
+# --- the owner's own links, wherever they are signed in (7 December 2026) --------------------------
+#
+# Petar, 7 December 2026: "I can't open and verify what I shared because I am not logged in there."
+# A sign-in lives on the name it was made on, and a Rouh answers on several: its address on the relay
+# (the chosen name), the born name kept for backup, and an installation's own public address (Petar's
+# Rouh is signed in on rouh.is). So a link opened on one of them by somebody not signed in there first
+# asks this Rouh's other addresses, in the same browser, whether they are signed in there (`hop`): the
+# first that is gives a one-time code back to the address the link was opened on, which signs them in
+# there too (`/phone/in`), and on they go to the link. Signed in nowhere, they come back to the link as
+# before. A code only ever goes to one of this Rouh's own addresses, works once, for a minute.
+
+HOP_PATH = "/phone/hop"
+HOP_SECONDS = 60
+#: The cookie that says, on the address a link was opened on, that the other addresses were asked
+#: already: a person signed in nowhere is not sent round them again for `HOP_AGAIN` seconds, which
+#: is the round trip and no more, so somebody who signs in elsewhere is not kept waiting after it.
+HOP_COOKIE = "rouh_hop"
+HOP_AGAIN = 60
+
+
+def _host_of(url: str) -> str:
+    try:
+        return (urlsplit(str(url or "")).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def own_addresses(held: dict | None = None) -> list[str]:
+    """Every address this Rouh answers its own people on, as whole origins, each once: the current
+    one on the relay, the installation's public address, its own domain (``rouh domain``), then the
+    relay's other names. A relay name is listed only once its certificate covers it."""
+    from .config import config
+
+    held = read() if held is None else held
+    out: list[str] = []
+    on = bool(held.get("on") and held.get("hostname"))
+    if on:
+        out.append(share_address(held))
+    public = str(getattr(config, "public_url", "") or "").strip().rstrip("/")
+    if public.startswith(("http://", "https://")):
+        out.append(public)
+    edge = os.environ.get("ROUH_DOMAIN", "").strip().lower().rstrip(".")
+    if edge:
+        out.append(f"https://{edge}")
+    if on:
+        out += [origin(n, held) for n in hostnames(held) if n in _cert_names(held)]
+    seen, kept = set(), []
+    for a in out:
+        h = _host_of(a)
+        if a and h and h not in seen:
+            seen.add(h)
+            kept.append(a.rstrip("/"))
+    return kept
+
+
+def own_origin(url: str) -> str:
+    """``url``'s origin when it is exactly one of this Rouh's own addresses, else ""."""
+    try:
+        p = urlsplit(str(url or "").strip())
+    except ValueError:
+        return ""
+    if p.scheme not in ("http", "https") or not p.hostname:
+        return ""
+    mine = f"{p.scheme}://{p.netloc}".lower()
+    return next((a for a in own_addresses() if a.lower() == mine), "")
+
+
+def here_origin(request) -> str:
+    """The own address a request came in on, by its host, else ""."""
+    try:
+        asked = (request.get_host() or "").split(":")[0].strip().lower()
+    except Exception:  # noqa: BLE001 - a host Django would refuse
+        return ""
+    return next((a for a in own_addresses() if _host_of(a) == asked), "") if asked else ""
+
+
+def hop_chain(back: str) -> list[str]:
+    """The other addresses to ask, in order, for a link opened on ``back``. An address that opens only
+    on one computer is asked only when ``back`` is one too (a test world): a stranger's browser is
+    never sent to its own computer."""
+    from .outside_links import is_local
+
+    here = _host_of(back)
+    local = is_local(back)
+    return [a for a in own_addresses() if _host_of(a) != here and (local or not is_local(a))]
+
+
+def hop_code(user) -> str:
+    """A one-time code that signs ``user`` in on another of this Rouh's own addresses, for a minute."""
+    code = secrets.token_urlsafe(24)
+    digest = hashlib.sha256(code.encode()).hexdigest()
+    now = time.time()
+    with _LOCK:
+        for k, (_, until, _why) in list(_CODES.items()):
+            if until <= now:
+                _CODES.pop(k, None)
+        _CODES[digest] = (str(user.pk), now + HOP_SECONDS, "hop")
+    return code
 
 
 def take_signin(code: str) -> str:

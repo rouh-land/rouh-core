@@ -2201,9 +2201,9 @@ def _share_state_now(me, rel: str, title: str) -> dict:
         "title": row.get("title") or title,
         "public": bool(row.get("public")),
         # The path and not the whole address. The browser puts `base` in front
-        # of it when there is one (`shareLink` in runs.js): the Rouh's born relay
-        # name, which never changes, so a copied link survives renaming its
-        # address (Petar, 19 November 2026). With no relay, its own origin.
+        # of it when there is one (`shareLink` in runs.js): the Rouh's current
+        # relay address, which every link uses (Petar, 7 December 2026). With no
+        # relay, its own origin.
         "path": row.get("path") or "",
         "base": sharing.share_base(""),
         "role": row.get("role") or sharing.VIEW,
@@ -2347,6 +2347,13 @@ async def public_page(request: HttpRequest, token: str):
             from urllib.parse import urlencode
 
             from rouh import landshare
+
+            from .gate import hop_first
+
+            # Its owner may be signed in on another of this Rouh's addresses (7 December 2026).
+            hop = await asyncio.to_thread(hop_first, request)
+            if hop is not None:
+                return hop
 
             if await asyncio.to_thread(landshare.ready):
                 # Somebody it is shared with says who they are with rouh.land (step 176-26).

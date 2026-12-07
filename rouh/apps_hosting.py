@@ -194,7 +194,8 @@ def _relay() -> str:
     try:
         from . import relay
 
-        return relay.address()
+        # The current address, as every link a Rouh makes uses (`relay.share_address`, 7 December 2026).
+        return relay.share_address()
     except Exception:  # noqa: BLE001 - no relay is the usual case on a server with its own name
         return ""
 

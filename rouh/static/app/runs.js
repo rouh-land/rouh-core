@@ -8583,10 +8583,9 @@ $('gdocOpen').addEventListener('click', function () {
   gdocOpenIt(GDOC.state && GDOC.state.made, GDOC.rel);
 });
 
-// The link: the server's `base`, this Rouh's born rouh.page name, which never
-// changes, so a link copied today still opens after the address is renamed
-// (Petar, 19 November 2026). With no relay there is no base, and it is built
-// from where this browser actually is.
+// The link: the server's `base`, this Rouh's current rouh.page address, the one
+// every link it makes uses (Petar, 7 December 2026); a rename moves it. With no
+// relay there is no base, and it is built from where this browser actually is.
 function shareLink() {
   var path = SHARE.state && SHARE.state.path;
   var base = (SHARE.state && SHARE.state.base) || location.origin;

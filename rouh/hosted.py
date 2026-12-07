@@ -196,7 +196,7 @@ def setup_link() -> str:
     from .web import firstrun
 
     if firstrun.has_owner():
-        where = relay.address()
+        where = relay.share_address()
         raise NotReady("This hosted Rouh has its owner already. They sign in at "
                        f"{where + '/login' if where else 'its address'} with their email and password.")
     where = relay.address()

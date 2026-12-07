@@ -579,9 +579,9 @@ def _landshare_page(request, said: str, *, again: str = "", status: int = 400):
 @only("GET")
 async def shared_in(request: HttpRequest):
     """GET /shared/in?next=: somebody opening what was shared with them, not signed in here. On the
-    born relay address, sent to rouh.land to say who they are; anywhere else (a chosen name an older
-    letter was sent on, while this Rouh still answers on it), first to the born address, where the
-    sign-in is kept: a share's whole way in stays on the name that never changes (`landshare.address`)."""
+    Rouh's current address, sent to rouh.land to say who they are; anywhere else (the born name an
+    older letter was sent on), first to the current address, where the sign-in is kept: a share's
+    whole way in is on the one address every link uses (`landshare.address`, 7 December 2026)."""
     from rouh import landshare
 
     then = landshare._then(request.GET.get("next"))
@@ -947,6 +947,9 @@ async def reader_view(request: HttpRequest, kind: str, token: str):
     if request.method not in ("GET", "HEAD"):
         return HttpResponse(status=405, headers={"Allow": "GET, HEAD"})
     if kind == "shared":
+        own = await asyncio.to_thread(_owners_own, request, token)
+        if own:
+            return HttpResponseRedirect(own, status=303)
         # A shared watch list (`rouh/web/watchlist.py`, step 202-03): the list itself, live.
         from . import watchlist as watch_web
 
@@ -1113,6 +1116,30 @@ def _opened(request, token: str) -> None:
     from rouh import share_opens
 
     share_opens.opened(_store().find(token), str(getattr(request.user, "pk", "") or ""))
+
+
+def _owners_own(request, token: str) -> str:
+    """Where the person who shared it goes when they open their own share's link: the page or task in
+    their own Rouh, as a page's own link takes its owner there (`views.public_page`). Petar, 7 December
+    2026: "I can't open and verify what I shared". "" for anybody else."""
+    user = request.user
+    if not getattr(user, "is_authenticated", False) or getattr(user, "is_guest", False):
+        return ""
+    share = _store().find(token)
+    me = _rt().tenancy.current(user) if share else None
+    if share is None or me is None or (str(me.user_id), str(me.org_id)) != (str(share.get("owner_id")),
+                                                                             str(share.get("org_id"))):
+        return ""
+    from urllib.parse import quote
+
+    from rouh import trialshare
+
+    if trialshare.is_trial(share["rel"]):
+        return trialshare.address(trialshare.number_of(share["rel"]))
+    if str(share["rel"]).startswith("_watch/") or not share["rel"]:
+        # A watch list is opened by its owner here, as one of its members (`watchlist.member_of`).
+        return ""
+    return "/task/" + quote(taskshare.folder_of(share["rel"]) or share["rel"], safe="/")
 
 
 def _gone_page(request):
