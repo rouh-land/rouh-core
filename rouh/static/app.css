@@ -6067,6 +6067,50 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .chat-icon:hover, .find-chat-icon:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .chat-icon:focus-visible, .find-chat-icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
+/* The chat's name in its head, pressed to rename it in place (`chatNameEdit`
+   in app/chats.js): plain words at rest, a quiet ring under the pointer that
+   says it can be pressed, and a field of the same size and type with the
+   focus ring while it is typed in. */
+.chat-name, .chat-name-field {
+  font: inherit; color: inherit; letter-spacing: inherit;
+  margin: -3px 0 -3px -6px; padding: 2px 6px; border-radius: 7px;
+  min-width: 0; max-width: 100%;
+}
+.chat-name {
+  border: 1px solid transparent; background: none; cursor: pointer;
+  text-align: left; overflow-wrap: anywhere; position: relative;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) { .chat-name { transition: none; } }
+.chat-name::after { content: ""; position: absolute; inset: -6px -2px; }
+.chat-name:hover { border-color: var(--line); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.chat-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.chat-name { display: inline-flex; align-items: center; gap: 6px; }
+.chat-name-words { min-width: 0; }
+.chat-name-pen { flex: 0 0 auto; color: var(--dim); opacity: 0; transition: opacity 150ms ease; }
+.chat-name:hover .chat-name-pen, .chat-name:focus-visible .chat-name-pen { opacity: 1; }
+/* No pointer to hover on a touch screen: the pencil is always there, quietly. */
+@media (hover: none) { .chat-name-pen { opacity: .7; } }
+.chat-name.is-saved { animation: chat-name-saved 900ms ease-out; }
+@keyframes chat-name-saved {
+  from { background: color-mix(in srgb, var(--accent) 30%, transparent); border-color: var(--accent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-name-pen { transition: none; }
+  .chat-name.is-saved { animation: none; }
+}
+.chat-name-field {
+  border: 1px solid var(--accent); background: var(--panel-2);
+  outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 0;
+  width: auto; flex: 0 1 auto;
+}
+.chat-name-field::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+@media (max-width: 640px) {
+  /* The pill is the line's own: the name inside it keeps its padding. */
+  .chat-name, .chat-name-field { margin: 0 -6px; }
+  .chat-name-field { font-size: 16px; }
+}
+
 /* The emoji picker itself, the task browser's (`taskbrowser.css`, `.ticon-pick`)
    in this page's own colours, opened over a chat. */
 .ticon-pick {

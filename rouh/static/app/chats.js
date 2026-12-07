@@ -562,13 +562,150 @@ function chatIconParts(chat, name) {
 }
 
 /* `name` into `box`, its emoji a button that changes it when it is the chat's
-   own icon, and plain words otherwise. */
-function titleWithIcon(box, name, chat) {
+   own icon, and plain words otherwise. In the chat's head (`editable`) the
+   words are a button too, which turns into a field to rename the chat. */
+function titleWithIcon(box, name, chat, editable) {
+  // A name being typed is not written over by a list of chats coming in.
+  if (box.querySelector('input.chat-name-field')) return;
   var parts = chatIconParts(chat, name);
   box.textContent = '';
-  if (!parts) { box.textContent = name || ''; return; }
-  box.appendChild(chatIconButton(chat, parts, 'chat-icon'));
-  box.appendChild(document.createTextNode(' ' + parts.words));
+  var words = parts ? parts.words : (name || '');
+  if (parts) box.appendChild(chatIconButton(chat, parts, 'chat-icon'));
+  if (editable && chatNameEditable(chat, name)) {
+    if (parts) box.appendChild(document.createTextNode(' '));
+    box.appendChild(chatNameButton(chat, words));
+    return;
+  }
+  box.appendChild(document.createTextNode(parts ? ' ' + words : words));
+}
+
+/* The chat's name, pressed to rename it in place.
+
+   Petar, 7 December 2026: "when I click the icon/emoji in the chat title, I
+   get options to change it. when I click the chat name nothing happens. I
+   should be able to rename by clicking on it." So the words become a field
+   with the whole name chosen, the way a desktop app's title does: Enter or
+   pressing anywhere else keeps it, Escape puts it back, and an empty field
+   keeps the old name. It is the same `rename_chat` Rename on the dots sends,
+   with the chat's own emoji kept in front.
+
+   Only a chat named by its own title has one to change here: General and the
+   Robot chat are called by which chat they are, and a task's own chat by its
+   task. */
+function chatNameEditable(chat, name) {
+  if (!chat || chat.draft || chat.id === CHATS.general || isRobotChat(chat)) return false;
+  if (!name) return false;
+  return chat.title ? name === chat.title : !chat.task;
+}
+
+var PENCIL = '<svg class="chat-name-pen" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"'
+  + ' fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M10.5 2.8 13.2 5.5 5.6 13.1 2.5 13.6 3 10.4z"/><path d="M9.2 4.1 11.9 6.8"/></svg>';
+
+/* The words, and a small pencil after them: on a touch screen, where there is
+   no pointer to hover, the pencil is what says the name can be pressed
+   (trial 1194, 7 December 2026: "Nothing hints that tapping it lets you
+   rename"). */
+/** @param {HTMLElement} b @param {string} words */
+function chatNameWords(b, words) {
+  b.innerHTML = '';
+  b.appendChild(el('span', 'chat-name-words', words));
+  b.insertAdjacentHTML('beforeend', PENCIL);
+}
+
+var NAME_SAVED = { chat: '', at: 0 };
+var NAME_GLOW_MS = 900;
+
+/** @param {HTMLElement} b @param {string} id */
+function chatNameGlow(b, id) {
+  var since = Date.now() - NAME_SAVED.at;
+  if (NAME_SAVED.chat !== id || since >= NAME_GLOW_MS) return;
+  b.style.animationDelay = (-since) + 'ms';
+  b.classList.add('is-saved');
+}
+
+function chatNameButton(chat, words) {
+  var b = el('button', 'chat-name', '');
+  chatNameWords(b, words);
+  chatNameGlow(b, chat.id);
+  b.type = 'button';
+  b.setAttribute('data-chat', chat.id);
+  b.title = 'Rename';
+  b.setAttribute('aria-label', 'Rename the chat ' + words);
+  b.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    chatNameEdit(b);
+  });
+  return b;
+}
+
+/** @param {HTMLElement} button */
+function chatNameEdit(button) {
+  var chat = chatById(button.getAttribute('data-chat') || '');
+  if (!chat) return;
+  var parts = chatIconParts(chat, null);
+  var was = (button.querySelector('.chat-name-words') || button).textContent || '';
+  var field = /** @type {HTMLInputElement} */ (el('input', 'chat-name-field'));
+  field.type = 'text';
+  field.value = was;
+  field.setAttribute('aria-label', 'Name of the chat');
+  field.title = 'Enter keeps it, Esc puts it back';
+  field.setAttribute('enterkeyhint', 'done');
+  field.autocomplete = 'off';
+  field.spellcheck = false;
+  field.size = Math.max(8, was.length + 2);
+  var done = false;
+  function finish(keep) {
+    if (done) return;
+    done = true;
+    var said = field.value.trim();
+    var changed = keep && said && said !== was;
+    var sent = false;
+    if (changed) {
+      var title = parts ? parts.emoji + ' ' + said : said;
+      sent = send({ type: 'rename_chat', id: chat.id, title: title });
+      if (!sent) notify('Rouh is not connected just now. Try again in a moment.');
+    }
+    chatNameWords(button, sent ? said : was);
+    button.setAttribute('aria-label', 'Rename the chat ' + (sent ? said : was));
+    if (field.parentNode) field.replaceWith(button);
+    // The head is drawn again with whatever came in while it was typed.
+    showCrumb();
+    // A short glow on the new name says it was kept, carried on across the
+    // head drawn again when the list of chats comes back with the new name.
+    if (sent) {
+      NAME_SAVED.chat = chat.id;
+      NAME_SAVED.at = Date.now();
+      var shown = document.querySelector('#crumbTitle button.chat-name');
+      if (shown) chatNameGlow(/** @type {HTMLElement} */ (shown), chat.id);
+    }
+    if (!keep || document.activeElement === document.body) {
+      var again = document.querySelector('#crumbTitle button.chat-name');
+      if (again) /** @type {HTMLElement} */ (again).focus();
+    }
+  }
+  field.addEventListener('keydown', function (e) {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  field.addEventListener('input', function () {
+    field.size = Math.max(8, field.value.length + 2);
+  });
+  field.addEventListener('blur', function () { finish(true); });
+  field.addEventListener('click', function (e) { e.stopPropagation(); });
+  button.replaceWith(field);
+  field.focus();
+  field.select();
+}
+
+/* The dots' Rename does the same in place when the head shows the name. */
+function chatNameEditHere() {
+  var b = document.querySelector('#crumbTitle:not([hidden]) button.chat-name');
+  if (!b || !(/** @type {HTMLElement} */ (b)).offsetWidth) return false;
+  chatNameEdit(/** @type {HTMLElement} */ (b));
+  return true;
 }
 
 function chatIconButton(chat, parts, cls) {
@@ -648,7 +785,7 @@ var LINE = { key: '', frame: 0 };
 function showCrumbTitle(name) {
   var title = $('crumbTitle');
   if (!title) return;
-  titleWithIcon(title, name, chatById(CHATS.active));
+  titleWithIcon(title, name, chatById(CHATS.active), true);
   title.hidden = !name;
   // After the rest of the head is written, whose chips are in the line too.
   if (!LINE.frame) LINE.frame = requestAnimationFrame(function () {
@@ -2979,6 +3116,7 @@ $('renameChatBtn').addEventListener('click', function () {
   chatMenuShow(false);
   var chat = chatById(CHATS.active);
   if (!chat) return;
+  if (chatNameEditHere()) return;
   var said = window.prompt('What should this chat be called?', chat.title);
   if (said == null) return;
   send({ type: 'rename_chat', id: chat.id, title: said });
