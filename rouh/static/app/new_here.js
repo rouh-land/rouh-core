@@ -230,7 +230,8 @@ function readerOpen(turn) {
   var bar = el('div', 'answer-reader-bar');
   var head = el('h2', null, "Rouh's answer");
   head.id = 'answerReaderHead';
-  var close = el('button', 'ctl small primary', 'Close');
+  head.tabIndex = -1;
+  var close = el('button', 'ctl small', 'Close');
   close.type = 'button';
   close.addEventListener('click', function () { dlg.close(); });
   bar.append(head, close);
@@ -246,7 +247,8 @@ function readerOpen(turn) {
   dlg.addEventListener('close', function () { dlg.remove(); });
   document.body.appendChild(dlg);
   dlg.showModal();
-  close.focus();
+  /* The title takes the focus, not Close: a focus ring round Close was the loudest thing on a phone. */
+  head.focus({ preventScroll: true });
   page.scrollTop = 0;
   doorUsed('answer_reader', 'opened', answerLength(turn) + ' letters');
 }
