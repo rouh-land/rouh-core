@@ -2874,6 +2874,8 @@ function orbTarget(state) {
   if (f && f.width) {
     var cx = f.left + f.width / 2, cy = f.top + f.height / 2;
     if (state === 'menu') {
+      // Higher by as much as `placeFold` says the row needs to clear the foot.
+      cy -= parseFloat(fold.getAttribute('data-menu-lift') || '') || 0;
       var nav = $('tasksPanel'), right = nav ? parseFloat(getComputedStyle(nav).width) : window.innerWidth * 0.78;
       // As far in from the drawer's right hand edge as from the screen's left.
       var rowH = orbRowHeight(f.height), half = rowH / 2, x = cx - half;
@@ -3566,7 +3568,7 @@ wireOrbPanel();
   // `placeFold` moves up and down with the text box by its style alone.
   if (window.MutationObserver && $('sidebarToggle')) {
     new MutationObserver(function () { ORBX.dirty = true; }).observe($('sidebarToggle'), {
-      attributes: true, attributeFilter: ['style'],
+      attributes: true, attributeFilter: ['style', 'data-menu-lift'],
     });
   }
   // And on a phone the square itself moves a row down while the

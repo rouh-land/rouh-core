@@ -1602,6 +1602,16 @@ function screenMetrics() {
     // How tall the text box is allowed to grow is a share of the screen, and
     // the screen has just changed size.
     growInput();
+    /* And the menu button, with the orb's circle on it, goes back to just above
+       the text box. Moving the page to where the window is moves the box
+       without changing its size, so nothing else tells the button. Petar,
+       7 December 2026, in the iPhone app: "the menu button orb goes far off up.
+       It should always be right above the input always ... Sometimes it is even
+       missing." The keyboard's slide was read a moment after the button was
+       placed (the later readings above), the box went down with it, and the
+       circle stayed where the box had been: over the chat's name at the top, or
+       above the screen altogether with a long message in the box. */
+    queueFold();
   }
 
   /* Every measurement is read once more after the screen has had time to
@@ -1970,7 +1980,16 @@ function placeFold() {
   // A box still moving is somewhere it is not staying: the button waits
   // where it is, and is placed when the box has landed.
   var gliding = /** @type {HTMLElement | null} */ (box);
-  if (gliding && gliding.getAnimations && gliding.getAnimations().length) return;
+  // A glide that ends, never a glow that runs for as long as the box is there.
+  var moving = (gliding && gliding.getAnimations ? gliding.getAnimations() : []).filter(function (a) {
+    var t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+    return !t || t.endTime !== Infinity;
+  });
+  if (moving.length) {
+    // Placed again once it lands: nothing else is sure to ask.
+    Promise.all(moving.map(function (a) { return a.finished; })).then(queueFold, queueFold);
+    return;
+  }
   app.classList.toggle('fold-docked', !!box);
   // Back to its own place first, then up only if the box reaches it.
   btn.style.removeProperty('bottom');
@@ -1987,7 +2006,12 @@ function placeFold() {
     var want = box.getBoundingClientRect().top - FOLD_GAP;
     var now = parseFloat(getComputedStyle(btn).bottom) || 0;
     var off = btn.getBoundingClientRect().bottom - want;
-    if (off >= 0.5) btn.style.bottom = Math.round(now + off) + 'px';
+    /* On a phone it sits right on top of the box at every height of it, the
+       one-line box with the keyboard down included, so it reads as part of the
+       box ("always right above the input"); at a desk it only moves up out of
+       a box grown up under it. */
+    var docked = app.classList.contains('fold-docked');
+    if (off >= 0.5 || (docked && off <= -0.5)) btn.style.bottom = Math.max(0, Math.round(now + off)) + 'px';
   }
   var foot = $('sbFoot'), fr = foot && foot.getBoundingClientRect();
   if (fr && fr.height > 0) {
@@ -1996,6 +2020,18 @@ function placeFold() {
     var br = btn.getBoundingClientRect(), row = SB.size !== 'wide';
     var half = row ? orbRowHeight(br.height) / 2 : br.height / 2;
     var top = br.top + br.height / 2 - half;
+    /* Right on top of a one-line text box, the circle is low enough that the
+       row it opens into, and the line under it, would run into the person's
+       name at the foot: the row then opens that much higher, the circle rising
+       into it as the drawer comes in (`orbTarget` in app/orb.js reads it). */
+    var lift = 0;
+    if (row) {
+      var under = /** @type {HTMLElement | null} */ (document.querySelector('.sb-under'));
+      var uh = under ? under.getBoundingClientRect().height : 0;
+      lift = Math.max(0, Math.round(top + 2 * half + 2 + uh + 4 - fr.top));
+      top -= lift;
+    }
+    if (btn.getAttribute('data-menu-lift') !== String(lift)) btn.setAttribute('data-menu-lift', String(lift));
     var room = Math.max(0, Math.round(fr.top - top + FOLD_GAP));
     app.style.setProperty('--fold-nav-room', room + 'px');
     // And under the row, Rouh and Gene therapy side by side on one line
