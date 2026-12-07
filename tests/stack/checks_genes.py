@@ -4486,9 +4486,11 @@ def first_easy(s: Stack) -> None:
 from rouh import first_easy
 page = first_easy.for_page(who)
 print(json.dumps({"page": sorted(page["on"]),
-    "counted": first_easy.used(who, "chat_from_answer", "started", "90 letters carried"),
+    "counted": first_easy.used(who, "drop_anywhere", "dropped", "1 file on /"),
+    "gone": first_easy.used(who, "chat_from_answer", "started", "x"),
     "refused": first_easy.used(who, "edge_swipe", "started", "x")}))
 """))
-    expect('"chat_from_answer", "drop_anywhere", "edge_swipe", "tip_wait"' in out
-           and '"counted": true' in out and '"refused": false' in out,
+    # "A new chat from this answer" was rejected and taken out (7 December 2026): never on, never counted.
+    expect('"page": ["drop_anywhere", "edge_swipe", "tip_wait"]' in out
+           and '"counted": true' in out and '"gone": false' in out and '"refused": false' in out,
            f"the first easy genes did not do what they should: {out[-600:]}")
