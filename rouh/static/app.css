@@ -13904,7 +13904,13 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
    wave (`composerShape`, app/transcript.js); once it is used the words go on top and the tools under them.
    Once there is something to send the wave gives its place to Send, so Dictate stands right before Fork.
    designs/chat-composer-circles has the design. */
-#composerBox { border-radius: 24px; }
+/* The box's corners hug the round buttons in them (Petar, 7 December 2026, with a screenshot of another phone
+   app's box: "our overall input box should have the right curvature to take those circle buttons"): the
+   corner's radius is a button's radius plus the room round it, so each corner button sits concentric in its
+   corner. The control line keeps that room on its sides and below it, the same 6 pixels. */
+#composerBox { --ctl-pad: 6px; border-radius: calc(var(--ctl-h, 34px) / 2 + var(--ctl-pad)); }
+#composerBox #composerControls { margin: 0 var(--ctl-pad) var(--ctl-pad); }
+@media (max-width: 899px) { #composerBox { --ctl-h: 34px; } }
 #composerBox .tog, #composerBox .send-btn, #composerBox .stop-btn { border-radius: 50%; }
 #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 34px; height: 34px; }
 #composerBox .model-btn { border-radius: 999px; }
@@ -13934,7 +13940,7 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 #composerBox.has-text #micBtn.off:not(.needs-press):not(.opening) { display: none; }
 
 /* The idle line. The controls' two rows open up into the box's own row, in the order Attach, the words, the end. */
-#composerBox.idle { flex-direction: row; align-items: center; gap: 6px; padding: 5px; border-radius: 999px; }
+#composerBox.idle { flex-direction: row; align-items: center; gap: 6px; padding: var(--ctl-pad); border-radius: 999px; }
 #composerBox.idle .composer-controls, #composerBox.idle .composer-tools { display: contents; }
 #composerBox.idle .attach-wrap { order: 0; }
 #composerBox.idle .composer-input {
@@ -13973,3 +13979,7 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 /* The fullness line of a Claude Code chat stays on the idle line's top edge, not in its row. */
 #composerBox.idle { position: relative; }
 #composerBox.idle .cc-edge { position: absolute; left: 0; right: 0; top: 0; --cc-round: 999px; }
+
+/* The strips of the forks that are not open, beside the chat, with half circles at the top and the foot, the
+   same roundness as the buttons (Petar, 7 December 2026: "Top and bottom should be half circles basically"). */
+.col-chat.stripped .fork-pane.fork-strip { border-radius: 999px; }
