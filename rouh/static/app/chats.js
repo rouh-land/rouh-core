@@ -324,6 +324,8 @@ function showCrumb() {
   // project" (Petar, 23 September 2026), and this is a task.
   crumb.classList.toggle('is-task', ofTask);
   crumb.classList.toggle('is-main', main || robot);
+  // General's own head, the one that carries Incognito at its right end (Petar, 7 December 2026).
+  crumb.classList.toggle('is-general', main);
   if (!show) return;
   if (robot) {
     $('crumbProjectEmoji').textContent = '🤖';

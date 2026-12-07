@@ -1070,6 +1070,21 @@ with {% asset %}, which gives it its hashed address.
             <button type="button" class="cot-btn" id="incogAskKeep">Keep chatting</button>
             <button type="button" class="cot-btn danger" id="incogAskGo">Delete and close</button>
           </div>
+          {% comment %} Incognito, a button of its own (Petar, 16 November 2026: "incognito should be a separate
+               icon"): pressed, a new chat where nothing is kept, with Chat Options open on it (rouh/incognito.py,
+               app/reading.js). In General's head, at its right end beside the canvas, since 7 December 2026 (Petar:
+               "move the incognito icon out of there on the general chat title row, to the right, next to the
+               content/canvas icon. Only on general chat. Any other chat or fork should not have that icon there");
+               the style sheet shows it only while the head is General's (`#crumbProject.is-general`). An incognito chat
+               has its own close beside it. {% endcomment %}
+          <button id="incogBtn" data-first="incognito" data-first-name="Incognito"
+                  data-first-tip="A private chat: nothing in it is kept, and it is deleted when you leave it."
+                  class="crumb-act incog-btn" type="button" aria-pressed="false" aria-label="Incognito"
+                  data-tip="Incognito: a new chat where nothing is kept, deleted when you leave it">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 11h18"/><path d="M6.5 11l1.6-5.5h7.8L17.5 11"/><circle cx="7.5" cy="16" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><path d="M10.1 16h3.8"/>
+            </svg>
+          </button>
         </div>
         {% comment %} Hide the chat, at the inner end of its own head, after the
              acts and beside the blue line, its chevron pointing the way it
@@ -1414,18 +1429,6 @@ with {% asset %}, which gives it its hashed address.
               <span class="model-btn-word" id="readingWord">Settings</span>
             </button>
           </div>
-          {% comment %} Incognito, a button of its own beside Chat Options (Petar, 16 November 2026:
-               "incognito should be a separate icon"): pressed, a new chat where nothing is kept, with
-               Chat Options open on it; pressed again, back to General (rouh/incognito.py,
-               app/reading.js). Orange while on, as the whole column is. {% endcomment %}
-          <button id="incogBtn" data-first="incognito" data-first-name="Incognito"
-                    data-first-tip="A private chat: nothing in it is kept, and it is deleted when you leave it."
-                    class="tog incog-btn" type="button" aria-pressed="false" aria-label="Incognito"
-                  data-tip="Incognito: a new chat where nothing is kept, deleted when you leave it">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 11h18"/><path d="M6.5 11l1.6-5.5h7.8L17.5 11"/><circle cx="7.5" cy="16" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/><path d="M10.1 16h3.8"/>
-            </svg>
-          </button>
 
           </div>
           <div class="composer-end" id="composerEnd">
@@ -1433,21 +1436,14 @@ with {% asset %}, which gives it its hashed address.
                on the left of fork button. Should always be visible and its icon should be a microphone", and "The
                old chat voice conversation should change icon from microphone to vertical lines that look like a
                wave ... Maybe you can even try a wavy horizontal line"). Dictate is the microphone and the voice
-               conversation is a wavy line, its own and no other app's; once there is something to send the wave
-               gives its place to Send, so Dictate stands right before Fork (`composerShape`, app/transcript.js).
+               conversation is a wavy line, its own and no other app's. The wave stands first and the microphone
+               after it, at the line's right end when it is idle (Petar, the same day: "I want to swap the
+               dictate and voice talk icons"); once there is something to send the wave gives its place to
+               Send, so Dictate stands right before Fork (`composerShape`, app/transcript.js).
                Reading answers aloud went under each answer and into Chat Settings (`speakAllPaint`). With no
                ElevenLabs key both are still drawn, and a press opens what voice needs (`voiceNeedsKey`). Before,
                all three sat in a panel behind a speaking person (8 November 2026). {% endcomment %}
           <div class="voice-wrap" id="voiceWrap">
-            <button id="dictateBtn" class="tog dictate" type="button" aria-pressed="false"
-                    data-first="dictate" data-first-name="Dictate"
-                    data-first-tip="Press, say the whole message, press again: Rouh writes it into the box. Pauses never end your turn."
-                    title="Dictate (Ctrl+Shift+Space): press, say it all, press again when you have finished. Pauses never end your turn.">
-              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
-              </svg>
-              <span id="dictateLabel" class="sr-only">Dictate</span>
-            </button>
             {% comment %} The voice conversation: the microphone open, a turn at every pause, answers spoken.
                  Off means off: pressing it again ends every track rather than muting a track that stays
                  open, because a track that stays open keeps the orange dot lit in an iPhone's status bar. {% endcomment %}
@@ -1459,6 +1455,15 @@ with {% asset %}, which gives it its hashed address.
                 <path d="M2 12C3.3 12 3.6 10 4.5 10C5.6 10 5.9 14 7 14C8.1 14 8.4 6.5 9.5 6.5C10.7 6.5 10.8 17.5 12 17.5C13.2 17.5 13.3 6.5 14.5 6.5C15.6 6.5 15.9 14 17 14C18.1 14 18.4 10 19.5 10C20.4 10 20.7 12 22 12"/>
               </svg>
               <span id="micLabel" class="sr-only">Voice conversation</span>
+            </button>
+            <button id="dictateBtn" class="tog dictate" type="button" aria-pressed="false"
+                    data-first="dictate" data-first-name="Dictate"
+                    data-first-tip="Press, say the whole message, press again: Rouh writes it into the box. Pauses never end your turn."
+                    title="Dictate (Ctrl+Shift+Space): press, say it all, press again when you have finished. Pauses never end your turn.">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
+              </svg>
+              <span id="dictateLabel" class="sr-only">Dictate</span>
             </button>
             <div class="voice-pop" id="voicePop" role="group" aria-label="Voice" hidden>
               {% comment %} No ElevenLabs key: what voice needs and what it costs, with the one button that

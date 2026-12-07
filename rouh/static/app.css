@@ -11838,8 +11838,10 @@ html:not(.demo) .demo-dot:not(.keep) { display: none; }
 /* A phone's line with Fork on it as well is short of room: the sliders beside the mode's word go, as the
    model's word stays, so the tools keep to one line where they can. */
 @container composer (max-width: 368px) {
-  #composerControls:has(.fork-btn:not([hidden])) .reading-btn svg { display: none; }
-  #composerControls:has(.fork-btn:not([hidden])) .reading-btn { padding: 0 7px; font-size: 13px; }
+  /* Replaced (7 December 2026): the sliders came off here to keep the line on one row. Incognito left the line
+     for General's head that day, so there is room, and Petar asked to keep them: "I would keep the settings
+     icon on the settings button." */
+  #composerControls:has(.fork-btn:not([hidden])) .reading-btn { padding: 0 9px 0 7px; font-size: 13px; }
 }
 .reading-strip {
   appearance: none; display: flex; align-items: flex-start; gap: 6px; width: 100%;
@@ -12457,7 +12459,7 @@ body.cot-open { overflow: hidden; }
   #composerControls .composer-tools { flex-wrap: nowrap; align-items: center; }
   #composerControls .tog:not(.voice-pop .tog) { width: var(--ctl-h); height: var(--ctl-h); }
   #composerControls .model-btn,
-  #composerControls:has(.fork-btn:not([hidden])) .reading-btn { height: var(--ctl-h); padding: 0 9px; font-size: 13.5px; }
+  #composerControls:has(.fork-btn:not([hidden])) .reading-btn { height: var(--ctl-h); padding: 0 10px 0 8px; font-size: 13.5px; }
   /* The model's word, whole: its chevron goes, as the mode's button beside it has none. */
   #composerControls .model-btn-chev { display: none; }
   #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 40px; height: var(--ctl-h); padding: 0; }
@@ -13981,3 +13983,17 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 /* The strips of the forks that are not open, beside the chat, with half circles at the top and the foot, the
    same roundness as the buttons (Petar, 7 December 2026: "Top and bottom should be half circles basically"). */
 .col-chat.stripped .fork-pane.fork-strip { border-radius: 999px; }
+
+/* Incognito, in General's head only, at its right end beside the canvas (Petar, 7 December 2026: "Only on
+   general chat. Any other chat or fork should not have that icon there"). `is-general` is put by
+   app/chats.js. */
+#incogBtn { display: none; }
+.crumb:has(#crumbProject.is-general:not([hidden])) #incogBtn { display: grid; }
+body.chat-free .crumb #incogBtn { display: none !important; }
+
+/* The menu that opens from + (Attach files, Make a picture) by the same rule as the box (Petar, 7 December 2026:
+   "The attach menu is not as per design standards in roundness"): fully round rows, and the menu's corners their
+   radius plus the room round them, so each row sits concentric in it; the focus ring follows the row's shape. */
+.attach-pop { --pop-pad: 6px; padding: var(--pop-pad); border-radius: calc(44px / 2 + var(--pop-pad)); }
+.attach-item { border-radius: 999px; padding: 0 16px 0 14px; }
+.attach-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }

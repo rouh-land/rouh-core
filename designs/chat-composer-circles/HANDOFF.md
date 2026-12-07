@@ -30,3 +30,9 @@ At a desk the head is a text title, not a pill, so "Settings looks like the titl
 ## Added the same day (Petar's follow-up)
 - The box's corner radius is a button's radius plus the 6 px room round it (`--ctl-pad`), so the corner buttons sit concentric in the corners: 23 px for the 34 px buttons; the idle line is a full pill with the same 6 px room.
 - The strips of forks that are not open beside the chat have half circles at the top and the foot.
+
+## Second follow-up, the same day
+- Incognito left the box: it is a large circle at the right end of General's head, beside the canvas button, and only in General (`#crumbProject.is-general`); other chats and forks do not show it.
+- Settings keeps its sliders icon beside the word at every width.
+- The wave stands first and the microphone after it, so the microphone is at the right end of the idle line; with text the wave gives way and the microphone stands right before Fork.
+- The attach menu by the same rule as the box: pill rows 44 px tall, the menu's corners 22 + 6 = 28 px, the focus ring round.
