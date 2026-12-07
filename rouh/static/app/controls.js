@@ -1966,6 +1966,15 @@ function placeFold() {
   app.classList.toggle('fold-docked', !!box);
   // Back to its own place first, then up only if the box reaches it.
   btn.style.removeProperty('bottom');
+  // At a desk the button keeps its corner, but a text box grown up under it (a long message, a quote put
+  // in it) pushes it up too, so the box's first words are never under the menu.
+  if (!box) {
+    var mine = btn.getBoundingClientRect();
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.col-chat .composer')).forEach(function (c) {
+      var r = c.getBoundingClientRect();
+      if (!box && r.height > 0 && r.left < mine.right && r.right > mine.left && r.top < mine.bottom && r.bottom > mine.top) box = c;
+    });
+  }
   if (box) {
     var want = box.getBoundingClientRect().top - FOLD_GAP;
     var now = parseFloat(getComputedStyle(btn).bottom) || 0;

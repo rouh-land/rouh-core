@@ -3093,3 +3093,605 @@ if (sureOn('words_edit') && SURE.code && !FRAMED) {
     }, true);
   }());
 }
+
+/* ---------- night 65: rouh/build_tidy.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var TIDY = (function () {
+  try {
+    var node = document.getElementById('rouhBuildTidy');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function tidyOn(name) { return TIDY.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function tidyUsed(name, event, detail) {
+  realFetch('/api/build-tidy', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* brief_kept */
+
+/** A name or a value never sent to a run: anything that may be a secret. */
+var KEPT_SECRET = /token|secret|passw|api.?key|auth|cookie|session.?id|bearer|credential|private/i;
+/** What holds words the person typed and has not sent: never put in a brief. */
+var KEPT_TYPED = /unsent|draft|startKept|typed|quote|reply/i;
+/** A value that looks like a key itself: long, and with no space in it. */
+var KEPT_KEYLIKE = /^[A-Za-z0-9_\-+/=.]{32,}$/;
+/** At most this many of each store, and this long a value. */
+var KEPT_MOST = 24;
+var KEPT_LONG = 80;
+
+/** What Rouh's page kept in one of the browser's stores, as lines. @param {Storage} store @returns {string[]} */
+function keptOf(store) {
+  /** @type {string[]} */
+  var keys = [];
+  try {
+    for (var i = 0; i < store.length; i++) {
+      var k = store.key(i);
+      if (k && /^(rouh|one)[._:-]/i.test(k)) keys.push(k);
+    }
+  } catch (err) { return []; }
+  keys.sort();
+  var lines = keys.slice(0, KEPT_MOST).map(function (k) {
+    var v = '';
+    try { v = String(store.getItem(k) || ''); } catch (err) { v = ''; }
+    if (KEPT_TYPED.test(k)) return '- ' + k + ': (not sent: words you typed, ' + v.length + ' letters)';
+    if (KEPT_SECRET.test(k) || KEPT_KEYLIKE.test(v.trim())) return '- ' + k + ': (not sent: it may be a secret)';
+    v = v.replace(/\s+/g, ' ').trim();
+    if (KEPT_SECRET.test(v)) return '- ' + k + ': (not sent: it may hold a secret)';
+    return '- ' + k + ': ' + (v.length > KEPT_LONG ? v.slice(0, KEPT_LONG) + '… (' + v.length + ' letters)' : v || '(empty)');
+  });
+  if (keys.length > KEPT_MOST) lines.push('- and ' + (keys.length - KEPT_MOST) + ' more');
+  return lines;
+}
+
+/** What the browser kept for Rouh's page, for a run's brief; "" when it kept nothing. */
+function keptWords() {
+  var local = [], session = [];
+  try { local = keptOf(window.localStorage); } catch (err) { local = []; }
+  try { session = keptOf(window.sessionStorage); } catch (err) { session = []; }
+  if (!local.length && !session.length) return '';
+  var out = ['What the browser kept for Rouh\'s page (a tip said once, a choice remembered; it may be why the screen behaves as it does):'];
+  if (local.length) out.push('Kept for good (localStorage):', ...local);
+  if (session.length) out.push('Kept for this tab (sessionStorage):', ...session);
+  return out.join('\n');
+}
+
+var KEPT = { words: '' };
+
+if (tidyOn('brief_kept') && TIDY.code && !FRAMED) {
+  (function () {
+    var dlg = $('oneStartDialog');
+    var form = $('oneStartForm');
+    if (!dlg || !form) return;
+    new MutationObserver(function () {
+      if ((/** @type {HTMLDialogElement} */ (dlg)).open && !PRESS_ASIDE.on) KEPT.words = keptWords();
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    // Into the brief as it is sent: in capture, so before Start a run reads it.
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== TIDY.code) return;
+      var words = KEPT.words || keptWords();
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!words || !box || !box.value.trim() || box.value.indexOf('What the browser kept for Rouh\'s page') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + words;
+      tidyUsed('brief_kept', 'started', location.pathname + ' ' + (words.match(/\n- /g) || []).length + ' kept');
+      KEPT.words = '';
+    }, true);
+  }());
+}
+
+/* text_overlap */
+
+/** Where words lying over other words are not looked for: what floats over everything on purpose. */
+var OVERLAP_SKIP = CUT_SKIP + ', #ntList, .notices, .nt-card, .point-at-bar, .tidy-bar, [role="tooltip"], .tooltip, dialog, #sbScrim';
+
+/** The rectangles the words of a text node are drawn in, one per line. @param {Text} t */
+function wordRects(t) {
+  var r = document.createRange();
+  r.selectNodeContents(t);
+  return Array.prototype.slice.call(r.getClientRects()).filter(function (/** @type {DOMRect} */ b) { return b.width > 2 && b.height > 4; });
+}
+
+/** Whether a line of words is the top of the screen at a point of it outside another's rectangle.
+ * @param {{el: Element, r: DOMRect}} box @param {DOMRect} other */
+function seenBeside(box, other) {
+  var y = box.r.top + box.r.height / 2;
+  for (var f = 0.1; f < 1; f += 0.2) {
+    var x = box.r.left + box.r.width * f;
+    if (x >= other.left && x <= other.right && y >= other.top && y <= other.bottom) continue;
+    var at = document.elementFromPoint(x, y);
+    if (at && (box.el === at || box.el.contains(at))) return true;
+  }
+  return false;
+}
+
+/** The nearest part a node scrolls in, or null. @param {Element} n */
+function scrollerOf(n) {
+  for (var e = n.parentElement; e && e !== document.body; e = e.parentElement) {
+    var cs = getComputedStyle(e);
+    if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1) return e;
+  }
+  return null;
+}
+
+/** Whether one part's words scroll in a list the other is not in, and the list can still move them out
+ * from under it. @param {Element} n @param {Element} other */
+function scrollsFree(n, other) {
+  var s = scrollerOf(n);
+  if (!s || s.contains(other)) return false;
+  return s.scrollTop > 1 && s.scrollTop + s.clientHeight < s.scrollHeight - 1;
+}
+
+/** Two parts whose words lie over each other on the screen, or null.
+ * @returns {{a: Element, b: Element, aw: string, bw: string, px: number} | null} */
+function overlapFind() {
+  /** @type {{el: Element, r: DOMRect, w: string}[]} */
+  var boxes = [];
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  /** @type {Map<Element, boolean>} */
+  var seen = new Map();
+  for (var n = walk.nextNode(); n && boxes.length < 2500; n = walk.nextNode()) {
+    var t = /** @type {Text} */ (n);
+    var v = String(t.nodeValue || '').trim();
+    if (v.length < 2) continue;
+    var up = t.parentElement;
+    if (!up) continue;
+    var ok = seen.get(up);
+    if (ok === undefined) {
+      var cs = getComputedStyle(up);
+      ok = !up.closest(OVERLAP_SKIP) && shownNow(up) && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.2;
+      seen.set(up, ok);
+    }
+    if (!ok) continue;
+    wordRects(t).forEach(function (/** @type {DOMRect} */ r) {
+      if (r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) boxes.push({ el: up, r: r, w: v });
+    });
+  }
+  boxes.sort(function (p, q) { return p.r.top - q.r.top; });
+  for (var i = 0; i < boxes.length; i++) {
+    var a = boxes[i];
+    for (var j = i + 1; j < boxes.length && boxes[j].r.top < a.r.bottom; j++) {
+      var b = boxes[j];
+      if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      var w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      var h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      // More than a touch: a third of the smaller line's height, and the width of a letter or two.
+      if (w < 8 || h < Math.min(a.r.height, b.r.height) / 3) continue;
+      // Only where one is drawn over the other: what is on top at the middle of where they meet.
+      var top = document.elementFromPoint(Math.max(a.r.left, b.r.left) + w / 2, Math.max(a.r.top, b.r.top) + h / 2);
+      if (!top || !(a.el.contains(top) || b.el.contains(top) || top.contains(a.el) || top.contains(b.el))) continue;
+      // Both seen somewhere on the screen: words wholly under another layer are not in anybody's way.
+      if (!seenBeside(a, b.r) || !seenBeside(b, a.r)) continue;
+      // Words that scroll under a part floating over them (Latest, a header) can be scrolled out from under
+      // it, unless the list is at its end already and they never can.
+      if (scrollsFree(a.el, b.el) || scrollsFree(b.el, a.el)) continue;
+      return { a: a.el, b: b.el, aw: a.w.slice(0, 50), bw: b.w.slice(0, 50), px: Math.round(w * h) };
+    }
+  }
+  return null;
+}
+
+var OVERLAP = { timer: 0, later: 0, path: '' };
+
+function overlapLook() {
+  var path = location.pathname;
+  try { if (sessionStorage.getItem('rouh.overlap.' + path)) return; } catch (err) { /* said in this page only */ }
+  if (document.querySelector('dialog[open]') || document.documentElement.classList.contains('sure-editing')
+    || document.documentElement.classList.contains('tidy-nudging')) return;
+  var got = overlapFind();
+  if (!got) return;
+  try { sessionStorage.setItem('rouh.overlap.' + path, '1'); } catch (err) { /* said in this page only */ }
+  var brief = [
+    'On a screen of Rouh\'s the words of one part are drawn over the words of another, and the screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight
+      + ', scrolled ' + Math.round(window.scrollY) + ' px:',
+    '> - ' + partSaid(got.a),
+    '> - ' + partSaid(got.b),
+    '> They meet over about ' + got.px + ' square px.',
+    '',
+    'Give each its own room (or move the one that floats out of the other\'s way), check it at 390 and 1440 and scrolled, and land it.'
+  ].join('\n');
+  notify('Words here lie over other words.', {
+    tone: 'warning', kind: 'text_overlap',
+    body: '"' + got.aw.slice(0, 30) + '" and "' + got.bw.slice(0, 30) + '" are drawn on top of each other on ' + screenName() + '. '
+      + (TIDY.code ? 'Fix it starts a run to give each its room.' : 'Tell whoever looks after this Rouh.'),
+    action: TIDY.code ? {
+      label: 'Fix it',
+      run: function () { tidyUsed('text_overlap', 'fixed', path + ' ' + got.aw.slice(0, 30)); deftStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+function overlapSoon() {
+  window.clearTimeout(OVERLAP.timer);
+  OVERLAP.timer = window.setTimeout(overlapLook, 2500);
+}
+
+if (tidyOn('text_overlap') && !FRAMED) {
+  window.addEventListener('load', overlapSoon);
+  overlapSoon();
+  // Floating parts meet the words under them as the screen scrolls: looked at again once it stops.
+  document.addEventListener('scroll', overlapSoon, { capture: true, passive: true });
+  window.addEventListener('resize', overlapSoon);
+  // And once the screen has stopped changing: a part drawn later (a pill, a label) meets words too.
+  new MutationObserver(function () {
+    try { if (sessionStorage.getItem('rouh.overlap.' + location.pathname)) return; } catch (err) { /* looked at again */ }
+    // At most once in a while: a screen with a clock or a count on it changes all the time.
+    if (OVERLAP.later) return;
+    OVERLAP.later = window.setTimeout(function () { OVERLAP.later = 0; overlapLook(); }, 2500);
+  }).observe(document.body, { childList: true, subtree: true });
+  window.setInterval(function () {
+    if (location.pathname !== OVERLAP.path) { OVERLAP.path = location.pathname; overlapSoon(); }
+  }, 1000);
+}
+
+/* focus_check */
+
+/** What the keyboard reaches. */
+var FOCUS_REACH = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), '
+  + 'textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"]), [contenteditable="true"], [contenteditable=""]';
+
+/** How a part and the two around it look, in the ways a focus is shown. @param {Element} n */
+function focusLook(n) {
+  /** @type {string[]} */
+  var out = [];
+  for (var e = /** @type {Element | null} */ (n), i = 0; e && i < 3; e = e.parentElement, i++) {
+    var cs = getComputedStyle(e);
+    out.push([cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow, cs.backgroundColor, cs.borderTopColor,
+      cs.borderBottomColor, cs.color, cs.textDecorationLine, i === 0 ? cs.transform : ''].join('|'));
+  }
+  return out.join('#');
+}
+
+/** The parts of the screen behind Start a run the keyboard reaches that look no different focused:
+ * a line for each kind, at most 12, how many were tried, and how many could not be judged in this browser.
+ * @returns {{rows: string[], tried: number, unjudged: number}} */
+function focusLookAll() {
+  var dlg = $('oneStartDialog');
+  /** @type {{line: string, same: string, more: number}[]} */
+  var rows = [];
+  var tried = 0, unjudged = 0;
+  var was = document.activeElement;
+  var all = document.querySelectorAll(FOCUS_REACH);
+  for (var i = 0; i < all.length && tried < 150; i++) {
+    var n = /** @type {HTMLElement} */ (all[i]);
+    if ((dlg && dlg.contains(n)) || n.closest('.tidy-bar, .notice, #ntList, [inert]') || !shownNow(n)) continue;
+    var r = n.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    var before = focusLook(n);
+    try { n.focus(/** @type {FocusOptions} */ (/** @type {any} */ ({ preventScroll: true, focusVisible: true }))); } catch (err) { continue; }
+    if (document.activeElement !== n) continue;
+    // A browser that will not show the focus as the keyboard would cannot be judged by it.
+    if (!n.matches(':focus-visible')) { n.blur(); unjudged += 1; continue; }
+    tried += 1;
+    var after = focusLook(n);
+    n.blur();
+    if (after !== before) continue;
+    var same = n.tagName + '|' + Array.prototype.slice.call(n.classList, 0, 2).join('.');
+    var had = rows.filter(function (row) { return row.same === same; })[0];
+    if (had) { had.more += 1; continue; }
+    if (rows.length < 12) rows.push({ line: 'No sign of focus: ' + partSaid(n), same: same, more: 0 });
+  }
+  if (was instanceof HTMLElement) { try { was.focus({ preventScroll: true }); } catch (err) { /* it may have gone */ } }
+  return { rows: rows.map(function (row) { return row.line + (row.more ? ', and ' + row.more + ' more like it' : ''); }), tried: tried, unjudged: unjudged };
+}
+
+if (tidyOn('focus_check') && TIDY.code && !FRAMED) {
+  (function () {
+    var row = briskRow('focusCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Find what on the screen behind shows no sign when the keyboard reaches it.'));
+    var go = el('button', 'ctl small', 'Check the focus');
+    go.type = 'button';
+    go.id = 'focusCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'focusCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+    if (!dlg) return;
+    var d = dlg;
+    new MutationObserver(function () { if (!d.open && !PRESS_ASIDE.on) { out.hidden = true; out.textContent = ''; } })
+      .observe(d, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      // The screen behind cannot take the focus while Start a run is open over it: set aside a moment, as the
+      // screen is read, and open again with the brief as it was.
+      PRESS_ASIDE.on = true;
+      d.close();
+      var got = focusLookAll();
+      d.showModal();
+      PRESS_ASIDE.on = false;
+      go.focus();
+      var found = got.rows;
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      tidyUsed('focus_check', 'checked', location.pathname + ' ' + found.length + ' of ' + got.tried);
+      if (!found.length) {
+        out.appendChild(el('p', 'brisk-check-say', got.tried ? 'All ' + got.tried + ' parts the keyboard reaches on ' + where + ' show when they have the focus.'
+          : got.unjudged ? 'This browser does not show the focus as the keyboard would when it is checked, so nothing could be judged. Check it in Chrome or Edge.'
+          : 'Nothing on ' + where + ' could be reached with the keyboard to check.'));
+        return;
+      }
+      out.appendChild(el('p', 'brisk-check-say', (found.length === 12 ? '12 or more' : String(found.length)) + ' of the ' + got.tried
+        + ' parts the keyboard reaches on ' + where + (found.length === 1 ? ' shows' : ' show') + ' no sign of the focus:'));
+      var ul = el('ul', 'brisk-check-list');
+      found.forEach(function (f) { ul.appendChild(el('li', null, f.replace(/^No sign of focus: /, '').replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+/g, ''))); });
+      out.appendChild(ul);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd(['What shows no sign of the focus on ' + where + ', in a window ' + window.innerWidth + ' by ' + window.innerHeight + ':']
+          .concat(found.map(function (f) { return '- ' + f.replace(/^No sign of focus: /, ''); })).join('\n')
+          + '\n\nGive each a visible focus (a ring of the accent colour on :focus-visible, kept apart from hover), and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* nudge_part */
+
+/** What a nudge changes, each a step at a time: its name, the property, and the step in px. */
+var NUDGES = [
+  { key: 'room', said: 'Room inside', prop: 'padding', step: 4 },
+  { key: 'around', said: 'Room around', prop: 'margin', step: 4 },
+  { key: 'wide', said: 'Width', prop: 'width', step: 8 },
+  { key: 'words', said: 'Words', prop: 'font-size', step: 1 }
+];
+
+/** The parts nudged, each with its style as it was, what it was in px, and the steps taken.
+ * @type {{el: HTMLElement, style: string | null, said: string, from: Record<string, string>, steps: Record<string, number>, x: number, y: number}[]} */
+var NUDGED = [];
+var NUDGE = { now: -1 };
+
+/** A part's size of one kind, read now, as CSS would write it. @param {Element} n @param {string} prop */
+function nudgeRead(n, prop) {
+  var cs = getComputedStyle(n);
+  if (prop === 'padding') return [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(' ').replace(/^(\S+) \1 \1 \1$/, '$1').replace(/^(\S+) (\S+) \1 \2$/, '$1 $2');
+  if (prop === 'margin') return [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft].join(' ').replace(/^(\S+) \1 \1 \1$/, '$1').replace(/^(\S+) (\S+) \1 \2$/, '$1 $2');
+  if (prop === 'width') return Math.round(n.getBoundingClientRect().width) + 'px';
+  return cs.getPropertyValue(prop);
+}
+
+/** The part being nudged drawn as its steps say. @param {number} i */
+function nudgeApply(i) {
+  var p = NUDGED[i];
+  if (!p) return;
+  // Back to the part's own style first, so what is not nudged keeps what it had.
+  if (p.style === null) p.el.removeAttribute('style'); else p.el.setAttribute('style', p.style);
+  var cs = getComputedStyle(p.el);
+  NUDGES.forEach(function (k) {
+    var s = p.steps[k.key] || 0;
+    if (!s) return;
+    var d = s * k.step;
+    if (k.prop === 'padding' || k.prop === 'margin') {
+      var parts = String(p.from[k.key]).split(' ').map(function (v) { return parseFloat(v) || 0; });
+      while (parts.length < 4) parts = parts.length === 1 ? [parts[0], parts[0], parts[0], parts[0]] : [parts[0], parts[1], parts[0], parts[1]];
+      p.el.style.setProperty(k.prop, parts.map(function (v) { return Math.max(0, v + d) + 'px'; }).join(' '), 'important');
+    } else if (k.prop === 'width') {
+      p.el.style.setProperty('width', Math.max(8, parseFloat(p.from[k.key]) + d) + 'px', 'important');
+      if (cs.display === 'inline') p.el.style.setProperty('display', 'inline-block', 'important');
+    } else {
+      p.el.style.setProperty(k.prop, Math.max(6, parseFloat(p.from[k.key]) + d) + 'px', 'important');
+    }
+  });
+  if (p.x || p.y) p.el.style.setProperty('translate', p.x + 'px ' + p.y + 'px', 'important');
+}
+
+/** What was changed on each part, in words, for the brief. */
+function nudgeChanges() {
+  /** @type {string[]} */
+  var out = [];
+  NUDGED.forEach(function (p) {
+    /** @type {string[]} */
+    var said = [];
+    NUDGES.forEach(function (k) {
+      if (!p.steps[k.key]) return;
+      said.push(k.said.toLowerCase() + ' (' + k.prop + ') from ' + p.from[k.key] + ' to ' + nudgeRead(p.el, k.prop));
+    });
+    if (p.x || p.y) said.push('moved ' + [p.x ? Math.abs(p.x) + ' px ' + (p.x > 0 ? 'right' : 'left') : '', p.y ? Math.abs(p.y) + ' px ' + (p.y > 0 ? 'down' : 'up') : '']
+      .filter(Boolean).join(' and '));
+    if (said.length) out.push(p.said + ': ' + said.join('; '));
+  });
+  return out;
+}
+
+/** A part's name for the bar, short. @param {Element} n */
+function nudgeName(n) {
+  var said = partSaid(n).replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+$/, '');
+  return said.length > 70 ? said.slice(0, 70).replace(/\s+\S*$/, '') + '…' : said;
+}
+
+function nudgeBar() {
+  var bar = $('tidyNudgeBar');
+  if (!bar) return;
+  var p = NUDGED[NUDGE.now];
+  var say = bar.querySelector('.tidy-say');
+  var tools = /** @type {HTMLElement | null} */ (bar.querySelector('.tidy-tools'));
+  var n = nudgeChanges().length;
+  var named = p ? nudgeName(p.el) : '';
+  var stop = /…$/.test(named) ? ' ' : '. ';
+  if (say) say.textContent = !p ? 'Press the part of the screen to nudge.'
+    : 'Nudging ' + named
+      + (n ? stop + n + (n === 1 ? ' part changed.' : ' parts changed.') : stop + 'Press another part to nudge it instead.');
+  if (tools) tools.hidden = !p;
+  NUDGES.forEach(function (k) {
+    var v = bar.querySelector('[data-now="' + k.key + '"]');
+    if (v && p) v.textContent = nudgeRead(p.el, k.prop);
+  });
+}
+
+/** Take a part to nudge, or go back to one already taken. @param {HTMLElement} n */
+function nudgeTake(n) {
+  NUDGED.forEach(function (p) { p.el.classList.remove('tidy-nudged-now'); });
+  var at = -1;
+  NUDGED.forEach(function (p, i) { if (p.el === n) at = i; });
+  if (at < 0) {
+    /** @type {Record<string, string>} */
+    var from = {};
+    NUDGES.forEach(function (k) { from[k.key] = nudgeRead(n, k.prop); });
+    NUDGED.push({ el: n, style: n.getAttribute('style'), said: partSaid(n), from: from, steps: {}, x: 0, y: 0 });
+    at = NUDGED.length - 1;
+  }
+  NUDGE.now = at;
+  n.classList.add('tidy-nudged-now');
+  nudgeBar();
+}
+
+/** The screen put back as it was, and Start a run open again; with the changes written in when done.
+ * @param {boolean} done */
+function nudgeEnd(done) {
+  var changed = done ? nudgeChanges() : [];
+  NUDGED.forEach(function (p) {
+    p.el.classList.remove('tidy-nudged-now');
+    if (p.style === null) p.el.removeAttribute('style'); else p.el.setAttribute('style', p.style);
+  });
+  NUDGED = [];
+  NUDGE.now = -1;
+  document.documentElement.classList.remove('tidy-nudging');
+  var bar = $('tidyNudgeBar');
+  if (bar) bar.remove();
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  if (dlg && !dlg.open) dlg.showModal();
+  if (!changed.length) { var b = $('nudgePartBtn'); if (b) b.focus(); return; }
+  briskAdd(['Change the size and space of these parts on ' + screenName() + ' (' + location.pathname + '), in a window '
+    + window.innerWidth + ' by ' + window.innerHeight + ', as they were nudged on the screen:']
+    .concat(changed.map(function (c, i) { return (i + 1) + '. ' + c; }))
+    .join('\n') + '\n\nMake each change in the part\'s own style (in its tokens where it has them), check it at 390 and 1440, and land it.');
+  tidyUsed('nudge_part', 'started', location.pathname + ' ' + changed.length + ' nudged');
+}
+
+/** One step of one kind on the part being nudged. @param {string} key @param {number} by */
+function nudgeStep(key, by) {
+  var p = NUDGED[NUDGE.now];
+  if (!p) return;
+  if (key === 'x') p.x += by * 4;
+  else if (key === 'y') p.y += by * 4;
+  else p.steps[key] = (p.steps[key] || 0) + by;
+  nudgeApply(NUDGE.now);
+  nudgeBar();
+}
+
+function nudgeStart() {
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('oneStartDialog'));
+  if (!dlg) return;
+  dlg.close();
+  document.documentElement.classList.add('tidy-nudging');
+  var bar = el('div', 'point-at-bar tidy-bar');
+  bar.id = 'tidyNudgeBar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Nudge a part');
+  var say = el('p', 'tidy-say', '');
+  say.setAttribute('role', 'status');
+  bar.appendChild(say);
+  var tools = el('div', 'tidy-tools');
+  tools.hidden = true;
+  /** @param {string} key @param {string} said @param {string} less @param {string} more */
+  var line = function (key, said, less, more) {
+    var row = el('div', 'tidy-tool');
+    row.appendChild(el('span', 'tidy-tool-name', said));
+    var minus = el('button', 'ctl small', '−');
+    minus.type = 'button';
+    minus.setAttribute('aria-label', less);
+    minus.title = less;
+    minus.dataset.nudge = key;
+    minus.dataset.by = '-1';
+    var now = el('span', 'tidy-tool-now');
+    now.dataset.now = key;
+    var plus = el('button', 'ctl small', '+');
+    plus.type = 'button';
+    plus.setAttribute('aria-label', more);
+    plus.title = more;
+    plus.dataset.nudge = key;
+    plus.dataset.by = '1';
+    row.append(minus, now, plus);
+    tools.appendChild(row);
+  };
+  line('room', 'Room inside', 'Less room inside', 'More room inside');
+  line('around', 'Room around', 'Less room around', 'More room around');
+  line('wide', 'Width', 'Narrower', 'Wider');
+  line('words', 'Words', 'Smaller words', 'Bigger words');
+  var move = el('div', 'tidy-tool tidy-move');
+  move.appendChild(el('span', 'tidy-tool-name', 'Move'));
+  [['x', -1, '←', 'Move left'], ['y', -1, '↑', 'Move up'], ['y', 1, '↓', 'Move down'], ['x', 1, '→', 'Move right']].forEach(function (m) {
+    var b = el('button', 'ctl small', String(m[2]));
+    b.type = 'button';
+    b.setAttribute('aria-label', String(m[3]));
+    b.title = String(m[3]);
+    b.dataset.nudge = String(m[0]);
+    b.dataset.by = String(m[1]);
+    move.appendChild(b);
+  });
+  tools.appendChild(move);
+  bar.appendChild(tools);
+  tools.addEventListener('click', function (e) {
+    var b = e.target instanceof Element ? e.target.closest('button[data-nudge]') : null;
+    if (b instanceof HTMLElement) nudgeStep(String(b.dataset.nudge), Number(b.dataset.by));
+  });
+  var ends = el('div', 'tidy-ends');
+  var done = el('button', 'ctl small primary', 'Done');
+  done.type = 'button';
+  done.addEventListener('click', function () { nudgeEnd(true); });
+  var stop = el('button', 'ctl small', 'Cancel');
+  stop.type = 'button';
+  stop.addEventListener('click', function () { nudgeEnd(false); });
+  ends.append(done, stop);
+  bar.appendChild(ends);
+  document.body.appendChild(bar);
+  nudgeBar();
+}
+
+if (tidyOn('nudge_part') && TIDY.code && !FRAMED) {
+  (function () {
+    var row = briskRow('nudgePartRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Is it the size or the space? Nudge a part where it stands, and each change is written here in pixels.'));
+    var go = el('button', 'ctl small', 'Nudge a part');
+    go.type = 'button';
+    go.id = 'nudgePartBtn';
+    go.addEventListener('click', nudgeStart);
+    row.appendChild(go);
+    var nudging = function () { return document.documentElement.classList.contains('tidy-nudging'); };
+    /** @param {Event} e */
+    var outside = function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      return !!t && !t.closest('#tidyNudgeBar');
+    };
+    // The screen's own listeners hear nothing while parts are nudged; a press takes the part pressed.
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'touchstart', 'touchend'].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (!nudging() || !outside(e)) return;
+        e.stopImmediatePropagation();
+        if (type !== 'touchstart' && type !== 'touchend') e.preventDefault();
+        if (type !== 'click') return;
+        var t = /** @type {Element} */ (e.target);
+        var part = t.closest('button, a, input, select, textarea, label, img, svg, li, p, h1, h2, h3, h4, span, [class]');
+        if (part instanceof HTMLElement && part !== document.body && part !== document.documentElement && !part.closest(CUT_SKIP)) nudgeTake(part);
+      }, { capture: true, passive: false });
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!nudging()) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); nudgeEnd(false); return; }
+      var arrows = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['y', -1], ArrowDown: ['y', 1] };
+      var a = /** @type {Record<string, (string|number)[]>} */ (arrows)[e.key];
+      var t = e.target instanceof Element ? e.target : null;
+      if (a && NUDGE.now >= 0 && !(t && t.closest('input, textarea'))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        nudgeStep(String(a[0]), Number(a[1]));
+      }
+    }, true);
+  }());
+}

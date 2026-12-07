@@ -24,7 +24,10 @@
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
 import { goToAddress } from 'app/cards.js';
+import { chatIsWanted, chatOnScreen, narrow, SB, sbSet, setPane } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
+import { notify, ON_HOLD } from 'app/notices.js';
+import { S, send } from 'app/socket.js';
 
 /** @type {{on: string[]}} */
 var HERE = (function () {
@@ -2706,3 +2709,332 @@ if (warmOn('answer_hold')) {
 }
 
 export { newHereOn, newHereUsed, doorOn };
+
+/* ---------- night 65: rouh/first_easy.py ---------- */
+
+/** @type {{on: string[]}} */
+var EASY = (function () {
+  try {
+    var node = document.getElementById('rouhFirstEasy');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function easyOn(name) { return EASY.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function easyUsed(name, event, detail) {
+  fetch('/api/first-easy', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* tip_wait */
+
+/** A notice waits until the person has stopped pressing for this long, and never longer than the most. */
+var WAIT_STILL = 2000;
+var WAIT_MOST = 12000;
+/** Only a press this recent makes a notice wait. */
+var WAIT_RECENT = 1500;
+
+/** @type {{last: number, told: number, queue: {words: string, how: any, since: number, gone: boolean, real: {id: number, remove: () => void} | null}[], timer: number, ours: WeakSet<object>}} */
+var WAIT = { last: 0, told: 0, queue: [], timer: 0, ours: new WeakSet() };
+
+function waitTick() {
+  var now = Date.now();
+  WAIT.queue = WAIT.queue.filter(function (q) {
+    if (q.gone) return false;
+    if (now - WAIT.last < WAIT_STILL && now - q.since < WAIT_MOST) return true;
+    var how = Object.assign({}, q.how);
+    WAIT.ours.add(how);
+    q.real = notify(q.words, how);
+    // Said once in a while, not for every notice that waited.
+    if (now - WAIT.told > 10 * 60 * 1000) {
+      WAIT.told = now;
+      easyUsed('tip_wait', 'waited', Math.round((now - q.since) / 100) / 10 + ' s: ' + String(q.words).slice(0, 60));
+    }
+    return false;
+  });
+  if (!WAIT.queue.length) { window.clearInterval(WAIT.timer); WAIT.timer = 0; }
+}
+
+if (easyOn('tip_wait')) {
+  ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (kind) {
+    window.addEventListener(kind, function () { WAIT.last = Date.now(); }, { capture: true, passive: true });
+  });
+  document.addEventListener('scroll', function () { WAIT.last = Date.now(); }, { capture: true, passive: true });
+  // Set once the notices are there: this module can be read before them.
+  window.setTimeout(function () {
+    ON_HOLD.hold = function (words, how) {
+      if (WAIT.ours.has(how) || Date.now() - WAIT.last > WAIT_RECENT) return null;
+      /** @type {{words: string, how: any, since: number, gone: boolean, real: {id: number, remove: () => void} | null}} */
+      var q = { words: words, how: how, since: Date.now(), gone: false, real: null };
+      WAIT.queue.push(q);
+      if (!WAIT.timer) WAIT.timer = window.setInterval(waitTick, 250);
+      return { id: 0, remove: function () { q.gone = true; if (q.real) q.real.remove(); } };
+    };
+  }, 0);
+}
+
+/* drop_anywhere */
+
+var DROP = { at: 0, timer: 0 };
+
+/** Files handed to the chat's box as a paste of files is, which app/attachments.js takes. @param {File[]} files */
+function dropInto(files) {
+  var box = $('input');
+  if (!box || !files.length) return false;
+  try {
+    var dt = new DataTransfer();
+    files.forEach(function (f) { dt.items.add(f); });
+    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    return true;
+  } catch (err) { return false; }
+}
+
+/** @param {DragEvent} e */
+function dropHasFiles(e) {
+  var dt = e.dataTransfer;
+  if (!dt) return false;
+  var types = Array.prototype.slice.call(dt.types || []);
+  return types.indexOf('Files') >= 0;
+}
+
+if (easyOn('drop_anywhere')) {
+  (function () {
+    var cover = el('div', 'easy-drop');
+    cover.id = 'easyDrop';
+    cover.hidden = true;
+    cover.setAttribute('aria-hidden', 'true');
+    var say = el('div', 'easy-drop-say');
+    say.appendChild(el('b', null, 'Drop it to give it to Rouh'));
+    say.appendChild(el('span', null, 'It goes with your next message in the chat.'));
+    cover.appendChild(say);
+    document.body.appendChild(cover);
+    var hide = function () { cover.hidden = true; DROP.at = 0; window.clearInterval(DROP.timer); DROP.timer = 0; };
+    // The chat's own column takes a drop itself (app/attachments.js) and says so there: only the rest is ours.
+    window.addEventListener('dragover', function (e) {
+      if (!dropHasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      DROP.at = Date.now();
+      cover.hidden = false;
+      if (!DROP.timer) DROP.timer = window.setInterval(function () { if (Date.now() - DROP.at > 300) hide(); }, 150);
+    });
+    window.addEventListener('drop', function (e) {
+      if (!dropHasFiles(e)) return;
+      e.preventDefault();
+      hide();
+      var files = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+      if (!files.length) return;
+      // The chat is opened first where it is not on the screen, so the files are seen going with the message.
+      if (!chatOnScreen()) { if (narrow()) setPane('chat'); else chatIsWanted(); }
+      window.setTimeout(function () {
+        if (dropInto(files)) easyUsed('drop_anywhere', 'dropped', files.length + (files.length === 1 ? ' file' : ' files') + ' on ' + location.pathname);
+      }, 120);
+    });
+    window.addEventListener('dragend', hide);
+  }());
+}
+
+/* chat_from_answer */
+
+var NEWCHAT_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 4v-4H4"/>'
+  + '<path d="M19 3v6M16 6h6"/></svg>';
+
+/** One table as Markdown rows, so it reads as a table in the message. @param {HTMLTableElement} t */
+function tableAsRows(t) {
+  var rows = Array.prototype.slice.call(t.rows).map(function (/** @type {HTMLTableRowElement} */ r) {
+    return '| ' + Array.prototype.slice.call(r.cells).map(function (/** @type {HTMLTableCellElement} */ c) {
+      return String(c.innerText || c.textContent || '').replace(/\s+/g, ' ').replace(/\|/g, '/').trim();
+    }).join(' | ') + ' |';
+  });
+  if (rows.length > 1) {
+    var n = (t.rows[0] && t.rows[0].cells.length) || 1;
+    rows.splice(1, 0, '|' + new Array(n + 1).join(' --- |'));
+  }
+  return rows.join('\n');
+}
+
+/** An answer as it is read, its buttons left out and its tables kept as tables. @param {Element} turn */
+function answerWords(turn) {
+  return answerBodies(turn).map(function (b) {
+    var copy = /** @type {HTMLElement} */ (b.cloneNode(true));
+    copy.querySelectorAll('button, svg, .turn-acts, [aria-hidden="true"]').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('table').forEach(function (t) {
+      var p = document.createElement('pre');
+      p.textContent = tableAsRows(/** @type {HTMLTableElement} */ (t));
+      (t.closest('.tbl-wrap, .table-wrap') || t).replaceWith(p);
+    });
+    // Read laid out, as on the screen, so lines and list items keep their breaks.
+    copy.style.cssText = 'position:fixed;left:-99999px;top:0;width:600px;white-space:normal';
+    document.body.appendChild(copy);
+    var words = String(copy.innerText || copy.textContent || '');
+    copy.remove();
+    return words;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** The answer quoted, line by line, for the message. @param {string} words */
+function quoteLines(words) {
+  return words.split('\n').map(function (line) { return line.trim() ? '> ' + line : '>'; }).join('\n');
+}
+
+/** @type {{going: boolean, words: string, chat: string | null}} */
+var NEWCHAT = { going: false, words: '', chat: null };
+
+function newChatRowDraw() {
+  var row = $('newChatQuoteRow');
+  if (!row) return;
+  var on = !!NEWCHAT.words && S.sessionId === NEWCHAT.chat;
+  row.hidden = !on;
+  var said = $('newChatQuoteWords');
+  if (said) {
+    // Its words, without the rows of a table, which read as nothing in one line.
+    var w = NEWCHAT.words.split('\n').filter(function (l) { return !/^\s*\|/.test(l); }).join(' ').replace(/\s+/g, ' ').trim();
+    said.textContent = w.length > 160 ? w.slice(0, 160).replace(/\s+\S*$/, '') + '…' : w;
+  }
+}
+
+/** A new chat, with the answer above its box, sent with the first message. @param {Element} turn */
+function chatFromAnswer(turn) {
+  if (NEWCHAT.going) return;
+  var words = answerWords(turn);
+  if (!words) return;
+  var was = S.sessionId;
+  if (!send({ type: 'new_chat' })) {
+    notify('Rouh is not connected, so no new chat was started.', { tone: 'warning' });
+    return;
+  }
+  NEWCHAT.going = true;
+  var since = Date.now();
+  var put = function () {
+    if (S.sessionId === was && Date.now() - since < 6000) { window.setTimeout(put, 150); return; }
+    NEWCHAT.going = false;
+    if (S.sessionId === was) { notify('The new chat did not open. Try again in a moment.', { tone: 'warning' }); return; }
+    NEWCHAT.words = words;
+    NEWCHAT.chat = S.sessionId;
+    // After the new chat has settled on the screen.
+    window.setTimeout(function () {
+      if (narrow()) setPane('chat');
+      newChatRowDraw();
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+      if (box) box.focus();
+      easyUsed('chat_from_answer', 'started', words.length + ' letters carried');
+    }, 350);
+  };
+  put();
+}
+
+function newChatButtonsDraw() {
+  answersDone().forEach(function (turn) {
+    var row = turn.querySelector(':scope > .turn-acts');
+    if (!row || row.querySelector('.act-newchat')) return;
+    var b = el('button', 'act act-newchat');
+    b.type = 'button';
+    b.title = 'New chat from this answer';
+    b.setAttribute('aria-label', 'New chat from this answer');
+    b.innerHTML = NEWCHAT_ICON;
+    // Named in words, not only drawn: an icon alone among the answer's others is guessed at on a phone.
+    b.appendChild(el('span', 'act-newchat-say', 'New chat'));
+    b.addEventListener('click', function () { chatFromAnswer(turn); });
+    var after = row.querySelector('.act-reply') || row.querySelector('.act-copy');
+    row.insertBefore(b, after ? after.nextSibling : row.firstChild);
+  });
+}
+
+if (easyOn('chat_from_answer')) {
+  (function () {
+    var form = $('composer');
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var inBox = $('composerBox');
+    if (form && box && inBox) {
+      var t0 = box;
+      var row = el('div', 'page-about answer-reply');
+      row.id = 'newChatQuoteRow';
+      row.hidden = true;
+      var p = el('p');
+      p.appendChild(el('b', null, 'About this answer: '));
+      var w = el('span');
+      w.id = 'newChatQuoteWords';
+      p.appendChild(w);
+      var x = el('button', 'ask-quote-x', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Take the answer off');
+      x.title = 'Take the answer off';
+      x.addEventListener('click', function () { NEWCHAT.words = ''; newChatRowDraw(); t0.focus(); });
+      row.append(p, x);
+      form.insertBefore(row, inBox);
+      // Into the first message as it is sent, before the composer reads it: in capture, so first.
+      document.addEventListener('submit', function (e) {
+        if (e.target !== form || !NEWCHAT.words || S.sessionId !== NEWCHAT.chat) return;
+        var text = t0.value.trim();
+        if (!text) return;
+        t0.value = 'About this answer from another chat:\n' + quoteLines(NEWCHAT.words) + '\n\n' + text;
+        NEWCHAT.words = '';
+        newChatRowDraw();
+      }, true);
+      // Gone from sight in any other chat; back if this one is opened again before sending.
+      window.setInterval(function () { if (NEWCHAT.words) newChatRowDraw(); }, 700);
+    }
+    var tr = $('transcript');
+    if (!tr) return;
+    var t = { timer: 0 };
+    new MutationObserver(function (changes) {
+      var ours = changes.every(function (c) {
+        var all = Array.prototype.slice.call(c.addedNodes).concat(Array.prototype.slice.call(c.removedNodes));
+        return all.length > 0 && all.every(function (/** @type {Node} */ n) { return n instanceof Element && n.classList.contains('act-newchat'); });
+      });
+      if (ours) return;
+      window.clearTimeout(t.timer);
+      t.timer = window.setTimeout(newChatButtonsDraw, 650);
+    }).observe(tr, { childList: true, subtree: true });
+    window.setTimeout(newChatButtonsDraw, 650);
+  }());
+}
+
+/* edge_swipe */
+
+/** How near the left edge a swipe starts, and how far it goes before the list opens. */
+var EDGE_FROM = 24;
+var EDGE_GO = 56;
+
+/** @type {{x: number, y: number, way: string, done: boolean}} */
+var EDGE = { x: 0, y: 0, way: '', done: false };
+
+function edgeListOpen() { return !!SB.open; }
+
+if (easyOn('edge_swipe')) {
+  window.addEventListener('touchstart', function (e) {
+    EDGE.way = '';
+    EDGE.done = false;
+    if (e.touches.length !== 1 || !narrow() || document.querySelector('dialog[open]')) return;
+    var t = e.touches[0];
+    var open = edgeListOpen();
+    if (!open && t.clientX <= EDGE_FROM) EDGE.way = 'open';
+    else if (open) {
+      var at = e.target instanceof Element ? e.target : null;
+      // Drawn back to the left on the list, or on the shade beside it, closes it; never on a row that scrolls sideways.
+      if (at && at.closest('#tasksPanel, #sbScrim') && !at.closest('input, textarea, [contenteditable="true"]')) EDGE.way = 'close';
+    }
+    EDGE.x = t.clientX;
+    EDGE.y = t.clientY;
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (!EDGE.way || EDGE.done || e.touches.length !== 1) return;
+    var t = e.touches[0];
+    var dx = t.clientX - EDGE.x, dy = Math.abs(t.clientY - EDGE.y);
+    if (dy > 40 && dy > Math.abs(dx)) { EDGE.way = ''; return; }
+    if (EDGE.way === 'open' && dx > EDGE_GO && dy < dx * 0.6) {
+      EDGE.done = true;
+      sbSet(true);
+      easyUsed('edge_swipe', 'opened', location.pathname);
+    } else if (EDGE.way === 'close' && dx < -EDGE_GO && dy < -dx * 0.6) {
+      EDGE.done = true;
+      sbSet(false);
+    }
+  }, { capture: true, passive: true });
+}

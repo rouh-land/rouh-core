@@ -998,6 +998,11 @@ var SAID = { next: -1, keep: 30 };
 function notify(words, how) {
   how = how || {};
   var tone = how.tone || 'info';
+  // A notice that is not an error may wait while the person is pressing (`rouh/first_easy.py`, tip_wait).
+  if (tone !== 'error' && ON_HOLD.hold) {
+    var held = ON_HOLD.hold(words, how);
+    if (held) return held;
+  }
   var title = String(words || '').trim() || (tone === 'error' ? 'Something failed.' : '');
   // An error with nothing to press may be offered one, such as Fix it (`rouh/build_faster.py`,
   // error_fix): it still goes by itself, as an error with no button does.
@@ -1277,4 +1282,9 @@ var ON_ERROR = { offer: null };
 /** Told of each notice the page says itself (`rouh/build_brisk.py`). @type {{hear: ((title: string, body: string, tone: string) => void) | null}} */
 var ON_SAID = { hear: null };
 
-export { notify, noteBuild, noticesHeard, ON_ERROR, ON_SAID };
+/** Asked first of every notice that is not an error, set by another module (app/new_here.js, tip_wait):
+ *  one it takes is said later, by calling notify again, and its handle is given back now.
+ *  @type {{hold: ((words: string, how: any) => ({ id: number, remove: () => void } | null)) | null}} */
+var ON_HOLD = { hold: null };
+
+export { notify, noteBuild, noticesHeard, ON_ERROR, ON_HOLD, ON_SAID };

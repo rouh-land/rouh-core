@@ -13857,3 +13857,37 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
     padding-top: calc(var(--top-air) + 200px);
   }
 }
+
+/* ---------- night 65: rouh/build_tidy.py and rouh/first_easy.py (app/build_more.js, app/new_here.js) ---------- */
+html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: crosshair !important; }
+.tidy-nudged-now { outline: 2px dashed var(--accent) !important; outline-offset: 2px; }
+.tidy-bar { top: auto; bottom: 16px; max-width: calc(100vw - 32px); width: min(560px, calc(100vw - 32px)); flex-direction: column; align-items: stretch; gap: 8px; }
+.tidy-bar .tidy-say { margin: 0; }
+.tidy-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.tidy-tools[hidden] { display: none; }
+.tidy-tool { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tidy-tool .ctl { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 18px; }
+.tidy-tool-name { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tidy-tool-now { min-width: 4.5em; text-align: center; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tidy-move { grid-column: 1 / -1; }
+.tidy-move .tidy-tool-name { flex: 0 0 auto; margin-right: 6px; }
+.tidy-ends { display: flex; gap: 8px; justify-content: flex-end; }
+.tidy-ends .ctl { min-height: 44px; }
+@media (max-width: 520px) {
+  .tidy-tools { grid-template-columns: 1fr; }
+  .tidy-tool-now { min-width: 6em; }
+}
+.easy-drop { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent); border: 3px dashed var(--accent); pointer-events: none; }
+.easy-drop[hidden] { display: none; }
+.easy-drop-say { display: grid; gap: 6px; text-align: center; padding: 20px 24px; border-radius: var(--radius-s);
+  background: var(--panel); border: 1px solid var(--line); color: var(--text); max-width: 420px; }
+.easy-drop-say b { font-size: 18px; }
+.easy-drop-say span { font-size: 14px; color: var(--dim); }
+/* At a desk the menu's circle stands in the chat's bottom left corner: the chat's last line (an answer's
+   buttons, a note, a file) can be scrolled up out from under it. */
+@media (min-width: 900px) {
+  .app[data-orb="corner"] .col-chat .transcript { padding-bottom: 84px; }
+}
+.turn-acts .act.act-newchat { width: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; }
+.act-newchat-say { font-size: 12.5px; line-height: 1; white-space: nowrap; }

@@ -5997,6 +5997,159 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "n65-brief-kept": {
+   "name": "What the browser kept for this screen, in a run's brief",
+   "what": "A run started on Rouh's code is told what Rouh's page kept in this browser (a tip said once, a remembered choice), never anything that may be a secret, so a fault that comes from it can be found again.",
+   "switch": "brief_kept",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was told what the browser kept for the screen"
+    }
+   },
+   "files": [
+    "rouh/build_tidy.py",
+    "rouh/web/build_tidy.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n65-text-overlap": {
+   "name": "Words lying over other words say so, with Fix it",
+   "what": "When the words of one part of a screen are drawn over the words of another, a notice says which two, once for that screen, with Fix it, which starts a run with both written.",
+   "switch": "text_overlap",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on the notice that words lie over other words"
+    }
+   },
+   "files": [
+    "rouh/build_tidy.py",
+    "rouh/web/build_tidy.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n65-focus-check": {
+   "name": "Check the focus, in Start a run",
+   "what": "Start a run on Rouh's code has Check the focus, which lists the parts of the screen behind that show no sign when the keyboard reaches them, with Put it in the brief.",
+   "switch": "focus_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check the focus in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_tidy.py",
+    "rouh/web/build_tidy.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n65-nudge-part": {
+   "name": "Nudge a part, in Start a run",
+   "what": "Start a run has Nudge a part: a part of the screen behind is made bigger or smaller, given more or less room, or moved where it stands, and Done writes each change in pixels into the brief.",
+   "switch": "nudge_part",
+   "signals": {
+    "events": {
+     "started": "You nudged a part of the screen and pressed Done, and the changes went into the brief"
+    }
+   },
+   "files": [
+    "rouh/build_tidy.py",
+    "rouh/web/build_tidy.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n65-tip-wait": {
+   "name": "A notice waits while you are pressing",
+   "what": "A notice that is not an error waits while you press, scroll or type, and comes two seconds after, so it never drops in under your finger.",
+   "switch": "tip_wait",
+   "signals": {
+    "events": {
+     "waited": "A notice waited until you had stopped pressing, then came"
+    }
+   },
+   "files": [
+    "rouh/first_easy.py",
+    "rouh/web/first_easy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/notices.js"
+   ]
+  },
+  "n65-drop-anywhere": {
+   "name": "Drop a file anywhere to give it to Rouh",
+   "what": "A file dragged over any part of Rouh's screen shows where it goes, and dropped anywhere it goes with your next message in the chat.",
+   "switch": "drop_anywhere",
+   "signals": {
+    "events": {
+     "dropped": "You dropped a file outside the chat and it went to the chat's message"
+    }
+   },
+   "files": [
+    "rouh/first_easy.py",
+    "rouh/web/first_easy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n65-chat-from-answer": {
+   "name": "A new chat from this answer",
+   "what": "An answer's buttons have New chat from this: a new chat opens with the answer quoted in its box, ready to ask about it.",
+   "switch": "chat_from_answer",
+   "signals": {
+    "events": {
+     "started": "You pressed New chat from this answer"
+    }
+   },
+   "files": [
+    "rouh/first_easy.py",
+    "rouh/web/first_easy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n65-edge-swipe": {
+   "name": "Swipe from the left edge for your chats, on a phone",
+   "what": "On a phone, a finger drawn in from the left edge opens the list of chats and tasks, and drawn back to the left closes it.",
+   "switch": "edge_swipe",
+   "signals": {
+    "events": {
+     "opened": "You swiped in from the left edge and the list of chats opened"
+    }
+   },
+   "files": [
+    "rouh/first_easy.py",
+    "rouh/web/first_easy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }
