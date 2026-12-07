@@ -1468,8 +1468,8 @@ class Brain:
                               turn_id=turn_id or "turn-" + uuid.uuid4().hex[:12]):
                 if on_claude_code:
                     found, remembered = await memory_for_turn(session_id, seeds, recall, time.monotonic())
-                    # The model the turn was started on counts (the choice beside the message box, a tier picked
-                    # for this answer, the Auto router's decision): its tier's Anthropic model answers.
+                    # The session runs on the Smart tier's Anthropic model, or the one /model set: the choice beside
+                    # the message box is hidden here and counts for nothing (`claude_code_chats.options_for`).
                     return await claude_code_chats.turn(self, session_id, question, user_content, emit, stop,
                                                         on_sentence, found, remembered, model=model, steer=steer,
                                                         bare=claude_code_chats.bare_of(user_content))

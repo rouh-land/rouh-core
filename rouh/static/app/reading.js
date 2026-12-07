@@ -199,6 +199,11 @@ function paintBtn(d) {
   btn.classList.toggle('on-claude-code', cc);
   // And "Chat is not set up yet" is not said, which is about the API it does not use.
   document.body.classList.toggle('chat-cc', cc);
+  // Cheap, Smart or Auto beside it is shown only once this chat is known to be answered by the API (Petar, 7
+  // December 2026: "Unless you are on api direct usage, please hide this button, it is pointless to have it in a
+  // Claude code run where everything is free and you want quality"). While a chat's answer is still being read the
+  // button keeps what it was, so moving between two chats on the API does not flicker it.
+  if (d && d.chat) document.body.classList.toggle('chat-api', !cc);
   // The button is "Settings" whichever answers (Petar, 3 December 2026: "The button for options should be
   // called settings no matter if claude code or api is selected"); who answers is said on its tip and label.
   btnWord.textContent = 'Settings';

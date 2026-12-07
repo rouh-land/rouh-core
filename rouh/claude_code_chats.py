@@ -28,7 +28,7 @@ What that is here:
   what changes from one message to the next - the clock, what the message found in memory (the seeds and the
   Background memory a normal turn looks up), and any messages of the chat the session has not seen (all of
   them for a new session, or those answered by the API while the switch was off). It answers on the
-  Anthropic model the chat's tier has, or the Smart tier's, at the standard's level.
+  Smart tier's Anthropic model, at the standard's level.
 - **Tools** are every tool the same chat has on the API, run inside the chat's own turn (`Bridge`). Petar,
   3 December 2026, after his calendar could not be read in it: "we want to enable everything from the regular
   chat to be available to claude code chats." An administrator's chat is one of their jobs (``cc-<chat>``),
@@ -78,8 +78,11 @@ What that is here:
   (`memory.note_spend`), at no cost since the plan pays, with what they would cost at list prices; the chat's
   line under the message box says the model and how full the conversation is (no price: /usage says what it would cost on the API)
   (`status_of`, the ``claude_code`` message), and Claude Code shortening its conversation is said in the chat.
-- **The model beside the message box counts.** Cheap, Smart or Auto (and a tier picked for one answer) answers
-  on that tier's Anthropic model (`anthropic_for`); ``/model`` sets a model for the chat's session itself.
+- **The model is the Smart tier's, never Cheap, Smart or Auto.** Petar, 7 December 2026: "Unless you are on api
+  direct usage, please hide this button, it is pointless to have it in a Claude code run where everything is free
+  and you want quality." So the choice beside the message box is hidden while Claude Code answers
+  (app/composer_extras.js) and counts for nothing here: a chat's session runs on the Smart tier's Anthropic model
+  (`freechat.defaults`), and ``/model`` sets another for the chat's session itself.
 - **Claude Code's own steps ask exactly as before**: nothing new asks (Petar, 4 December 2026: "don't add extra
   Allow / Always / Deny buttons"). Rouh's own tools keep their confirmations, as on the API.
 - **Not the same yet**: a spoken turn has no turn marks (Claude Code answers every message as finished; what
@@ -274,41 +277,20 @@ def runnable() -> list[str]:
     return [m["id"] for m in freechat.models()]
 
 
-def anthropic_for(model: str, cfg=None) -> str:
-    """The model Claude Code answers with for `model`: itself when Claude Code runs it, else the first Anthropic
-    model of the tier it is on (Cheap's, Smart's), so the choice beside the message box counts here too;
-    "" when it is on no tier."""
-    from . import modeldefaults
-
-    ids = runnable()
-    if not model or model in ids:
-        return model or ""
-    with contextlib.suppress(Exception):
-        now = modeldefaults.Now(None, cfg)
-        for tier in modeldefaults.TIERS:
-            listed = list(now.tier(tier) or [])
-            if model in listed:
-                for m in listed:
-                    if m in ids:
-                        return m
-    return ""
-
-
 def options_for(chat: str, user_id: str, cfg, picked: str = "", record: dict | None = None) -> dict:
-    """What a chat's session runs with: a free chat's defaults for this person (`freechat.defaults`), on the
-    model of the chat's own choice beside the message box, or of the tier picked for this answer (`picked`,
-    the Auto router's decision included): that model when Claude Code runs it, else its tier's Anthropic model
-    (`anthropic_for`). A model or level set with ``/model`` or ``/effort`` (kept in the chat's record) wins.
-    ``wanted`` is the model the choice named, which Claude Code may not run (said in the chat, `_model_note`)."""
-    from . import chatkinds, freechat, modelstandard
+    """What a chat's session runs with: a free chat's defaults for this person (`freechat.defaults`), which is the
+    Smart tier's Anthropic model at its standard level. The chat's Cheap, Smart or Auto beside the message box, and
+    a tier the Auto router picked for this answer (`picked`), count for nothing here (Petar, 7 December 2026: on
+    Claude Code "everything is free and you want quality"; the choice is hidden while Claude Code answers). A model
+    or level set with ``/model`` or ``/effort`` (kept in the chat's record) wins. ``wanted`` is the model
+    ``/model`` named, said in the chat when Claude Code cannot run it (`_model_note`)."""
+    from . import freechat, modelstandard
 
     opts = freechat.defaults(user_id)
     opts["wanted"] = ""
     record = record or {}
     with contextlib.suppress(Exception):
-        wanted = str(picked or chatkinds.model_for(chat, cfg) or "")
-        opts["wanted"] = wanted
-        model = anthropic_for(wanted, cfg)
+        model = ""
         own = str(record.get("model_pick") or "")
         if own in runnable():
             model, opts["wanted"] = own, own
@@ -1414,12 +1396,12 @@ def _set_pick(who, chat: str, record: dict, word: str, rest: str, opts: dict) ->
         now = opts.get("model") or ""
         if not want:
             return (f"This chat's session runs on **{model_name(now)}**." if now else "") + " Pick another with /model " \
-                "and its name: " + ", ".join(m["name"] for m in models) + ". /model default goes back to the choice " \
-                "beside the message box."
+                "and its name: " + ", ".join(m["name"] for m in models) + ". /model default goes back to the Smart " \
+                "model."
         if want in ("default", "auto", "reset", "off"):
             record.pop("model_pick", None)
             _put(who.org_id, who.user_id, RECORD + chat, record)
-            return "Back to the model chosen beside the message box, from your next message."
+            return "Back to the Smart model, from your next message."
         found = [m for m in models if want == m["id"].lower() or want == m["name"].lower()] or \
             [m for m in models if want in m["id"].lower() or want in m["name"].lower()]
         if not found:

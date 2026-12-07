@@ -14,7 +14,9 @@
  *
  * The model: Cheap, Smart or Auto for the chat on screen, read from the server and kept there
  * (the socket's `chat_model`, `chatkinds.choice_of`), never in this browser, so a reload, a restart and
- * another device all see the same. A chat nobody set follows the Models page.
+ * another device all see the same. A chat nobody set follows the Models page. Shown only while the chat is
+ * answered by the API (Petar, 7 December 2026): a chat on Claude Code always runs on the Smart model, so the
+ * style sheet hides the button there (`body.chat-api`, set by app/reading.js).
  *
  * Both panels close on Escape (before Escape stops a turn), on a press anywhere else, and on
  * their button again. Outside the chain, like app/focus.js: imported by app.js once the chain

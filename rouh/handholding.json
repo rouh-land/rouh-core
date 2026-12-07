@@ -858,7 +858,7 @@
       "Every saving here is a setting Rouh really has. Pick the ones that fit how you work."
      ],
      "how": [
-      "Choose Saver, or Balanced with Cheaper used more often (Models, Customise, When Balanced uses Cheaper). Or pick Cheap for one chat.",
+      "Choose Saver, or Balanced with Cheaper used more often (Models, Customise, When Balanced uses Cheaper). Or, in a chat answered with the API, pick Cheap for that chat.",
       "Put single uses on Cheaper, or Off where that is offered, on the Models page under Customise, Each use.",
       "Sign in your Claude and ChatGPT plans, so your chats and long work run on them instead of per use.",
       "Use Simple chat for plain questions, and start a new chat instead of carrying on a very long one.",
@@ -1124,12 +1124,12 @@
         "src": "handholding/chat-who-answers.webp",
         "alt": "A chat's Settings, numbered: the switch Answer with API under Who answers, and the Settings button under the message box.",
         "w": 630,
-        "h": 938,
+        "h": 1107,
         "marks": [
          {
           "n": 1,
-          "x": 89.3,
-          "y": 62.6,
+          "x": 89.8,
+          "y": 57.5,
           "label": "Answer with API: off while Claude Code answers",
           "ring": {
            "w": 12,
@@ -1138,10 +1138,10 @@
          },
          {
           "n": 2,
-          "x": 57.8,
-          "y": 94.6,
+          "x": 40.1,
+          "y": 96.4,
           "ring": {
-           "w": 24,
+           "w": 27,
            "h": 6.5
           },
           "label": "Settings"
@@ -1568,20 +1568,21 @@
      "minutes": 1,
      "cover": {
       "src": "handholding/chat-model.webp",
-      "alt": "The model button under the message box, open: Which model answers in this chat, with Cheap, Smart and Auto.",
+      "alt": "The model button under the message box of a chat answered with the API, open: Which model answers in this chat, with Cheap, Smart and Auto.",
       "w": 1000,
       "h": 625
      },
      "summary": [
-      "The button under the message box that says Auto, Smart or Cheap chooses which model answers in this chat. A new chat starts on Auto, and once you pick, your new chats start on your pick."
+      "Usually you do not have to choose anything. To check, press Settings under the message box. If Answer with API is off, your chats are answered by Claude Code (Anthropic's assistant, on your Claude plan), always with the Smart model, the strongest one, and there is no model button.",
+      "If Answer with API is on (each message paid through your own key), a button under the message box says Auto, Smart or Cheap, as in the picture. It chooses which model answers that chat. A new chat starts on Auto, and once you pick, your new chats start on your pick."
      ],
      "how": [
-      "Press it. Which model answers in this chat lists the three, each with the model it uses.",
+      "With Answer with API on, press the button that says Auto, Smart or Cheap. Its menu, Which model answers in this chat, lists the three, each with the model it uses.",
       "Auto lets Rouh pick for each message: Cheap for clearly easy ones, Smart otherwise. You do not have to choose anything.",
       "Cheap always uses the cheaper model: it costs less, and it is less capable. Smart always uses the smarter model: it is more capable, and it costs more.",
       "Your pick holds for this chat, on every device, and your new chats start on it. Pick Auto to go back.",
       "The line at the top of each answer says its time and cost. Press it to see which model answered; Cheaper or Smart there has that answer again on the other.",
-      "When Claude Code answers, it uses Anthropic's model of the tier you pick: Cheap or Smart. A model it cannot run is said in the chat, never swapped without a word."
+      "In a chat answered by Claude Code you can still try another model for that one chat: type /model in it."
      ],
      "glyph": "chip"
     },
