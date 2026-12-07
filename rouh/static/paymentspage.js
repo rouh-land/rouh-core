@@ -851,6 +851,7 @@
       make.id = 'payWebhook';
       hookActs.appendChild(make);
       left.appendChild(hookActs);
+      left.appendChild(ownCards(d));
     } else {
       var f = el('form', 'hb-form');
       f.setAttribute('data-form', 'stripe');
@@ -891,6 +892,41 @@
     return s;
   }
 
+  /* A card for each purchase (rouh/purchase_cards.py, task 222): each purchase paid with a new
+     Stripe Issuing card made for it alone, capped at its amount, instead of the vault's card. */
+  function ownCards(d) {
+    var i = d.issuing || {};
+    var box = el('div', 'pay-own');
+    box.id = 'payOwnCards';
+    box.appendChild(el('h5', 'hb-h5', 'A card for each purchase'));
+    var state = el('div', 'pay-saved');
+    state.appendChild(el('span', 'pay-brand', i.on ? 'On' : 'Off'));
+    state.appendChild(el('span', 'pay-own-what', i.on
+      ? 'Each purchase is paid with a new card made for it alone, capped at its amount plus ' + i.room +
+        '%, and cancelled when it is done.'
+      : 'Purchases are paid with the vault\u2019s own cards.'));
+    box.appendChild(state);
+    var ready = i.said === 'ready';
+    if (!i.on) {
+      box.appendChild(el('p', 'settings-help', i.said && !ready ? i.said
+        : ready ? 'Stripe Issuing is ready' + (i.currency ? ', in ' + i.currency : '') +
+          '. Its cards are paid from the Issuing balance, which you top up in Stripe.'
+          : 'Uses Stripe Issuing on this account: a virtual card per purchase, so a mistake stops at that one order. ' +
+            'Stripe turns Issuing on after an application; the key needs Issuing Cards and Issuing Cardholders.'));
+    }
+    var acts = el('div', 'hb-actions');
+    if (i.on) {
+      acts.appendChild(button('Switch off', '', function () { post('/api/payments/issuing', { on: false }); }));
+    } else {
+      acts.appendChild(button('Switch on', ready ? 'primary' : '', function () {
+        post('/api/payments/issuing', { on: true });
+      }));
+    }
+    acts.appendChild(button('Check with Stripe', '', function () { post('/api/payments/issuing', { check: true }); }));
+    box.appendChild(acts);
+    return box;
+  }
+
   function chargesCard(d) {
     var s = card('Bought with the card', d.charges.length ? String(d.charges.length) : '', 'pay-charges');
     if (!d.charges.length) {
@@ -914,7 +950,9 @@
         c.state === 'paid' ? 'paid · ' : '') +
         c.amount + ' ' + c.currency));
       li.appendChild(top);
-      var why = el('p', 'hb-beat-reason', (c.placed && c.bought ? c.bought : c.reason) + ' · ' + c.card +
+      var why = el('p', 'hb-beat-reason', (c.placed && c.bought ? c.bought : c.reason) + ' · ' +
+        (c.own_card ? 'its own card ····' + c.own_card + (c.own_card_open ? ' (open)' : ' (cancelled)') +
+          ', for ' + c.card : c.card) +
         (c.billed_to && !c.billing_address ? ' · billed to ' + c.billed_to : ''));
       li.appendChild(why);
       // Where it was billed and where it went, each on its own line, so the two can be

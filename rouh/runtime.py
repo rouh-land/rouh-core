@@ -8121,6 +8121,14 @@ async def startup() -> None:
             log.warning("%d order(s) were left unpaid by the last restart", left)
     except Exception:
         log.exception("orders left unpaid by the last restart could not be looked for")
+    # Cards made for one purchase each whose purchase is over: cancelled
+    # (`purchase_cards.retire_due`).
+    try:
+        from . import purchase_cards
+
+        await asyncio.to_thread(purchase_cards.retire_due)
+    except Exception:
+        log.exception("cards made for one purchase could not be swept")
     # Sign-ins that have run out, and refused attempts too old to count. A
     # restart is as good a moment as any and it costs one statement.
     gone = await asyncio.to_thread(auth.sweep)

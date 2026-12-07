@@ -22,6 +22,8 @@
     POST /api/payments/stripe          {key}: a restricted key, sealed; shown masked
     POST /api/payments/stripe/delete   the key and the webhook out
     POST /api/payments/webhook         make Rouh's webhook endpoint in Stripe
+    POST /api/payments/issuing         {on} or {check}: a card for each purchase, from Stripe
+                                       Issuing, switched on or off, or checked again
     POST /hooks/stripe/<token>         Stripe's events, open to Stripe: nothing is read
                                        from one before its signature is checked
 
@@ -246,6 +248,25 @@ async def webhook(request: HttpRequest):
     async def go(me, body):
         got = await payments.make_webhook(me, public_base(request))
         return f"Made the webhook: Stripe sends its events to {got['webhook']['url']}."
+    return await _do(request, go)
+
+
+@only("POST")
+@their_clock
+async def issuing(request: HttpRequest):
+    """{on: true|false}: a card for each purchase switched on (only once Stripe says Issuing
+    can make cards) or off; {check: true} asks Stripe again without switching."""
+    from rouh import purchase_cards
+
+    async def go(me, body):
+        if body.get("check"):
+            got = await purchase_cards.check(me)
+            return (("Stripe Issuing is ready" + (f"; its balance holds {got['balance']}"
+                                                  if got["balance"] else "") + ".")
+                    if got["ready"] else got["said"])
+        got = await purchase_cards.switch(me, bool(body.get("on")))
+        return ("Each purchase is now paid with a card made for it alone." if got["on"] else
+                "Purchases are paid with the vault's own cards again.")
     return await _do(request, go)
 
 

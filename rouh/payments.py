@@ -116,7 +116,7 @@ import time
 from decimal import Decimal
 from urllib.parse import urlsplit
 
-from . import clock, owner, quests
+from . import clock, owner, purchase_cards, quests
 from .encryption import box as _box
 
 log = logging.getLogger("rouh.payments")
@@ -137,7 +137,8 @@ HOOK_TOLERANCE = 300
 
 #: The permissions the restricted key is made with, as the page lists them.
 STRIPE_PERMISSIONS = {
-    "write": ["Products", "Prices", "Payment Links", "Checkout Sessions", "Webhook Endpoints"],
+    "write": ["Products", "Prices", "Payment Links", "Checkout Sessions", "Webhook Endpoints",
+              "Issuing Cards", "Issuing Cardholders"],
     "read": ["Balance", "Charges", "Payment Intents", "Customers", "Events"],
     "none": ["Payouts", "Transfers", "Account settings", "everything else"],
 }
@@ -840,7 +841,8 @@ async def fill_card(who, desk, chat: str, args: dict, *, work_id=None,
             quests.ledger_add, who, work.id, direction="out", amount=amount, currency=currency,
             what=f"Card at {charge.merchant}: {reason}"[:300], by="card", ref=f"card-{charge.id}")
     try:
-        card = await asyncio.to_thread(_open_card, chosen, entity)
+        card, own_card = await purchase_cards.card_for_charge(
+            who, charge, chosen, entity, amount=amount, currency=currency)
         filled = await desk.fill_card(who, chat, card)
     except Exception as exc:  # noqa: BLE001 - never says the card, only what went wrong
         log.warning("the card could not be filled for user %s: %s", who.user_id,
@@ -856,9 +858,10 @@ async def fill_card(who, desk, chat: str, args: dict, *, work_id=None,
     if not filled:
         await _undo_card_fill(who, charge, was)
         return _card_fill_without_fields(purchase, was)
-    return await _card_fill_finished(
+    said = await _card_fill_finished(
         who, desk, purchase, chosen, entity, charge, was, filled, amount, currency,
         work, reason, phone, public_url)
+    return said + own_card if own_card else said
 
 
 async def _card_fill_work(who, said_work, task: str, work_id):
@@ -1268,6 +1271,7 @@ async def settle(who, purchase, outcome: str, words: str = "") -> bool:
             return False
         await asyncio.to_thread(
             lambda: m.LongWorkLedger.objects.filter(**_whose(who), ref=f"card-{cid}").delete())
+        await asyncio.to_thread(purchase_cards.retire, who, cid, "the payment failed")
         log.warning("the payment at %s for %s %s failed (charge %s): %s", charge.merchant,
                     total, currency, cid, words)
         await tell(None, f"\u274c The payment at {charge.merchant} did not go through: {total} "
@@ -1467,6 +1471,7 @@ async def left_unpaid(who, purchase, why: str) -> bool:
             submitted_at__isnull=False, state__in=UNPRESSED).update(state="unpaid"))
     if not done:
         return False
+    await asyncio.to_thread(purchase_cards.retire, who, purchase.charge_id, "it was left unpaid")
     log.warning("an order submitted at %s was left unpaid (charge %s): %s", purchase.site,
                 purchase.charge_id, why)
     await tell(None, "\u26a0\ufe0f " + purchases.unpaid_said(purchase)
@@ -1581,8 +1586,10 @@ async def fill_card_in_run(who, *, run_id: str, port: int, amount, currency: str
             **_whose(who), work_id=None, merchant=merchant, amount=value, currency=currency,
             reason=reason, brand=chosen.brand, last4=chosen.last4, state="filled",
             at=time.time(), run_id=str(run_id), billed_to=billed_to(entity), card_id=chosen.id))
+    own_card = ""
     try:
-        card = await asyncio.to_thread(_open_card, chosen, entity)
+        card, own_card = await purchase_cards.card_for_charge(
+            who, charge, chosen, entity, amount=value, currency=currency)
         got = await browsing.fill_card_over_cdp(port, card, address=address, press=press)
     except Exception as exc:  # noqa: BLE001 - never says the card, only what went wrong
         log.warning("the card could not be filled into run %s's browser: %s", run_id,
@@ -1622,7 +1629,7 @@ async def fill_card_in_run(who, *, run_id: str, port: int, amount, currency: str
                  "read the page for whether it went through. If it did not, void the charge "
                  "with nightly_pay, action void, so it is off the caps. ")
     said += f"The page is now {got['url']}" + (f" ({got['title']})" if got["title"] else "") + "."
-    return {"ok": True, "said": said, "charge": charge.id}
+    return {"ok": True, "said": said + own_card, "charge": charge.id}
 
 
 def paid_charge(who, charge_id) -> bool:
@@ -1641,6 +1648,7 @@ def void_charge(who, charge_id) -> bool:
                                        state__in=COUNTED).update(state="void")
     if done:
         m.LongWorkLedger.objects.filter(**_whose(who), ref=f"card-{charge_id}").delete()
+        purchase_cards.retire(who, charge_id, "the purchase was voided")
     return bool(done)
 
 
@@ -1675,8 +1683,12 @@ def save_stripe_key(who, key: str) -> dict:
                                      "restricted key with only the permissions listed here, and "
                                      "give that instead."})
     row = settings_of(who)
+    mode = "live" if "_live_" in key else "test"
+    # A new key is checked again before a card is made with it (`purchase_cards.switch`); the
+    # cardholders made in the other mode are not this one's.
     _save(row, stripe_sealed=_box().seal(key), stripe_hint=_hint(key),
-          stripe_mode="live" if "_live_" in key else "test", stripe_saved_at=time.time())
+          stripe_mode=mode, stripe_saved_at=time.time(), issuing="", issuing_said="",
+          **({} if mode == row.stripe_mode else {"issuing_holders": ""}))
     log.info("a Stripe key was saved for user %s (%s)", who.user_id, row.stripe_mode)
     return public(who)
 
@@ -1684,7 +1696,7 @@ def save_stripe_key(who, key: str) -> dict:
 def delete_stripe_key(who) -> dict:
     row = settings_of(who)
     _save(row, stripe_sealed="", stripe_hint="", stripe_mode="", stripe_saved_at=0,
-          hook_id="", hook_url="", hook_sealed="", hook_saved_at=0)
+          hook_id="", hook_url="", hook_sealed="", hook_saved_at=0, issuing="", issuing_said="")
     return public(who)
 
 
@@ -2072,11 +2084,14 @@ def public(who) -> dict:
                      "saved": _day(row.hook_saved_at) if row.hook_saved_at else ""}
                     if row.hook_sealed else None),
         "permissions": STRIPE_PERMISSIONS,
+        "issuing": purchase_cards.public(who),
         "charges": [{"id": c.id, "merchant": c.merchant, "amount": f"{c.amount:,.2f}",
                      "currency": c.currency, "reason": c.reason, "state": c.state,
                      "work": titles.get(c.work_id, "") if c.work_id else "",
                      "work_href": hrefs.get(c.work_id, "") if c.work_id else "",
                      "card": f"{c.brand} ····{c.last4}", "billed_to": c.billed_to,
+                     "own_card": c.issued_last4,
+                     "own_card_open": bool(c.issued_id) and c.issued_retired_at is None,
                      "placed": bool(c.placed_at), "bought": c.bought, "words": c.words,
                      "submitted": bool(c.submitted_at), "task": c.task_ref,
                      "pressed": bool(c.pressed_at), "outcome": c.outcome,
@@ -2108,7 +2123,8 @@ def status_line(who) -> str:
               if p["stripe"] else "Stripe: no key is set.")
     return (f"{card} " + (f"Billing entities, whose details a checkout is filled with for "
                           f"their cards: {entities} " if entities else "")
-            + f"A purchase over one of its card's caps is refused. {stripe}")
+            + f"A purchase over one of its card's caps is refused.{purchase_cards.said_line(who)} "
+            + stripe)
 
 
 def _caps_line(caps: dict) -> str:

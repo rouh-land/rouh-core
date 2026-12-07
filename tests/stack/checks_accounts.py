@@ -442,6 +442,21 @@ def stripe_webhook(s: Stack) -> None:
     _wait_phone(s, "Money came in")
 
 
+@check("stripe.issuing")
+def stripe_issuing(s: Stack) -> None:
+    """A card for each purchase (`rouh/purchase_cards.py`): checked with Stripe's stand-in, switched
+    on from the Payments page, said by the payments tool, and switched off again."""
+    stripe(s)
+    code, said = post(s, "/api/payments/issuing", {"check": True})
+    expect(code == 200 and "ready" in str(said), f"Payments' Issuing check: {code} {said}")
+    code, said = post(s, "/api/payments/issuing", {"on": True})
+    expect(code == 200, f"Payments could not switch a card for each purchase on: {code} {said}")
+    got = fine("payments", s.tool("payments", {"action": "status"}))
+    expect("made for it alone" in got, f"payments status with a card for each purchase: {got[:400]}")
+    code, said = post(s, "/api/payments/issuing", {"on": False})
+    expect(code == 200, f"Payments could not switch a card for each purchase off: {code} {said}")
+
+
 # --- LinkedIn, Synapse, the meeting library -----------------------------------------------------------
 
 @check("linkedin")

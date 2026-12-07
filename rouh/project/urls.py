@@ -933,6 +933,7 @@ urlpatterns = [
     path("api/payments/stripe", payments.stripe_key),
     path("api/payments/stripe/delete", payments.stripe_delete),
     path("api/payments/webhook", payments.webhook),
+    path("api/payments/issuing", payments.issuing),
     # Shipping options in the person's favourite order (`rouh/web/shipping.py`).
     path("api/shipping", shipping.page),
     path("api/shipping/option", shipping.option),

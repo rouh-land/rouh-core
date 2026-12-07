@@ -448,7 +448,13 @@ async def buy(who, chat: str, desk, p: dict, *, quantity: int = 1) -> str:
     log.info("paying %s %s at %s through Shopify's checkout (%s, charge %s)", total, currency, site,
              w.kind, charge.id)
     try:
-        card = await asyncio.to_thread(payments._open_card, card_row, entity)
+        card, _own = await payments.purchase_cards.card_for_charge(
+            who, charge, card_row, entity, amount=total, currency=currency)
+    except (payments.Refused, ValueError) as exc:
+        await _undo(who, purchase, charge)
+        return untrusted.ours(f"Not bought: no card could be made for this purchase ({exc}). "
+                              "Nothing was paid, and the charge is off the caps.")
+    try:
         billing = {**(card.get("address") or {}), "name": card.get("name") or receiver["name"]}
         pay = {"shop": site, "checkout": c["id"], "card": card, "total": total_minor,
                "currency": currency, "billing": billing,

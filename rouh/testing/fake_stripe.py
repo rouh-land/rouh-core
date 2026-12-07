@@ -69,7 +69,8 @@ def sign(secret: str, payload: bytes, at: int | None = None) -> str:
 
 def build_app() -> FastAPI:
     app = FastAPI()
-    state = {"products": {}, "prices": {}, "links": {}, "hooks": {}, "intents": [], "calls": []}
+    state = {"products": {}, "prices": {}, "links": {}, "hooks": {}, "intents": [], "calls": [],
+             "holders": {}, "cards": {}}
 
     def refused(status: int, message: str, kind: str = "invalid_request_error"):
         return JSONResponse({"error": {"type": kind, "message": message}}, status_code=status)
@@ -146,10 +147,81 @@ def build_app() -> FastAPI:
         return {"id": ident, "object": "webhook_endpoint", "deleted": True}
 
     @app.get("/v1/balance")
-    async def balance():
+    async def balance(request: Request):
         paid = sum(p["amount"] for p in state["intents"])
-        return {"object": "balance", "available": [{"amount": 0, "currency": "usd"}],
-                "pending": [{"amount": paid, "currency": "usd"}]}
+        out = {"object": "balance", "available": [{"amount": 0, "currency": "usd"}],
+               "pending": [{"amount": paid, "currency": "usd"}]}
+        if "noissuing" not in key_of(request):
+            out["issuing"] = {"available": [{"amount": 25000, "currency": "eur"}]}
+        return out
+
+    # Stripe Issuing (`rouh/purchase_cards.py`): a key with "noissuing" in it is an account
+    # Issuing was never switched on for, as Stripe answers one.
+    def no_issuing(request: Request):
+        if "noissuing" in key_of(request):
+            return refused(400, "Your account is not set up to use Issuing. Please visit "
+                                "https://dashboard.stripe.com/issuing/overview to get started.")
+        return None
+
+    @app.get("/v1/issuing/cardholders")
+    async def holders(request: Request):
+        return no_issuing(request) or {"object": "list", "has_more": False,
+                                       "data": list(state["holders"].values())[:1]}
+
+    @app.post("/v1/issuing/cardholders")
+    async def holder_made(request: Request):
+        if (no := no_issuing(request)) is not None:
+            return no
+        form = _unflatten(await request.form())
+        if not form.get("name") or not (form.get("billing") or {}).get("address", {}).get("line1"):
+            return refused(400, "Missing required param: billing[address][line1].")
+        made = {"id": _id("ich"), "object": "issuing.cardholder", **form}
+        state["holders"][made["id"]] = made
+        return made
+
+    @app.post("/v1/issuing/cards")
+    async def card_made(request: Request):
+        if (no := no_issuing(request)) is not None:
+            return no
+        form = _unflatten(await request.form())
+        if form.get("cardholder") not in state["holders"]:
+            return refused(400, "No such cardholder: '%s'" % form.get("cardholder"))
+        limits = (form.get("spending_controls") or {}).get("spending_limits") or {}
+        limits = [limits[k] for k in sorted(limits)] if isinstance(limits, dict) else limits
+        number = "4000009990000" + f"{len(state['cards']) + 100:03d}"
+        made = {"id": _id("ic"), "object": "issuing.card", "brand": "Visa",
+                "currency": form.get("currency"), "type": form.get("type"),
+                "status": form.get("status") or "inactive", "cardholder": form.get("cardholder"),
+                "last4": number[-4:], "exp_month": 12, "exp_year": 2029,
+                "spending_controls": {"spending_limits": [
+                    {"amount": int(x["amount"]), "interval": x["interval"]} for x in limits]},
+                "metadata": form.get("metadata") or {}, "_number": number, "_cvc": "123"}
+        state["cards"][made["id"]] = made
+        return {k: v for k, v in made.items() if not k.startswith("_")}
+
+    @app.get("/v1/issuing/cards/{ident}")
+    async def card_read(ident: str, request: Request):
+        card = state["cards"].get(ident)
+        if card is None:
+            return refused(404, f"No such issuing card: '{ident}'")
+        expand = {v for k, v in request.query_params.multi_items() if k.startswith("expand")}
+        out = {k: v for k, v in card.items() if not k.startswith("_")}
+        if "number" in expand:
+            out["number"] = card["_number"]
+        if "cvc" in expand:
+            out["cvc"] = card["_cvc"]
+        return out
+
+    @app.post("/v1/issuing/cards/{ident}")
+    async def card_changed(ident: str, request: Request):
+        card = state["cards"].get(ident)
+        if card is None:
+            return refused(404, f"No such issuing card: '{ident}'")
+        form = _unflatten(await request.form())
+        if card["status"] == "canceled" and form.get("status"):
+            return refused(400, "This card has been canceled and can't be updated.")
+        card["status"] = form.get("status") or card["status"]
+        return {k: v for k, v in card.items() if not k.startswith("_")}
 
     @app.get("/v1/payment_intents")
     async def intents():
@@ -199,7 +271,10 @@ def build_app() -> FastAPI:
     @app.get("/_calls")
     async def calls():
         return {"calls": state["calls"], "hooks": list(state["hooks"].values()),
-                "links": list(state["links"].values())}
+                "links": list(state["links"].values()),
+                "cards": [{k: v for k, v in c.items() if not k.startswith("_")}
+                          for c in state["cards"].values()],
+                "holders": list(state["holders"].values())}
 
     return app
 

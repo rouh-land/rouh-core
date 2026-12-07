@@ -1873,6 +1873,17 @@ class PaymentSettings(models.Model):
     hook_url = models.TextField(blank=True, default="")
     hook_sealed = models.TextField(blank=True, default="")
     hook_saved_at = models.FloatField(default=0)
+    #: A card for each purchase (`rouh/purchase_cards.py`, task 222, 7 December 2026): ""
+    #: when purchases are paid with the vault's own card, "stripe" when each one is paid
+    #: with a new virtual card from Stripe Issuing, capped at that purchase's amount.
+    issuing = models.TextField(blank=True, default="")
+    #: What Stripe said when Issuing was last checked, and when: "ready" or its own words.
+    issuing_said = models.TextField(blank=True, default="")
+    issuing_checked_at = models.FloatField(default=0)
+    #: The currency Issuing makes its cards in ("eur"), as Stripe said.
+    issuing_currency = models.TextField(blank=True, default="")
+    #: The Issuing cardholder made for each billing entity, {"<entity id>": "ich_..."}.
+    issuing_holders = models.TextField(blank=True, default="")
     updated_at = models.FloatField(default=0)
 
     class Meta:
@@ -2168,6 +2179,12 @@ class CardCharge(models.Model):
     #: `placed_at` is set only when the payment is confirmed.
     pressed_at = models.FloatField(null=True, blank=True)
     outcome = models.TextField(blank=True, default="")
+    #: The card made for this purchase alone (`rouh/purchase_cards.py`): Stripe's id for
+    #: it and its last four, "" when the vault's own card was filled; and when it was
+    #: cancelled, after the purchase failed, was voided, or was paid and its time ran out.
+    issued_id = models.TextField(blank=True, default="")
+    issued_last4 = models.TextField(blank=True, default="")
+    issued_retired_at = models.FloatField(null=True, blank=True)
 
     class Meta:
         db_table = "card_charges"
