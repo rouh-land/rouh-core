@@ -709,6 +709,20 @@ function paintPop(d) {
     main.appendChild(top);
   }
 
+  // Read answers aloud, the same switch as under every answer (Petar, 7 December 2026, when it came off the
+  // box): one setting for every chat, kept where it always was (`setVoice`, app/controls.js; `speakAllBtn`,
+  // app/transcript.js). Pressing it presses that setting's own button.
+  var voice = $('voiceBtn');
+  if (voice) {
+    var aloud = sec('Voice');
+    var said = row('speak_all', voice.getAttribute('aria-pressed') === 'true', 'Read answers aloud',
+      'Every answer is read out as it arrives, in every chat');
+    delete said.dataset.key;
+    said.dataset.speak = '1';
+    aloud.appendChild(said);
+    main.appendChild(aloud);
+  }
+
   // Who answers: the person's own switch, for every chat of theirs (rouh/claude_code_chats.py).
   var cc = d.claude_code;
   if (cc && cc.available && cc.applies) main.appendChild(claudeCodeSec(cc));
@@ -1591,11 +1605,24 @@ if (btn && pop) {
     if (cback) cback.addEventListener('click', function () { openContent(false); });
     sheetSwipe(cpop);
   }
+  window.addEventListener('rouh:voice-replies', function (e) {
+    var on = !!(/** @type {CustomEvent} */ (e).detail);
+    var r = pop && pop.querySelector('[data-speak]');
+    if (!r) return;
+    r.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (/** @type {HTMLElement} */ (r).dataset.tip !== undefined) /** @type {HTMLElement} */ (r).dataset.tip = 'Read answers aloud: ' + (on ? 'on' : 'off');
+    else /** @type {HTMLElement} */ (r).title = 'Read answers aloud: ' + (on ? 'on' : 'off');
+  });
   pop.addEventListener('keydown', modeKeys);
   if (full) full.addEventListener('keydown', modeKeys);
   pop.addEventListener('click', function (e) {
     var t = /** @type {HTMLElement} */ (e.target).closest('button');
     if (!t || !READ.data) return;
+    if (t.dataset.speak) {
+      var v = $('voiceBtn');
+      if (v) v.click();
+      return;
+    }
     READ.focus = t.dataset.key ? '[data-key="' + t.dataset.key + '"]' : t.dataset.seg ? '[data-seg="' + t.dataset.seg + '"]'
       : t.dataset.mode ? '[data-mode="' + t.dataset.mode + '"]' : t.dataset.more ? '[data-more]' : t.dataset.reset ? '[data-reset]' : '';
     if (t.dataset.more) { READ.more = !READ.more; paint(READ.data); return; }

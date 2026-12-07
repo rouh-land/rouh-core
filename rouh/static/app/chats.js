@@ -2752,14 +2752,18 @@ function hinted() {
 var SLASH_SAID = '/ for more';
 // And first, while the box only forks (`forkOnlyPaint`), what it does with what is typed.
 var FORK_SAID = 'Asks in a new side chat (a fork)';
+//: The idle one-line box's own words (`composerShape`, app/transcript.js): the keys and "/ for more" wait until
+//: it is opened, so the line stays one line (Petar, 7 December 2026).
+var IDLE_SAID = 'Message Rouh';
+var IDLE_FORK_SAID = 'Ask in a new side chat';
 /** @param {HTMLTextAreaElement} box */
 function hintPut(box) {
   var was = box.getAttribute('placeholder') || '';
   var keys = newLineSaid().slice(3);
   var words = was.split(' \u00b7 ').filter(function (p) {
-    return p !== SLASH_SAID && p !== keys && p !== FORK_SAID;
+    return p !== SLASH_SAID && p !== keys && p !== FORK_SAID && p !== IDLE_SAID && p !== IDLE_FORK_SAID;
   }).join(' \u00b7 ');
-  var want = [box.dataset.forkOnly ? FORK_SAID : '', words, box.dataset.slash ? SLASH_SAID : '',
+  var want = box.dataset.idle ? (box.dataset.forkOnly ? IDLE_FORK_SAID : words || IDLE_SAID) : [box.dataset.forkOnly ? FORK_SAID : '', words, box.dataset.slash ? SLASH_SAID : '',
     touchTyping() ? '' : keys].filter(Boolean).join(' \u00b7 ');
   if (want !== was) box.setAttribute('placeholder', want);
 }

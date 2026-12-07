@@ -1606,9 +1606,6 @@ a.ctl { text-decoration: none; white-space: nowrap; }
 .tog:disabled { opacity: 0.45; cursor: not-allowed; }
 .tog[aria-pressed="true"] svg, .tog[aria-pressed="false"] svg { color: currentColor; }
 #micBtn { color: var(--accent); }
-#micBtn .ico-micoff, #micBtn[aria-pressed="true"] .ico-mic { display: none; }
-#micBtn[aria-pressed="true"] .ico-micoff { display: block; }
-#micBtn[aria-pressed="true"] { color: var(--bad); }
 #voiceBtn { color: var(--accent); }
 #voiceBtn[aria-pressed="false"] .wave { opacity: 0.25; }
 
@@ -1667,8 +1664,6 @@ a.ctl { text-decoration: none; white-space: nowrap; }
 /* On its way on, not off: the plain microphone, in the accent, beating the red
    crossed-out one the aria-pressed rules above would otherwise give. */
 #micBtn.opening:not(.needs-press) { color: var(--accent); }
-#micBtn.opening .ico-mic { display: block; }
-#micBtn.opening .ico-micoff { display: none; }
 
 /* Dictate is a square like every other control on the line: its word is for a
    screen reader and for the tooltip, and the state is carried the way the
@@ -12506,19 +12501,11 @@ body.cot-open { overflow: hidden; }
 }
 @media (max-width: 899px) {
   @container composer (max-width: 379px) {
-    #composerControls .composer-tools { position: relative; }
     #composerControls #pictureBtn { display: none; }
-    /* The voice's panel still opens from the left of the line, from the menu. */
-    #composerControls .voice-wrap { position: absolute; left: 0; top: 0; width: 0; height: var(--ctl-h); }
-    #composerControls .voice-menu-btn { display: none; }
-    /* What the folded buttons would have said, on the paperclip: the microphone live, dictation on, the
-       speaker waiting for a press, or the box asking for a picture. */
-    #composerTools:has(.voice-menu-btn:is(.mic-live, .dictating, .needs-press)) .attach-btn .voice-dot { display: block; }
-    #composerTools:has(.voice-menu-btn.dictating) .attach-btn,
+    /* What the folded picture button would have said, on Attach: the box asking for a picture. */
     #composerTools:has(#pictureBtn[aria-pressed="true"]) .attach-btn {
       color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: var(--accent-soft);
     }
-    #composerTools:has(.voice-menu-btn.mic-live) .attach-btn { color: var(--accent); }
   }
 }
 
@@ -13903,3 +13890,86 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 }
 .turn-acts .act.act-newchat { width: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; }
 .act-newchat-say { font-size: 12.5px; line-height: 1; white-space: nowrap; }
+
+/* ---------- the chat's buttons are circles, and the box is one line until it is used ----------
+
+   Petar, 7 December 2026: "Make buttons circular. Everywhere including chat input box our buttons should be
+   circle", "if we unify the styling we have large buttons and smaller buttons. Smaller set is the one of the
+   context. We should have in the input box the smaller ones", and "I liked that both companies bring input
+   to a single line, without many options when you are not typing. Just microphone and attach file."
+
+   One round button in two sizes: the head's circles (`--top-chip`, large) and the box's and the context row's
+   (small). A button with a word on it, Settings and the model, is a pill with the same full radius and the
+   title pill's look. The box, empty and not being typed in, is one line: Attach, the words, Dictate and the
+   wave (`composerShape`, app/transcript.js); once it is used the words go on top and the tools under them.
+   Once there is something to send the wave gives its place to Send, so Dictate stands right before Fork.
+   designs/chat-composer-circles has the design. */
+#composerBox { border-radius: 24px; }
+#composerBox .tog, #composerBox .send-btn, #composerBox .stop-btn { border-radius: 50%; }
+#composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 34px; height: 34px; }
+#composerBox .model-btn { border-radius: 999px; }
+#composerBox .reading-btn {
+  border-radius: 999px; font-weight: 600; color: var(--text);
+  background: color-mix(in srgb, var(--panel-2) 86%, transparent); border: 1px solid var(--line);
+}
+@container composer (max-width: 408px) {
+  #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: 30px; height: 30px; }
+}
+.composer-end .voice-wrap { gap: inherit; align-items: center; }
+.composer-end .voice-pop { left: auto; right: 0; }
+#voiceBtn { display: none; }
+/* The wave: quiet like every tool while the conversation is off - off is how it rests, not a fault, so no
+   "off" badge and no warning colour - and an accent ring on a soft fill while it is on, never the solid fill
+   that Send has. Waiting for a press, or asking for the microphone, it says so as it always did. */
+#micBtn.off:not(.needs-press):not(.opening) { background: var(--panel-2); border-color: var(--line); color: var(--dim); }
+#micBtn.off:not(.needs-press):not(.opening) svg { opacity: 1; }
+#micBtn.off:not(.needs-press):not(.opening)::after { content: none; }
+#micBtn.off:not(.needs-press):not(.opening):hover:not(:disabled) { border-color: var(--dim); color: var(--text); }
+#micBtn:not(.off):not(.needs-press) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tog.dictate[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+#micBtn:focus-visible, #dictateBtn:focus-visible, #attachBtn:focus-visible, #forkBtn:focus-visible,
+#sendBtn:focus-visible, #stopBtn:focus-visible, #composerBox .tog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Send only once there is something to send; the wave holds that spot until then, and stays while it is on. */
+#composerBox:not(.has-text) #sendBtn { display: none; }
+#composerBox.has-text #micBtn.off:not(.needs-press):not(.opening) { display: none; }
+
+/* The idle line. The controls' two rows open up into the box's own row, in the order Attach, the words, the end. */
+#composerBox.idle { flex-direction: row; align-items: center; gap: 6px; padding: 5px; border-radius: 999px; }
+#composerBox.idle .composer-controls, #composerBox.idle .composer-tools { display: contents; }
+#composerBox.idle .attach-wrap { order: 0; }
+#composerBox.idle .composer-input {
+  order: 1; flex: 1 1 auto; min-width: 0; width: auto; padding-left: 6px; padding-right: 6px;
+}
+#composerBox.idle .composer-end { order: 2; margin-left: 0; }
+#composerBox.idle .composer-tools > :not(.attach-wrap),
+#composerBox.idle #forkBtn, #composerBox.idle .meter { display: none; }
+
+/* On a phone: the box's circles 34 across, a step under the head's 38, with a 44 pixel target round each, and
+   the buttons under an answer the same. The head's circles already have theirs (`.crumb .crumb-act::after`). */
+@media (max-width: 899px) {
+  #composerControls { --ctl-h: 34px; gap: 6px; }
+  #composerControls .composer-end > :is(.send-btn, .stop-btn) { width: var(--ctl-h); height: var(--ctl-h); }
+  #composerBox .tog, #composerBox .send-btn, #composerBox .model-btn, #composerBox .reading-btn { position: relative; }
+  #composerBox :is(.tog, .send-btn, .model-btn, .reading-btn)::before {
+    content: ""; position: absolute; inset: -5px; border-radius: 999px;
+  }
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .turn-acts .act { width: 34px; height: 34px; position: relative; }
+  .turn-acts .act::after { content: ""; position: absolute; inset: -5px; border-radius: 999px; }
+  .turn-acts { gap: 6px; }
+}
+.act { border-radius: 999px; color: var(--dim); }
+
+/* Read answers aloud, beside Read this aloud under every answer (Petar, 7 December 2026: "The button for
+   speaking out results should be moved to under the conversation. We already have an icon for speaking it
+   once. We can have a toggle next to it"). A speaker with a turning arrow and its state in words, "Read aloud: On",
+   so it is told apart from the speaker that reads once; the one setting for every answer, the same as the row
+   in Chat Settings (`speakAllPaint`). */
+.turn-acts { flex-wrap: wrap; }
+.act.act-sayall { width: auto; padding: 0 9px 0 7px; white-space: nowrap; gap: 4px; display: inline-flex; align-items: center; font-size: 12px; }
+.act-sayall .act-state { font-weight: 600; }
+.act-sayall[aria-checked="true"] { color: var(--accent); }
+/* The fullness line of a Claude Code chat stays on the idle line's top edge, not in its row. */
+#composerBox.idle { position: relative; }
+#composerBox.idle .cc-edge { position: absolute; left: 0; right: 0; top: 0; --cc-round: 999px; }

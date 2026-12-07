@@ -151,6 +151,7 @@
    "core": true,
    "files": [
     "designs/phone-chat-head/**",
+    "designs/chat-composer-circles/**",
     "rouh/artifacts.py",
     "rouh/asking.py",
     "rouh/composing.py",

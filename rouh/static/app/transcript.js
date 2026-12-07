@@ -14,7 +14,7 @@ import { PB, readAloud, stopPlayback } from 'app/playback.js';
 import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderBlock, resetCanvas, resetStreamCards, svgEl } from 'app/cards.js';
 import { copyText, growToLines } from 'app/runs.js';
 import { findShow } from 'app/search.js';
-import { CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, sendKeys } from 'app/chats.js';
+import { CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
 import { screenHeight } from 'app/controls.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
 import { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove } from 'app/turnline.js';
@@ -597,6 +597,11 @@ function actIcon(kind) {
   } else if (kind === 'plain') {
     // Three lines growing shorter: the same said in fewer, plainer words (`rouh/say_plainer.py`).
     svg.appendChild(svgEl('path', { d: 'M4 7h16M4 12h11M4 17h6' }));
+  } else if (kind === 'sayall') {
+    // The speaker with a turning arrow: every answer, not this one (Read answers aloud, `speakAllPaint`).
+    svg.appendChild(svgEl('path', { d: 'M3 9.5h3L10 6v12l-4-3.5H3z' }));
+    svg.appendChild(svgEl('path', { d: 'M14 8.5a5 5 0 0 1 6.5 1.2M20.5 6.8v3h-3' }));
+    svg.appendChild(svgEl('path', { d: 'M20.5 14.3A5 5 0 0 1 14 15.5M14 18.2v-3h3' }));
   } else if (kind === 'say') {
     // A speaker with its sound, and while it reads, a square to stop it.
     svg.appendChild(svgEl('path', { class: 'ico-say', d: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4z' }));
@@ -756,6 +761,9 @@ function fitActs(turn) {
       say.setAttribute('aria-pressed', 'false');
       say.addEventListener('click', function () { readAloud(say, turnWords(turn)); });
       row.appendChild(say);
+      // And beside it the switch for every answer (Petar, 7 December 2026: "We already have an icon for
+      // speaking it once. We can have a toggle next to it"): Voice replies, which was on the box.
+      if (!askai && !notice) row.appendChild(speakAllBtn());
     }
     // Say it more simply, on an answer, while its switch is on (`rouh/say_plainer.py`).
     if (!mine && !askai && !notice && plainerOn()) {
@@ -785,6 +793,49 @@ function fitActs(turn) {
   fitSteps(turn, row);
   return row;
 }
+
+/* Read answers aloud: the one setting for every answer (Voice replies, `setVoice` in app/controls.js), as a
+   switch under each answer beside the speaker that reads that one, saying what it is in words, "Read aloud: On"
+   (the trial of 7 December 2026: "The 'On' switch doesn't say what it turns on"). It presses the setting's own button, so
+   the press is the one a browser waits for before it will play sound, and every copy of it is repainted from
+   the setting when it changes (`rouh:voice-replies`). */
+function speakAllOn() {
+  var b = $('voiceBtn');
+  return !!b && b.getAttribute('aria-pressed') === 'true';
+}
+
+/** @param {HTMLElement} b @param {boolean} on */
+function speakAllSays(b, on) {
+  b.setAttribute('aria-checked', on ? 'true' : 'false');
+  var said = 'Read answers aloud: ' + (on ? 'on' : 'off');
+  if (b.dataset.tip !== undefined) b.dataset.tip = said; else b.title = said;
+  var state = b.querySelector('.act-state');
+  if (state) state.textContent = on ? 'Read aloud: On' : 'Read aloud: Off';
+}
+
+function speakAllBtn() {
+  var b = actBtn('sayall', 'Read answers aloud');
+  b.setAttribute('role', 'switch');
+  b.dataset.first = 'act-sayall';
+  b.dataset.firstName = 'Read answers aloud';
+  b.dataset.firstTip = 'On, Rouh reads every answer out loud as it arrives, in every chat. The same switch is in Chat Settings.';
+  b.appendChild(el('span', 'act-state', ''));
+  speakAllSays(b, speakAllOn());
+  b.addEventListener('click', function () {
+    var v = $('voiceBtn');
+    if (v) v.click();
+  });
+  return b;
+}
+
+/** Every copy of the switch, after the setting changed. @param {boolean} on */
+function speakAllPaint(on) {
+  var all = document.querySelectorAll('.act-sayall');
+  for (var i = 0; i < all.length; i++) speakAllSays(/** @type {HTMLElement} */ (all[i]), on);
+}
+window.addEventListener('rouh:voice-replies', function (e) {
+  speakAllPaint(!!(/** @type {CustomEvent} */ (e).detail));
+});
 
 /* The back and forward arrows, and "2 of 3" between them.
 
@@ -2202,7 +2253,66 @@ function showStop() {
   if (b && stop && b.hidden) b.dataset.since = String(Date.now());
   if (b) b.hidden = !stop;
   if (go) go.hidden = stop;
+  composerShape();
 }
+
+/* The box's shape (Petar, 7 December 2026: "I liked that both companies bring input to a single line, without
+   many options when you are not typing. Just microphone and attach file"). Idle, it is one line - Attach, the
+   words, Dictate and the wave (and Stop while an answer is written) - and the style sheet does the rest
+   (`#composerBox.idle`, "the chat's buttons are circles" in app.css). It opens once the words are pressed or
+   anything is in it, and stays open while it is being used: a press inside it keeps it open, so a tool under
+   the words is never pulled away from under the pointer; a press anywhere else, or the focus leaving it, lets
+   it close again. Focusing a button on the idle line does not open it, so that button stays where it was
+   pressed. `has-text` swaps the wave for Send once there is something to send. */
+var SHAPE = { kept: false };
+
+function composerShape() {
+  var box = $('composerBox'), input = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box || !input) return;
+  var form = $('composer');
+  var typed = !!input.value.trim() || !!(shared.attached && shared.attached.length);
+  var shown = function (/** @type {string} */ id) { var n = $(id); return !!n && !n.hidden; };
+  var busy = typed || document.activeElement === input || SHAPE.kept
+    || shown('attachRow') || shown('pictureBar') || shown('dictationNote') || shown('pageAbout') || shown('readingPop')
+    || shown('modelPop') || shown('attachPop') || shown('voicePop');
+  box.classList.toggle('has-text', typed);
+  if (box.classList.contains('idle') === !busy) return;
+  box.classList.toggle('idle', !busy);
+  if (busy) delete input.dataset.idle; else input.dataset.idle = '1';
+  keysHintPaint();
+}
+
+(function () {
+  var form = $('composer'), input = $('input');
+  if (!form || !input) return;
+  input.addEventListener('input', composerShape);
+  input.addEventListener('focus', composerShape);
+  form.addEventListener('focusin', function () {
+    var box = $('composerBox');
+    if (box && !box.classList.contains('idle')) SHAPE.kept = true;
+    composerShape();
+  });
+  form.addEventListener('focusout', function () {
+    setTimeout(function () {
+      if (!form.contains(document.activeElement)) SHAPE.kept = false;
+      composerShape();
+    }, 0);
+  });
+  document.addEventListener('pointerdown', function (e) {
+    var t = /** @type {Node} */ (e.target);
+    var box = $('composerBox');
+    SHAPE.kept = form.contains(t) && !!box && !box.classList.contains('idle');
+    // After the press has done what it does, which may be a panel opening or the box emptying.
+    setTimeout(composerShape, 0);
+  }, true);
+  // Something drawn in it, or a panel of it opened, by anything else on the page.
+  var watch = new MutationObserver(composerShape);
+  ['attachRow', 'pictureBar', 'dictationNote', 'pageAbout', 'readingPop', 'modelPop', 'attachPop'].forEach(function (id) {
+    var n = $(id);
+    if (n) watch.observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  });
+  composerShape();
+}());
 
 /* ---------- a turn cannot be left running on screen for ever ----------
 
@@ -3025,5 +3135,5 @@ export { actBtn, emptyWords, branchFocus, onTaskRefs, hideTyping, drawTranscript
   onSteerTaken, onTrace,
   onPermissionAsk, onPermissionDone, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
   onToolUpdate, onTranscriptScroll, onTurnEnd, onVersionPicked, openTheStream,
-  keepEnd, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,
+  composerShape, keepEnd, putBack, putBackNow, catchUp, seenMissed, seenSet, seenUpTo, olderBack, olderFrom, olderLearn, olderMoved, pickUpRunningTurn, readerHand, restoreTranscript, scrollDown, setBusy, showStop,
   stillSpeaking, stopTheTurn, T, transcriptEl, turnIsRunning, updateJump, watchTheTurn, wipeTranscript };

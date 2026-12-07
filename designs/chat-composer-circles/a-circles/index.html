@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat buttons: circles and one line</title>
+<style>
+:root {
+  --bg: #0b0e13; --panel: #121722; --panel-2: #192030; --line: #273043; --text: #e7ebf2;
+  --dim: #98a2b3; --dimmer: #6b7587; --accent: #5ab8ff; --accent-ink: #04121f; --accent-soft: rgba(90,184,255,.16);
+  --bad: #ff6b6b; --big: 38px; --small: 34px; --warn: #f0b429;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f5f8; --panel: #ffffff; --panel-2: #eef1f6; --line: #d5dae3; --text: #141821;
+    --dim: #566072; --dimmer: #6f7886; --accent: #0a6fc2; --accent-ink: #ffffff; --accent-soft: rgba(10,111,194,.12);
+    --bad: #c62828;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f4f5f8; --panel: #ffffff; --panel-2: #eef1f6; --line: #d5dae3; --text: #141821;
+  --dim: #566072; --dimmer: #6f7886; --accent: #0a6fc2; --accent-ink: #ffffff; --accent-soft: rgba(10,111,194,.12); --bad: #c62828;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 20px; margin: 0 0 6px; }
+.lead { color: var(--dim); margin: 0 0 24px; max-width: 70ch; }
+.grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+figure { margin: 0; display: grid; gap: 8px; }
+figcaption { font-size: 13px; color: var(--dim); }
+figcaption b { color: var(--text); }
+.phone { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 300px; }
+.phone .spacer { flex: 1; }
+.dnote { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; font-size: 13px; background: var(--accent-soft); }
+.setup { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 10px 12px; font-size: 13px; display: grid; gap: 6px; }
+.setup b { font-size: 14px; } .setup .go { justify-self: start; display: inline-flex; align-items: center; text-decoration: none; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.sheet { border: 1px solid var(--line); background: var(--panel-2); border-radius: 14px; padding: 8px; display: grid; gap: 4px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-radius: 10px; border: 0; background: none; color: var(--text); text-align: left; width: 100%; }
+.row > span:first-child { flex: 1; } .row small { display: block; color: var(--dim); font-size: 12px; }
+.sw { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: 0 0 auto; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: left .15s; }
+.row[aria-checked="true"] .sw { background: var(--accent); } .row[aria-checked="true"] .sw::after { left: 17px; background: var(--accent-ink); }
+.model { font-size: 13px; }
+.head { display: flex; align-items: center; gap: 8px; }
+.head .grow { flex: 1; }
+.big { width: var(--big); height: var(--big); border-radius: 50%; }
+.title-pill, .pill { display: inline-flex; align-items: center; gap: 6px; height: var(--big); padding: 0 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-2) 86%, transparent); border: 1px solid var(--line); font-weight: 600; color: var(--text); font: inherit; font-weight: 600; }
+.pill { height: var(--small); padding: 0 12px 0 10px; font-size: 13px; }
+button { font: inherit; }
+.round { appearance: none; display: grid; place-items: center; flex: 0 0 auto; cursor: pointer;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--dim); padding: 0; }
+.round:hover { color: var(--text); border-color: var(--dim); }
+.round:focus-visible, .pill:focus-visible, .act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.small { width: var(--small); height: var(--small); border-radius: 50%; }
+.send { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.live { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.press { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); position: relative; }
+.press::before { content: "press"; position: absolute; bottom: -5px; right: -2px; font-size: 10px; font-weight: 700; text-transform: uppercase; background: var(--panel); color: var(--accent); padding: 0 2px; border-radius: 3px; }
+.act.reading { color: var(--accent); }
+.stop { color: var(--bad); border-color: var(--bad); }
+.round:active, .pill:active { transform: scale(.94); }
+@media (pointer: coarse), (max-width: 600px) { :root { --small: 34px; --big: 40px; } .round, .acts .act { position: relative; } .round.small::after, .acts .act::after { content: ""; position: absolute; inset: -5px; } .round.big::after, .title-pill::after { content: ""; position: absolute; inset: -3px; } .pill::after { content: ""; position: absolute; inset: -5px; } .tools .picbtn { display: none; } .ctx .pill { min-height: 44px; } .pill, .title-pill { position: relative; } .acts .act { width: 34px; height: 34px; } .acts { gap: 6px; } }
+.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.ctx { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12.5px; }
+.ctx .pill { font-weight: 500; color: var(--dim); }
+.msg { background: var(--panel-2); border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+.acts { display: flex; align-items: center; gap: 2px; margin-top: 4px; }
+.act { appearance: none; border: 0; background: transparent; color: var(--dim); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.act:hover { background: var(--panel-2); color: var(--text); }
+.act-auto { width: auto; padding: 0 8px 0 6px; border-radius: 999px; gap: 5px; display: inline-flex; align-items: center; font-size: 12px; }
+.act-auto .state { font-weight: 600; }
+.act-auto[aria-checked="true"] { color: var(--accent); }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 26px; }
+.box.idle { display: flex; align-items: center; gap: 6px; padding: 5px; }
+.box.idle .words { flex: 1; align-self: stretch; min-height: 44px; color: var(--dim); cursor: text; border: 0; background: none; text-align: left; font: inherit; padding: 0 6px; font-size: 16px; }
+.box.open { padding: 4px 6px 6px; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 20px; }
+.box.open .words { display: block; width: 100%; padding: 10px 8px; font: inherit; font-size: 16px; color: var(--text); background: none; border: 0; resize: none; min-height: 44px; }
+.box.open .words:focus { outline: none; }
+.box .words::placeholder { color: var(--dim); }
+.pill:hover { border-color: var(--dim); }
+.box.open:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
+.controls { display: flex; align-items: flex-start; gap: 6px; }
+.tools { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.end { display: flex; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .sw::after { transition: none; } }
+.note { font-size: 12.5px; color: var(--dim); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const DATA = {
+  question: 'What is on the calendar for Thursday?',
+  long: 'Please look at Thursday and Friday, move the design review to the afternoon if Alex Example is free, and tell me what else is on both days so I can plan the trip around it.',
+  answer: 'Two meetings on Thursday: a design review at 10:00 and lunch with Alex Example at 12:30.',
+  title: 'Planning chat', context: '3 included', readAll: false, model: 'Auto'
+};
+const I = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  wave: '<path d="M2 12C3.3 12 3.6 10 4.5 10C5.6 10 5.9 14 7 14C8.1 14 8.4 6.5 9.5 6.5C10.7 6.5 10.8 17.5 12 17.5C13.2 17.5 13.3 6.5 14.5 6.5C15.6 6.5 15.9 14 17 14C18.1 14 18.4 10 19.5 10C20.4 10 20.7 12 22 12"/>',
+  fork: '<path d="M7 3v18"/><path d="M7 15c0-5 4-8 11-8"/><path d="m15 4 3 3-3 3"/>',
+  send: '<path d="M12 20V6M6 11l6-6 6 6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  canvas: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 9h16"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  picture: '<rect x="3" y="5" width="15" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M18 15l-4.5-4.5L5 19"/>',
+  hat: '<path d="M3 11h18"/><path d="M6.5 11l1.6-5.5h7.8L17.5 11"/><circle cx="7.5" cy="16" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/>',
+  say: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  retry: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/>',
+  point: '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  stopsq: '<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/>',
+  sayall: '<path d="M3 9.5h3L10 6v12l-4-3.5H3z"/><path d="M14 8.5a5 5 0 0 1 6.5 1.2M20.5 6.8v3h-3"/><path d="M20.5 14.3A5 5 0 0 1 14 15.5M14 18.2v-3h3"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'
+};
+const ico = (k, s = 17) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+const btn = (k, label, cls = 'small', act = '') => `<button type="button" class="round ${cls}" aria-label="${label}" title="${label}" data-act="${act}">${ico(k)}</button>`;
+const head = () => `<div class="head">${btn('menu', 'Menu', 'big')}<span class="title-pill">${DATA.title}</span><span class="grow"></span>${btn('canvas', 'Canvas', 'big')}</div>
+  <div class="ctx"><button type="button" class="pill">${ico('layers', 14)} ${DATA.context}</button></div>`;
+/* One box, drawn from its state: idle (one line) or open (words, then the controls). */
+function box(st) {
+  const text = st.text || '';
+  const has = !!(text || st.files);
+  const end = [];
+  end.push(btn('mic', st.dictating ? 'Finish dictating (Ctrl+Shift+Space)' : 'Dictate (Ctrl+Shift+Space)', 'small' + (st.dictating ? ' live' : ''), st.nokey ? 'nokey' : 'dictate'));
+  if (!has || st.live || st.press) end.push(btn('wave', st.press ? 'Press to turn on the voice: this browser will not play sound yet' : st.live ? 'End the voice conversation' : 'Voice conversation', 'small' + (st.live ? ' live' : '') + (st.press ? ' press' : ''), st.nokey ? 'nokey' : 'wave'));
+  if (st.open && st.history && has) end.push(btn('fork', 'Fork', 'small', 'fork'));
+  if (st.running && !has) end.push(btn('stopsq', 'Stop', 'small stop', 'stop'));
+  else if (has) end.push(btn('send', 'Send', 'small send', 'send'));
+  if (!st.open) return `<div class="box idle">${btn('plus', 'Attach', 'small', 'attach')}<button type="button" class="words" data-act="open">Message Rouh</button>${end.join('')}</div>`;
+  const tools = [btn('plus', 'Attach', 'small', 'attach'), st.page ? btn('point', 'Point at the page') : '', btn('picture', 'Make a picture', 'small picbtn'),
+    st.api ? `<button type="button" class="pill model">${DATA.model}</button>` : '',
+    `<button type="button" class="pill" data-act="settings" aria-expanded="${!!st.sheet}">${ico('sliders', 15)} Settings</button>`, btn('hat', 'Incognito')].join('');
+  return `${st.dictating ? '<div class="dnote">Dictating. Pauses will not end your turn. Press the microphone again, or Ctrl+Shift+Space, when you are done.</div>' : ''}
+    <div class="box open"><textarea class="words" rows="${text.length > 80 ? 5 : 2}" aria-label="Message to Rouh" placeholder="Message Rouh" data-typing>${text}</textarea><div class="controls"><div class="tools">${tools}</div><div class="end">${end.join('')}</div></div></div>`;
+}
+const acts = () => `<div class="acts">
+  <button type="button" class="act" title="Answer this again" aria-label="Answer this again">${ico('retry', 14)}</button>
+  <button type="button" class="act" title="Copy this answer" aria-label="Copy this answer">${ico('copy', 14)}</button>
+  <button type="button" class="act${DATA.reading ? ' reading' : ''}" data-act="once" aria-pressed="${!!DATA.reading}" title="${DATA.reading ? 'Stop reading' : 'Read this aloud'}" aria-label="${DATA.reading ? 'Stop reading' : 'Read this aloud'}">${ico(DATA.reading ? 'stopsq' : 'say', 14)}</button>
+  <button type="button" class="act act-auto" role="switch" data-act="auto" aria-checked="${DATA.readAll}" title="Read answers aloud: ${DATA.readAll ? 'on' : 'off'}" aria-label="Read answers aloud">${ico('sayall', 14)}<span class="state">${DATA.readAll ? 'On' : 'Off'}</span></button></div>`;
+const FRAMES = [
+  { name: 'Idle', says: 'Nothing typed, the box not pressed: + on the left, Dictate and the wave on the right. Press the line to open it.', st: { open: false } },
+  { name: 'Focused, empty', says: 'Type here: the tools show, and Send comes in the moment there is text, in the wave\'s place.', st: { open: true, history: true, api: true } },
+  { name: 'Typing a long message', says: 'The wave gives its place to Send, so Dictate sits right before Fork. The tools wrap; Fork and Send never do.', st: { open: true, history: true, api: true, page: true, text: DATA.long } },
+  { name: 'An answer being written', says: 'Stop is in Send\'s spot, on the idle line too.', st: { open: false, running: true } },
+  { name: 'Dictating', says: 'The microphone filled, the note above the box.', st: { open: true, dictating: true, text: 'Move the design review to' } },
+  { name: 'Voice conversation on', says: 'The wave filled; it stays on the line while text is typed, so it can always be ended.', st: { open: false, live: true } },
+  { name: 'Sound waiting for a press', says: 'The browser will not play a spoken answer until the page is pressed: the wave asks for that press.', st: { open: false, press: true } },
+  { name: 'No voice set up', says: 'Dictate or the wave opens what voice needs, with its one button.', st: { open: false, nokey: true, note: true }, extraKey: '<div class="setup"><b>Voice is not set up yet</b><span>Rouh needs an ElevenLabs key to hear and speak.</span><a class="go" href="#set-up-voice">Set up voice</a></div>' },
+  { name: 'Under an answer', says: 'Read this aloud once, and beside it Read answers aloud, saying On or Off.', st: { open: false }, answer: true },
+  { name: 'Chat Settings', says: 'The same setting in Chat Settings, so it can be found from the box as well.', st: { open: true }, settings: true }
+];
+FRAMES.forEach(f => { f.keepOpen = !!f.st.open; });
+function draw() {
+  document.getElementById('app').innerHTML = `<h1>The chat's buttons, as circles</h1>
+  <p class="lead">Two sizes of one round button: large in the head, small on the context row and in the box. The box is one line until it is used.</p>
+  <div class="grid">${FRAMES.map((f, i) => `<figure><div class="phone" data-i="${i}">${head()}<span class="spacer"></span>${f.answer ? `<div><div class="msg">${DATA.answer}</div>${acts()}</div>` : ''}${f.st.files ? '<div class="sheet"><span class="row"><span><b>notes.pdf</b><small>Attached, waiting to be sent</small></span></span></div>' : ''}${f.forked ? '<p class="note">Asked in a new fork, opened beside this chat.</p>' : ''}${(f.settings || f.st.sheet) ? `<div class="sheet"><button type="button" class="row" role="switch" data-act="auto" aria-checked="${DATA.readAll}"><span><b>Read answers aloud</b><small>Every answer is read out as it arrives, in every chat</small></span><span class="sw"></span></button></div>` : ''}${f.st.note ? f.extraKey : ''}${box(f.st)}</div><figcaption><b>${f.name}.</b> ${f.says}</figcaption></figure>`).join('')}</div>`;
+}
+/* Typing: Send appears the moment there is text, and the wave gives it its place. */
+document.addEventListener('input', e => {
+  const t = e.target.closest('[data-typing]'); if (!t) return;
+  const i = Number(t.closest('.phone').dataset.i), f = FRAMES[i], had = !!f.st.text;
+  f.st.text = t.value;
+  if (had !== !!t.value) { draw(); const n = document.querySelector('.phone[data-i="' + i + '"] [data-typing]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+});
+/* Back to one line when the box is left empty and nothing in it is being used. */
+document.addEventListener('focusout', e => {
+  const t = e.target.closest && e.target.closest('[data-typing]'); if (!t) return;
+  setTimeout(() => {
+    const ph = t.closest('.phone'); if (!ph || ph.contains(document.activeElement)) return;
+    const f = FRAMES[Number(ph.dataset.i)];
+    if (!f.st.text && !f.st.files && !f.st.dictating && !f.st.sheet && !f.keepOpen) { f.st.open = false; draw(); }
+  }, 0);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const f = FRAMES[Number(b.closest('.phone').dataset.i)];
+  const a = b.dataset.act;
+  if (a === 'open') { f.st.open = true; draw(); const n = document.querySelector('.phone[data-i="' + FRAMES.indexOf(f) + '"] [data-typing]'); if (n) n.focus(); return; }
+  else if (a === 'dictate') { f.st.dictating = !f.st.dictating; f.st.open = true; }
+  else if (a === 'wave') { if (f.st.press) f.st.press = false; else f.st.live = !f.st.live; }
+  else if (a === 'send') { f.st.text = ''; f.st.files = false; f.st.running = true; }
+  else if (a === 'auto') DATA.readAll = !DATA.readAll;
+  else if (a === 'once') DATA.reading = !DATA.reading;
+  else if (a === 'nokey') f.st.note = !f.st.note;
+  else if (a === 'stop') f.st.running = false;
+  else if (a === 'settings') f.st.sheet = !f.st.sheet;
+  else if (a === 'fork') { f.st.text = ''; f.forked = true; }
+  else if (a === 'attach') { f.st.files = !f.st.files; f.st.open = true; }
+  draw();
+});
+draw();
+</script>
+</body>
+</html>

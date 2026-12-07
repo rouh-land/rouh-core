@@ -7,10 +7,9 @@
  * so I have freedom to do whatever I want. and whatever is on rouh, will be the default for
  * any new chat, unless changed later."
  *
- * The voice: the microphone, voice replies and dictation are the very buttons they were, wired
- * where they always were (app/controls.js), moved into a panel the speaking person opens. This
- * only opens and closes the panel and copies their state onto the button, so the line still says
- * whether the microphone is live, dictation is on or the speaker is waiting for a press.
+ * The voice: since 7 December 2026 Dictate and the voice conversation stand on the line itself
+ * (app/controls.js wires them), and the panel they were in only says what voice needs while there is
+ * no ElevenLabs key (`voiceNeedsKey`). This closes it with the others.
  *
  * The model: Cheap, Smart or Auto for the chat on screen, read from the server and kept there
  * (the socket's `chat_model`, `chatkinds.choice_of`), never in this browser, so a reload, a restart and
@@ -34,7 +33,6 @@ import { send } from 'app/socket.js';
 var NAMES = /** @type {Record<string, string>} */ ({ cheap: 'Cheap', smart: 'Smart', auto: 'Auto' });
 var MODES = /** @type {Record<string, string>} */ ({ best: 'Best', balanced: 'Balanced', saver: 'Saver' });
 
-var voiceBtn = /** @type {HTMLButtonElement | null} */ ($('voiceMenuBtn'));
 var voicePop = $('voicePop');
 var modelBtn = /** @type {HTMLButtonElement | null} */ ($('modelBtn'));
 var modelPop = $('modelPop');
@@ -67,7 +65,7 @@ function keepInside(pop) {
 }
 
 function closeAll() {
-  showPop(voiceBtn, voicePop, false);
+  if (voicePop) voicePop.hidden = true;
   showPop(modelBtn, modelPop, false);
   if (attachPop && !attachPop.hidden) showPop(attachBtn, attachPop, false);
 }
@@ -77,7 +75,7 @@ function anyOpen() {
     || (attachPop && !attachPop.hidden));
 }
 
-/** Whether the voice and the picture buttons are folded into the paperclip: a phone's box too narrow
+/** Whether the picture button is folded into Attach: a phone's box too narrow
     for the whole line on one row (Petar, 19 November 2026: "the buttons are a mess"). The style sheet
     decides it, by the box's own width; this only reads what it decided. */
 function attachFolded() {
@@ -85,11 +83,11 @@ function attachFolded() {
   return !!pic && getComputedStyle(pic).display === 'none';
 }
 
-/** The paperclip says what it does now: the file picker, or the menu of three. */
+/** Attach says what it does now: the file picker, or the menu of two. */
 function attachSays() {
   if (!attachBtn) return;
   var folded = attachFolded();
-  var words = folded ? 'Attach files, make a picture, or the voice controls'
+  var words = folded ? 'Attach files, or make a picture'
     : 'Attach files. You can also drop them on the conversation, or paste a screenshot.';
   attachBtn.title = words;
   attachBtn.setAttribute('aria-label', folded ? words : 'Attach files');
@@ -105,18 +103,6 @@ function attachSays() {
   }
 }
 
-if (voiceBtn && voicePop) {
-  voiceBtn.addEventListener('click', function (e) {
-    e.stopPropagation();
-    var on = voicePop.hidden;
-    closeAll();
-    showPop(voiceBtn, voicePop, on);
-    if (on) {
-      var first = /** @type {HTMLElement | null} */ (voicePop.querySelector('button:not(:disabled)'));
-      if (first && e.detail === 0) first.focus();
-    }
-  });
-}
 if (modelBtn && modelPop) {
   modelBtn.addEventListener('click', function (e) {
     e.stopPropagation();
@@ -143,7 +129,7 @@ if (attachBtn && attachPop) {
       if (first) first.focus();
     }
   });
-  var files = $('attachFilesItem'), pic = $('attachPictureItem'), voice = $('attachVoiceItem');
+  var files = $('attachFilesItem'), pic = $('attachPictureItem');
   if (files) files.addEventListener('click', function () {
     closeAll();
     var input = $('fileInput');
@@ -153,13 +139,6 @@ if (attachBtn && attachPop) {
     closeAll();
     var b = $('pictureBtn');
     if (b && !(/** @type {HTMLButtonElement} */ (b)).disabled) b.click();
-  });
-  if (voice && voiceBtn && voicePop) voice.addEventListener('click', function (e) {
-    e.stopPropagation();
-    closeAll();
-    showPop(voiceBtn, voicePop, true);
-    var first = /** @type {HTMLElement | null} */ (voicePop.querySelector('button:not(:disabled)'));
-    if (first && e.detail === 0) first.focus();
   });
   // The picture item says what the picture button would: on, off, or why it cannot.
   var picBtn = $('pictureBtn');
@@ -201,7 +180,7 @@ document.addEventListener('pointerdown', function (e) {
 window.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || !anyOpen()) return;
   var back = modelPop && !modelPop.hidden ? modelBtn
-    : attachFolded() ? attachBtn : voiceBtn;
+    : attachPop && !attachPop.hidden ? attachBtn : $('micBtn');
   e.preventDefault();
   e.stopPropagation();
   closeAll();
@@ -209,41 +188,6 @@ window.addEventListener('keydown', function (e) {
       || modelPop && modelPop.contains(document.activeElement)
       || attachPop && attachPop.contains(document.activeElement))) back.focus();
 }, true);
-
-/* ------------------------------------------------- the voice button's state */
-
-function voiceSays() {
-  if (!voiceBtn) return;
-  var mic = $('micBtn'), reply = $('voiceBtn'), dict = $('dictateBtn');
-  var live = !!mic && !mic.disabled && !mic.classList.contains('off');
-  var press = !!mic && mic.classList.contains('needs-press');
-  var dictating = !!dict && dict.getAttribute('aria-pressed') === 'true';
-  var repliesOff = !!reply && reply.getAttribute('aria-pressed') === 'false';
-  voiceBtn.classList.toggle('mic-live', live);
-  voiceBtn.classList.toggle('needs-press', press);
-  voiceBtn.classList.toggle('dictating', dictating);
-  voiceBtn.classList.toggle('replies-off', repliesOff);
-  // No ElevenLabs key: the three controls are not in the panel, which says how to set voice up.
-  var noKey = !!mic && mic.hidden;
-  var words = noKey ? 'Voice: not set up yet'
-    : 'Voice: ' + (press ? 'press to turn the voice on' : live ? 'microphone on' : 'microphone off')
-    + ', voice replies ' + (repliesOff ? 'off' : 'on') + (dictating ? ', dictating' : '');
-  voiceBtn.title = words;
-  voiceBtn.setAttribute('aria-label', words);
-  // And the same on the voice row of the folded paperclip's menu.
-  var item = $('attachVoiceItem'), state = $('attachVoiceState');
-  if (item) item.title = words;
-  if (state) state.textContent = noKey ? 'not set up' : press ? 'press' : dictating ? 'dictating' : live ? 'on' : 'off';
-}
-
-if (voiceBtn) {
-  var watch = new MutationObserver(voiceSays);
-  ['micBtn', 'voiceBtn', 'dictateBtn'].forEach(function (id) {
-    var b = $(id);
-    if (b) watch.observe(b, { attributes: true, attributeFilter: ['class', 'aria-pressed', 'disabled', 'hidden'] });
-  });
-  voiceSays();
-}
 
 /* ------------------------------------------------------------- the model */
 

@@ -1727,10 +1727,10 @@ function micSays() {
   var text = mb.classList.contains('needs-press')
     ? 'Press to turn on the voice - this browser will not play sound yet'
     : opening ? 'Asking for the microphone'
-    : on ? 'Microphone on'
-    : micTrouble || 'Turn on the microphone';
+    : on ? 'Voice conversation on'
+    : micTrouble || (S.voiceKey ? 'Voice conversation' : 'Voice conversation: not set up yet');
   $('micLabel').textContent = text;
-  mb.title = on ? 'Turn the microphone off - it is closed, not muted' : text;
+  mb.title = on ? 'End the voice conversation - the microphone closes, not muted' : text;
 }
 
 // Said on the screen, not to the console. A microphone that will not open is
@@ -1755,27 +1755,33 @@ function voiceKeyed(on) {
   on = !!on;
   S.voiceKey = on;
   if (!on && S.micReady && !S.muted) setMic(true);
-  ['micBtn', 'voiceBtn', 'dictateBtn'].forEach(function (id) {
-    var b = /** @type {HTMLButtonElement | null} */ ($(id));
-    if (!b) return;
-    b.hidden = !on;
-    b.disabled = !on;
+  // Dictate and the voice conversation stay on the line either way (Petar, 7 December 2026: "Should always
+  // be visible"); without a key a press opens what voice needs (`setMic`, `voiceNeedsKey`).
+  ['micBtn', 'dictateBtn'].forEach(function (id) {
+    var b = $(id);
+    if (b) b.classList.toggle('no-key', !on);
   });
   var note = $('voiceSetup');
   if (note) note.hidden = on;
-  var menu = $('voiceMenuBtn');
-  if (menu) menu.classList.toggle('no-key', !on);
+  var pop = $('voicePop');
+  if (on && pop) pop.hidden = true;
   if (on) micSays();
   var empty = $('transcriptEmpty');
   if (empty) empty.textContent = (empty.textContent || '')
     .replace(/(Say something, or type below\.|Type a message below\.)$/, emptyWords());
 }
 
-/** Something asked for the microphone with no key to hear with: the voice panel opens, where it
-    says what voice needs. Dictation's keys, from anywhere on the page, land here. */
+/** Something asked for the microphone with no key to hear with: the small panel over the voice buttons
+    opens, where it says what voice needs; a second press closes it. Dictation's keys, from anywhere on the
+    page, land here too. Escape and a press anywhere else close it (app/composer_extras.js). */
 function voiceNeedsKey() {
-  var menu = $('voiceMenuBtn'), pop = $('voicePop');
-  if (menu && pop && pop.hidden) menu.click();
+  var pop = $('voicePop');
+  if (!pop) return;
+  pop.hidden = !pop.hidden;
+  if (!pop.hidden) {
+    var go = $('voiceSetupGo');
+    if (go && document.activeElement && document.activeElement.closest && !document.activeElement.closest('#voiceWrap')) go.focus();
+  }
 }
 
 $('micBtn').addEventListener('click', function () {
@@ -1807,6 +1813,8 @@ function setVoice(on, chosen) {
   $('voiceBtn').classList.toggle('off', !on);
   $('voiceLabel').textContent = on ? 'Voice replies on' : 'Voice replies off';
   $('voiceBtn').title = $('voiceLabel').textContent;
+  // The switch under each answer and the row in Chat Settings say the same (`speakAllPaint`, app/reading.js).
+  window.dispatchEvent(new CustomEvent('rouh:voice-replies', { detail: !!on }));
   if (on) S.toldAboutVoice = false;
   send({ type: 'set_mode', voice_reply: !!on });
   if (!on) {

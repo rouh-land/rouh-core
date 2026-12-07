@@ -1312,67 +1312,6 @@ with {% asset %}, which gives it its hashed address.
                buttons"): the tools, which wrap onto a second line when the row is short of room, and
                Fork with the Send/Stop spot, which never shrink and stay at the right end of the first. {% endcomment %}
           <div class="composer-tools" id="composerTools">
-          {% comment %} The voice, under one button (Petar, 8 November 2026: "the 3 icons for the
-               voice should be under one icon with a speaking person to save space"). The
-               button opens a small panel holding the three controls exactly as they were,
-               each with its state written beside it; Escape or a press anywhere else closes
-               it (app/composer_extras.js). The button itself says the state that matters
-               while the panel is closed: the microphone live, dictation on, and a speaker
-               waiting for a press. {% endcomment %}
-          <div class="voice-wrap" id="voiceWrap">
-            <button id="voiceMenuBtn" data-first="voice" data-first-name="Voice"
-                    data-first-tip="Talk to Rouh out loud, have its answers read to you, or dictate a long message. Nothing listens until you turn the microphone on."
-                    class="tog voice-menu-btn" type="button"
-                    aria-haspopup="true" aria-expanded="false" aria-controls="voicePop"
-                    aria-label="Voice: microphone, voice replies and dictation"
-                    title="Voice: microphone, voice replies and dictation">
-              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="9" cy="8" r="3.4"/><path d="M2.8 20.5c.4-3.6 3-6 6.2-6s5.8 2.4 6.2 6"/><path class="wave" d="M15.6 5.4a4 4 0 0 1 0 5.2M18.4 3a7.6 7.6 0 0 1 0 10"/>
-              </svg>
-              <span class="voice-dot" aria-hidden="true"></span>
-            </button>
-            <div class="voice-pop" id="voicePop" role="group" aria-label="Voice" hidden>
-              {% comment %} No ElevenLabs key: what voice needs and what it costs, with the one button that
-                   sets it up, in place of the three controls, which cannot do anything without it
-                   (task 98, gap G13; the words are `speech.SETUP_WORDS`, the setup's voice step says the
-                   same). `voiceKeyed` in app/controls.js shows one or the other. {% endcomment %}
-              <div class="voice-setup" id="voiceSetup"{% if VOICE_READY %} hidden{% endif %}>
-                <p class="voice-setup-head">{{ VOICE_SETUP.head }}</p>
-                <p class="voice-setup-said">{{ VOICE_SETUP.said }}</p>
-                <p class="voice-setup-cost">{{ VOICE_SETUP.cost }}</p>
-                <a class="ctl small primary voice-setup-go" id="voiceSetupGo" href="{{ VOICE_SETUP.href }}">{{ VOICE_SETUP.button }}</a>
-              </div>
-              {% comment %} The microphone, and the only control on this page that opens
-                   one. Off means off: pressing it again ends every track rather
-                   than muting a track that stays open, because a track that stays
-                   open keeps the orange dot lit in an iPhone's status bar. {% endcomment %}
-              <button id="micBtn" class="tog off" type="button" aria-pressed="true"{% if not VOICE_READY %} hidden disabled{% endif %}
-                      title="Turn on the microphone">
-                <svg class="ico-mic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>
-                </svg>
-                <svg class="ico-micoff" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 9v-3a3 3 0 0 1 6 0v5"/><path d="M5 11a7 7 0 0 0 10.5 6M12 18v3"/><path d="M3 3l18 18"/>
-                </svg>
-                <span id="micLabel" class="sr-only">Turn on the microphone</span>
-              </button>
-              <button id="voiceBtn" class="tog" type="button" aria-pressed="true"{% if not VOICE_READY %} hidden disabled{% endif %} title="Voice replies on">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>
-                </svg>
-                <span id="voiceLabel" class="sr-only">Voice replies on</span>
-              </button>
-              <button id="dictateBtn" class="tog dictate" type="button" aria-pressed="false"{% if not VOICE_READY %} hidden disabled{% endif %}
-                      title="Dictate (Ctrl+Shift+Space): press, say it all, press again when you have finished. Pauses never end your turn.">
-                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none"
-                     stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                  <path d="M4 7h16M4 12h12M4 17h8"/>
-                </svg>
-                <span id="dictateLabel" class="sr-only">Dictate</span>
-              </button>
-            </div>
-          </div>
-
           {% comment %} Point, while a page is open beside the chat: the page waits for a click on
                the part to change, and the next message is about it (app/runs.js `askPoint`). {% endcomment %}
           <button id="pagePointBtn" class="tog page-point-btn" type="button" aria-pressed="false" hidden
@@ -1383,11 +1322,11 @@ with {% asset %}, which gives it its hashed address.
               <circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/>
             </svg>
           </button>
-          {% comment %} The paperclip. On a phone whose box is too narrow for the whole line on one row
-               (Petar, 19 November 2026: "the buttons are a mess, nothing is aligned to anything"), the
-               voice and the picture buttons fold into it, and it opens a small menu of the three
-               instead (app/composer_extras.js `attachFolded`); its dot then says the microphone is
-               live, as the voice button's does. Anywhere else it opens the file picker, as it always
+          {% comment %} Attach, a round + since 7 December 2026 (Petar: "Just microphone and attach file"), at the
+               left of the line and the one tool on the idle line. On a phone whose box is too narrow for the whole
+               line on one row (Petar, 19 November 2026: "the buttons are a mess, nothing is aligned to anything"),
+               the picture button folds into it, and it opens a small menu of the two instead
+               (app/composer_extras.js `attachFolded`). Anywhere else it opens the file picker, as it always
                did. {% endcomment %}
           <div class="attach-wrap" id="attachWrap">
           <button id="attachBtn" data-first="attach" data-first-name="Attach"
@@ -1395,12 +1334,11 @@ with {% asset %}, which gives it its hashed address.
                     class="tog attach-btn" type="button"
                   title="Attach files. You can also drop them on the conversation, or paste a screenshot."
                   aria-label="Attach files">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 11.5l-8.4 8.4a5 5 0 0 1-7.1-7.1l8.5-8.5a3.5 3.5 0 0 1 5 5l-8.5 8.4a2 2 0 0 1-2.8-2.8l7.8-7.8"/>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14"/>
             </svg>
-            <span class="voice-dot" aria-hidden="true"></span>
           </button>
-            <div class="attach-pop" id="attachPop" role="group" aria-label="Attach, picture and voice" hidden>
+            <div class="attach-pop" id="attachPop" role="group" aria-label="Attach and picture" hidden>
               <button id="attachFilesItem" class="attach-item" type="button"
                       title="Attach files. You can also drop them on the conversation, or paste a screenshot.">
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -1415,14 +1353,6 @@ with {% asset %}, which gives it its hashed address.
                 </svg>
                 <span class="attach-item-name">Make a picture</span>
                 <span class="attach-item-state" id="attachPictureState"></span>
-              </button>
-              <button id="attachVoiceItem" class="attach-item" type="button" aria-haspopup="true"
-                      title="Voice: microphone, voice replies and dictation">
-                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="9" cy="8" r="3.4"/><path d="M2.8 20.5c.4-3.6 3-6 6.2-6s5.8 2.4 6.2 6"/><path d="M15.6 5.4a4 4 0 0 1 0 5.2M18.4 3a7.6 7.6 0 0 1 0 10"/>
-                </svg>
-                <span class="attach-item-name">Voice</span>
-                <span class="attach-item-state" id="attachVoiceState"></span>
               </button>
             </div>
           </div>
@@ -1499,6 +1429,56 @@ with {% asset %}, which gives it its hashed address.
 
           </div>
           <div class="composer-end" id="composerEnd">
+          {% comment %} The voice, on the line itself (Petar, 7 December 2026: "Take the dictate button and put it
+               on the left of fork button. Should always be visible and its icon should be a microphone", and "The
+               old chat voice conversation should change icon from microphone to vertical lines that look like a
+               wave ... Maybe you can even try a wavy horizontal line"). Dictate is the microphone and the voice
+               conversation is a wavy line, its own and no other app's; once there is something to send the wave
+               gives its place to Send, so Dictate stands right before Fork (`composerShape`, app/transcript.js).
+               Reading answers aloud went under each answer and into Chat Settings (`speakAllPaint`). With no
+               ElevenLabs key both are still drawn, and a press opens what voice needs (`voiceNeedsKey`). Before,
+               all three sat in a panel behind a speaking person (8 November 2026). {% endcomment %}
+          <div class="voice-wrap" id="voiceWrap">
+            <button id="dictateBtn" class="tog dictate" type="button" aria-pressed="false"
+                    data-first="dictate" data-first-name="Dictate"
+                    data-first-tip="Press, say the whole message, press again: Rouh writes it into the box. Pauses never end your turn."
+                    title="Dictate (Ctrl+Shift+Space): press, say it all, press again when you have finished. Pauses never end your turn.">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
+              </svg>
+              <span id="dictateLabel" class="sr-only">Dictate</span>
+            </button>
+            {% comment %} The voice conversation: the microphone open, a turn at every pause, answers spoken.
+                 Off means off: pressing it again ends every track rather than muting a track that stays
+                 open, because a track that stays open keeps the orange dot lit in an iPhone's status bar. {% endcomment %}
+            <button id="micBtn" class="tog off voice-talk" type="button" aria-pressed="true"
+                    data-first="voice" data-first-name="Voice conversation"
+                    data-first-tip="Talk with Rouh out loud: it listens, answers at each pause and speaks back. Nothing listens until you press it."
+                    title="Voice conversation">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12C3.3 12 3.6 10 4.5 10C5.6 10 5.9 14 7 14C8.1 14 8.4 6.5 9.5 6.5C10.7 6.5 10.8 17.5 12 17.5C13.2 17.5 13.3 6.5 14.5 6.5C15.6 6.5 15.9 14 17 14C18.1 14 18.4 10 19.5 10C20.4 10 20.7 12 22 12"/>
+              </svg>
+              <span id="micLabel" class="sr-only">Voice conversation</span>
+            </button>
+            <div class="voice-pop" id="voicePop" role="group" aria-label="Voice" hidden>
+              {% comment %} No ElevenLabs key: what voice needs and what it costs, with the one button that
+                   sets it up (task 98, gap G13; the words are `speech.SETUP_WORDS`, the setup's voice step says the
+                   same). Opened by Dictate or the wave while there is no key (`voiceNeedsKey`). {% endcomment %}
+              <div class="voice-setup" id="voiceSetup"{% if VOICE_READY %} hidden{% endif %}>
+                <p class="voice-setup-head">{{ VOICE_SETUP.head }}</p>
+                <p class="voice-setup-said">{{ VOICE_SETUP.said }}</p>
+                <p class="voice-setup-cost">{{ VOICE_SETUP.cost }}</p>
+                <a class="ctl small primary voice-setup-go" id="voiceSetupGo" href="{{ VOICE_SETUP.href }}">{{ VOICE_SETUP.button }}</a>
+              </div>
+            </div>
+            {% comment %} Voice replies, the one setting for reading every answer aloud. Never drawn here: it is
+                 pressed for the person by the switch under each answer and by the row in Chat Settings
+                 (`speakAllPaint`, app/transcript.js; app/reading.js), and keeps the state app/controls.js
+                 has always kept on it (`setVoice`). {% endcomment %}
+            <button id="voiceBtn" class="tog" type="button" aria-pressed="true" hidden tabindex="-1" title="Voice replies on">
+              <span id="voiceLabel" class="sr-only">Voice replies on</span>
+            </button>
+          </div>
           {% comment %} Fork: send what is typed into a new side chat instead of this
                one (`rouh/forks.py`). The fork opens to the right of this
                conversation, which stays where it is as a sliver on the left,
