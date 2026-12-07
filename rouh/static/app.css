@@ -13888,8 +13888,6 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 @media (min-width: 900px) {
   .app[data-orb="corner"] .col-chat .transcript { padding-bottom: 84px; }
 }
-.turn-acts .act.act-newchat { width: auto; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; }
-.act-newchat-say { font-size: 12.5px; line-height: 1; white-space: nowrap; }
 
 /* ---------- the chat's buttons are circles, and the box is one line until it is used ----------
 

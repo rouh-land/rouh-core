@@ -6114,25 +6114,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n65-chat-from-answer": {
-   "name": "A new chat from this answer",
-   "what": "An answer's buttons have New chat from this: a new chat opens with the answer quoted in its box, ready to ask about it.",
-   "switch": "chat_from_answer",
-   "signals": {
-    "events": {
-     "started": "You pressed New chat from this answer"
-    }
-   },
-   "files": [
-    "rouh/first_easy.py",
-    "rouh/web/first_easy.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n65-edge-swipe": {
    "name": "Swipe from the left edge for your chats, on a phone",
    "what": "On a phone, a finger drawn in from the left edge opens the list of chats and tasks, and drawn back to the left closes it.",

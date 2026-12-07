@@ -33,6 +33,7 @@ How many genes to build tonight, and of which kinds, is ‹owner›'s setting in
 It is a target to finish, not a ceiling on the ideas you try.
 
 - Pick the idea with the highest estimate of questions or manual steps saved a week, of a kind still short. On a tie, one that does the step for ‹owner› goes before one that only shows something.
+- A second way to do what Rouh already does, differing in a detail a person cannot see on the screen, is a duplicate too (‹owner›, 7 December 2026, rejecting "A new chat from this answer": "already have forking and don't want duplicate of another feature with minimal difference that is not even understandable for users"). Forking is the one way to branch a chat, with its Included content switches for what goes with it.
 - Drop an idea that duplicates something Rouh has, that needs a card when `nightly_pay` says there is none, or that cannot be built, proved and landed in one night. Then pick the next one.
 - Never make up the number with a duplicate, a placeholder or a gene that is not really built.
 - `nightly_progress` says how many genes of each kind are finished and how many are left. If your turn ends short, Rouh sends you back to work.

@@ -1,4 +1,4 @@
-"""Night 65's four genes, over the web (`rouh/first_easy.py`).
+"""Night 65's three genes for somebody new, over the web (`rouh/first_easy.py`).
 
 ``POST /api/first-easy`` ``{switch, event, detail}``: one of them was used, as the page saw it.
 """
