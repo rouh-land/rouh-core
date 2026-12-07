@@ -190,6 +190,7 @@
         }
         page.appendChild(addr);
         page.appendChild(sharedLine(d));
+        if (d.address) page.appendChild(backupLine(d));
       }
       if (d.rename && !(P.edit && d.rename.state !== 'working')) page.appendChild(moving(d));
       if (L.kind === 'stopped') {
@@ -278,9 +279,26 @@
       p.textContent = 'While it moves, your Rouh answers at its backup address. Links you share use ' + d.rename.to + ' once it is ready.';
       return p;
     }
-    p.textContent = 'Every link you share uses this address.'
-      + (d.backup ? ' ' + bare(d.backup) + ' is backup and emergency access only, for when this address is not working. Don’t share it.' : '');
+    p.textContent = 'Every link you share uses this address.';
     return p;
+  }
+
+  /* Backup address (Petar, 7 December 2026): the born address, by that name, one press away. Nobody
+     is expected to remember it; it is listed here, on the rouh.land account page and in the letter
+     rouh.land sends when the Rouh is born. */
+  /** @param {any} d */
+  function backupLine(d) {
+    var box = el('div', 'ph-backup');
+    box.id = 'phBackup';
+    box.appendChild(el('span', 'ph-backup-l', 'Backup address'));
+    // In this tab: pressed, the page goes there at once (signed in by the round trip, `/phone/hop`).
+    var a = el('a', '', bare(d.address));
+    a.href = d.address;
+    box.appendChild(a);
+    box.appendChild(el('p', 'settings-help', d.backup
+      ? 'For when your address is not working. Don’t share it. It is also on your rouh.land account.'
+      : 'Your address is also your backup until you choose a name with Change. It is also on your rouh.land account.'));
+    return box;
   }
 
   /** "today at 14:05", "tomorrow at 09:30", on this browser's clock. @param {number} at */
