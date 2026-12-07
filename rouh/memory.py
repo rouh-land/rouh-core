@@ -1553,6 +1553,60 @@ class Memory:
         out["changed"] = sorted(changed)
         return out
 
+    def move_exchanges(self, from_session: str, to_session: str, roots) -> int:
+        """Move whole exchanges, every try and every row of each, from one chat to another. How many rows.
+
+        Petar, 7 December 2026: a weekly Clockwork check had answered straight into General, "We were
+        supposed to have only forks here, not chat messages", so its turns are moved into its own fork of
+        General (`timekeeper.Timekeeper._settle_strays`). Nothing is deleted. In the chat they leave, a try
+        that followed one of them follows what that one followed, so the branch being read is the same
+        line with them taken out; in the chat they go to, they are read as one line, oldest first."""
+        roots = sorted({int(r) for r in roots or () if _row_id(r) is not None})
+        if not roots or not from_session or not to_session or from_session == to_session:
+            return 0
+        with self._lock, transaction.atomic():
+            rows = list(TranscriptMessage.objects.filter(session_id=from_session)
+                        .annotate(exchange=_exchange()).filter(exchange__in=roots)
+                        .values("id", "follows", "role", "content", "note", "live"))
+            if not rows:
+                return 0
+            ids = {int(r["id"]) for r in rows}
+            above = {int(r["id"]): r["follows"] for r in rows if r["follows"] is not None}
+            # What each moved try followed, followed through a run of moved ones to the first that stays.
+            followed = set(TranscriptMessage.objects.filter(session_id=from_session, follows__in=ids)
+                           .exclude(id__in=ids).values_list("follows", flat=True))
+            for moved in sorted(followed):
+                before = above.get(moved)
+                for _ in range(len(ids) + 1):
+                    if before not in ids:
+                        break
+                    before = above.get(before)
+                TranscriptMessage.objects.filter(session_id=from_session, follows=moved).exclude(
+                    id__in=ids).update(follows=before)
+            TranscriptMessage.objects.filter(id__in=ids).update(session_id=to_session, follows=None)
+            self._relive(from_session)
+            self._relive(to_session)
+        # The chats' own records of the words (`_record_chat_turn`), which the lists count and search: each
+        # moved turn's words go with it, the newest of the same words in the chat they leave.
+        from .models import ChatMessage
+
+        for row in sorted(rows, key=lambda r: int(r["id"])):
+            if row["note"] or not row["live"]:
+                continue
+            try:
+                content = json.loads(row["content"])
+            except (TypeError, ValueError):
+                content = row["content"]
+            said = " ".join((_words(row["role"], content) or "").split())
+            if not said:
+                continue
+            kept = (ChatMessage.objects.filter(chat_id=from_session, role=row["role"], body=said)
+                    .order_by("-seq").values_list("id", flat=True).first())
+            if kept is not None:
+                ChatMessage.objects.filter(id=kept).delete()
+            conversations.add_turn(to_session, row["role"], said)
+        return len(ids)
+
     def exchange_transcript(self, session_id: str, root: int) -> list[dict]:
         """The live rows of one exchange, drawn the way the transcript is."""
         with self._lock:

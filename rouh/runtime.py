@@ -947,7 +947,8 @@ timekeeper = Timekeeper(
                  "nightly_feature": lambda who, trying: _nightly_feature(who, trying),
                  "nightly_refactor": lambda who, trying: _nightly_refactor(who, trying),
                  "control_room_names": lambda who, trying: _control_room_names(who, trying),
-                 "base_patch": lambda who, trying: _base_patch(who, trying)})
+                 "base_patch": lambda who, trying: _base_patch(who, trying)},
+    changed=lambda: announce_chats())
 tools.timekeeper = timekeeper
 
 

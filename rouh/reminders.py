@@ -27,7 +27,10 @@ own until 27 September 2026, when a goal stopped being a count and became a
 plan (`rouh/goals.py`).
 
 **Where it is said.** In the conversation it was asked for in, as a turn of
-Rouh's own started by a note (`runtime.fire_reminder`), spoken when somebody is
+Rouh's own started by a note (`timekeeper.Timekeeper.deliver`), and never in General
+itself: a row with no chat, or one asked for in General, is said in a fork of General
+made for it the first time it is due and kept as its chat after (Petar, 7 December
+2026: "We were supposed to have only forks here, not chat messages"), spoken when somebody is
 standing in that chat with spoken replies on. And on the person's phone through Telegram, because a tab left open
 on a desk is not somebody reading it.
 
@@ -914,14 +917,27 @@ def drop(who, row_id) -> bool:
         return False
 
 
+def settle_in(who, row_id, chat_id: str) -> bool:
+    """Give one row of this person's the chat it is said in from now on. Whether it had one to give.
+
+    Petar, 7 December 2026, of a weekly check that answered straight into General: "We were supposed to
+    have only forks here, not chat messages." A row with no chat of its own is said in a fork of General
+    made for it the first time it is due (`timekeeper._chat_for`), and that fork is its chat after."""
+    try:
+        return _mine(who).filter(id=int(row_id)).update(chat_id=str(chat_id or ""),
+                                                       updated_at=time.time()) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def drop_for_chats(who, chat_ids) -> int:
     """Every row of this person's that works in one of these chats, gone.
 
     Called when the chats themselves are deleted: a goal's step set for a time
     is a row of kind `do` in the goal's chat (`timekeeper.set_step_at`), and a
-    row left behind for a chat that is not there any more is said in General
-    instead (`_chat_or_general`), which is a deleted goal doing its work
-    anyway. How many went.
+    row left behind for a chat that is not there any more is said in a fork of
+    General made for it (`timekeeper._chat_for`), which is a deleted goal doing
+    its work anyway. How many went.
     """
     wanted = [str(c) for c in chat_ids or () if c]
     if who is None or not wanted:

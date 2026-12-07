@@ -170,7 +170,7 @@ def contact_reminder_is_theirs() -> None:
             _patched(reminders, owner_name=lambda _row: "Ana Example", said=lambda *a: None,
                      note_for=lambda *a, **k: "note"), \
             _patched(events, emit=lambda *a, **k: None), \
-            _patched(timekeeper.Timekeeper, _chat_or_general=lambda self, c: "general",
+            _patched(timekeeper.Timekeeper, _chat_for=lambda self, r, w: ("general", False),
                      _chat_named=lambda self, c: "General"):
         from rouh import clockwork_grants as cw
 
@@ -475,7 +475,7 @@ def cost_cap() -> None:
         async def say(self, run_id, text, *, by):
             told.append((run_id, text))
 
-        async def stop(self, run_id, *, by, how):
+        async def stop(self, run_id, *, by, how, source=""):
             stopped.append((run_id, how))
 
     runs = {"r-key": {"id": "r-key", "kind": "agent", "state": "working", "engine": "codex",

@@ -74,8 +74,11 @@ class Timekeeper:
                  identity_of: Callable[[str], object],
                  start_run: Callable[..., Awaitable[str]] | None = None,
                  say: Callable[[str, str], Awaitable] | None = None,
-                 server_jobs: dict[str, Callable[..., Awaitable[str]]] | None = None):
+                 server_jobs: dict[str, Callable[..., Awaitable[str]]] | None = None,
+                 changed: Callable[[], Awaitable] | None = None):
         self.memory = memory
+        #: Tells every tab the chats changed: a row's own fork of General was just made (`_chat_for`).
+        self.changed = changed
         self.telegram = telegram
         self.public_url = (public_url or "").rstrip("/")
         self.tabs = tabs
@@ -108,6 +111,12 @@ class Timekeeper:
     async def _mend(self) -> None:
         """Steps Rouh marked done before their results were kept get them now (`goals.mend`),
         and the chats streams were worked in leave the chat list (`goals.retire_stream_chats`)."""
+        try:
+            moved = await asyncio.to_thread(self._settle_strays)
+            if moved and self.changed is not None:
+                await self.changed()
+        except Exception:
+            log.exception("Clockwork's turns in General could not be moved into their own forks")
         try:
             gone = await asyncio.to_thread(goals.retire_stream_chats)
             if gone:
@@ -718,10 +727,70 @@ class Timekeeper:
 
     # --- saying a due row ------------------------------------------------------
 
-    def _chat_or_general(self, chat: str) -> str:
-        if chat and self.memory.chat(chat) is not None:
-            return chat
-        return self.memory.ensure_general()
+    def _chat_for(self, row, who) -> tuple[str, bool]:
+        """The chat a due row is said in, its own and never General itself, and whether it was just made.
+
+        Petar, 7 December 2026, of the weekly EU trade mark check, which had no chat of its own and so
+        answered straight into General: "We were supposed to have only forks here, not chat messages. Was it
+        because it came from a clockwork? Can you fix it?" General holds what he says and the marks of its
+        forks, so a row with no chat, one asked for in General, or one whose chat was deleted is said in a
+        fork of General made for it, named "Clockwork: " and its title, the first time it is due; the row keeps that fork as its
+        chat (`reminders.settle_in`), so every later time is said there too and General shows one mark for
+        it. A General with nothing in it yet has nothing to fork from, and the row gets a chat that belongs
+        to General and started fresh instead (`forks.belong`), in the list of chats."""
+        from . import conversations, forks
+
+        general = self.memory.ensure_general()
+        chat = str(getattr(row, "chat_id", "") or "")
+        if chat and chat != general and self.memory.chat(chat) is not None:
+            return chat, False
+        made = forks.make(general)
+        if made is None:
+            made = conversations.new_chat()
+        mark = "\U0001F501" if getattr(row, "kind", "") == "do" else "\u23F0"
+        title = reminders.title_of(row) or "Clockwork"
+        # Named for where it comes from as well as what it is: a bare sign left the person guessing (trial 1190).
+        conversations.rename(made, f"{mark} Clockwork: {title}")
+        reminders.settle_in(who, row.id, made)
+        log.info("clockwork item %s is said in its own chat %s, off General, from now on", row.id, made)
+        return made, True
+
+    def _settle_strays(self) -> int:
+        """Move the turns a Clockwork row already had in General into its own fork. How many rows moved.
+
+        Before 7 December 2026 a row with no chat of its own was said in General itself (`_chat_for`), and
+        the weekly EU trade mark check had five answers there. Each row still on whose chat is General's
+        is given its fork now, and every note it started in General, with the answer to it, is moved there
+        (`memory.Memory.move_exchanges`): General is left with the fork's mark in their place. A row with
+        no turn in General yet is left alone, and gets its fork the first time it is due. Once a row has
+        its fork it is not General's any more, so this finds nothing the next time Rouh starts."""
+        import json
+
+        from .models import TranscriptMessage
+
+        general = self.memory.ensure_general()
+        moved = 0
+        for row in reminders._model().objects.filter(state="on", chat_id__in=["", general]).exclude(
+                kind=reminders.SERVER):
+            title = reminders.title_of(row)
+            if not title:
+                continue
+            quoted = {json.dumps(f'"{title}"')[1:-1], json.dumps(f'"{title}"', ensure_ascii=False)[1:-1]}
+            notes = TranscriptMessage.objects.filter(session_id=general, note=True,
+                                                     content__contains=reminders.SCHEDULED)
+            roots = sorted({int(n.root or n.id) for n in notes
+                            if any(q in n.content for q in quoted)})
+            if not roots:
+                continue
+            who = self.identity_of(row.user_id)
+            if who is None or getattr(who, "org_id", "") != row.org_id:
+                continue
+            chat, _made = self._chat_for(row, who)
+            count = self.memory.move_exchanges(general, chat, roots)
+            log.info("moved %d exchange(s), %d row(s), of Clockwork item %s out of General into %s",
+                     len(roots), count, row.id, chat)
+            moved += count
+        return moved
 
     def _chat_named(self, chat: str) -> str:
         row = self.memory.chat(chat) or {}
@@ -781,7 +850,11 @@ class Timekeeper:
             theirs = await self._theirs(row, who, due_at=due_at, trying=trying)
             if theirs is None:
                 return
-        chat = await asyncio.to_thread(self._chat_or_general, row.chat_id)
+        chat, made = await asyncio.to_thread(self._chat_for, row, who)
+        if made and self.changed is not None:
+            # General's open tabs draw the new fork's mark, and the list of chats has it.
+            with contextlib.suppress(Exception):
+                await self.changed()
         where = await asyncio.to_thread(self._chat_named, chat)
 
         # Handed to Rouh, in the chat, once it is free (`_turn`): starting a

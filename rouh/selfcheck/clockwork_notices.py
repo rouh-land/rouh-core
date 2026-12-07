@@ -76,7 +76,7 @@ def _fire(row, *, sends: str = "") -> None:
     with _patched(notices.hooks, owner=lambda: who, push=None, public_url="https://rouh.example"), \
             _patched(events, emit=lambda *a, **k: None), \
             _patched(reminders, said=lambda *a, **k: None), \
-            _patched(timekeeper.Timekeeper, _chat_or_general=lambda self, c: "general",
+            _patched(timekeeper.Timekeeper, _chat_for=lambda self, r, w: ("general", False),
                      _chat_named=lambda self, c: "General"):
         asyncio.run(tk.deliver(row))
 
