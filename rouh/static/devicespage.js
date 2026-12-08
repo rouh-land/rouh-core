@@ -329,7 +329,7 @@
       el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : p.platform === "chrome" ? browserGlyph() : phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
         el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac"
-          : p.platform === "chrome" ? "Any site, only in its own Rouh tab group; banks and brokers read only" : "What you allow in it" }),
+          : p.platform === "chrome" ? "Any site, only in its own Rouh tab group; " + guardWords(p.protections) : "What you allow in it" }),
         p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
         p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open")
           : [state("warn", "Offline: the browser is closed or the extension is off"),
@@ -341,6 +341,14 @@
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
       // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
       el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
+  }
+
+  // Rouh in Your Browser's three protections, as switched in Behaviour, Permissions (all on by default).
+  function guardWords(g) {
+    g = g || {};
+    const off = [g.secrets === false ? "may type passwords" : "", g.approve === false ? "presses without your Approve" : "",
+      g.money === false ? "may act on banks" : ""].filter(Boolean);
+    return off.length ? "protections off: " + off.join(", ") : "all three protections on";
   }
 
   function browserGlyph() {

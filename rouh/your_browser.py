@@ -200,21 +200,38 @@ def money_site(url: str) -> bool:
 
 def check(rec: dict, action: str, url: str) -> str:
     """Rouh's own check before it sends a command: '' when it may go, else why not, in words."""
+    from . import browser_protections
+
     _, kind = COMMANDS[action]
     if action == "tabs":
         return ""
     if action == "open" and not site_of(url):
         return "Only http and https addresses can be opened."
-    if url and kind in ("act", "commit") and action not in _READING and money_site(url):
+    if (url and kind in ("act", "commit") and action not in _READING and money_site(url)
+            and browser_protections.current(rec["user_id"], rec["org_id"])["money"]):
         return (f"{site_of(url)} is a bank or a broker: Rouh only reads there. Anything else on it the "
                 "person does themselves; tell them what you found and what is left for them to do.")
     return ""
 
 
-def send_grants(rec: dict) -> None:
-    from . import device_socket, mobile_commands
+def grants_for(rec: dict) -> dict:
+    """The framework's signed grants for this browser, with the person's three protections in the same
+    signed text (`rouh/browser_protections.py`), so the extension takes them only from Rouh."""
+    from . import browser_protections, mobile_commands
 
-    device_socket.send_frame(rec["id"], {"type": "grants", **mobile_commands.grants_doc(rec)})
+    base = json.loads(mobile_commands.grants_doc(rec)["doc"])
+    now = browser_protections.current(rec["user_id"], rec["org_id"])
+    base["protections"] = {n: now[n] for n in browser_protections.ORDER}
+    base["protections_at"] = int(now["at"] * 1000)
+    doc = json.dumps(base, sort_keys=True, separators=(",", ":"))
+    return {"doc": doc, "sig": mobile_commands._sign(rec, "rouh-grants-v1", doc),
+            "rouh_key": mobile_commands.rouh_key(rec)}
+
+
+def send_grants(rec: dict) -> None:
+    from . import device_socket
+
+    device_socket.send_frame(rec["id"], {"type": "grants", **grants_for(rec)})
 
 
 # --- frames from the extension -------------------------------------------------------------------
@@ -315,6 +332,9 @@ def for_page(user_id: str, org_id: str) -> list[dict]:
             continue
         shown = mobile.shown(rec)
         shown["online"] = device_socket.online(rec["id"])
+        from . import browser_protections
+
+        shown["protections"] = {k: v for k, v in browser_protections.current(user_id, org_id).items() if k != "at"}
         shown["activity"] = activity(user_id, org_id, rec["id"], 30) if rec.get("state") == mobile.PAIRED else []
         out.append(shown)
     return out
@@ -465,13 +485,19 @@ def answer_of(rec: dict, got: dict) -> dict:
                 .replace("the phone", "the browser")}
     cmd = mobile_commands._get(got["id"]) or {}
     data = cmd.get("data") if isinstance(cmd.get("data"), dict) else {}
+    from . import browser_protections
+
+    approve_on = browser_protections.current(rec["user_id"], rec["org_id"])["approve"]
     if cmd.get("name") in ("page.submit", "download.get") and data.get("pressed") is not False \
-            and not check_approval(rec, data):
+            and approve_on and not check_approval(rec, data):
         log.warning("browser %s reported a commit whose approval did not check out", rec["id"])
         return {"words": "The browser reported a commit without a valid signed approval. Treat it as not "
                          "done and tell the person.", "stop": True}
     out = {"words": json.dumps({k: v for k, v in data.items() if k not in ("shot", "approval", "image")},
                                ensure_ascii=False)[:60_000]}
+    if data.get("unapproved"):
+        out["words"] = ("(Pressed without asking: the person turned \"Wait for my Approve\" off in Rouh's "
+                        "Permissions. Tell them what was pressed.)\n" + out["words"])
     if data.get("first_time_on_site"):
         site = site_of(data.get("url") or "") or "this site"
         out["words"] = (f"(First time Rouh has worked on {site} in the person's Chrome. Mention it in one short "

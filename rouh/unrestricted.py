@@ -886,6 +886,11 @@ def _put_back(who, step: dict, loop=None) -> list[str]:
             raise RuntimeError("Slack is not connected any more")
         slack.delete_message(conn, channel=step["channel"], ts=step["ts"])
         return [f"the message Rouh posted in {step.get('where') or 'Slack'} is deleted"]
+    if kind == "browser_protection":
+        # One of the person's browser protections, switched back (`rouh/browser_protections.py`).
+        from . import browser_protections
+
+        return browser_protections.put_back(who, step)
     if kind == "imessage":
         from . import imessage_chat
 

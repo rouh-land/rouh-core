@@ -918,6 +918,7 @@ urlpatterns = [
     path("api/permissions", permissions_web.page),
     path("api/permissions/undo", permissions_web.undo),
     path("api/permissions/intro", permissions_web.intro),
+    path("api/permissions/browser", permissions_web.browser),
     path("api/settings/stats", stats.page),
     path("api/settings/stats/events", stats.event_log),
     path("api/nav/tap", stats.tap),

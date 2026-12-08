@@ -6,6 +6,8 @@
     POST /api/permissions        {mode, how, hours}: the owner's own press of the switch; how is
                                  "hours" or "permanent" ("until_back" is still taken)
     POST /api/permissions/undo   {id}: one row of What Rouh did put back, where its service allows
+    POST /api/permissions/browser {name, on}: one of the three protections of Rouh in Your Browser
+                                 (`rouh/browser_protections.py`), the owner's own press, no second step
     POST /api/permissions/intro  {act}: the owner's answer to the window a new Rouh shows once
                                  (`rouh/mode_intro.py`): "kept", "closed", or "restricted", which
                                  is the same press as the switch, through the same `OwnerPress.of`
@@ -43,6 +45,16 @@ def _access(me) -> list[dict]:
         return []
 
 
+def _browser(me) -> list[dict]:
+    try:
+        from rouh import browser_protections
+
+        return browser_protections.for_page(str(me.user_id), str(me.org_id))
+    except Exception:  # noqa: BLE001 - the page draws without them and says so
+        log.exception("the browser protections could not be read")
+        return []
+
+
 def _page(me, most: int = 100) -> dict:
     from rouh import unrestricted
 
@@ -51,6 +63,7 @@ def _page(me, most: int = 100) -> dict:
             "did": unrestricted.feed(me, most), "did_total": unrestricted.feed_total(me),
             "still_asks": list(unrestricted.STILL_ASKS.values()),
             "grants": unrestricted.grants_open(), "access": _access(me),
+            "browser": _browser(me),
             "most_hours": unrestricted.MOST_HOURS, "offered_hours": list(unrestricted.OFFERED_HOURS),
             "can_change": bool(getattr(me, "is_admin", False)) and unrestricted._is_owner(me)}
 
@@ -112,6 +125,34 @@ async def undo(request: HttpRequest):
     if not got["ok"]:
         return refuse(got["said"], 400, **page_now)
     return answer({"ok": True, "said": got["said"], **page_now}, headers=NO_STORE)
+
+
+@only("POST")
+@their_clock
+async def browser(request: HttpRequest):
+    """One protection of Rouh in Your Browser on or off: Petar, 8 December 2026, "I want them to be in
+    my settings with a toggle. By default, let's have them ON". The owner's own press, nothing else."""
+    from rouh import browser_protections, unrestricted
+
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request)
+
+    def press():
+        made = unrestricted.OwnerPress.of(request, me)
+        return browser_protections.switch(made, str(body.get("name") or ""), bool(body.get("on")))
+
+    try:
+        await asyncio.to_thread(press)
+    except unrestricted.NotAPress as exc:
+        return refuse(str(exc).replace("change its mode", "switch its protections"), 403)
+    except ValueError as exc:
+        return refuse(str(exc), 400)
+    except Exception:  # noqa: BLE001 - said plainly, and the log has why
+        log.exception("a browser protection could not be switched")
+        return refuse("That could not be saved. Try again.", 500)
+    return answer({"ok": True, **await asyncio.to_thread(_page, me)}, headers=NO_STORE)
 
 
 @only("POST")

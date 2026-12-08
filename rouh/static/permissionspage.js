@@ -21,7 +21,7 @@
      the hours). said: what the last press did. fail: the page could not be read. undoing: the row
      being undone. tick: the timer that keeps "left" true while the page is open. */
   var S = { open: false, data: null, seq: 0, busy: false, pressing: '', said: '',
-            bad: '', fail: '', undoing: 0, undoSaid: {}, most: 100, tick: 0 };
+            bad: '', fail: '', undoing: 0, undoSaid: {}, most: 100, tick: 0, guarding: '', guardSaid: null };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -132,6 +132,24 @@
       // The press is gone with the state it belonged to: focus goes to the card's heading, so the
       // next state is read out and no choice looks picked.
       var back = document.querySelector('#pmSwitchH');
+      if (back) back.focus({ preventScroll: true });
+    });
+  }
+
+  /* One of Rouh in Your Browser's three protections on or off (`rouh/browser_protections.py`). Petar,
+     8 December 2026: "I want them to be in my settings with a toggle. By default, let's have them ON".
+     His own press is enough: it switches at once, and the change is a row of What Rouh did with Undo. */
+  function guard(p) {
+    if (S.guarding || !(S.data && S.data.can_change)) return;
+    S.guarding = p.name; S.guardSaid = null;
+    draw();
+    call('POST', '/api/permissions/browser', { name: p.name, on: !p.on }).then(function (got) {
+      S.guarding = '';
+      S.guardSaid = got && got.ok
+        ? { name: p.name, ok: true, text: (p.on ? 'Off. ' : 'On again. ') + 'Your paired browsers were told. Undo is in What Rouh did.' }
+        : { name: p.name, ok: false, text: (got && got.body && got.body.error) || 'That could not be saved.' };
+      draw();
+      var back = document.getElementById('pmGuard-' + p.name);
       if (back) back.focus({ preventScroll: true });
     });
   }
@@ -251,13 +269,63 @@
     return sec;
   }
 
+  function browserGuards(d) {
+    var list = d.browser || [];
+    var sec = el('section', 'hb-sec pm-guards');
+    sec.setAttribute('aria-labelledby', 'pmGuardsH');
+    var h = el('h3', 'hb-h', 'Rouh in Your Browser: protections');
+    h.id = 'pmGuardsH';
+    var off = list.filter(function (p) { return !p.on; }).length;
+    h.appendChild(el('span', 'hb-h-sub', !list.length ? '' : off ? off + ' of ' + list.length + ' off' : 'All ' + list.length + ' on'));
+    sec.appendChild(h);
+    if (!list.length) {
+      sec.appendChild(el('p', 'pm-note', 'These could not be read just now, so all three stay on. Try again in a moment.'));
+      return sec;
+    }
+    var ul = el('ul', 'pm-guard-list');
+    list.forEach(function (p) {
+      var li = el('li', 'pm-guard' + (p.on ? '' : ' off'));
+      var row = el('div', 'pm-guard-top');
+      var name = el('span', 'pm-guard-name', p.words);
+      name.id = 'pmGuardName-' + p.name;
+      row.appendChild(name);
+      var ctl = el('div', 'pm-guard-ctl');
+      var b = el('button', 'pm-switch-btn' + (p.on ? ' on' : ''));
+      b.type = 'button';
+      b.id = 'pmGuard-' + p.name;
+      b.setAttribute('role', 'switch');
+      b.setAttribute('aria-checked', p.on ? 'true' : 'false');
+      b.setAttribute('aria-labelledby', 'pmGuardName-' + p.name);
+      b.setAttribute('aria-describedby', 'pmGuardOff-' + p.name);
+      b.disabled = !d.can_change || !!S.guarding;
+      b.appendChild(el('span', 'pm-switch-knob'));
+      b.addEventListener('click', function () { guard(p); });
+      ctl.appendChild(b);
+      ctl.appendChild(el('span', 'pm-guard-state', S.guarding === p.name ? 'Saving' : p.on ? 'On' : 'Off'));
+      row.appendChild(ctl);
+      li.appendChild(row);
+      var means = el('p', 'pm-guard-off', p.off_means);
+      means.id = 'pmGuardOff-' + p.name;
+      li.appendChild(means);
+      var said = S.guardSaid;
+      if (said && said.name === p.name) li.appendChild(el('p', 'pm-say ' + (said.ok ? 'good' : 'bad'), said.text));
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul);
+    sec.appendChild(el('p', 'pm-note', d.can_change
+      ? 'On by default. Each switch reaches your paired browsers signed by Rouh, so a web page can never change one. There is no list of sites to keep.'
+      : 'Only the owner of this Rouh can switch these.'));
+    return sec;
+  }
+
   function didRow(r) {
     var li = el('li', 'pm-did');
     var top = el('div', 'pm-did-top');
     top.appendChild(el('span', 'pm-did-what', r.what || r.tool));
     top.appendChild(el('span', 'pm-did-when', when(r.at)));
     li.appendChild(top);
-    var meta = (r.via === 'job' ? 'Run ' + (r.title ? r.title : r.where) : 'In your chat') + ', with ' + r.tool;
+    var meta = r.tool === 'browser_protection' ? 'Your switch, on this page'
+      : (r.via === 'job' ? 'Run ' + (r.title ? r.title : r.where) : 'In your chat') + ', with ' + r.tool;
     li.appendChild(el('p', 'pm-did-meta', meta));
     if (r.why) li.appendChild(el('p', 'pm-did-why', r.why));
     var foot = el('div', 'pm-did-foot');
@@ -453,6 +521,7 @@
     top.appendChild(switchCard(d));
     top.appendChild(stillAsks(d));
     page.appendChild(top);
+    page.appendChild(browserGuards(d));
     page.appendChild(did(d));
     // What the switch opens; what rouh-open has open is shown only when that cannot be read.
     page.appendChild((d.access || []).length ? opens(d) : grants(d));
