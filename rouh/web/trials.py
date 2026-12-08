@@ -520,6 +520,11 @@ async def internal(request: HttpRequest):
 async def _internal(me, b, action: str, by: str):
     from rouh import trials
 
+    if action in ("start", "queue"):
+        # --journey is a journey's own number; --job-number (sent as job_no) is taken only when it can mean one
+        # journey and nothing else (`trials.journey_number`, Petar, 8 December 2026).
+        b = {**b, "job_no": await asyncio.to_thread(lambda: trials.journey_number(
+            me, journey=b.get("journey") or None, said=b.get("job_no") or None))}
     if action == "start":
         got = await asyncio.to_thread(lambda: trials.start(
             me, persona_id=str(b.get("persona") or ""), goal=str(b.get("goal") or ""),
@@ -529,7 +534,7 @@ async def _internal(me, b, action: str, by: str):
             job_name=str(b.get("job") or ""), mode="review" if b.get("mode") == "review" else "auto",
             device=str(b.get("device") or "")))
         return answer({"ok": True, "trial": got, "most_steps": trials.MOST_STEPS,
-                       "persona": trials.persona(me, got["persona"])})
+                       "persona": trials.persona(me, got["persona"]), "went": trials.where_it_went(got)})
     if action == "step":
         got = await trials.step(me, b.get("trial"), b.get("observation") or {})
         return answer(got)
@@ -595,8 +600,15 @@ async def _internal(me, b, action: str, by: str):
         return answer({"ok": True, "job": got})
     if action == "delete":
         # Only on the owner's own words: a try, its steps and the problems only it found, for good.
-        got = await trials.delete_run(me, b.get("trial"))
+        got = await trials.delete_run(me, b.get("trial"), by=by)
         return answer({"ok": True, **got})
+    if action == "void":
+        # Not counted, nothing deleted: any run may do it, and `count` undoes it.
+        got = await asyncio.to_thread(lambda: trials.void_try(me, b.get("trial"), why=str(b.get("why") or ""), by=by))
+        return answer({"ok": True, "trial": got, "said": f"Try {got['number']} is kept and not counted: {got['void']['why']}"})
+    if action == "count":
+        got = await asyncio.to_thread(trials.count_again, me, b.get("trial"))
+        return answer({"ok": True, "trial": got, "said": f"Try {got['number']} counts again."})
     if action == "tester_remove":
         got = await asyncio.to_thread(trials.remove_tester, me, str(b.get("persona") or ""))
         return answer({"ok": True, "tester": got})
@@ -612,7 +624,8 @@ async def _internal(me, b, action: str, by: str):
                                        gene=str(b.get("gene") or ""), job_no=b.get("job_no") or None,
                                        request={"source": "run", "key": f"by:{by}"} if run else None,
                                        device=str(b.get("device") or ""))
-        return answer({"ok": True, "trial": got, "said": got.get("said", "")})
+        return answer({"ok": True, "trial": got, "said": got.get("said", ""), "went": trials.where_it_went(got)})
     return answer({"ok": False, "error": "action is start, step, finish, broken, list, read, problems, problem, "
                                          "record, sighting, reopen, personas, persona, default, queue, jobs, job, delete, "
+                                         "void, count, "
                                          "job_edit, tester_add, tester_edit or tester_remove."}, status=400)

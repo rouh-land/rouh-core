@@ -4,6 +4,9 @@
     rouh-trial run --url http://127.0.0.1:57425/evolution/testing --user alex --password ... \\
                    --goal "You want to see what Rouh did for you yesterday." --job "Seeing yesterday's work" \\
                    [--gene trials] [--persona boris] [--round 2] [--trial 12] [--device phone|tablet|desk]
+                   [--journey 315]              a try of a journey already on the list, by the number its line in
+                                                `rouh-trial jobs` begins with ("Journey 315: ..."); it prints
+                                                which journey and job each try went into
                    [--signed-out --given "Your email is ... and your password is ..."] [--review]
                                                 automatic by default: a test while building, which its builder
                                                 fixes for at most two rounds and then ships; --review only when
@@ -11,13 +14,19 @@
                                                 report for them, and nothing is fixed until they choose
                                                 a try starting signed out: the tester signs in themselves
                                                 with what they were given, which is never kept
-    rouh-trial jobs [--persona vesela]          what is being tested, the one tried most lately first
+    rouh-trial jobs [--persona vesela]          the journeys, the one tried most lately first: "Journey 315: its
+                                                name (job 99: the job it is in)"; --journey takes the 315
     rouh-trial job 3                            one job, with its tries and who did each
     rouh-trial job-edit 3 [--name ...] [--goal ...] [--covers "what it covers"] [--page https://rouh.land]
+    rouh-trial void 1226 1227 --why "went into the wrong journey"
+                                                keep tries but leave them out of their journey's counts and result;
+                                                nothing is deleted or stopped, and any run may do it. Put one back
+                                                with: rouh-trial count 1226
     rouh-trial delete 477 479                   take tries out for good, only on the person's own words: their
-                                                steps, pictures, and the problems only they found; the journey stays
+                                                steps, pictures, and the problems only they found; the journey stays.
+                                                To clean up after a mistake, use void instead
     rouh-trial queue --page /evolution/testing | --page https://rouh.land | --gene trials --goal "You want to ..."
-                     [--persona boris] [--device phone|tablet|desk] [--job-number 152]
+                     [--persona boris] [--device phone|tablet|desk] [--journey 152]
                      [--subject "..."] [--wait]   Rouh starts a run that stands a test world up and runs it
     rouh-trial list [--persona vesela]          the trials, newest first
     rouh-trial read 12                          one trial: every step, the three answers on each new screen,
@@ -452,7 +461,7 @@ def run(a) -> int:
     # "New to Rouh." is rouh.trials.NEWCOMER: the tester meets Rouh for the first time.
     goal = ("New to Rouh. " + a.goal) if getattr(a, "newcomer", False) and a.goal else a.goal
     started = call({"action": "start", "persona": a.persona, "goal": goal, "subject": a.subject, "gene": a.gene,
-                    "page": where(a.url), "job": a.job, "job_no": a.job_number,
+                    "page": where(a.url), "job": a.job, "job_no": a.job_number, "journey": a.journey,
                     "mode": "review" if a.review else "auto", "device": device_asked(a),
                     "round": a.round, "first": a.first, "trial": a.trial,
                     "run": os.environ.get("ONE_RUN", "") or os.environ.get("ROUH_JOB", "")})
@@ -461,8 +470,8 @@ def run(a) -> int:
     t = started["trial"]
     name = (started.get("persona") or {}).get("first") or t.get("persona_name") or t["persona"]
     most = min(int(a.steps or started.get("most_steps") or 90), int(started.get("most_steps") or 90))
-    print(f"Trial {t['number']}: {name} tries {t.get('job_name') or t['subject'] or a.url} (job {t.get('job')}), "
-          f"round {t['round']}.")
+    print(f"Trial {t['number']}: {name} tries {t.get('job_name') or t['subject'] or a.url}, round {t['round']}.")
+    print(started.get("went") or went(t))
     print(f"Goal: {t['goal']}")
     # The screen is the try's: what was asked for, else the queued try's, else the tester's usual one.
     device = t.get("device") if t.get("device") in SCREENS else "phone"
@@ -554,9 +563,22 @@ def skipped(got: dict) -> int:
     return 0
 
 
+def went(t: dict) -> str:
+    """Which journey, and which job, a try went into: printed as it starts and as it ends, so a try in the wrong
+    place shows at once (Petar, 8 December 2026). The server's own sentence is `trials.where_it_went`."""
+    if not t.get("job"):
+        return f"Try {t['number']} is in no journey."
+    r = t.get("request") or {}
+    return (f"Try {t['number']} went into journey {t['job']}: \"{t.get('job_name') or ''}\""
+            + (f", in job {r['number']}: \"{r.get('title') or ''}\"" if r else "") + ".")
+
+
 def report(t: dict) -> int:
     passed = t["state"] == "passed"
     print("")
+    print(went(t))
+    if t.get("void"):
+        print(f"NOT COUNTED: {t['void'].get('why') or 'marked so'}")
     if t.get("mode") == "review":
         found = t.get("found") or []
         print(f"REVIEW: trial {t['number']}. {t['persona_name']} managed it: {t['managed'] or 'no'}, in {t['steps']} steps, "
@@ -622,7 +644,11 @@ def main(argv=None) -> None:
     r.add_argument("--device", default="", choices=["", "phone", "mobile", "tablet", "desk", "desktop"],
                    help="the screen it is tried on; the tester's usual one when not said")
     r.add_argument("--job", default="", help="what is being tested, in a few plain words: the job it goes into")
-    r.add_argument("--job-number", dest="job_number", type=int, default=None, help="a job already on the list")
+    r.add_argument("--journey", type=int, default=None,
+                   help="a journey already on the list: the number its line in `rouh-trial jobs` begins with")
+    r.add_argument("--job-number", dest="job_number", type=int, default=None,
+                   help="the same as --journey; taken only when the number cannot also mean a different job, "
+                        "else refused with both readings")
     r.add_argument("--signed-out", dest="signed_out", action="store_true",
                    help="start signed out: the tester signs in themselves")
     r.add_argument("--review", action="store_true",
@@ -639,6 +665,11 @@ def main(argv=None) -> None:
         je.add_argument("--" + name, default=None)
     dl = sub.add_parser("delete")
     dl.add_argument("trial", nargs="+")
+    vd = sub.add_parser("void", help="keep tries but leave them out of their journey's counts; nothing is deleted")
+    vd.add_argument("trial", nargs="+")
+    vd.add_argument("--why", required=True, help="why they do not count, such as: went into the wrong journey")
+    ct = sub.add_parser("count", help="a try marked as not counted counts again")
+    ct.add_argument("trial", nargs="+")
     ls = sub.add_parser("list")
     ls.add_argument("--persona", default="")
     rd = sub.add_parser("read")
@@ -649,7 +680,10 @@ def main(argv=None) -> None:
     q.add_argument("--desk", action="store_true", help="a desktop's screen: the same as --device desk")
     q.add_argument("--device", default="", choices=["", "phone", "mobile", "tablet", "desk", "desktop"],
                    help="the screen it is tried on; the tester's usual one when not said")
-    q.add_argument("--job-number", dest="job_number", type=int, default=None, help="the journey it is a try of")
+    q.add_argument("--journey", type=int, default=None,
+                   help="the journey it is a try of: the number its line in `rouh-trial jobs` begins with")
+    q.add_argument("--job-number", dest="job_number", type=int, default=None,
+                   help="the same as --journey; refused when the number could also mean a different job")
     q.add_argument("--wait", action="store_true", help="wait for its result")
     w = sub.add_parser("wait")
     w.add_argument("trial")
@@ -689,19 +723,25 @@ def main(argv=None) -> None:
     tr.add_argument("tester")
     a = p.parse_args(argv)
     if a.cmd == "run":
-        if not a.goal and not a.trial and not a.job_number:
+        if not a.goal and not a.trial and not a.job_number and not a.journey:
             fail("say the goal: --goal \"You want to ...\"", 1)
         sys.exit(run(a))
     if a.cmd == "jobs":
         got = call({"action": "jobs", "persona": a.persona})
+        if got.get("lines"):
+            print("Each line begins with a journey's number: that is the number --journey takes. "
+                  "The job in brackets is the group it is in, a different number.")
         print("\n".join(got.get("lines") or ["No jobs yet."]))
         return
     if a.cmd == "job":
         j = call({"action": "job", "job": a.job})["job"]
-        print(f"Job {j['number']}: {j['name']}. Goal: {j['goal'] or '-'}" + (f"\nCovers: {j['covers']}" if j["covers"] else ""))
+        r = j.get("request") or {}
+        print(f"Journey {j['number']}: {j['name']}" + (f" (in job {r['number']}: {r['title']})" if r else "")
+              + f". Goal: {j['goal'] or '-'}" + (f"\nCovers: {j['covers']}" if j["covers"] else ""))
         for t in j["tries"]:
             print(f"  Try {t['number']}: {t['persona_name']}, round {t['round']}, {t['state']}, {t['steps']} steps, "
-                  f"{t['problems']} problems ({t['open']} open)")
+                  f"{t['problems']} problems ({t['open']} open)"
+                  + (f"; NOT COUNTED: {t['void'].get('why')}" if t.get("void") else ""))
         return
     if a.cmd == "job-edit":
         j = call({"action": "job_edit", "job": a.job, "name": a.name, "goal": a.goal, "covers": a.covers,
@@ -712,6 +752,10 @@ def main(argv=None) -> None:
     if a.cmd == "delete":
         for n in a.trial:
             print(call({"action": "delete", "trial": n})["said"])
+        return
+    if a.cmd in ("void", "count"):
+        for n in a.trial:
+            print(call({"action": a.cmd, "trial": n, "why": getattr(a, "why", "")})["said"])
         return
     if a.cmd in ("tester-add", "tester-edit"):
         fields = {k: getattr(a, k) for k in ("name", "job", "city", "short", "them", "device") if getattr(a, k)}
@@ -742,12 +786,13 @@ def main(argv=None) -> None:
         if not a.goal or not (a.page or a.gene):
             fail("say where and what: --page /some/page (or --gene <key>) and --goal \"You want to ...\"", 1)
         got = call({"action": "queue", "page": a.page, "gene": a.gene, "goal": a.goal, "persona": a.persona,
-                    "subject": a.subject, "job": a.job, "job_no": a.job_number,
+                    "subject": a.subject, "job": a.job, "job_no": a.job_number, "journey": a.journey,
                     "device": device_asked(a)}, timeout=120)
         if got.get("skipped"):
             sys.exit(skipped(got))
         t = got["trial"]
         print(f"Trial {t['number']}: {got.get('said') or 'starting'} (run {t.get('run_id') or '?'})")
+        print(got.get("went") or went(t))
         print(f"Its page in Rouh: /evolution/testing/{t['number']}. Read it with: rouh-trial wait {t['number']}")
         if a.wait:
             sys.exit(story(wait_for(t["number"], t)))
@@ -850,4 +895,8 @@ def problem_text(p: dict) -> str:
     return "\n".join(lines)
 
 if __name__ == "__main__":
+    # Piped into head or grep -q: end quietly when the reader has gone, rather than with a traceback in a log.
+    import signal
+
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     main()

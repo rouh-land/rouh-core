@@ -56,6 +56,14 @@ class Trial(models.Model):
     #: The screen it was tried on: phone (a phone's size, by touch) or desk (a desktop's, by mouse). Petar,
     #: 2 December 2026: one review by two testers, one on a phone and one on a desktop.
     device = models.TextField(default="phone")
+    #: Not counted (Petar, 8 December 2026): a try that went into the wrong journey, or was started by mistake, is
+    #: kept but left out of its journey's counts and result, with why and who said so. Empty: it counts.
+    void_at = models.FloatField(null=True, blank=True)
+    void_why = models.TextField(blank=True, default="")
+    void_by = models.TextField(blank=True, default="")
+    #: Its run was started for this try alone (`run_by_hand`), so Delete may stop that run; a job's own run,
+    #: which tries several things, is never stopped by deleting one of them.
+    run_alone = models.BooleanField(default=False)
     created_at = models.FloatField()
     started_at = models.FloatField(null=True, blank=True)
     ended_at = models.FloatField(null=True, blank=True)

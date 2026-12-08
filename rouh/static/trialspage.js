@@ -1059,7 +1059,8 @@
   function jobScale(r) {
     var s = r.summary || {}, p = el('p', 'tr-jscale');
     p.appendChild(el('span', '', plural(s.journeys_n || 0, 'journey')));
-    p.appendChild(el('span', '', plural(s.attempts_n || 0, 'test run')));
+    // A test run marked as not counted is listed with its journey, so the count says it too, rather than disagree.
+    p.appendChild(el('span', '', plural(s.attempts_n || 0, 'test run') + (s.void_n ? ' counted, ' + s.void_n + ' not' : '')));
     var f = el('span', 'tr-jscale-fin');
     // A tick only when a tester finished one: a green tick on "0 of 1" read as success (critic, round 2).
     f.appendChild(icon(s.finished ? 'check' : 'one'));
@@ -1256,8 +1257,13 @@
         a.appendChild(ww);
         var res = el('span', 'tr-att-res');
         // An ended test run shows its own problems as a small ring, with no word for how far the tester got
-        // (Petar, 23 November 2026); one still going, waiting, stuck or with no report says so.
-        if (t.state === 'passed' || t.state === 'failed') {
+        // (Petar, 23 November 2026); one still going, waiting, stuck or with no report says so. One marked as not
+        // counted (Petar, 8 December 2026) says that instead, with why on hover and on its own page.
+        if (t.void) {
+          res.appendChild(el('span', 'tr-att-how is-void', 'Not counted' + (t.void.why ? ': ' + t.void.why : '')));
+          a.title = 'Test run ' + t.number + ' is not counted: ' + (t.void.why || 'marked so');
+          ali.classList.add('is-void');
+        } else if (t.state === 'passed' || t.state === 'failed') {
           var tl = t.tally || { found: t.found_n || 0, fixed: 0, set_aside: 0, open: t.found_n || 0 };
           res.appendChild(miniRing(tl));
           a.title = 'Test run ' + t.number + ': ' + ringTitle(tl);
@@ -1897,6 +1903,16 @@
     var h = el('h1', 'tr-h1', 'Test run ' + t.number + ': ' + name + ' on ' + (t.job_name || upper(t.subject) || 'a page of Rouh'));
     h.appendChild(el('small', '', tryName(t.round, t.mode) + ' · ' + screenOf(t) + ' · ' + day(t.created_at)));
     head.appendChild(h);
+    if (t.void) {
+      // Kept, and left out of its journey's counts and result (Petar, 8 December 2026: "mark stray tries as void or
+      // not counting without deleting them").
+      var nv = el('p', 'tr-void');
+      nv.setAttribute('role', 'note');
+      nv.appendChild(el('strong', '', 'Not counted. '));
+      nv.appendChild(document.createTextNode((t.void.why ? upper(t.void.why).replace(/\.?$/, '. ') : '')
+        + 'It is kept here, but its journey\u2019s result and its count of test runs leave it out.'));
+      head.appendChild(nv);
+    }
     var cols = el('div', 'tr-over-cols');
     var left = el('div', 'tr-over-l');
     left.appendChild(el('p', 'tr-goalq', '“' + t.goal + '”'));

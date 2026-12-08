@@ -1112,7 +1112,10 @@ def trial_dict(t, *, steps: bool = False, names: dict | None = None, teams_of: d
            "job": None, "job_name": "", "mode": t.mode or "auto",
            "mode_name": MODE_NAMES.get(t.mode or "auto", t.mode),
            "device": device_of(getattr(t, "device", "")), "device_name": DEVICE_NAMES[device_of(getattr(t, "device", ""))],
-           "outside": bool(outside_url(t.page)), "key": shot_key(t)}
+           "outside": bool(outside_url(t.page)), "key": shot_key(t),
+           # Not counted (Petar, 8 December 2026): kept, but left out of its journey's counts and result.
+           "void": ({"at": t.void_at, "why": t.void_why, "by": t.void_by}
+                    if getattr(t, "void_at", None) else None)}
     if t.job_id:
         j = _m().TrialJob.objects.filter(id=t.job_id, org_id=t.org_id, user_id=t.user_id).first()
         if j is not None:
@@ -1277,7 +1280,8 @@ def _job(who, number):
 def _job_problems(who, job_ids: list) -> dict:
     """For each job: the ids of the problems its tries found."""
     M = _m()
-    trial_job = dict(M.Trial.objects.filter(**_whose(who), job_id__in=job_ids).values_list("id", "job_id"))
+    trial_job = dict(M.Trial.objects.filter(**_whose(who), job_id__in=job_ids, void_at__isnull=True)
+                     .values_list("id", "job_id"))
     out: dict = {}
     for tid, pid in M.TrialSighting.objects.filter(**_whose(who), trial_id__in=list(trial_job)).values_list(
             "trial_id", "problem_id"):
@@ -1310,7 +1314,8 @@ def jobs(who, *, tester: str = "", result: str = "", team: str = "") -> list[dic
     M = _m()
     rows = list(M.TrialJob.objects.filter(**_whose(who)))
     trials = list(M.Trial.objects.filter(**_whose(who), job_id__in=[j.id for j in rows]).order_by("created_at").only(
-        "id", "org_id", "user_id", "number", "persona", "state", "round", "managed", "mode", "job_id", "created_at"))
+        "id", "org_id", "user_id", "number", "persona", "state", "round", "managed", "mode", "job_id", "created_at",
+        "device", "void_at"))
     by_job: dict = {}
     for t in trials:
         by_job.setdefault(t.job_id, []).append(t)
@@ -1338,17 +1343,19 @@ def jobs(who, *, tester: str = "", result: str = "", team: str = "") -> list[dic
             continue
         if team and not any(t.persona in crew for t in mine):
             continue
-        latest = mine[-1] if mine else None
+        # A try marked as not counted is listed, but is neither the journey's result nor one of its attempts' count.
+        counted = [t for t in mine if not t.void_at]
+        latest = counted[-1] if counted else None
         if result and (latest.state if latest else "none") != result:
             continue
-        d = job_dict(j, latest=latest, count=len(mine), problems=[probs[i] for i in pids.get(j.id, ()) if i in probs],
+        d = job_dict(j, latest=latest, count=len(counted), problems=[probs[i] for i in pids.get(j.id, ()) if i in probs],
                      request=reqs.get(j.request_id) or False, request_names=journeys_of.get(j.request_id, []))
         # Each attempt in a line: who, its result and how many problems it found (the dashboard's journeys).
         d["attempts"] = [{"number": t.number, "persona": t.persona, "persona_name": names.get(t.persona) or t.persona.title(),
                           "team_name": teams_of.get(t.persona, ""),
                           "state": t.state, "mode": t.mode or "auto", "created_at": t.created_at,
                           "device": device_of(t.device), "device_name": DEVICE_NAMES[device_of(t.device)],
-                          "found_n": found_n.get(t.id, 0)} for t in reversed(mine)]
+                          "found_n": found_n.get(t.id, 0), "void": bool(t.void_at)} for t in reversed(mine)]
         out.append(d)
     out.sort(key=lambda d: -(d["last_at"] or d["updated_at"] or 0))
     return out
@@ -1515,7 +1522,7 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
     problem), resolved (the two together, everything settled), decided (chosen to fix, not fixed yet) and open (not
     settled: still to decide, or decided and waiting for its fix). With `attempts`, each journey's attempts too."""
     M = _m()
-    out = {r.id: {"journeys": [], "attempts_n": 0, "finished": 0, "found": 0, "fixed": 0, "set_aside": 0,
+    out = {r.id: {"journeys": [], "attempts_n": 0, "void_n": 0, "finished": 0, "found": 0, "fixed": 0, "set_aside": 0,
                   "resolved": 0, "decided": 0, "open": 0, "last_at": None} for r in rows}
     if not rows:
         return out
@@ -1532,10 +1539,14 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
     per_req: dict = {}
     per_try: dict = {}
     per_j: dict = {}
+    void = {t.id for t in tries if t.void_at}
     for tid, pid in seen:
         if pid not in probs:
             continue
         per_try.setdefault(tid, set()).add(pid)
+        if tid in void:
+            # A try that does not count keeps its own findings, but they are not its journey's or its job's.
+            continue
         per_j.setdefault(t_job[tid], set()).add(pid)
         per_req.setdefault(j_req[t_job[tid]], set()).add(pid)
     names = _names(who) if attempts else {}
@@ -1559,9 +1570,11 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
     for rid, ids in per_req.items():
         tally(out[rid], ids)
     for j in journeys:
-        mine = by_j.get(j.id, [])
+        listed = by_j.get(j.id, [])
+        mine = [t for t in listed if not t.void_at]
         s = out[j.request_id]
         s["attempts_n"] += len(mine)
+        s["void_n"] += len(listed) - len(mine)
         # A journey is finished when any of its testers said they managed it, all the way.
         done = any(t.managed == "yes" for t in mine)
         s["finished"] += 1 if done else 0
@@ -1578,10 +1591,12 @@ def _request_summaries(who, rows: list, *, attempts: bool = False) -> dict:
                                "team_name": teams_of.get(t.persona, ""), "managed": t.managed, "mode": t.mode or "auto", "created_at": t.created_at,
                                "device": device_of(t.device), "device_name": DEVICE_NAMES[device_of(t.device)],
                                "started_at": t.started_at, "found_n": len(per_try.get(t.id, ())),
+                               # Kept and not counted (Petar, 8 December 2026): shown, and left out of every count.
+                               "void": ({"why": t.void_why, "by": t.void_by, "at": t.void_at} if t.void_at else None),
                                # Its own problems where they stand now, for the small ring on its row.
                                "tally": tally({"found": 0, "fixed": 0, "set_aside": 0, "resolved": 0, "decided": 0,
                                                "open": 0}, per_try.get(t.id, ()))}
-                              for t in reversed(mine)]
+                              for t in reversed(listed)]
         s["journeys"].append(jd)
     return out
 
@@ -1632,8 +1647,9 @@ def job(who, number) -> dict:
     names = _names(who)
     pids = _job_problems(who, [j.id]).get(j.id, set())
     probs = list(M.TrialProblem.objects.filter(**_whose(who), id__in=pids))
-    return job_dict(j, tries=[trial_dict(t, names=names) for t in trials], latest=trials[0] if trials else None,
-                    count=len(trials), problems=probs)
+    counted = [t for t in trials if not t.void_at]
+    return job_dict(j, tries=[trial_dict(t, names=names) for t in trials], latest=counted[0] if counted else None,
+                    count=len(counted), problems=probs)
 
 
 def edit_job(who, number, *, name=None, goal=None, covers=None, page=None) -> dict:
@@ -1734,21 +1750,101 @@ def delete_try(who, number, *, stopped: bool = False) -> dict:
             "said": said}
 
 
+def _number(said) -> int:
+    try:
+        return int(str(said).strip().lstrip("#").split()[-1])
+    except (TypeError, ValueError, IndexError):
+        raise NotFound(f"{said} is not a number.") from None
+
+
+def journey_number(who, *, journey=None, said=None) -> int | None:
+    """The journey a new try goes into, by number. `journey` is a journey's own number (`rouh-trial run --journey`),
+    taken as it is. `said` is a number that may be a journey's or a job's (`--job-number`, and the tools that
+    called a journey a job), and is taken only when it can mean one journey and nothing else.
+
+    Petar, 8 December 2026, task 207 step 207-09: `rouh-trial jobs` shows "Journey 315: ... (job 99: ...)", and a
+    job passed 99, which is also an older journey's number; five tries went into that unrelated journey without a
+    word. So a number that is a journey's in one reading and a different job's in the other is refused, naming both
+    and what to say instead; a job's number alone is taken only when the job has one journey."""
+    if journey not in (None, "", 0, "0"):
+        return _job(who, journey).number
+    if said in (None, "", 0, "0"):
+        return None
+    n = _number(said)
+    M = _m()
+    j = M.TrialJob.objects.filter(**_whose(who), number=n).first()
+    r = M.TrialRequest.objects.filter(**_whose(who), number=n).first()
+    if j is not None and (r is None or j.request_id == r.id):
+        return j.number
+    if r is not None:
+        names = list(M.TrialJob.objects.filter(**_whose(who), request_id=r.id).order_by("number")
+                     .values_list("number", "name"))
+        title = request_title(r, [x[1] for x in names])
+        if j is None and len(names) == 1:
+            return names[0][0]
+        theirs = "; ".join(f"journey {a}: {b}" for a, b in names[:6]) or "no journey yet"
+        if j is not None:
+            raise Refused(f"{n} is two different things: journey {n} is \"{j.name}\", and job {n} is \"{title}\" "
+                          f"({theirs}). Say which with --journey <the journey's number>; nothing was started.")
+        raise Refused(f"Job {n} (\"{title}\") has {len(names)} journeys ({theirs}). Say which with "
+                      f"--journey <its number>; nothing was started.")
+    raise NotFound(f"There is no journey or job {n}.")
+
+
+def void_try(who, number, *, why: str, by: str = "") -> dict:
+    """Mark a try as not counted, without deleting anything (Petar, 8 December 2026: "Give a clear way to mark stray
+    tries as void or not counting without deleting them, so a job doesn't need to delete to clean up"). It stays in
+    its journey's list and keeps its steps, pictures and findings, and is left out of the journey's result, its
+    count of attempts and its problems. A try still going may be marked too: nothing is stopped. Any run may do it;
+    `count_again` undoes it."""
+    why = _cut(why, 400)
+    if not why:
+        raise Refused("Say why it does not count, such as: it went into the wrong journey.")
+    t = _trial(who, number)
+    t.void_at, t.void_why, t.void_by = _now(), why, _cut(by, 120)
+    t.save(update_fields=["void_at", "void_why", "void_by"])
+    return trial_dict(t)
+
+
+def count_again(who, number) -> dict:
+    """A try marked as not counted counts again."""
+    t = _trial(who, number)
+    t.void_at, t.void_why, t.void_by = None, "", ""
+    t.save(update_fields=["void_at", "void_why", "void_by"])
+    return trial_dict(t)
+
+
+def where_it_went(t: dict) -> str:
+    """One line saying which journey, and which job, a try went into, so a wrong number shows at once."""
+    if not t.get("job"):
+        return f"Try {t['number']} is in no journey."
+    r = t.get("request") or {}
+    return (f"Try {t['number']} went into journey {t['job']}: \"{t.get('job_name') or ''}\""
+            + (f", in job {r['number']}: \"{r.get('title') or ''}\"" if r else "") + ".")
+
+
 def _job_no(job_id) -> int | None:
     return _m().TrialJob.objects.filter(id=job_id).values_list("number", flat=True).first() if job_id else None
 
 
-async def delete_run(who, number) -> dict:
+async def delete_run(who, number, *, by: str = "") -> dict:
     """Delete on a test run (its page, or its row in its journey's list): a run still going is stopped first, and
     then everything of it is taken out (`delete_try`). Only the run that was started for it alone (Run again, a
-    review asked for by hand) is stopped; a build's own run that is testing itself goes on without the try."""
+    review asked for by hand: `run_alone`) is stopped; a build's own run that is testing itself goes on without
+    the try, and so does the run asking (`by`, "run <id>").
+
+    On 8 December 2026 a job running round 0 of task 207's testers deleted five of its own tries, which it had
+    started itself; each try named the job's run as its own, so the delete stopped the job in the middle of its
+    work, with nothing committed. Since then only `run_alone` is stopped."""
     import asyncio
 
     from rouh import nightly_feature
 
     t = await asyncio.to_thread(_trial, who, number)
     going = t.state in ("queued", "running")
-    if going and t.run_id and nightly_feature.hooks.stop is not None:
+    asker = str(by or "").split()[-1] if str(by or "").startswith(("run ", "job ")) else ""
+    if (going and t.run_id and t.run_alone and t.run_id != asker
+            and nightly_feature.hooks.stop is not None):
         try:
             await nightly_feature.hooks.stop(t.run_id, f"Test run {t.number} was deleted")
         except Exception:  # noqa: BLE001 - the run's further steps find no try and end; the try still goes
@@ -2376,7 +2472,8 @@ def line_for_model(t: dict) -> str:
             f"{' (journey ' + str(t['job']) + (', job ' + str(t['request']['number']) if t.get('request') else '') + ')' if t.get('job') else ''}"
             f", round {t['round']} of "
             f"{ROUNDS}, on a {(t.get('device_name') or 'Phone').lower()}, {state}; managed it: {t['managed'] or '-'}; {t['steps']} steps; {t['problems']} problems. "
-            f"Goal: {t['goal']}" + (f"  Began at: {t['page']}" if t.get("outside") else "") + f"  Page: /evolution/testing/{t['number']}")
+            f"Goal: {t['goal']}" + (f"  Began at: {t['page']}" if t.get("outside") else "") + f"  Page: /evolution/testing/{t['number']}"
+            + (f"  NOT COUNTED: {(t['void'] or {}).get('why') or 'marked so'}" if t.get("void") else ""))
 
 
 def problem_line(p: dict) -> str:
@@ -3425,7 +3522,8 @@ async def run_by_hand(who, *, persona_id: str = "", goal: str = "", page: str = 
         await asyncio.to_thread(broken, who, t["number"], f"Its run could not be started: {exc}")
         raise Refused(f"The trial could not be started ({str(exc).strip().rstrip('.') or type(exc).__name__}).") from None
     run = str(got.get("id") or "")
-    await asyncio.to_thread(lambda: _m().Trial.objects.filter(**_whose(who), number=t["number"]).update(run_id=run))
+    await asyncio.to_thread(lambda: _m().Trial.objects.filter(**_whose(who), number=t["number"]).update(
+        run_id=run, run_alone=True))
     return {**t, "run_id": run, "said": f"Test run {t['number']} is starting: {name} will go through {t['job_name'] or t['subject'] or 'it'}"
                                          f" on a {t['device_name'].lower()}"
                                          + (f", at {t['page']}" if t.get("outside") else "") + ". "
@@ -3437,6 +3535,6 @@ __all__ = ["DEVICES", "DEVICE_NAMES", "DEVICE_SIZES", "device_of", "outside_url"
            "broken", "close_stalled", "counts", "persona_read", "record", "reopen", "sighting", "default_persona", "finish", "listing", "one", "owner_said",
            "persona", "personas", "problem", "problems", "run_by_hand", "screen_key", "set_default_persona",
            "stage_section", "start", "step", "testers", "tester_read", "add_tester", "edit_tester", "remove_tester",
-           "draft_tester", "jobs", "job", "edit_job", "delete_try", "delete_run", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
+           "draft_tester", "jobs", "job", "edit_job", "delete_try", "delete_run", "journey_number", "void_try", "count_again", "where_it_went", "requests", "merge_duplicates", "job_whole", "KINDS", "request_title", "set_verdict", "say", "feedback_text", "VERDICTS", "MODES",
            "fix_chosen", "chosen", "teams", "team", "team_dict", "team_line", "set_team_paused", "is_team_name", "is_tester_name", "team_members", "team_keys", "team_create",
            "team_rename", "team_add", "team_remove", "team_delete", "set_tester_team"]

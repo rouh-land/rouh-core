@@ -801,6 +801,10 @@ a.tr-stat:hover { border-color: var(--ink-2); }
 .tr-att-how { font-weight: 600; color: var(--ink); }
 .tr-att-how.is-stuck { color: var(--s-blocked); }
 .tr-att-how.is-running { color: var(--warn-t); }
+.tr-att-how.is-void { font-weight: 600; color: var(--ink-2); }
+.tr-att-l li.is-void .tr-att-w strong { color: var(--ink-2); }
+.tr-void { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); color: var(--ink);
+  font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .tr .tr-jr2 a.tr-att-r { position: relative; padding-right: 30px; }
 .tr .tr-jr2 a.tr-att-r::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -4px;
   border-right: 2px solid var(--ink-2); border-top: 2px solid var(--ink-2); transform: rotate(45deg); }
