@@ -1034,6 +1034,11 @@ async def act(job: str, action: str, args: dict) -> dict:
         return {"ok": True, "update": True, "actions": ["status", "step", "done"],
                 "text": f"The run updating this Rouh to {label((run.get('release') or {}).get('commit', ''), run.get('release'))}."}
     if run.get("done") and action != "status":
+        done = run["done"]
+        if action == "done" and done.get("by_rouh") and done.get("outcome") in ("updated", "stopped"):
+            # Rouh wrote the finished update down a moment before its run said so (`check_run`).
+            return {"ok": True, "text": "Kept. Rouh had already written this update down as "
+                                        f"{done['outcome']}, and says it in General. You can end now."}
         return {"ok": False, "text": "This update has already been said to be over."}
     if not run.get("done"):
         _change(run={**run, "tool_at": time.time()})
@@ -1073,6 +1078,17 @@ def check_run() -> str:
         return ""
     got = progress(s)
     word = run_word(run["id"]) or "gone"
+    if got["phase"] in ("finished", "stopped"):
+        # The walk is over and its record says how it went; only the run's own word is missing. That is
+        # the outcome, not a failure to retry (the stack test on Arm, 8 December 2026: Rouh wrote "ended
+        # before it finished" ten seconds before a finished update's run said update_done).
+        outcome = "updated" if got["phase"] == "finished" else "stopped"
+        _change(run={**run, "done": {"outcome": outcome, "said": got["said"], "at": time.time(),
+                                     "phase": got["phase"], "by_rouh": True}},
+                last={**(s.get("last") or {}), "run": run["id"]})
+        log.info("update: its run %s ended (%s) without saying so, after the update was over (%s)",
+                 run["id"], word, outcome)
+        return ""
     said = (f"its run {run['id']} ended ({word}) before it finished. Where it got to: {got['said']}")
     rel = run.get("release") or {}
     _change(run={**run, "done": {"outcome": "failed", "said": said, "at": time.time(), "phase": got["phase"],
