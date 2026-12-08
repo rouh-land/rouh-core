@@ -94,6 +94,7 @@ import logging
 import os
 import secrets
 import tempfile
+import threading
 import time
 
 from django.contrib.auth import alogin
@@ -516,26 +517,33 @@ def _you_values(choice: str, said: dict, problems: dict) -> dict:
     A hosted Rouh fills in the email its customer signed up with (`hosted.owner_email`), so the
     whole setup asks for it once (Petar, 7 December 2026: "one email for entire setup")."""
     from rouh import hosted, password_rules
+    from rouh import site as _site
 
     known = hosted.owner_email()
     if known and "email" not in said:
         said = {**said, "email": known}
     return {"said": said, "problems": problems, "connected": choice == "connected",
             "service": service_name(), "known_email": known,
+            "terms_url": _site.url("/terms/"), "privacy_url": _site.url("/privacy/"),
             "password_rules": password_rules.for_page({"email": said.get("email", "")}, username_is_email=True)}
 
 
-def _make(request: HttpRequest) -> tuple[object | None, dict, dict]:
-    """The owner, from the form: (the account, what was said, the problem with each field)."""
+def _make(request: HttpRequest, connected: bool = False) -> tuple[object | None, dict, dict]:
+    """The owner, from the form: (the account, what was said, the problem with each field). Both
+    names are asked for (Petar, 8 December 2026: "people have two names and we should request
+    those"), and a Connected Rouh's owner agrees to rouh.land's Terms first, a tick kept with when."""
     from rouh import accounts, clock
 
     said = {k: " ".join((request.POST.get(k) or "").split())
             for k in ("first_name", "last_name", "email", "zone")}
+    said["terms"] = request.POST.get("terms") == "yes"
     problems = {}
     if not said["first_name"]:
         problems["first_name"] = "Type your first name."
     if not said["last_name"]:
-        problems["last_name"] = "Type your last name. Only one name? Put one letter here."
+        problems["last_name"] = "Type your last name."
+    if connected and not said["terms"]:
+        problems["terms"] = f"Tick the box to agree to {service_name()}\u2019s Terms first."
     if not said["email"]:
         problems["email"] = "Type your email."
     else:
@@ -579,7 +587,10 @@ def _make(request: HttpRequest) -> tuple[object | None, dict, dict]:
     from rouh import signin
 
     signin.set_primary(user, email, source="setup")
-    _save(user, made_at=time.time(), zone=zone.key if zone else "")
+    from rouh import site as _site
+
+    _save(user, made_at=time.time(), zone=zone.key if zone else "",
+          **({"terms_agreed_at": time.time(), "terms_url": _site.url("/terms/")} if connected else {}))
     log.info("first run: the owner %s was made from %s", email, client_ip(request))
     return user, said, {}
 
@@ -606,7 +617,7 @@ async def you(request: HttpRequest) -> HttpResponse:
         return _go(f"{PATH}/connect")
     if request.method != "POST":
         return await asyncio.to_thread(lambda: _render(request, "you", **_you_values(choice, {}, {})))
-    user, said, problems = await asyncio.to_thread(_make, request)
+    user, said, problems = await asyncio.to_thread(_make, request, choice == "connected")
     if user is None:
         return await asyncio.to_thread(lambda: _render(request, "you", status=400,
                                                        **_you_values(choice, said, problems)))
@@ -1084,10 +1095,64 @@ def _born_values(user) -> dict:
                       "last": getattr(nick, "last_name", "") if nick else "",
                       "nickname": nick.nickname if nick else ""},
             "connected": bool(record(user).get("connected")), "registered": bool(row and row.registry_id),
-            "service": service_name(),
+            "service": service_name(), "owner_email": user.email or "",
             # No account box any more: a Connected Rouh is born with its email confirmed by a code
             # (step 176-20), so there is nothing left to check in the email.
-            "address": _address_at_birth(user)}
+            **_access_values(_address_at_birth(user))}
+
+
+def _access_values(address: str) -> dict:
+    """The born screen's ID and Access URL (Petar, 8 December 2026: "no url, instead, ID of the Rouh.
+    Then we should have an access url"): the ID is the born address's first part, and the box holds the
+    owner's own chosen name, if one is chosen already."""
+    from rouh import relay
+
+    held = relay.read() if address else {}
+    chosen = str(held.get("chosen") or "")
+    dom = relay.domain()
+    return {"address": address, "rouh_id": address.split(".", 1)[0] if address else "", "relay_domain": dom,
+            "access": chosen[: -len(dom) - 1] if chosen.endswith("." + dom) else ""}
+
+
+def _choose_access(user, typed: str) -> str:
+    """The Access URL typed on the born screen, taken on rouh.land (`relay.choose_name`): "" when it is
+    taken or left empty, else the words to say why not. Empty keeps whatever it has: the ID's address
+    always answers, and a name chosen before stays until it is changed in Anatomy, Your Rouh."""
+    from rouh import relay
+
+    if not relay.plain_name(typed):
+        return ""
+    try:
+        free = relay.name_free(typed)
+        if not free.get("available"):
+            return free.get("why") or f"{free.get('address')} is taken. Try another."
+        if free.get("yours"):
+            return ""
+        relay.choose_name(typed, user)
+    except relay.Refused as exc:
+        return str(exc)
+    return ""
+
+
+def _welcome_letter(user, values: dict, nickname: str) -> None:
+    """The born screen's Next: rouh.land emails the owner everything the screen showed (Petar, 8 December
+    2026: "An email should be sent with all this information upon clicking next"). Off the request, so
+    Next never waits on rouh.land's mail; a letter that could not go is written down, not shown."""
+    from rouh import relay
+
+    def send():
+        try:
+            relay.address_letter(user, {"nickname": nickname,
+                                        "birthday": f"{values['born_day']}, {values['born_time']} ({values['born_place']})"})
+            log.info("first run: rouh.land emailed the born letter to the owner")
+        except Exception as exc:  # noqa: BLE001 - a letter is never worth a failed Next
+            log.warning("first run: the born letter could not be sent: %s", exc)
+        finally:
+            from django.db import connection
+
+            connection.close()
+
+    threading.Thread(target=send, name="born-letter", daemon=True).start()
 
 
 def _address_at_birth(user) -> str:
@@ -1123,12 +1188,23 @@ async def born(request: HttpRequest) -> HttpResponse:
     if away:
         return away
     if request.method == "POST":
+        values = await asyncio.to_thread(_born_values, user)
+        nickname, typed = request.POST.get("nickname", ""), request.POST.get("access", "")
+        values["names"] = {**values["names"], "nickname": nickname}
+        if values["rouh_id"]:
+            bad = await asyncio.to_thread(_choose_access, user, typed)
+            if bad:
+                return await asyncio.to_thread(_render, request, "born", access_problem=bad, status=400,
+                                               **{**values, "access": typed})
         try:
-            await asyncio.to_thread(_name_it, user, request.POST.get("nickname", ""))
+            await asyncio.to_thread(_name_it, user, nickname)
         except birth.Refused as exc:
-            values = await asyncio.to_thread(_born_values, user)
-            values["names"] = {**values["names"], "nickname": request.POST.get("nickname", "")}
-            return await asyncio.to_thread(_render, request, "born", problem=str(exc), status=400, **values)
+            return await asyncio.to_thread(_render, request, "born", problem=str(exc), status=400,
+                                           **{**values, "access": typed})
+        if values["rouh_id"]:
+            await asyncio.to_thread(_welcome_letter, user, values, " ".join(nickname.split()))
+            # The next screen says the address was kept, and where the letter goes (trial 1252).
+            return _go(f"{PATH}/brain?from=born")
         return _go(f"{PATH}/brain")
     return await asyncio.to_thread(_render, request, "born", **await asyncio.to_thread(_born_values, user))
 
@@ -1381,8 +1457,20 @@ async def brain(request: HttpRequest) -> HttpResponse:
             await asyncio.to_thread(_save, user, done_at=time.time())
             await asyncio.to_thread(_greet, user)
             return _go(after_brain())
-    return await asyncio.to_thread(_render, request, "brain",
-                                   **await asyncio.to_thread(_brain_values, user, request.GET.get("works", "")))
+    values = await asyncio.to_thread(_brain_values, user, request.GET.get("works", ""))
+    if request.GET.get("from") == "born" and not values.get("works"):
+        values["kept"] = await asyncio.to_thread(_kept_address, user)
+        values["service"] = service_name()
+    return await asyncio.to_thread(_render, request, "brain", **values)
+
+
+def _kept_address(user) -> dict:
+    """The address the born screen kept, said once on the next screen: the chosen one, else the ID's."""
+    from rouh import relay
+
+    held = relay.read()
+    address = str(held.get("chosen") or "") or relay.hostname()
+    return {"address": address, "to": user.email or ""} if address else {}
 
 
 # --- 5. a voice, optional ------------------------------------------------------------------------

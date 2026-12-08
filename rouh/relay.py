@@ -664,9 +664,11 @@ def _name_detail(held: dict) -> str:
     return " ".join(" ".join(parts).split())[:600]
 
 
-def address_letter(user=None) -> dict:
-    """Email it to me: rouh.land emails the owner's account this Rouh's addresses."""
-    answer = _signed_post("address-letter", {}, user)
+def address_letter(user=None, welcome: dict | None = None) -> dict:
+    """Email it to me: rouh.land emails the owner's account this Rouh's addresses. With `welcome`
+    ({nickname, birthday}), the born screen's letter instead (Petar, 8 December 2026): the name,
+    nickname, ID, birthday and access URL. A rouh.land from before it sends the plain address letter."""
+    answer = _signed_post("address-letter", {"welcome": welcome} if welcome is not None else {}, user)
     return {"sent_to": str(answer.get("sent_to") or "")}
 
 

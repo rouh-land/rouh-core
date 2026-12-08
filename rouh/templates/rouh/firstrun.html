@@ -79,6 +79,14 @@
   p.lead{color:#c5ccd6;font-size:15px}
   .small{font-size:13px;color:#8b95a3}
   .field .missing{margin:0}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  /* The Terms box on the you screen: a real checkbox, 44 px to press with its words. */
+  .agree{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;padding:6px 0;min-height:44px}
+  .agree input{width:20px;height:20px;margin:1px 0 0;padding:0;accent-color:#4c8dff;cursor:pointer}
+  .agree input[aria-invalid="true"]{outline:2px solid #ff8b8b;outline-offset:2px}
+  .agree label{font-size:14px;color:#c5ccd6;cursor:pointer;line-height:1.4}
+  .agree a{text-decoration:underline;text-underline-offset:2px}
+  #termsMissing{margin-top:-6px}
   .ghost{background:none;color:#8fb8ff;font-weight:500;font-size:14px;padding:8px;margin-top:0}
   .ghost:hover{background:none;text-decoration:underline}
   .choice{border:1.5px solid #4c8dff;border-radius:12px;padding:12px 14px;background:rgba(76,141,255,.07)}
@@ -95,6 +103,16 @@
   .facts dd.nm{font-size:22px;font-weight:650;line-height:1.25;color:var(--rn)}
   .facts .host{color:#8fb8ff;text-decoration:underline;text-underline-offset:3px}
   .facts .soon{color:#8b95a3}
+  /* The born screen's Access URL: one box that reads as one address, .rouh.page fixed right after
+     the name typed (Petar, 8 December 2026). */
+  .joined{display:flex;align-items:center;border:1px solid #232a33;border-radius:10px;background:#11151a;min-height:46px}
+  .joined:focus-within{outline:2px solid #4c8dff;outline-offset:1px}
+  .joined.bad-box{border-color:rgba(255,139,139,.6)}
+  .joined input{border:0;background:none;outline:none;padding:12px 0 12px 14px;min-width:0;flex:1 1 auto;text-align:right}
+  .joined input:focus{outline:none}
+  .joined input::placeholder{color:#5d6674}
+  .joined .dom{flex:none;font-size:16px;white-space:nowrap;padding-right:14px;color:#c5ccd6}
+  .small.free{color:#8fe0aa}
   /* Check your email: the code box, wide digits; Resend, Change and Independent quieter. */
   .to{overflow-wrap:anywhere;color:#e8ecf1;font-weight:600}
   input.code{font:600 24px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3em;text-align:center;padding:12px 8px}
@@ -313,7 +331,7 @@
 {% elif screen == "you" %}
  <h2>Your Rouh is about to be born.</h2>
  <p class="lead">First, who are you?</p>
- <p class="small stays"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>{% if connected and hosted %}This makes your account on this Rouh, which only you sign in to.{% elif connected %}This makes your account on this Rouh, on this computer. Your email also makes your {{ service }} account: {{ service }} emails it a short code, which you type on the next screen. Your name and password are not sent.{% else %}This is only for your own protection: it is the lock on your {{ independent }}. It goes nowhere and stays on this computer.{% endif %}</span></p>
+ <p class="small stays"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>{% if connected %}This creates your account with the <a href="https://{{ service }}" target="_blank" rel="noopener">{{ service }}</a> service to authenticate and associate with the newly born Rouh.{% else %}This is only for your own protection: it is the lock on your {{ independent }}. It goes nowhere and stays on this computer.{% endif %}</span></p>
  <form method="post" action="/setup/you" id="passwordForm" novalidate>
   {% csrf_token %}
   <div class="pair">
@@ -331,8 +349,7 @@
   <p class="missing" id="firstBad">{{ problems.first_name }}</p>{% endif %}{% if problems.last_name %}
   <p class="missing" id="lastBad">{{ problems.last_name }}</p>{% else %}
   <p class="missing" id="firstNameMissing" hidden>Type your first name.</p>
-  <p class="missing" id="lastNameMissing" hidden>Type your last name. Only one name? Put one letter here.</p>
-  <p class="small">Only one name? Put one letter in the other box.</p>{% endif %}
+  <p class="missing" id="lastNameMissing" hidden>Type your last name.</p>{% endif %}
   <div class="field">
    <label for="email">Email</label>
    <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254"
@@ -351,8 +368,12 @@
    <input id="password2" name="password2" type="password" autocomplete="new-password" minlength="10" required>{% if problems.password %}
    <p class="missing" id="passwordBad">{{ problems.password }}</p>{% endif %}
   </div>
-  <input type="hidden" name="zone" id="zone" value="{{ said.zone }}">
-  <p class="small" id="zoneLine" hidden></p>
+  <input type="hidden" name="zone" id="zone" value="{{ said.zone }}">{% if connected %}
+  <div class="agree">
+   <input type="checkbox" id="terms" name="terms" value="yes" required{% if said.terms %} checked{% endif %}{% if problems.terms %} aria-invalid="true"{% endif %} aria-describedby="termsMissing">
+   <label for="terms">I agree to {{ service }}&rsquo;s <a href="{{ terms_url }}" target="_blank" rel="noopener">Terms</a> and <a href="{{ privacy_url }}" target="_blank" rel="noopener">Privacy Policy</a>.</label>
+  </div>
+  <p class="missing" id="termsMissing" role="alert"{% if not problems.terms %} hidden{% endif %}>{% if problems.terms %}{{ problems.terms }}{% else %}Tick the box to agree to {{ service }}&rsquo;s Terms first.{% endif %}</p>{% endif %}
   <button type="submit">Continue</button>
  </form>
  <a class="back" href="/setup/connect">Back</a>
@@ -366,15 +387,29 @@
       help.textContent = box.value.trim().toLowerCase() === help.dataset.known ? filled : help.dataset.other;
     });
   }());
-  // The time zone is this computer's, so nobody is asked for it.
+  // The time zone is this computer's, kept without a word on the screen (Petar, 8 December 2026:
+  // "Remove timezone text. People can adjust this later": Settings, Location).
   (function () {
     var z = '';
     try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-    if (!z) return;
-    document.getElementById('zone').value = z;
-    var line = document.getElementById('zoneLine');
-    line.textContent = 'Time zone: ' + z + ', from this computer.';
-    line.hidden = false;
+    if (z) document.getElementById('zone').value = z;
+  }());
+  // rouh.land's Terms are agreed to before Continue (8 December 2026). The name and password checks
+  // are password-rules.js's; this one only speaks when those let the form go.
+  (function () {
+    var box = document.getElementById('terms'), said = document.getElementById('termsMissing');
+    if (!box) return;
+    document.getElementById('passwordForm').addEventListener('submit', function (event) {
+      if (box.checked) return;
+      said.hidden = false;
+      box.setAttribute('aria-invalid', 'true');
+      if (!event.defaultPrevented) { event.preventDefault(); box.focus(); }
+    });
+    box.addEventListener('change', function () {
+      if (!box.checked) return;
+      said.hidden = true;
+      box.removeAttribute('aria-invalid');
+    });
   }());
  </script>
 
@@ -424,28 +459,76 @@
  {% if born %}<h2>Your Rouh is born!</h2>
  <dl class="facts">
   <div><dt>Name:</dt><dd class="nm rn">{{ name }}</dd></div>
-  <div><dt>Birthday:</dt><dd>{{ born_day }}, {{ born_time }} ({{ born_place }})</dd></div>{% if address %}
-  <div><dt>URL:</dt><dd><a class="host" href="https://{{ address }}/" target="_blank" rel="noopener">{{ address }}</a></dd></div>{% elif registered %}
-  <div><dt>URL:</dt><dd class="soon">on its way; it shows in Anatomy, Your Rouh</dd></div>{% endif %}
+  <div><dt>Birthday:</dt><dd>{{ born_day }}, {{ born_time }} ({{ born_place }})</dd></div>{% if rouh_id %}
+  <div><dt>ID:</dt><dd>{{ rouh_id }}</dd></div>{% elif registered %}
+  <div><dt>ID:</dt><dd class="soon">on its way; it shows in Anatomy, Your Rouh</dd></div>{% endif %}
  </dl>{% else %}<h2>Your {{ independent }} is ready</h2>
  <p class="lead">It runs on this computer only, with no {{ service }} account: no Gene Pool, relay address or other connected services.</p>{% if connected %}
  <p class="small">{{ service }} couldn't be reached just now, so it has no official name yet. Connect it later in Anatomy, Your Rouh, and {{ service }} gives it its birth and its name.</p>{% else %}
- <p class="small">Connect it to {{ service }} any time, in Anatomy, Your Rouh: it is born there and given its own name.</p>{% endif %}{% endif %}
- <p class="lead"><strong>It always answers to “Rouh”.</strong> Want to call it something else too? Give it a nickname. You can change it any time.</p>{% if problem %}
+ <p class="small">Connect it to {{ service }} any time, in Anatomy, Your Rouh: it is born there and given its own name.</p>{% endif %}{% endif %}{% if problem %}
  <div class="bad" role="alert"><p>{{ problem }}</p></div>{% endif %}
- <form method="post" action="/setup/born">
-  {% csrf_token %}
+ <form method="post" action="/setup/born" id="bornForm">
+  {% csrf_token %}{% if rouh_id %}
+  {% comment %} The address to reach it, the owner's own pick (Petar, 8 December 2026): one box that
+       reads as one address, the name typed in it and .rouh.page fixed after it. Optional: empty,
+       the ID's address is the one (`relay.choose_name`, and the born name always answers). {% endcomment %}
+  <div class="field">
+   <label for="access" id="accessLabel">Access URL</label>
+   <div class="joined{% if access_problem %} bad-box{% endif %}">
+    <input id="access" name="access" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+           maxlength="30" placeholder="your-name" value="{{ access }}" aria-describedby="accessDomain accessSaid"{% if access_problem %} aria-invalid="true"{% endif %}><span class="dom" id="accessDomain">.{{ relay_domain }}</span>
+   </div>
+   <p class="small{% if access_problem %} missing{% endif %}" id="accessSaid" role="status" data-empty="3 to 30 letters, digits or dashes. Leave it empty to use {{ rouh_id }}.{{ relay_domain }}.">{% if access_problem %}{{ access_problem }}{% elif access %}{{ access }}.{{ relay_domain }} is yours.{% else %}3 to 30 letters, digits or dashes. Leave it empty to use {{ rouh_id }}.{{ relay_domain }}.{% endif %}</p>
+  </div>{% endif %}
+  <p class="lead"><strong>It always answers to “Rouh”.</strong> Want to call it something else too? Give it a nickname. You can change it any time.</p>
   <div class="field">
    <label for="hNick">Nickname (optional)</label>
    <input id="hNick" name="nickname" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Ani" value="{{ names.nickname }}">
   </div>
-  <button type="submit">Next</button>
- </form>
+  <button type="submit">Next</button>{% if rouh_id %}
+  <p class="small">Next emails all of this to {% if owner_email %}<span class="to">{{ owner_email }}</span>{% else %}you{% endif %}, from {{ service }}.</p>{% endif %}
+ </form>{% if rouh_id %}
+ <script>
+  // The access name as it is typed: only what an address may hold, and whether it is free, from
+  // rouh.land through this Rouh (GET /api/settings/phone/name), a moment after the typing stops.
+  (function () {
+    var box = document.getElementById('access'), said = document.getElementById('accessSaid');
+    var wrap = box.parentNode, dom = '{{ relay_domain|escapejs }}', timer = 0, asked = '';
+    function show(text, kind) {
+      said.textContent = text;
+      said.className = 'small' + (kind === 'bad' ? ' missing' : kind === 'ok' ? ' free' : '');
+      wrap.classList.toggle('bad-box', kind === 'bad');
+      if (kind === 'bad') box.setAttribute('aria-invalid', 'true'); else box.removeAttribute('aria-invalid');
+    }
+    box.addEventListener('input', function () {
+      var plain = box.value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '');
+      if (plain !== box.value) { box.value = plain; }
+      clearTimeout(timer);
+      if (!plain) { show(said.dataset.empty, ''); return; }
+      if (plain.length < 3) { show('Use 3 to 30 letters, digits or dashes.', ''); return; }
+      show('Checking ' + plain + '.' + dom + '…', '');
+      timer = setTimeout(function () {
+        asked = plain;
+        fetch('/api/settings/phone/name?name=' + encodeURIComponent(plain), { credentials: 'same-origin' })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (got) {
+            if (asked !== box.value) return;
+            var d = got.d || {};
+            if (!got.ok) { show(d.error || 'The name could not be checked just now. Press Next to try it.', ''); return; }
+            if (d.available) show((d.address || plain + '.' + dom) + (d.yours ? ' is yours.' : ' is free.'), 'ok');
+            else show(d.why || (plain + '.' + dom + ' is taken. Try another.'), 'bad');
+          })
+          .catch(function () { show('The name could not be checked just now. Press Next to try it.', ''); });
+      }, 450);
+    });
+  }());
+ </script>{% endif %}
 
 {% elif screen == "brain" %}
  <h2>Choose the AI <span class="rn">{{ name }}</span> thinks with</h2>
  <p class="lead">Choose a company and paste its key. One is enough.</p>{% if works %}
  <p class="worked" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Your {{ works.name }} key works.</b> <span class="rn">{{ name }}</span> can think with {{ works.product }} now. Press Start talking, or add another company's key too.</span></p>{% endif %}
+ {% if kept %}<p class="worked" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>{{ kept.address }}</b> is your Rouh&rsquo;s address. {{ service }} is emailing it, with the rest, to {{ kept.to }}.</span></p>{% endif %}
  <div class="tiles">
   <a class="tile{% if keys.anthropic == 'ok' %} ok{% endif %}" href="/setup/brain/anthropic">{% if keys.anthropic == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
    <b>Anthropic</b><span>Claude, recommended</span>{% if keys.anthropic == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.anthropic %}<small>Key saved, ends {{ ends.anthropic }}</small>{% else %}<small>Chat and terminals</small>{% endif %}</a>
@@ -506,7 +589,6 @@
 
 {% elif screen == "key" %}
  <h2>Your {{ c.name }} key for <span class="rn">{{ name }}</span></h2>
- <p class="lead">Paste it in the box. No key yet? The steps show how, in about 10 minutes.</p>
  <div class="keycols">
   <section aria-labelledby="pasteHead">
    <h3 id="pasteHead">Paste your key</h3>{% if problem %}
@@ -519,15 +601,15 @@
    <form method="post" action="/setup/brain/{{ company }}" class="check">
     {% csrf_token %}
     <div class="field">
-     <label for="key">{% if state == "no_credit" or state == "ok" and ends %}Or paste another {{ c.name }} key{% else %}Your {{ c.name }} key, starting {{ c.starts }}{% endif %}</label>
+     {% comment %} No label on the screen for the first key (Petar, 8 December 2026): the heading says what
+          goes here and the box's own placeholder shows its shape; screen readers still hear it. {% endcomment %}
+     {% if state == "no_credit" or state == "ok" and ends %}<label for="key">Or paste another {{ c.name }} key</label>{% else %}<label for="key" class="sr-only">Your {{ c.name }} key, starting {{ c.starts }}</label>{% endif %}
      <input id="key" name="key" type="password" autocomplete="off" autocapitalize="none" autocorrect="off"
             spellcheck="false" placeholder="{{ c.starts }}…"{% if state != "no_credit" %} autofocus{% endif %}>
     </div>
     <button type="submit"{% if state == "no_credit" %} class="second"{% endif %}>Check it</button>
    </form>
    <div class="checking" id="checking" role="status" hidden><span class="spin" aria-hidden="true"></span><p>Checking with {{ c.name }}…</p></div>
-{% if not ends %}
-   <p class="small"><span class="rn">{{ name }}</span> needs a key to think and answer you, so this step can't be skipped.</p>{% endif %}
    <a class="back" href="/setup/brain">Back</a>
   </section>
   <section aria-labelledby="howHead">
