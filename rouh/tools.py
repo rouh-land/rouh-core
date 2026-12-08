@@ -3437,6 +3437,32 @@ class ToolRegistry:
             area="self", brief="Your apps and apps servers: list, check, deploy, restart, roll back",
         )
 
+        # The hosted Rouhs this Rouh made on rouh.land (`rouh/hosted_rouhs.py`). Petar, 8 December
+        # 2026: "make sure you have the tools to delete servers, not only create them".
+        self._own(
+            "hosted_rouhs",
+            "The hosted Rouhs made on rouh.land's control plane (each its own server, a cell named "
+            "c-...), such as a throwaway test Rouh made for a reviewer, reached as this Rouh, signed, with "
+            "no login: only the Creator Rouh may. list: each cell that is not deleted, with its state, "
+            "its note, when it was made, its last health and whether a customer has it. delete (cell, "
+            "approved_by): delete that cell for good - its server, its disk and everything on it - and "
+            "end what it costs; approved_by is who asked for it, in their words, with the day. Never a "
+            "customer's Rouh: rouh.land refuses one with an owner or a live sign-up. Nothing is kept: "
+            "there is no undo.",
+            {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list", "delete"]},
+                    "cell": {"type": "string", "description": "For delete: the cell's name, such as c-323ff6fe76b3."},
+                    "approved_by": {"type": "string", "description": (
+                        "For delete: who asked for it to be deleted, in their own words, with the day.")},
+                },
+                "required": ["action"],
+            },
+            self._hosted_rouhs,
+            area="self", brief="Hosted Rouhs on rouh.land: list, delete",
+        )
+
         # Cloudflare's zones (`rouh/cloudflare.py`). The owner types each zone's token into
         # Settings themself, so it never passes through a model; this says only whether one
         # is set, opens that page, and reads a zone by its name with the token kept for it.
@@ -18993,6 +19019,11 @@ class ToolRegistry:
         return (f"Shown on screen as card {card_id}. {tally['deployed']} of "
                 f"{tally['total']} are deployed, which is the only status that counts "
                 f"as done.\n{said}")
+
+    async def _hosted_rouhs(self, args, emit):
+        from . import hosted_rouhs
+
+        return await asyncio.to_thread(hosted_rouhs.tool, dict(args or {}))
 
     async def _apps(self, args, emit):
         from . import apps_hosting

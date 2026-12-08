@@ -1,0 +1,35 @@
+{
+  "id": "hosted-rouhs",
+  "name": "Hosted Rouhs",
+  "title": "Hosted Rouhs: the Rouhs made on rouh.land's control plane, each on its own server, listed and deleted by Rouh's own tool, with no login",
+  "aliases": [
+    "hosted rouh",
+    "delete the test rouh",
+    "take down the server",
+    "delete the server",
+    "test rouh",
+    "reviewer rouh",
+    "cells"
+  ],
+  "group": "machine",
+  "route": null,
+  "icon": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"13\" width=\"18\" height=\"7\" rx=\"1.5\"/><path d=\"M7 7.5h.01M7 16.5h.01\"/>",
+  "attaches_to": [],
+  "maturity": "lab",
+  "nav": {
+    "place": "none",
+    "opens": "press",
+    "press": "hosted_rouhs"
+  },
+  "touches": {
+    "permissions": [
+      "on the Creator Rouh only: asks rouh.land's control plane (POST /hosted/keeper/cells and /hosted/keeper/delete), signed with this Rouh's daily key, which rouh.land takes only from a release maker",
+      "lists the hosted Rouhs (cells) rouh.land keeps that are not deleted",
+      "deletes one cell for good on the owner's own words or yes (risky: deleting for good), with who asked kept on rouh.land; never a customer's Rouh, which rouh.land refuses"
+    ],
+    "accounts": [],
+    "tables": [],
+    "jobs": [],
+    "remove": "Delete rouh/hosted_rouhs.py, the hosted_rouhs tool and its _hosted_rouhs handler in rouh/tools.py, its names in job_policy.py, gates.py, toolsides.py and toolsearch.py, the hosted-rouhs entry in rouh/genes/owners.json, and this manifest. rouh.land's keeper addresses (rouh-land hosted/keeper_api.py) stay and answer nothing without a release maker's signature."
+  }
+}

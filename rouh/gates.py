@@ -65,6 +65,7 @@ NAMED = {
     "add_shared_drive_members": "sharing", "add_shared_calendar": "sharing",
     "delete_contact": "deleting", "delete_calendar_event": "deleting",
     "manage_drive_file": "deleting", "forget": "deleting", "synapse_delete": "deleting",
+    "hosted_rouhs": "deleting",
     "update_rouh": "server", "cloudflare": "server",
 }
 

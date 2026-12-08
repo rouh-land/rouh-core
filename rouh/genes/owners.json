@@ -4874,6 +4874,13 @@
     "rouh/static/app/new_here.js"
    ]
   },
+  "hosted-rouhs": {
+   "name": "Hosted Rouhs",
+   "what": "The Rouhs made on rouh.land's control plane, each on its own server, listed and deleted by Rouh's own tool, signed, with no login.",
+   "files": [
+    "rouh/hosted_rouhs.py"
+   ]
+  },
   "apps": {
    "name": "Apps",
    "what": "The apps Rouh builds and runs for the person, the apps servers they run on, setting one up on Hostinger, Hetzner, DigitalOcean or any Linux server, and managing each app.",
