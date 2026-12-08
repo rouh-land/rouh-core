@@ -18,7 +18,7 @@ All of it rides on the device's own signed socket (`rouh/device_socket.py`), nev
 
 * device -> Rouh, ``{"type": "event", "kind": ...}``:
   ``chats`` (the recent chats, for the panel's picker), ``chat_open {chat}`` (show this chat here;
-  "" is General), ``chat_close``, ``chat_say {chat, words, id, url?, title?}`` (chat "" or "new"
+  "" is General), ``chat_close``, ``chat_say {chat, words, id, url?, title?, tabs?}`` (chat "" or "new"
   starts a new chat), ``chat_permission {id, allow}`` (an answer to a tool's question), and
   ``chat_stop {chat}``.
 * Rouh -> device: ``{"type": "chats", "chats", "general"}``, ``{"type": "chat", "chat", "title",
@@ -238,6 +238,37 @@ def _with_tab(words: str, url: str, title: str) -> str:
                     f"the one at that address in your_browser's tabs; never guess a tab id.)")
 
 
+def _tab_line(t: object) -> str:
+    if not isinstance(t, dict):
+        return ""
+    url = str(t.get("url") or "")[:1000]
+    title = " ".join(str(t.get("title") or "").split())[:160]
+    if not url and not title:
+        return ""
+    return f"\"{title or url}\" ({url or 'no address yet'})"
+
+
+def _with_tabs(words: str, tabs: dict) -> str:
+    """The extension's tab context (0.2.1, Petar 8 December 2026: "yes, lets copy claude's way"): only
+    the title and address of the tab in front and of the tabs in the window's Rouh group. Being in the
+    group is the permission; Rouh reads a page only with your_browser, when the request needs it."""
+    active = tabs.get("active") if isinstance(tabs.get("active"), dict) else None
+    group = [g for g in (tabs.get("group") or []) if isinstance(g, dict)][:40]
+    lines = []
+    front = _tab_line(active)
+    if front:
+        lines.append(f"The tab in front: {front}, " + ("in Rouh's tab group." if active.get("in_group")
+                     else "NOT in Rouh's tab group, so you may not read or use it; ask me to press Add this tab."))
+    if group:
+        lines.append("Tabs in Rouh's tab group, which you may read and act on with your_browser:")
+        lines += ["- " + _tab_line(g) for g in group if _tab_line(g)]
+    else:
+        lines.append("No tab is in Rouh's tab group in that window.")
+    return words + ("\n\n(Said in the Rouh side panel of my Chrome. " + " ".join(lines[:1]) + ("\n" if len(lines) > 1 else "")
+                    + "\n".join(lines[1:]) + "\nRead a page only if my request needs it. Take a tab's id from "
+                    "your_browser's tabs; never guess a tab id. Never use a tab outside Rouh's tab group.)")
+
+
 async def on_say(rec: dict, frame: dict) -> None:
     """What the person typed in the panel, into the chat it is showing (a new one for "" or "new")."""
     from . import events, runtime, thoughts
@@ -265,7 +296,8 @@ async def on_say(rec: dict, frame: dict) -> None:
                       "new": asked in ("", "new")})
     url = str(frame.get("url") or "")[:1000]
     title = " ".join(str(frame.get("title") or "").split())[:160]
-    content = _with_tab(words, url, title)
+    tabs = frame.get("tabs")
+    content = _with_tabs(words, tabs) if isinstance(tabs, dict) else _with_tab(words, url, title)
     who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
     events.emit("chat.message_sent", who=who, actor="person", source="browser", chat_id=chat,
                 object_type="chat", object_id=chat, count=len(words),
