@@ -52,6 +52,7 @@ import hashlib
 import io
 import json
 import logging
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -692,7 +693,11 @@ INDEPENDENT = f"{INDEPENDENT_WORD} Rouh"
 #: (the web's, the terminal's `deploy/linux/wizard.py`, Rouh for Mac's through `web/setup_api.py`, and
 #: Windows', which is the web's) shows Independent with `SOON` on it and cannot choose it, and the setup
 #: addresses refuse it, so Connected is the only way through. A Rouh already Independent stays as it is.
-INDEPENDENT_OPEN = False
+#: The one exception is the stack test (tests/stack/settings.env), which sets ROUH_STACK_TEST_INDEPENDENT=1:
+#: it reaches no rouh.land, so a Connected first run there could never finish, and every one of its checks
+#: is written for a Rouh with no birth. From 4 to 8 December 2026 it could not get past /setup/connect, so
+#: no commit of main passed Tests on main and no release of Rouh went out. No installer sets it.
+INDEPENDENT_OPEN = os.environ.get("ROUH_STACK_TEST_INDEPENDENT", "").strip() == "1"
 #: The label on Independent while it is closed, the same words rouh.land's own site uses.
 SOON = "Coming soon"
 #: What setup says when something still asks for Independent.
