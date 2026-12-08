@@ -303,6 +303,11 @@ function goLink(n, href, cls) {
     a.rel = 'noopener noreferrer';
   }
   a.addEventListener('click', function (e) { e.stopPropagation(); follow(n, href); });
+  // On a computer an address of Rouh's own opens beside this page (`openBeside`): said on the link,
+  // as a pointer comes over it and to a screen reader, so nobody wonders whether their page goes.
+  if (besideFits() && href.charAt(0) === '/' && href.charAt(1) !== '/' && href.indexOf('/files/') !== 0 && !n.reload) {
+    a.title = 'Opens in its own tab, or the tab already showing it. This page stays as it is.';
+  }
   return a;
 }
 
@@ -638,7 +643,7 @@ function decisionIn(id) {
       }
       if (!NT.host) {
         NT.host = window.RouhDecision.fetchHost({
-          go: function (href) { closeList(); goToAddress(href); }
+          go: function (href) { closeList(); if (!openBeside(href)) goToAddress(href); }
         });
       }
       var node = window.RouhDecision.card(j.decision, NT.host, { place: 'context' });
@@ -704,12 +709,61 @@ function follow(n, href) {
   act(fresh().map(function (f) { return f.id; }), 'later');
   draw();
   if (n.run && !href) { n.run(); return true; }
-  return go(link, n);
+  return go(link, n, true);
+}
+
+/** Whether a press on a pop-up may leave this tab as it is and go somewhere else: on a computer,
+ *  yes; on a phone, or Rouh added to a home screen, there is one window, and it goes there. */
+function besideFits() {
+  var m = function (q) { return !!(window.matchMedia && window.matchMedia(q).matches); };
+  return !m('(display-mode: standalone)') && !m('(pointer: coarse)');
+}
+
+/** Rouh's own address `link`, opened without taking this tab: "I want to click that link, but I
+ *  don't want to overwrite my page. but I have this chat opened somewhere in the chrome. in some of
+ *  my groups. can chrome switch to that tab if it is still opened? and if not can it open it in a
+ *  new tab" (Petar, 8 December 2026). A page cannot bring another tab to the front; Rouh in Your
+ *  Browser can, and on this Rouh's own pages it marks `<html data-rouh-browser>` and takes the
+ *  address (rouh-land/rouh-browser, `src/rouhpage.js`, 0.1.2 and later): it switches to a tab already
+ *  showing it, in any window or tab group, or opens it in a new tab beside this one. Without the
+ *  extension, or with no answer from it, the address opens in a new tab. False when it is not for
+ *  here (a phone, or this tab already shows it), and the caller goes there in this tab.
+ *  @param {string} link */
+function openBeside(link) {
+  if (!besideFits()) return false;
+  var url;
+  try { url = new URL(link, location.href); } catch (err) { return false; }
+  if (url.origin !== location.origin) return false;
+  var here = function (u) { return (u.pathname.replace(/\/+$/, '') || '/') + u.search; };
+  if (here(url) === here(location)) return false;
+  var newTab = function () { window.open(url.href, '_blank'); };
+  if (!document.documentElement.hasAttribute('data-rouh-browser')) { newTab(); return true; }
+  var id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  var settled = false;
+  /** @param {boolean} ok */
+  var end = function (ok) {
+    if (settled) return;
+    settled = true;
+    window.removeEventListener('message', heard);
+    clearTimeout(wait);
+    // Still inside the press's few seconds, so the browser lets the new tab open.
+    if (!ok) newTab();
+  };
+  /** @param {MessageEvent} e */
+  var heard = function (e) {
+    var m = e.data;
+    if (e.source === window && m && m.source === 'rouh-browser' && m.id === id) end(!!m.ok);
+  };
+  window.addEventListener('message', heard);
+  var wait = setTimeout(function () { end(false); }, 1500);
+  window.postMessage({ source: 'rouh-page', op: 'open', id: id, url: url.href }, location.origin);
+  return true;
 }
 
 /** Going to where a notice leads, the one way for the column and the page (`RouhNoticesKit`).
- *  @param {string} link @param {{reload?: boolean}} n */
-function go(link, n) {
+ *  From a pop-up (`beside`) an address of Rouh's own opens beside this tab (`openBeside`).
+ *  @param {string} link @param {{reload?: boolean}} n @param {boolean} [beside] */
+function go(link, n, beside) {
   if (link.indexOf('/files/') === 0) {
     // A file of a task's by the signed link Rouh drew for it (`rouh/filelinks.py`), such as a
     // page made into a PDF (`rouh/page_pdf.py`): saved, never opened as a place in Rouh.
@@ -728,6 +782,7 @@ function go(link, n) {
     return true;
   }
   if (link.charAt(0) === '/' && link.charAt(1) !== '/') {
+    if (beside && !n.reload && !/[?&]costs=1(&|#|$)/.test(link) && openBeside(link)) return true;
     // The pages the server draws by itself (a case's trace, its files) are followed as plain
     // links, as `decision.js` does: Rouh's page has no place of its own for them. A case itself,
     // `/mail/case/<key>`, is Rouh's own since 15 October 2026. And a page behind a deploy goes
