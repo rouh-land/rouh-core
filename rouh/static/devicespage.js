@@ -91,6 +91,7 @@
 
   // --- what the page holds ---------------------------------------------------------------------------
   let DATA = { phones: [], grants: [], relay: {} };
+  let copiedAt = 0, copyFailed = false;         // when Copy pairing code was last pressed, so the button says Copied
   let pairing = null;       // {link, qr, expires_at, seconds, address}
   let renaming = null;      // a phone id
   let poll = null, tick = null;
@@ -129,9 +130,9 @@
       return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
     }
     if (pairing && pairing.expires_at > now() && inApp) return ["Pairing this phone with your Rouh. ", "The code works once, for 5 minutes."];
-    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, open it in Rouh for Mac, or paste it into Rouh in Your Browser. ", "It works once, for 5 minutes."];
+    if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, open it in Rouh for Mac, or copy it as the pairing code for Rouh in Your Browser. ", "It works once, for 5 minutes."];
     if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
-    if (!phones.length) return ["No phone or Mac is paired yet. ", "Add one to get Rouh's notifications and approve with Face ID, Touch ID or your fingerprint."];
+    if (!phones.length) return ["No phone or Mac is paired yet. ", "Pairing Rouh in Your Browser? Press Add phone or Mac, then Copy pairing code: no phone is needed. A phone or Mac gets Rouh's notifications and approves with Face ID, Touch ID or your fingerprint."];
     const off = phones.filter((p) => isPhone(p) && !p.push);
     if (off.length) {
       const p = off[0];
@@ -207,12 +208,12 @@
                 el("li", { text: "Confirm the phone here when it shows up." })),
           // A Mac cannot scan its own screen: Rouh for Mac takes the same code as a link.
           gone ? null : el("div", { class: "dv-mac" },
-            el("p", { class: "dv-clock-words", text: "Pairing this Mac or this browser? Open the code in Rouh for Mac, or copy it and paste it into Rouh in Your Browser:" }),
+            el("p", { class: "dv-clock-words", text: "Pairing this Mac or this browser? Open the code in Rouh for Mac, or copy the pairing code and paste it into the Pairing code box in Rouh in Your Browser:" }),
             el("div", { class: "dv-pair-actions" },
               el("a", { class: "dv-secondary", id: "dvOpenMac", href: pairing.link }, "Open in Rouh for Mac"),
-              el("button", { class: "dv-quiet-btn", type: "button", id: "dvCopyLink", onclick: copyLink }, "Copy link"))),
+              el("button", { class: "dv-secondary", type: "button", id: "dvCopyLink", onclick: copyLink }, now() - copiedAt < 4 ? (copyFailed ? "Could not copy" : "Copied") : "Copy pairing code"))),
           gone ? null : el("div", { class: "dv-clock" },
-            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone or Mac."),
+            el("p", { class: "dv-clock-words", id: "dvClockWords" }, el("strong", { text: clock(left) }), " left. Waiting for your phone, Mac or browser."),
             el("div", { class: "dv-bar", "aria-hidden": "true" }, el("span", { style: `transform: scaleX(${left / pairing.seconds})` }))),
           el("div", { class: "dv-pair-actions" },
             gone ? el("button", { class: "dv-primary", type: "button", onclick: start }, "Make a new code")
@@ -369,8 +370,16 @@
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(pairing.link);
-      toast("Copied. Paste it in Rouh for Mac's Pair with Rouh window, or in Rouh in Your Browser's side panel.");
-    } catch (e) { toast("Could not copy here: press Open in Rouh for Mac instead."); }
+      // The press says so where it was made, as well as in the toast (a phone may not see the toast);
+      // the box is drawn again every second, so the word is kept here.
+      copiedAt = now(); copyFailed = false;
+      drawPairing();
+      toast("Pairing code copied. Paste it in Rouh for Mac's Pair with Rouh window, or in the Pairing code box of Rouh in Your Browser.");
+    } catch (e) {
+      copiedAt = now(); copyFailed = true;
+      drawPairing();
+      toast("Could not copy here. Press Copy pairing code again, or Open in Rouh for Mac on a Mac.");
+    }
   }
 
   function drawTravel() {
