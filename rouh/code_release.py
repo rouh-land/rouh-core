@@ -167,6 +167,17 @@ def ran_throughout(commit: str, since: float, now: float, looks: list[dict]) -> 
 PASS_KEYS = {"rouh-mac-stack-1": "XyU09FKab+ZrKEvIfHSaYvnLF3F8FSOnIdX8frWCjiA="}
 
 
+def passed_on_site_commit() -> str:
+    """The commit rouh.land's signed record names as the newest of main that passed Tests on main, or ""."""
+    from . import code_update
+
+    with contextlib.suppress(Exception):
+        commit = str(code_update._get_json(f"{code_update.site()}/mac/code/newest.json").get("commit") or "")
+        if commit and passed_on_site(commit):
+            return commit
+    return ""
+
+
 def passed_on_site(commit: str) -> bool:
     """Whether rouh.land's signed record of the newest commit of main that passed Tests on main
     (/mac/code/newest.json, the one a new install starts from) names this very commit.
@@ -498,10 +509,16 @@ def newest_checked(since: str = "", points: list[dict] | None = None, now: float
     up = _git("rev-parse", "--verify", "-q", UPSTREAM).stdout.strip()
     if not up:
         return "", "rouh-core's main is not fetched here"
+    # rouh.land's signed record first, which needs no GitHub (`passed_on_site`): from 2 to 8 December 2026
+    # the Creator's unsigned reads of GitHub were refused (HTTPError, its 60 an hour shared with every
+    # run on the machine), so a release by hand could not be made even once main passed.
+    site = passed_on_site_commit()
     try:
-        passed = _passed_on_main()
-    except Exception as exc:  # noqa: BLE001 - said
-        return "", f"master's check results could not be read ({type(exc).__name__})"
+        passed = _passed_on_main() | ({site} if site else set())
+    except Exception as exc:  # noqa: BLE001 - said, unless the signed record names one
+        if not site:
+            return "", f"master's check results could not be read ({type(exc).__name__})"
+        passed = {site}
     why = "no commit on rouh-core's main newer than the release has passed master's Tests on main"
     for commit in _git("rev-list", "--first-parent", "--max-count=200", up).stdout.split():
         if since and not _contains(commit, since):
