@@ -4494,3 +4494,34 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"page": ["drop_anywhere", "edge_swipe", "tip_wait"]' in out
            and '"counted": true' in out and '"gone": false' in out and '"refused": false' in out,
            f"the first easy genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-fine")
+def build_fine(s: Stack) -> None:
+    """The page is told which are on, the workspace of Rouh's own code and what is switched off; a use is
+    counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_fine
+page = build_fine.for_page(who)
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"], "off": isinstance(page.get("off"), list),
+    "counted": build_fine.used(who, "colour_check", "checked", "/ 2 of 40 tokens"),
+    "refused": build_fine.used(who, "usual_lines", "checked", "x")}))
+"""))
+    expect('"brief_off", "colour_check", "dead_press", "usual_lines"' in out and '"code": "rouh"' in out
+           and '"off": true' in out and '"counted": true' in out and '"refused": false' in out,
+           f"the build fine genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-fond")
+def first_fond(s: Stack) -> None:
+    """The page is told which are on; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_fond
+page = first_fond.for_page(who)
+print(json.dumps({"page": sorted(page["on"]),
+    "counted": first_fond.used(who, "hash_task", "named", "task 7"),
+    "refused": first_fond.used(who, "chat_files", "named", "x")}))
+"""))
+    expect('"page": ["chat_files", "error_again", "hash_task", "plain_errors"]' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the first fond genes did not do what they should: {out[-600:]}")
