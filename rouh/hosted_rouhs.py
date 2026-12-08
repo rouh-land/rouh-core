@@ -14,7 +14,8 @@ which rouh.land takes only from a Rouh its settings name as a release maker, the
 
 - ``list`` reads the cells rouh.land keeps that are not deleted.
 - ``delete`` deletes one cell for good, by its name: its server, its disk and everything on it, and
-  the spend rouh.land counted for it ends (``ops.delete``, the very path of ``cells delete``). It
+  the spend rouh.land counted for it ends. rouh.land's web service has no network, so it queues the
+  same press as Delete for good on its admin page, which its runner does with ``cells delete``. It
   carries who asked, in their words (`approved_by`), which rouh.land keeps. It is risky, so a job's
   call runs only on the owner's own words for that job (`his_word`) or their yes; and rouh.land
   never deletes a customer's Rouh this way (an owner, or a sign-up not over).
@@ -124,9 +125,15 @@ def tool(args: dict) -> str:
             got = delete(args.get("cell"), args.get("approved_by"))
             if got.get("already"):
                 return f"{got.get('cell')} was already deleted; nothing more was done."
-            spent = f" It cost about EUR {got['spent_eur']} while it ran." if got.get("spent_eur") else ""
-            return (f"{got.get('cell')} is deleted for good on rouh.land: its server and everything on it "
-                    f"are gone and its spend has ended.{spent} Its address stops answering within a minute.")
+            if got.get("state") == "deleted":
+                return f"{got.get('cell')} is deleted for good on rouh.land: its server is gone and its spend has ended."
+            failed = (f" The last try had failed ({got['last_failed']}), so it is tried again."
+                      if got.get("last_failed") else "")
+            return (f"{got.get('cell')} is queued to be deleted for good on rouh.land (press {got.get('press')}, "
+                    f"{got.get('press_state') or 'queued'}): its runner deletes the server and everything on it "
+                    "and ends its spend, usually within a minute or two, as Delete for good on rouh.land's admin "
+                    f"page does.{failed} Ask list again: once it is gone it is no longer listed. Asking delete "
+                    "again says how the press stands and never deletes twice.")
     except Refused as exc:
         return f"Not done: {exc}"
     return "The actions are list and delete."
