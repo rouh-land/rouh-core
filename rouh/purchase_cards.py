@@ -153,7 +153,7 @@ def said_line(who) -> str:
     if row.issuing == "stripe":
         return (" Each purchase is paid with a new Stripe Issuing virtual card made for it alone, "
                 f"capped at its amount plus {int(ROOM * 100)}%, and cancelled once it is done.")
-    return " Purchases are paid with the vault's own cards (a card for each purchase is off)."
+    return " Purchases are paid with the vault's own cards, not with a new card for each purchase."
 
 
 # --- the limit -------------------------------------------------------------------------------

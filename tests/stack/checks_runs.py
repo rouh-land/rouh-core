@@ -5,6 +5,8 @@ which stands in for the owner's own ssh server: what reaches it comes back upper
 """
 from __future__ import annotations
 
+import re
+
 import smoke
 from smoke import Stack, check, expect
 
@@ -455,8 +457,12 @@ def tool_shell_sandbox(s: Stack) -> None:
 
 def _shell_sandbox(s: Stack) -> None:
     said = s.tool("server_health", {}).replace("\\", "")
-    box = said[said.rfind('"sandbox"'):]
-    expect('"on": true' in box and '"kind": "landlock"' in box and '"where": "worker"' in box,
+    # JSON until 6146d3a7 (2 December 2026), and since then the compact form every tool's result is
+    # given in (rouh/toolresults.py): "sandbox: on: true mode: required kind: landlock ... where: worker".
+    at = max(said.rfind('"sandbox"'), said.find("sandbox: "))
+    box = said[at:at + 700] if at >= 0 else ""
+    expect(re.search(r'"?on"?: true', box) and re.search(r'"?kind"?: "?landlock', box)
+           and re.search(r'"?where"?: "?worker', box),
            f"server_health does not say the worker's commands run sandboxed: {box[:400] or said[-400:]}")
     r = s.run("worker", "cat /run/one/sandbox.json")
     expect('"mode": "required"' in r.stdout and '"on": true' in r.stdout, f"the worker's box: {r.stdout or r.stderr}")
