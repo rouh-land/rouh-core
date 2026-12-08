@@ -1,0 +1,8 @@
+{
+  "commit": "0f892c9f6492df4358e9dc101cfb2f4e31220e5c",
+  "ref": "main",
+  "ok": false,
+  "result": "failure",
+  "at": "2026-12-08T01:10:18Z",
+  "run": "https://github.com/rouh-land/rouh-core/actions/runs/47959624513"
+}
