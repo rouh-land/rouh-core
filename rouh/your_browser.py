@@ -373,6 +373,10 @@ def _register() -> None:
     device_socket.on_event("grants", _on_grants)
     device_socket.on_event("online", _on_online)
     device_socket.on_event("say", _on_say)
+    # The panel shows and continues a chat of Rouh's (`rouh/panel_chats.py`, 8 December 2026).
+    from . import panel_chats
+
+    panel_chats.register()
 
 
 _register()
@@ -387,11 +391,11 @@ from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 _TOOL_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="your-browser")
 
 
-async def run_async(who, args: dict) -> dict:
+async def run_async(who, args: dict, chat: str = "") -> dict:
     import contextvars
 
     ctx = contextvars.copy_context()
-    return await asyncio.get_running_loop().run_in_executor(_TOOL_POOL, lambda: ctx.run(run, who, args))
+    return await asyncio.get_running_loop().run_in_executor(_TOOL_POOL, lambda: ctx.run(run, who, args, chat))
 
 
 ACTIONS = tuple(COMMANDS)
@@ -399,8 +403,28 @@ ACTIONS = tuple(COMMANDS)
 TYPING_WAIT_S = 16.0
 
 
-def run(who, args: dict) -> dict:
-    """One action of the ``your_browser`` tool. Returns {"words", "shot"?, "stop"?}. From a thread."""
+def chat_of(chat: str) -> dict:
+    """The chat a browser command is for: its id, title and the task that owns it ('' for none).
+
+    Petar, 8 December 2026: "the actions happen in the chat, not tasks". Every browser command carries the
+    chat it was asked from, and the task only through that chat. From a thread."""
+    if not chat:
+        return {"chat": "", "chat_title": "", "task": ""}
+    try:
+        from . import runtime
+
+        row = runtime.memory.chat(chat) or {}
+    except Exception:  # noqa: BLE001 - the command still goes, with the chat's id alone
+        row = {}
+    number = row.get("number")
+    return {"chat": _short(chat, 80), "chat_title": _short(row.get("title") or "", 120),
+            "task": str(number) if number is not None else ""}
+
+
+def run(who, args: dict, chat: str = "") -> dict:
+    """One action of the ``your_browser`` tool. Returns {"words", "shot"?, "stop"?}. From a thread.
+
+    `chat` is the chat whose turn called it: the command, its approval and its activity entry carry it."""
     from . import device_socket, mobile, mobile_commands
 
     args = args or {}
@@ -430,11 +454,14 @@ def run(who, args: dict) -> dict:
         "timeout": args.get("timeout"), "all_tabs": bool(args.get("all_tabs")) or None,
         "screenshot": bool(args.get("screenshot")) or None,
     }.items() if v not in (None, "")}
-    task = _short(args.get("task"), 20)
+    paired = chat_of(chat)
+    # The task is the chat's, when the chat is a task's; the model's own word only when it is not.
+    task = paired["task"] or _short(args.get("task"), 20)
     for attempt in (1, 2):
         try:
             got = mobile_commands.ask(who, cmd, payload, why=why or f"Rouh asks for {CATALOG[cmd]['ask']}",
                                       task=task, task_title=_short(args.get("task_title"), 120),
+                                      chat=paired["chat"], chat_title=paired["chat_title"],
                                       device_id=rec["id"], wait_s=TIMEOUTS.get(cmd, 30.0))
         except mobile.Refused as exc:
             return {"words": exc.words, "ours": True}

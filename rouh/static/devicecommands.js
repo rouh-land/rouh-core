@@ -141,7 +141,7 @@
     const rows = all ? acts : acts.slice(0, SHOWN);
     const box = el("details", { class: "dv-perms dv-acts", open: openActs.has(p.id) },
       el("summary", {}, "What Rouh asked lately ", el("span", { class: "dv-count",
-        text: last ? `${today} today; last: ${last.words.split(",")[0]}, ${last.state_words.toLowerCase()}, ${ago(last.at)}` : "nothing yet" })),
+        text: last ? `${today} today; last: ${last.words.split(",")[0]}, ${last.state_words.toLowerCase()}, ${ago(last.at)}${last.chat_title ? `, in the chat ${last.chat_title}` : ""}` : "nothing yet" })),
       acts.length ? el("ol", { class: `dv-act-list${all ? " dv-act-scroll" : ""}`, tabindex: all ? "0" : null,
         "aria-label": all ? `All ${acts.length} requests, scrolls inside` : null }, ...rows.map((x) => {
         const on = d.grants[x.name] && d.grants[x.name] !== "off" && x.state !== "approval";
@@ -154,9 +154,12 @@
           (x.summary || x.error) ? el("p", { class: `dv-act-got${x.error ? " dv-bad-text" : ""}`, text: x.summary || x.error }) : null,
           x.extra && (x.extra.site || x.extra.title) ? el("p", { class: "dv-dim", text: [x.extra.title, x.extra.site].filter(Boolean).join(" - ") }) : null,
           x.state === "approval" && x.decision ? el("p", { class: "dv-dim", text: `Decision ${x.decision}: approve it in the notification on your phone, with Face ID.` }) : null,
-          (x.task_path || on) ? el("div", { class: "dv-act-do" },
-            x.task_path ? el("a", { class: "dv-act-task", href: x.task_path }, `Task ${x.task}${x.task_title ? `: ${x.task_title}` : ""}`) : null,
-            on ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => setMode(p, c, "off", d.grants[x.name]) }, "Turn off") : null) : null);
+          (x.chat_path || x.task_path || on) ? el("div", { class: "dv-act-do" },
+            // The chat it was asked from first: the work happens in the chat, and reaches a task through it.
+            x.chat_path ? el("a", { class: "dv-act-task", href: x.chat_path }, `In the chat ${x.chat_title || ""}`.trim() + (x.task ? `, task ${x.task}` : "")) : null,
+            x.task_path && !x.chat_path ? el("a", { class: "dv-act-task", href: x.task_path }, `Task ${x.task}${x.task_title ? `: ${x.task_title}` : ""}`) : null,
+            on ? el("button", { class: "dv-quiet-btn", type: "button", title: `Rouh may no longer ${String(x.words || x.name).toLowerCase()} on this device`,
+              onclick: () => setMode(p, c, "off", d.grants[x.name]) }, "Turn this off") : null) : null);
       })) : el("p", { class: "dv-dim dv-act-empty", text: p.platform === "chrome" ? "When Rouh asks this browser for anything - to read a page, click or type on a site you allowed - each request shows here: when, why, and what came back."
         : `When Rouh asks this ${thing(p)} for anything - its status, a photo, a contact - each request shows here: when, why, and what came back.` }),
       acts.length > SHOWN ? el("button", { class: "dv-quiet-btn dv-more", type: "button", "aria-expanded": all ? "true" : "false",

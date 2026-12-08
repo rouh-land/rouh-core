@@ -350,6 +350,10 @@ class DeviceSocket(AsyncWebsocketConsumer):
         if self.device_id and _live.get(self.device_id) is self:
             del _live[self.device_id]
             _event_for(self.device_id).clear()
+            with contextlib.suppress(Exception):
+                from . import panel_chats
+
+                panel_chats.forget(self.device_id)
             for got in list(_pending.values()):
                 if got["device"] == self.device_id and not got["future"].done():
                     got["future"].set_result({"ok": False, "code": "offline",

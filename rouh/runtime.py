@@ -66,7 +66,7 @@ from .google_audit import WriteLog
 from .google_oauth import GoogleAuth
 from .google_store import GoogleStore
 from .mailboxes import MailboxAuth, MailboxStore
-from . import dbwork, devices, walllive
+from . import dbwork, devices, panel_chats, walllive
 from . import gates
 from . import code_update
 from . import modelstandard, turntrace
@@ -3203,6 +3203,8 @@ class Hub:
             if other.session_id != row["chat"] and row["chat"] not in other.beside:
                 continue
             await other.emit(row)
+        # And a browser's side panel showing this chat (`rouh/panel_chats.py`).
+        panel_chats.forward(row)
 
 
 def chat_snapshot(active: str | None = None, tip: str = "") -> dict:
@@ -4490,6 +4492,8 @@ class Turn:
         for tab in (self.one_screen() if message.get("type") in self.ONE_SCREEN
                     else self.tabs()):
             await tab.send(message)
+        # And the side panel of Rouh in Your Browser, when it is showing this chat (`rouh/panel_chats.py`).
+        panel_chats.forward(message)
 
     async def say_state(self, value: str) -> None:
         """Tell the thread's tabs what this turn is doing now."""

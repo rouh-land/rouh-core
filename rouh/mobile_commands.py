@@ -308,7 +308,8 @@ def _event(cmd: dict, what: str) -> None:
                     actor="rouh" if what == "asked" else "person", source="server",
                     object_type="phone_command", object_id=cmd["id"],
                     props={"command": cmd.get("name"), "what": what, "state": cmd.get("state"),
-                           "device": cmd.get("device_id"), "task": cmd.get("task") or ""})
+                           "device": cmd.get("device_id"), "task": cmd.get("task") or "",
+                           "chat": cmd.get("chat") or ""})
     except Exception:  # noqa: BLE001 - an event is never worth an error
         log.debug("phone command event not kept", exc_info=True)
 
@@ -341,6 +342,8 @@ def shown(cmd: dict) -> dict:
                             else STATE_WORDS.get(cmd.get("state"), cmd.get("state") or "")),
             "why": cmd.get("why") or "", "task": cmd.get("task") or "", "task_title": cmd.get("task_title") or "",
             "task_path": _task_path(cmd.get("task") or ""),
+            "chat": cmd.get("chat") or "", "chat_title": _chat_title_now(cmd),
+            "chat_path": _chat_path(cmd.get("chat") or ""),
             "at": cmd.get("created_at"), "done_at": cmd.get("done_at"),
             "summary": cmd.get("summary") or "", "error": cmd.get("error") or "",
             "file": ({"id": cmd["file"].get("id"), "name": cmd["file"].get("name")}
@@ -350,6 +353,35 @@ def shown(cmd: dict) -> dict:
             # What another device kind wants shown under the summary (a site, a page title).
             "extra": ({k: _short(v, 200) for k, v in (cmd.get("data") or {}).get("show", {}).items()}
                       if isinstance((cmd.get("data") or {}).get("show"), dict) else None)}
+
+
+def _chat_title_now(cmd: dict) -> str:
+    """The chat's name as it is now (a chat is named after its first exchange), else as it was asked."""
+    chat = cmd.get("chat") or ""
+    if not chat:
+        return ""
+    try:
+        from . import conversations
+
+        row = conversations.chat(chat)
+        if row and row.get("title"):
+            return str(row["title"])
+    except Exception:  # noqa: BLE001 - the name it had when it was asked
+        pass
+    return cmd.get("chat_title") or ""
+
+
+def _chat_path(chat: str) -> str:
+    """The address of the chat a command was asked from, or ''."""
+    if not chat:
+        return ""
+    try:
+        from . import addressing
+
+        got = addressing.url_for("chat", chat)
+        return "" if got == "/" else got
+    except Exception:  # noqa: BLE001 - the row still shows, without its link
+        return ""
 
 
 def _task_path(task: str) -> str:
@@ -385,6 +417,10 @@ def _body_of(rec: dict, cmd: dict) -> dict:
             "grants_version": int(rec.get("grants_version") or 1)}
     if cmd.get("approval"):
         body["approval"] = cmd["approval"]
+    if cmd.get("chat"):
+        # Only when there is one, so a command to a device that has never heard of chats is as it was.
+        body["chat"] = cmd["chat"]
+        body["chat_title"] = cmd.get("chat_title") or ""
     text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return {"body": text, "sig": _sign(rec, "rouh-cmd-v1", text)}
 
@@ -420,7 +456,7 @@ def _push(rec: dict, cmd: dict, *, wake: bool) -> bool:
 
 def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = "", task_title: str = "",
         device_id: str = "", wait: bool = True, by: str = "rouh", scope: str = "",
-        wait_s: float | None = None) -> dict:
+        wait_s: float | None = None, chat: str = "", chat_title: str = "") -> dict:
     """Ask the person's phone for something. What came back, or where it stands, as `shown`.
 
     A background command that is allowed is sent silently and waited for (`WAIT_S`); one that asks
@@ -438,6 +474,8 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
            "org_id": rec["org_id"], "name": name, "args": _clean_args(name, args or {}),
            "why": _short(why, 300), "task": _short(task, 20), "task_title": _short(task_title, 120),
            "created_at": now, "by": by, "mode": mode, "snoozes": 0, "scope": _short(scope, 120),
+           # The chat it was asked from (the browser's, since 8 December 2026): the chat is where it happens.
+           "chat": _short(chat, 80), "chat_title": _short(chat_title, 120),
            "expires_at": now + LIFE_S["write" if c["kind"] == "write" else "screen" if c.get("screen") else "bg"]}
     if mode == OFF:
         cmd.update(state=REFUSED, done_at=now, error=f"\u201c{c['words']}\u201d is off for this phone on the Devices page.")

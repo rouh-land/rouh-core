@@ -1,0 +1,340 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A chat of Rouh's, shown and continued in the side panel of Rouh in Your Browser.
+
+Petar, 8 December 2026 (task 219): "the actions happen in the chat, not tasks. so if I ever asked
+something from a chat, it should be paired with the chat not the task. chat can update then the task
+as usual. ... if a chat is going on in rouh, and we need to open the extension to browse a site, maybe
+the entire chat should be able to render in the extension and I should be able to continue the chat
+from there. actually I am not wondering, I am sure I want it this way"
+
+So the extension's side panel is one more screen of a chat, beside Rouh's own pages: it is handed the
+chat's history when it opens it, then everything a turn of that chat sends (the words as they are
+written, the tool lines, the questions a tool asks before it runs, Stop), and what is typed in the
+panel goes into that same chat, as a turn of it or, while one is answering, into the answer being
+written. Every browser command a turn sends carries its chat (`your_browser.run`), so the extension
+knows which chat each of its tabs belongs to and opens that chat when the panel is opened on one.
+
+All of it rides on the device's own signed socket (`rouh/device_socket.py`), never on a cookie:
+
+* device -> Rouh, ``{"type": "event", "kind": ...}``:
+  ``chats`` (the recent chats, for the panel's picker), ``chat_open {chat}`` (show this chat here;
+  "" is General), ``chat_close``, ``chat_say {chat, words, id, url?, title?}`` (chat "" or "new"
+  starts a new chat), ``chat_permission {id, allow}`` (an answer to a tool's question), and
+  ``chat_stop {chat}``.
+* Rouh -> device: ``{"type": "chats", "chats", "general"}``, ``{"type": "chat", "chat", "title",
+  "task", "transcript", "running"}`` (a snapshot), ``{"type": "chat_live", "chat", "m"}`` (one message
+  of a turn, or a person's words from another screen, in the page's own protocol), and
+  ``{"type": "chat_said", "id", "chat", "ok", "why"?}`` (a panel message taken, and which chat it
+  went to).
+
+Only the owner of this Rouh may do any of it, the same rule as the panel's old "Tell Rouh", which
+went into General (`your_browser._on_say`, kept for extension 0.1.x).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+import uuid
+
+log = logging.getLogger("rouh.panel_chats")
+
+#: Which chat each device's panel is showing now. One chat per panel.
+_watching: dict[str, str] = {}
+
+#: The messages of a turn a panel draws. Everything else (the canvas, audio, cards) is the web page's.
+LIVE = {"assistant_delta", "assistant_done", "assistant_retract", "transcript_add", "tool_start",
+        "tool_update", "tool_end", "state", "turn_end", "permission_ask", "permission_done",
+        "permission_gone", "stopped", "error", "steer_taken"}
+#: The most of a tool's input or summary a panel is sent: it draws a line, not the call.
+TOOL_MOST = 1500
+HISTORY = 60
+RECENT = 15
+
+
+def watching(device_id: str) -> str:
+    return _watching.get(device_id, "")
+
+
+def forget(device_id: str) -> None:
+    _watching.pop(device_id, None)
+
+
+def _slim(message: dict) -> dict:
+    out = {k: v for k, v in message.items() if k not in ("attachments", "results", "output", "trace", "usage", "spent")}
+    for k in ("input", "summary", "detail", "what"):
+        v = out.get(k)
+        if v is None or isinstance(v, (int, float, bool)):
+            continue
+        text = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, default=str)
+        if len(text) > TOOL_MOST:
+            out[k] = text[:TOOL_MOST] + "…"
+    if isinstance(message.get("attachments"), list):
+        out["files"] = len(message["attachments"])
+    return out
+
+
+def forward(message: dict) -> None:
+    """One message of a chat, to every panel showing that chat. From the event loop; never raises."""
+    if not _watching or not isinstance(message, dict):
+        return
+    chat = str(message.get("chat") or "")
+    if not chat or message.get("type") not in LIVE or message.get("orb_only"):
+        return
+    devices = [d for d, c in list(_watching.items()) if c == chat]
+    if not devices:
+        return
+    from . import device_socket
+
+    frame = {"type": "chat_live", "chat": chat, "m": _slim(message)}
+    for d in devices:
+        try:
+            if not device_socket.online(d):
+                forget(d)
+                continue
+            device_socket.send_frame(d, frame)
+        except Exception:  # noqa: BLE001 - a panel never breaks a turn
+            log.debug("a chat message could not reach panel %s", d, exc_info=True)
+
+
+# --- what the panel asks ------------------------------------------------------------------------
+
+
+async def _owner_ok(rec: dict) -> bool:
+    from . import runtime
+
+    owner = await asyncio.to_thread(runtime.chat_app_hub.owner)
+    return (owner is not None and str(owner.user_id) == str(rec["user_id"])
+            and str(owner.org_id) == str(rec["org_id"]))
+
+
+async def _send(rec: dict, frame: dict) -> None:
+    from . import device_socket
+
+    await asyncio.to_thread(device_socket.send_frame, rec["id"], frame)
+
+
+NOT_OWNER = "Chats in the side panel are for the owner of this Rouh. Write in Rouh itself."
+
+
+def row_of(chat: dict, general: str) -> dict:
+    return {"id": chat["id"], "title": chat.get("title") or "New chat",
+            "task": str(chat.get("number") or "") if chat.get("number") is not None else "",
+            "at": chat.get("updated_at"), "general": chat["id"] == general}
+
+
+def recent() -> dict:
+    """The chats the picker offers: General first, then the newest. From a thread."""
+    from . import runtime
+
+    general = runtime.memory.ensure_general()
+    rows = runtime.memory.chats()
+    out, seen = [], set()
+    for c in [r for r in rows if r.get("id") == general] + rows:
+        if c["id"] in seen:
+            continue
+        seen.add(c["id"])
+        out.append(row_of(c, general))
+        if len(out) >= RECENT:
+            break
+    return {"type": "chats", "chats": out, "general": general}
+
+
+def _line(row: dict) -> dict | None:
+    """One row of the history, as the panel draws it: who, the words, and its tool lines."""
+    role = row.get("role")
+    if role not in ("user", "assistant"):
+        return None
+    text = str(row.get("text") or "")
+    out = {"id": row.get("id"), "role": role, "text": text[:20000], "ts": row.get("ts")}
+    if row.get("notice") or row.get("note"):
+        out["note"] = True
+    if row.get("attachments"):
+        out["files"] = len(row["attachments"])
+    if isinstance(row.get("parts"), list):
+        # An answer as the page drew it live: its words and the tool lines between them (`memory._parts`).
+        parts = []
+        for p in row["parts"][:80]:
+            if not isinstance(p, dict):
+                continue
+            if p.get("text"):
+                parts.append({"kind": "text", "text": str(p["text"])[:20000]})
+            for c in (p.get("tools") or [])[:40]:
+                if isinstance(c, dict):
+                    parts.append({"kind": "tool", "name": str(c.get("name") or ""), "done": True,
+                                  "ok": c.get("ok") is not False, "summary": str(c.get("summary") or "")[:300],
+                                  "detail": str(c.get("input") or "")[:300]})
+        if parts:
+            out["parts"] = parts
+    if not text and not out.get("parts") and not out.get("files"):
+        return None
+    return out
+
+
+def snapshot(chat: str) -> dict | None:
+    """A chat as a panel opens it, or None when there is no such chat. From a thread."""
+    from . import runtime
+
+    general = runtime.memory.ensure_general()
+    chat = chat or general
+    if not runtime.chat_is_there(chat):
+        return None
+    row = runtime.memory.chat(chat) or {}
+    if row.get("draft"):
+        return None
+    lines = [x for x in (_line(r) for r in runtime.memory.transcript(chat, HISTORY)) if x]
+    turn = runtime.Turns.of(chat)
+    running = None
+    if turn is not None:
+        pic = turn.picture()
+        running = {"turn_id": pic.get("turn_id"), "state": pic.get("state"), "said": pic.get("said") or "",
+                   "asked": pic.get("asked") or ""}
+    asks = []
+    try:
+        for a in runtime.tools.gate.asks():
+            asks.append({"id": a.get("id"), "name": a.get("name"), "question": a.get("question"),
+                         "what": a.get("what"), "detail": str(a.get("detail") or "")[:TOOL_MOST]})
+    except Exception:  # noqa: BLE001 - the chat still opens
+        log.debug("the waiting questions could not be read", exc_info=True)
+    return {"type": "chat", "chat": chat, "title": row.get("title") or "New chat",
+            "task": str(row.get("number") or "") if row.get("number") is not None else "",
+            "general": chat == general, "transcript": lines, "running": running,
+            "asks": asks if running else []}
+
+
+async def on_chats(rec: dict, frame: dict) -> None:
+    if not await _owner_ok(rec):
+        await _send(rec, {"type": "chats", "chats": [], "general": "", "why": NOT_OWNER})
+        return
+    await _send(rec, await asyncio.to_thread(recent))
+
+
+async def on_open(rec: dict, frame: dict) -> None:
+    if not await _owner_ok(rec):
+        await _send(rec, {"type": "chat", "chat": "", "why": NOT_OWNER, "transcript": []})
+        return
+    asked = str(frame.get("chat") or "")[:200]
+    snap = await asyncio.to_thread(snapshot, asked)
+    if snap is None:
+        await _send(rec, {"type": "chat", "chat": asked, "gone": True, "transcript": [],
+                          "why": "That chat is not there any more."})
+        return
+    _watching[rec["id"]] = snap["chat"]
+    await _send(rec, snap)
+
+
+async def on_close(rec: dict, frame: dict) -> None:
+    forget(rec["id"])
+
+
+def _with_tab(words: str, url: str, title: str) -> str:
+    if not url:
+        return words
+    # The panel names the tab by its title and address, not its number: a model that guessed a number
+    # got "That tab is closed" (task 220, step 220-07), so it is told where the number is.
+    return words + (f"\n\n(Said in the Rouh side panel of my Chrome, about the tab \"{title or url}\" "
+                    f"({url}), which is now in Rouh's tab group: use your_browser on it. Its tab id is "
+                    f"the one at that address in your_browser's tabs; never guess a tab id.)")
+
+
+async def on_say(rec: dict, frame: dict) -> None:
+    """What the person typed in the panel, into the chat it is showing (a new one for "" or "new")."""
+    from . import events, runtime, thoughts
+    from .tenancy import Identity
+
+    ident = str(frame.get("id") or "")[:40]
+    words = str(frame.get("words") or "").replace("\r", "").strip()[:8000]
+    if not words:
+        return
+    if not await _owner_ok(rec):
+        await _send(rec, {"type": "chat_said", "id": ident, "ok": False, "why": NOT_OWNER})
+        return
+    asked = str(frame.get("chat") or "")[:200]
+    if asked in ("", "new"):
+        chat = await asyncio.to_thread(runtime.memory.new_chat)
+        await runtime.announce_chats()
+    elif await asyncio.to_thread(runtime.chat_is_there, asked):
+        chat = asked
+    else:
+        await _send(rec, {"type": "chat_said", "id": ident, "ok": False, "chat": asked,
+                          "why": "That chat is not there any more. Pick another one."})
+        return
+    _watching[rec["id"]] = chat
+    await _send(rec, {"type": "chat_said", "id": ident, "ok": True, "chat": chat,
+                      "new": asked in ("", "new")})
+    url = str(frame.get("url") or "")[:1000]
+    title = " ".join(str(frame.get("title") or "").split())[:160]
+    content = _with_tab(words, url, title)
+    who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
+    events.emit("chat.message_sent", who=who, actor="person", source="browser", chat_id=chat,
+                object_type="chat", object_id=chat, count=len(words),
+                props={"files": 0, "voice": False, "messages_n": 1})
+    running = runtime.Turns.of(chat)
+    steer = "s" + uuid.uuid4().hex[:12] if running is not None else ""
+    # On every screen in the chat (Rouh's own pages and this panel), as a message from another device is.
+    await runtime.Hub.mirror(None, "user", words, [], chat=chat, steer=steer)
+    from .tenancy import SPEAKER
+
+    speaker_was = SPEAKER.set(who)
+    how_was = thoughts.HOW.set("typed")
+    try:
+        await thoughts.keep_prefixed(who, words, chat)
+        if running is not None and running.wait_in(content, sid=steer, text=words, files=[], by=None):
+            return
+        await runtime.Turns.start(chat, content, asked_by=None, speak=False, answer_now=True)
+    except Exception:  # noqa: BLE001 - said on the panel, never silent
+        log.exception("a side-panel message could not be answered in chat %s", chat)
+        await _send(rec, {"type": "chat_live", "chat": chat, "m": {
+            "type": "error", "chat": chat, "fatal": False, "at": time.time(),
+            "message": "Something went wrong on Rouh's side while answering that. Ask again, here or in Rouh."}})
+    finally:
+        thoughts.HOW.reset(how_was)
+        SPEAKER.reset(speaker_was)
+
+
+async def on_permission(rec: dict, frame: dict) -> None:
+    """The person answered a tool's question in the panel. Any screen of theirs may: it is one chat."""
+    from . import runtime
+
+    if not await _owner_ok(rec):
+        return
+    ask_id = str(frame.get("id") or "")[:40]
+    if not runtime.tools.gate.answer(ask_id, bool(frame.get("allow"))):
+        chat = watching(rec["id"])
+        await _send(rec, {"type": "chat_live", "chat": chat, "m": {"type": "permission_gone", "id": ask_id,
+                                                                    "chat": chat}})
+
+
+async def on_stop(rec: dict, frame: dict) -> None:
+    """Stop, pressed in the panel: the same flag as Rouh's own Stop (`rouh/stopping.py`)."""
+    from . import runtime, stopping
+
+    if not await _owner_ok(rec):
+        return
+    chat = str(frame.get("chat") or "") or watching(rec["id"])
+    if not chat or not await asyncio.to_thread(runtime.chat_is_there, chat):
+        return
+    stopped = stopping.stops.stop(chat)
+    message = {"type": "stopped", "turns": stopped, "chat": chat}
+    for tab in list(runtime.Hub.sockets):
+        if tab.session_id == chat:
+            try:
+                await tab.emit(message)
+            except Exception:  # noqa: BLE001
+                pass
+    forward(message)
+
+
+def register() -> None:
+    from . import device_socket
+
+    device_socket.on_event("chats", on_chats)
+    device_socket.on_event("chat_open", on_open)
+    device_socket.on_event("chat_close", on_close)
+    device_socket.on_event("chat_say", on_say)
+    device_socket.on_event("chat_permission", on_permission)
+    device_socket.on_event("chat_stop", on_stop)
+
+
+__all__ = ["forward", "recent", "register", "snapshot", "watching"]
