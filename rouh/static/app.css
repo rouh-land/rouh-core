@@ -14123,3 +14123,19 @@ body.chat-free .crumb #incogBtn { display: none !important; }
     border-radius: 999px; font-size: 12.5px; }
   .col-chat:has(#chatTabs[hidden]) .fond-files-bar > .ctl::after { content: ''; position: absolute; inset: -6px 0; }
 }
+
+/* The Chrome tabs paired with this chat (app/composer_extras.js), a quiet line over the box. */
+.browser-pairs { display: grid; gap: 2px; margin: 0 0 6px; padding: 0 4px; }
+.browser-pairs .bp-row { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--dim); min-width: 0; }
+.browser-pairs .bp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.browser-pairs .bp-words { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; padding: 4px 0; }
+.browser-pairs .bp-title { color: var(--text); }
+.browser-pairs .bp-unpair { flex: none; min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.browser-pairs .bp-unpair:hover { color: var(--text); border-color: var(--accent); }
+.browser-pairs .bp-unpair:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Clear of the round orb button that sits at the bottom left of the conversation, at every width. */
+.browser-pairs { padding: 0 8px 0 172px; }
+.browser-pairs .bp-row { justify-content: flex-end; }
+.browser-pairs .bp-words { flex: 0 1 auto; }
+.browser-pairs .bp-lead-short { display: none; }
+@media (max-width: 600px) { .browser-pairs .bp-lead { display: none; } .browser-pairs .bp-lead-short { display: inline; } .browser-pairs { padding-left: 150px; } }

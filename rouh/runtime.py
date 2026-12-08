@@ -7085,6 +7085,21 @@ class Session:
                 await self.emit({"type": "conflict_gone", "id": str(msg.get("id") or ""),
                                  "why": got.get("why") or "it has already been answered"})
 
+        elif kind == "browser_pairs":
+            # Which Chrome tabs are paired with the chat on this page (`rouh/panel_chats.py`), drawn over the box.
+            chat = str(msg.get("chat") or "")[:80] or self.session_id
+            await self.emit({"type": "browser_pairs", "chat": chat, "tabs": panel_chats.pairs_of(chat)})
+
+        elif kind == "browser_unpair":
+            # Unpair a Chrome tab from this chat, from Rouh's side: the extension forgets it too.
+            me = self.me
+            ok = me is not None and panel_chats.unpair(
+                str(me.user_id), str(me.org_id), str(msg.get("device") or "")[:80],
+                int(msg.get("tab") or 0) if str(msg.get("tab") or "").isdigit() else 0, str(msg.get("chat") or "")[:80])
+            if not ok:
+                await self.emit({"type": "browser_pairs", "chat": str(msg.get("chat") or ""),
+                                 "tabs": panel_chats.pairs_of(str(msg.get("chat") or ""))})
+
         elif kind == "permission_answer":
             # A gated tool asked the person something and they pressed a
             # button (rouh/permissions.py). Any signed-in tab may answer:

@@ -160,6 +160,8 @@ export interface ServerMessages {
   permission_done: { id: string; answer: string; timed_out?: boolean; where: string; };
   /** A question answered on another screen is gone from this one. */
   permission_gone: { id: string; };
+  /** The Chrome tabs paired with a chat through Rouh in Your Browser (`rouh/panel_chats.py`): drawn over the box (app/composer_extras.js). */
+  browser_pairs: { chat: string; tabs: { device: string; tab: number; title: string; }[]; };
   /** The model opened or closed a panel, or the orb (`set_panels`). The
    *  transcript is `transcript`, never `chat`: every message carries `chat`
    *  as the id of the chat it belongs to. */
@@ -271,6 +273,10 @@ export interface ClientMessages {
   /* Read by the server, and not in PROTOCOL.md's table until 5 October 2026. */
   /** Allow or refuse what a tool asked (`permission_ask`). */
   permission_answer: { id: string; allow: boolean; };
+  /** Which Chrome tabs are paired with this chat; answered with `browser_pairs`. */
+  browser_pairs: { chat: string; };
+  /** Unpair a Chrome tab from this chat; the extension forgets it too. */
+  browser_unpair: { chat: string; device: string; tab: number; };
 }
 
 /** Anything that belongs to one thread says which, and a turn's messages which

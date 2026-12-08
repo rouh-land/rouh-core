@@ -1232,6 +1232,9 @@ with {% asset %}, which gives it its hashed address.
     {% comment %} One block, not a box with buttons beside it: the text sits on the top
          line, every control on the bottom line, and clicking anywhere on the
          background puts the cursor back in the text. {% endcomment %}
+    {% comment %} The Chrome tabs paired with this chat through Rouh in Your Browser, with Unpair
+         (Petar, 8 December 2026; app/composer_extras.js, rouh/panel_chats.py). Hidden when there is none. {% endcomment %}
+    <div class="browser-pairs" id="browserPairs" hidden role="status" aria-live="polite"></div>
     <form class="composer" id="composer" autocomplete="off">
       <div id="dictationNote" class="dictation-note" role="status" hidden>
         Dictating. Pauses will not end your turn.

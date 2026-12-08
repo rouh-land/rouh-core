@@ -950,6 +950,10 @@ function handleMessage(m) {
       // Rouh changed the page open beside the chat (app/runs.js draws it again).
       window.dispatchEvent(new CustomEvent('rouh:page-changed', { detail: m }));
       break;
+    case 'browser_pairs':
+      // The Chrome tabs paired with a chat (app/composer_extras.js draws the line over the box).
+      window.dispatchEvent(new CustomEvent('rouh:browser-pairs', { detail: m }));
+      break;
     case 'chat_model':
       // Cheap, Smart or Auto for a chat, from this tab or another of the
       // person's (app/composer_extras.js).

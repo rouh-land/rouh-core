@@ -35,6 +35,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 
@@ -42,6 +43,12 @@ log = logging.getLogger("rouh.panel_chats")
 
 #: Which chat each device's panel is showing now. One chat per panel.
 _watching: dict[str, str] = {}
+#: Each online browser's tabs that are paired with a chat: device -> {tab: {"chat", "title"}}. The extension
+#: keeps them (for the browser's session) and sends the whole list whenever it changes and when it connects.
+_pairs: dict[str, dict[int, dict]] = {}
+#: A chat as a person names it: a link to one of Rouh's chats, `?chat=<id>`, or the bare id.
+_LINK = re.compile(r"(?:/chat/|[?&]chat=)([A-Za-z0-9_-]{3,80})")
+_BARE = re.compile(r"^\s*(chat-[A-Za-z0-9]{4,40}|conversation)\s*$")
 
 #: The messages of a turn a panel draws. Everything else (the canvas, audio, cards) is the web page's.
 LIVE = {"assistant_delta", "assistant_done", "assistant_retract", "transcript_add", "tool_start",
@@ -51,6 +58,7 @@ LIVE = {"assistant_delta", "assistant_done", "assistant_retract", "transcript_ad
 TOOL_MOST = 1500
 HISTORY = 60
 RECENT = 15
+SEARCHED = 25
 
 
 def watching(device_id: str) -> str:
@@ -59,6 +67,48 @@ def watching(device_id: str) -> str:
 
 def forget(device_id: str) -> None:
     _watching.pop(device_id, None)
+    had = _pairs.pop(device_id, None)
+    if had:
+        _tell_chats({p["chat"] for p in had.values()})
+
+
+def chat_id_in(text: str) -> str:
+    """The chat id in what a person pasted (a link to a chat, or the id itself), or ''."""
+    text = str(text or "").strip()[:2000]
+    got = _LINK.search(text) or _BARE.match(text)
+    return got.group(1) if got else ""
+
+
+def pairs_of(chat: str) -> list[dict]:
+    """The browser tabs paired with this chat, on browsers that are online now."""
+    out = []
+    for device, tabs in list(_pairs.items()):
+        for tab, p in list(tabs.items()):
+            if p.get("chat") == chat:
+                out.append({"device": device, "tab": tab, "title": p.get("title") or ""})
+    return out
+
+
+def _tell_chats(chats: set) -> None:
+    """Rouh's own pages showing these chats are told which browser tabs each is paired with."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    loop.create_task(_tell(chats))
+
+
+async def _tell(chats: set) -> None:
+    from . import runtime
+
+    for chat in chats:
+        message = {"type": "browser_pairs", "chat": chat, "tabs": pairs_of(chat)}
+        for tab in list(runtime.Hub.sockets):
+            if tab.session_id == chat and not tab.closed:
+                try:
+                    await tab.emit(message)
+                except Exception:  # noqa: BLE001 - one page never stops the others
+                    pass
 
 
 def _slim(message: dict) -> dict:
@@ -124,21 +174,30 @@ def row_of(chat: dict, general: str) -> dict:
             "at": chat.get("updated_at"), "general": chat["id"] == general}
 
 
-def recent() -> dict:
-    """The chats the picker offers: General first, then the newest. From a thread."""
+def _matches(chat: dict, q: str) -> bool:
+    """Whether a chat answers a search: its title, or its task's number or name."""
+    words = " ".join([str(chat.get("title") or ""), str(chat.get("number") or ""),
+                      str(chat.get("task") or "").replace("-", " ").replace(".", " ")]).lower()
+    return all(w in words for w in q.lower().split())
+
+
+def recent(q: str = "") -> dict:
+    """The chats the panel offers: General first, then the newest; or those a search finds. From a thread."""
     from . import runtime
 
     general = runtime.memory.ensure_general()
     rows = runtime.memory.chats()
+    q = " ".join(str(q or "").split())[:120]
+    pool = [r for r in rows if _matches(r, q)] if q else [r for r in rows if r.get("id") == general] + rows
     out, seen = [], set()
-    for c in [r for r in rows if r.get("id") == general] + rows:
+    for c in pool:
         if c["id"] in seen:
             continue
         seen.add(c["id"])
         out.append(row_of(c, general))
-        if len(out) >= RECENT:
+        if len(out) >= (SEARCHED if q else RECENT):
             break
-    return {"type": "chats", "chats": out, "general": general}
+    return {"type": "chats", "chats": out, "general": general, "q": q}
 
 
 def _line(row: dict) -> dict | None:
@@ -207,18 +266,25 @@ async def on_chats(rec: dict, frame: dict) -> None:
     if not await _owner_ok(rec):
         await _send(rec, {"type": "chats", "chats": [], "general": "", "why": NOT_OWNER})
         return
-    await _send(rec, await asyncio.to_thread(recent))
+    await _send(rec, await asyncio.to_thread(recent, str(frame.get("q") or "")))
 
 
 async def on_open(rec: dict, frame: dict) -> None:
     if not await _owner_ok(rec):
         await _send(rec, {"type": "chat", "chat": "", "why": NOT_OWNER, "transcript": []})
         return
-    asked = str(frame.get("chat") or "")[:200]
+    asked = str(frame.get("chat") or "")[:2000]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", asked or "x"):
+        # A pasted link to a chat: the id in it, and only a chat of this Rouh's, which is the owner's.
+        asked = chat_id_in(asked)
+        if not asked:
+            await _send(rec, {"type": "chat", "chat": "", "gone": True, "transcript": [],
+                              "why": "That is not a link to one of your chats in Rouh."})
+            return
     snap = await asyncio.to_thread(snapshot, asked)
     if snap is None:
         await _send(rec, {"type": "chat", "chat": asked, "gone": True, "transcript": [],
-                          "why": "That chat is not there any more."})
+                          "why": "There is no such chat in your Rouh, or it is not there any more."})
         return
     _watching[rec["id"]] = snap["chat"]
     await _send(rec, snap)
@@ -325,6 +391,42 @@ async def on_say(rec: dict, frame: dict) -> None:
         SPEAKER.reset(speaker_was)
 
 
+async def on_tab_pairs(rec: dict, frame: dict) -> None:
+    """The browser's tabs that are paired with a chat, all of them: shown in those chats in Rouh."""
+    if not await _owner_ok(rec):
+        return
+    now: dict[int, dict] = {}
+    for p in (frame.get("pairs") or [])[:300]:
+        if not isinstance(p, dict) or not isinstance(p.get("tab"), int):
+            continue
+        chat = str(p.get("chat") or "")[:80]
+        if chat:
+            now[p["tab"]] = {"chat": chat, "title": " ".join(str(p.get("title") or "").split())[:160]}
+    was = _pairs.get(rec["id"], {})
+    _pairs[rec["id"]] = now
+    changed = {p["chat"] for t, p in now.items() if was.get(t) != p} | {p["chat"] for t, p in was.items()
+                                                                        if now.get(t) != p}
+    if changed:
+        await _tell(changed)
+
+
+def unpair(user_id: str, org_id: str, device_id: str, tab: int, chat: str) -> bool:
+    """Rouh's page unpairs a browser tab from a chat: the extension is told, and the line goes."""
+    from . import device_socket, mobile
+
+    try:
+        rec = mobile._mine(user_id, org_id, device_id)
+    except Exception:  # noqa: BLE001 - not this person's browser
+        return False
+    tabs = _pairs.get(rec["id"], {})
+    if tabs.get(tab, {}).get("chat") != chat:
+        return False
+    tabs.pop(tab, None)
+    device_socket.send_frame(rec["id"], {"type": "tab_unpair", "tab": tab, "chat": chat})
+    _tell_chats({chat})
+    return True
+
+
 async def on_permission(rec: dict, frame: dict) -> None:
     """The person answered a tool's question in the panel. Any screen of theirs may: it is one chat."""
     from . import runtime
@@ -367,6 +469,7 @@ def register() -> None:
     device_socket.on_event("chat_say", on_say)
     device_socket.on_event("chat_permission", on_permission)
     device_socket.on_event("chat_stop", on_stop)
+    device_socket.on_event("tab_pairs", on_tab_pairs)
 
 
-__all__ = ["forward", "recent", "register", "snapshot", "watching"]
+__all__ = ["chat_id_in", "forward", "pairs_of", "recent", "register", "snapshot", "unpair", "watching"]

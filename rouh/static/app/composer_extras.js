@@ -337,4 +337,64 @@ if (modelBtn) {
   document.addEventListener('visibilitychange', function () { if (!document.hidden) MODEL.chat = ''; });
 }
 
+/* ------------------------------------------------ the Chrome tabs paired with this chat */
+// Petar, 8 December 2026: a chat continued in Rouh in Your Browser's side panel is paired with a Chrome tab,
+// and that pairing shows here, "Paired with Chrome tab: <title>", with Unpair, which the extension hears too
+// (`browser_pairs`, `browser_unpair`; rouh/panel_chats.py).
+
+var PAIRS = { chat: '', tabs: /** @type {{device: string, tab: number, title: string}[]} */ ([]) };
+var pairsBox = $('browserPairs');
+
+function drawPairs() {
+  if (!pairsBox) return;
+  pairsBox.textContent = '';
+  var tabs = PAIRS.chat === currentChat() ? PAIRS.tabs : [];
+  pairsBox.hidden = !tabs.length;
+  tabs.forEach(function (t) {
+    var row = el('div', 'bp-row');
+    row.appendChild(el('span', 'bp-dot'));
+    var words = el('span', 'bp-words');
+    words.title = 'This chat is open in the Rouh side panel of your Chrome tab "' + (t.title || 'a tab') + '"';
+    words.appendChild(el('span', 'bp-lead', 'This chat is also open in Chrome\'s side panel, beside the tab '));
+    words.appendChild(el('span', 'bp-lead-short', 'Also open in Chrome, beside '));
+    words.appendChild(el('span', 'bp-title', '\u201c' + (t.title || 'a tab') + '\u201d'));
+    row.appendChild(words);
+    var b = /** @type {HTMLButtonElement} */ (el('button', 'bp-unpair', 'Unpair from Chrome'));
+    b.type = 'button';
+    b.title = 'Stop showing this chat in that tab\'s side panel';
+    b.setAttribute('aria-label', 'Unpair: stop showing this chat in the side panel of the Chrome tab ' + (t.title || ''));
+    b.addEventListener('click', function () {
+      if (!send({ type: 'browser_unpair', chat: PAIRS.chat, device: t.device, tab: t.tab })) {
+        notify('Not unpaired: Rouh is not connected. Try again in a moment.', { tone: 'error' });
+        return;
+      }
+      PAIRS.tabs = PAIRS.tabs.filter(function (x) { return !(x.device === t.device && x.tab === t.tab); });
+      drawPairs();
+      notify('Unpaired. This chat is no longer shown in the side panel of "' + (t.title || 'that tab') + '" in Chrome.', { tone: 'success' });
+    });
+    row.appendChild(b);
+    pairsBox.appendChild(row);
+  });
+}
+
+if (pairsBox) {
+  window.addEventListener('rouh:browser-pairs', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail;
+    if (!d || d.chat !== currentChat()) return;
+    PAIRS.chat = d.chat;
+    PAIRS.tabs = Array.isArray(d.tabs) ? d.tabs : [];
+    drawPairs();
+  });
+  var asked = '';
+  setInterval(function () {
+    var chat = currentChat();
+    if (chat === asked) return;
+    asked = chat;
+    PAIRS.chat = chat; PAIRS.tabs = [];
+    drawPairs();
+    if (chat && !send({ type: 'browser_pairs', chat: chat })) asked = '';
+  }, 400);
+  window.addEventListener('rouh:socket-back', function () { asked = ''; });
+}
+
 export { closeAll as composerPopsClose };
