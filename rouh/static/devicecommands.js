@@ -88,11 +88,14 @@
     paintPlaces();
   }
 
+  // What the card calls the device in its sentences: a browser and a Mac are not phones.
+  const thing = (p) => (p.platform === "chrome" ? "browser" : p.platform === "macos" ? "Mac" : "phone");
+
   function paint(p) {
     const slot = document.querySelector(`.dv-cmds-slot[data-phone="${CSS.escape(p.id)}"]`);
     if (!slot) return;
     const d = cache.get(p.id);
-    if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: "Loading what Rouh may ask this phone..." })); return; }
+    if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: `Loading what Rouh may ask this ${thing(p)}...` })); return; }
     if (d.error) { slot.replaceChildren(el("p", { class: "dv-said-bad", role: "alert", text: d.error })); return; }
     const canAsk = d.catalog.some((g) => g.commands.some((c) => c.name === "device.status"));
     slot.replaceChildren(canAsk ? askRow(p) : "", actsBlock(p, d), grantsBlock(p, d));
@@ -154,7 +157,8 @@
           (x.task_path || on) ? el("div", { class: "dv-act-do" },
             x.task_path ? el("a", { class: "dv-act-task", href: x.task_path }, `Task ${x.task}${x.task_title ? `: ${x.task_title}` : ""}`) : null,
             on ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => setMode(p, c, "off", d.grants[x.name]) }, "Turn off") : null) : null);
-      })) : el("p", { class: "dv-dim dv-act-empty", text: "When Rouh asks this phone for anything - its status, a photo, a contact - each request shows here: when, why, and what came back." }),
+      })) : el("p", { class: "dv-dim dv-act-empty", text: p.platform === "chrome" ? "When Rouh asks this browser for anything - to read a page, click or type on a site you allowed - each request shows here: when, why, and what came back."
+        : `When Rouh asks this ${thing(p)} for anything - its status, a photo, a contact - each request shows here: when, why, and what came back.` }),
       acts.length > SHOWN ? el("button", { class: "dv-quiet-btn dv-more", type: "button", "aria-expanded": all ? "true" : "false",
         onclick: () => { if (all) showAll.delete(p.id); else showAll.add(p.id); paint(p); } }, all ? `Show the newest ${SHOWN}` : `Show all ${acts.length}`) : null);
     box.addEventListener("toggle", () => { if (box.open) openActs.add(p.id); else openActs.delete(p.id); });

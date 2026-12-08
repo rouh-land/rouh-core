@@ -3,7 +3,8 @@
 // at /anatomy/connections/devices. A section of Anatomy inside Rouh's own page since 5 December 2026 (step 218-13),
 // drawn into #dvPage; until then a page of its own at /devices, which now sends on here.
 // Anatomy tells it when it shows and when it is left (`settingsPages` in app/runs.js, window.RouhDevices): it reads
-// /api/devices/phones while it shows, and every two seconds only while a pairing waits for a phone.
+// /api/devices/phones while it shows, every two seconds while a pairing waits for a phone, and every five while a
+// device that stays online (a browser, a Mac) is listed, so its Now line follows its socket.
 // window.DEVICES_FAKE (the prototype in designs/devices/) stands in for the server with the same answers.
 (function () {
   "use strict";
@@ -95,6 +96,11 @@
   let pairing = null;       // {link, qr, expires_at, seconds, address}
   let renaming = null;      // a phone id
   let poll = null, tick = null;
+  // A device that stays online (the Chrome extension, Rouh for Mac) comes and goes on its own: its socket
+  // opens a moment after Confirm, and closes when the browser does. While one is listed and the section is
+  // on the screen, its "Now" line is read again every few seconds, so it never says what was true a minute ago.
+  let watch = null;
+  const WATCH_MS = 5000;
   let open = false;           // whether Anatomy shows this section now
 
   // --- Rouh Mobile's own web view (task 218, step 218-23: pairing on the same phone) ---------------
@@ -318,15 +324,17 @@
           el("button", { class: "dv-primary", type: "submit" }, "Save"),
           el("button", { class: "dv-secondary", type: "button", onclick: () => { renaming = null; draw(); } }, "Cancel"))
       : el("div", {}, el("h3", { class: "dv-phone-name", text: p.name }),
-          el("p", { class: "dv-phone-model", text: modelOf(p) }));
+          modelOf(p) === p.name ? null : el("p", { class: "dv-phone-model", text: modelOf(p) }));
     return el("article", { class: "dv-phone", "aria-label": p.name },
       el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : p.platform === "chrome" ? browserGlyph() : phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
         el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac"
           : p.platform === "chrome" ? "Only the sites you allow in Rouh in Your Browser, in its own Rouh tab group" : "What you allow in it" }),
         p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
-        p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open") : state("warn", "Offline: the browser is closed or the extension is off")) : null,
-        el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
+        p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open")
+          : [state("warn", "Offline: the browser is closed or the extension is off"),
+             el("p", { class: "dv-perm-note", text: "To connect it, open Chrome, press Rouh in its toolbar and turn the switch on. This status updates within a few seconds." })]) : null,
+        el("dt", { text: "Last seen" }), el("dd", { text: p.online ? "now, connected" : ago(p.last_seen_at) }),
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
       renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
@@ -433,6 +441,9 @@
     if (!wait && poll) { clearInterval(poll); poll = null; }
     if (wait && !tick) tick = setInterval(() => { if (pairing && pairing.expires_at <= now()) { draw(); keepPolling(); } else drawPairing(); }, 1000);
     if (!wait && tick) { clearInterval(tick); tick = null; drawPairing(); }
+    const stays = open && live().some((p) => "online" in p);
+    if (stays && !watch) watch = setInterval(() => { if (!document.hidden && !poll && !renaming) load(); }, WATCH_MS);
+    if (!stays && watch) { clearInterval(watch); watch = null; }
   }
 
   async function start() {
@@ -513,7 +524,7 @@
     wireBar();
     $("#dvAddPhone").addEventListener("click", start);
     $("#dvRemoveCancel").addEventListener("click", () => $("#dvRemoveSheet").close());
-    document.addEventListener("visibilitychange", () => { if (open && !document.hidden && poll) load(); });
+    document.addEventListener("visibilitychange", () => { if (open && !document.hidden && (poll || watch)) load(); });
   }
 
   // What Anatomy calls: shown when the section opens, hidden when it is left. A code still running is kept,
