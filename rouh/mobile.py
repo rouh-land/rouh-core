@@ -270,21 +270,13 @@ def shown(rec: dict, now: float | None = None) -> dict:
 
 
 def _online_extras(rec: dict) -> dict:
-    """For a device that keeps a socket open: whether it is connected now; for a browser, its sites."""
+    """For a device that keeps a socket open: whether it is connected now. (A browser has no list of
+    sites since 8 December 2026: `rouh/your_browser.py`.)"""
     if rec.get("platform") not in ONLINE_DEVICES:
         return {}
     from . import device_socket
 
-    out = {"online": device_socket.online(rec.get("id") or "")}
-    if rec.get("platform") == "chrome":
-        try:
-            from . import your_browser
-
-            out["sites"] = [{"site": s, "mode": m, "words": your_browser.MODE_WORDS[m]}
-                            for s, m in sorted(your_browser.sites_of(rec).items())]
-        except Exception:  # noqa: BLE001 - the page still draws the browser without its sites
-            log.warning("a browser's sites could not be read", exc_info=True)
-    return out
+    return {"online": device_socket.online(rec.get("id") or "")}
 
 
 def listed(user_id: str, org_id: str) -> dict:

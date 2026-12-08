@@ -147,7 +147,7 @@
     if (phones.length === 1 && !isPhone(phones[0])) {
       const p = phones[0];
       return [`${p.name} is paired. `, p.platform === "chrome"
-        ? `Rouh reaches only the sites you allow in Rouh in Your Browser. ${p.online ? "Online now." : `Last seen ${ago(p.last_seen_at)}.`}`
+        ? `Rouh works only in its own tab group there, and asks before it submits or pays. ${p.online ? "Online now." : `Last seen ${ago(p.last_seen_at)}.`}`
         : `Rouh reaches only the folders you connect in Rouh for Mac. Last seen ${ago(p.last_seen_at)}.`];
     }
     if (phones.length === 1) {
@@ -329,7 +329,7 @@
       el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : p.platform === "chrome" ? browserGlyph() : phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
         el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac"
-          : p.platform === "chrome" ? "Only the sites you allow in Rouh in Your Browser, in its own Rouh tab group" : "What you allow in it" }),
+          : p.platform === "chrome" ? "Any site, only in its own Rouh tab group; banks and brokers read only" : "What you allow in it" }),
         p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
         p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open")
           : [state("warn", "Offline: the browser is closed or the extension is off"),
@@ -339,24 +339,8 @@
       renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
         el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
-      p.platform === "chrome" ? sitesBlock(p) : null,
       // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
       el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
-  }
-
-  // A browser's sites (Rouh in Your Browser): what the person chose in the extension. From here a site can
-  // only be turned down; turning one up is the extension's, so a page on Rouh can never widen it.
-  function sitesBlock(p) {
-    const sites = p.sites || [];
-    return el("details", { class: "dv-sites", open: sites.length > 0 && sites.length <= 8 },
-      el("summary", { text: `Sites (${sites.length})` }),
-      sites.length ? el("ul", { class: "dv-site-list" }, sites.map((s) => el("li", {},
-        el("span", { class: "dv-site", text: s.site.replace(/^https?:\/\//, "") }),
-        el("span", { class: "dv-site-mode", text: s.words }),
-        s.mode === "act" ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => act(p, "site", `${s.site.replace(/^https?:\/\//, "")} is read only for Rouh now.`, { site: s.site, mode: "read" }) }, "Make read only") : null,
-        s.mode !== "off" ? el("button", { class: "dv-quiet-btn", type: "button", onclick: () => act(p, "site", `${s.site.replace(/^https?:\/\//, "")} is off for Rouh now.`, { site: s.site, mode: "off" }) }, "Turn off") : null)))
-        : el("p", { class: "dv-clock-words", text: "No sites yet. The first time Rouh needs a site, the extension asks you which site and why." }),
-      el("p", { class: "dv-clock-words", text: "To let Rouh do more on a site, choose it in the extension's side panel." }));
   }
 
   function browserGlyph() {

@@ -134,12 +134,6 @@ async def add(request: HttpRequest):
     return answer(await asyncio.to_thread(make), headers=NO_STORE)
 
 
-def _lower_site(u: str, o: str, device_id: str, body: dict) -> dict:
-    from rouh import your_browser
-
-    return your_browser.lower_site(u, o, device_id, str(body.get("site") or ""), str(body.get("mode") or ""))
-
-
 @only("POST")
 async def act(request: HttpRequest, device_id: str, what: str):
     from rouh import mobile, mobile_relay
@@ -155,8 +149,6 @@ async def act(request: HttpRequest, device_id: str, what: str):
         "revoke": lambda: mobile.revoke(u, o, device_id),
         "rename": lambda: mobile.rename(u, o, device_id, str(body.get("name") or "")),
         "grant": lambda: mobile.set_grant(u, o, device_id, str(body.get("grant") or ""), bool(body.get("on"))),
-        # A browser's site, turned down only (Rouh in Your Browser, `rouh/your_browser.py`).
-        "site": lambda: _lower_site(u, o, device_id, body),
         "test": lambda: {"sent": mobile_relay.test_push(u, o, device_id),
                          "phone": mobile.shown(mobile._mine(u, o, device_id)),
                          "relay": mobile_relay.state()},

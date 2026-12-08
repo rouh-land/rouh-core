@@ -160,7 +160,7 @@
             x.task_path && !x.chat_path ? el("a", { class: "dv-act-task", href: x.task_path }, `Task ${x.task}${x.task_title ? `: ${x.task_title}` : ""}`) : null,
             on ? el("button", { class: "dv-quiet-btn", type: "button", title: `Rouh may no longer ${String(x.words || x.name).toLowerCase()} on this device`,
               onclick: () => setMode(p, c, "off", d.grants[x.name]) }, "Turn this off") : null) : null);
-      })) : el("p", { class: "dv-dim dv-act-empty", text: p.platform === "chrome" ? "When Rouh asks this browser for anything - to read a page, click or type on a site you allowed - each request shows here: when, why, and what came back."
+      })) : el("p", { class: "dv-dim dv-act-empty", text: p.platform === "chrome" ? "When Rouh asks this browser for anything - to read a page, click or type - each request shows here: when, why, and what came back."
         : `When Rouh asks this ${thing(p)} for anything - its status, a photo, a contact - each request shows here: when, why, and what came back.` }),
       acts.length > SHOWN ? el("button", { class: "dv-quiet-btn dv-more", type: "button", "aria-expanded": all ? "true" : "false",
         onclick: () => { if (all) showAll.delete(p.id); else showAll.add(p.id); paint(p); } }, all ? `Show the newest ${SHOWN}` : `Show all ${acts.length}`) : null);
