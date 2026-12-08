@@ -10815,11 +10815,13 @@ a.att-name:hover { text-decoration: underline; }
 .tog.fork-btn { color: var(--accent); }
 .tog.fork-btn[hidden] { display: none; }
 /* Fork only (`forkOnlyPaint`, Petar, 5 December 2026): Send is not drawn, and
-   Fork stands in its spot as the filled button, the one to press. */
+   Fork stands in its spot as the filled button, the one to press. It keeps
+   the width and height of the squares beside it, which the box draws as circles:
+   a fixed 44 pixels wide on a 34 pixel high button was an ellipse (Petar,
+   8 December 2026: "the fork button is not a circle, it stretched to elipse"). */
 .composer.fork-only #sendBtn { display: none; }
 .composer.fork-only .tog.fork-btn {
   background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
-  width: 44px;
 }
 .composer.fork-only .tog.fork-btn:hover:not(:disabled) { color: var(--accent-ink); filter: brightness(1.07); }
 .composer.fork-only .tog.fork-btn:disabled { opacity: 0.45; color: var(--accent-ink); }
