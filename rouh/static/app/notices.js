@@ -1010,6 +1010,14 @@ function notify(words, how) {
     var offer = ON_ERROR.offer(title, String(how.body || ''));
     if (offer) how = Object.assign({}, how, { action: offer, for: how.for || 12000 });
   }
+  // An error in a machine's words said in plain ones, its exact words kept under it (`rouh/first_fond.py`, plain_errors).
+  if (tone === 'error' && ON_WORDS.plain) {
+    var plain = ON_WORDS.plain(title, String(how.body || ''));
+    if (plain) {
+      how = Object.assign({}, how, { body: plain.body, details: (how.details ? how.details + '\n' : '') + plain.details });
+      title = plain.title;
+    }
+  }
   var body = how.body || '';
   // A notice is a title over its words, so more than a sentence is the first one over the
   // rest, rather than every word of it in bold.
@@ -1287,4 +1295,9 @@ var ON_SAID = { hear: null };
  *  @type {{hold: ((words: string, how: any) => ({ id: number, remove: () => void } | null)) | null}} */
 var ON_HOLD = { hold: null };
 
-export { notify, noteBuild, noticesHeard, ON_ERROR, ON_HOLD, ON_SAID };
+/** Asked of every error, set by another module (app/new_here.js, plain_errors): words of a machine said in plain
+ *  ones, with the exact words for the notice's details, or null to leave it as it is.
+ *  @type {{plain: ((title: string, body: string) => ({ title: string, body: string, details: string } | null)) | null}} */
+var ON_WORDS = { plain: null };
+
+export { notify, noteBuild, noticesHeard, ON_ERROR, ON_HOLD, ON_SAID, ON_WORDS };

@@ -3189,7 +3189,7 @@ if (tidyOn('brief_kept') && TIDY.code && !FRAMED) {
 /* text_overlap */
 
 /** Where words lying over other words are not looked for: what floats over everything on purpose. */
-var OVERLAP_SKIP = CUT_SKIP + ', #ntList, .notices, .nt-card, .point-at-bar, .tidy-bar, [role="tooltip"], .tooltip, dialog, #sbScrim';
+var OVERLAP_SKIP = CUT_SKIP + ', #ntList, .notices, .nt-card, .point-at-bar, .tidy-bar, [role="tooltip"], .tooltip, dialog, #sbScrim, .calm-myq-list, .slash-list';
 
 /** The rectangles the words of a text node are drawn in, one per line. @param {Text} t */
 function wordRects(t) {
@@ -3693,5 +3693,436 @@ if (tidyOn('nudge_part') && TIDY.code && !FRAMED) {
         nudgeStep(String(a[0]), Number(a[1]));
       }
     }, true);
+  }());
+}
+
+/* ---------- night 66: rouh/build_fine.py ---------- */
+
+/** @type {{on: string[], code: string, off: {name: string, title: string}[]}} */
+var FINE = (function () {
+  try {
+    var node = document.getElementById('rouhBuildFine');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || ''), off: Array.isArray(got.off) ? got.off : [] };
+  } catch (err) { return { on: [], code: '', off: [] }; }
+}());
+
+/** @param {string} name */
+function fineOn(name) { return FINE.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function fineUsed(name, event, detail) {
+  realFetch('/api/build-fine', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* brief_off */
+
+/** What is switched off here, for a run's brief; "" when nothing is. */
+function offWords() {
+  if (!FINE.off.length) return '';
+  return ['Switched off in this Rouh (a test world has every switch on until it is turned off there; to see the screen as it is here, '
+    + 'turn these off in your world with `python manage.py feature_switch <name> off`):']
+    .concat(FINE.off.map(function (s) { return '- ' + s.name + (s.title ? ': ' + s.title : ''); })).join('\n');
+}
+
+if (fineOn('brief_off') && FINE.code && !FRAMED) {
+  (function () {
+    var form = $('oneStartForm');
+    if (!form) return;
+    // Into the brief as it is sent: in capture, so before Start a run reads it.
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== FINE.code) return;
+      var words = offWords();
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!words || !box || !box.value.trim() || box.value.indexOf('Switched off in this Rouh') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + words;
+      fineUsed('brief_off', 'started', location.pathname + ' ' + FINE.off.length + ' off');
+    }, true);
+  }());
+}
+
+/* dead_press */
+
+/** What can be pressed, as a press that should do something. */
+var DEAD_PRESSABLE = 'button, [role="button"], [role="menuitem"], [role="tab"], a[href="#"], a[href=""]';
+/** Where a press doing nothing is not looked for: the notices, the run's own tools, what floats over everything on purpose. */
+var DEAD_SKIP = '#ntList, .notices, .nt-card, #oneStartDialog, .point-at-bar, .tidy-bar, .deft-bar, [role="tooltip"], .xterm, '
+  + '[disabled], [aria-disabled="true"], [data-dead-ok], input, select, textarea, label';
+/** How long a press has to show it did something. */
+var DEAD_WAIT = 1500;
+
+/** The press being watched (when it was, and whether anything came of it). @type {{at: number, did: boolean}} */
+var DEAD = { at: 0, did: false };
+/** What changes by itself (a meter, the orb, a clock) and what is asked every while (a poll): when each was last
+ * seen with no press being watched. Only what is not one of them counts as a press doing something. */
+var DEAD_BUSY = { parts: new WeakMap(), asks: new Map() };
+/** How long something is taken as changing by itself after it last did, and a poll as polling. */
+var DEAD_QUIET = 6000;
+var DEAD_POLL = 90000;
+
+/** Something asked of the server or another tab: counted only if it is not one asked every while anyway.
+ * @param {string} what */
+function deadAsk(what) {
+  var now = Date.now();
+  if (!DEAD.at) { DEAD_BUSY.asks.set(what, now); return; }
+  var last = DEAD_BUSY.asks.get(what);
+  if (last && now - last < DEAD_POLL && now - DEAD.at > 50) return;
+  DEAD.did = true;
+}
+
+/** A part changed: counted only if neither it nor the parts around it change by themselves. @param {Element} n */
+function deadChanged(n) {
+  var now = Date.now();
+  if (!DEAD.at) {
+    for (var e = /** @type {Element | null} */ (n), i = 0; e && i < 3; e = e.parentElement, i++) DEAD_BUSY.parts.set(e, now);
+    return;
+  }
+  for (var u = /** @type {Element | null} */ (n), j = 0; u && j < 3; u = u.parentElement, j++) {
+    var last = DEAD_BUSY.parts.get(u);
+    if (last && DEAD.at - last < DEAD_QUIET) return;
+  }
+  DEAD.did = true;
+}
+
+/** The address a request went to, without what changes every time. @param {any} u */
+function deadWhere(u) {
+  try { return new URL(String(u && u.url ? u.url : u), location.href).pathname; } catch (err) { return String(u); }
+}
+
+/** A press that did nothing, named once a button and a screen, with Fix it. @param {Element} b */
+function deadSay(b) {
+  var path = location.pathname;
+  var said = partSaid(b);
+  var key = 'rouh.deadPress.' + path + '|' + said.replace(/, \d+ by \d+ at -?\d+,-?\d+$/, '').slice(0, 160);
+  try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (err) { /* said once in this page only */ }
+  var name = String(/** @type {HTMLElement} */ (b).innerText || '').replace(/\s+/g, ' ').trim()
+    || b.getAttribute('aria-label') || b.getAttribute('title') || 'a button';
+  var brief = [
+    'On a screen of Rouh\'s a button was pressed and nothing came of it: nothing near it on the screen changed, nothing new was asked of the server, and the screen did not move, for ' + (DEAD_WAIT / 1000) + ' seconds. The screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight + ':',
+    '> - ' + said,
+    '',
+    'Find what this button is meant to do and make it do it (or say why it cannot, or take it away), check it at 390 and 1440, and land it.'
+  ].join('\n');
+  notify('That press did nothing.', {
+    tone: 'warning', kind: 'dead_press',
+    body: '"' + name.slice(0, 40) + '" on ' + screenName() + ' changed nothing when pressed. '
+      + (FINE.code ? 'Fix it starts a run to make it work.' : 'Tell whoever looks after this Rouh.'),
+    action: FINE.code ? {
+      label: 'Fix it',
+      run: function () { fineUsed('dead_press', 'fixed', path + ' ' + name.slice(0, 40)); deftStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+if (fineOn('dead_press') && !FRAMED) {
+  (function () {
+    // Anything asked of the server, a tab or a copy counts as something done, unless it is asked every while anyway.
+    var f = window.fetch;
+    window.fetch = function (u) { deadAsk('fetch ' + deadWhere(u)); return f.apply(window, /** @type {any} */ (arguments)); };
+    var xo = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (m, u) { /** @type {any} */ (this).__deadWhere = deadWhere(u); return xo.apply(this, /** @type {any} */ (arguments)); };
+    var xs = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function () { deadAsk('xhr ' + (/** @type {any} */ (this).__deadWhere || '')); return xs.apply(this, /** @type {any} */ (arguments)); };
+    var ws = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (d) {
+      var kind = '';
+      try { kind = String(JSON.parse(String(d)).type || ''); } catch (err) { kind = ''; }
+      if (kind !== 'ping' && kind !== 'pong') deadAsk('ws ' + kind);
+      return ws.apply(this, /** @type {any} */ (arguments));
+    };
+    var wo = window.open;
+    window.open = function () { if (DEAD.at) DEAD.did = true; return wo.apply(window, /** @type {any} */ (arguments)); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      var cw = navigator.clipboard.writeText;
+      navigator.clipboard.writeText = function () { if (DEAD.at) DEAD.did = true; return cw.apply(navigator.clipboard, /** @type {any} */ (arguments)); };
+    }
+    // Always watching, so what changes by itself is known before a press is.
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var t = list[i].target;
+        var n = t instanceof Element ? t : t.parentElement;
+        // A tip that goes at any press, and the notices, are not what a press did.
+        if (!n || n.closest('#ntList, .notices, .nt-card, #firstTip, [role="tooltip"], .tooltip')) continue;
+        deadChanged(n);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+    document.addEventListener('click', function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      var b = t ? t.closest(DEAD_PRESSABLE) : null;
+      if (!b || b.closest(DEAD_SKIP) || !e.isTrusted || DEAD.at) return;
+      if (document.documentElement.classList.contains('tidy-nudging') || document.documentElement.classList.contains('sure-editing')) return;
+      var pressed = b;
+      var where = location.href;
+      var focused = document.activeElement;
+      DEAD.at = Date.now();
+      DEAD.did = false;
+      window.setTimeout(function () {
+        var took = document.activeElement !== focused && document.activeElement !== pressed && document.activeElement !== document.body
+          && !pressed.contains(document.activeElement);
+        window.setTimeout(function () {
+          var nothing = !DEAD.did && location.href === where && !took && pressed.isConnected;
+          DEAD.at = 0;
+          if (nothing && shownNow(pressed)) deadSay(pressed);
+        }, DEAD_WAIT);
+      }, 0);
+    }, true);
+  }());
+}
+
+/* colour_check */
+
+/** The values of the screen's tokens that are colours, each as the browser draws it. @returns {string[]} */
+function tokenColours() {
+  /** @type {Set<string>} */
+  var names = new Set();
+  Array.prototype.forEach.call(document.styleSheets, function (/** @type {CSSStyleSheet} */ sheet) {
+    var rules;
+    try { rules = sheet.cssRules; } catch (err) { return; }
+    /** @param {CSSRuleList} list */
+    var walk = function (list) {
+      Array.prototype.forEach.call(list, function (/** @type {any} */ r) {
+        if (r.cssRules && !r.selectorText) { walk(r.cssRules); return; }
+        if (!r.style || !/(^|,)\s*(:root|html|body)\b/.test(String(r.selectorText || ''))) return;
+        for (var i = 0; i < r.style.length; i++) if (r.style[i].indexOf('--') === 0) names.add(r.style[i]);
+      });
+    };
+    walk(rules);
+  });
+  var probe = document.createElement('span');
+  probe.style.display = 'none';
+  document.body.appendChild(probe);
+  /** @type {Set<string>} */
+  var out = new Set();
+  names.forEach(function (n) {
+    probe.style.color = '';
+    probe.style.color = 'var(' + n + ')';
+    var v = getComputedStyle(probe).color;
+    // A token that is not a colour leaves the probe its default, the body's colour, which is a token too.
+    if (v) out.add(colourKey(v));
+  });
+  probe.remove();
+  return Array.from(out);
+}
+
+/** A colour as numbers, alpha last. @param {string} v @returns {number[] | null} */
+function colourNums(v) {
+  var m = /rgba?\(([^)]+)\)/.exec(v);
+  if (!m) return null;
+  var p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  if (p.length < 3) return null;
+  return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+}
+
+/** @param {string} v */
+function colourKey(v) {
+  var n = colourNums(v);
+  return n ? n.map(function (x, i) { return i < 3 ? Math.round(x) : Math.round(x * 100) / 100; }).join(',') : v;
+}
+
+/** Whether a colour is near one of the tokens. @param {string} key @param {number[][]} toks */
+function colourKnown(key, toks) {
+  // A colour mixed from tokens (color-mix) is drawn as color(srgb ...): made of tokens, so it is one of them.
+  if (/^color\(/.test(key)) return true;
+  var n = colourNums('rgba(' + key + ')');
+  if (!n) return true;
+  if (n[3] === 0) return true;
+  return toks.some(function (t) {
+    return Math.abs(t[0] - n[0]) <= 2 && Math.abs(t[1] - n[1]) <= 2 && Math.abs(t[2] - n[2]) <= 2 && Math.abs(t[3] - n[3]) <= 0.03;
+  });
+}
+
+/** The colours of the screen behind Start a run that are none of its tokens, most used first, at most 12.
+ * @returns {{rows: {colour: string, where: string, what: string, more: number}[], tokens: number, looked: number}} */
+function colourLookAll() {
+  var dlg = $('oneStartDialog');
+  var keys = tokenColours();
+  var toks = /** @type {number[][]} */ (keys.map(function (k) { return colourNums('rgba(' + k + ')'); }).filter(Boolean));
+  /** @type {Map<string, {colour: string, where: string, what: string, more: number}>} */
+  var found = new Map();
+  var looked = 0;
+  var all = document.body.querySelectorAll('*');
+  for (var i = 0; i < all.length && looked < 4000; i++) {
+    var n = all[i];
+    if ((dlg && dlg.contains(n)) || n.closest('svg, .xterm, iframe, canvas, video, .brisk-check, #ntList') || !shownNow(n)) continue;
+    looked += 1;
+    var cs = getComputedStyle(n);
+    var hasWords = Array.prototype.some.call(n.childNodes, function (/** @type {Node} */ c) { return c.nodeType === 3 && String(c.nodeValue || '').trim(); });
+    /** @type {[string, string][]} */
+    var looks = [];
+    if (hasWords) looks.push(['words', cs.color]);
+    looks.push(['background', cs.backgroundColor]);
+    if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') looks.push(['border', cs.borderTopColor]);
+    looks.forEach(function (l) {
+      var k = colourKey(l[1]);
+      if (colourKnown(k, toks)) return;
+      var had = found.get(k);
+      if (had) { had.more += 1; return; }
+      found.set(k, { colour: l[1], where: partSaid(n), what: l[0], more: 0 });
+    });
+  }
+  var rows = Array.from(found.values()).sort(function (a, b) { return b.more - a.more; }).slice(0, 12);
+  return { rows: rows, tokens: keys.length, looked: looked };
+}
+
+if (fineOn('colour_check') && FINE.code && !FRAMED) {
+  (function () {
+    var row = briskRow('colourCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'Find the colours on the screen behind that are none of its tokens.'));
+    var go = el('button', 'ctl small', 'Check the colours');
+    go.type = 'button';
+    go.id = 'colourCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'colourCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var got = colourLookAll();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      fineUsed('colour_check', 'checked', location.pathname + ' ' + got.rows.length + ' of ' + got.tokens + ' tokens');
+      if (!got.tokens) { out.appendChild(el('p', 'brisk-check-say', 'This screen has no colour tokens to check against.')); return; }
+      if (!got.rows.length) {
+        out.appendChild(el('p', 'brisk-check-say', 'Every colour of the ' + got.looked + ' parts on ' + where + ' is one of its ' + got.tokens + ' tokens.'));
+        return;
+      }
+      out.appendChild(el('p', 'brisk-check-say', (got.rows.length === 12 ? '12 or more colours' : got.rows.length + (got.rows.length === 1 ? ' colour' : ' colours'))
+        + ' on ' + where + (got.rows.length === 1 ? ' is' : ' are') + ' none of its tokens:'));
+      var ul = el('ul', 'brisk-check-list fine-colours');
+      got.rows.forEach(function (r) {
+        var li = el('li', null, '');
+        var sw = el('span', 'fine-swatch');
+        sw.style.background = r.colour;
+        sw.setAttribute('aria-hidden', 'true');
+        li.appendChild(sw);
+        li.appendChild(document.createTextNode(r.colour + ', as ' + r.what + (r.more ? ', on ' + (r.more + 1) + ' parts' : '') + ': '
+          + r.where.replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+$/, '')));
+        ul.appendChild(li);
+      });
+      out.appendChild(ul);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd(['Colours on ' + where + ' that are none of the screen\'s tokens (the custom properties on its root), in a window '
+          + window.innerWidth + ' by ' + window.innerHeight + ':']
+          .concat(got.rows.map(function (r) { return '- ' + r.colour + ' as ' + r.what + (r.more ? ' (' + (r.more + 1) + ' parts)' : '') + ': ' + r.where; }))
+          .join('\n') + '\n\nUse the token each is meant to be (or add one, for both themes), check it at 390 and 1440, dark and light, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* usual_lines */
+
+/** Where the lines are kept: words the person typed, so a run's brief is never sent them (brief_kept). */
+var LINES_KEY = 'rouh.usualLinesTyped';
+var LINES_MOST = 12;
+
+/** @returns {string[]} */
+function linesKept() {
+  try {
+    var got = JSON.parse(localStorage.getItem(LINES_KEY) || '[]');
+    return Array.isArray(got) ? got.filter(function (l) { return typeof l === 'string' && l.trim(); }).slice(0, LINES_MOST) : [];
+  } catch (err) { return []; }
+}
+
+/** @param {string[]} lines */
+function linesKeep(lines) {
+  try { localStorage.setItem(LINES_KEY, JSON.stringify(lines.slice(0, LINES_MOST))); } catch (err) { /* this browser keeps nothing */ }
+}
+
+/** The line of the brief the caret is on, or the words selected. @param {HTMLTextAreaElement} box */
+function lineAtCaret(box) {
+  var v = box.value;
+  var a = box.selectionStart || 0, b = box.selectionEnd || 0;
+  if (b > a) return v.slice(a, b).replace(/\s+/g, ' ').trim();
+  var start = v.lastIndexOf('\n', a - 1) + 1;
+  var end = v.indexOf('\n', a);
+  return v.slice(start, end < 0 ? v.length : end).trim();
+}
+
+if (fineOn('usual_lines') && FINE.code && !FRAMED) {
+  (function () {
+    var row = briskRow('usualLinesRow');
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (!row || !box) return;
+    var brief = box;
+    row.classList.add('fine-lines');
+    var say = el('p', 'brief-where-say', '');
+    say.id = 'usualLinesSay';
+    var chips = el('div', 'fine-chips');
+    chips.id = 'usualLines';
+    chips.setAttribute('role', 'list');
+    chips.setAttribute('aria-label', 'Your usual lines');
+    var keep = el('button', 'ctl small', 'Keep this line');
+    keep.type = 'button';
+    keep.id = 'usualKeepBtn';
+    keep.title = 'Keep the line the caret is on (or the words selected), to add to any brief later with one press';
+    row.append(say, chips, keep);
+    /** Where the caret was in the brief before a press here took the focus. */
+    var at = { a: 0, b: 0 };
+    brief.addEventListener('blur', function () { at.a = brief.selectionStart || 0; at.b = brief.selectionEnd || 0; });
+    var draw = function () {
+      var lines = linesKept();
+      chips.textContent = '';
+      say.textContent = lines.length ? 'Your usual lines. Press one to add it to the brief.'
+        : 'Lines you write in many briefs can be kept: put the caret on one and press Keep this line.';
+      lines.forEach(function (l, i) {
+        var item = el('span', 'fine-chip');
+        item.setAttribute('role', 'listitem');
+        var add = el('button', 'fine-chip-add', l.length > 60 ? l.slice(0, 60).replace(/\s+\S*$/, '') + '…' : l);
+        add.type = 'button';
+        add.title = 'Add to the brief: ' + l;
+        add.addEventListener('click', function () {
+          var v = brief.value.replace(/\s+$/, '');
+          brief.value = (v ? v + '\n' : '') + l + '\n';
+          brief.dispatchEvent(new Event('input', { bubbles: true }));
+          brief.focus();
+          brief.setSelectionRange(brief.value.length, brief.value.length);
+          fineUsed('usual_lines', 'added', String(i + 1) + ' of ' + lines.length);
+        });
+        var x = el('button', 'fine-chip-x', '×');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Forget the line: ' + l.slice(0, 60));
+        x.title = 'Forget this line';
+        x.addEventListener('click', function () {
+          linesKeep(linesKept().filter(function (k) { return k !== l; }));
+          draw();
+          keep.focus();
+        });
+        item.append(add, x);
+        chips.appendChild(item);
+      });
+      chips.hidden = !lines.length;
+    };
+    keep.addEventListener('click', function () {
+      // The caret as it was before this press took the focus away from the brief.
+      var was = { a: brief.selectionStart, b: brief.selectionEnd };
+      brief.setSelectionRange(at.a, at.b);
+      var l = lineAtCaret(brief).slice(0, 300);
+      brief.setSelectionRange(was.a, was.b);
+      if (!l) { say.textContent = 'Put the caret on a line of the brief first, then press Keep this line.'; return; }
+      var lines = linesKept().filter(function (k) { return k !== l; });
+      lines.unshift(l);
+      linesKeep(lines);
+      draw();
+    });
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) draw(); })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    draw();
   }());
 }

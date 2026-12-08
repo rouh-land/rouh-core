@@ -6133,6 +6133,160 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "n66-brief-off": {
+   "name": "What is switched off here, in a run's brief",
+   "what": "A run started on Rouh's code is told which switches are off in this Rouh, with how to turn each off in its test world, where every switch is on until turned off.",
+   "switch": "brief_off",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was told what is switched off here"
+    }
+   },
+   "files": [
+    "rouh/build_fine.py",
+    "rouh/web/build_fine.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n66-dead-press": {
+   "name": "A press that did nothing says so, with Fix it",
+   "what": "A button pressed that changed nothing on the screen, asked the server nothing and went nowhere is named in a notice, once, with Fix it, which starts a run with it written.",
+   "switch": "dead_press",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on the notice that a press did nothing"
+    }
+   },
+   "files": [
+    "rouh/build_fine.py",
+    "rouh/web/build_fine.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n66-colour-check": {
+   "name": "Check the colours, in Start a run",
+   "what": "Start a run on Rouh's code has Check the colours, which lists the colours of the screen behind that are none of its tokens, with Put it in the brief.",
+   "switch": "colour_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check the colours in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_fine.py",
+    "rouh/web/build_fine.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n66-usual-lines": {
+   "name": "Your usual lines, in Start a run",
+   "what": "A line of a run's brief is kept with one press, in this browser, and every brief after has it one press away.",
+   "switch": "usual_lines",
+   "signals": {
+    "events": {
+     "added": "You pressed one of your usual lines and it went into the brief"
+    }
+   },
+   "files": [
+    "rouh/build_fine.py",
+    "rouh/web/build_fine.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n66-plain-errors": {
+   "name": "Errors said in plain words",
+   "what": "An error notice in a machine's words says what happened and what to do in plain words, its exact words kept under it.",
+   "switch": "plain_errors",
+   "signals": {
+    "events": {
+     "said": "An error was said to you in plain words, its exact words kept under it"
+    }
+   },
+   "files": [
+    "rouh/first_fond.py",
+    "rouh/web/first_fond.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/notices.js"
+   ]
+  },
+  "n66-error-again": {
+   "name": "Try it again, on an answer that failed",
+   "what": "When an answer fails, its notice offers Try it again, which asks the message again through its own Ask this again.",
+   "switch": "error_again",
+   "signals": {
+    "events": {
+     "again": "You pressed Try it again on an answer that failed"
+    }
+   },
+   "files": [
+    "rouh/first_fond.py",
+    "rouh/web/first_fond.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n66-chat-files": {
+   "name": "Files in this chat",
+   "what": "Over a chat that holds files or pictures, Files lists each one, and pressing one goes to it in the chat.",
+   "switch": "chat_files",
+   "signals": {
+    "events": {
+     "opened": "You pressed Files over a chat to see its files"
+    }
+   },
+   "files": [
+    "rouh/first_fond.py",
+    "rouh/web/first_fond.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n66-hash-task": {
+   "name": "Type # to name a task",
+   "what": "A # typed in the chat's box lists your tasks, narrowed as you type, and the one picked is written into the message by its number and name.",
+   "switch": "hash_task",
+   "signals": {
+    "events": {
+     "named": "You picked a task from the list # opened, and it was written into your message"
+    }
+   },
+   "files": [
+    "rouh/first_fond.py",
+    "rouh/web/first_fond.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/runs.js"
+   ]
   }
  }
 }

@@ -26,7 +26,8 @@
 import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, narrow, SB, sbSet, setPane } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
-import { notify, ON_HOLD } from 'app/notices.js';
+import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
+import { WS } from 'app/runs.js';
 import { S, send } from 'app/socket.js';
 
 /** @type {{on: string[]}} */
@@ -2882,4 +2883,358 @@ if (easyOn('edge_swipe')) {
       sbSet(false);
     }
   }, { capture: true, passive: true });
+}
+
+/* ---------- night 66: rouh/first_fond.py ---------- */
+
+/** @type {{on: string[]}} */
+var FOND = (function () {
+  try {
+    var node = document.getElementById('rouhFirstFond');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function fondOn(name) { return FOND.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function fondUsed(name, event, detail) {
+  fetch('/api/first-fond', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* plain_errors */
+
+/** Words of a machine, and what they mean in plain words: what happened, then what to do. The first that fits wins. */
+var PLAIN = [
+  { test: /Failed to fetch|NetworkError|Load failed|ERR_(INTERNET|NETWORK|CONNECTION)|net::|ECONNREFUSED|ENOTFOUND|connection (was )?(refused|reset|lost|closed)/i,
+    title: 'Rouh could not be reached.', body: 'Check that this device is online, then try again.' },
+  { test: /\b(401)\b|unauthori[sz]ed|not signed in|session (has )?expired/i,
+    title: 'You are signed out.', body: 'Sign in again, then try once more. Nothing you had typed is lost.' },
+  { test: /\b(403)\b|forbidden|permission denied/i,
+    title: 'That is not open to your account.', body: 'Whoever looks after this Rouh can open it for you.' },
+  { test: /\b(404)\b|not found/i,
+    title: 'That is no longer there.', body: 'It may have been moved or deleted. Reload the page to see what is there now.' },
+  { test: /\b(429)\b|rate.?limit|too many requests|overloaded/i,
+    title: 'Too much was asked at once.', body: 'Wait a minute, then try again.' },
+  { test: /\b(408|504)\b|timed? ?out|ETIMEDOUT|took too long|deadline exceeded/i,
+    title: 'It took too long and was stopped.', body: 'Try again in a moment.' },
+  { test: /\b(500|502|503)\b|internal server error|bad gateway|service unavailable|server error/i,
+    title: 'Rouh\'s server had a problem just now.', body: 'Try again in a minute. If it keeps happening, tell whoever looks after this Rouh.' },
+  { test: /\b(TypeError|ReferenceError|SyntaxError|RangeError)\b|is not a function|cannot read propert|undefined is not|null is not|Unexpected token|JSON\.parse|\[object Object\]/i,
+    title: 'Something on this screen went wrong.', body: 'Reload the page and try again. If it happens again, tell whoever looks after this Rouh.' }
+];
+
+/** Whether words are a machine's: a code, an exception's name, a trace. @param {string} s */
+function machineWords(s) {
+  return /\b(HTTP|[1-5]\d\d|TypeError|ReferenceError|SyntaxError|RangeError|Exception|Traceback|ECONN\w+|ETIMEDOUT|ENOTFOUND|net::\w+|errno)\b|Failed to fetch|NetworkError|Load failed|Unexpected token|is not a function|cannot read propert|\[object Object\]|Internal Server Error|Bad Gateway|Service Unavailable|Too Many Requests|Forbidden|Unauthori[sz]ed/i.test(s);
+}
+
+var PLAINLY = { told: 0 };
+
+if (fondOn('plain_errors')) {
+  ON_WORDS.plain = function (title, body) {
+    var all = title + ' ' + body;
+    if (!machineWords(all)) return null;
+    for (var i = 0; i < PLAIN.length; i++) {
+      var p = PLAIN[i];
+      if (!p.test.test(all)) continue;
+      var now = Date.now();
+      // Said once in a while, not for every error.
+      if (now - PLAINLY.told > 10 * 60 * 1000) {
+        PLAINLY.told = now;
+        fondUsed('plain_errors', 'said', p.title + ' from: ' + all.slice(0, 80));
+      }
+      return { title: p.title, body: p.body, details: 'What it said exactly: ' + (body ? title + ' ' + body : title) };
+    }
+    return null;
+  };
+}
+
+/* error_again */
+
+/** The newest message of the person's in the chat on screen, or null. */
+function lastMine() {
+  var tr = $('transcript');
+  if (!tr) return null;
+  var mine = tr.querySelectorAll('.turn.user:not(.steered):not(.room-guest)');
+  return mine.length ? /** @type {HTMLElement} */ (mine[mine.length - 1]) : null;
+}
+
+/** Ask the person's last message again, through its own Ask this again; else its words back in the box. */
+function againAsk() {
+  var turn = lastMine();
+  if (!turn) return;
+  var tries = 0;
+  var go = function () {
+    // The failed answer is ended a moment after its notice is said.
+    if (S.busy && tries++ < 20) { window.setTimeout(go, 150); return; }
+    var retry = /** @type {HTMLElement | null} */ (turn.querySelector(':scope > .turn-acts .act-retry'));
+    if (retry && turn.isConnected) {
+      retry.click();
+      fondUsed('error_again', 'again', 'asked again');
+      return;
+    }
+    // Not stored, so not to be asked again: its words go back into the box, ready to send.
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var words = String((turn.querySelector('.turn-body') || turn).textContent || '').trim();
+    if (!box || !words) return;
+    box.value = words;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+    fondUsed('error_again', 'again', 'put back in the box');
+    notify('Your message is back in the box.', { tone: 'info', body: 'Press Send to ask it again.' });
+  };
+  go();
+}
+
+if (fondOn('error_again')) {
+  // After every other module has set its offer (Fix it, `rouh/build_faster.py`), so it is asked first.
+  window.setTimeout(function () {
+    var before = ON_ERROR.offer;
+    ON_ERROR.offer = function (title, body) {
+      // Only an answer that failed while it was being written: the chat was busy with it as the error came.
+      if (S.busy && lastMine()) return { label: 'Try it again', run: againAsk };
+      return before ? before(title, body) : null;
+    };
+  }, 0);
+}
+
+/* chat_files */
+
+/** The files and pictures in the chat on screen, oldest first, a picture with its address.
+ * @returns {{node: HTMLElement, name: string, who: string, kind: string, src: string}[]} */
+function filesHere() {
+  var tr = $('transcript');
+  if (!tr) return [];
+  /** @type {{node: HTMLElement, name: string, who: string, kind: string, src: string}[]} */
+  var out = [];
+  tr.querySelectorAll('.turn .att, .turn .pic-row img, .turn .pic-set img').forEach(function (n) {
+    var node = /** @type {HTMLElement} */ (n);
+    var turn = node.closest('.turn');
+    if (!turn || turn.closest('[hidden]')) return;
+    var a = node.querySelector('.att-name');
+    var img = node.tagName === 'IMG' ? /** @type {HTMLImageElement} */ (node) : /** @type {HTMLImageElement | null} */ (node.querySelector('img'));
+    var name = (a && a.textContent || '').trim() || (img && img.alt) || 'A file';
+    out.push({ node: node, name: name, who: turn.classList.contains('user') ? 'You gave it' : 'Rouh made it', kind: img ? 'Picture' : 'File',
+      src: img ? img.currentSrc || img.src : '' });
+  });
+  return out;
+}
+
+function filesClose() {
+  var list = $('chatFilesList');
+  var b = $('chatFilesBtn');
+  if (list) list.hidden = true;
+  if (b) b.setAttribute('aria-expanded', 'false');
+}
+
+function filesDraw() {
+  var list = $('chatFilesList');
+  if (!list) return;
+  var files = filesHere();
+  list.textContent = '';
+  list.appendChild(el('p', 'fond-files-say', (files.length === 1 ? 'One file in this chat.' : files.length + ' files in this chat, newest first.')
+    + ' Press a picture to see it full size, or a file to go to it in the chat.'));
+  var ul = el('ul', 'fond-files-ul');
+  files.slice().reverse().forEach(function (f) {
+    var li = el('li', null, '');
+    var b = el('button', 'fond-file', '');
+    b.type = 'button';
+    // A picture shows itself small; a file its kind, as the chip in the chat does.
+    if (f.src) {
+      var th = /** @type {HTMLImageElement} */ (el('img', 'fond-file-thumb'));
+      th.src = f.src;
+      th.alt = '';
+      b.appendChild(th);
+    } else b.appendChild(el('span', 'fond-file-thumb fond-file-kind', (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()));
+    var words = el('span', 'fond-file-words');
+    words.appendChild(el('span', 'fond-file-name', f.name));
+    words.appendChild(el('span', 'fond-file-who', f.kind + ', ' + f.who.toLowerCase()));
+    b.appendChild(words);
+    b.addEventListener('click', function () {
+      filesClose();
+      f.node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      f.node.classList.add('fond-file-here');
+      window.setTimeout(function () { f.node.classList.remove('fond-file-here'); }, 2600);
+      // A picture opens full size, as pressing it in the chat does; a file is shown where it is, its name focused.
+      var pic = /** @type {HTMLElement | null} */ (f.node.tagName === 'IMG' ? f.node : f.node.querySelector('img.att-thumb'));
+      if (pic) { window.setTimeout(function () { pic.click(); }, 350); return; }
+      var go = /** @type {HTMLElement | null} */ (f.node.querySelector('a') || f.node);
+      try { go.focus({ preventScroll: true }); } catch (err) { /* nothing to focus */ }
+    });
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  list.appendChild(ul);
+}
+
+if (fondOn('chat_files')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentNode) return;
+    var bar = el('div', 'calm-myq fond-files-bar');
+    bar.id = 'chatFilesBar';
+    bar.hidden = true;
+    var b = el('button', 'ctl small', 'Files');
+    b.type = 'button';
+    b.id = 'chatFilesBtn';
+    b.title = 'The files and pictures in this chat';
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-controls', 'chatFilesList');
+    var list = el('div', 'calm-myq-list fond-files');
+    list.id = 'chatFilesList';
+    list.setAttribute('role', 'region');
+    list.setAttribute('aria-label', 'Files in this chat');
+    list.hidden = true;
+    bar.append(b, list);
+    tr.parentNode.insertBefore(bar, tr);
+    var count = function () {
+      var n = filesHere().length;
+      bar.hidden = !n;
+      b.textContent = n === 1 ? 'Files (1)' : 'Files (' + n + ')';
+      if (!n) filesClose();
+    };
+    b.addEventListener('click', function () {
+      if (!list.hidden) { filesClose(); return; }
+      filesDraw();
+      list.hidden = false;
+      // Within the chat's own column, never under the rail beside it on a phone.
+      // The head row's first pill marks where the chat's own room starts (a fork's rail of chats lies left of it).
+      var col = bar.closest('.col-chat') || document.body;
+      var start = col.getBoundingClientRect().left + 12;
+      var strip = $('readingStrip');
+      if (strip && !strip.hidden && strip.getBoundingClientRect().width) start = Math.max(start, strip.getBoundingClientRect().left);
+      var room = bar.getBoundingClientRect().right - start;
+      list.style.width = Math.max(220, Math.min(420, Math.round(room))) + 'px';
+      b.setAttribute('aria-expanded', 'true');
+      var first = /** @type {HTMLElement | null} */ (list.querySelector('.fond-file'));
+      if (first) first.focus();
+      fondUsed('chat_files', 'opened', String(filesHere().length) + ' files');
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); filesClose(); b.focus(); }
+    }, true);
+    document.addEventListener('pointerdown', function (e) {
+      if (!list.hidden && e.target instanceof Node && !bar.contains(e.target)) filesClose();
+    }, true);
+    var later = 0;
+    new MutationObserver(function () {
+      window.clearTimeout(later);
+      later = window.setTimeout(count, 400);
+    }).observe(tr, { childList: true, subtree: true });
+    count();
+  }());
+}
+
+/* hash_task */
+
+/** @type {{list: HTMLElement | null, shown: {number: number, name: string}[], at: number, from: number}} */
+var HASH = { list: null, shown: [], at: 0, from: -1 };
+
+/** The tasks the words after # fit, at most 8. @param {string} q */
+function hashMatch(q) {
+  q = q.toLowerCase();
+  var all = (WS.tasks || []).filter(function (/** @type {any} */ t) { return t && t.number != null && t.name; });
+  var out = all.filter(function (/** @type {any} */ t) {
+    if (!q) return true;
+    if (String(t.number).indexOf(q) === 0) return true;
+    return String(t.name).toLowerCase().split(/[^a-z0-9а-я]+/i).some(function (w) { return w.indexOf(q) === 0; });
+  });
+  return out.slice(0, 8).map(function (/** @type {any} */ t) { return { number: Number(t.number), name: String(t.name) }; });
+}
+
+function hashClose() {
+  if (HASH.list) HASH.list.hidden = true;
+  HASH.shown = [];
+  HASH.from = -1;
+  var box = $('input');
+  if (box) box.removeAttribute('aria-activedescendant');
+}
+
+function hashDraw() {
+  var list = HASH.list;
+  if (!list) return;
+  list.textContent = '';
+  var head = el('li', 'slash-head', HASH.shown.length ? 'Your tasks. Enter writes the one picked into your message.' : 'No task by that name or number. Keep typing, or press Escape.');
+  head.setAttribute('role', 'presentation');
+  list.appendChild(head);
+  HASH.shown.forEach(function (t, i) {
+    var li = el('li', 'slash-item' + (i === HASH.at ? ' on' : ''));
+    li.id = 'hashItem' + i;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', i === HASH.at ? 'true' : 'false');
+    li.appendChild(el('span', 'fond-hash-num', String(t.number)));
+    li.appendChild(document.createTextNode(' ' + t.name));
+    li.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    li.addEventListener('click', function () { hashPick(t); });
+    list.appendChild(li);
+  });
+  list.hidden = false;
+  var box = $('input');
+  if (box && HASH.shown.length) box.setAttribute('aria-activedescendant', 'hashItem' + HASH.at);
+  var on = $('hashItem' + HASH.at);
+  if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+/** @param {{number: number, name: string}} t */
+function hashPick(t) {
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box || HASH.from < 0) { hashClose(); return; }
+  var caret = box.selectionStart || box.value.length;
+  var put = 'task ' + t.number + ' (' + t.name + ') ';
+  box.value = box.value.slice(0, HASH.from) + put + box.value.slice(caret);
+  var at = HASH.from + put.length;
+  hashClose();
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  box.setSelectionRange(at, at);
+  fondUsed('hash_task', 'named', 'task ' + t.number);
+}
+
+if (fondOn('hash_task')) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var host = box ? box.closest('form') || box.parentElement : null;
+    if (!box || !host) return;
+    var input = box;
+    var list = el('ul', 'slash-list fond-hash-list');
+    list.id = 'hashList';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Your tasks');
+    list.hidden = true;
+    HASH.list = list;
+    host.appendChild(list);
+    input.addEventListener('input', function () {
+      var caret = input.selectionStart || 0;
+      var m = /(^|\s)#([^\s#]{0,30})$/.exec(input.value.slice(0, caret));
+      if (!m || !(WS.tasks || []).length) { if (!list.hidden) hashClose(); return; }
+      HASH.from = caret - m[2].length - 1;
+      HASH.shown = hashMatch(m[2]);
+      HASH.at = 0;
+      hashDraw();
+    });
+    // In capture, before the box's own keys: Enter would send the message, and Up bring back the last one.
+    input.addEventListener('keydown', function (e) {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!HASH.shown.length) return;
+        HASH.at = (HASH.at + (e.key === 'ArrowDown' ? 1 : HASH.shown.length - 1)) % HASH.shown.length;
+        hashDraw();
+      } else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+        if (!HASH.shown.length) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        hashPick(HASH.shown[HASH.at]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        hashClose();
+      }
+    }, true);
+    input.addEventListener('blur', function () { window.setTimeout(hashClose, 150); });
+  }());
 }

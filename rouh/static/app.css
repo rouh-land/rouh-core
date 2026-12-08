@@ -14082,3 +14082,42 @@ body.chat-free .crumb #incogBtn { display: none !important; }
   /* iOS zooms into a field under 16 pixels. */
   #composerBox .pic-bar .pick.pic-pick { font-size: 16px; }
 }
+
+/* night 66: rouh/build_fine.py and rouh/first_fond.py */
+.fine-colours { list-style: none; padding-left: 0; }
+.fine-colours li { display: flex; gap: 8px; align-items: flex-start; }
+.fine-swatch { flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 3px; border: 1px solid var(--line); }
+.fine-lines { flex-wrap: wrap; }
+.fine-chips { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.fine-chips[hidden] { display: none; }
+.fine-chip { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); }
+.fine-chip-add, .fine-chip-x { min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.fine-chip-add { padding: 0 10px; text-align: left; overflow-wrap: anywhere; }
+.fine-chip-x { min-width: 44px; color: var(--dim); border-left: 1px solid var(--line-soft); }
+.fine-chip-add:hover, .fine-chip-x:hover { color: var(--accent); background: var(--accent-soft); }
+.fine-chip-add:focus-visible, .fine-chip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fond-files { padding: 8px; }
+/* Beside Find's round icon when both are there, never on top of it; and the Included content pill keeps clear. */
+.col-chat:has(#chatTabs[hidden]):has(#myQuestions:not([hidden])) .fond-files-bar,
+.col-chat:has(#chatTabs[hidden]):has(#chatFindBar:not([hidden])) .fond-files-bar { right: 48px; }
+.col-chat:has(#chatFilesBar:not([hidden])) .reading-strip { max-width: calc(100% - 170px); }
+.fond-files-say { margin: 0 4px 6px; font-size: 13px; color: var(--dim); }
+.fond-files-ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.fond-file { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 0; border-radius: var(--radius-s);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fond-file:hover { background: var(--accent-soft); }
+.fond-file:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fond-file-words { display: grid; gap: 1px; min-width: 0; }
+.fond-file-thumb { flex: none; width: 40px; height: 40px; border-radius: 6px; object-fit: cover; border: 1px solid var(--line); background: var(--panel); }
+.fond-file-kind { display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--dim); }
+.fond-file-name { font-size: 14px; overflow-wrap: anywhere; }
+.fond-file-who { font-size: 12px; color: var(--dim); }
+.fond-file-here { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-s); background: var(--accent-soft); }
+.fond-hash-num { display: inline-block; min-width: 3ch; margin-right: 6px; font-variant-numeric: tabular-nums; color: var(--dim); }
+/* At a desk, Files is a pill in line with Find's round icon beside it, its press 44 px tall. */
+@media (min-width: 900px) {
+  .col-chat:has(#chatTabs[hidden]) .fond-files-bar { top: 44px; height: 32px; }
+  .col-chat:has(#chatTabs[hidden]) .fond-files-bar > .ctl { position: relative; height: 32px; min-height: 0; padding: 0 12px;
+    border-radius: 999px; font-size: 12.5px; }
+  .col-chat:has(#chatTabs[hidden]) .fond-files-bar > .ctl::after { content: ''; position: absolute; inset: -6px 0; }
+}
