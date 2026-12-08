@@ -4026,7 +4026,7 @@ print(json.dumps({"page": sorted(page["on"]), "steps": sorted(page["steps"]), "t
     "moved": list(new_owner.tidy("openai", 'export ANTHROPIC_API_KEY="sk-ant-api03-abc"', who)[:2]),
     "whole": new_owner.clean("Abc123==")}))
 """))
-    expect('"key_clean", "key_steps", "page_links", "show_around"' in out and '"anthropic", "google", "local", "openai", "openrouter", "xai"' in out
+    expect('"key_clean", "key_steps", "page_links", "show_around"' in out and '"anthropic", "google", "local", "local_pictures", "openai", "openrouter", "xai"' in out
            and '"pages": true' in out and '"moved": ["anthropic", "sk-ant-api03-abc"]' in out and '"whole": "Abc123=="' in out,
            f"the new owner genes were not told as they should be: {out[-500:]}")
 

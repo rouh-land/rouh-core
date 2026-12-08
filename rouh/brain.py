@@ -1399,6 +1399,8 @@ class Brain:
         from . import claude_code_chats
 
         try:
+            if claude_code_chats.available():
+                await claude_code_chats.know_connection()
             on_claude_code = await asyncio.to_thread(claude_code_chats.applies, session_id, note=note)
         except Exception:  # noqa: BLE001 - the API answers, as it always did
             log.exception("whether %s is answered by Claude Code could not be read", session_id)

@@ -125,13 +125,45 @@ FRESH = 10.0
 # The switch
 # ---------------------------------------------------------------------------------------------
 
+#: Rouh's own Claude Code connection (Anatomy, Connections), as the worker last said: [when read, signed in],
+#: None until it has said. Read before each turn (`know_connection`), at most once a `CONNECTION_FRESH`.
+_CONNECTION: list = [0.0, None]
+CONNECTION_FRESH = 60.0
+
+
+async def know_connection() -> bool | None:
+    """Whether Rouh's own Claude Code is signed in, from the worker (`one/claude_signin.py`, its status), kept
+    for `default_on`; None when the worker cannot say (none in this installation, or it is starting)."""
+    now = time.monotonic()
+    if _CONNECTION[0] and now - _CONNECTION[0] < CONNECTION_FRESH:
+        return _CONNECTION[1]
+    from .one_client import OneClient
+
+    try:
+        got = await OneClient(timeout=10).ask("claude_signin", do="status")
+    except Exception:  # noqa: BLE001 - not known: a person who has not chosen keeps the API
+        _CONNECTION[:] = [now, None]
+        return None
+    signed_in = bool(got.get("signed_in"))
+    if signed_in != _CONNECTION[1]:
+        with _LOCK:
+            _SEEN.clear()
+    _CONNECTION[:] = [now, signed_in]
+    return signed_in
+
+
 def default_on(user_id: str) -> bool:
     """Whether a person who has not chosen is answered by Claude Code: an administrator is, on Rouh's own
-    Claude Code connection (`freechat.connection_for`). Anybody else's chats would run on their own Claude
-    subscription, which may not be connected, so they keep the API until they turn it on themselves."""
+    Claude Code connection (`freechat.connection_for`), while that connection is signed in. Anybody else's
+    chats would run on their own Claude subscription, which may not be connected, so they keep the API until
+    they turn it on themselves.
+
+    The sign-in is part of it since 8 December 2026: from 3 December every chat of a Rouh whose Claude Code
+    was never signed in (a new one set up with an API key, or one updated to this) was answered "Rouh's
+    Claude Code connection is not signed in", and the stack test's chats with it."""
     from . import freechat
 
-    return freechat.may_use_workspace(str(user_id))
+    return _CONNECTION[1] is True and freechat.may_use_workspace(str(user_id))
 
 
 def is_on(org_id: str, user_id: str) -> bool:
