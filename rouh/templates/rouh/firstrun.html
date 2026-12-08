@@ -41,6 +41,15 @@
         color:#8fb8ff;font-weight:600;font-size:15px}
   .kind:hover .k-go{background:rgba(76,141,255,.12)}
   .kind.primary{border-color:#4c8dff;background:#121a26}
+  /* The Connected card is a box with its own button, because its words carry a link to the birth
+     service and a link cannot sit inside a button (Petar, 8 December 2026). The button's ::after
+     covers the whole card, so a press anywhere on it still chooses it; the link sits above that. */
+  div.kind{position:relative}
+  div.kind button.k-go{width:100%;margin:0;font:inherit;font-weight:600;font-size:15px;line-height:1.45;cursor:pointer}
+  div.kind button.k-go::after{content:"";position:absolute;inset:0;border-radius:14px}
+  div.kind button.k-go:focus-visible{outline:none}
+  div.kind:has(button.k-go:focus-visible){outline:2px solid #4c8dff;outline-offset:2px}
+  div.kind .k-what a{position:relative;z-index:1;text-decoration:underline;text-underline-offset:2px}
   .kind.primary:hover{background:#15203a}
   .kind.primary .k-go{background:#4c8dff;color:#04070c}
   .kind.primary:hover .k-go{background:#6ba0ff}
@@ -180,19 +189,20 @@
  <div class="kinds">
   <form method="post" action="/setup/connect">
    {% csrf_token %}
-   <button type="submit" name="choice" value="connected" class="kind primary{% if chosen == 'connected' %} was{% endif %}" aria-describedby="connectedHelps">
-    <span class="k-name">Connected Rouh</span>
-    <span class="k-what">{% if hosted %}A new Rouh, with your{% else %}Your{% endif %} free {{ service }} account, made with {% if known_email %}your email, <b class="to">{{ known_email }}</b>,{% else %}the email you type next,{% endif %} and a service that helps your Rouh with:</span>
+   <div class="kind primary{% if chosen == 'connected' %} was{% endif %}">
+    <span class="k-name" id="connectedName">Connected Rouh</span>
+    <span class="k-what">You sign up for a free <a href="https://{{ service }}" target="_blank" rel="noopener">{{ service }}</a> account{% if known_email %} with your email, <b class="to">{{ known_email }}</b>,{% endif %} and your Rouh gains the following free-of-charge benefits from the motherland:</span>
     <span class="k-list" id="connectedHelps">
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Models:</b> which model to use for what, at the best price.</span></span>
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Security:</b> fixes as soon as they are out.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>AI models:</b> optimization of models for best performance and cost.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Security:</b> fixes regarding security as soon as we release them.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Updates:</b> new versions of Rouh as they come out.</span></span>
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Gene ideas:</b> new abilities other people&rsquo;s Rouhs built for themselves, which yours can try. A gene is one such ability; the Gene Pool is where they are shared.</span></span>
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Relay address:</b> a web address of its own, to reach your Rouh from your phone wherever you are.</span></span>
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Sharing:</b> your private pages and tasks, like Google Drive: one person by email, read or edit, or anyone with the link.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Gene Pool:</b> new abilities other people&rsquo;s Rouhs built for themselves, which yours can try. A gene is one such ability; the Gene Pool is where they are shared.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Remote access:</b> a web address of its own, to be reached by your devices.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Sharing:</b> your private pages and tasks can be shared with other people, the same way Google Drive does it.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>And more!</b></span></span>
     </span>
-    <span class="k-go">Choose Connected Rouh</span>
-   </button>
+    <button type="submit" name="choice" value="connected" class="k-go" aria-describedby="connectedHelps">Choose Connected Rouh</button>
+   </div>
   </form>
 {% if hosted %}
   <a class="kind" href="/setup/restore" aria-describedby="restoreNeeds">

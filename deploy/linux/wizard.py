@@ -31,13 +31,16 @@ from common import (BOLD, DIM, NO, OK, RESET, WARN, Api, Stop, ask, can_ask, cho
 
 KIND_TITLE = "What kind of Rouh do you want?"
 KIND_LEDE = "You can change this later."
-CONNECTED_DETAIL = "A free rouh.land account with the email you type next, and a service that helps your Rouh with:"
+CONNECTED_DETAIL = ("You sign up for a free rouh.land account (https://rouh.land) and your Rouh gains the "
+                    "following free-of-charge benefits from the motherland:")
 CONNECTED_BULLETS = [
-    "Models: which model to use for what, at the best price.",
-    "Security: fixes as soon as they are out.",
+    "AI models: optimization of models for best performance and cost.",
+    "Security: fixes regarding security as soon as we release them.",
     "Updates: new versions of Rouh as they come out.",
-    "Gene ideas: from other Rouhs, in the Gene Pool.",
-    "Your own address: reach your Rouh from your phone, from anywhere, with nothing to open on this server.",
+    "Gene Pool: new abilities other people's Rouhs built for themselves, which yours can try.",
+    "Remote access: a web address of its own, to be reached by your devices.",
+    "Sharing: your private pages and tasks can be shared with other people, the same way Google Drive does it.",
+    "And more!",
 ]
 INDEPENDENT_DETAIL = "Runs on this server on its own, with no rouh.land account."
 INDEPENDENT_BULLETS = [
