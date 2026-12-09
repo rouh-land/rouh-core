@@ -6,6 +6,44 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.6.3 - 9 December 2026
+
+Commit `e8836735cd61`.
+
+- Stack: rows and checks for night 67's genes, gene.build-neat and gene.first-snug
+- Rouh: night 67 - which version a screen was, in a run's brief; a screen that jumps says so; Check the requests; @ names a file; a file opens in place; Rouh answered in the chat you left; Days; On your phone
+- First run: Terms box and both names, the born screen's ID and Access URL with a welcome letter, quieter key screens
+
+## Rouh 1.6.2 - 8 December 2026
+
+Commit `6e0c3700fb34`.
+
+- First run: the Connected Rouh card in Petar's words, with rouh.land as a link
+
+## Rouh 1.6.1 - 8 December 2026
+
+Commit `a92d5d886b6a`.
+
+- Releases by hand read rouh.land's signed pass record before GitHub, as the Creator's own look does
+
+## Rouh 1.6.0 - 8 December 2026
+
+Commit `82f795355db7`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
+
+- Updates: a run that ends without saying so after its update finished is written down as finished
+- Stack test: the last two causes of main's red, so Tests on main can pass again
+- Chats: a Rouh whose Claude Code is not signed in answers with the API, not "not signed in"
+- Releases: the stack test's first run can choose Independent again, so main can pass Tests on main
+- Trials: a try never goes into a journey a number could mistake, strays are marked not counted, and Delete never stops the job asking
+- Rouh in Your Browser: the three protections are switches in Permissions, on by default
+- Rouh: continue a chat from the extension by link, id or search; a chat shows the Chrome tab it is paired with, with Unpair
+- Panel_chats: a side-panel message carries the tab in front and the Rouh group's tabs (titles and addresses only)
+- Rouh in Your Browser: no list of sites to manage; banks and brokers read only by a rule in code
+- Rouh: browser work belongs to the chat it was asked from, and the extension's side panel shows and carries on that chat
+- Notices: a pop-up's link opens beside the page you are on, not over it
+- Rouh: the chat box's Fork button is a circle, not an ellipse
+- And 174 smaller changes
+
 ## Rouh 1.5.0 - 2 December 2026
 
 Commit `67dbd419ba68`. Changes the database: a Rouh saves a copy of it first.
