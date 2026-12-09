@@ -28,7 +28,7 @@ import { chatIsWanted, chatOnScreen, narrow, SB, sbSet, setPane } from 'app/cont
 import { $, el } from 'app/helpers.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
 import { threadName, WS } from 'app/runs.js';
-import { chatById, CHATS, openChat } from 'app/chats.js';
+import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 
 /** @type {{on: string[]}} */
@@ -2333,7 +2333,11 @@ function findCount() {
   var where = $('chatFindWhere');
   if (!c) return;
   var n = FIND.ranges.length;
-  c.textContent = !FIND.q ? '' : !n ? 'None in this chat' : (n - FIND.at) + ' of ' + n + (n > 1 ? ', newest first' : '');
+  // Found only in side chats' names: say what was found, never that nothing was.
+  var forks = $('chatFindForkList');
+  var named = forks && forks.parentElement && !(/** @type {HTMLElement} */ (forks.parentElement)).hidden ? forks.children.length : 0;
+  c.textContent = !FIND.q ? '' : !n ? (named ? 'In ' + named + (named > 1 ? ' side chats\' names' : ' side chat\'s name') : 'None in this chat')
+    : (n - FIND.at) + ' of ' + n + (n > 1 ? ', newest first' : '');
   if (!where) return;
   var r = FIND.at >= 0 ? FIND.ranges[FIND.at] : null;
   where.hidden = !r;
@@ -2368,6 +2372,44 @@ function findAll(q) {
   });
   return got;
 }
+
+/** The side chats around this one whose names hold the words, under the count: each opens its chat.
+ * Petar, 9 December 2026: "This search should also search in the titles of the forks". */
+function findForksDraw() {
+  var box = $('chatFindForks');
+  var ul = $('chatFindForkList');
+  if (!box || !ul) return;
+  ul.textContent = '';
+  var found = FIND.q ? forksNamed(FIND.q) : [];
+  box.hidden = !found.length;
+  var low = FIND.q.toLowerCase();
+  found.slice(0, 20).forEach(function (f) {
+    var li = el('li');
+    var go = el('button', 'warm-find-fork');
+    go.type = 'button';
+    go.innerHTML = FORK_ICON;
+    var name = el('span', 'warm-find-fork-name');
+    // The words found, marked in the name, as they are in the messages.
+    var at = f.name.toLowerCase().indexOf(low);
+    name.append(document.createTextNode(f.name.slice(0, at)), el('mark', null, f.name.slice(at, at + low.length)),
+      document.createTextNode(f.name.slice(at + low.length)));
+    go.appendChild(name);
+    go.appendChild(el('span', 'warm-find-fork-kind',
+      f.kind === 'main' ? 'Main chat' : f.kind === 'task' ? 'Task' : f.kind === 'detached' ? 'Own chat' : 'Side chat'));
+    go.setAttribute('aria-label', 'Open ' + (f.kind === 'main' ? 'the main chat' : f.kind === 'task' ? 'the task' : 'the side chat') + ': ' + f.name);
+    go.addEventListener('click', function () {
+      warmUsed('chat_find', 'found', 'side chat opened for ' + FIND.q.length + ' letters');
+      findClose();
+      f.open();
+    });
+    li.appendChild(go);
+    ul.appendChild(li);
+  });
+}
+
+var FORK_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18"/><path d="M7 9c0 5 4 8 11 8"/>'
+  + '<path d="m15 20 3-3-3-3"/></svg>';
 
 /** Go to one of what was found. @param {number} i */
 function findGo(i) {
@@ -2447,6 +2489,8 @@ function findClose() {
   if (panel) panel.hidden = true;
   findTab('find');
   FIND = { ranges: [], at: -1, q: '', told: '' };
+  var forks = $('chatFindForks');
+  if (forks) forks.hidden = true;
   var hl = findHighlights();
   if (hl) { hl.delete('warm-find'); hl.delete('warm-find-now'); }
   var b = $('chatFindBtn');
@@ -2483,7 +2527,7 @@ if (warmOn('chat_find')) {
     q.type = 'text';
     q.enterKeyHint = 'search';
     q.id = 'chatFindQ';
-    q.placeholder = 'Words to find';
+    q.placeholder = 'Words, or a side chat\'s name';
     q.setAttribute('aria-label', 'Find in this chat');
     q.autocomplete = 'off';
     // The phone's sheet: one line of tabs, Search and List messages, with Done at its end (Petar, 6 December
@@ -2545,11 +2589,21 @@ if (warmOn('chat_find')) {
     x.type = 'button';
     x.setAttribute('aria-label', 'Close Find');
     x.title = 'Close Find (Escape)';
-    panel.append(tabs, box, count, up, down, x, whereLine, listPane);
+    var forksBox = el('div', 'warm-find-forks');
+    forksBox.id = 'chatFindForks';
+    forksBox.hidden = true;
+    var forksUl = el('ul', 'warm-find-forklist');
+    forksUl.id = 'chatFindForkList';
+    forksUl.setAttribute('aria-label', 'Side chats named with these words');
+    forksBox.append(el('p', 'warm-find-forks-say', 'Side chats with it in their name'), forksUl);
+    panel.append(tabs, box, count, up, down, x, whereLine, forksBox, listPane);
     tr.parentNode.insertBefore(bar, tr);
     tr.parentNode.insertBefore(panel, tr);
+    // The chat Find was opened in: it searches that chat, so it closes when another chat is opened.
+    var openedIn = '';
     b.addEventListener('click', function () {
       if (!panel.hidden) { findClose(); return; }
+      openedIn = CHATS.active || '';
       panel.hidden = false;
       b.setAttribute('aria-expanded', 'true');
       q.focus();
@@ -2562,6 +2616,7 @@ if (warmOn('chat_find')) {
       timer = window.setTimeout(function () {
         FIND.q = q.value.trim().length >= 2 ? q.value.trim() : '';
         FIND.ranges = findAll(FIND.q);
+        findForksDraw();
         // From the newest: what was said last is the likeliest to be looked for.
         findGo(FIND.ranges.length - 1);
         if (!FIND.q) findCount();
@@ -2617,7 +2672,10 @@ if (warmOn('chat_find')) {
       if (crumbEl) ro.observe(crumbEl);
     }
     var dt = 0;
-    new MutationObserver(function () { window.clearTimeout(dt); dt = window.setTimeout(function () { draw(); place(); }, 800); }).observe(tr, { childList: true });
+    new MutationObserver(function () {
+      if (!panel.hidden && openedIn && CHATS.active && CHATS.active !== openedIn) { openedIn = ''; findClose(); }
+      window.clearTimeout(dt); dt = window.setTimeout(function () { draw(); place(); }, 800);
+    }).observe(tr, { childList: true });
     window.setTimeout(place, 900);
     window.setTimeout(draw, 900);
   }());

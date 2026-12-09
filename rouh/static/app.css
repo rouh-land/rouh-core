@@ -13832,6 +13832,23 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 .warm-find-msg:hover { background: var(--accent-soft); }
 .warm-find-none { padding: 12px 10px; font-size: 14px; color: var(--dim); }
 .warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
+/* Side chats whose names hold the words, under the count (Petar, 9 December 2026). */
+.warm-find-forks { flex: 1 1 100%; min-width: 0; padding-bottom: 4px; }
+.warm-find-forks[hidden], .warm-find[data-tab="list"] > .warm-find-forks { display: none; }
+.warm-find-forks-say { margin: 2px 0 2px; font-size: 12.5px; color: var(--dim); }
+.warm-find-forklist { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+.warm-find-fork {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left;
+  font: inherit; font-size: 14px; line-height: 1.35; color: var(--text); background: none;
+  border: 1px solid var(--line-soft); border-radius: var(--radius-s); cursor: pointer;
+}
+.warm-find-forklist > li + li { margin-top: 4px; }
+.warm-find-fork > svg { flex: none; color: var(--accent); }
+.warm-find-fork:hover { background: var(--accent-soft); }
+.warm-find-fork:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.warm-find-fork-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.warm-find-fork-name > mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 2px; }
+.warm-find-fork-kind { flex: none; font-size: 12px; color: var(--dim); }
 
 /* An iPad and a desk: the search icon at the right end of the Included content row, and the sheet at the top
    of the conversation, in the flow, where the two rows were. */

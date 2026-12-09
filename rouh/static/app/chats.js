@@ -2647,13 +2647,53 @@ function forkMark(mk) {
   var asked = String(mk.asked || '').trim();
   go.title = (open ? 'Go to this fork, open on the right' : 'Open this fork again, on the right of this chat')
     + ': ' + title + (asked && asked !== title ? '\n' + asked : '');
-  go.addEventListener('click', function () {
-    if (forkAt(mk.id) >= 0) { stripTo(mk.id); return; }
-    forkComeNow({ mark: mk });
-    openChat(mk.id);
-  });
+  go.addEventListener('click', function () { forkMarkOpen(mk); });
   line.appendChild(go);
   return line;
+}
+
+/* Opening what a mark stands for, the same from the mark and from Find: a task's chat with its page,
+   a detached fork as a chat of its own, and any other fork on the right of this chat. */
+/** @param {any} mk */
+function forkMarkOpen(mk) {
+  if (mk.task) { openTaskThread(mk.task); return; }
+  if (mk.detached) { openChat(mk.id); return; }
+  if (forkAt(mk.id) >= 0) { stripTo(mk.id); return; }
+  forkComeNow({ mark: mk });
+  openChat(mk.id);
+}
+
+/* The side chats around the chat on screen whose names hold these words, for Find in this chat. Petar,
+   9 December 2026: "This search should also search in the titles of the forks". Every fork this chat
+   has had (its marks), then the other chats of the strip, such as the chat a fork came off or a fork
+   of a fork, each once; `open` goes to it as its mark or its strip would.
+   @param {string} q @returns {{id: string, name: string, kind: string, open: function(): void}[]} */
+function forksNamed(q) {
+  var low = String(q || '').trim().toLowerCase();
+  /** @type {{id: string, name: string, kind: string, open: function(): void}[]} */
+  var out = [];
+  if (!low || ADDR.front) return out;
+  /** @type {Object<string, boolean>} */
+  var seen = {};
+  if (CHATS.active) seen[CHATS.active] = true;
+  FORKS.marks.forEach(function (/** @type {any} */ mk) {
+    if (!mk || !mk.id || seen[mk.id]) return;
+    seen[mk.id] = true;
+    var name = mk.task ? String(mk.task.number || '') + ' ' + String(mk.task.name || '')
+      : (mk.titled || mk.detached) ? String(mk.title || '') : '';
+    name = name.trim();
+    if (!name || name.toLowerCase().indexOf(low) < 0) return;
+    out.push({ id: mk.id, name: name, kind: mk.task ? 'task' : mk.detached ? 'detached' : 'fork',
+      open: function () { forkMarkOpen(mk); } });
+  });
+  FORKS.strip.forEach(function (/** @type {any} */ c, /** @type {number} */ i) {
+    if (!c || !c.id || seen[c.id]) return;
+    seen[c.id] = true;
+    var name = forkName(c.id);
+    if (!name || name.toLowerCase().indexOf(low) < 0) return;
+    out.push({ id: c.id, name: name, kind: i === 0 ? 'main' : 'fork', open: function () { stripTo(c.id); } });
+  });
+  return out;
 }
 
 /* A fork that was detached (Unlink, `detachAsk`): it is a chat of its own now, and
@@ -2673,7 +2713,7 @@ function detachedMark(mk) {
   head.insertBefore(el('span', 'fork-mark-word is-named', title), head.querySelector('.fork-mark-count'));
   go.appendChild(head);
   go.title = 'Forked from here and detached: a chat of its own now. Press to open it: ' + title;
-  go.addEventListener('click', function () { openChat(mk.id); });
+  go.addEventListener('click', function () { forkMarkOpen(mk); });
   line.appendChild(go);
   return line;
 }
@@ -2710,7 +2750,7 @@ function taskMark(mk) {
   go.appendChild(head);
   go.title = 'Started ' + taskWords({ number: task.number, label: named })
     + ' from here. Press to open it.';
-  go.addEventListener('click', function () { openTaskThread(task); });
+  go.addEventListener('click', function () { forkMarkOpen(mk); });
   line.appendChild(go);
   return line;
 }
@@ -3162,5 +3202,5 @@ $('deleteChatBtn').addEventListener('click', function () {
 
 export { applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, forkBehind, forkBtnPaint, forkTip,
   composerKey, forkComeNow, forkHold, forkKeptStale, forkPeeked, forkKeys, keysHintPaint, touchTyping, forkMarksDraw, forkPark, forkRefused, forkReplay,
-  forkResume, FORKS, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
+  forkResume, FORKS, forksNamed, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
   chatIconButton, chatIconParts, showCrumb, withSendKeys };
