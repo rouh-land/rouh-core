@@ -106,6 +106,10 @@ class Part:
     full: str = ""
     #: A column naming a file on disk that goes with the row (a file version's kept copy).
     unlink: str = ""
+    #: (table, DELETE statement) of what belongs only to the rows about to go, each given their keys as
+    #: `%(keys)s`, run with the delete in one transaction a small batch at a time (a memory search's
+    #: own trace, its steps and calls, and the shows nobody learns from).
+    children: tuple[tuple[str, str], ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -141,6 +145,21 @@ class Item:
 
 
 _OLD_ROWS = "status <> 'running'"
+#: What belongs only to a memory search, removed with it (`synapse_searches`): the shows of its items
+#: nobody learns from (an evaluation's, a night of dreaming's, or not engaged), and its own trace with
+#: that trace's steps and calls. The shows of a person's own questions stay: they are what memory
+#: learned from, and every reader joins them to their question as maybe gone (`synapse/learning.py`).
+_SEARCH_TRACES = "(SELECT trace_id FROM synapse.query WHERE id = ANY(%(keys)s) AND trace_id IS NOT NULL)"
+_SEARCH_CHILDREN = (
+    ("synapse.use", "DELETE FROM synapse.use u USING synapse.query q WHERE q.id = u.query_id "
+                    "AND q.id = ANY(%(keys)s) AND (NOT u.engaged OR q.by IN ('eval', 'dream'))"),
+    ("synapse.trace_step", f"DELETE FROM synapse.trace_step WHERE trace_id IN {_SEARCH_TRACES}"),
+    ("synapse.call", f"DELETE FROM synapse.call WHERE trace_id IN {_SEARCH_TRACES}"),
+    ("synapse.trace", f"DELETE FROM synapse.trace WHERE kind = 'query' AND id IN {_SEARCH_TRACES}"),
+)
+#: How many searches one transaction of the sweep removes with what is theirs.
+CHILD_BATCH = 500
+
 #: The memory items that are people: their versions are contacts' (`synapse/sources/contacts.write`).
 _PERSON = "item_id IN (SELECT id FROM synapse.item WHERE kind = 'person')"
 
@@ -217,6 +236,14 @@ ITEMS: tuple[Item, ...] = (
          off_means="Off keeps a day: Rouh reads a search's steps while it runs.",
          parts=(Part("synapse.trace_step", "id", "started_at", kind="ts", scope="dataset"),
                 Part("synapse.call", "id", "at", kind="ts", scope="dataset"))),
+    Item("synapse_searches", "record", "Synapse searches: the whole record",
+         "Each memory search as a whole: the question, its answer, its working and its step log. Your memory "
+         "itself, and what it learned from your own questions, always stay.",
+         ("off", "keep", "forever"), wave=2, rate=0.06,
+         off_means="Off keeps a day: an answer's sources are opened from it while its chat is fresh.",
+         parts=(Part("synapse.query", "id", "created_at", kind="ts", scope="dataset", extra=_OLD_ROWS,
+                     children=_SEARCH_CHILDREN),),
+         sized=("synapse.query", "synapse.trace", "synapse.trace_step")),
     Item("nightly_copies", "record", "Nightly database copies",
          "A whole copy of the database each night, in case it is lost. Counted in copies.",
          ("keep",), copies=True, outside="copies",
@@ -318,6 +345,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "trial_stage": ("off", None), "tester_problems": ("off", None), "gap_tracker": ("off", None),
         "dreaming": ("on", None), "mutations": ("follow", None),
         "model_words": ("keep", 14), "synapse_working": ("keep", 14), "synapse_steps": ("keep", 14),
+        "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 1), "turn_records": ("keep", 30), "model_outcome": ("keep", 90),
         "usage_events": ("keep", 90), "synapse_jobs": ("keep", 30), "audit_trails": ("keep", 90),
         "old_versions": ("keep", 90), "contact_versions": ("keep", 90), "page_versions": ("keep", 90),
@@ -331,6 +359,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "trial_stage": ("on", None), "tester_problems": ("on", None), "gap_tracker": ("on", None),
         "dreaming": ("on", None), "mutations": ("follow", None),
         "model_words": ("keep", 30), "synapse_working": ("keep", 30), "synapse_steps": ("keep", 30),
+        "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 3), "turn_records": ("keep", 90), "model_outcome": ("keep", 90),
         "usage_events": ("keep", 90), "synapse_jobs": ("keep", 30), "audit_trails": ("keep", 90),
         "old_versions": ("keep", 90), "contact_versions": ("keep", 90), "page_versions": ("keep", 90),
@@ -1158,8 +1187,9 @@ def _unlink_kept(paths) -> None:
 
 
 def _sweep_part(part: Part, org: str, cutoff: float | None, since: float, stop_at: float,
-                newest: int = UNDO_FLOOR) -> int:
-    """One part's old rows removed (or blanked), a batch at a time. The rows touched."""
+                newest: int = UNDO_FLOOR, children: dict | None = None) -> int:
+    """One part's old rows removed (or blanked), a batch at a time. The rows touched; the rows removed
+    with them from other tables are added to `children`, by table."""
     where, params = _where(part, org, cutoff, since)
     if where == "FALSE":
         return 0
@@ -1179,6 +1209,24 @@ def _sweep_part(part: Part, org: str, cutoff: float | None, since: float, stop_a
             time.sleep(0.05)
         return touched
     pick = _picked(part, where, newest)
+    if part.children:
+        from django.db import transaction
+
+        while _now() < stop_at:
+            with transaction.atomic():
+                keys = [r[0] for r in _sql(f"{pick} LIMIT {CHILD_BATCH}", params)]
+                if not keys:
+                    break
+                for table, statement in part.children:
+                    got = _sql(f"WITH gone AS ({statement} RETURNING 1) SELECT count(*) FROM gone", {"keys": keys})
+                    if children is not None:
+                        children[table] = children.get(table, 0) + (int(got[0][0] or 0) if got else 0)
+                _sql(f"DELETE FROM {part.table} WHERE {part.pk} = ANY(%s)", (keys,))
+            touched += len(keys)
+            if len(keys) < CHILD_BATCH:
+                break
+            time.sleep(0.05)
+        return touched
     back = part.unlink or "1"
     while _now() < stop_at:
         got = _sql(f"WITH gone AS (DELETE FROM {part.table} WHERE ({part.pk}) IN ({pick} LIMIT {BATCH}) "
@@ -1219,6 +1267,30 @@ def _orphan_pieces(stop_at: float) -> int:
     return touched
 
 
+def _orphan_makeups(stop_at: float) -> int:
+    """What a removed model call was made of (`llm_call_makeup`), kept only for its call's page."""
+    touched = 0
+    while _now() < stop_at:
+        got = _sql("WITH gone AS (DELETE FROM llm_call_makeup WHERE request_id IN (SELECT m.request_id FROM "
+                   "llm_call_makeup m WHERE NOT EXISTS (SELECT 1 FROM llm_requests r WHERE r.id = m.request_id) "
+                   f"LIMIT {BATCH}) RETURNING 1) SELECT count(*) FROM gone")
+        n = int(got[0][0] or 0) if got else 0
+        touched += n
+        if n < BATCH:
+            break
+    return touched
+
+
+def _share(table: str, rows: int) -> int:
+    """About how many bytes `rows` rows of `table` hold, from its size and its row count."""
+    if not rows:
+        return 0
+    total = _rows_estimate(table)
+    if total < rows:
+        total = _exact_rows(table)
+    return int(_size(table) * min(1.0, rows / max(total, rows, 1)))
+
+
 def sweep_item(item_id: str, org_id=None, *, budget: float = 1800.0) -> dict:
     """One record's rows removed beyond its confirmed limit. Never beyond it, never raises. The nightly
     copies are the protected core's copy part's to remove, at its next copy; the run logs are the one
@@ -1243,11 +1315,19 @@ def sweep_item(item_id: str, org_id=None, *, budget: float = 1800.0) -> dict:
     cutoff, newest = bounds
     stop_at = _now() + budget
     touched = 0
+    freed = 0
     try:
         for part in item.parts:
-            touched += _sweep_part(part, org, cutoff, app["done_before"], stop_at, newest)
-        if item_id == "model_words" and touched:
-            touched += _orphan_pieces(stop_at)
+            also: dict[str, int] = {}
+            n = _sweep_part(part, org, cutoff, app["done_before"], stop_at, newest, also)
+            touched += n
+            freed += _share(part.table, n) + sum(_share(t, k) for t, k in also.items())
+        if item_id in ("model_words", "model_costs") and touched:
+            # A removed (or emptied) call's pieces of what was asked, kept once, go when no call names them.
+            n = _orphan_pieces(stop_at)
+            freed += _share("llm_pieces", n)
+            if item_id == "model_costs":
+                _orphan_makeups(stop_at)
         if _now() < stop_at and cutoff is not None and any(p.blank for p in item.parts):
             # A day's margin, so a row still running at this sweep is looked at again by the next.
             _m().LeanApplied.objects.filter(org_id=org, item=item_id).update(done_before=cutoff - 86400)
@@ -1256,7 +1336,76 @@ def sweep_item(item_id: str, org_id=None, *, budget: float = 1800.0) -> dict:
     if touched:
         log.info("lean: %s removed %s old rows of %s (%s)", org, touched, item_id,
                  _value_said(item, app["mode"], app["days"]))
-    return {"item": item_id, "touched": touched}
+    return {"item": item_id, "touched": touched, "bytes": freed,
+            "days": cut_days(item, app["mode"], app["days"]), "blanked": all(p.blank for p in item.parts)}
+
+
+#: A record that empties rows, and the record that removes the same rows whole.
+WHOLE_OF = {"model_words": "model_costs", "synapse_working": "synapse_searches"}
+
+
+def _owner_of(org: str):
+    """Whose What Rouh did a sweep of this organisation is written into: its first administrator."""
+    from types import SimpleNamespace
+
+    from .models import User
+
+    user = User.objects.filter(is_active=True, is_org_admin=True, org_id=org).order_by("id").first()
+    return SimpleNamespace(user_id=str(user.pk), org_id=org) if user is not None else None
+
+
+#: What a sweep removed, said in plain words for What Rouh did: (one, many), with {n} for the count.
+PLAIN = {
+    "model_costs": ("{n} old AI request", "{n} old AI requests"),
+    "model_words": ("the words of {n} old AI request", "the words of {n} old AI requests"),
+    "synapse_searches": ("{n} old memory search", "{n} old memory searches"),
+    "synapse_working": ("the working notes of {n} old memory search", "the working notes of {n} old memory searches"),
+    "synapse_steps": ("{n} step note of old memory searches", "{n} step notes of old memory searches"),
+    "run_logs": ("{n} old job log file", "{n} old job log files"),
+}
+
+
+def _plain_gone(d: dict) -> str:
+    n = int(d["touched"])
+    one, many = PLAIN.get(d["item"], ("{n} old entry of {name}", "{n} old entries of {name}"))
+    return (one if n == 1 else many).format(n=f"{n:,}", name=BY_ID[d["item"]].name.lower())
+
+
+def record_swept(org: str, done: list[dict], *, by: str = "nightly") -> int:
+    """What a sweep removed, as one row of What Rouh did (`unrestricted.record`): about how much, then each
+    record with its rows and its limit. Nothing when nothing went. Never raises; the row's id, or 0."""
+    done = [d for d in done or [] if d.get("touched")]
+    if not done:
+        return 0
+    try:
+        from . import unrestricted
+
+        who = _owner_of(org)
+        if who is None:
+            return 0
+        # A record whose rows a later one of the same sweep removed whole is said, and counted, once.
+        whole = {d["item"]: d.get("days") for d in done}
+
+        def covered(d) -> bool:
+            other = WHOLE_OF.get(d["item"])
+            return bool(other in whole and d.get("days") and (whole[other] or 0) <= d["days"])
+
+        lines = [_plain_gone(d) for d in done if not covered(d)]
+        freed = sum(int(d.get("bytes") or 0) for d in done if not covered(d))
+        ages = {d.get("days") for d in done}
+        older = f", older than {said_days(ages.pop())}" if len(ages) == 1 and None not in ages else ""
+        head = (f"Cleared about {said_bytes(freed)} of Rouh's own old records" if freed
+                else "Cleared Rouh's own old records") + older
+        return unrestricted.record(
+            who, via=by, where="What Rouh keeps and runs", title=head, tool="lean_sweep",
+            args={"items": [d["item"] for d in done]}, what=head,
+            why="Your memory, contacts and files were not touched: these are Rouh's own notes of its work, so the "
+                "daily clean-up does not ask first. Removed: " + "; ".join(lines) + ". How long each is kept is "
+                "set on What Rouh keeps and runs.",
+            result="\n".join(lines))
+    except Exception:  # noqa: BLE001 - the sweep itself went; only its line is missing
+        log.exception("lean: what the sweep removed could not be written into What Rouh did")
+        return 0
 
 
 def sweep(org_id=None, *, force: bool = False) -> dict:
@@ -1274,7 +1423,9 @@ def sweep(org_id=None, *, force: bool = False) -> dict:
     M.LeanState.objects.filter(org_id=org).update(swept_at=_now())
     settled = settle(org)
     done = [sweep_item(i.id, org) for i in ITEMS if _removes(i)]
-    return {"settled": settled, "swept": [d for d in done if d["touched"]]}
+    swept = [d for d in done if d["touched"]]
+    record_swept(org, swept)
+    return {"settled": settled, "swept": swept}
 
 
 def orgs() -> list[str]:

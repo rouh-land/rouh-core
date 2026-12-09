@@ -684,6 +684,7 @@ def note_undo(step: dict) -> None:
 
 #: What a row says when its call kept nothing to put back, by tool, in plain words.
 NO_UNDO = {
+    "lean_sweep": "No undo: these old records are deleted for good.",
     "send_mail": "No undo: an email that has gone cannot be called back.",
     "forward_mail": "No undo: an email that has gone cannot be called back.",
     "forward_thread": "No undo: an email that has gone cannot be called back.",

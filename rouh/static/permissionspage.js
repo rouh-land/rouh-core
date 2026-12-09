@@ -327,6 +327,7 @@
     var meta = r.tool === 'browser_protection' ? 'Your switch, on this page'
       : r.via === 'nightly' ? 'By itself, overnight'
       : (r.via === 'job' ? 'Run ' + (r.title ? r.title : r.where) : 'In your chat') + ', with ' + r.tool;
+    if (r.tool === 'lean_sweep') meta = r.via === 'owner' ? 'Your press, on What Rouh keeps and runs' : 'By itself, in the daily clean-up';
     li.appendChild(el('p', 'pm-did-meta', meta));
     if (r.why) li.appendChild(el('p', 'pm-did-why', r.why));
     var foot = el('div', 'pm-did-foot');

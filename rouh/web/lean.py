@@ -42,8 +42,8 @@ def _sweep_soon(item_ids, org: str) -> None:
         from django.db import close_old_connections
 
         try:
-            for item in item_ids:
-                lean.sweep_item(item, org)
+            done = [lean.sweep_item(item, org) for item in item_ids]
+            lean.record_swept(org, done, by="owner")
         except Exception:  # noqa: BLE001 - the daily sweep tries again
             log.exception("the confirmed removal could not run now")
         finally:
