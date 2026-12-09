@@ -395,6 +395,12 @@ def carry_on() -> dict | None:
     doc = sending()
     named = doc.get("file") or ""
     for n in os.listdir(work):
+        if n.startswith("rouh-bundle-code-") and os.path.isdir(os.path.join(work, n)):
+            # The code's git bundle of a copy killed while it was made (about 0.5 GB each).
+            import shutil
+
+            shutil.rmtree(os.path.join(work, n), ignore_errors=True)
+            continue
         if n.endswith(SUFFIX) and n != named:
             # What a copy killed before sending.json existed left behind (18 GB on 9 December 2026).
             try:
