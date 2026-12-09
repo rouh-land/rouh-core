@@ -133,7 +133,10 @@ class Command(BaseCommand):
                                 files_dir=filestore.root(), encryption_key=enc,
                                 django_key=django, made_by=f"export_rouh at {version.get('short_sha') or 'an unknown commit'}",
                                 code_dir=str(code_update.code_dir()), update_dir=str(code_update.folder()), work=work,
-                                worker=onebridge.worker_part)
+                                worker=onebridge.worker_part,
+                                # The settings file and the rest of the keys volume (version 4, task 225).
+                                settings=bundle.own_settings(str(code_update.code_dir())),
+                                keys_dir=bundle.own_keys_dir())
             handle.close()
             handle = None
         except BaseException:

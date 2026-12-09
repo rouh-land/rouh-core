@@ -4,6 +4,8 @@
    a round mark for what went and a square one for what did not, never colour alone. */
 
 .bk-page { display: grid; gap: 12px; min-width: 0; }
+/* Room under the last card, so the floating menu and the cost chip never sit on its last line (trial 1280). */
+@media (max-width: 720px) { .bk-page { padding-bottom: 112px; } }
 .bk-lead { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .bk-why { margin: -6px 0 0; }
 .bk-card { display: grid; gap: 12px; min-width: 0; }
@@ -23,6 +25,7 @@
 .bk-pre { margin: 0; width: 100%; max-width: 100%; overflow-x: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-s);
   background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre; }
 .bk-mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.bk-cmd { display: block; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: var(--radius-s); background: var(--bg); color: var(--text); user-select: all; }
 .bk-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bk-fields { display: grid; gap: 10px; }
 .bk-field { display: grid; gap: 4px; min-width: 0; }
@@ -72,3 +75,8 @@
 .offsite-ask .oa-later:hover { color: var(--text); border-color: var(--line); }
 .offsite-ask .oa-small { font-size: 12px; }
 @media (max-width: 480px) { .offsite-ask .oa-choice { flex-basis: 100%; } }
+.bk-holds-lead { margin: 0; font-size: 13px; }
+.bk-need { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--accent); border-radius: var(--radius-s); }
+.bk-need-h { margin: 0; font-size: 13px; font-weight: 600; }
+.bk-need-list { color: var(--text); }
+.bk-or { display: block; margin-top: 8px; }

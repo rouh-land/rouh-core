@@ -24,6 +24,11 @@ the weekly copy off the machine must be one that restores. Both are this file, a
                                        every chat and run, the one program's list and runs' screens,
                                        the free chats' folders, the worker's sign-ins and keys
     rouh-bundle/worker.json            what that part holds, written after it (version 3)
+    rouh-bundle/settings/settings.env  the settings file the Rouh ran with (version 4): its AI and
+                                       service keys, its addresses and switches; never the copy's own
+                                       password or the bucket's keys, which a restore is given again
+    rouh-bundle/keys/more/...          the rest of the keys volume (version 4): the model keys the
+                                       key proxy adds, the owner's grants and the servers' logins
 
 Task 98, gap G19 (25 November 2026), Petar: "our backups don't copy the code? they should!" Since
 23 October 2026 a Rouh's code is its own, changed by its genes, so a copy without it brought back
@@ -41,6 +46,13 @@ none of them on. Version 3 asks the one program for its part (`worker`, a stream
 `rouh/onebridge.py`'s `worker_part`) and files it under worker/; `linux_stack.py import` puts it
 back in the worker's home and the files in the one store of files (`rouh/filestore.py`), with their
 owner. Versions 1 and 2 still read, and are brought back without it, as before.
+
+Petar, 9 December 2026 (task 225): "don't even attempt it before having a full backup on cloudflare".
+Read in full, the copy of that morning still left out what a Rouh brought back on a new machine
+from Cloudflare alone needs: the settings file (gap G3) and the rest of the keys volume (G8). Version
+4 carries both; a restore puts the keys back in the keys volume and the settings into the new
+machine's settings file before anything starts (`linux_stack.py import`). The clones an update or a
+landing makes again (`landing-*`, `workspace-saves*`) are left out (G10).
 
 Made by ``python manage.py export_rouh`` on any Rouh, a server's own (from its checkout
 with its own settings) or a stack's core, and by the weekly copy (`rouh/offsite.py`), which
@@ -65,9 +77,9 @@ import subprocess
 import tarfile
 from typing import BinaryIO
 
-FORMAT, VERSION = "rouh-bundle", 3
-#: The versions this reads: 1 had no code in it, 2 no worker's part.
-READS = (1, 2, 3)
+FORMAT, VERSION = "rouh-bundle", 4
+#: The versions this reads: 1 had no code in it, 2 no worker's part, 3 no settings file or keys but one.
+READS = (1, 2, 3, 4)
 TOP = "rouh-bundle"
 ABOUT, DUMP = f"{TOP}/bundle.json", f"{TOP}/database.dump"
 ENCRYPTION_KEY, DJANGO_KEY = f"{TOP}/keys/encryption.key", f"{TOP}/keys/django-secret.key"
@@ -75,6 +87,8 @@ DATA, WORKSPACE, FILES = f"{TOP}/data", f"{TOP}/workspace", f"{TOP}/files"
 CODE = f"{TOP}/code"
 #: The worker's part (`one/backup.py`): its tar's members under WORKER, and what it holds in WORKER_ABOUT.
 WORKER, WORKER_ABOUT = f"{TOP}/worker", f"{TOP}/worker.json"
+#: The settings file (version 4), and the rest of the keys volume, one file each.
+SETTINGS, MORE_KEYS = f"{TOP}/settings/settings.env", f"{TOP}/keys/more"
 CODE_BUNDLE, CODE_ABOUT = f"{CODE}/code.bundle", f"{CODE}/code.json"
 #: The update ledger and its state, by their names in the code-update folder and in the bundle.
 LEDGER = (("ledger.json", f"{CODE}/ledger.json"), ("state.json", f"{CODE}/update.json"),
@@ -83,10 +97,28 @@ LEDGER = (("ledger.json", f"{CODE}/ledger.json"), ("state.json", f"{CODE}/update
 #: shared main it fetches again (`rouh/code_update.py`'s folder).
 SKIP_INSIDE = ("code-update/master.git", "code-update/work", "code-update/backups", "code-update/.lock")
 #: Never moved, by name at the top of the data directory: the keys (each has its own place
-#: above), a checkout of main GitHub has (workspace-saves), SQLite from before PostgreSQL, the
-#: logs, the weekly copy's own work, and what only a file system makes.
-SKIP = ("secret.key", "django-secret.key", "workspace-saves", "rouh.sqlite3*", "jarvis.sqlite3*",
-        "logs", "offsite", "lost+found")
+#: above), checkouts of main the workspace or a landing makes again (workspace-saves and the copies
+#: an update set aside beside it, a landing's clone: about 5 GB of a copy until task 225, gap G10),
+#: SQLite from before PostgreSQL, the logs, the weekly copy's own work, and what only a file system makes.
+SKIP = ("secret.key", "django-secret.key", "workspace-saves", "workspace-saves.*", "landing-*", "rouh.sqlite3*",
+        "jarvis.sqlite3*", "logs", "offsite", "lost+found")
+#: Never in the settings the copy carries: the copy's own lock and the bucket's keys (a restore is
+#: given them again, and writes them in), and the keys that have places of their own in the copy.
+SETTINGS_NEVER = ("ROUH_OFFSITE_PASSPHRASE", "ROUH_OFFSITE_SECRET", "ROUH_OFFSITE_KEY_ID", "ROUH_ENCRYPTION_KEY",
+                  "ROUH_SECRET_KEY", "DJANGO_SECRET_KEY", "ROUH_DB_PASSWORD")
+#: A process's own, never a setting.
+SETTINGS_SYSTEM = ("PATH", "HOME", "HOSTNAME", "PWD", "OLDPWD", "SHLVL", "TERM", "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE",
+                   "_", "USER", "LOGNAME", "SHELL", "MAIL", "GPG_KEY", "VIRTUAL_ENV", "SSL_CERT_FILE", "TINI_SUBREAPER",
+                   "PYTHON_VERSION", "PYTHON_SHA256", "PYTHON_GET_PIP_URL", "PYTHON_GET_PIP_SHA256", "PYTHON_PIP_VERSION",
+                   "PYTHON_SETUPTOOLS_VERSION", "PYTHONUNBUFFERED", "PIP_NO_CACHE_DIR", "PIP_DISABLE_PIP_VERSION_CHECK",
+                   "DEBIAN_FRONTEND", "PLAYWRIGHT_MCP_VERSION", "DJANGO_SETTINGS_MODULE")
+#: What the stack file sets for the core itself (deploy/stack/compose.yml), when it cannot be read there.
+COMPOSE_SETS = ("ROUH_PORT", "ROUH_DB_USER", "ROUH_DB_NAME", "ROUH_DB_PASSWORD", "ROUH_PUBLISHED_PORT", "ROUH_GUARD_SOCKET",
+                "ROUH_GUARD_SIGNAL", "ROUH_ENCRYPTION_KEY_FILE", "ROUH_WORKER_KEY_FILE", "ROUH_INTERNAL_URL",
+                "ROUH_ALLOWED_HOSTS", "ROUH_ONE_HTTP", "ROUH_ONE_BROWSER", "ROUH_WORKSPACE_ORIGIN", "ROUH_WORKSPACE_FOLLOW",
+                "ROUH_SAVE_WORKSPACE", "ROUH_LANDINGS_DIR", "ROUH_SHELL", "ROUH_BROWSER_REMOTE", "ROUH_BACKUP_DIR", "PATH")
+#: A key file larger than this is no key, and stays out.
+KEY_FILE_MAX = 1 << 20
 
 
 class NotABundle(ValueError):
@@ -237,9 +269,124 @@ def ledger_part(update_dir: str) -> tuple[dict, list[tuple[str, bytes]]]:
     return summary, files
 
 
+def _image_defaults(code_dir: str) -> dict:
+    """What the base image sets in every container's environment (deploy/container/Dockerfile.base,
+    its ENV lines), so a value nobody changed is not taken for a setting; {} when it cannot be read."""
+    import re
+
+    try:
+        with open(os.path.join(code_dir or "/code", "deploy", "container", "Dockerfile.base"), encoding="utf-8") as fh:
+            text = fh.read().replace("\\\n", " ")
+    except OSError:
+        return {}
+    out: dict = {}
+    for line in text.splitlines():
+        if line.startswith("ENV "):
+            for k, v in re.findall(r'([A-Za-z_][A-Za-z0-9_]*)=("[^"]*"|\S*)', line[4:]):
+                out[k] = v.strip('"')
+    return out
+
+
+def _compose_sets(code_dir: str) -> set:
+    """What the stack file sets for the core outright (its environment, a value with no ${...} in it):
+    the stack's own, never a setting of the person's."""
+    import re
+
+    got = set(COMPOSE_SETS)
+    try:
+        with open(os.path.join(code_dir or "/code", "deploy", "stack", "compose.yml"), encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return got
+    core = re.search(r"(?ms)^  core:\n(.*?)(?=^  [a-z][a-z-]*:\n)", text)
+    env = re.search(r"(?ms)^    environment:\n(.*?)(?=^    [a-z_]+:)", core.group(1)) if core else None
+    for k, v in re.findall(r"(?m)^      ([A-Z_][A-Z0-9_]*): *(.*)$", env.group(1) if env else ""):
+        if "${" not in v:
+            got.add(k)
+    return got
+
+
+def _environment() -> dict:
+    """The environment this process started with: what the settings file and the stack gave it, before
+    Rouh itself put anything more in (a key read from the database is never written back here)."""
+    try:
+        with open("/proc/self/environ", "rb") as fh:
+            raw = fh.read()
+        return dict(p.decode("utf-8", "replace").split("=", 1) for p in raw.split(b"\0") if b"=" in p)
+    except OSError:
+        return dict(os.environ)
+
+
+def settings_lines(env: dict, *, code_dir: str = "") -> list[tuple[str, str]]:
+    """The settings file a Rouh in the containers ran with, as KEY and value, made again from its own
+    environment: the core is handed the file's lines (the stack's env_file) and never the file. Left
+    out: what the stack or the image sets itself (a value the person changed is kept), a process's own,
+    and SETTINGS_NEVER. ROUH_PORT is the published port, which the stack hands the core as
+    ROUH_PUBLISHED_PORT."""
+    defaults, sets = _image_defaults(code_dir), _compose_sets(code_dir)
+    out: list[tuple[str, str]] = []
+    for k in sorted(env):
+        v = env[k]
+        if k in SETTINGS_NEVER or k in SETTINGS_SYSTEM or k in sets or not k.replace("_", "").isalnum():
+            continue
+        if k in defaults and ("$" in defaults[k] or defaults[k] == v):
+            continue
+        out.append((k, v))
+    if env.get("ROUH_PUBLISHED_PORT"):
+        out.append(("ROUH_PORT", env["ROUH_PUBLISHED_PORT"]))
+    return out
+
+
+def settings_text(lines: list[tuple[str, str]], made_at: str = "") -> str:
+    """A settings file Compose reads back as it was: a value with nothing special plain, else quoted."""
+    out = ["# The settings this Rouh ran with, carried in its copy (rouh/bundle.py)" + (f", {made_at}" if made_at else "")
+           + ". Never the copy's password or the bucket's keys."]
+    for k, v in lines:
+        if v == v.strip() and not any(c in v for c in "'\"$#\\\n `"):
+            out.append(f"{k}={v}")
+        elif "'" not in v and "\n" not in v:
+            out.append(f"{k}='{v}'")
+        else:
+            out.append(f'{k}="' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("$", "$$") + '"')
+    return "\n".join(out) + "\n"
+
+
+def own_settings(code_dir: str = "") -> str:
+    """This Rouh's settings file, as its copy carries it (settings_lines, settings_text)."""
+    return settings_text(settings_lines(_environment(), code_dir=code_dir),
+                         dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+
+def own_keys_dir() -> str:
+    """The keys volume, in a stack (ROUH_KEYS_DIR); "" where there is none."""
+    return (os.environ.get("ROUH_KEYS_DIR") or "").strip()
+
+
+def keys_part(keys_dir: str) -> list[tuple[str, bytes, int]]:
+    """The rest of the keys volume (gap G8): every key file but the encryption key, which has its own
+    place, as its name, bytes and mode. The model keys the key proxy adds, the owner's grants and the
+    servers' logins (keyproxy_*, github_standing, standing_access) are kept there, and nowhere else."""
+    out: list[tuple[str, bytes, int]] = []
+    if not keys_dir or not os.path.isdir(keys_dir):
+        return out
+    for name in sorted(os.listdir(keys_dir)):
+        full = os.path.join(keys_dir, name)
+        if name == "encryption.key" or name.startswith(".") or os.path.islink(full) or not os.path.isfile(full):
+            continue
+        try:
+            if os.path.getsize(full) > KEY_FILE_MAX:
+                continue
+            with open(full, "rb") as fh:
+                out.append((name, fh.read(), os.stat(full).st_mode & 0o777))
+        except OSError:
+            continue
+    return out
+
+
 def make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_key: str = "",
          django_key: str = "", made_by: str = "", files_dir: str = "", code_dir: str = "",
-         update_dir: str = "", work: str = "", worker=None) -> dict:
+         update_dir: str = "", work: str = "", worker=None, settings: str | None = None,
+         keys_dir: str = "") -> dict:
     """Writes the bundle as a tar stream into out and gives back what bundle.json says.
 
     dump is a pg_dump -Fc file already made; the keys are their text, either empty for none. code_dir
@@ -247,7 +394,9 @@ def make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_
     is where the code's git bundle is made on the way, removed after. worker, when given, is called
     with no arguments for the worker's part as a readable tar stream (`rouh/onebridge.py`,
     `worker_part`); None from it means there is no worker, and an OSError that it could not be had,
-    which the bundle says (its worker.json) rather than failing the whole copy."""
+    which the bundle says (its worker.json) rather than failing the whole copy. settings is the text
+    of the settings file to carry (settings_text), None for none; keys_dir the keys volume, whose
+    files but the encryption key go in (keys_part)."""
     import shutil
     import tempfile
 
@@ -260,13 +409,15 @@ def make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_
             code["ledger"] = ledger
         return _make(out, dump=dump, data_dir=data_dir, workspace=workspace, encryption_key=encryption_key,
                      django_key=django_key, made_by=made_by, files_dir=files_dir, code=code,
-                     code_file=os.path.join(held, "code.bundle"), ledger_files=ledger_files, worker=worker)
+                     code_file=os.path.join(held, "code.bundle"), ledger_files=ledger_files, worker=worker,
+                     settings=settings, more_keys=keys_part(keys_dir))
     finally:
         shutil.rmtree(held, ignore_errors=True)
 
 
 def _make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_key: str, django_key: str,
-          made_by: str, files_dir: str, code: dict, code_file: str, ledger_files: list, worker=None) -> dict:
+          made_by: str, files_dir: str, code: dict, code_file: str, ledger_files: list, worker=None,
+          settings: str | None = None, more_keys: list | None = None) -> dict:
     unreadable: list[str] = []
     data = _files(data_dir, skip_top=True, inside=workspace, unreadable=unreadable)
     work = _files(workspace, skip_top=False, unreadable=unreadable)
@@ -287,6 +438,10 @@ def _make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption
         "code": code,
         # The worker's part (version 3): what it holds is in worker.json, written after it.
         "worker": {"asked": worker is not None},
+        # The settings file and the rest of the keys volume (version 4): how many of each, never a value.
+        "settings": {"lines": sum(1 for x in (settings or "").splitlines() if "=" in x and not x.startswith("#"))}
+        if settings is not None else {},
+        "more_keys": [n for n, _raw, _mode in (more_keys or [])],
     }
     with tarfile.open(fileobj=out, mode="w|", format=tarfile.PAX_FORMAT) as t:
         _add_bytes(t, ABOUT, (json.dumps(about, indent=1) + "\n").encode(), 0o644)
@@ -294,6 +449,10 @@ def _make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption
         for name, text in ((ENCRYPTION_KEY, encryption_key), (DJANGO_KEY, django_key)):
             if text.strip():
                 _add_bytes(t, name, (text.strip() + "\n").encode(), 0o400)
+        for name, raw, mode in more_keys or []:
+            _add_bytes(t, f"{MORE_KEYS}/{name}", raw, mode or 0o440)
+        if settings is not None:
+            _add_bytes(t, SETTINGS, settings.encode(), 0o600)
         if code:
             _add_bytes(t, CODE, None, 0o750)
             _add_bytes(t, CODE_ABOUT, (json.dumps(code, indent=1) + "\n").encode(), 0o644)
@@ -445,6 +604,14 @@ def describe_worker(about: dict) -> str:
             f"{int(w.get('bytes') or 0) / 1e9:.1f} GB")
 
 
+def describe_settings(about: dict) -> str:
+    st, more = about.get("settings") or {}, about.get("more_keys") or []
+    if not st and not more:
+        return "no settings file and no keys but the encryption key (a copy made before 9 December 2026)"
+    return (f"its settings file ({int(st.get('lines') or 0)} settings)" if st else "no settings file") + (
+        f" and {len(more)} more key file(s) ({', '.join(more[:8])})" if more else "")
+
+
 def describe(about: dict) -> str:
     db = about.get("database") or {}
     keys = [n for n, k in (("the encryption key", "encryption_key"), ("the Django key", "django_key")) if about.get(k)]
@@ -452,6 +619,6 @@ def describe(about: dict) -> str:
             f"({int(db.get('bytes') or 0) / 1e6:.1f} MB), " + (", ".join(keys) + ", " if keys else "no keys, ")
             + f"{about.get('data_files', 0)} files of its data directory, {about.get('workspace_files', 0)} of its workspace "
             + f"and {about.get('store_files', 0)} of its store of files, "
-            + describe_code(about) + "; " + describe_worker(about)
+            + describe_code(about) + "; " + describe_worker(about) + "; " + describe_settings(about)
             + (f"; {about['unreadable']} it could not read were left out ({', '.join(about.get('unreadable_first') or [])})"
                if about.get("unreadable") else ""))

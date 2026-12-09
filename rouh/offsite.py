@@ -268,6 +268,8 @@ def _keep_bucket(path: str, got: dict) -> None:
 def due(now: float | None = None) -> bool:
     if not set_up():
         return False
+    if sending():
+        return False                         # carried on by carry_on, not started again
     now = now or time.time()
     last = status()
     good = (last.get("last_good") or {}).get("ts") or 0
@@ -278,26 +280,45 @@ def due(now: float | None = None) -> bool:
     return bool(newest_nightly())
 
 
+#: A copy is sent in parts this big (or bigger, so no copy needs more than 9,000 of the 10,000 an S3
+#: upload may have), each kept by the bucket as it arrives, so a copy cut short goes on from its last part.
+PART = 64 << 20
+#: How many parts go up at once.
+PARTS_AT_ONCE = 4
+#: A copy cut short while it was being made is made again at the next start, at most this often a day.
+REMAKES_A_DAY = 3
+
+
 def run() -> dict:
     """One copy, now: the newest nightly copy, bundled with the keys, data and workspace,
-    encrypted, sent and checked. Its result is kept (status) whatever happens."""
+    encrypted, sent and checked. Its result is kept (status) whatever happens.
+
+    Task 225 (9 December 2026): a copy of a big Rouh takes the better part of an hour, and a landing
+    starts the core again in it, which killed the copy with it (run 360c0a21 saw it). So a copy is
+    two halves, each written down in sending.json as it goes: the encrypted file is made in the work
+    folder (on the data volume, kept over a restart), then sent in parts the bucket keeps. Cut short
+    while it was made, it is made again at the next start (`carry_on`); cut short while it was sent,
+    it goes on from the parts the bucket already has. One at a time across processes too (a lock file),
+    so a one-off container and the core never send two at once."""
     s = settings()
     work = work_dir()
     os.makedirs(work, mode=0o700, exist_ok=True)
-    if not _ONE_AT_A_TIME.acquire(blocking=False):
+    held = _hold(work)
+    if held is None:
         raise RuntimeError("a copy is being sent already")
     try:
-        result = _send(s, work)
-    except Exception as e:
-        last = status()
-        _write_status(work, {"ok": False, "ts": time.time(), "at": _stamp(time.time()), "error": str(e)[:400],
-                             "last_good": last.get("last_good") or {}})
-        raise
+        try:
+            result = _send(s, work)
+        except Exception as e:
+            last = status()
+            _write_status(work, {"ok": False, "ts": time.time(), "at": _stamp(time.time()), "error": str(e)[:400],
+                                 "last_good": last.get("last_good") or {}})
+            raise
+        _write_status(work, {"ok": True, "ts": time.time(), "at": result["at"], "error": "", "last_good": result})
+        forget_bucket()
+        return result
     finally:
-        _ONE_AT_A_TIME.release()
-    _write_status(work, {"ok": True, "ts": time.time(), "at": result["at"], "error": "", "last_good": result})
-    forget_bucket()
-    return result
+        _release(held)
 
 
 def forget_bucket() -> None:
@@ -308,11 +329,123 @@ def forget_bucket() -> None:
         pass
 
 
-#: The weekly loop and a press of Send a copy now never send two at once.
-_ONE_AT_A_TIME = threading.Lock()
+def _hold(work: str):
+    """The lock that one copy at a time holds, across threads and processes alike; None when another has it."""
+    import fcntl
+
+    fd = os.open(os.path.join(work, "send.lock"), os.O_WRONLY | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def _release(fd) -> None:
+    import fcntl
+
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def busy() -> bool:
+    """Whether a copy is being made or sent now, by this process or any other on the same data."""
+    work = work_dir()
+    if not os.path.isdir(work):
+        return False
+    fd = _hold(work)
+    if fd is None:
+        return True
+    _release(fd)
+    return False
+
+
+def sending() -> dict:
+    """The copy under way, or cut short and to be carried on: what sending.json says, {} for none."""
+    return _read_json(os.path.join(work_dir(), "sending.json"))
+
+
+def _note(work: str, doc: dict) -> None:
+    tmp = os.path.join(work, ".sending.json")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh)
+    os.replace(tmp, os.path.join(work, "sending.json"))
+
+
+def _done(work: str) -> None:
+    try:
+        os.unlink(os.path.join(work, "sending.json"))
+    except OSError:
+        pass
+
+
+def carry_on() -> dict | None:
+    """At the core's start, and every hour after: a copy cut short is carried on. One cut while it was
+    sent goes on from the parts the bucket has; one cut while it was made is made again (REMAKES_A_DAY);
+    a sealed file nothing names is deleted. None when there was nothing to carry on or another process
+    holds the lock; the copy's result otherwise (run)."""
+    if not set_up():
+        return None
+    work = work_dir()
+    if not os.path.isdir(work) or busy():
+        return None
+    doc = sending()
+    named = doc.get("file") or ""
+    for n in os.listdir(work):
+        if n.endswith(SUFFIX) and n != named:
+            # What a copy killed before sending.json existed left behind (18 GB on 9 December 2026).
+            try:
+                os.unlink(os.path.join(work, n))
+                log.info("deleted %s, left behind by a copy that was cut short", n)
+            except OSError:
+                pass
+    if not doc:
+        return None
+    if doc.get("stage") == "making":
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        tries = doc.get("remade") if doc.get("remade_on") == today else 0
+        if (tries or 0) >= REMAKES_A_DAY:
+            return None
+        log.info("the off-site copy started %s was cut short while it was made: made again", doc.get("at"))
+        _note(work, {**doc, "remade_on": today, "remade": (tries or 0) + 1})
+    else:
+        log.info("the off-site copy %s was cut short while it was sent: carried on", doc.get("key"))
+    return run()
 
 
 def _send(s: dict, work: str) -> dict:
+    doc = sending()
+    sealed = os.path.join(work, doc.get("file") or "")
+    if doc.get("stage") in ("sealed", "sending") and doc.get("file") and os.path.isfile(sealed) \
+            and os.path.getsize(sealed) == doc.get("bytes") and doc.get("prefix") == s["prefix"]:
+        log.info("carrying on with the off-site copy %s, %.1f MB", doc["key"], doc["bytes"] / 1e6)
+    else:
+        if doc.get("file") and os.path.exists(sealed):
+            os.unlink(sealed)
+        doc = _seal(s, work, remade=doc if doc.get("stage") == "making" else {})
+    sealed = os.path.join(work, doc["file"])
+    # A failure from here on leaves sending.json and the sealed file as they are: the next try carries on.
+    s3 = client(s)
+    _upload(s3, s, work, doc, sealed)
+    head = s3.head_object(Bucket=s["bucket"], Key=doc["key"])
+    if head["ContentLength"] != doc["bytes"] or (head.get("Metadata") or {}).get("sha256") != doc["sha256"]:
+        # Not trusted, and not carried on: made again from the start next time.
+        os.unlink(sealed)
+        _done(work)
+        raise RuntimeError(f"the bucket holds {head['ContentLength']} bytes of {doc['bytes']}; it is not trusted")
+    gone = prune(s3, s)
+    os.unlink(sealed)
+    _done(work)
+    log.info("the off-site copy is in %s, %d older one(s) deleted", doc["key"], len(gone))
+    return {"ts": time.time(), "at": _stamp(time.time()), "key": doc["key"], "bytes": doc["bytes"], "sha256": doc["sha256"],
+            "dump": doc["dump"], "deleted_old": gone, "carried_on": int(doc.get("carried_on") or 0), **doc["about"]}
+
+
+def _seal(s: dict, work: str, *, remade: dict) -> dict:
+    """The bundle made and encrypted into the work folder; what sending.json says of it after."""
     from . import agefile, bundle, code_update, filestore, onebridge
     from .config import config
 
@@ -323,8 +456,13 @@ def _send(s: dict, work: str) -> dict:
                            if backup_dir() else
                            "this Rouh keeps no nightly copy of its database here, so there is nothing to send")
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
-    sealed = os.path.join(work, f"{stamp}{SUFFIX}")
+    name = f"{stamp}{SUFFIX}"
+    sealed = os.path.join(work, name)
+    doc = {"stage": "making", "file": name, "at": _stamp(time.time()), "prefix": s["prefix"],
+           **{k: remade[k] for k in ("remade_on", "remade") if k in remade}}
+    _note(work, doc)
     enc, django = bundle.find_encryption_key(config.data_dir), bundle.find_django_key(config.data_dir)
+    code_dir = str(code_update.code_dir())
     # The bundle goes straight into the encryption through a pipe: nothing readable, and no key,
     # is ever written to a disk on the way.
     about: dict = {}
@@ -338,11 +476,14 @@ def _send(s: dict, work: str) -> dict:
                                          files_dir=filestore.root(),
                                          encryption_key=enc, django_key=django, made_by="the weekly off-site copy",
                                          # Rouh's own code and its update ledger (task 98, gap G19).
-                                         code_dir=str(code_update.code_dir()), update_dir=str(code_update.folder()),
+                                         code_dir=code_dir, update_dir=str(code_update.folder()),
                                          work=work,
                                          # The worker's part: every chat's session, the one program's
-                                         # list and runs, the worker's sign-ins (one/backup.py).
-                                         worker=onebridge.worker_part))
+                                         # list and runs, the worker's sign-ins, every checkout's unsaved
+                                         # work (one/backup.py).
+                                         worker=onebridge.worker_part,
+                                         # The settings file and the rest of the keys volume (task 225).
+                                         settings=bundle.own_settings(code_dir), keys_dir=bundle.own_keys_dir()))
         except BaseException as e:  # noqa: BLE001 - said by the thread that waits for it
             failed.append(e)
 
@@ -355,31 +496,76 @@ def _send(s: dict, work: str) -> dict:
                             passphrase=s["passphrase"])
     except BaseException:
         os.unlink(sealed)
+        _done(work)
         raise
     finally:
         maker.join()
         enc = django = ""
     if failed:
         os.unlink(sealed)
+        _done(work)
         raise RuntimeError(f"the bundle could not be made: {failed[0]}")
-    try:
-        size, digest = os.path.getsize(sealed), bundle.sha256_of(sealed)
-        s3, key = client(s), s["prefix"] + os.path.basename(sealed)
-        log.info("sending the off-site copy, %.1f MB, to %s/%s", size / 1e6, s["bucket"], key)
-        s3.upload_file(sealed, s["bucket"], key, ExtraArgs={"Metadata": {"sha256": digest, "dump": os.path.basename(dump)}})
-        head = s3.head_object(Bucket=s["bucket"], Key=key)
-        if head["ContentLength"] != size or (head.get("Metadata") or {}).get("sha256") != digest:
-            raise RuntimeError(f"the bucket holds {head['ContentLength']} bytes of {size}; it is not trusted")
-        gone = prune(s3, s)
-    finally:
-        os.unlink(sealed)
-    log.info("the off-site copy is in %s, %d older one(s) deleted", key, len(gone))
-    return {"ts": time.time(), "at": _stamp(time.time()), "key": key, "bytes": size, "sha256": digest,
-            "dump": os.path.basename(dump), "data_files": about["data_files"],
-            "workspace_files": about["workspace_files"], "deleted_old": gone,
-            "store_files": about.get("store_files", 0),
-            "code": {k: (about.get("code") or {}).get(k) for k in ("head", "commits", "uncommitted", "ledger")},
-            "worker": {k: (about.get("worker") or {}).get(k) for k in ("ok", "error", "files", "bytes", "claude_sessions")}}
+    size = os.path.getsize(sealed)
+    doc = {"stage": "sealed", "file": name, "at": doc["at"], "prefix": s["prefix"], "key": s["prefix"] + name,
+           "bytes": size, "sha256": bundle.sha256_of(sealed), "dump": os.path.basename(dump),
+           "part": max(PART, -(-size // 9000)),
+           "about": {"data_files": about["data_files"], "workspace_files": about["workspace_files"],
+                     "store_files": about.get("store_files", 0),
+                     "code": {k: (about.get("code") or {}).get(k) for k in ("head", "commits", "uncommitted", "ledger")},
+                     "worker": {k: (about.get("worker") or {}).get(k)
+                                for k in ("ok", "error", "files", "bytes", "claude_sessions", "unsaved")},
+                     "settings": about.get("settings") or {}, "more_keys": about.get("more_keys") or []}}
+    _note(work, doc)
+    return doc
+
+
+def _upload(s3, s: dict, work: str, doc: dict, sealed: str) -> None:
+    """The sealed file sent in parts, carrying on an upload the bucket already has parts of."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    bucket, key, size, part = s["bucket"], doc["key"], doc["bytes"], int(doc["part"])
+    have: dict[int, str] = {}
+    if doc.get("upload_id"):
+        try:
+            marker = 0
+            while True:
+                page = s3.list_parts(Bucket=bucket, Key=key, UploadId=doc["upload_id"], PartNumberMarker=marker)
+                for p in page.get("Parts", []):
+                    want = min(part, size - (p["PartNumber"] - 1) * part)
+                    if p["Size"] == want:
+                        have[p["PartNumber"]] = p["ETag"]
+                if not page.get("IsTruncated"):
+                    break
+                marker = page["NextPartNumberMarker"]
+            doc["carried_on"] = int(doc.get("carried_on") or 0) + 1
+        except Exception as e:  # noqa: BLE001 - an upload the bucket no longer has: sent again from the start
+            log.info("the bucket no longer has the upload of %s (%s): sending it from the start", key, type(e).__name__)
+            doc.pop("upload_id", None)
+            have = {}
+    if not doc.get("upload_id"):
+        made = s3.create_multipart_upload(Bucket=bucket, Key=key, Metadata={"sha256": doc["sha256"], "dump": doc["dump"]})
+        doc["upload_id"] = made["UploadId"]
+    doc["stage"] = "sending"
+    _note(work, doc)
+    count = max(1, -(-size // part))
+    lock = threading.Lock()
+
+    def one(n: int) -> None:
+        with open(sealed, "rb") as fh:
+            fh.seek((n - 1) * part)
+            body = fh.read(part)
+        got = s3.upload_part(Bucket=bucket, Key=key, UploadId=doc["upload_id"], PartNumber=n, Body=body)
+        with lock:
+            have[n] = got["ETag"]
+
+    todo = [n for n in range(1, count + 1) if n not in have]
+    log.info("sending the off-site copy, %.1f MB, to %s/%s: %d part(s) of %d to go", size / 1e6, bucket, key,
+             len(todo), count)
+    with ThreadPoolExecutor(max_workers=PARTS_AT_ONCE, thread_name_prefix="offsite-part") as pool:
+        for f in [pool.submit(one, n) for n in todo]:
+            f.result()
+    s3.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=doc["upload_id"], MultipartUpload={
+        "Parts": [{"PartNumber": n, "ETag": have[n]} for n in range(1, count + 1)]})
 
 
 def objects(s3, s: dict) -> list[dict]:
@@ -423,6 +609,111 @@ def fetch(to: str, key: str = "") -> dict:
     if bundle.sha256_of(to) != want:
         raise RuntimeError("the downloaded copy does not match the SHA-256 it was sent with")
     return {"key": key, "to": to, "bytes": os.path.getsize(to), "sha256": want}
+
+
+# --- bringing a copy back from the bucket (task 225, gaps G1 and G2) ---------------------------------
+#
+# Run by `linux_stack.py fetch` in a box of the release's base (which has boto3 and cryptography),
+# with nothing but the bucket's details and the password: no Django, no database, no Rouh running.
+
+#: Where every Rouh's copies are, one folder each (prefix()).
+ROOT = "rouh-backups/"
+#: How much of a copy is asked for at a time, each piece tried again on its own when the line drops.
+PIECE = 32 << 20
+
+
+def rouhs_in(s3, s: dict) -> list[str]:
+    """The Rouhs whose copies the bucket holds, as their prefixes (rouh-backups/<name>/)."""
+    got, token = [], None
+    while True:
+        kw = {"Bucket": s["bucket"], "Prefix": ROOT, "Delimiter": "/"}
+        if token:
+            kw["ContinuationToken"] = token
+        page = s3.list_objects_v2(**kw)
+        got += [p["Prefix"] for p in page.get("CommonPrefixes", [])]
+        if not page.get("IsTruncated"):
+            return sorted(got)
+        token = page["NextContinuationToken"]
+
+
+class _Pieces:
+    """A copy in the bucket read in order, a piece at a time, each piece asked for again when the line
+    drops (the first reading of 9 December 2026 streamed it whole and failed on short reads), and the
+    SHA-256 of what came worked out on the way."""
+
+    def __init__(self, s3, bucket: str, key: str, size: int, progress=None):
+        import hashlib
+
+        self.s3, self.bucket, self.key, self.size, self.progress = s3, bucket, key, size, progress
+        self.at, self.buf, self.h, self.said = 0, b"", hashlib.sha256(), 0
+
+    def _next(self) -> bytes:
+        end = min(self.size, self.at + PIECE) - 1
+        for attempt in range(8):
+            try:
+                body = self.s3.get_object(Bucket=self.bucket, Key=self.key, Range=f"bytes={self.at}-{end}")["Body"].read()
+                if len(body) == end - self.at + 1:
+                    break
+            except Exception as e:  # noqa: BLE001 - the line, the bucket: tried again a little later
+                if attempt == 7:
+                    raise RuntimeError(f"the copy could not be read from the bucket at {self.at} ({type(e).__name__})") from e
+            time.sleep(min(60, 2 ** attempt))
+        else:
+            raise RuntimeError(f"the bucket kept giving a short piece of the copy at {self.at}")
+        self.at += len(body)
+        self.h.update(body)
+        if self.progress and (self.at - self.said >= (1 << 30) or self.at == self.size):
+            self.said = self.at
+            self.progress(self.at, self.size)
+        return body
+
+    def readline(self, limit: int = -1) -> bytes:
+        while b"\n" not in self.buf[:limit if limit > 0 else None] and self.at < self.size \
+                and (limit < 0 or len(self.buf) < limit):
+            self.buf += self._next()
+        cut = self.buf.find(b"\n", 0, limit if limit > 0 else len(self.buf))
+        n = cut + 1 if cut >= 0 else (min(limit, len(self.buf)) if limit > 0 else len(self.buf))
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+    def read(self, n: int = -1) -> bytes:
+        while (n < 0 or len(self.buf) < n) and self.at < self.size:
+            self.buf += self._next()
+        n = len(self.buf) if n < 0 else n
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+
+def open_from_bucket(s: dict, key: str, to: str, *, passphrase: str = "", identities=(), progress=None) -> dict:
+    """The copy at key read from the bucket and opened into to, a new file only its owner reads: the
+    bundle, ready for `linux_stack.py import`. Its SHA-256 is checked against the one it was sent with,
+    and every piece of it against age's own check as it is opened; anything wrong deletes what was made.
+    Downloaded and opened in one go, so the disk holds the bundle once, not twice."""
+    from . import agefile
+
+    s3 = client(s)
+    head = s3.head_object(Bucket=s["bucket"], Key=key)
+    size, want = int(head["ContentLength"]), (head.get("Metadata") or {}).get("sha256", "")
+    fd = os.open(to, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    pieces = _Pieces(s3, s["bucket"], key, size, progress)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            try:
+                agefile.decrypt(pieces, out, identities=list(identities), passphrase=passphrase)
+            except agefile.AgeError as e:
+                if pieces.at <= PIECE:
+                    raise RuntimeError("the password (or key) does not open this copy: " + str(e)) from None
+                raise RuntimeError(f"the copy is damaged after {pieces.at} bytes: {e}") from None
+        pieces.read()                                   # to its end, for the SHA-256
+        if want and pieces.h.hexdigest() != want:
+            raise RuntimeError("the copy read from the bucket is not the one that was sent (its SHA-256 differs)")
+    except BaseException:
+        try:
+            os.unlink(to)
+        except OSError:
+            pass
+        raise
+    return {"key": key, "bytes": size, "sha256": want, "to": to, "plain_bytes": os.path.getsize(to)}
 
 
 # --- small helpers ------------------------------------------------------------------------------

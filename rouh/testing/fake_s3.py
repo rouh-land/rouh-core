@@ -51,6 +51,10 @@ def build_app(key_id: str = KEY_ID) -> FastAPI:
     uploads: dict[str, dict] = {}
     seen_keys: list[str] = []
 
+    @app.get("/_uploads")
+    async def in_flight():
+        return JSONResponse({uid: {"key": u["key"], "parts": sorted(u["parts"])} for uid, u in uploads.items()})
+
     @app.get("/_objects")
     async def listing():
         return JSONResponse({"keys_seen": sorted(set(seen_keys)), "objects": [
@@ -73,7 +77,14 @@ def build_app(key_id: str = KEY_ID) -> FastAPI:
             return Response(status_code=200)
         prefix = request.query_params.get("prefix", "")
         found = sorted((k, o) for (b, k), o in objects.items() if b == bucket and k.startswith(prefix))
-        rows = "".join(f"<Contents><Key>{html.escape(k)}</Key><LastModified>{_iso(o['at'])}</LastModified>"
+        delim = request.query_params.get("delimiter", "")
+        common: list[str] = []
+        if delim:
+            # What is below a delimiter after the prefix is one CommonPrefix, as S3 says it.
+            common = sorted({prefix + k[len(prefix):].split(delim, 1)[0] + delim for k, _o in found
+                             if delim in k[len(prefix):]})
+            found = [(k, o) for k, o in found if delim not in k[len(prefix):]]
+        rows = "".join(f"<CommonPrefixes><Prefix>{html.escape(c)}</Prefix></CommonPrefixes>" for c in common) + "".join(f"<Contents><Key>{html.escape(k)}</Key><LastModified>{_iso(o['at'])}</LastModified>"
                        f"<ETag>&quot;{o['etag']}&quot;</ETag><Size>{len(o['body'])}</Size>"
                        "<StorageClass>STANDARD</StorageClass></Contents>" for k, o in found)
         return _xml(f'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>{bucket}</Name>'
@@ -109,6 +120,15 @@ def build_app(key_id: str = KEY_ID) -> FastAPI:
             objects[(bucket, key)] = {"body": body, "meta": up["meta"], "etag": etag, "at": time.time()}
             return _xml(f"<CompleteMultipartUploadResult><Bucket>{bucket}</Bucket><Key>{html.escape(key)}</Key>"
                         f"<ETag>&quot;{etag}&quot;</ETag></CompleteMultipartUploadResult>")
+        if request.method == "GET" and "uploadId" in q:
+            # ListParts: what an upload cut short already has, so it can be carried on.
+            up = uploads.get(q["uploadId"])
+            if up is None:
+                return _error("NoSuchUpload", "no such upload", 404)
+            rows = "".join(f"<Part><PartNumber>{n}</PartNumber><ETag>&quot;{hashlib.md5(b).hexdigest()}&quot;</ETag>"
+                           f"<Size>{len(b)}</Size></Part>" for n, b in sorted(up["parts"].items()))
+            return _xml(f"<ListPartsResult><Bucket>{bucket}</Bucket><Key>{html.escape(key)}</Key><UploadId>{q['uploadId']}"
+                        f"</UploadId><IsTruncated>false</IsTruncated>{rows}</ListPartsResult>")
         if request.method == "DELETE" and "uploadId" in q:
             uploads.pop(q["uploadId"], None)
             return Response(status_code=204)

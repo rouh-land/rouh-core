@@ -29,6 +29,15 @@ Left out: caches, logs and telemetry, the programs themselves (``.local``), run 
 (``runs/`` but free chats), the workspace's clones and worktrees (``workspace``, ``spaces``), all of
 which are made again. Sockets and other special files are never in a tar.
 
+But not the work in them that was never saved anywhere else (task 225, gap G4, 9 December 2026): a
+run's commits that never landed, its changes never committed, a file it made and never added. For
+every git checkout in the home (`checkouts`), what is only there goes in under ``unsaved-work/``,
+named by where it was (``runs--b25cc1e3``): ``commits.mbox`` (``git am``), ``uncommitted.patch``
+(``git apply``), ``untracked/`` the new files themselves, ``everything.bundle`` for a repository with
+nowhere else to be (no remote), and ``about.json`` saying what each is. A checkout whose work all
+landed adds nothing, so the part stays a few megabytes, not the 17 GB of checkouts. Brought back, it
+is ``~/unsaved-work/`` in the worker's home, to take back by hand: no checkout is made again.
+
 Only the standard library: it runs in the one program's own process.
 """
 from __future__ import annotations
@@ -58,6 +67,13 @@ LEAVE = (
 )
 #: Written last in the tar: what is in it.
 ABOUT = f"{TOP}/worker.json"
+#: Where a checkout's unsaved work goes in the part, and how deep in the home a checkout is looked for.
+UNSAVED, DEPTH = "unsaved-work", 3
+#: Not looked into for checkouts: what is kept whole already, and what holds only programs and caches.
+NOT_CHECKOUTS = ("runs/free-chat", "node_modules", ".venv", "venv", "__pycache__", "unsaved-work")
+#: A new file larger than this, or a checkout's unsaved work past the second, is named, not carried.
+UNTRACKED_FILE_MAX, PER_CHECKOUT_MAX = 20 << 20, 200 << 20
+GIT_TIMEOUT = 120
 
 
 def _left(rel: str) -> bool:
@@ -136,9 +152,12 @@ def write(out: BinaryIO, home: str | None = None) -> dict:
                     ti.linkname = f"{TOP}/{ti.linkname}" if not ti.linkname.startswith(TOP + "/") else ti.linkname
                 t.addfile(ti)
                 counts["folders" if ti.isdir() else "links"] += 1
+        unsaved = _unsaved_into(t, home)
+        counts["bytes"] += unsaved["bytes"]
+        per[UNSAVED] = unsaved["bytes"]
         about = {"made_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "home": home, "keep": list(KEEP),
                  **counts, "unreadable_first": unreadable[:20], "bytes_by_part": per,
-                 "claude_sessions": _sessions(home)}
+                 "claude_sessions": _sessions(home), "unsaved": unsaved}
         raw = (json.dumps(about, indent=1) + "\n").encode()
         ti = _plain(tarfile.TarInfo(ABOUT))
         ti.size, ti.mode, ti.mtime = len(raw), 0o644, int(time.time())
@@ -146,6 +165,183 @@ def write(out: BinaryIO, home: str | None = None) -> dict:
 
         t.addfile(ti, io.BytesIO(raw))
     return about
+
+
+def checkouts(home: str):
+    """Every git checkout in the home, relative to it, up to DEPTH folders down: a folder holding .git
+    (a clone's folder, or a worktree's file). Not looked into: hidden folders at the top (sessions,
+    caches, programs: kept or made again), NOT_CHECKOUTS, and the inside of a checkout."""
+    def walk(rel: str, depth: int):
+        full = os.path.join(home, rel) if rel else home
+        try:
+            entries = sorted(os.scandir(full), key=lambda e: e.name)
+        except OSError:
+            return
+        for e in entries:
+            sub = os.path.join(rel, e.name) if rel else e.name
+            if not e.is_dir(follow_symlinks=False) or (not rel and e.name.startswith(".")) or e.name == ".git":
+                continue
+            if any(sub == n or sub.endswith("/" + n) for n in NOT_CHECKOUTS):
+                continue
+            if os.path.lexists(os.path.join(e.path, ".git")):
+                yield sub
+            elif depth < DEPTH:
+                yield from walk(sub, depth + 1)
+    yield from walk("", 1)
+
+
+def _git(where: str, *args: str, raw: bool = False):
+    import subprocess
+
+    r = subprocess.run(["git", "-c", "safe.directory=*", "-c", "core.quotePath=off", "-C", where, *args],
+                       capture_output=True, timeout=GIT_TIMEOUT, env={**os.environ, "GIT_TERMINAL_PROMPT": "0",
+                                                                      "GIT_OPTIONAL_LOCKS": "0"})
+    if r.returncode:
+        raise OSError((r.stderr or r.stdout).decode(errors="replace").strip()[-300:] or f"git {args[0]} failed")
+    return r.stdout if raw else r.stdout.decode(errors="replace")
+
+
+def _origin_repo(where: str) -> str:
+    """The repository the checkout came from, when it is a folder here (a run's clone of /code): a commit
+    that is there by its id is saved, however stale this checkout's idea of it is."""
+    try:
+        url = _git(where, "remote", "get-url", "origin").strip()
+    except OSError:
+        return ""
+    url = url[len("file://"):] if url.startswith("file://") else url
+    return url if url.startswith("/") and os.path.isdir(url) else ""
+
+
+def unsaved_of(where: str) -> tuple[dict, list[tuple[str, bytes | str]]]:
+    """What only this checkout holds: what about.json says, and each file to carry as its name and
+    either its bytes or, for a new file, its path. Nothing to carry is ({...}, [])."""
+    try:
+        head = _git(where, "rev-parse", "--verify", "-q", "HEAD").strip()
+    except OSError:
+        head = ""                           # a repository with no commit yet: only its files
+    about: dict = {"head": head, "branch": _git(where, "symbolic-ref", "--short", "-q", "HEAD").strip() if head else "",
+                   "skipped": []}
+    files: list[tuple[str, bytes | str]] = []
+    room = PER_CHECKOUT_MAX
+    remotes = [r for r in _git(where, "for-each-ref", "--format=%(refname:short)", "refs/remotes").split() if r]
+    if not head:
+        pass
+    elif not remotes:
+        # Nowhere else to be: the whole repository, while it is small enough.
+        size = sum(int(x.split()[-1]) for x in _git(where, "count-objects", "-v").splitlines()
+                   if x.startswith(("size:", "size-pack:"))) * 1024
+        if size and size <= room:
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(suffix=".bundle") as tmp:
+                _git(where, "bundle", "create", "-q", tmp.name, "--all")
+                files.append(("everything.bundle", open(tmp.name, "rb").read()))
+            room -= len(files[-1][1])
+            about["everything"] = True
+        elif size:
+            about["skipped"].append(f"the whole repository ({size >> 20} MB): it has no remote and is too big to carry")
+    else:
+        up = ""
+        for want in ("@{upstream}", "origin/main", "origin/master", f"{remotes[0]}"):
+            try:
+                _git(where, "rev-parse", "--verify", "-q", want)
+                up = want
+                break
+            except OSError:
+                continue
+        plus = [ln.split()[1] for ln in _git(where, "cherry", up, "HEAD").splitlines() if ln.startswith("+ ")]
+        origin = _origin_repo(where)
+        if origin and plus:
+            plus = [c for c in plus if not _in_repo(origin, c)]
+        about.update(upstream=up, origin=origin or "")
+        if plus:
+            mbox = b"".join(_git(where, "format-patch", "--stdout", "--binary", "-1", c, raw=True) for c in plus)
+            if len(mbox) <= room:
+                files.append(("commits.mbox", mbox))
+                room -= len(mbox)
+            else:
+                about["skipped"].append(f"{len(plus)} commit(s), {len(mbox) >> 20} MB")
+        about["commits"] = len(plus)
+    if head:
+        diff = _git(where, "diff", "--binary", "HEAD", raw=True)
+        if diff and len(diff) <= room:
+            files.append(("uncommitted.patch", diff))
+            room -= len(diff)
+        elif diff:
+            about["skipped"].append(f"the uncommitted changes, {len(diff) >> 20} MB")
+        about["uncommitted"] = len([x for x in _git(where, "diff", "--name-only", "HEAD").splitlines() if x])
+    new = [x for x in _git(where, "ls-files", "--others", "--exclude-standard", "-z").split("\0") if x]
+    about["untracked"] = 0
+    for rel in new:
+        full = os.path.join(where, rel)
+        try:
+            size = os.lstat(full).st_size
+        except OSError:
+            continue
+        if not os.path.isfile(full) or os.path.islink(full):
+            continue
+        if size > UNTRACKED_FILE_MAX or size > room:
+            about["skipped"].append(f"{rel} ({size >> 10} KB)")
+            continue
+        files.append((f"untracked/{rel}", full))
+        room -= size
+        about["untracked"] += 1
+    about["skipped"] = about["skipped"][:50]
+    return about, files
+
+
+def _in_repo(repo: str, commit: str) -> bool:
+    import subprocess
+
+    git_dir = os.path.join(repo, ".git") if os.path.isdir(os.path.join(repo, ".git")) else repo
+    return subprocess.run(["git", "-c", "safe.directory=*", "--git-dir", git_dir, "cat-file", "-e", commit + "^{commit}"],
+                          capture_output=True, timeout=GIT_TIMEOUT).returncode == 0
+
+
+def _unsaved_into(t: tarfile.TarFile, home: str) -> dict:
+    """Each checkout's unsaved work into the part under UNSAVED; what was carried, said."""
+    import io
+
+    said: dict = {"checkouts": 0, "with_work": 0, "bytes": 0, "where": [], "failed": []}
+    for rel in checkouts(home):
+        said["checkouts"] += 1
+        where = os.path.join(home, rel)
+        try:
+            about, files = unsaved_of(where)
+        except (OSError, ValueError) as e:
+            said["failed"].append(f"{rel}: {e}"[:200])
+            continue
+        except Exception as e:  # noqa: BLE001 - a git that timed out: said, and the copy goes on
+            said["failed"].append(f"{rel}: {type(e).__name__}"[:200])
+            continue
+        if not files:
+            continue
+        slug = rel.replace("/", "--")
+        about = {"path": rel, **about,
+                 "how": "git am commits.mbox; git apply uncommitted.patch; untracked/ holds the new files as they were; "
+                        "git clone everything.bundle for a repository with no remote"}
+        n = 0
+        for name, src in [("about.json", (json.dumps(about, indent=1) + "\n").encode()), *files]:
+            arc = f"{TOP}/{UNSAVED}/{slug}/{name}"
+            if isinstance(src, bytes):
+                ti = _plain(tarfile.TarInfo(arc))
+                ti.size, ti.mode, ti.mtime = len(src), 0o600, int(time.time())
+                t.addfile(ti, io.BytesIO(src))
+                n += len(src)
+                continue
+            try:
+                with open(src, "rb") as fh:
+                    ti = _plain(t.gettarinfo(arcname=arc, fileobj=fh))
+                    ti.size = os.fstat(fh.fileno()).st_size
+                    t.addfile(ti, _Exact(fh, ti.size))
+                    n += ti.size
+            except OSError:
+                continue
+        said["with_work"] += 1
+        said["bytes"] += n
+        said["where"].append(rel)
+    said["where"], said["failed"] = said["where"][:200], said["failed"][:50]
+    return said
 
 
 def _sessions(home: str) -> int:

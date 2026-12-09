@@ -203,7 +203,7 @@ def state(who) -> dict:
     else:
         why = ""
     out: dict = {"admin": bool(getattr(who, "is_admin", False)), "set_up": s is not None,
-                 "kinds": [{"id": k, **v} for k, v in KINDS.items()], "sending": _SENDING.locked(),
+                 "kinds": [{"id": k, **v} for k, v in KINDS.items()], "sending": _SENDING.locked() or offsite.busy(),
                  "nightly": offsite.nightly(), "asked": asked(who)}
     if s is None:
         # Half set up (a settings file missing a value) is said; not set up at all is the plain case.
@@ -404,7 +404,7 @@ def send_now(who) -> dict:
     _admin(who)
     if not offsite.set_up():
         raise Refused("Set up where the copy goes first.")
-    if not _SENDING.acquire(blocking=False):
+    if offsite.busy() or not _SENDING.acquire(blocking=False):
         raise Refused("A copy is being sent now.")
     _SENT.clear()
     _SENT.update(started=time.time())

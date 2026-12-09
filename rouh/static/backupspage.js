@@ -308,6 +308,7 @@
     var h = el('h4', 'hb-h', 'What is in a copy');
     h.id = 'bkHoldsH';
     card.appendChild(h);
+    card.appendChild(el('p', 'bk-holds-lead', 'Everything that makes your Rouh yours comes back with a copy:'));
     var ul = el('ul', 'bk-holds');
     ['The database: chats, tasks, contacts and memory',
      'Your chat histories: the sessions behind every chat and job, so a chat carries on where it was',
@@ -315,10 +316,13 @@
      'Your workspace, with its history',
      'The jobs list and each job’s screen',
      'The keys that open your saved logins, and the sign-ins Rouh’s jobs use (Claude, Codex)',
+     'The settings Rouh runs with: your AI and service keys, its addresses and switches',
+     'The access you gave Rouh’s jobs, and the logins to your own servers',
+     'Work a job had started and not saved yet, so it can be picked up again',
      'Rouh’s own code, with its whole history, and which updates it took'].forEach(function (x) { ul.appendChild(el('li', null, x)); });
     card.appendChild(ul);
     card.appendChild(el('p', 'settings-help bk-holds-not', 'Not in a copy, because a new machine makes them again: '
-      + 'caches, logs, the programs themselves, and the copies of code each job works in. A job’s finished work is already in the workspace or the code.'));
+      + 'caches, logs, the programs themselves, and the copies of code each job works in.'));
     return card;
   }
 
@@ -328,11 +332,29 @@
     var h = el('h4', 'hb-h', 'To bring it back');
     h.id = 'bkBackH';
     card.appendChild(h);
+    // What decides whether a copy can be opened at all, said first and plainly (trial 1280).
+    var need = el('div', 'bk-need');
+    need.setAttribute('role', 'note');
+    need.appendChild(el('p', 'bk-need-h', 'Keep these two safe: they are not in the copy, and without them it cannot be opened'));
+    var nl = el('ul', 'bk-holds bk-need-list');
+    nl.appendChild(el('li', null, d.lock === 'key'
+      ? 'Your age key file, the private half of the key the copies are locked with.'
+      : 'The copies’ password, which Rouh showed once to whoever set the copies up. Not sure you have it? Press Make a new password below while this Rouh still runs, and save the new one: the copies from then on open with it, and the older ones still only with the old password.'));
+    nl.appendChild(el('li', null, 'The bucket’s access key and secret, from ' + (d.kind === 'r2' ? 'Cloudflare’s R2 page, under API tokens' : 'your storage’s account')
+      + '. Whoever owns that account can make new ones there any time.'));
+    need.appendChild(nl);
+    card.appendChild(need);
     var ol = el('ol', 'settings-steps bk-steps');
-    ['Download the newest copy from your bucket, under ' + d.prefix + '.',
-     d.lock === 'key' ? 'Open it with your age key: age -d -i your-key.txt -o rouh.bundle copy.bundle.age'
-       : 'Open it with age and the password: age -d -o rouh.bundle copy.bundle.age',
-     'Bring it into a new machine (linux_stack.py import). Its own code is checked by the protected core before it runs.'
+    var first = el('li', null, 'On the new computer, which runs Linux, open its terminal (the window you type commands into) and paste this one command: ');
+    first.appendChild(el('code', 'bk-mono bk-cmd', 'curl -fsSL https://rouh.land/install.sh | ROUH_BRING_BACK=bucket sh'));
+    var or = el('span', 'bk-or', 'Or, if Rouh is installed there already: ');
+    or.appendChild(el('code', 'bk-mono bk-cmd', 'rouh bring-back --from-bucket'));
+    first.appendChild(or);
+    ol.appendChild(first);
+    ['It asks where the copies are (' + (d.kind_name || 'your bucket') + ', bucket ' + d.bucket + '), the bucket’s keys and '
+       + (d.lock === 'key' ? 'your age key file.' : 'the password.')
+       + ' Without them it stops there and changes nothing.',
+     'It downloads the newest copy, opens it and brings your Rouh back as it was. Rouh checks its own code before it runs it.'
     ].forEach(function (x) { ol.appendChild(el('li', null, x)); });
     card.appendChild(ol);
     return card;

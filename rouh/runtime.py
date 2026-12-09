@@ -759,6 +759,10 @@ async def _offsite_loop() -> None:
         log.info("no weekly off-site copy is set up (Anatomy, Connections, Keys)")
     while True:
         try:
+            # A copy cut short by a restart (a landing starts the core again) is carried on first (task 225).
+            got = await asyncio.to_thread(offsite.carry_on)
+            if got:
+                log.info("the off-site copy cut short was carried on and sent: %s, %.1f MB", got["key"], got["bytes"] / 1e6)
             if await asyncio.to_thread(offsite.due):
                 got = await asyncio.to_thread(offsite.run)
                 log.info("the weekly off-site copy was sent: %s, %.1f MB", got["key"], got["bytes"] / 1e6)
