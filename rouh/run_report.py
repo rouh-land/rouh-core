@@ -90,8 +90,17 @@ Leave out what the person does not need to read: the files you changed, commit i
 COMMIT = re.compile(r"\s*\b(?:commit\s+)?[0-9a-f]{7,40}\b", re.I)
 
 
+#: A commit id that is the subject of what follows it: "fdcb193 is on main".
+_COMMIT_SUBJECT = re.compile(r"\b(?:commit\s+)?([0-9a-f]{7,40})\b(?=\s+(?:is|was|has|went)\b)", re.I)
+
+
 def no_commits(text: str) -> str:
-    """`text` with any commit id taken out, for a report a person reads."""
+    """`text` with any commit id taken out, for a report a person reads.
+
+    A commit that is what a sentence is about ("so fdcb193 is on main") becomes "it", so the
+    sentence still reads once the id is gone (trial 1266, 9 December 2026: "so is on main")."""
+    text = _COMMIT_SUBJECT.sub(lambda m: "it" if re.search(r"\d", m.group(1)) and re.search(
+        r"[a-f]", m.group(1), re.I) else m.group(0), str(text or ""))
     out = COMMIT.sub(lambda m: "" if re.search(r"\d", m.group(0)) and re.search(r"[a-f]", m.group(0), re.I)
                       else m.group(0), str(text or ""))
     return " ".join(out.split()).replace(" .", ".").replace(" ,", ",").strip()

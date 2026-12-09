@@ -1206,8 +1206,14 @@ class Lander:
         spec = self._folded.get(job_id) or {}
         why = ""
         if result.get("kind") == "change" and not result.get("live"):
-            why = ("It is saved, but not live yet: "
-                   f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}.")
+            # Saved and not live is never "Needs you" (Petar, 9 December 2026): which part did not
+            # happen, and that nothing waits on him.
+            why = ("Needs you: nothing. It is saved; it did not go live: "
+                   f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}. "
+                   "It goes live with the next deploy.")
+        elif result.get("kind") == "saving_again":
+            # Not saved yet for a technical reason, landed again by itself (`one_jobs._show_saving_again`).
+            why = "Needs you: nothing. " + " ".join(str(result.get("reason") or "").split())
         elif needs_him:
             why = " ".join(str(result.get("reason") or "").split())
         overview = why or overview_from(final) or summary_from(final, limit=OVERVIEW)

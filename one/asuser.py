@@ -296,8 +296,13 @@ def status(args) -> int:
         if pushed == 0:
             against = f"origin/{args.also}"
     unsaved = _unsaved(args.path, against, getattr(args, "landed_head", "") or "")
+    # The checkout's commit and the tip it was compared with: what a landing that was cut
+    # off is reported against when its work turns out to be there (`runs._after_cut_off`).
+    _, head, _ = _git("rev-parse", "HEAD", cwd=args.path)
+    _, tip, _ = _git("rev-parse", "--verify", "-q", against, cwd=args.path)
     return _out({"ok": rc == 0 and unsaved is not None, "exists": True,
-                 "dirty": bool(porcelain.strip()), "unsaved": unsaved})
+                 "dirty": bool(porcelain.strip()), "unsaved": unsaved,
+                 "head": head.strip(), "target_sha": tip.strip()})
 
 
 def _unsaved(path: str, against: str, landed_head: str) -> int | None:

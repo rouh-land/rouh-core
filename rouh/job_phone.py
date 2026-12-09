@@ -149,6 +149,19 @@ def stuck_text(title: str, why: str, link: str, *, whole: bool = False,
     return "\n".join(lines + _links(link, chat))
 
 
+def waiting_text(title: str, why: str, link: str, *, whole: bool = False,
+                 chat: str = "", head: str = "Saved, not live yet", mark: str = "⏳") -> str:
+    """The message for a job whose work is finished and on its way, with nothing for the person to
+    do: saved and not live yet, or not saved yet and being saved again by itself. Never "Needs you"
+    (Petar, 9 December 2026, after run 2ff454c3 was reported as needing him while it was live).
+    As in `page_text`."""
+    lines = [f"{mark} {head}: {_short(title, 120) or 'a job'}", "Needs you: nothing."]
+    said = _short(why, None if whole else SUMMARY)
+    if said:
+        lines.append(said)
+    return "\n".join(lines + _links(link, chat))
+
+
 def stopped_text(title: str, why: str, link: str, *, whole: bool = False,
                  chat: str = "") -> str:
     """The message for a job that stopped before it finished, with nothing for the person
@@ -191,15 +204,19 @@ def message_for(job_id: str, title: str, summary: str, result: dict,
     if kind in ("needs_you", "unfinished"):
         why = str(result.get("reason") or "")
         return "stuck", stuck_text(title, why or summary, run, whole=whole, chat=talk)
+    if kind == "saving_again":
+        return "saving", waiting_text(title, str(result.get("reason") or summary), run, whole=whole,
+                                      chat=talk, head="Not saved yet")
     if kind == "cut_short":
         return "stopped", stopped_text(title, str(result.get("reason") or summary), run,
                                        whole=whole, chat=talk)
     if kind == "change":
         sha = str(result.get("sha") or "")[:7]
         if not result.get("live"):
-            why = ("It is saved, but not live yet: "
-                   f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}.")
-            return f"change:{sha}", stuck_text(title, why, run, whole=whole, chat=talk)
+            why = ("It is saved; it did not go live: "
+                   f"{run_report.no_commits(result.get('deployed') or '') or 'it was not deployed'}. "
+                   "It goes live with the next deploy.")
+            return f"change:{sha}", waiting_text(title, why, run, whole=whole, chat=talk, mark="⚠️")
         if not done:
             return None
         # Live in words, never its commit (Petar, 4 December 2026).

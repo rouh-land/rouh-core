@@ -717,6 +717,10 @@ def job_groups(who) -> dict[str, str]:
             f["needs"] = True
             if what == "change":
                 f["failed"] = True
+        elif what == "change" and "not live" in str(r["title"] or "")[:40]:
+            # Saved and not live (`job_phone.waiting_text`): nothing waits on him, and the change
+            # did not go live, so it stays with the failed ones, as it did when it said "Needs you".
+            f["failed"] = True
         if r["deployed"]:
             f["live"] = True
         if what == "page":

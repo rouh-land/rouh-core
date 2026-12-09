@@ -1552,6 +1552,95 @@ class Runs(_RunInteraction):
             await self._end_turn(run, driving=False, at_turn_end=False)
         self.p.scheduler.wake()
 
+    # -- a landing cut off before it answered ------------------------------------------------
+    #
+    # Run 2ff454c3, 9 December 2026: its landing was ended by a signal (exit -15) after its commit
+    # had gone to main and gone live, most likely by the restart its own deploy set off, and the
+    # person was shown "Needs you", "DocumentsError: land said nothing (exit -15)" and "its work could
+    # not be saved", about work that was saved and live. A landing that says nothing has not said the
+    # work failed: whether it reached main, and whether it is live, is looked up before anything is
+    # reported, and what is reported is said in plain words.
+
+    #: How long to wait before each look at whether the work reached main: about five minutes in all,
+    #: which covers a restart of the services and the protected core's checks of a change.
+    CUT_OFF_LOOKS = (10.0, 20.0, 30.0, 60.0, 60.0, 120.0)
+    #: What a landing says once it is known its work did not reach main: plain words, and a
+    #: technical failure (`technical`), landed again by itself.
+    CUT_OFF_NOT_SAVED = ("its landing was cut off before it finished, and its work has not reached "
+                         "main yet")
+
+    @staticmethod
+    def landing_cut_off(result: dict[str, Any]) -> bool:
+        """Whether a landing ended without answering: killed, timed out, or with nothing readable."""
+        if result.get("landed") or result.get("cut_off"):
+            return False
+        reason = str(result.get("reason") or "")
+        return any(words in reason for words in (
+            "said nothing (exit", "said nothing readable", "said something that is not JSON",
+            "took longer than"))
+
+    async def _after_cut_off(self, run: dict[str, Any], result: dict[str, Any], *,
+                             commits_only: bool = False, merge: bool = False) -> dict[str, Any]:
+        """What a landing that was cut off really did: landed (and whether live) or not, in words.
+
+        First, whether the run's commits are on main, by patch as land.sh decides it
+        (``Documents.status``), looked at a few times while the services come back. When they are,
+        the landing is asked once more: for work already on main it pushes nothing and says
+        whether that work is live, on the server (land.sh's health pages) and in the containers
+        (rouh-land, the code that runs) alike. When it is not there, the work is left for the
+        program to land again by itself, and nothing about it is the person's to answer.
+        """
+        run_id, cwd = run["id"], run.get("cwd") or ""
+        raw = str(result.get("reason") or "")
+        log.warning("run %s: its landing was cut off (%s); looking up what became of its work",
+                    run_id, raw[:200])
+        if not run.get("repo") or not cwd or not os.path.isdir(cwd):
+            return {"landed": False, "cut_off": True, "raw": raw[:400],
+                    "reason": self.CUT_OFF_NOT_SAVED}
+        seen: dict[str, Any] = {}
+        for wait in self.CUT_OFF_LOOKS:
+            await asyncio.sleep(wait)
+            try:
+                got = await self.docs.status(cwd, space=run["space"], target=run.get("target"),
+                                             branch=run.get("branch"), flow=run.get("flow"))
+            except Exception as exc:
+                log.info("run %s: could not look at its checkout yet: %s", run_id, exc)
+                continue
+            if got.get("exists") is False:
+                break
+            if got.get("ok") and got.get("unsaved") == 0:
+                seen = got
+                break
+        if not seen:
+            log.warning("run %s: its work is not on main after its landing was cut off", run_id)
+            return {"landed": False, "cut_off": True, "raw": raw[:400],
+                    "reason": self.CUT_OFF_NOT_SAVED}
+        base = run.get("base_sha") or ""
+        head = str(seen.get("head") or "")
+        if base and head and head == base and not seen.get("dirty"):
+            # Nothing of its own to land, then or now.
+            return {"landed": False, "reason": "nothing new to land"}
+        try:
+            again = await self.docs.land(cwd, run_id=run_id, space=run["space"],
+                                         target=run.get("target"), flow=run.get("flow"),
+                                         branch=run.get("branch"), title=run.get("title") or "",
+                                         base=base, commits_only=commits_only, merge=merge)
+        except Exception as exc:
+            again = {"landed": False, "reason": f"{type(exc).__name__}: {exc}"}
+        if again.get("landed"):
+            log.info("run %s: its work is on main after all (%s)", run_id,
+                     str(again.get("deploy_reason") or again.get("reason") or "")[:200])
+            return {**again, "cut_off": True}
+        # On main by its patches, and the landing could not say more: saved, and whether it is live
+        # is said as not known rather than guessed either way.
+        log.info("run %s: its work is on main; asking again said: %s", run_id,
+                 str(again.get("reason") or "")[:200])
+        return {"landed": True, "cut_off": True, "sha": seen.get("target_sha") or head,
+                "landed_head": head, "files": result.get("files") or again.get("files") or [],
+                "deployed": False, "deploy": "unknown",
+                "deploy_reason": ("it is on main, but whether it is live could not be checked, "
+                                  "because its landing was cut off before it said")}
+
     def _ask_once(self, run_id: str) -> bool:
         """Whether this run may be sent back to finish, and marks that it was.
 
@@ -1583,6 +1672,10 @@ class Runs(_RunInteraction):
                                           commits_only=commits_only, merge=merge)
         except Exception as exc:
             result = {"landed": False, "reason": f"{type(exc).__name__}: {exc}"}
+        if self.landing_cut_off(result):
+            # The landing stopped before it said anything: most often the restart its own deploy
+            # set off ended it after the push. What became of the work is looked up, not guessed.
+            result = await self._after_cut_off(run, result, commits_only=commits_only, merge=merge)
         if result.get("landed") and result.get("sha") and result.get("sha") == run.get("landed"):
             # The same commit this run's last turn was already reported as
             # landing. A run whose work is on main is recognised as landed
@@ -1689,15 +1782,24 @@ class Runs(_RunInteraction):
             self.list.append("work.not-landed", run=run_id, body={
                 "reason": reason, "files": files, "sent_back": True, **about})
             return handback
+        technical = self.technical(result)
         self.list.append("work.not-landed", run=run_id, body={
-            "reason": reason, "files": files, "sent_back": False, **about})
-        if not result.get("needs_person") and tell and not self.repairable(result):
+            "reason": reason, "files": files, "sent_back": False,
+            # Not the work's own failure and not the person's to answer: the program lands it again
+            # by itself, and Rouh reports it without "Needs you" (`one_jobs.OneLander.report`).
+            **({"technical": True} if technical else {}),
+            **({"cut_off": True, "raw": str(result.get("raw") or "")[:400]}
+               if result.get("cut_off") else {}), **about})
+        if result.get("cut_off") and tell:
+            self.p.tell(run_id, f"{run['title']}: {reason}. It is kept, and landed again by itself.",
+                        reason="not-landed")
+        elif not result.get("needs_person") and tell and not self.repairable(result):
             # A conflict the person has to decide reaches them through the
             # conflict card, out loud and on their phone (rouh/conflicts.py),
             # which carries both sides and the four choices. A second, plainer
             # line saying the same thing would be the same question twice.
             again = (" It is landed again by itself, and at once when the next landing goes through."
-                     if self.technical(result) else "")
+                     if technical else "")
             self.p.tell(run_id, f"{run['title']}: its work could not be saved to main. {reason}{again}",
                         reason="not-landed")
         return None

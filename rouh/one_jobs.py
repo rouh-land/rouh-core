@@ -101,6 +101,30 @@ def _left_behind(body: dict) -> str:
     return ""
 
 
+#: A Python exception's name at the start of a landing's reason ("DocumentsError: ..."), which is
+#: never said to the person (run 2ff454c3, 9 December 2026).
+_RAW_ERROR = re.compile(r"^\s*[A-Z][A-Za-z]*(?:Error|Exception)\s*:\s*")
+#: A landing that ended before it answered: killed, timed out, or with nothing readable.
+_CUT_OFF = re.compile(r"said nothing(?: readable)? \(exit -?\d+\)|said something that is not JSON"
+                      r"|took longer than \d+ seconds")
+
+
+def plain_reason(reason: str) -> str:
+    """Why a run's work is not on main, in words a person reads: no exception names, no exit codes.
+
+    The program says a cut-off landing in words itself since 9 December 2026
+    (`one/runs.py`, ``_after_cut_off``); this is for a program from before then, and for any
+    other technical sentence that still starts with an exception's name.
+    """
+    said = str(reason or "").strip()
+    if not said:
+        return "it did not say why"
+    if _CUT_OFF.search(said):
+        return ("its landing was cut off before it finished, so whether its work reached main "
+                "was not known when it stopped")
+    return _RAW_ERROR.sub("", said) or said
+
+
 def _saving(entry: dict) -> bool:
     """A turn's end whose saving comes next, and says how the turn ended."""
     return (entry.get("kind") in ("agent.stopped", "agent.pause-ended")
@@ -537,6 +561,11 @@ class OneLander(Lander):
                             run_id, body.get("question") or result.get("reason"))
             elif await self._redo(run_id, title, run, body, result):
                 pass
+            elif (body.get("technical") or body.get("cut_off")
+                  or _CUT_OFF.search(str(body.get("reason") or ""))):
+                # Not the work's own failure and nothing for the person to answer: the program
+                # lands it again by itself (`one/runs.py`, ``land_stranded``). Never "Needs you".
+                await self._show_saving_again(run_id, title, result, space)
             elif space == "assistant":
                 await self._show_needs_you(run_id, title, result)
             else:
@@ -701,8 +730,29 @@ class OneLander(Lander):
             "Tell the person in one or two short sentences. Do not start anything.]"
         )
 
+    async def _show_saving_again(self, run_id, title, result, space) -> None:
+        """A run whose work did not reach main for a technical reason: said plainly, with nothing
+        asked of the person, because the program lands it again by itself (Petar, 9 December 2026:
+        "why the work couldn't be saved. What does saved mean anyway?")."""
+        why = plain_reason(result.get("reason") or "")
+        where = "your own code" if space == "rouh" else (
+            "your workspace" if space == "assistant" else f"the repository {space}")
+        said = (f"Its work is finished but not saved to {where} yet: {why.rstrip('.')}. "
+                "It is kept, and Rouh saves it again by itself and says when it is there.")
+        card_id = await self._card(f"Saving again: {title}", [{"block": "text", "text": said}],
+                                   foot={"ended": run_report.STOPPED,
+                                         "why": "its work is being saved again"})
+        result.update(kind="saving_again", card_id=card_id, reason=said)
+        log.warning("one run %s in %s is not on main yet and is landed again: %s",
+                    run_id, space, result.get("reason"))
+        await self._say(
+            f'[The job "{title}" finished, but its work is not saved yet: {why} It is landed '
+            "again by itself; nothing is needed from the person. Tell them in one short sentence, "
+            "without error names or codes. Do not start anything.]"
+        )
+
     async def _show_code_needs_you(self, run_id, title, result, space) -> None:
-        reason = result.get("reason") or "it did not say why"
+        reason = plain_reason(result.get("reason") or "")
         where = "your own code" if space == "rouh" else f"the repository {space}"
         card_id = await self._card(f"Needs you: {title}", [{"block": "text", "text": reason}],
                                    foot={"ended": run_report.STOPPED,
