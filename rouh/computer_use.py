@@ -577,7 +577,7 @@ def _transport(who=None):
     return send
 
 
-def mirror_grants(device_id: str) -> bool:
+def mirror_grants(device_id: str, *, always_tell: bool = False) -> bool:
     """The per-app grants as the shared layer's grants, so the companion's signed copy carries them:
     each command allowed for an app only as far as that app's grant goes ("name@bundle"), and the
     companion's own commands (the first-use question, the banner, the copy) allowed without a scope.
@@ -615,8 +615,10 @@ def mirror_grants(device_id: str) -> bool:
     if (rec.get("commands") or {}).get("apps.list") != mc.ALLOW:
         rec = mc.set_mode(rec, "apps.list", mc.ALLOW, by="computer_use", tell=False)
         changed = True
-    if changed:
-        # One notice for the lot: the Mac fetches its signed copy again before it reads the next step.
+    if changed or always_tell:
+        # One notice for the lot: the Mac fetches its signed copy again before it reads the next step. A run
+        # always tells it once, so a copy the Mac fetched before this catalog was filled (a restart) is
+        # never what a run's steps are checked against.
         mc.tell_grants(rec)
     return changed
 
@@ -878,7 +880,7 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
     if never_grantable(app, app_name):
         return Outcome("refused", f"{app_name} can never be used by Rouh: you use it yourself.")
     call = call or _transport(who)
-    await _db(mirror_grants, device_id)
+    await _db(mirror_grants, device_id, always_tell=True)
     if await _db(grant_of, device_id, app, app_name) == OFF:
         # The first time Rouh asks for an app, the person sets its grant on the Mac (spec, "Per-app grants").
         got = await _call(device_id, "apps.ask", {"app": app, "why": goal[:200]}, call=call, timeout=180)

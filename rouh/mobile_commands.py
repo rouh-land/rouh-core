@@ -147,8 +147,31 @@ def register_transport(platform: str, fn) -> None:
     TRANSPORTS[platform] = fn
 
 
+def _ensure_mac() -> None:
+    """The Mac's catalog is filled by two modules as they are first used: its files and folders
+    (`rouh/mac_companion.py`) and computer use (`rouh/computer_use.py`). On 9 December 2026, right after a
+    restart, the Mac reconnected and fetched its signed copy of the grants before either had run, so the copy
+    named none of computer use's commands and the Mac refused app.open as "off for this Mac"; Rouh's own
+    record was already right, so nothing told the Mac to fetch again. Whatever reads the Mac's catalog fills
+    it first."""
+    for mod in ("mac_companion", "computer_use"):
+        try:
+            import importlib
+
+            importlib.import_module(f"{__package__}.{mod}").register()
+        except Exception:  # noqa: BLE001 - the catalog stands as it is; said once
+            if mod not in _MAC_SAID:
+                _MAC_SAID.add(mod)
+                log.exception("the Mac's catalog could not be filled from %s", mod)
+
+
+_MAC_SAID: set[str] = set()
+
+
 def catalog_of(rec: dict) -> dict[str, dict]:
     platform = str(rec.get("platform") or "ios")
+    if platform == "macos":
+        _ensure_mac()
     if platform in CATALOGS:
         return CATALOGS[platform]
     return {n: COMMANDS[n] for n in PHONE_COMMANDS}
