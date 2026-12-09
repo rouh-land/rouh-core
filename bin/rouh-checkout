@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Print the folder of this Claude Code chat's own checkout of the workspace, made now if it has none.
+
+    rouh-checkout
+
+Since 9 December 2026 a chat on Claude Code reads the person's workspace from one shared, read-only view of
+its main, and gets a checkout of its own only when it first needs to write (Petar: a chat that only reads
+needs no copy). Run this before the first change: make every change in the folder it prints, by its full
+path, and commit there. What is committed is landed on the live workspace after the answer, and the checkout
+is removed once everything in it is on main; running this again makes a fresh one.
+
+It asks the one program over its control socket, which knows the chat by the process that asks, never by
+anything this command says (`one/protocol.py` `_do_chat_checkout`, `one/claude_live.py` `Pool.checkout_for`).
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import sys
+
+
+def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    path = (os.environ.get("ONE_SOCKET") or "/run/one/one.sock").strip()
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(600.0)
+            s.connect(path)
+            fh = s.makefile("rwb")
+            fh.write(b'{"t": "hello", "id": 0}\n{"t": "chat_checkout", "id": 1}\n')
+            fh.flush()
+            for _ in range(50):
+                line = fh.readline()
+                if not line:
+                    break
+                said = json.loads(line)
+                if said.get("re") != 1:
+                    continue
+                if said.get("t") == "ok" and said.get("path"):
+                    print(said["path"])
+                    return 0
+                print(f"rouh-checkout: {said.get('why') or 'the program gave no checkout'}", file=sys.stderr)
+                return 1
+    except (OSError, ValueError) as exc:
+        print(f"rouh-checkout: the one program could not be asked ({exc})", file=sys.stderr)
+        return 2
+    print("rouh-checkout: the one program did not answer", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

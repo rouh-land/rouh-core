@@ -349,7 +349,9 @@ def disk_reading(path: str = "/") -> dict:
         "total_bytes": total,
         "used_bytes": used,
         "free_bytes": free,
-        "percent_used": round(used / total * 100, 1) if total else 0.0,
+        # Of the space that can be written to: the filesystem keeps a share back for root,
+        # so used/total said 94.9% on 5 December 2026 with 147 KB left and Rouh failing.
+        "percent_used": round(used / (used + free) * 100, 1) if used + free else 0.0,
     }
 
 

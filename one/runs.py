@@ -2858,6 +2858,14 @@ class Runs(_RunInteraction):
         """Every ended run whose checkout is still there. The scheduler calls this now and then."""
         await self.boxes_sweep()
         try:
+            await self.leftovers_sweep()
+        except Exception:
+            log.exception("clearing the copies beside ended runs failed; carrying on")
+        try:
+            await self.chat_checkouts_sweep()
+        except Exception:
+            log.exception("clearing the chats' landed checkouts failed; carrying on")
+        try:
             await self.land_stranded()
         except Exception:
             log.exception("landing stranded work again failed; carrying on")
@@ -2868,6 +2876,29 @@ class Runs(_RunInteraction):
             if (run["state"] in ENDED and run.get("cwd")
                     and run.get("checkout") not in ("removed", "kept")):
                 await self._tidy(run["id"])
+
+    async def leftovers_sweep(self) -> dict:
+        """The copies runs made beside their checkouts, cleared once their run has ended
+        (`one/leftovers.py`): 162 GB of them filled the machine's disk on 5 December 2026."""
+        from . import leftovers
+
+        runs = list(self.views.runs.values())
+        checkouts = {Path(r["cwd"]).name for r in runs if r.get("cwd")}
+        open_ = {str(r["id"])[:8] for r in runs if r.get("state") not in ENDED}
+        if not hasattr(self, "_leftovers_skip"):
+            self._leftovers_skip: set[str] = set()
+        return await asyncio.to_thread(leftovers.sweep, Path(self.s.runs_dir),
+                                       self.s.data / "leftovers", checkouts, open_,
+                                       self._leftovers_skip)
+
+    async def chat_checkouts_sweep(self) -> dict:
+        """Chats' own checkouts of the workspace whose work is all on main, removed (`claude_live`,
+        Petar, 9 December 2026); the ones a live chat holds are its own to remove."""
+        from . import claude_live
+
+        pool = getattr(self.p, "_claude_live", None)
+        in_use = pool.checkouts_in_use() if pool is not None else set()
+        return await claude_live.sweep_chat_checkouts(self.s, self.docs, in_use)
 
     async def _settle(self, run: dict[str, Any]) -> None:
         """A run called unfinished whose work is on its target after all: say so, quietly.

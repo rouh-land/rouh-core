@@ -663,6 +663,21 @@ async def _job_watch_loop() -> None:
         await asyncio.sleep(JOB_WATCH_EVERY)
 
 
+async def _disk_watch_loop() -> None:
+    """The disk read every few minutes, and the owner told well before it is full (`rouh/disk_watch.py`)."""
+    from . import disk_watch
+
+    await asyncio.sleep(60)
+    while True:
+        try:
+            owner = await asyncio.to_thread(telegram.phone_owner, tenancy)
+            if owner is not None:
+                await disk_watch.tick(owner)
+        except Exception:  # noqa: BLE001 - tried again on the next beat
+            log.exception("the look at the disk failed")
+        await asyncio.sleep(disk_watch.EVERY_S)
+
+
 #: How often the core looks for tries whose runner went away before their ending (`trials.close_stalled`).
 TRIALS_STALLED_EVERY = 5 * 60
 
@@ -8568,6 +8583,7 @@ async def startup() -> None:
     asyncio.ensure_future(_offsite_loop())
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())
+    asyncio.ensure_future(_disk_watch_loop())
     # A try whose runner went away is given its ending from its kept steps (`trials.close_stalled`).
     asyncio.ensure_future(_trials_stalled_loop())
     # Every app of the person's checked by its address every five minutes (`rouh/apps_hosting.py`).

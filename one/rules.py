@@ -145,7 +145,10 @@ ALLOWED: dict[str, frozenset[str]] = {
     # they say hello with: they may only ask for their own run's token (one/rundoor.py, task
     # 191). Before 20 November 2026 any run could say hello here with no token and be the
     # server's own terminal, so start, stop and answer anything (191-01 weak spot 3).
-    "run": frozenset({"hello", "ping", "run_token"}),
+    # "chat_checkout" is a Claude Code chat asking for its own checkout of the workspace the first time it
+    # needs to write (``rouh-checkout``, one/claude_live.py `Pool.checkout_for`, 9 December 2026): only a
+    # chat's own process may, and only for itself, by the job the kernel says it descends from.
+    "run": frozenset({"hello", "ping", "run_token", "chat_checkout"}),
 }
 
 #: What a run started from each place may be. The voice starts only runs of

@@ -275,6 +275,16 @@ class Client:
             return {"run": "", "live": False}
         return {"run": run, "live": self.p.terminals.alive(run)}
 
+    async def _do_chat_checkout(self, message: dict[str, Any]) -> dict[str, Any]:
+        """A Claude Code chat's own checkout of the workspace, for the chat whose process asked and no other
+        (``rouh-checkout``): made the first time it needs to write, since 9 December 2026."""
+        from .claude_live import JOB_ID
+
+        pool = getattr(self.p, "_claude_live", None)
+        if pool is None or not JOB_ID.match(str(self.peer or "")):
+            raise rules.Refused("only a chat on Claude Code has a checkout of its own to ask for")
+        return {"path": await pool.checkout_for(str(self.peer))}
+
     async def _do_run_doors(self, message: dict[str, Any]) -> dict[str, Any]:
         """The hashes of the live runs' proxy passwords, for Rouh to tell the key proxy."""
         return {"doors": self.p.door.hashes(), "door": self.p.door.address(),

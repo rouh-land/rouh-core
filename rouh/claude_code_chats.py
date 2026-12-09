@@ -32,7 +32,8 @@ What that is here:
 - **Tools** are every tool the same chat has on the API, run inside the chat's own turn (`Bridge`). Petar,
   3 December 2026, after his calendar could not be read in it: "we want to enable everything from the regular
   chat to be available to claude code chats." An administrator's chat is one of their jobs (``cc-<chat>``),
-  on Rouh's own Claude Code connection, in a checkout of the live workspace of its own, and its ``rouh`` MCP
+  on Rouh's own Claude Code connection, reading a shared read-only view of the live workspace and given a
+  checkout of its own only when it first writes (``rouh-checkout``; removed once landed), and its ``rouh`` MCP
   server asks Rouh's job gateway for its tools; while the chat's turn is running, the gateway hands the list
   and every call to that turn (`bridge_for_job`), so the tools are the chat's own (`Brain.tool_entries`, with
   the person's rules told with them), each call is run by the same registry with the turn's emit, speaker
@@ -448,12 +449,25 @@ PREFACE = PREFACE_HEAD + (
 #: Added to the preface for a chat that runs as one of the person's jobs (Rouh's own connection): Rouh's chat
 #: instructions say to hand most work to assistant_job, which from here is an extra hop to the same kind of job.
 AS_A_JOB_RULES = (
-    "This chat is already one of the person's jobs, in its own checkout of their workspace, so do small and "
+    "This chat is already one of the person's jobs, working in their workspace, so do small and "
     "medium work yourself here: read, write, run commands, and commit as you go, without waiting to be asked "
     "(what you commit is landed on the live workspace after your answer; never push). Hand work to "
     "assistant_job only when it is long (more than about fifteen minutes), should run while the chat goes on, "
     "or is several pieces to run side by side; a change to Rouh's own code goes to improve_myself. Where Rouh's "
     "instructions say to hand work to assistant_job, read them with this.")
+#: Where a workspace chat's session works (Petar, 9 December 2026: a chat that only reads needs no copy of the
+#: workspace, and a copy that is landed is removed): a shared read-only view of main, and a checkout of its own
+#: made by ``rouh-checkout`` the first time it writes (`one/claude_live.py` `Pool.checkout_for`).
+LIVE_WORKSPACE_WHERE = (
+    "Your working folder is a read-only view of the person's live workspace, brought up to its main before each "
+    "of their messages, so it holds every task and step there is now. Read it freely; it is shared, and nothing "
+    "in it can be changed (never change its permissions). Before your first change of any file, run "
+    "`rouh-checkout`: it prints the folder of this chat's own checkout of the workspace, made then if there is "
+    "none. Make every change there, by its full path (or `cd` into it in the shell), and follow its AGENTS.md as "
+    "a job does. Whatever you change there is committed and landed on the live workspace after your answer, the "
+    "way a job's work is, so commit as you go with a message that says what changed, and never push yourself. "
+    "Once it is all on main the checkout is removed, so run `rouh-checkout` again before you change anything in "
+    "a later answer, and use the folder it prints then. ")
 #: Rouh's tools a chat's session has loaded from the start, never behind its tool search (Petar, 4 December 2026:
 #: every first use cost a search first). Each is listed with ``_meta`` "anthropic/alwaysLoad" (`Bridge.tools`).
 ALWAYS_LOADED = ("show_on_screen", "check_tasks", "look_at_task", "read_workspace", "assistant_job", "decisions",
@@ -1257,7 +1271,7 @@ def system_for(connection: str, opts: dict) -> str:
     if connection != "rouh":
         return PREFACE_HEAD + NO_TOOLS
     text = PREFACE + "\n\n" + freechat.AS_A_JOB.format(
-        where=freechat.WORKSPACE_WHERE if opts.get("where") == "workspace" else "")
+        where=LIVE_WORKSPACE_WHERE if opts.get("where") == "workspace" else "")
     if opts.get("where") == "workspace":
         text += "\n\n" + AS_A_JOB_RULES
     return text
@@ -1492,8 +1506,8 @@ def _status_words(who, chat: str, record: dict, opts: dict, live: dict) -> str:
             "- **Process**: " + (("answering now" if live.get("busy") else "running, waiting for your next message")
                                  + (f" (process {live.get('pid')})" if live.get("pid") else "")
                                  if live.get("alive") else "not running; your next message resumes the session"),
-            "- **Runs on**: " + ("Rouh's own Claude Code connection, as one of your jobs, in its own checkout of your "
-                                 "workspace" if connection == "rouh" and opts.get("where") == "workspace" else
+            "- **Runs on**: " + ("Rouh's own Claude Code connection, as one of your jobs, reading your workspace and "
+                                 "making its own copy only to change it" if connection == "rouh" and opts.get("where") == "workspace" else
                                  "Rouh's own Claude Code connection" if connection == "rouh" else
                                  "your own Claude plan, in a folder of its own"),
             "- **Tools**: " + ("Rouh's tools, with the same questions before anything is sent or bought, and Claude "

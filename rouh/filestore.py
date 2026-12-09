@@ -732,7 +732,7 @@ _started = False
 def migrate(*, limit: int = 0) -> dict:
     """Move every file still kept the old way into its chat's, task's or project's folder and
     put it on the list. Moved, never copied, with a link left at the old path. Returns counts."""
-    moved, failed = 0, 0
+    moved, failed, missing = 0, 0, 0
     for sid, aid in list(legacy_folders(legacy_root())):
         if limit and moved >= limit:
             break
@@ -744,6 +744,12 @@ def migrate(*, limit: int = 0) -> dict:
             continue
         if os.path.islink(was) and row(aid) is not None:
             continue
+        # A file whose own bytes are gone from its folder has nothing to move, and never will.
+        # Until 5 December 2026 each of 597 such files was a whole traceback every ten minutes,
+        # the marker was never written, and the core's log turned over in minutes.
+        if not os.path.isfile(was) or os.path.dirname(os.path.realpath(was)) != os.path.realpath(folder):
+            missing += 1
+            continue
         try:
             adopt(legacy_root(), sid, aid, source="migrated" if not sid.startswith(
                 ("task-", "project-")) else "")
@@ -751,7 +757,7 @@ def migrate(*, limit: int = 0) -> dict:
         except Exception:  # noqa: BLE001 - one file that will not move leaves the rest to go
             failed += 1
             log.exception("file %s of %s could not be moved into its home", aid, sid)
-    return {"moved": moved, "failed": failed}
+    return {"moved": moved, "failed": failed, "missing": missing}
 
 
 def empty_bin(days: float | None = None) -> int:
