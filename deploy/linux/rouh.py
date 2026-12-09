@@ -6,21 +6,25 @@ deploy/container/linux_stack.py (the signed releases, the stack check, the go-ba
 Compose, so there is one engine and this only says it in plain words.
 
     rouh status                  is it running, which release, its address, updates, backups, its AI
-    rouh setup                   the first run, in this terminal (again, if it was not finished)
+    rouh setup                   the first run, in this terminal (again, if it was not finished):
+                                 a new Rouh, or your Rouh brought back from its copies
     rouh open                    a one-time sign-in link: your domain, rouh.page, or an SSH tunnel
     rouh update [--off|--on]     update now; or turn the nightly update off or on
     rouh back                    back to the release before
     rouh logs [PART] [-f]        the last lines of Rouh's parts (core by default)
     rouh backup [--list|--restore NAME]
                                  a copy of the database now; the copies there are; put one back
-    rouh domain NAME | --off     your own domain, with HTTPS from Let's Encrypt
+    rouh domain [NAME | --off]   your own domain, with HTTPS from Let's Encrypt; alone, the one in use
     rouh relay URL | --default | --off
                                  the relay a Connected Rouh's phone address goes through
     rouh doctor                  checks this server and says what to fix
-    rouh uninstall               Keep my data (recommended) or Wipe my data
+    rouh uninstall               Keep my data (recommended) or Wipe my data (rouh help uninstall:
+                                 what each removes)
     rouh bring-back --from-bucket
-                                 a new machine: your Rouh brought back from the copies it sent to its
-                                 bucket, with the bucket's details and the password alone
+                                 your Rouh brought back from the copies it sent to its bucket, with the
+                                 bucket's details and the password alone: on a new machine, or into a
+                                 Rouh just installed that has no owner yet
+    rouh help [COMMAND]          this, or one command's options
 
 Add --debug to any of them for the technical detail (commands and their output).
 """
@@ -176,6 +180,16 @@ def cmd_setup(a) -> int:
             if time.monotonic() > end:
                 raise Stop("Rouh is not running. Start it: rouh update")
             time.sleep(5)
+    # A new Rouh, or one brought back from its copies (task 225, gap G-2: setup offered only a new
+    # Rouh, so a person restoring onto a new machine had nowhere to go from here). Asked only while
+    # this Rouh has no owner: once it has one, bringing another in would replace it.
+    if can_ask() and not code_status().get("owner"):
+        heading("A new Rouh, or yours brought back?")
+        say("", f"  {BOLD}N  A new Rouh{RESET} (recommended for your first Rouh): set it up here, step by step.",
+            f"  {BOLD}B  Bring back your Rouh{RESET}: the one that sent its copies to a bucket (Cloudflare R2 or Amazon S3),",
+            "     as itself, with its chats, files, settings and keys. It asks for the bucket and the copies' password.", "")
+        if common.choose("New or bring back? [N/b] ", [("new", ""), ("back", "")], "new") == "back":
+            return cmd_bring_back(argparse.Namespace(from_bucket=True, bundle="", folder=None, yes=False, no_setup=True))
     return wizard.run_wizard()
 
 
@@ -445,6 +459,21 @@ def cmd_domain(a) -> int:
         _recreate_core()
         say(f"{OK} {old} is off: ports 80 and 443 are closed again.")
         return r.returncode
+    if not (a.name or "").strip():
+        # Task 225, gap G-16: with no name it said "That is not a domain name", and could not say which
+        # domain was in use.
+        now = setting("ROUH_DOMAIN")
+        if now:
+            say(f"Your own domain: {BOLD}{now}{RESET}, " + ("https://" + now + " answers." if _https_answers(now) else
+                                                          f"and https://{now} does not answer now (rouh logs edge says why)."),
+                f"{DIM}Another: rouh domain NEW.NAME. Off: rouh domain --off.{RESET}")
+        else:
+            mine = common.public_ip()
+            say("No domain of your own is on: Rouh is reached " + ("at its rouh.page address or " if _state().get("kind") == "connected"
+                                                                     else "") + "through an SSH tunnel (rouh open).",
+                "To give it one, with HTTPS: at your DNS provider point an A record for the name at "
+                + (mine or "this server's public address") + ", then:", "", f"    {BOLD}rouh domain rouh.example.com{RESET}", "")
+        return 0
     host = (a.name or "").strip().lower().rstrip(".")
     if host.startswith(("http://", "https://")):
         host = host.split("//", 1)[1].split("/", 1)[0]
@@ -600,8 +629,8 @@ def cmd_doctor(a) -> int:
     (good if free >= 20 else bad)(f"{free} GB free disk", "free some disk: Rouh needs 15 GB at least, 64 GB to run well")
     (good if sys.version_info >= (3, 12) else bad)(f"Python {sys.version.split()[0]} for the updater",
                                                     "install Rouh again; it brings Python 3.12")
-    if not common.docker_ok() and not common.in_docker_group():
-        bad("Docker does not answer", "sudo systemctl start docker")
+    if not common.docker_ok() and not (common.in_docker_group() and shutil.which("sg")):
+        bad(*common.docker_problem())
         return 1
     need_docker()
     good("Docker answers: " + (run(["docker", "compose", "version", "--short"], timeout=20).stdout or b"").decode().strip())
@@ -705,6 +734,30 @@ WIPE_WORDS = ["Wipe my data",
               "This cannot be undone. A Connected Rouh's rouh.land account and registration are not deleted."]
 
 
+UNINSTALL_HELP = """Removes Rouh from this server. It asks first which of the two:
+
+  Keep my data (recommended, --keep)
+    Saves a checked copy of everything that makes this Rouh itself into ~/rouh-kept: its memory
+    database, your workspace, its own code, its identity and keys, its undo points and its agents'
+    sign-ins. Then removes Rouh as below. Install Rouh again and choose Bring back your Rouh: it
+    comes back as itself. If the copy does not check out, nothing is removed.
+
+  Wipe my data (--wipe)
+    Removes Rouh and everything it knows, for good: you type WIPE to confirm.
+
+Either way it removes:
+  · Rouh's containers, networks and volumes (the database, files, keys and workspace inside them)
+  · Rouh's images
+  · the nightly update (the rouh-update timer and service in /etc/systemd/system)
+  · ~/rouh: the settings file, the releases and the nightly database copies
+  · /usr/local/bin/rouh, this command
+  · ~/rouh-core, the updater
+
+It leaves: Docker itself, your other containers and images, ~/rouh-kept (with Keep my data), the copies
+Rouh sent to its bucket, and a Connected Rouh's rouh.land account (delete that on rouh.land).
+"""
+
+
 def cmd_uninstall(a) -> int:
     need_docker()
     import kept
@@ -780,7 +833,8 @@ def cmd_bring_back(a) -> int:
 
     folder = Path(a.folder).expanduser() if a.folder else kept.waiting()
     if folder is None:
-        raise Stop(f"There is no kept Rouh in {kept_dir()}.")
+        raise Stop(f"There is no kept Rouh in {kept_dir()}. To bring your Rouh back from the copies it sent to its "
+                   "bucket: rouh bring-back --from-bucket")
     kept.bring_back(folder)
     return 0
 
@@ -833,6 +887,34 @@ def cmd_access(a) -> int:
     return 0
 
 
+def replace_new_rouh() -> None:
+    """The Rouh this machine runs taken away so another can be brought in, when it is new: no owner
+    yet, so nothing in it is anybody's. Its release file is kept beside, renamed; its settings file
+    stays (the database password, the bucket's details). Stop otherwise, saying what to do."""
+    if not core_healthy():
+        raise Stop("This machine has a Rouh that is not running, so it cannot be checked that it has no owner yet. "
+                   "Start it (rouh update) and run this again; or, to replace it whatever it holds: rouh uninstall, "
+                   "then this again.")
+    if code_status().get("owner"):
+        raise Stop("This machine runs a Rouh that has its owner already, and bringing another in would replace it. "
+                   "To replace it: rouh uninstall (Keep my data saves a copy of it first), then: "
+                   "rouh bring-back --from-bucket.")
+    heading("Replacing the new Rouh here")
+    say("The Rouh on this machine was just installed and has no owner yet, so there is nothing in it to keep.",
+        "It is taken away, and your Rouh is brought in in its place.")
+    if can_ask() and not yes("Go on?", default=True):
+        raise Stop("Nothing was changed.")
+    r = run(compose("down", "--volumes", "--remove-orphans", "--timeout", "30"), timeout=900)
+    if r.returncode:
+        raise Stop("The new Rouh could not be stopped: " + ((r.stderr or r.stdout or b"").decode(errors="replace").strip()[-300:]))
+    rel = rouh_dir() / "releases"
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    for f in ("current.json", "previous.json"):
+        if (rel / f).is_file():
+            (rel / f).rename(rel / f"replaced-{stamp}-{f}")
+    say(f"{OK} The new Rouh is taken away.")
+
+
 def cmd_install(a) -> int:
     """Settings, Bring back, the command and the timer, the first start, then setup in this terminal."""
     need_docker()
@@ -845,10 +927,14 @@ def cmd_install(a) -> int:
     first = not (rouh_dir() / "releases" / "current.json").is_file()
     from_bucket, bundle = bucket.wanted(getattr(a, "from_bucket", False)), getattr(a, "bundle", "") or ""
     if (from_bucket or bundle) and not first:
-        raise Stop("This machine runs a Rouh already. A Rouh is brought back from its bucket only into a new one, "
-                   "before its first start (to replace this one: rouh uninstall, then this again).")
+        # Task 225, gap G-4: a Rouh just installed, with no owner yet, holds nothing to lose, so it is
+        # replaced by the one brought back; one with an owner is never replaced by this.
+        replace_new_rouh()
+        first = True
+    held = None
     if from_bucket and not bundle:
-        bucket.answers()            # asked first, before anything is downloaded or installed
+        _settings()
+        held = bucket.answers()     # asked and checked first, before anything big is downloaded
     back = kept.waiting() if first and not (from_bucket or bundle) else None
     if back is not None:
         m = json.loads((back / "manifest.json").read_text())
@@ -874,7 +960,7 @@ def cmd_install(a) -> int:
         r = stack_tool("prepare")
         if r.returncode:
             raise Stop("The release could not be got ready to bring your Rouh back into; nothing was changed.")
-        bucket.bring_back(bundle)
+        bucket.bring_back(bundle, held)
         if os.environ.get("ROUH_STOP_AFTER_BRING_BACK") == "1":
             say("Brought back; not started (ROUH_STOP_AFTER_BRING_BACK). Start it: rouh update")
             return 0
@@ -973,7 +1059,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"rouh {VERSION} (rouh-core {_head()})")
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
     sub.add_parser("status", help="is Rouh running, and how")
-    sub.add_parser("setup", help="the first run, in this terminal")
+    sub.add_parser("setup", help="the first run, in this terminal: a new Rouh, or yours brought back")
     sub.add_parser("open", help="a one-time sign-in link")
     u = sub.add_parser("update", help="update now, or turn the nightly update --off or --on")
     g = u.add_mutually_exclusive_group()
@@ -988,9 +1074,9 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("backup", help="a copy of the database now, --list, or --restore NAME")
     b.add_argument("--list", action="store_true")
     b.add_argument("--restore", metavar="NAME")
-    d = sub.add_parser("domain", help="your own domain with HTTPS, or --off")
-    d.add_argument("name", nargs="?")
-    d.add_argument("--off", action="store_true")
+    d = sub.add_parser("domain", help="your own domain with HTTPS, or --off; alone, the one in use")
+    d.add_argument("name", nargs="?", help="such as rouh.example.com, with an A record pointing at this server")
+    d.add_argument("--off", action="store_true", help="the own domain off: ports 80 and 443 closed again")
     d.add_argument("--staging", action="store_true", help=argparse.SUPPRESS)
     d.add_argument("--acme-ca", help=argparse.SUPPRESS)
     d.add_argument("--acme-root", help=argparse.SUPPRESS)
@@ -1003,21 +1089,42 @@ def main(argv: list[str] | None = None) -> int:
     ac = sub.add_parser("access", help="what this machine gives Rouh's runs: the host login, nightly updates, the graphics card")
     ac.add_argument("which", nargs="?", choices=["host", "nightly", "gpu"])
     ac.add_argument("to", nargs="?", choices=["on", "off"])
-    un = sub.add_parser("uninstall", help="remove Rouh: Keep my data, or Wipe my data")
-    un.add_argument("--keep", dest="how", action="store_const", const="keep", help=argparse.SUPPRESS)
-    un.add_argument("--wipe", dest="how", action="store_const", const="wipe", help=argparse.SUPPRESS)
-    un.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
-    bb = sub.add_parser("bring-back", help="a new machine: your Rouh brought back from its bucket (--from-bucket)")
+    un = sub.add_parser("uninstall", help="remove Rouh: Keep my data, or Wipe my data",
+                        description=UNINSTALL_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    un.add_argument("--keep", dest="how", action="store_const", const="keep",
+                    help="Keep my data: a checked copy into ~/rouh-kept first, then remove Rouh")
+    un.add_argument("--wipe", dest="how", action="store_const", const="wipe",
+                    help="Wipe my data: remove Rouh and everything it knows, for good")
+    un.add_argument("--yes", action="store_true", help="do not ask (a script); with --wipe, does not ask to type WIPE")
+    bb = sub.add_parser("bring-back", help="your Rouh brought back from its bucket (--from-bucket): a new machine, "
+                                           "or a Rouh just installed with no owner yet")
     bb.add_argument("folder", nargs="?")
     bb.add_argument("--from-bucket", action="store_true", help="from the copies it sent off its machine: asks for the "
                                                                "bucket and the password")
     bb.add_argument("--bundle", default="", help="from a bundle already opened (export_rouh, or a copy opened with age)")
-    sub.add_parser("fingerprint", help=argparse.SUPPRESS)
-    ins = sub.add_parser("install", help=argparse.SUPPRESS)
+    sub.add_parser("fingerprint")
+    hp = sub.add_parser("help", help="this list, or one command's options: rouh help COMMAND")
+    hp.add_argument("topic", nargs="?")
+    # The two the installer and proofs use are not listed (argparse prints "==SUPPRESS==" for them otherwise).
+    sub._choices_actions = [c for c in sub._choices_actions if c.dest not in ("fingerprint", "install")]
+    ins = sub.add_parser("install")
     ins.add_argument("--yes", action="store_true")
     ins.add_argument("--no-setup", action="store_true")
     ins.add_argument("--from-bucket", action="store_true", help=argparse.SUPPRESS)
     ins.add_argument("--bundle", default="", help=argparse.SUPPRESS)
+    if argv is None:
+        argv = sys.argv[1:]
+    # Task 225, gap G-3: "rouh help" was an error and only -h worked. Help, -h, --help, and a word
+    # after help, all say the same.
+    if argv[:1] in (["help"], ["--help"], ["-h"]) or not argv:
+        topic = argv[1] if len(argv) > 1 and argv[0] == "help" else ""
+        if topic and topic in sub.choices:
+            sub.choices[topic].print_help()
+        else:
+            if topic:
+                say(f"There is no command {topic}. The commands:", "")
+            ap.print_help()
+        return 0
     a = ap.parse_args(argv)
     if a.debug:
         common.DEBUG = True
@@ -1026,7 +1133,9 @@ def main(argv: list[str] | None = None) -> int:
         return {"status": cmd_status, "setup": cmd_setup, "open": cmd_open, "update": cmd_update, "back": cmd_back,
                 "logs": cmd_logs, "backup": cmd_backup, "domain": cmd_domain, "relay": cmd_relay, "doctor": cmd_doctor,
                 "uninstall": cmd_uninstall, "bring-back": cmd_bring_back, "fingerprint": cmd_fingerprint,
-                "install": cmd_install, "access": cmd_access}[a.cmd](a)
+                "install": cmd_install, "access": cmd_access,
+                "help": lambda a: (sub.choices[a.topic].print_help() if a.topic in sub.choices else ap.print_help()) or 0,
+                }[a.cmd](a)
     except Stop as e:
         say(f"{NO} {e}")
         return 1

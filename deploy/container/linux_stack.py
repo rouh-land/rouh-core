@@ -1162,9 +1162,27 @@ def carried_settings(path: Path) -> str | None:
         return None
 
 
-def offsite_answers() -> dict:
-    """What `fetch` was given for the bucket, from this process's environment (never a command line)."""
-    return {k: os.environ[k] for k in OFFSITE if os.environ.get(k, "").strip()}
+def offsite_answers(settings: Path | None = None) -> dict:
+    """What `fetch` was given for the bucket: this process's environment (never a command line), and
+    for what it does not hold, what `rouh bring-back` saved in this machine's settings file (gap G-10,
+    9 December 2026: `fetch` run by hand read only the environment, and stopped)."""
+    saved = dict((k, v) for k, _line, v in _settings_pairs(settings.read_text())) if settings and settings.is_file() else {}
+    out = {}
+    for k in OFFSITE:
+        value = os.environ.get(k, "").strip() or _unquoted(saved.get(k, "")).strip()
+        if value:
+            out[k] = value
+    return out
+
+
+def _unquoted(value: str) -> str:
+    """A settings file's value as Compose reads it: _quoted's single or double quotes taken off."""
+    v = value.strip()
+    if len(v) >= 2 and v[0] == v[-1] == "'":
+        return v[1:-1]
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        return v[1:-1].replace("\\n", "\n").replace('\\"', '"').replace("$$", "$").replace("\\\\", "\\")
+    return v
 
 
 def _settings_pairs(text: str) -> list[tuple[str, str, str]]:
@@ -1299,14 +1317,19 @@ def fetch_box(base: str, args: list[str], *, out: Path | None = None, network: s
     except ValueError:
         got = {"error": (text[-1] if text else "")[:300]}
     if p.returncode or got.get("error"):
-        raise Stop(f"the bucket: {got.get('error') or 'it did not answer'}")
+        # What went wrong in its own words: a wrong password is not the bucket's fault (task 225, G-10).
+        said = str(got.get("error") or "the bucket did not answer")
+        raise Stop(said[:1].upper() + said[1:])
     return got
 
 
-def fetch_cmd(m: Machine, to: str, key: str, release_file: str | None, network: str = "", identity: str = "") -> int:
+def fetch_cmd(m: Machine, to: str, key: str, release_file: str | None, network: str = "", identity: str = "",
+              listing: bool = False) -> int:
     """A copy in the bucket (ROUH_OFFSITE_* in this process's environment; ROUH_OFFSITE_PREFIX picks the
     Rouh, key one copy, else its newest) read and opened into the file to, in a box of the release's
     base, ready for `import`. `--list` prints what the bucket holds instead, as JSON."""
+    # The bucket and the lock from the environment, or from what `rouh bring-back` saved (G-10).
+    os.environ.update(offsite_answers(m.settings))
     base = ""
     if m.release_env.is_file():
         base = (re.findall(r"(?m)^ROUH_BASE_IMAGE=(.*)$", m.release_env.read_text()) or [""])[-1].strip()
@@ -1315,9 +1338,11 @@ def fetch_cmd(m: Machine, to: str, key: str, release_file: str | None, network: 
         base = r["images"]["base"]
         run(["docker", "pull", "--quiet", base], timeout=1800, check=True)
     held = fetch_box(base, ["list"], network=network, user=m.user())
-    if to == "--list":
+    if listing or to == "--list":
         print(json.dumps(held))
         return 0
+    if not to:
+        raise Stop("say which file to open the copy into (a new one), or --list for what the bucket holds")
     rouhs = held.get("rouhs") or {}
     prefix = os.environ.get("ROUH_OFFSITE_PREFIX", "").strip()
     if not prefix:
@@ -1336,13 +1361,17 @@ def fetch_cmd(m: Machine, to: str, key: str, release_file: str | None, network: 
         raise Stop(f"{dest} is there already; give a new file")
     free = shutil.disk_usage(dest.parent).free
     if free < pick["bytes"] * 1.05:
-        raise Stop(f"the copy is {pick['bytes'] / 1e9:.1f} GB and {dest.parent} has {free / 1e9:.1f} GB free")
-    say(f"Reading {pick['key']} ({pick['bytes'] / 1e9:.1f} GB, sent {pick['at']}) from the bucket, and opening it")
+        raise Stop(f"the copy is {_size(pick['bytes'])} and {dest.parent} has {_size(free)} free")
+    say(f"Reading {pick['key']} ({_size(pick['bytes'])}, sent {pick['at']}) from the bucket, and opening it")
     got = fetch_box(base, ["open", pick["key"], dest.name], out=dest.parent, network=network, identity=identity,
                     user=m.user())
-    say(f"Opened, and checked against what was sent: {dest} ({got.get('plain_bytes', 0) / 1e9:.1f} GB). "
+    say(f"Opened, and checked against what was sent: {dest} ({_size(got.get('plain_bytes', 0))}). "
         "It opens every saved login: it is deleted once it is brought in.")
     return 0
+
+
+def _size(n: float) -> str:
+    return f"{n / 1e9:.1f} GB" if n >= 1e8 else f"{n / 1e6:.0f} MB"
 
 
 def import_cmd(m: Machine, bundle: str, release_file: str | None) -> int:
@@ -1360,10 +1389,12 @@ def import_cmd(m: Machine, bundle: str, release_file: str | None) -> int:
         run(["docker", "pull", "--quiet", image], timeout=1800, check=True)
     carried = carried_settings(path)
     if carried is not None:
-        said = merge_settings(m.settings, carried, offsite=offsite_answers())
+        said = merge_settings(m.settings, carried, offsite=offsite_answers(m.settings))
         say(said)
     about = import_bundle(path, m.compose(m.reference), PROJECT, r["images"]["base"])
     import_code(about, PROJECT, r["images"]["base"], r["images"]["guard"], lambda: m.code_check(r, mark=False))
+    if os.environ.get("ROUH_BY_ROUH_COMMAND") == "1":
+        return 0                    # `rouh` starts it next, and says how to sign in
     say("Start it with: linux_stack.py update. Its owner is the one it had; to sign in, open the address that "
         f"`docker compose -p {PROJECT} -f ~/rouh/stack/stack.json exec core python manage.py setup_link` prints. "
         "Delete the bundle once Rouh is up: it opens every saved login.")
@@ -1415,7 +1446,8 @@ def main(argv: list[str] | None = None) -> int:
     imp.add_argument("--release", help="a signed release file, instead of rouh.land's newest")
     fe = sub.add_parser("fetch", help="a copy off the machine read from its bucket and opened, for import "
                                       "(the bucket and the lock in ROUH_OFFSITE_*)")
-    fe.add_argument("to", help="the file to open it into, a new one; --list prints what the bucket holds")
+    fe.add_argument("to", nargs="?", default="", help="the file to open it into, a new one")
+    fe.add_argument("--list", dest="listing", action="store_true", help="print what the bucket holds, as JSON, and stop")
     fe.add_argument("--key", default="", help="one copy by its name; the newest without")
     fe.add_argument("--release", help="a signed release file, instead of rouh.land's newest")
     fe.add_argument("--network", default="", help=argparse.SUPPRESS)
@@ -1437,7 +1469,7 @@ def main(argv: list[str] | None = None) -> int:
                 "status": lambda: status(m), "restore": lambda: restore(m, a.name),
                 "prepare": lambda: prepare_only(m, a.release),
                 "import": lambda: import_cmd(m, a.bundle, a.release),
-                "fetch": lambda: fetch_cmd(m, a.to, a.key, a.release, a.network, a.identity),
+                "fetch": lambda: fetch_cmd(m, a.to, a.key, a.release, a.network, a.identity, a.listing),
                 "hardware": lambda: hardware_cmd(m, a.recreate)}[a.cmd]()
     except Stop as e:
         say(str(e))

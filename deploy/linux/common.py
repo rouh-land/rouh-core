@@ -228,6 +228,31 @@ def in_docker_group() -> bool:
         return False
 
 
+def docker_problem() -> tuple[str, str]:
+    """Why Docker does not answer this user, and the fix, in plain words (task 225, gap G-1: on a
+    minimal Ubuntu 26.04 every refusal was "Docker does not answer", which sent the person looking at
+    a Docker that was running fine)."""
+    me = user_name()
+    if shutil.which("docker") is None:
+        return ("Docker is not installed", "install Rouh again: curl -fsSL https://rouh.land/install.sh | sh")
+    r = run(["docker", "info", "--format", "{{.ID}}"], timeout=30)
+    said = ((r.stderr or b"") + (r.stdout or b"")).decode(errors="replace").lower()
+    if "permission denied" in said:
+        if in_docker_group():
+            fix = ("sign out and back in (or start a new SSH session), then run this again: your user was put in the "
+                   "docker group after this session began")
+            if not shutil.which("sg"):
+                fix += (". The sg command, which carries on without signing out, is not on this machine; it comes with "
+                        "the util-linux-extra package: sudo apt-get install util-linux-extra")
+            return (f"Docker runs, and this session of {me} may not use it yet", fix)
+        return (f"Docker runs, and {me} may not use it",
+                f"sudo usermod -aG docker {me}, then sign out and back in, and run this again")
+    if "cannot connect" in said or "is the docker daemon running" in said or "no such file" in said:
+        return ("Docker is installed and not running", "sudo systemctl enable --now docker")
+    return ("Docker does not answer" + (f" ({said.strip().splitlines()[-1][:160]})" if said.strip() else ""),
+            "sudo systemctl status docker says why")
+
+
 def need_docker() -> None:
     """Docker answers, or this command goes on through ``sg docker`` (a user just added to the
     docker group by the installer, before they signed out and in), or says plainly why not."""
@@ -239,9 +264,8 @@ def need_docker() -> None:
         cmd = " ".join(shlex.quote(a) for a in [sys.executable, *sys.argv])
         os.environ["ROUH_VIA_SG"] = "1"
         os.execvp("sg", ["sg", "docker", "-c", cmd])
-    if shutil.which("docker") is None:
-        raise Stop("Docker is not installed. Install Rouh again: curl -fsSL https://rouh.land/install.sh | sh")
-    raise Stop("Docker does not answer. Check it with: sudo systemctl status docker")
+    what, fix = docker_problem()
+    raise Stop(f"{what}. To fix it: {fix}.")
 
 
 # --- the settings file -----------------------------------------------------------------------------

@@ -916,6 +916,7 @@ urlpatterns = [
     path("api/anatomy/backups/saved", backups_web.saved),
     path("api/anatomy/backups/send", backups_web.send),
     path("api/anatomy/backups/stop", backups_web.stop),
+    path("api/anatomy/backups/secret", backups_web.secret),
     path("api/anatomy/backups/ask", backups_web.ask),
     # Anatomy, Behaviour, Permission gates (`rouh/web/gates.py`, `rouh/gates.py`).
     path("api/anatomy/gates", gates_web.page),

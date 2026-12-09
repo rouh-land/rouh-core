@@ -106,12 +106,14 @@ pg_ready() {
     export ROUH_PG_BIN="$SHARED_PG/bin"; return 0
   fi
   [ "${1:-}" = "make" ] || return 0
-  local mm; mm=$(find_micromamba)
+  local mm; mm=$(find_micromamba || true)
   if [ -z "$mm" ]; then
     mkdir -p "$HOME/.local/bin"
     echo "e2e: fetching micromamba"
     curl -fsSL "https://micro.mamba.pm/api/micromamba/linux-$( [ "$(uname -m)" = aarch64 ] && echo aarch64 || echo 64)/latest" \
-      | tar -xj -C "$HOME/.local" bin/micromamba && mm="$HOME/.local/bin/micromamba"
+      | python3 -c 'import sys, tarfile; tarfile.open(fileobj=sys.stdin.buffer, mode="r|bz2").extractall(sys.argv[1], filter="data")' "$HOME/.local" \
+      && [ -x "$HOME/.local/bin/micromamba" ] && mm="$HOME/.local/bin/micromamba"
+    # (Python unpacks it: a worker may have no bzip2 for tar -j.)
   fi
   [ -n "$mm" ] || { echo "e2e: no micromamba, and none could be fetched: set ROUH_PG_BIN" >&2; return 0; }
   echo "e2e: making the machine's PostgreSQL for test worlds in $SHARED_PG (a minute or two, once)"

@@ -10,6 +10,8 @@
     POST /api/anatomy/backups/saved        "I have saved it": the password is not shown again
     POST /api/anatomy/backups/send         one copy now, in the background
     POST /api/anatomy/backups/stop         no more copies; the bucket keeps what it has
+    POST /api/anatomy/backups/secret       the bucket's secret access key, shown on a press to the
+                                           administrator, to save for a restore (task 225, G-9)
     GET  /api/anatomy/backups/ask          {ask: true} when the one popup is to be shown now
     POST /api/anatomy/backups/ask          {answer: shown|r2|s3|later}: it was shown, or answered
 
@@ -99,6 +101,14 @@ async def stop(request: HttpRequest):
     from rouh import offsite_setup
 
     return await _do(request, lambda me, _b: offsite_setup.stop(me))
+
+
+@only("POST")
+@their_clock
+async def secret(request: HttpRequest):
+    from rouh import offsite_setup
+
+    return await _do(request, lambda me, _b: offsite_setup.reveal_secret(me))
 
 
 @only("GET", "POST")

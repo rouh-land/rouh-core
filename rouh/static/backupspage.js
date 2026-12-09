@@ -15,7 +15,7 @@
   /* data: the last answer. kind: the kind chosen. password: shown once, until saved. confirm: the change
      waiting for its second press. said / fail: what the last action did, or why it did not. */
   var S = { open: false, data: null, seq: 0, busy: '', kind: '', password: '', confirm: '', said: '', fail: '',
-            changing: false, focus: '', poll: 0, copied: false };
+            changing: false, focus: '', poll: 0, copied: false, secret: '', copiedWhat: '', copyFailed: '' };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -340,34 +340,134 @@
     return card;
   }
 
+  /* What a restore needs besides the password, each as it is typed on the new machine (task 225, gaps
+     G-8, G-9 and G-12: on swap day the account ID was only inside another project's address, the
+     bucket's keys only on the old machine, and a guide named the wrong bucket). The secret only on a
+     press, to the administrator. */
+  function needRows(d) {
+    var r = d.restore || {};
+    var rows = [['Where', (r.kind_name || d.kind_name) + (r.jurisdiction === 'eu' ? ', in the EU jurisdiction'
+      : r.jurisdiction === 'fedramp' ? ', in the FedRAMP jurisdiction' : r.region ? ', region ' + r.region : '')]];
+    if (r.account_id) rows.push(['Account ID', r.account_id]);
+    rows.push([r.kind === 'r2' ? 'S3 API address' : 'Address', r.endpoint || '']);
+    rows.push(['Bucket', r.bucket || d.bucket]);
+    rows.push(['Folder', r.prefix || d.prefix || '']);
+    rows.push(['Access key ID', r.key_id || '']);
+    return rows;
+  }
+
+  function needText(d) {
+    var lines = ['Rouh: what bringing it back needs'];
+    needRows(d).forEach(function (row) { lines.push(row[0] + ': ' + row[1]); });
+    lines.push('Secret access key: ' + (S.secret || '(press Show the secret on Copy off this machine)'));
+    lines.push(d.lock === 'key' ? 'Locked with: your age key file' : 'Password: the copies’ password, kept beside this');
+    lines.push('On the new machine: curl -fsSL https://rouh.land/install.sh | ROUH_BRING_BACK=bucket sh');
+    return lines.join('\n');
+  }
+
+  /* Copies text; says what was copied, or, when the browser will not let a page copy, shows it selected
+     to copy by hand (trial 1283: a silent button left the tester unsure anything was copied). */
+  function copyText(text, what) {
+    var ok = function () { S.copiedWhat = what; S.copyFailed = ''; S.focus = 'bkCopySaid'; draw(); };
+    var no = function () { S.copiedWhat = ''; S.copyFailed = text; S.copyFailedWhat = what; S.focus = 'bkCopyBlock'; draw(); };
+    try { navigator.clipboard.writeText(text).then(ok, no); } catch (err) { no(); }
+  }
+
+  function needCard(d) {
+    var card = el('section', 'setting-card hb-card bk-card');
+    card.setAttribute('aria-labelledby', 'bkNeedH');
+    var h = el('h4', 'hb-h', 'What a restore needs');
+    h.id = 'bkNeedH';
+    card.appendChild(h);
+    card.appendChild(el('p', 'settings-help', 'None of this is in the copy. Save it in your password manager, beside '
+      + (d.lock === 'key' ? 'your age key file' : 'the copies’ password') + ': the new computer, which runs Linux, asks for each of these.'));
+    var b = d.in_bucket || {};
+    if (!(b.ok && b.count)) card.appendChild(say('The bucket holds no copy of this Rouh yet, so there is nothing to bring back '
+      + 'until one arrives. Send a copy now, above, and save these meanwhile.', 'bad'));
+    var dl = el('dl', 'bk-facts');
+    var row = function (label, value, cls, copyable) {
+      var item = el('div', 'bk-fact');
+      item.appendChild(el('dt', null, label));
+      var dd = el('dd', cls, value);
+      item.appendChild(dd);
+      var cell = el('div', 'bk-fact-act');
+      if (copyable) {
+        var c = button(S.copiedWhat === label ? 'Copied' : 'Copy', 'bk-quiet bk-copy', function () { copyText(value, label); });
+        c.setAttribute('aria-label', 'Copy the ' + label.toLowerCase());
+        cell.appendChild(c);
+      }
+      item.appendChild(cell);
+      dl.appendChild(item);
+      return dd;
+    };
+    needRows(d).forEach(function (r) {
+      row(r[0], r[1] || '—', r[0] === 'Where' ? 'bk-fact-plain' : 'bk-mono', r[0] !== 'Where' && !!r[1]);
+    });
+    var sec = row('Secret access key', S.secret || (d.admin ? 'Hidden. Press Show the secret.' : 'Shown only to this Rouh’s administrator.'),
+                  S.secret ? 'bk-mono' : 'bk-fact-hidden', !!S.secret);
+    sec.id = 'bkSecretVal';
+    sec.tabIndex = -1;
+    row(d.lock === 'key' ? 'Locked with' : 'Password', d.lock === 'key' ? 'Your age key file, kept off this machine.'
+      : 'The copies’ password, never shown again after it was saved.', 'bk-fact-hidden', false);
+    card.appendChild(dl);
+    var acts = el('div', 'hb-actions bk-acts');
+    var copy = button(S.copiedWhat === 'all' ? 'Copied, as one note' : 'Copy all, as one note', '', function () { copyText(needText(d), 'all'); });
+    copy.id = 'bkNeedCopy';
+    acts.appendChild(copy);
+    if (d.admin) {
+      var show = button(S.secret ? 'Hide the secret' : S.busy === 'secret' ? 'Showing…' : 'Show the secret', 'bk-quiet', function () {
+        if (S.secret) { S.secret = ''; S.copiedWhat = ''; S.copyFailed = ''; S.focus = 'bkShowSecret'; draw(); return; }
+        call('POST', '/api/anatomy/backups/secret', {}, 'secret').then(function (got) {
+          if (got && got.ok && got.body.secret) { S.secret = got.body.secret; S.copiedWhat = ''; S.focus = 'bkSecretVal'; draw(); }
+        });
+      });
+      show.id = 'bkShowSecret';
+      acts.appendChild(show);
+    }
+    card.appendChild(acts);
+    if (S.copiedWhat) {
+      var said = say(S.copiedWhat === 'all' ? 'Copied as one note, with a label on each line'
+        + (S.secret ? ', the secret included' : '; the secret is not in it until you press Show the secret')
+        + '. Paste it into a secure note in your password manager.' : 'Copied the ' + S.copiedWhat.toLowerCase() + '.', '');
+      said.id = 'bkCopySaid';
+      said.tabIndex = -1;
+      card.appendChild(said);
+    }
+    if (S.copyFailed) {
+      card.appendChild(say('This browser did not let Rouh copy ' + (S.copyFailedWhat === 'all' ? 'the whole note' : 'the '
+        + String(S.copyFailedWhat).toLowerCase()) + '. It is below, selected: on a phone press and hold it and choose Copy; '
+        + 'on a computer press Ctrl+C (Cmd+C on a Mac).', 'note'));
+      var pre = el('pre', 'bk-pre bk-pre-wrap', S.copyFailed);
+      pre.id = 'bkCopyBlock';
+      pre.tabIndex = 0;
+      pre.setAttribute('aria-label', 'What to save');
+      card.appendChild(pre);
+      window.setTimeout(function () {
+        var n = $('bkCopyBlock');
+        var sel = window.getSelection();
+        if (n && sel) { var r = document.createRange(); r.selectNodeContents(n); sel.removeAllRanges(); sel.addRange(r); }
+      }, 0);
+    }
+    return card;
+  }
+
   function backCard(d) {
     var card = el('section', 'setting-card hb-card bk-card');
     card.setAttribute('aria-labelledby', 'bkBackH');
     var h = el('h4', 'hb-h', 'To bring it back');
     h.id = 'bkBackH';
     card.appendChild(h);
-    // What decides whether a copy can be opened at all, said first and plainly (trial 1280).
-    var need = el('div', 'bk-need');
-    need.setAttribute('role', 'note');
-    need.appendChild(el('p', 'bk-need-h', 'Keep these two safe: they are not in the copy, and without them it cannot be opened'));
-    var nl = el('ul', 'bk-holds bk-need-list');
-    nl.appendChild(el('li', null, d.lock === 'key'
-      ? 'Your age key file, the private half of the key the copies are locked with.'
-      : 'The copies’ password, which Rouh showed once to whoever set the copies up. Not sure you have it? Press Make a new password below while this Rouh still runs, and save the new one: the copies from then on open with it, and the older ones still only with the old password.'));
-    nl.appendChild(el('li', null, 'The bucket’s access key and secret, from ' + (d.kind === 'r2' ? 'Cloudflare’s R2 page, under API tokens' : 'your storage’s account')
-      + '. Whoever owns that account can make new ones there any time.'));
-    need.appendChild(nl);
-    card.appendChild(need);
     var ol = el('ol', 'settings-steps bk-steps');
-    var first = el('li', null, 'On the new computer, which runs Linux, open its terminal (the window you type commands into) and paste this one command: ');
+    var first = el('li', null, 'On the new computer, which must run Linux (Ubuntu 22.04 or newer, or Debian 12 or newer), open its terminal (the window you type commands into) and paste this one command: ');
     first.appendChild(el('code', 'bk-mono bk-cmd', 'curl -fsSL https://rouh.land/install.sh | ROUH_BRING_BACK=bucket sh'));
-    var or = el('span', 'bk-or', 'Or, if Rouh is installed there already: ');
+    var or = el('span', 'bk-or', 'If Rouh is installed there already and not set up yet, run rouh setup and choose Bring back, or: ');
     or.appendChild(el('code', 'bk-mono bk-cmd', 'rouh bring-back --from-bucket'));
     first.appendChild(or);
     ol.appendChild(first);
-    ['It asks where the copies are (' + (d.kind_name || 'your bucket') + ', bucket ' + d.bucket + '), the bucket’s keys and '
-       + (d.lock === 'key' ? 'your age key file.' : 'the password.')
-       + ' Without them it stops there and changes nothing.',
+    var r = d.restore || {};
+    ['It asks for what is under What a restore needs: where the bucket is, its name and keys. Then it lists the Rouhs in the bucket: yours is '
+       + (r.prefix || d.prefix || 'the one in its own folder') + '. Then ' + (d.lock === 'key' ? 'your age key file.' : 'the password.')
+       + ' A wrong answer is asked again; nothing changes until all of them work.',
      'It downloads the newest copy, opens it and brings your Rouh back as it was. Rouh checks its own code before it runs it.',
      'If Claude Code then says its sign-in expired, sign it in again once' + (d.claude_signin ? ', on Claude Code’s sign-in page.' : '.')
        + ' Your chats and their histories are back either way.'
@@ -449,6 +549,7 @@
       page.appendChild(lead);
       page.appendChild(statusCard(d));
       page.appendChild(holdsCard(d));
+      page.appendChild(needCard(d));
       page.appendChild(backCard(d));
       if (d.admin) page.appendChild(quietRow(d));
     }
@@ -458,7 +559,7 @@
     var target = keep && $(keep);
     if (target) {
       target.focus({ preventScroll: true });
-      if (keep === 'bkWhere' || keep === 'bkPw' || keep === 'bkErr' || keep === 'bkConfirmGo') target.scrollIntoView({ block: 'center' });
+      if (keep === 'bkWhere' || keep === 'bkPw' || keep === 'bkErr' || keep === 'bkConfirmGo' || keep === 'bkCopyBlock' || keep === 'bkSecretVal') target.scrollIntoView({ block: 'center' });
     }
   }
 
@@ -475,6 +576,9 @@
   }
   function hiddenNow() {
     S.open = false;
+    S.secret = '';
+    S.copiedWhat = '';
+    S.copyFailed = '';
     S.confirm = '';
     clearTimeout(S.poll);
     // The password stays until "I have saved it" is pressed: the server shows it again until then.

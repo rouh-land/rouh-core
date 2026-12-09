@@ -73,7 +73,8 @@ KINDS = {
             "before you leave that page.",
         ],
         "where": {"label": "Account ID", "placeholder": "32 letters and digits",
-                  "hint": "On R2's page, under Account details. The S3 API address, pasted whole, works too."},
+                  "hint": "On R2's page, under Account details. Or paste the bucket's S3 API address whole: a bucket "
+                          "made in the EU jurisdiction has .eu. in it, and only that address reaches it."},
     },
     "s3": {
         "name": "Amazon S3",
@@ -127,11 +128,16 @@ def endpoint(kind: str, where: str) -> tuple[str, str]:
     saying what is wrong, otherwise."""
     where = (where or "").strip()
     if kind == "r2":
-        found = re.search(r"(?i)\b([0-9a-f]{32})(?:\.r2\.cloudflarestorage\.com)?\b", where)
+        found = re.search(r"(?i)\b([0-9a-f]{32})(?:\.(eu|fedramp))?(?:\.r2\.cloudflarestorage\.com)?\b", where)
         if not found:
             raise Refused("An R2 Account ID is 32 letters and digits (0 to 9 and a to f). It is on R2's page in "
                           "Cloudflare, under Account details.")
-        return R2_ENDPOINT.replace("{account}", found.group(1).lower()), "auto"
+        url = R2_ENDPOINT.replace("{account}", found.group(1).lower())
+        if found.group(2):
+            # A bucket made in Cloudflare's EU (or FedRAMP) jurisdiction answers only at an address with
+            # it in, which the S3 API address R2 shows for it has (task 225, gap G-12).
+            url = url.replace(".r2.cloudflarestorage.com", f".{found.group(2).lower()}.r2.cloudflarestorage.com")
+        return url, "auto"
     if kind == "s3":
         region = where.lower()
         found = re.search(r"s3[.-]([a-z0-9-]+)\.amazonaws\.com", region)
@@ -230,12 +236,48 @@ def state(who) -> dict:
         # Rouh's page signs Claude Code in only in the containers (rouh/web/claude_signin.py): only there
         # does What is in a copy link to it (task 225, G-17).
         "claude_signin": os.environ.get("ROUH_CLAUDE_SIGNIN", "").strip() == "1",
+        "restore": restore_needs(s),
     })
     if s["passphrase"] and _flag(who, UNSAVED) and getattr(who, "is_admin", False):
         # Made and never confirmed saved: shown again until "I have saved it", or the copies would be
         # locked with a password nobody holds.
         out["password"] = s["passphrase"]
     return out
+
+
+def restore_needs(s: dict) -> dict:
+    """What bringing this Rouh back on another machine asks for besides the password, each as it is to
+    be typed there (task 225, gaps G-8, G-9 and G-12: on swap day the account ID was only inside
+    another project's address, the bucket's keys only on the old machine, and the guide named the wrong
+    bucket). Never the secret: that is shown only on a press, to the administrator (reveal_secret)."""
+    from . import offsite
+
+    kind = offsite.provider_of(s)
+    host = re.sub(r"^https?://", "", s["endpoint"]).split("/", 1)[0].lower()
+    found = re.match(r"([0-9a-f]{32})(?:\.(eu|fedramp))?\.r2\.cloudflarestorage\.com$", host)
+    return {
+        "kind": kind, "kind_name": KINDS[kind]["name"] if kind in KINDS else "an S3 bucket",
+        "account_id": found.group(1) if found else "",
+        "jurisdiction": (found.group(2) or "") if found else "",
+        "endpoint": s["endpoint"].rstrip("/"),
+        "region": offsite.region_of(s) if kind == "s3" else "",
+        "bucket": s["bucket"], "prefix": s["prefix"], "key_id": s["key_id"],
+        "lock": "key" if s["recipient"] else "password",
+    }
+
+
+def reveal_secret(who) -> dict:
+    """The bucket's secret access key, for the administrator to save beside the password. Shown on a
+    press only, never in what the page reads by itself, and written down in the log (without it)."""
+    from . import offsite
+
+    _admin(who)
+    try:
+        s = offsite.settings()
+    except offsite.NotSetUp:
+        raise Refused("There is no copy off this machine set up.") from None
+    log.info("the secret of the copies' bucket was shown to user %s", who.user_id)
+    return {"secret": s["secret"]}
 
 
 def _worker_said(w) -> dict | None:

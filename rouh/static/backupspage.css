@@ -84,3 +84,22 @@
 .bk-card .bk-signins { margin: 0; color: var(--text); font-size: 13px; line-height: 1.45; }
 .bk-card .settings-help a { color: var(--accent); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .bk-card .settings-help a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+/* What a restore needs (task 225): each value as it is typed on the new machine, selectable whole,
+   with its own Copy. On a phone each row stacks: label, value, then its Copy. */
+.bk-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+.bk-fact { display: contents; }
+.bk-fact dt { color: var(--dim); font-size: 12px; }
+.bk-fact dd { margin: 0; min-width: 0; user-select: all; }
+.bk-fact dd.bk-mono, .bk-fact dd.bk-fact-plain, .bk-fact dd.bk-fact-hidden { font-size: 13px; }
+.bk-fact dd.bk-fact-plain, .bk-fact dd.bk-fact-hidden { user-select: text; }
+.bk-fact dd.bk-fact-hidden { color: var(--dim); }
+.bk-fact dd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bk-fact-act { min-height: 44px; display: flex; align-items: center; }
+.ctl.small.bk-btn.bk-copy { padding: 0 12px; }
+@media (max-width: 560px) {
+  .bk-facts { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+  .bk-fact dt { grid-column: 1 / -1; margin-top: 8px; }
+  .bk-fact-act { min-height: 44px; }
+}
+.bk-pre.bk-pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
