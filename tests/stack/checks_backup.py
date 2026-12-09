@@ -12,8 +12,11 @@ the data directory. Each check puts them there, takes the copy, and gets them ba
   run.sh made (STACK_OFFSITE_KEY), and its database restores into a database of its own.
 - import.existing: `manage.py export_rouh` in this stack, `linux_stack.import_bundle` into a second,
   fresh stack (this one's project and -import), which starts with the same owner, the same signed-in cookie, the
-  saved login opening with the key that came with it, and the file there. It stops this stack to
-  free its ports, so smoke.py runs it last.
+  saved login opening with the key that came with it, and the file there; and, since 9 December
+  2026 (bundle version 3), the worker's part: a chat's Claude Code session and the one program's
+  data in the worker's home, and a file dropped into a chat in the store of files, each back where
+  the second stack's worker and core look for it, as rouh's, with a cache left out. It stops this
+  stack to free its ports, so smoke.py runs it last.
 """
 from __future__ import annotations
 
@@ -43,6 +46,12 @@ FILE, TEXT = "/data/rouh/attachments/stack-test/kept.txt", "a file of the Rouh, 
 #: A command in the core as rouh, with the encryption key the server has (the core's start hands it
 #: only to the server; rouh-core-entrypoint).
 AS_ROUH = "cd /code && export ROUH_ENCRYPTION_KEY=\"$(tr -d '\\r\\n' < /keys/encryption.key)\"; "
+#: The worker's part (one/backup.py): what each is, where the worker keeps it, and what it holds.
+SESSION = "/home/rouh/.claude/projects/-home-rouh-runs-free-chat-1-chat-5ac0ffee0001/0f1e2d3c-stack-test.jsonl"
+WORKER_KEPT = ((SESSION, '{"type":"user","message":"a chat to carry on"}'),
+               ("/home/rouh/one-data/free-chat/prompts/chat-5ac0ffee0001.txt", "the chat's own words"),
+               ("/home/rouh/.claude/cache/left-out.txt", "a cache, never in a copy"))
+DROPPED, DROPPED_TEXT = "/run/one/files/chats/chat-5ac0ffee0001/dropped.txt", "a file dropped into a chat"
 
 
 def _core(s: Stack, command: str, compose: list[str] | None = None, timeout: float = 600) -> str:
@@ -290,12 +299,20 @@ def import_existing(s: Stack) -> None:
     _wait_core(s.compose)
     _mark(s)
     _copy_now(s)
+    # The worker's part: a chat's session and the one program's data in the worker's home, a file
+    # dropped into a chat in the store of files (rouh/filestore.py), each as the worker writes it.
+    for where, text in (*WORKER_KEPT, (DROPPED, DROPPED_TEXT)):
+        r = s.run("worker", f"mkdir -p {shlex.quote(os.path.dirname(where))} && printf %s {shlex.quote(text)} > {shlex.quote(where)}",
+                  user="10001")
+        expect(r.returncode == 0, f"could not put {where} in the worker: {r.stderr[-300:]}")
     # The export, in this stack's core, never saying a key.
     said = _core(s, "rm -f /data/export.bundle; out=$(env -u ROUH_ENCRYPTION_KEY python manage.py export_rouh --out /data/export.bundle --dump newest 2>&1); "
                     "k=$(tr -d '\\r\\n' < /keys/encryption.key); case \"$out\" in *\"$k\"*) echo LEAKED;; esac; "
                     "echo \"$out\"; stat -c '%a %u' /data/export.bundle")
     expect("LEAKED" not in said and "Made /data/export.bundle" in said and said.strip().endswith("600 10001"),
            f"export_rouh: {said[-500:]}")
+    expect("the worker's part: " in said and "Claude Code sessions" in said,
+           f"export_rouh made the copy without the worker's part: {said[-500:]}")
     django = s.run("core", "sha256sum < /data/rouh/django-secret.key", user="10001").stdout.split()[0]
     base = _release_env(s).get("ROUH_BASE_IMAGE", "")
     expect(base, "the stack test's release.env names no base image")
@@ -337,6 +354,18 @@ def import_existing(s: Stack) -> None:
             # Since 22 November 2026 a bare "/" always sends a signed-in person on to the Guide
             # (handholding.on_start), so the page is asked for with its chat named, which is only
             # answered to somebody signed in and sends anybody else to /login.
+            # The worker's part, back where the second stack's worker looks, as rouh's; the cache left out.
+            for where, text in WORKER_KEPT:
+                back = subprocess.run([*second, "exec", "-T", "--user", "10001", "worker", "bash", "-c",
+                                       f"cat {shlex.quote(where)} 2>/dev/null && echo && stat -c '%u' {shlex.quote(where)}"],
+                                      capture_output=True, text=True, timeout=120).stdout.splitlines()
+                if "/cache/" in where:
+                    expect(not back, f"a cache came with the copy: {where}")
+                else:
+                    expect(back[:2] == [text, "10001"], f"{where} did not come back as rouh's: {back[:2]}")
+            # The dropped file, where the core and the worker both find it (/run/one/files).
+            got = _core(s, f"cat {DROPPED}; echo; stat -c '%u' {DROPPED}", second).splitlines()
+            expect(got[:2] == [DROPPED_TEXT, "10001"], f"the file dropped into a chat did not come back: {got[:2]}")
             code, _, headers = s.get("/?chat=conversation", follow=False)
             expect(code == 200, f"the signed-in cookie from the first stack is refused: {code} "
                                 f"{headers.get('Location') or headers.get('location') or ''}")
