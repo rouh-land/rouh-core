@@ -10,7 +10,9 @@ host's PostgreSQL); a stack has neither, so:
   reads at ROUH_BACKUP_DIR. `nightly` says what is there.
 - **Every week** the core (this file) takes the newest of those, makes one bundle of the Rouh with
   it (`rouh/bundle.py`: the database, both keys, the data directory, the workspace, and since 25
-  November 2026 its own code with its whole git history and its update ledger), encrypts it in
+  November 2026 its own code with its whole git history and its update ledger, and since 9 December
+  2026 the worker's part: the sessions behind every chat and run, the one program's data and the
+  worker's sign-ins, which the worker streams to it, `one/backup.py`), encrypts it in
   age's format (`rouh/agefile.py`) for the password Rouh made or an age public key, and sends it
   to the bucket. The size and SHA-256 of what arrived are compared with what was sent; the
   newest `KEEP` are kept and older ones under the same prefix deleted. Nothing outside the prefix is
@@ -311,7 +313,7 @@ _ONE_AT_A_TIME = threading.Lock()
 
 
 def _send(s: dict, work: str) -> dict:
-    from . import agefile, bundle, code_update, filestore
+    from . import agefile, bundle, code_update, filestore, onebridge
     from .config import config
 
     dump = newest_nightly()
@@ -337,7 +339,10 @@ def _send(s: dict, work: str) -> dict:
                                          encryption_key=enc, django_key=django, made_by="the weekly off-site copy",
                                          # Rouh's own code and its update ledger (task 98, gap G19).
                                          code_dir=str(code_update.code_dir()), update_dir=str(code_update.folder()),
-                                         work=work))
+                                         work=work,
+                                         # The worker's part: every chat's session, the one program's
+                                         # list and runs, the worker's sign-ins (one/backup.py).
+                                         worker=onebridge.worker_part))
         except BaseException as e:  # noqa: BLE001 - said by the thread that waits for it
             failed.append(e)
 
@@ -372,7 +377,9 @@ def _send(s: dict, work: str) -> dict:
     return {"ts": time.time(), "at": _stamp(time.time()), "key": key, "bytes": size, "sha256": digest,
             "dump": os.path.basename(dump), "data_files": about["data_files"],
             "workspace_files": about["workspace_files"], "deleted_old": gone,
-            "code": {k: (about.get("code") or {}).get(k) for k in ("head", "commits", "uncommitted", "ledger")}}
+            "store_files": about.get("store_files", 0),
+            "code": {k: (about.get("code") or {}).get(k) for k in ("head", "commits", "uncommitted", "ledger")},
+            "worker": {k: (about.get("worker") or {}).get(k) for k in ("ok", "error", "files", "bytes", "claude_sessions")}}
 
 
 def objects(s3, s: dict) -> list[dict]:

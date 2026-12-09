@@ -127,12 +127,13 @@ class Command(BaseCommand):
                     raise CommandError(f"{out} is there already; nothing is written over") from None
                 handle = os.fdopen(fd, "wb")
             version = get_version() or {}
-            from rouh import code_update
+            from rouh import code_update, onebridge
 
             about = bundle.make(handle, dump=dump, data_dir=data_dir, workspace=workspace,
                                 files_dir=filestore.root(), encryption_key=enc,
                                 django_key=django, made_by=f"export_rouh at {version.get('short_sha') or 'an unknown commit'}",
-                                code_dir=str(code_update.code_dir()), update_dir=str(code_update.folder()), work=work)
+                                code_dir=str(code_update.code_dir()), update_dir=str(code_update.folder()), work=work,
+                                worker=onebridge.worker_part)
             handle.close()
             handle = None
         except BaseException:

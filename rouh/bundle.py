@@ -19,6 +19,11 @@ the weekly copy off the machine must be one that restores. Both are this file, a
     rouh-bundle/code/ledger.json       the update ledger (`rouh/code_evolution.py`): which released
     rouh-bundle/code/update.json       changes this Rouh took and which wait, and its updates' own
     rouh-bundle/code/settings.json     state and choice (`rouh/code_update.py`)
+    rouh-bundle/worker/home/...        the worker's part (`one/backup.py`): what lives only in the
+                                       worker's home - Claude Code's and Codex's sessions behind
+                                       every chat and run, the one program's list and runs' screens,
+                                       the free chats' folders, the worker's sign-ins and keys
+    rouh-bundle/worker.json            what that part holds, written after it (version 3)
 
 Task 98, gap G19 (25 November 2026), Petar: "our backups don't copy the code? they should!" Since
 23 October 2026 a Rouh's code is its own, changed by its genes, so a copy without it brought back
@@ -28,6 +33,14 @@ code in the stack's code volume and has the release's protected core check it, a
 checked, before anything runs on it; the core's start then brings the database up to that code, and
 the ordinary update (`rouh/code_update.py`), reading the ledger that came with it, takes it on to
 any newer release.
+
+Petar, 9 December 2026: "we have to modify the backup to include those things", his chat histories
+and his files. The core makes the bundle and never mounts the worker's home, so until version 3 no
+copy held a single Claude Code session, and a Rouh brought back had its chats' words but could carry
+none of them on. Version 3 asks the one program for its part (`worker`, a stream of a tar, from
+`rouh/onebridge.py`'s `worker_part`) and files it under worker/; `linux_stack.py import` puts it
+back in the worker's home and the files in the one store of files (`rouh/filestore.py`), with their
+owner. Versions 1 and 2 still read, and are brought back without it, as before.
 
 Made by ``python manage.py export_rouh`` on any Rouh, a server's own (from its checkout
 with its own settings) or a stack's core, and by the weekly copy (`rouh/offsite.py`), which
@@ -52,14 +65,16 @@ import subprocess
 import tarfile
 from typing import BinaryIO
 
-FORMAT, VERSION = "rouh-bundle", 2
-#: The versions this reads: 1 had no code in it.
-READS = (1, 2)
+FORMAT, VERSION = "rouh-bundle", 3
+#: The versions this reads: 1 had no code in it, 2 no worker's part.
+READS = (1, 2, 3)
 TOP = "rouh-bundle"
 ABOUT, DUMP = f"{TOP}/bundle.json", f"{TOP}/database.dump"
 ENCRYPTION_KEY, DJANGO_KEY = f"{TOP}/keys/encryption.key", f"{TOP}/keys/django-secret.key"
 DATA, WORKSPACE, FILES = f"{TOP}/data", f"{TOP}/workspace", f"{TOP}/files"
 CODE = f"{TOP}/code"
+#: The worker's part (`one/backup.py`): its tar's members under WORKER, and what it holds in WORKER_ABOUT.
+WORKER, WORKER_ABOUT = f"{TOP}/worker", f"{TOP}/worker.json"
 CODE_BUNDLE, CODE_ABOUT = f"{CODE}/code.bundle", f"{CODE}/code.json"
 #: The update ledger and its state, by their names in the code-update folder and in the bundle.
 LEDGER = (("ledger.json", f"{CODE}/ledger.json"), ("state.json", f"{CODE}/update.json"),
@@ -224,12 +239,15 @@ def ledger_part(update_dir: str) -> tuple[dict, list[tuple[str, bytes]]]:
 
 def make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_key: str = "",
          django_key: str = "", made_by: str = "", files_dir: str = "", code_dir: str = "",
-         update_dir: str = "", work: str = "") -> dict:
+         update_dir: str = "", work: str = "", worker=None) -> dict:
     """Writes the bundle as a tar stream into out and gives back what bundle.json says.
 
     dump is a pg_dump -Fc file already made; the keys are their text, either empty for none. code_dir
     is Rouh's own code, a git repository, and update_dir its update folder (`rouh/code_update.py`); work
-    is where the code's git bundle is made on the way, removed after."""
+    is where the code's git bundle is made on the way, removed after. worker, when given, is called
+    with no arguments for the worker's part as a readable tar stream (`rouh/onebridge.py`,
+    `worker_part`); None from it means there is no worker, and an OSError that it could not be had,
+    which the bundle says (its worker.json) rather than failing the whole copy."""
     import shutil
     import tempfile
 
@@ -242,13 +260,13 @@ def make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_
             code["ledger"] = ledger
         return _make(out, dump=dump, data_dir=data_dir, workspace=workspace, encryption_key=encryption_key,
                      django_key=django_key, made_by=made_by, files_dir=files_dir, code=code,
-                     code_file=os.path.join(held, "code.bundle"), ledger_files=ledger_files)
+                     code_file=os.path.join(held, "code.bundle"), ledger_files=ledger_files, worker=worker)
     finally:
         shutil.rmtree(held, ignore_errors=True)
 
 
 def _make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption_key: str, django_key: str,
-          made_by: str, files_dir: str, code: dict, code_file: str, ledger_files: list) -> dict:
+          made_by: str, files_dir: str, code: dict, code_file: str, ledger_files: list, worker=None) -> dict:
     unreadable: list[str] = []
     data = _files(data_dir, skip_top=True, inside=workspace, unreadable=unreadable)
     work = _files(workspace, skip_top=False, unreadable=unreadable)
@@ -267,6 +285,8 @@ def _make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption
         "unreadable": len(unreadable), "unreadable_first": unreadable[:20],
         # Rouh's own code and its update ledger (version 2): {} when there was no code to copy.
         "code": code,
+        # The worker's part (version 3): what it holds is in worker.json, written after it.
+        "worker": {"asked": worker is not None},
     }
     with tarfile.open(fileobj=out, mode="w|", format=tarfile.PAX_FORMAT) as t:
         _add_bytes(t, ABOUT, (json.dumps(about, indent=1) + "\n").encode(), 0o644)
@@ -288,7 +308,49 @@ def _make(out: BinaryIO, *, dump: str, data_dir: str, workspace: str, encryption
                     t.add(os.path.join(root, rel), arcname=f"{prefix}/{rel}", recursive=False, filter=_plain)
                 except FileNotFoundError:
                     continue  # gone while the bundle was made: it was not there to move
+        if worker is not None:
+            about["worker"] = _worker_into(t, worker)
     return about
+
+
+def _worker_into(t: tarfile.TarFile, worker) -> dict:
+    """The worker's part, read as a tar stream and written into the bundle member by member under
+    WORKER, and what it holds written last as WORKER_ABOUT. A worker that cannot be asked is said
+    there, and the copy goes on without its part; a part cut short half way fails the copy, since
+    what is written of it can no longer be read past that point."""
+    try:
+        src = worker()
+    except OSError as e:
+        said = {"ok": False, "error": f"the worker's part could not be had: {e}"[:400]}
+        _add_bytes(t, WORKER_ABOUT, (json.dumps(said, indent=1) + "\n").encode(), 0o644)
+        return said
+    if src is None:
+        return {"ok": False, "error": "no worker to ask: this Rouh runs none"}
+    said: dict = {}
+    n = 0
+    with src, tarfile.open(fileobj=src, mode="r|") as part:
+        _add_bytes(t, WORKER, None, 0o750)
+        for m in part:
+            name = m.name
+            if name.startswith("/") or ".." in name.split("/"):
+                continue
+            if name == "home/worker.json" and m.isfile():
+                try:
+                    said = json.loads(part.extractfile(m).read())
+                except ValueError:
+                    said = {}
+                continue
+            m.name = f"{WORKER}/{name}"
+            if m.islnk():
+                m.linkname = f"{WORKER}/{m.linkname}"
+            _plain(m)
+            t.addfile(m, part.extractfile(m) if m.isfile() else None)
+            n += 1
+    if not said:
+        raise RuntimeError("the worker's part ended without saying what it held: it was cut short")
+    said = {"ok": True, "entries": n, **said}
+    _add_bytes(t, WORKER_ABOUT, (json.dumps(said, indent=1) + "\n").encode(), 0o644)
+    return said
 
 
 def _add_bytes(t: tarfile.TarFile, name: str, data: bytes | None, mode: int) -> None:
@@ -314,6 +376,8 @@ def read_about(path: str) -> dict:
             if ABOUT not in names:
                 raise NotABundle("it has no rouh-bundle/bundle.json: it is not a bundle of a Rouh")
             about = json.loads(t.extractfile(ABOUT).read())
+            if WORKER_ABOUT in names:
+                about["worker"] = json.loads(t.extractfile(WORKER_ABOUT).read())
     except (tarfile.TarError, OSError, ValueError) as e:
         if isinstance(e, NotABundle):
             raise
@@ -371,12 +435,23 @@ def describe_code(about: dict) -> str:
     return said
 
 
+def describe_worker(about: dict) -> str:
+    w = about.get("worker")
+    if not isinstance(w, dict) or not (w.get("asked") or "ok" in w):
+        return "nothing of the worker's (chats' sessions, runs' screens: a copy made before 9 December 2026)"
+    if not w.get("ok"):
+        return f"nothing of the worker's: {w.get('error') or 'it was not had'}"
+    return (f"the worker's part: {int(w.get('claude_sessions') or 0)} Claude Code sessions, {int(w.get('files') or 0)} files, "
+            f"{int(w.get('bytes') or 0) / 1e9:.1f} GB")
+
+
 def describe(about: dict) -> str:
     db = about.get("database") or {}
     keys = [n for n, k in (("the encryption key", "encryption_key"), ("the Django key", "django_key")) if about.get(k)]
     return (f"a Rouh made {about.get('made_at')} on {about.get('made_on')}: its database "
             f"({int(db.get('bytes') or 0) / 1e6:.1f} MB), " + (", ".join(keys) + ", " if keys else "no keys, ")
-            + f"{about.get('data_files', 0)} files of its data directory and {about.get('workspace_files', 0)} of its workspace, "
-            + describe_code(about)
+            + f"{about.get('data_files', 0)} files of its data directory, {about.get('workspace_files', 0)} of its workspace "
+            + f"and {about.get('store_files', 0)} of its store of files, "
+            + describe_code(about) + "; " + describe_worker(about)
             + (f"; {about['unreadable']} it could not read were left out ({', '.join(about.get('unreadable_first') or [])})"
                if about.get("unreadable") else ""))

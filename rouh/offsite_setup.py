@@ -220,7 +220,9 @@ def state(who) -> dict:
         "lock": "key" if s["recipient"] else "password",
         "password_made": _when(_saved_at("ROUH_OFFSITE_PASSPHRASE")) if s["passphrase"] else "",
         "every_days": offsite.EVERY_DAYS, "keep": offsite.KEEP, "retry_hours": offsite.RETRY_HOURS,
-        "last_good": {"at": _at(good.get("at", "")), "bytes": int(good.get("bytes") or 0)} if good else None,
+        "last_good": {"at": _at(good.get("at", "")), "bytes": int(good.get("bytes") or 0),
+                      # The worker's part: whether the chats' sessions went in (one/backup.py).
+                      "worker": _worker_said(good.get("worker"))} if good else None,
         "last_failed": ({"at": _at(last.get("at", "")), "error": last.get("error", "")}
                         if last and not last.get("ok") else None),
         "in_bucket": {**(bucket := offsite.in_bucket()), "arrived_at": _at(bucket.get("arrived_at", ""))},
@@ -231,6 +233,16 @@ def state(who) -> dict:
         # locked with a password nobody holds.
         out["password"] = s["passphrase"]
     return out
+
+
+def _worker_said(w) -> dict | None:
+    """What the page says of the worker's part of the newest copy: None for a copy from before it."""
+    if not isinstance(w, dict) or w.get("ok") is None:
+        return None
+    if not w.get("ok"):
+        return {"ok": False, "error": str(w.get("error") or "it was not had")[:300]}
+    return {"ok": True, "claude_sessions": int(w.get("claude_sessions") or 0), "files": int(w.get("files") or 0),
+            "bytes": int(w.get("bytes") or 0)}
 
 
 def _sent_now(last: dict) -> dict:

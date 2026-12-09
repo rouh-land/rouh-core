@@ -354,6 +354,7 @@
     "rouh/genes/manifests/encrypted-offsite-backup.json",
     "rouh/agefile.py",
     "rouh/bundle.py",
+    "one/backup.py",
     "rouh/management/commands/offsite_backup.py"
    ]
   },
@@ -2223,9 +2224,10 @@
   },
   "moving-in": {
    "name": "Moving a Rouh in",
-   "what": "An existing Rouh, on a server or in another stack, exported as one bundle (its database, its encryption and Django keys, its data directory and workspace) and brought into a fresh stack before its first start, every saved login still opening.",
+   "what": "An existing Rouh, on a server or in another stack, exported as one bundle (its database, its encryption and Django keys, its data directory and workspace, its store of files, and the worker's part: the chats' sessions and the one program's data) and brought into a fresh stack before its first start, every saved login still opening.",
    "files": [
     "rouh/bundle.py",
+    "one/backup.py",
     "rouh/management/commands/export_rouh.py"
    ]
   },

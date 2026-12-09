@@ -768,21 +768,35 @@ def restore(m: Machine, name: str) -> int:
 
 #: Run by the base image, as root in a box with no network, with the bundle on its stdin: the two
 #: keys put where the core's start expects them, with the owner and mode it gives them
-#: (guard/bin/rouh-core-entrypoint), and the data directory and the workspace into core-data, every
-#: file given to rouh. Unpacked with tarfile's "data" filter, so nothing in a bundle can reach
+#: (guard/bin/rouh-core-entrypoint), the data directory and the workspace into core-data, the store
+#: of files into one-run (/run/one/files in the stack) and the worker's part (bundle version 3: the
+#: chats' sessions, the one program's data, the worker's sign-ins) into worker-home, every file
+#: given to rouh (10001, the core's and the worker's user alike). Unpacked with tarfile's "data" filter, so nothing in a bundle can reach
 #: outside the two folders; nothing of a key is ever printed.
 PLACE = r"""
 import os, sys, tarfile
 TOP = sys.argv[1]
 DATA, KEYS = "/data", "/keys"
 DATA_DIR, WORKSPACE = DATA + "/rouh", DATA + "/workspace"
-places = {TOP + "/data/": DATA_DIR, TOP + "/workspace/": WORKSPACE}
+# The one store of files (rouh/filestore.py), /run/one/files in the stack, in the one-run volume; and
+# the worker's home, the worker-home volume (one/backup.py), mounted here at these two.
+ONE_RUN, HOME = "/one-run", "/worker-home"
+FILES_DIR = ONE_RUN + "/files"
+places = {TOP + "/data/": DATA_DIR, TOP + "/workspace/": WORKSPACE, TOP + "/files/": FILES_DIR,
+          TOP + "/worker/home/": HOME}
+names = {DATA_DIR: "data", WORKSPACE: "workspace", FILES_DIR: "files", HOME: "worker"}
+# An absolute link is made again only when it points where that part's own container keeps what it
+# points at: Rouh's data (/data), the store of files (/run/one/files), the worker's home and /run/one.
+LINKS_TO = {DATA_DIR: ("/data/",), WORKSPACE: ("/data/", "/run/one/files/"), FILES_DIR: ("/run/one/files/",),
+            HOME: ("/home/rouh/", "/run/one/")}
 for d in (DATA, DATA_DIR, WORKSPACE):
     os.makedirs(d, exist_ok=True)
     os.chmod(d, 0o750)
+os.makedirs(FILES_DIR, exist_ok=True)
+os.chmod(FILES_DIR, 0o2770)
 os.chown(KEYS, 10001, 10002)
 os.chmod(KEYS, 0o750)
-counts = {"data": 0, "workspace": 0, "keys": 0, "links": 0}
+counts = {"data": 0, "workspace": 0, "files": 0, "worker": 0, "keys": 0, "links": 0}
 
 
 # A task folder's `files`, Rouh's link into its file store (rouh/filestore.py), is a link to an
@@ -794,7 +808,8 @@ def store_link(m, root):
         return False
     name = os.path.normpath(m.name)
     target = os.path.normpath(m.linkname)
-    if name.startswith("..") or os.path.isabs(name) or not target.startswith(DATA + "/"):
+    if name.startswith("..") or os.path.isabs(name) or not any(
+            (target + "/").startswith(p) for p in LINKS_TO.get(root, ())):
         counts["links"] += 1
         return True
     dest = os.path.join(root, name)
@@ -810,7 +825,7 @@ def store_link(m, root):
         counts["links"] += 1
         return True
     os.symlink(target, dest)
-    counts["data" if root == DATA_DIR else "workspace"] += 1
+    counts[names[root]] += 1
     return True
 
 
@@ -848,8 +863,14 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
                         m.linkname = m.linkname[len(prefix):]
                     if store_link(m, root):
                         break
-                    t.extract(m, root, filter="data")
-                    counts["data" if root == DATA_DIR else "workspace"] += 1
+                    try:
+                        t.extract(m, root, filter="data")
+                    except tarfile.FilterError:
+                        # A link that leads out of its part, or anything else the data filter refuses:
+                        # left out and counted, never the whole import stopped for it.
+                        counts["links"] += 1
+                        break
+                    counts[names[root]] += 1
 # The workspace's own remote, if it had one (GitHub, on a server), is kept under another name: in a
 # stack, origin is the stack's own main, which the core's start makes from this workspace.
 # Named by --git-dir, and with the search for a repository stopped at the volume, so git never
@@ -862,12 +883,13 @@ if os.path.isdir(WORKSPACE + "/.git"):
     if real.returncode == 0 and real.stdout.strip() == os.path.realpath(WORKSPACE + "/.git") and \
             subprocess.run(git + ["remote", "get-url", "origin"], capture_output=True, env=env).returncode == 0:
         subprocess.run(git + ["remote", "rename", "origin", "before-import"], capture_output=True, env=env)
-for root in (DATA_DIR, WORKSPACE):
+for root in (DATA_DIR, WORKSPACE, ONE_RUN, HOME):
     for here, dirs, files in os.walk(root):
         for n in [here] + [os.path.join(here, x) for x in dirs + files]:
             os.lchown(n, 10001, 10001)
 os.chown(DATA, 10001, 10001)
-print("%(keys)d key(s), %(data)d entries of the data directory and %(workspace)d of the workspace" % counts
+print("%(keys)d key(s), %(data)d entries of the data directory, %(workspace)d of the workspace, "
+      "%(files)d of the store of files and %(worker)d of the worker's home (chats' sessions, runs)" % counts
       + (", %(links)d link(s) to elsewhere left out" % counts if counts["links"] else ""))
 """
 
@@ -995,12 +1017,15 @@ def import_bundle(path: Path, compose: list[str], project: str, base: str, *, wa
     if there:
         raise Stop(f"the stack {project} has containers already: a Rouh is brought in only before a stack's first "
                    "start. Nothing changed")
-    for vol in ("pgdata", "keys", "core-data"):
+    # The worker's home and /run/one too (bundle version 3: the chats' sessions, the one program's data,
+    # the store of files): a stack that has them has run already.
+    fresh = ("pgdata", "keys", "core-data", "worker-home", "one-run")
+    for vol in fresh:
         if not run(["docker", "volume", "inspect", f"{project}_{vol}"], timeout=30).returncode:
             raise Stop(f"the stack {project} has its {vol} volume already, so it is not a fresh one: a Rouh is brought "
                        "in only before a stack's first start. Nothing changed (to start afresh and lose what is there: "
-                       f"docker volume rm {project}_pgdata {project}_keys {project}_core-data)")
-    for vol in ("pgdata", "keys", "core-data"):
+                       f"docker volume rm {' '.join(f'{project}_{v}' for v in fresh)})")
+    for vol in fresh:
         run(["docker", "volume", "create", "--label", f"com.docker.compose.project={project}",
              "--label", f"com.docker.compose.volume={vol}", f"{project}_{vol}"], timeout=60, check=True)
 
@@ -1071,6 +1096,7 @@ def import_bundle(path: Path, compose: list[str], project: str, base: str, *, wa
                             "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--cap-add", "FOWNER",
                             "--security-opt", "no-new-privileges:true",
                             "-v", f"{project}_keys:/keys", "-v", f"{project}_core-data:/data",
+                            "-v", f"{project}_one-run:/one-run", "-v", f"{project}_worker-home:/worker-home",
                             "--entrypoint", "python", base, "-I", "-c", PLACE, rouh_bundle.TOP],
                            stdin=src, capture_output=True, timeout=7200, env=CLEAN_ENV)
     if r.returncode:

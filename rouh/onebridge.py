@@ -17,7 +17,9 @@ Here the core passes them on itself, to `ROUH_ONE_HTTP` (http://worker:8031 in t
   /run/one/browser.json): the person's own cookies never go to the worker, which is where other
   people's code runs, and the one program's own cookie never comes back to the browser, so the
   person is not asked to pair: their sign-in to Rouh is what lets them in;
-- never `/one/hook`, which is the runs' own, on the worker's loopback (nginx refuses it too).
+- never `/one/hook`, which is the runs' own, on the worker's loopback (nginx refuses it too), and
+  never `/one/backup`, the worker's part of a copy of Rouh, which only the core asks for
+  (`worker_part`, below).
 
 Where `ROUH_ONE_HTTP` is not set (the server, behind nginx) none of this is reached: nginx
 answers those addresses before Rouh sees them, and Rouh answers 404 as before.
@@ -59,7 +61,9 @@ def device_token() -> str:
 
 
 def allowed(path: str, user) -> bool:
-    if path == "/one/hook" or not path.startswith("/one/"):
+    # The runs' hooks, and the worker's part of a copy of Rouh (one/backup.py), which only the core
+    # itself asks for: never passed on, whoever is signed in.
+    if path in ("/one/hook", "/one/backup") or path.startswith("/one/backup/") or not path.startswith("/one/"):
         return False
     if path.startswith(OPEN):
         return True
@@ -200,3 +204,20 @@ class Socket:
             with contextlib.suppress(Exception):
                 await upstream.close()
             task.cancel()
+
+
+def worker_part(timeout: float = 120):
+    """The worker's part of a copy of Rouh (one/backup.py), as a file-like stream of a tar, asked of
+    the one program with Rouh's page's device; None where there is no one program to ask (a server
+    behind nginx keeps no worker of its own). Raises OSError when the worker would not give it."""
+    import urllib.request
+
+    if not ONE_HTTP:
+        return None
+    token = device_token()
+    if not token:
+        raise OSError(f"Rouh's page is not paired with the one program ({BROWSER_FILE} has no token)")
+    req = urllib.request.Request(ONE_HTTP + "/one/backup", headers={"Cookie": f"{COOKIE}={token}"})
+    # No proxy: the worker is on Rouh's own network.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return opener.open(req, timeout=timeout)

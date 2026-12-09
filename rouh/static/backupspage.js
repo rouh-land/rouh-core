@@ -284,8 +284,22 @@
     else if (d.last_good) card.appendChild(say('The last copy went on ' + d.last_good.at + '.', ''));
     else if (b.ok && b.count) card.appendChild(say('The next copy goes within a week, or press Send a copy now.', 'note'));
     else card.appendChild(say('The first copy goes within the hour, or press Send a copy now.', 'note'));
+    var chats = chatsLine(d);
+    if (chats && !d.sending) card.appendChild(chats);
     if (b.ok === false && b.count === null && b.human) card.appendChild(say(b.human, 'bad'));
     return card;
+  }
+
+  /** Whether the newest copy holds the chat histories (one/backup.py), or null before any copy went. */
+  function chatsLine(d) {
+    if (!d.last_good) return null;
+    var w = d.last_good.worker;
+    var which = 'Your newest copy, sent ' + d.last_good.at + ', ';
+    if (w && w.ok) return say(which + 'holds your chat histories: ' + w.claude_sessions + ' chat and job sessions, '
+      + mb(w.bytes) + ' with the jobs’ data.', '');
+    if (w && w.error) return say(which + 'has no chat histories in it: ' + w.error, 'bad');
+    return say(which + 'has no chat histories in it: it was made before Rouh backed them up. '
+      + 'Press Send a copy now to make one that has them.', 'bad');
   }
 
   function holdsCard() {
@@ -295,10 +309,16 @@
     h.id = 'bkHoldsH';
     card.appendChild(h);
     var ul = el('ul', 'bk-holds');
-    ['The database: chats, tasks, contacts and memory', 'Both keys that open its saved logins',
-     'Its files and its workspace', 'Its own code, with its whole history',
-     'Its update ledger: which releases it took and which wait'].forEach(function (x) { ul.appendChild(el('li', null, x)); });
+    ['The database: chats, tasks, contacts and memory',
+     'Your chat histories: the sessions behind every chat and job, so a chat carries on where it was',
+     'Your files: what you drop into chats and tasks, and your pages',
+     'Your workspace, with its history',
+     'The jobs list and each job’s screen',
+     'The keys that open your saved logins, and the sign-ins Rouh’s jobs use (Claude, Codex)',
+     'Rouh’s own code, with its whole history, and which updates it took'].forEach(function (x) { ul.appendChild(el('li', null, x)); });
     card.appendChild(ul);
+    card.appendChild(el('p', 'settings-help bk-holds-not', 'Not in a copy, because a new machine makes them again: '
+      + 'caches, logs, the programs themselves, and the copies of code each job works in. A job’s finished work is already in the workspace or the code.'));
     return card;
   }
 

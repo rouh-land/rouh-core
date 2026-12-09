@@ -15,6 +15,7 @@ internet, at the installation's public address (``ONE_PUBLIC_URL``). It serves:
 ``/one/q/<t>``    the phone's page for one question: shows it, answers on a button
 ``/one/hook``     where every run's Claude Code sends its hooks; this machine only
 ``/one/healthz``  whether the program is up
+``/one/backup``   the worker's part of a copy of Rouh, to Rouh's core alone (one/backup.py)
 
 The web address is a Django application since 23 September 2026 - the same
 framework as Rouh beside it - built inside the program's own process
@@ -403,6 +404,80 @@ async def hook(request):
     return _json(answer or {}, headers={"Connection": "close"})
 
 
+# -- the worker's part of a copy of Rouh ------------------------------------------------------
+
+
+def _rouh_page_token(program) -> str:
+    """The token of Rouh's own page's device, which the worker's start pairs (browser.json beside
+    the socket): the one device that may ask for the worker's part of a copy."""
+    try:
+        with open(os.path.join(os.path.dirname(program.settings.socket), "browser.json"), encoding="utf-8") as fh:
+            return str(json.load(fh).get("token") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+async def backup(request):
+    """The worker's part of a copy of Rouh (`one/backup.py`), as a tar stream, for Rouh's core to put
+    in the bundle it makes (`rouh/bundle.py`). It holds the chats' sessions and the sign-ins, so only
+    Rouh's own page's device may ask, straight from another container or this program, never from a
+    run, and never through Rouh's passing pages on (which adds X-Forwarded-For, and which
+    `rouh/onebridge.py` refuses this address anyway)."""
+    from django.http import StreamingHttpResponse
+
+    from . import backup as worker_backup
+    from . import peers
+
+    if (refused := _method(request, "GET")) is not None:
+        return refused
+    program = _program()
+    token = request.COOKIES.get(COOKIE) or ""
+    own = _rouh_page_token(program)
+    if (not token or not own or not secrets.compare_digest(hash_token(token), hash_token(own))
+            or any(name in request.headers for name in _PROXIED)):
+        return _json({"error": "only Rouh's own core may ask for the worker's part of a copy"}, status=403)
+    scope = getattr(request, "scope", None) or {}
+    pid = await asyncio.to_thread(peers.tcp_peer_pid, scope.get("client"), scope.get("server"))
+    whose = program.door.whose(pid) if pid else peers.OUTSIDE
+    if whose == peers.UNKNOWN or whose not in peers.NOT_RUNS:
+        program.door.note_attempt("a run asked for the worker's part of a copy of Rouh", run=whose)
+        return _json({"error": "not from a run"}, status=403)
+
+    r, w = os.pipe()
+    failed: list[BaseException] = []
+
+    def make() -> None:
+        try:
+            with os.fdopen(w, "wb") as into:
+                worker_backup.write(into)
+        except BrokenPipeError:
+            pass  # the core stopped reading: its copy says so
+        except BaseException as e:  # noqa: BLE001 - logged; the core sees the stream cut short
+            failed.append(e)
+            log.exception("the worker's part of a copy could not be made")
+
+    import threading
+
+    maker = threading.Thread(target=make, name="one-backup", daemon=True)
+    maker.start()
+    reader = os.fdopen(r, "rb")
+
+    async def chunks():
+        try:
+            while True:
+                block = await asyncio.to_thread(reader.read, 1 << 20)
+                if not block:
+                    break
+                yield block
+        finally:
+            reader.close()
+
+    log.info("sending the worker's part of a copy of Rouh to the core")
+    response = StreamingHttpResponse(chunks(), content_type="application/x-tar")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 def urlpatterns_for(base: str) -> list:
     """Every address, under the path the program is served at."""
     from django.urls import path, re_path
@@ -418,6 +493,7 @@ def urlpatterns_for(base: str) -> list:
         path(at + "drop", drop),
         path(at + "q/<str:token>", question),
         path(at + "hook", hook),
+        path(at + "backup", backup),
     ]
     if prefix:
         # The bare base, `/one`, sends a browser to `/one/`.
