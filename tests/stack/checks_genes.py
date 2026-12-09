@@ -4525,3 +4525,40 @@ print(json.dumps({"page": sorted(page["on"]),
     expect('"page": ["chat_files", "error_again", "hash_task", "plain_errors"]' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first fond genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.build-neat")
+def build_neat(s: Stack) -> None:
+    """The page is told which are on, the workspace of Rouh's own code and the commit it was drawn from; the
+    files of Rouh's code are listed for @; a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import build_neat
+page = build_neat.for_page(who, "abc1234")
+files = build_neat.files(who) or []
+print(json.dumps({"page": sorted(page["on"]), "code": page["code"], "revision": page.get("revision"),
+    "files": any(f.endswith("rouh/build_neat.py") for f in files),
+    "counted": build_neat.used(who, "at_files", "named", "rouh/build_neat.py"),
+    "refused": build_neat.used(who, "requests_check", "named", "x")}))
+"""))
+    expect('"at_files", "brief_version", "jumpy_screen", "requests_check"' in out and '"code": "rouh"' in out
+           and '"revision": "abc1234"' in out and '"files": true' in out
+           and '"counted": true' in out and '"refused": false' in out,
+           f"the build neat genes did not do what they should: {out[-600:]}")
+
+
+@check("gene.first-snug")
+def first_snug(s: Stack) -> None:
+    """The page is told which are on; a QR code is drawn for an address of this Rouh and refused for none;
+    a use is counted while a wrong one is refused."""
+    out = core_py(s, _owner_py("""
+from rouh import first_snug
+page = first_snug.for_page(who)
+qr = first_snug.qr(who, "https://rouh.example/chat/conversation") or ""
+print(json.dumps({"page": sorted(page["on"]), "qr": qr.startswith("data:image/svg+xml"),
+    "noqr": first_snug.qr(who, "javascript:alert(1)") is None,
+    "counted": first_snug.used(who, "chat_days", "went", "Yesterday"),
+    "refused": first_snug.used(who, "phone_qr", "went", "x")}))
+"""))
+    expect('"page": ["chat_days", "file_in_place", "left_chat", "phone_qr"]' in out and '"qr": true' in out
+           and '"noqr": true' in out and '"counted": true' in out and '"refused": false' in out,
+           f"the first snug genes did not do what they should: {out[-600:]}")
