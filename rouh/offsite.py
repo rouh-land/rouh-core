@@ -433,21 +433,81 @@ def _send(s: dict, work: str) -> dict:
             os.unlink(sealed)
         doc = _seal(s, work, remade=doc if doc.get("stage") == "making" else {})
     sealed = os.path.join(work, doc["file"])
-    # A failure from here on leaves sending.json and the sealed file as they are: the next try carries on.
-    s3 = client(s)
-    _upload(s3, s, work, doc, sealed)
-    head = s3.head_object(Bucket=s["bucket"], Key=doc["key"])
-    if head["ContentLength"] != doc["bytes"] or (head.get("Metadata") or {}).get("sha256") != doc["sha256"]:
-        # Not trusted, and not carried on: made again from the start next time.
-        os.unlink(sealed)
-        _done(work)
-        raise RuntimeError(f"the bucket holds {head['ContentLength']} bytes of {doc['bytes']}; it is not trusted")
+    # The owner, 9 December 2026: the staging bundle is deleted after every upload attempt, failed or
+    # not (bundles left by failed uploads held 18 GB, once 74 GB). So a try that fails deletes it, and
+    # the part-sent upload in the bucket with it; the next try makes a fresh one. Only a copy cut off
+    # with the process (a restart) leaves it, and the next start carries that on (`carry_on`).
+    s3 = None
+    try:
+        s3 = client(s)
+        _upload(s3, s, work, doc, sealed)
+        head = s3.head_object(Bucket=s["bucket"], Key=doc["key"])
+        if head["ContentLength"] != doc["bytes"] or (head.get("Metadata") or {}).get("sha256") != doc["sha256"]:
+            raise RuntimeError(f"the bucket holds {head['ContentLength']} bytes of {doc['bytes']}; it is not trusted")
+    except Exception:
+        _drop_attempt(s3, s, work, sending() or doc, sealed)
+        raise
     gone = prune(s3, s)
     os.unlink(sealed)
     _done(work)
     log.info("the off-site copy is in %s, %d older one(s) deleted", doc["key"], len(gone))
     return {"ts": time.time(), "at": _stamp(time.time()), "key": doc["key"], "bytes": doc["bytes"], "sha256": doc["sha256"],
             "dump": doc["dump"], "deleted_old": gone, "carried_on": int(doc.get("carried_on") or 0), **doc["about"]}
+
+
+def _drop_attempt(s3, s: dict, work: str, doc: dict, sealed: str) -> None:
+    """A failed try's staging bundle deleted, with its part-sent upload in the bucket. Never raises."""
+    if s3 is not None and doc.get("upload_id"):
+        try:
+            s3.abort_multipart_upload(Bucket=s["bucket"], Key=doc["key"], UploadId=doc["upload_id"])
+        except Exception as e:  # noqa: BLE001 - the bucket's own rule ends a part-sent upload in time
+            log.info("the part-sent upload of %s could not be ended: %s", doc.get("key"), type(e).__name__)
+    try:
+        os.unlink(sealed)
+    except OSError:
+        pass
+    _done(work)
+
+
+#: What a copy keeps in the work folder between tries, never a staging bundle: the rest is left over.
+WORK_KEEPS = ("last.json", "bucket.json", "send.lock")
+
+
+def clear_leftovers() -> list[dict]:
+    """The nightly clean-up's part here (`rouh/disk_cleanup.py`): every staging bundle and scratch
+    folder an earlier try left in the work folder deleted, unless a copy is being made or sent now.
+    What went, each {"name", "bytes"}."""
+    import shutil
+
+    work = work_dir()
+    if not os.path.isdir(work):
+        return []
+    held = _hold(work)
+    if held is None:
+        return []
+    gone: list[dict] = []
+    try:
+        for n in sorted(os.listdir(work)):
+            if n in WORK_KEEPS:
+                continue
+            path = os.path.join(work, n)
+            if not (n.endswith(SUFFIX) or n.startswith("rouh-bundle-") or n in ("sending.json", ".sending.json")):
+                continue
+            try:
+                if os.path.isdir(path) and not os.path.islink(path):
+                    size = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(path) for f in fs
+                               if not os.path.islink(os.path.join(r, f)))
+                    shutil.rmtree(path)
+                else:
+                    size = os.path.getsize(path)
+                    os.unlink(path)
+            except OSError:
+                continue
+            if not n.endswith(".json"):
+                gone.append({"name": n, "bytes": size})
+    finally:
+        _release(held)
+    return gone
 
 
 def _seal(s: dict, work: str, *, remade: dict) -> dict:

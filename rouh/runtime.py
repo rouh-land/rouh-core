@@ -851,6 +851,32 @@ async def _base_patch_ready() -> None:
         log.exception("the nightly base patch check could not be scheduled; Rouh carries on without it")
 
 
+async def _disk_cleanup(who, trying: bool) -> str:
+    """The nightly clean-up, at its time on Clockwork (`rouh/disk_cleanup.py`): old copies and leftovers
+    of finished work removed by their limits, and what went written into What Rouh did."""
+    from . import disk_cleanup
+
+    return await disk_cleanup.nightly(who, trying)
+
+
+async def _disk_cleanup_ready() -> None:
+    """The nightly clean-up on the install owner's Clockwork. Once at start-up; quiet when it is there."""
+    from . import disk_cleanup
+
+    def ready() -> bool:
+        owner = telegram.phone_owner(tenancy)
+        if owner is None:
+            return False
+        had = reminders.server_row(owner, disk_cleanup.JOB) is not None
+        return disk_cleanup.ensure(owner) is not None and not had
+
+    try:
+        if await asyncio.to_thread(ready):
+            timekeeper.clock.poke()
+    except Exception:
+        log.exception("the nightly clean-up could not be scheduled; Rouh carries on without it")
+
+
 async def _control_room_ready() -> None:
     """The install owner's nightly Control Room naming on their Reminders page. Once at
     start-up; quiet when it is there already."""
@@ -919,6 +945,8 @@ async def _own_work_ready(every: float = 600.0) -> None:
         await _nightly_refactor_ready()
         await _control_room_ready()
         await _base_patch_ready()
+        # The nightly clean-up at 06:00 (`rouh/disk_cleanup.py`).
+        await _disk_cleanup_ready()
         try:
             await asyncio.wait_for(_OWN_WORK.wait(), every)
         except asyncio.TimeoutError:
@@ -966,7 +994,8 @@ timekeeper = Timekeeper(
                  "nightly_feature": lambda who, trying: _nightly_feature(who, trying),
                  "nightly_refactor": lambda who, trying: _nightly_refactor(who, trying),
                  "control_room_names": lambda who, trying: _control_room_names(who, trying),
-                 "base_patch": lambda who, trying: _base_patch(who, trying)},
+                 "base_patch": lambda who, trying: _base_patch(who, trying),
+                 "disk_cleanup": lambda who, trying: _disk_cleanup(who, trying)},
     changed=lambda: announce_chats())
 tools.timekeeper = timekeeper
 

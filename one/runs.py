@@ -2340,6 +2340,39 @@ class Runs(_RunInteraction):
                      got["runs"], days, by, got["files"], got["bytes"])
         return got
 
+    async def disk_cleanup(self, *, dry: bool, by: str) -> dict[str, Any]:
+        """The worker's part of Rouh's nightly clean-up (`one/disk_cleanup.py`): folders of runs whose
+        work landed three days ago or more, and caches nobody used for two weeks, removed unless `dry`.
+        Never a run still going, never work that has not landed, never Claude Code's or Codex's own
+        folders. A known run whose checkout went is written down as such, as `_tidy` does."""
+        from . import disk_cleanup
+        from .listfile import epoch
+
+        runs = list(self.views.runs.values())
+        open_ = {str(r["id"])[:8] for r in runs if r.get("state") not in ENDED}
+        ended: dict[str, float] = {}
+        for r in runs:
+            if r.get("state") in ENDED and r.get("ended_at"):
+                with contextlib.suppress(Exception):
+                    ended[str(r["id"])[:8]] = max(ended.get(str(r["id"])[:8], 0.0), float(epoch(r["ended_at"])))
+        if self.s.cleanup_home:
+            home = Path(self.s.cleanup_home)
+        else:
+            try:
+                home = Path(pwd.getpwnam(self.s.run_as).pw_dir)
+            except KeyError:
+                home = Path.home()
+        got = await asyncio.to_thread(disk_cleanup.sweep, home, Path(self.s.runs_dir), open_, ended, dry=dry)
+        if not dry:
+            gone = set(got.get("run_names") or [])
+            for r in runs:
+                if (r.get("cwd") and Path(r["cwd"]).name in gone and r.get("state") in ENDED
+                        and r.get("checkout") != "removed"):
+                    self.list.append("checkout.removed", run=r["id"], body={"cwd": r["cwd"]})
+            if got.get("removed"):
+                log.info("nightly clean-up asked by %s: %d removed, %d bytes", by, len(got["removed"]), got["bytes"])
+        return got
+
     def retitle(self, run_id: str, title: str, *, by: str, brief: str | None = None) -> None:
         """Give a run another title, and another brief when one is given (`run.retitled`)."""
         self._run(run_id)

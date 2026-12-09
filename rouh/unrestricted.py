@@ -694,6 +694,8 @@ NO_UNDO = {
     "improve_myself": "No undo here: a change to Rouh is put back by reverting its commit.",
     "share_drive_file": "No undo here: take the access away again with take_off_files.",
     "browser": "No undo here: a file put into a site's page is that site's; remove it there.",
+    "disk_cleanup": "No undo: what the clean-up removed was deleted for good. Each was an old copy or a "
+                    "leftover that is made again when needed.",
 }
 
 

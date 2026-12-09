@@ -37,6 +37,10 @@ it changes nothing:
    digest, with no network. Refused, the last of its own that passed; else the release's own;
 6. that stack started, and every part waited for; not healthy, the release before and its stack
    are put back and started again.
+7. healthy: the images no release kept here needs removed (the release in use and the one before, for
+   `back`, are kept, and every image a container was made from), and what the update cleared - those
+   images and the older saved databases - handed to Rouh, which writes it into What Rouh did with its
+   nightly clean-up (rouh/disk_cleanup.py). Nothing else on the machine is touched.
 
 The check runs out of the release's guard image, not out of this checkout or the Rouh's /code:
 the Rouh can change its /code, and this checkout may be newer or older than the release, so the
@@ -195,6 +199,8 @@ class Machine:
         self.stack_file = self.stack / "stack.json"
         self.applied = self.stack / "applied.json"
         self._user: str | None = None
+        #: What this update cleared, for Rouh's nightly clean-up: {"what", "name", "bytes"} each.
+        self.cleared: list[dict] = []
 
     # ------------------------------------------------------------ releases on disk
 
@@ -484,10 +490,92 @@ class Machine:
             out.unlink(missing_ok=True)
             raise Stop(f"Rouh's database could not be saved first ({(cp.stderr or cp.stdout).decode(errors='replace').strip()[-300:]}); nothing changed")
         os.chmod(out, 0o600)
-        for old in sorted(p for p in self.backups.iterdir() if not p.name.startswith("."))[:-2]:
-            old.unlink()
+        self.trim_backups()
         say(f"Saved Rouh's database to {out}")
         return out
+
+    #: Databases saved before an update, kept: the newest this many (the owner, 9 December 2026: the old
+    #: drive held 30 GB of them, never removed).
+    KEEP_BACKUPS = 2
+
+    def trim_backups(self) -> list[dict]:
+        """Only the newest KEEP_BACKUPS saved databases (``*.dump``) kept; anything else in the folder,
+        a folder or a file of another kind, is not this tool's and is left. What went is in `cleared`."""
+        dumps = sorted(p for p in self.backups.iterdir()
+                       if p.name.endswith(".dump") and not p.name.startswith(".") and p.is_file() and not p.is_symlink())
+        gone = []
+        for old in dumps[:-self.KEEP_BACKUPS]:
+            size = old.stat().st_size
+            old.unlink()
+            gone.append({"what": "backup", "name": old.name, "bytes": size})
+            say(f"Removed {old.name}, an older saved database ({size / 2**30:.1f} GB)")
+        self.cleared += gone
+        return gone
+
+    # ------------------------------------------------------------ old images
+
+    def kept_refs(self) -> tuple[set[str], set[str]]:
+        """The image references of the release in use and the one before (`back` needs its images), and
+        the repositories they are in."""
+        refs: set[str] = set()
+        for name in ("current.json", "previous.json"):
+            try:
+                got = self.read_release(name)
+            except Stop:
+                got = None
+            if got:
+                refs |= {str(v) for v in (got[0].get("images") or {}).values() if v}
+        return {_pinned(r) for r in refs}, {_repo(r) for r in refs}
+
+    def prune_images(self) -> list[dict]:
+        """After a healthy update: the images of the releases' own repositories that neither the release in
+        use nor the one before names, and that no container (running or stopped) was made from, removed.
+        Images of anything else on the machine are never looked at. What went is in `cleared`."""
+        refs, repos = self.kept_refs()
+        if not refs:
+            return []
+        used: set[str] = set()
+        boxes = run(["docker", "ps", "-aq"], timeout=60).stdout.decode().split()
+        if boxes:
+            got = run(["docker", "inspect", "--format", "{{.Image}}", *boxes], timeout=120)
+            used = {line.strip() for line in got.stdout.decode().splitlines() if line.strip()}
+        ids = run(["docker", "images", "-q", "--no-trunc"], timeout=60).stdout.decode().split()
+        gone = []
+        for image_id in dict.fromkeys(ids):
+            info = run(["docker", "image", "inspect", image_id], timeout=60)
+            try:
+                about = json.loads(info.stdout or b"[]")[0]
+            except (ValueError, IndexError):
+                continue
+            names = list(about.get("RepoDigests") or []) + list(about.get("RepoTags") or [])
+            mine = {_repo(n) for n in names}
+            if not (mine & repos) or image_id in used or {_pinned(n) for n in names} & refs:
+                continue
+            size = int(about.get("Size") or 0)
+            removed = run(["docker", "image", "rm", image_id], timeout=600)
+            if removed.returncode:
+                continue
+            label = (names[0] if names else image_id).split("@")[0]
+            gone.append({"what": "image", "name": label, "bytes": size})
+            say(f"Removed an image no release here needs: {label} ({size / 2**30:.1f} GB)")
+        self.cleared += gone
+        return gone
+
+    def hand_over_cleared(self) -> None:
+        """What this update cleared, handed to Rouh's core (its data folder, host-cleanup.json), which
+        writes it into What Rouh did with its nightly clean-up. Never stops an update."""
+        if not self.cleared:
+            return
+        found = run(["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}",
+                     "--filter", "label=com.docker.compose.service=core"], timeout=30).stdout.decode().split()
+        if not found:
+            return
+        note = json.dumps({"at": time.time(), "cleared": self.cleared}).encode()
+        got = run(["docker", "exec", "-i", "-u", "rouh", found[0], "sh", "-c",
+                   "d=/data/rouh; [ -d \"$d\" ] || d=/data; cat > \"$d/host-cleanup.json.part\" && "
+                   "mv \"$d/host-cleanup.json.part\" \"$d/host-cleanup.json\""], input=note, timeout=60)
+        if got.returncode:
+            say("What the update cleared could not be handed to Rouh: " + (got.stderr or b"").decode(errors="replace")[-200:])
 
     def code_check(self, r: dict, *, mark: bool = True) -> None:
         if run(["docker", "volume", "inspect", CODE_VOLUME], timeout=30).returncode:
@@ -643,9 +731,35 @@ def update(m: Machine, release_file: str | None) -> int:
     if switch(m, new, going_back=f"base {cur[0]['level']}"):
         m.make_current(data)
         say(f"Updated to base {new['level']} (release {new['version']}): every part is healthy")
+        after_update(m)
         return 0
     m.mark_failed(new["version"])
     return 1
+
+
+def _repo(ref: str) -> str:
+    """An image reference's repository: without its digest, or its tag (a colon after the last slash)."""
+    ref = ref.split("@", 1)[0]
+    head, _, tail = ref.rpartition("/")
+    return f"{head}/{tail.split(':', 1)[0]}" if head else tail.split(":", 1)[0]
+
+
+def _pinned(ref: str) -> str:
+    """An image reference as Docker lists it: ``repository@digest`` when it has a digest (its tag left
+    out), else as it is."""
+    return f"{_repo(ref)}@{ref.split('@', 1)[1]}" if "@" in ref else ref
+
+
+def after_update(m: Machine) -> None:
+    """After a healthy update: old images removed and what went handed to Rouh. Never undoes the update."""
+    try:
+        m.prune_images()
+    except Exception as e:  # noqa: BLE001 - the update went through; the images wait for the next one
+        say(f"Old images were not removed this time: {e}")
+    try:
+        m.hand_over_cleared()
+    except Exception as e:  # noqa: BLE001
+        say(f"What the update cleared could not be handed to Rouh: {e}")
 
 
 def prepare_only(m: Machine, release_file: str | None) -> int:

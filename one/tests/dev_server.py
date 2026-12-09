@@ -95,6 +95,8 @@ def world(folder: Path, port: int) -> Settings:
     s.http_host, s.http_port, s.base_path = "127.0.0.1", port, "/one"
     s.public_url = f"http://127.0.0.1:{port}/one"
     s.run_as, s.asuser_python = "", sys.executable
+    # The nightly clean-up's caches (one/disk_cleanup.py) are a throwaway home's, never the real one.
+    s.cleanup_home = str(folder / "home")
     s.workspace, s.runs_dir, s.scratch_dir = str(ws), str(folder / "runs"), str(folder / "runs/scratch")
     s.spaces_dir, s.folders_dir = str(spaces), str(folder / "www")
     s.claude, s.model = str(wrapper), "fake"

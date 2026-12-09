@@ -3409,6 +3409,9 @@
   "lean": {
    "files": [
     "rouh/lean.py",
+    "rouh/disk_cleanup.py",
+    "rouh/management/commands/disk_cleanup.py",
+    "one/disk_cleanup.py",
     "rouh/models/lean.py",
     "rouh/web/lean.py",
     "rouh/static/keepspage.*",

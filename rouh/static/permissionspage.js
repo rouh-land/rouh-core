@@ -325,6 +325,7 @@
     top.appendChild(el('span', 'pm-did-when', when(r.at)));
     li.appendChild(top);
     var meta = r.tool === 'browser_protection' ? 'Your switch, on this page'
+      : r.via === 'nightly' ? 'By itself, overnight'
       : (r.via === 'job' ? 'Run ' + (r.title ? r.title : r.where) : 'In your chat') + ', with ' + r.tool;
     li.appendChild(el('p', 'pm-did-meta', meta));
     if (r.why) li.appendChild(el('p', 'pm-did-why', r.why));

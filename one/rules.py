@@ -123,6 +123,9 @@ ALLOWED: dict[str, frozenset[str]] = {
     # (task 185, `rouh/lean.py`, Anatomy, Meta, What Rouh keeps and runs): it counts them, and
     # removes them only when Rouh says the owner confirmed it (`Runs.trim_logs`). Only Rouh's own
     # connection may, because it deletes; it never touches a run that has not ended.
+    # "disk_cleanup" is the worker's part of Rouh's nightly clean-up (one/disk_cleanup.py, 9 December
+    # 2026): landed run folders and unused caches removed. Only Rouh's own connection may, because it deletes;
+    # it never touches a run still going, work not landed, or Claude Code's and Codex's own folders.
     # "claude_ask" is one question asked of Claude Code on the worker's own Claude sign-in, for a
     # use the Models page runs on Claude Code (one/claude_ask.py, Trials, 1 December 2026): only
     # Rouh's own connection may, because it spends the person's subscription.
@@ -138,7 +141,7 @@ ALLOWED: dict[str, frozenset[str]] = {
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
         "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "claude_chat", "claude_account", "claude_live",
-        "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "run_doors", "run_token_check", "door_attempts", "proof",
+        "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),
     # A run's own processes, known by the kernel's process tree (one/peers.py), whatever token

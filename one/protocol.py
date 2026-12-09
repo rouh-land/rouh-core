@@ -57,7 +57,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "proof", "claude_ask", "claude_chat", "claude_account", "claude_live"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "claude_chat", "claude_account", "claude_live"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 
@@ -515,6 +515,12 @@ class Client:
         except (TypeError, ValueError):
             raise ValueError("say after how many days") from None
         return await self.p.runs.trim_logs(days, dry=bool(m.get("dry", True)), by=self.device_id)
+
+    async def _do_disk_cleanup(self, m):
+        """The worker's part of Rouh's nightly clean-up (`Runs.disk_cleanup`, `one/disk_cleanup.py`):
+        landed run folders three days on and caches unused two weeks, removed unless `dry`; only from
+        Rouh's own connection, which runs the clean-up (`rouh/disk_cleanup.py`)."""
+        return await self.p.runs.disk_cleanup(dry=bool(m.get("dry", True)), by=self.device_id)
 
     async def _do_proof(self, m):
         """What a run saw while it proved its change: its pictures and the screens its design

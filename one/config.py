@@ -152,6 +152,9 @@ class Settings:
     #: The Linux user every run works as. Blank means the program's own user,
     #: which is only right on the laptop, for tests.
     run_as: str = field(default_factory=lambda: _env("ONE_RUN_AS", "assistant"))
+    #: The home whose caches the nightly clean-up looks after (`one/disk_cleanup.py`). Blank means
+    #: the run user's own; a test world names a throwaway one, so it never touches the real home.
+    cleanup_home: str = field(default_factory=lambda: _env("ONE_CLEANUP_HOME", ""))
     sudo: str = field(default_factory=lambda: _env("ONE_SUDO", "/usr/bin/sudo"))
     #: The Python that runs asuser.py as that user. The system's own, not the
     #: program's environment, so the sudo rule names a program root owns.
