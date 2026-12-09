@@ -12,7 +12,10 @@ from a setting:
 - else `workspace/` in this checkout, which a checkout from before the split
   still holds;
 - else the one program's checkout of the workspace (`ONE_WORKSPACE`, or
-  `/srv/spaces/workspace`), which is what a run on the server has beside it.
+  `/srv/spaces/workspace`), which is what a run on the server has beside it;
+- else `~/workspace`, the clone a run in the containers' worker has in its home.
+  Without it a landing's own check of the screens again (`record.py refresh`)
+  could not stand the talking world up in the worker (9 December 2026).
 
 Only a folder with `_migration-map.json` in it is a workspace. None at all is a
 plain error that says what to set, never a world with nothing in it.
@@ -30,7 +33,8 @@ def candidates() -> list[str]:
             for name in ("ROUH_TEST_WORKSPACE", "ROUH_WORKSPACE", "ROUH_ASSISTANT_REPO",
                          "JARVIS_ASSISTANT_REPO")]
     return [p for p in (*said, os.path.join(REPO, "workspace"),
-                        os.environ.get("ONE_WORKSPACE", "").strip(), "/srv/spaces/workspace") if p]
+                        os.environ.get("ONE_WORKSPACE", "").strip(), "/srv/spaces/workspace",
+                        os.path.expanduser("~/workspace")) if p]
 
 
 def source() -> str:
