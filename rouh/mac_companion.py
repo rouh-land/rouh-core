@@ -484,8 +484,11 @@ def _ask(rec: dict, name: str, args: dict, *, why: str = "", task: str = "", wai
                               scope=scope, wait_s=WAIT_S)
     # What the activity list shows leaves the answer's data out; Rouh's own use needs it.
     full = mobile_commands._get(got.get("id") or "") or {}
-    data = full.get("data") or {}
-    for f in data.get("folders") or []:
+    data = full.get("data") if isinstance(full.get("data"), dict) else {}
+    # folders.list answers a list of folders; device.status a count of them (9 December 2026: iterating
+    # that count was the status action's "'int' object is not iterable").
+    folders = data.get("folders") if isinstance(data, dict) else None
+    for f in folders if isinstance(folders, list) else []:
         if isinstance(f, dict):
             _know_folder(f.get("id"), f.get("name"))
     return {**got, "data": data}
