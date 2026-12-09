@@ -905,13 +905,43 @@ def cmd_install(a) -> int:
     say(f"{OK} Rouh is running (base {rel.get('level', '?')}, release {rel.get('version', '?')}, signature checked).")
     say(_standing_host())
     if from_bucket or bundle:
-        say("", f"{OK} Your Rouh is back as itself: its owner, its chats and their sessions, its files, its settings and keys.",
-            "Sign in with a one-time link:", "", f"    {BOLD}rouh open{RESET}", "")
+        say("", f"{OK} Your Rouh is back as itself: its owner, its chats and their sessions, its files, its settings and keys.")
+        say(*_after_bring_back())
+        say("Sign in with a one-time link:", "", f"    {BOLD}rouh open{RESET}", "")
         return 0
     if a.no_setup or not can_ask():
         say("", "Next, set your Rouh up in a terminal on this server:", "", f"    {BOLD}rouh setup{RESET}", "")
         return 0
     return cmd_setup(a)
+
+
+def _after_bring_back() -> list[str]:
+    """What a Rouh brought back on a new machine may still need, said plainly (task 225, gaps G-14 and
+    G-17, 9 December 2026): its own domain, which follows the machine only when Rouh served it itself
+    (``rouh domain``, carried in the copy's settings), and Claude Code's sign-in, which comes back
+    working only from a copy made after the old Rouh stopped renewing it."""
+    lines: list[str] = []
+    domain = setting("ROUH_DOMAIN")
+    public = setting("ROUH_PUBLIC_URL")
+    host = public.split("//", 1)[-1].split("/", 1)[0].split(":", 1)[0].lower() if public else ""
+    if domain:
+        mine, theirs = common.public_ip(), _resolves(domain)
+        if _https_answers(domain):
+            lines.append(f"{OK} Your own address, https://{domain}, answers from this machine.")
+        elif mine and theirs and mine not in theirs:
+            lines.append(f"{WARN} Your own address {domain} came back with it, and points at {', '.join(sorted(theirs))}, "
+                         f"while this machine is {mine} on the internet. Change the A record for {domain} to {mine} "
+                         "(at Cloudflare: grey, DNS only), and pass port 443 on your router to this machine.")
+        else:
+            lines.append(f"{WARN} Your own address {domain} came back with it, but https://{domain} does not answer yet. "
+                         "Your router must pass port 443 to this machine; rouh logs edge says what the certificate is doing.")
+    elif host and not host.endswith((".rouh.page", ".localhost", ".local")) and host not in ("localhost", "127.0.0.1"):
+        lines.append(f"{WARN} Your Rouh's address was https://{host}, served on the old machine by something outside Rouh, "
+                     "which no copy holds. To serve it from Rouh itself, and in every copy from now on: "
+                     f"rouh domain {host}")
+    lines.append("If Claude Code says its sign-in expired, sign it in again once, on Claude Code's sign-in page in Rouh: "
+                 "a sign-in renews itself every few hours, so it comes back working only from a copy made after the old Rouh stopped.")
+    return lines
 
 
 def _settings() -> None:

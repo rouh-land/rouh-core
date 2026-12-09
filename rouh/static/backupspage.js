@@ -302,7 +302,7 @@
       + 'Press Send a copy now to make one that has them.', 'bad');
   }
 
-  function holdsCard() {
+  function holdsCard(d) {
     var card = el('section', 'setting-card hb-card bk-card');
     card.setAttribute('aria-labelledby', 'bkHoldsH');
     var h = el('h4', 'hb-h', 'What is in a copy');
@@ -315,7 +315,8 @@
      'Your files: what you drop into chats and tasks, and your pages',
      'Your workspace, with its history',
      'The jobs list and each job’s screen',
-     'The keys that open your saved logins, and the sign-ins Rouh’s jobs use (Claude, Codex)',
+     'The keys that open your saved logins',
+     'Claude’s and Codex’s sign-ins, with one catch, below',
      'The settings Rouh runs with: your AI and service keys, its addresses and switches',
      'The access you gave Rouh’s jobs, and the logins to your own servers',
      'Work a job had started and not saved yet, so it can be picked up again',
@@ -323,6 +324,19 @@
     card.appendChild(ul);
     card.appendChild(el('p', 'settings-help bk-holds-not', 'Not in a copy, because a new machine makes them again: '
       + 'caches, logs, the programs themselves, and the copies of code each job works in.'));
+    // Task 225, gap G-17 (9 December 2026): Claude Code's sign-in came back from the copy already dead,
+    // because the old machine renewed it after the copy was made, and a renewal ends the one before it.
+    var signins = el('p', 'settings-help bk-signins', 'The catch with Claude’s and Codex’s sign-ins: they renew '
+      + 'themselves every few hours, and each renewal ends the one before. So they come back working only from a copy '
+      + 'made after this Rouh stopped. From any other copy, Claude Code says its sign-in expired: sign in again once'
+      + (d.claude_signin ? ' on ' : ', and every chat then carries on where it was.'));
+    if (d.claude_signin) {
+      var signinLink = el('a', null, 'Claude Code’s sign-in page');
+      signinLink.href = '/setup/claude';
+      signins.appendChild(signinLink);
+      signins.appendChild(document.createTextNode(', and every chat then carries on where it was.'));
+    }
+    card.appendChild(signins);
     return card;
   }
 
@@ -354,7 +368,9 @@
     ['It asks where the copies are (' + (d.kind_name || 'your bucket') + ', bucket ' + d.bucket + '), the bucket’s keys and '
        + (d.lock === 'key' ? 'your age key file.' : 'the password.')
        + ' Without them it stops there and changes nothing.',
-     'It downloads the newest copy, opens it and brings your Rouh back as it was. Rouh checks its own code before it runs it.'
+     'It downloads the newest copy, opens it and brings your Rouh back as it was. Rouh checks its own code before it runs it.',
+     'If Claude Code then says its sign-in expired, sign it in again once' + (d.claude_signin ? ', on Claude Code’s sign-in page.' : '.')
+       + ' Your chats and their histories are back either way.'
     ].forEach(function (x) { ol.appendChild(el('li', null, x)); });
     card.appendChild(ol);
     return card;
@@ -432,7 +448,7 @@
       lead.textContent = headline(d);
       page.appendChild(lead);
       page.appendChild(statusCard(d));
-      page.appendChild(holdsCard());
+      page.appendChild(holdsCard(d));
       page.appendChild(backCard(d));
       if (d.admin) page.appendChild(quietRow(d));
     }

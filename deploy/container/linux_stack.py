@@ -792,8 +792,11 @@ places = {TOP + "/data/": DATA_DIR, TOP + "/workspace/": WORKSPACE, TOP + "/file
 names = {DATA_DIR: "data", WORKSPACE: "workspace", FILES_DIR: "files", HOME: "worker"}
 # An absolute link is made again only when it points where that part's own container keeps what it
 # points at: Rouh's data (/data), the store of files (/run/one/files), the worker's home and /run/one.
-LINKS_TO = {DATA_DIR: ("/data/",), WORKSPACE: ("/data/", "/run/one/files/"), FILES_DIR: ("/run/one/files/",),
-            HOME: ("/home/rouh/", "/run/one/")}
+# A chat's attachment in the data directory is a link into the store of files (rouh/filestore.py):
+# until task 225 (gap G-13, 9 December 2026) the data directory's were left out, 17 of Mozart's, so
+# those attachments did not open after a restore although their files came back.
+LINKS_TO = {DATA_DIR: ("/data/", "/run/one/files/"), WORKSPACE: ("/data/", "/run/one/files/"),
+            FILES_DIR: ("/run/one/files/",), HOME: ("/home/rouh/", "/run/one/")}
 for d in (DATA, DATA_DIR, WORKSPACE):
     os.makedirs(d, exist_ok=True)
     os.chmod(d, 0o750)
@@ -802,6 +805,13 @@ os.chmod(FILES_DIR, 0o2770)
 os.chown(KEYS, 10001, 10002)
 os.chmod(KEYS, 0o750)
 counts = {"data": 0, "workspace": 0, "files": 0, "worker": 0, "keys": 0, "links": 0}
+# Each link left out, by where it was and where it pointed: said, never only counted.
+left_out = []
+
+
+def leave_out(m, root):
+    counts["links"] += 1
+    left_out.append("%s/%s -> %s" % (names.get(root, root), m.name, m.linkname or "?"))
 
 
 # A task folder's `files`, Rouh's link into its file store (rouh/filestore.py), is a link to an
@@ -815,19 +825,19 @@ def store_link(m, root):
     target = os.path.normpath(m.linkname)
     if name.startswith("..") or os.path.isabs(name) or not any(
             (target + "/").startswith(p) for p in LINKS_TO.get(root, ())):
-        counts["links"] += 1
+        leave_out(m, root)
         return True
     dest = os.path.join(root, name)
     parent = os.path.dirname(dest)
     os.makedirs(parent, exist_ok=True)
     real_root = os.path.realpath(root)
     if os.path.realpath(parent) != real_root and not os.path.realpath(parent).startswith(real_root + os.sep):
-        counts["links"] += 1
+        leave_out(m, root)
         return True
     if os.path.islink(dest):
         os.unlink(dest)
     elif os.path.lexists(dest):
-        counts["links"] += 1
+        leave_out(m, root)
         return True
     os.symlink(target, dest)
     counts[names[root]] += 1
@@ -885,8 +895,8 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
                         t.extract(m, root, filter="data")
                     except tarfile.FilterError:
                         # A link that leads out of its part, or anything else the data filter refuses:
-                        # left out and counted, never the whole import stopped for it.
-                        counts["links"] += 1
+                        # left out and named, never the whole import stopped for it.
+                        leave_out(m, root)
                         break
                     counts[names[root]] += 1
 # The workspace's own remote, if it had one (GitHub, on a server), is kept under another name: in a
@@ -906,6 +916,10 @@ for root in (DATA_DIR, WORKSPACE, ONE_RUN, HOME):
         for n in [here] + [os.path.join(here, x) for x in dirs + files]:
             os.lchown(n, 10001, 10001)
 os.chown(DATA, 10001, 10001)
+for line in left_out[:40]:
+    print("left out: " + line)
+if len(left_out) > 40:
+    print("left out: and %d more" % (len(left_out) - 40))
 print("%(keys)d key(s), %(data)d entries of the data directory, %(workspace)d of the workspace, "
       "%(files)d of the store of files and %(worker)d of the worker's home (chats' sessions, runs)" % counts
       + (", %(links)d link(s) to elsewhere left out" % counts if counts["links"] else ""))
@@ -1121,6 +1135,9 @@ def import_bundle(path: Path, compose: list[str], project: str, base: str, *, wa
         raise Stop(f"the keys and files could not be put in: {r.stderr.decode(errors='replace').strip()[-400:]}")
     said = r.stdout.decode(errors="replace").strip().splitlines()
     say(f"Brought in: the database, and {said[-1] if said else 'the files'}.")
+    for line in said[:-1]:
+        if line.startswith("left out: "):
+            say("  " + line)
     return about
 
 

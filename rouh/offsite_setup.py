@@ -227,6 +227,9 @@ def state(who) -> dict:
                         if last and not last.get("ok") else None),
         "in_bucket": {**(bucket := offsite.in_bucket()), "arrived_at": _at(bucket.get("arrived_at", ""))},
         "sent_now": _sent_now(last),
+        # Rouh's page signs Claude Code in only in the containers (rouh/web/claude_signin.py): only there
+        # does What is in a copy link to it (task 225, G-17).
+        "claude_signin": os.environ.get("ROUH_CLAUDE_SIGNIN", "").strip() == "1",
     })
     if s["passphrase"] and _flag(who, UNSAVED) and getattr(who, "is_admin", False):
         # Made and never confirmed saved: shown again until "I have saved it", or the copies would be

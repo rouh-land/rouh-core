@@ -80,3 +80,7 @@
 .bk-need-h { margin: 0; font-size: 13px; font-weight: 600; }
 .bk-need-list { color: var(--text); }
 .bk-or { display: block; margin-top: 8px; }
+/* A link in a card's help text (the sign-in page, task 225 G-17): the accent, as the other settings pages' help links. */
+.bk-card .bk-signins { margin: 0; color: var(--text); font-size: 13px; line-height: 1.45; }
+.bk-card .settings-help a { color: var(--accent); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.bk-card .settings-help a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
