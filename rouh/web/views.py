@@ -1301,6 +1301,28 @@ def _first_fond(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _build_neat(request: HttpRequest) -> dict:
+    """Which of night 67's four genes for building Rouh faster are on here (`rouh/build_neat.py`)."""
+    from rouh import build_neat
+
+    try:
+        return build_neat.for_page(who(request), REVISION)
+    except Exception:
+        log.warning("build_neat: not read for the page", exc_info=True)
+        return {"on": []}
+
+
+def _first_snug(request: HttpRequest) -> dict:
+    """Which of night 67's four genes for somebody new are on here (`rouh/first_snug.py`)."""
+    from rouh import first_snug
+
+    try:
+        return first_snug.for_page(who(request))
+    except Exception:
+        log.warning("first_snug: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _newcomer(request: HttpRequest) -> dict:
     """Which of night 51's four genes for a newcomer are on here, and what they need (`rouh/newcomer.py`)."""
     from rouh import newcomer
@@ -1450,6 +1472,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_EASY": _first_easy(request),
         "BUILD_FINE": _build_fine(request),
         "FIRST_FOND": _first_fond(request),
+        "BUILD_NEAT": _build_neat(request),
+        "FIRST_SNUG": _first_snug(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

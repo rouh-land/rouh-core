@@ -4126,3 +4126,365 @@ if (fineOn('usual_lines') && FINE.code && !FRAMED) {
     draw();
   }());
 }
+
+/* ---------- night 67: rouh/build_neat.py ---------- */
+
+/** @type {{on: string[], code: string, revision: string}} */
+var NEAT = (function () {
+  try {
+    var node = document.getElementById('rouhBuildNeat');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || ''), revision: String(got.revision || '') };
+  } catch (err) { return { on: [], code: '', revision: '' }; }
+}());
+
+/** @param {string} name */
+function neatOn(name) { return NEAT.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function neatUsed(name, event, detail) {
+  realFetch('/api/build-neat', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* brief_version */
+
+/** When this page was loaded, and the commit Rouh runs now as /healthz last said it ("" until asked). */
+var NEAT_LOADED = new Date();
+var NEAT_NOW = { revision: '', asked: 0 };
+
+function neatAskNow() {
+  NEAT_NOW.asked = Date.now();
+  realFetch('/healthz', { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (said) { if (said && said.revision) NEAT_NOW.revision = String(said.revision); })
+    .catch(function () { /* not known: the brief says only what the page knows */ });
+}
+
+/** Which version of Rouh the screen was, for a run's brief; "" when the page does not know its own. */
+function versionWords() {
+  var was = NEAT.revision;
+  if (!was) return '';
+  var at = NEAT_LOADED.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  var head = 'Which version of Rouh the screen was: this page was loaded on ' + at + ', drawn from commit ' + was.slice(0, 12) + '.';
+  var now = NEAT_NOW.revision;
+  if (!now) return head + ' Whether Rouh has changed since could not be asked; compare that commit with main before changing anything.';
+  if (now === was) return head + ' Rouh still runs that commit, so what was seen is what it draws now.';
+  return head + ' Rouh runs commit ' + now.slice(0, 12) + ' now, a different one: the screen was older than what Rouh runs, '
+    + 'so what was seen may already have changed. Look at it again on the newest code (`git log ' + was.slice(0, 12) + '..' + now.slice(0, 12) + '`) before changing anything.';
+}
+
+if (neatOn('brief_version') && NEAT.code && !FRAMED) {
+  (function () {
+    var form = $('oneStartForm');
+    var dlg = $('oneStartDialog');
+    if (!form) return;
+    // Asked as Start a run opens, so the answer is there by the time it is sent.
+    if (dlg) new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) neatAskNow(); })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== NEAT.code) return;
+      var words = versionWords();
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!words || !box || !box.value.trim() || box.value.indexOf('Which version of Rouh the screen was') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + words;
+      neatUsed('brief_version', 'started', location.pathname + (NEAT_NOW.revision && NEAT_NOW.revision !== NEAT.revision ? ' older' : ' same'));
+    }, true);
+  }());
+}
+
+/* jumpy_screen */
+
+/** The web's own mark for a screen that moves too much as it loads ("needs improvement" from 0.1). */
+var JUMP_MARK = 0.1;
+/** How long the screen has to hold still before what moved is said. */
+var JUMP_SETTLE = 1500;
+var JUMP = { path: '', score: 0, parts: /** @type {string[]} */ ([]), timer: 0 };
+
+/** Said at most once a day. @param {number} score @param {string[]} parts */
+function jumpSay(score, parts) {
+  var path = location.pathname;
+  // At most once a day, whichever screen: Rouh's screens share one frame, and what jumps on one jumps on most.
+  var key = 'rouh.jumpyScreen';
+  var day = new Date().toDateString();
+  try { if (localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch (err) { /* said in this page only */ }
+  var shift = Math.round(score * 100) / 100;
+  var brief = [
+    'On a screen of Rouh\'s, parts moved by themselves after they were drawn, with nothing pressed: the browser measured a layout shift of '
+      + shift + ' (the web\'s own mark for "needs improvement" is ' + JUMP_MARK + '). The screen said so:',
+    '',
+    '> On ' + screenName() + ' (' + path + '), in a window ' + window.innerWidth + ' by ' + window.innerHeight + ', these moved:',
+  ].concat(parts.map(function (p) { return '> - ' + p; })).concat([
+    '',
+    'Make them hold still as the screen draws (keep room for what arrives late: a size on pictures, a height on what fills in), check it at 390 and 1440, and land it.'
+  ]).join('\n');
+  notify('This screen jumped as it drew.', {
+    tone: 'warning', kind: 'jumpy_screen',
+    body: 'Parts of ' + screenName() + ' moved by themselves after they were drawn (a shift of ' + shift + '). '
+      + (NEAT.code ? 'Fix it starts a run to make them hold still.' : 'Tell whoever looks after this Rouh.'),
+    action: NEAT.code ? {
+      label: 'Fix it',
+      run: function () { neatUsed('jumpy_screen', 'fixed', path + ' ' + shift); deftStart(brief); }
+    } : undefined,
+    for: 15000
+  });
+}
+
+/** How a part moved, in words. @param {DOMRectReadOnly} a @param {DOMRectReadOnly} b */
+function jumpMoved(a, b) {
+  var dx = Math.round(b.x - a.x), dy = Math.round(b.y - a.y);
+  /** @type {string[]} */
+  var said = [];
+  if (dy) said.push(Math.abs(dy) + ' px ' + (dy > 0 ? 'down' : 'up'));
+  if (dx) said.push(Math.abs(dx) + ' px ' + (dx > 0 ? 'right' : 'left'));
+  if (said.length) return 'moved ' + said.join(' and ');
+  return 'changed size, from ' + Math.round(a.width) + ' by ' + Math.round(a.height) + ' to ' + Math.round(b.width) + ' by ' + Math.round(b.height);
+}
+
+if (neatOn('jumpy_screen') && !FRAMED && typeof PerformanceObserver === 'function'
+    && (PerformanceObserver.supportedEntryTypes || []).indexOf('layout-shift') >= 0) {
+  (function () {
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (/** @type {any} */ e) {
+        if (e.hadRecentInput) return;
+        if (JUMP.path !== location.pathname) { JUMP.path = location.pathname; JUMP.score = 0; JUMP.parts = []; }
+        JUMP.score += e.value;
+        (e.sources || []).forEach(function (/** @type {any} */ s) {
+          var n = s.node instanceof Element ? s.node : s.node && s.node.parentElement;
+          // What floats over everything on purpose is not the screen moving.
+          if (!n || n.closest('#ntList, .notices, .nt-card, [role="tooltip"], dialog')) return;
+          var said = partSaid(n).replace(/, \d+ by \d+ at -?\d+,-?\d+$/, '')
+            + ', ' + jumpMoved(s.previousRect, s.currentRect);
+          if (JUMP.parts.length < 5 && JUMP.parts.indexOf(said) < 0) JUMP.parts.push(said);
+        });
+      });
+      window.clearTimeout(JUMP.timer);
+      JUMP.timer = window.setTimeout(function () {
+        if (JUMP.score >= JUMP_MARK && JUMP.parts.length && JUMP.path === location.pathname) jumpSay(JUMP.score, JUMP.parts.slice());
+      }, JUMP_SETTLE);
+    }).observe({ type: 'layout-shift', buffered: true });
+  }());
+}
+
+/* requests_check */
+
+/** The screen's requests to Rouh since it opened, read from the browser's own timings.
+ * @returns {{count: number, bytes: number, since: number, slow: {path: string, ms: number}[], big: {path: string, bytes: number}[], again: {path: string, times: number}[]}} */
+function requestsLook() {
+  var all = /** @type {PerformanceResourceTiming[]} */ (performance.getEntriesByType('resource'));
+  /** @type {Map<string, number>} */
+  var times = new Map();
+  /** @type {{path: string, ms: number, bytes: number}[]} */
+  var rows = [];
+  var bytes = 0;
+  all.forEach(function (e) {
+    var u;
+    try { u = new URL(e.name); } catch (err) { return; }
+    if (u.origin !== location.origin) return;
+    var path = (u.pathname + u.search).slice(0, 140);
+    var b = e.transferSize || e.encodedBodySize || 0;
+    bytes += b;
+    times.set(path, (times.get(path) || 0) + 1);
+    rows.push({ path: path, ms: Math.round(e.duration), bytes: b });
+  });
+  var slow = rows.slice().sort(function (a, b) { return b.ms - a.ms; }).filter(function (r) { return r.ms >= 300; }).slice(0, 5);
+  var big = rows.slice().sort(function (a, b) { return b.bytes - a.bytes; }).filter(function (r) { return r.bytes >= 50 * 1024; }).slice(0, 5);
+  /** @type {{path: string, times: number}[]} */
+  var again = [];
+  times.forEach(function (n, p) { if (n > 1) again.push({ path: p, times: n }); });
+  again.sort(function (a, b) { return b.times - a.times; });
+  return { count: rows.length, bytes: bytes, since: Math.round(performance.now() / 60000),
+    slow: slow.map(function (r) { return { path: r.path, ms: r.ms }; }),
+    big: big.map(function (r) { return { path: r.path, bytes: r.bytes }; }), again: again.slice(0, 5) };
+}
+
+/** @param {number} b */
+function neatSize(b) { return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+
+if (neatOn('requests_check') && NEAT.code && !FRAMED) {
+  (function () {
+    // The browser keeps 250 timings unless asked for more; a screen left open asks for more than that.
+    try { performance.setResourceTimingBufferSize(2000); } catch (err) { /* the browser's own number holds */ }
+    var row = briskRow('requestsCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'See what the screen behind asked Rouh for since it opened: the slowest, the largest and what was asked again.'));
+    var go = el('button', 'ctl small', 'Check the requests');
+    go.type = 'button';
+    go.id = 'requestsCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'requestsCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var got = requestsLook();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      neatUsed('requests_check', 'checked', location.pathname + ' ' + got.count + ' requests');
+      var head = 'Since ' + where + ' opened' + (got.since ? ' ' + got.since + ' min ago' : '') + ', it asked Rouh for '
+        + got.count + (got.count === 1 ? ' thing, ' : ' things, ') + neatSize(got.bytes) + ' in all.';
+      out.appendChild(el('p', 'brisk-check-say', head));
+      /** @type {string[]} */
+      var lines = [head];
+      /** @param {string} title @param {string[]} items */
+      var part = function (title, items) {
+        if (!items.length) return;
+        out.appendChild(el('p', 'brisk-check-say neat-req-head', title));
+        var ul = el('ul', 'brisk-check-list');
+        items.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+        out.appendChild(ul);
+        lines.push('', title);
+        items.forEach(function (t) { lines.push('- ' + t); });
+      };
+      part('The slowest:', got.slow.map(function (r) { return r.path + ', ' + (r.ms >= 1000 ? (Math.round(r.ms / 100) / 10) + ' s' : r.ms + ' ms'); }));
+      part('The largest:', got.big.map(function (r) { return r.path + ', ' + neatSize(r.bytes); }));
+      part('Asked more than once:', got.again.map(function (r) { return r.path + ', ' + r.times + ' times'; }));
+      if (!got.slow.length && !got.big.length && !got.again.length) {
+        out.appendChild(el('p', 'brisk-check-say', 'Nothing took 300 ms or more, nothing was 50 KB or more, and nothing was asked twice.'));
+        return;
+      }
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd('What ' + where + ' asked Rouh for, in a window ' + window.innerWidth + ' by ' + window.innerHeight + ':\n\n'
+          + lines.join('\n') + '\n\nMake what is slow faster, what is large smaller, and ask once what is asked again, where each should be; then land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* at_files */
+
+/** @type {{files: string[] | null, asking: boolean, list: HTMLElement | null, shown: string[], at: number, from: number}} */
+var ATF = { files: null, asking: false, list: null, shown: [], at: 0, from: -1 };
+
+/** The files that fit the words after the at sign, at most 8: a name that starts with them first. @param {string} q */
+function atMatch(q) {
+  var all = ATF.files || [];
+  var words = q.toLowerCase().split(/[\s/]+/).filter(Boolean);
+  var last = words.length ? words[words.length - 1] : '';
+  /** @type {{f: string, rank: number}[]} */
+  var got = [];
+  for (var i = 0; i < all.length && got.length < 400; i++) {
+    var f = all[i], low = f.toLowerCase();
+    if (!words.every(function (w) { return low.indexOf(w) >= 0; })) continue;
+    var base = low.slice(low.lastIndexOf('/') + 1);
+    got.push({ f: f, rank: (last && base.indexOf(last) === 0 ? 0 : base.indexOf(last) >= 0 ? 1 : 2) * 1000 + f.length });
+  }
+  return got.sort(function (a, b) { return a.rank - b.rank; }).slice(0, 8).map(function (g) { return g.f; });
+}
+
+function atClose() {
+  if (ATF.list) ATF.list.hidden = true;
+  ATF.from = -1;
+  var box = $('oneStartBrief');
+  if (box) box.removeAttribute('aria-activedescendant');
+}
+
+/** @param {HTMLTextAreaElement} box @param {string} f */
+function atPick(box, f) {
+  var v = box.value, caret = box.selectionStart || 0;
+  var before = v.slice(0, ATF.from), after = v.slice(caret);
+  box.value = before + f + (/^\s/.test(after) ? '' : ' ') + after;
+  var at = before.length + f.length + 1;
+  box.setSelectionRange(at, at);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  atClose();
+  box.focus();
+  neatUsed('at_files', 'named', f);
+}
+
+/** @param {HTMLTextAreaElement} box */
+function atDraw(box) {
+  var list = ATF.list;
+  if (!list) return;
+  var before = box.value.slice(0, box.selectionStart || 0);
+  var m = /(^|\s)@([\w.\/-]*)$/.exec(before);
+  if (!m || spaceNow() !== NEAT.code) { atClose(); return; }
+  ATF.from = before.length - m[2].length - 1;
+  if (!ATF.files) {
+    list.textContent = '';
+    list.appendChild(el('div', 'slash-none', 'Reading the files of Rouh\'s code…'));
+    list.hidden = false;
+    if (!ATF.asking) {
+      ATF.asking = true;
+      realFetch('/api/build-neat/files', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : { files: [] }; })
+        .then(function (got) { ATF.files = Array.isArray(got.files) ? got.files : []; })
+        .catch(function () { ATF.files = []; })
+        .then(function () { ATF.asking = false; if (ATF.from >= 0) atDraw(box); });
+    }
+    return;
+  }
+  ATF.shown = atMatch(m[2]);
+  ATF.at = 0;
+  list.textContent = '';
+  if (!ATF.shown.length) {
+    list.appendChild(el('div', 'slash-none', m[2] ? 'No file of Rouh\'s code has "' + m[2] + '" in its path.' : 'No files to name.'));
+  }
+  ATF.shown.forEach(function (f, i) {
+    var item = el('div', 'slash-item neat-at-item' + (i === 0 ? ' on' : ''), '');
+    item.id = 'neatAt' + i;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    var slash = f.lastIndexOf('/');
+    item.append(el('span', 'neat-at-name', f.slice(slash + 1)), el('span', 'slash-says neat-at-dir', slash > 0 ? f.slice(0, slash) : ''));
+    item.addEventListener('mousedown', function (e) { e.preventDefault(); atPick(box, f); });
+    list.appendChild(item);
+  });
+  list.hidden = false;
+  if (ATF.shown.length) box.setAttribute('aria-activedescendant', 'neatAt0');
+}
+
+/** @param {number} step */
+function atMove(step) {
+  var list = ATF.list;
+  if (!list || !ATF.shown.length) return;
+  ATF.at = (ATF.at + step + ATF.shown.length) % ATF.shown.length;
+  list.querySelectorAll('.neat-at-item').forEach(function (n, i) {
+    n.classList.toggle('on', i === ATF.at);
+    n.setAttribute('aria-selected', i === ATF.at ? 'true' : 'false');
+  });
+  var on = list.querySelector('.neat-at-item.on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
+  var box = $('oneStartBrief');
+  if (box) box.setAttribute('aria-activedescendant', 'neatAt' + ATF.at);
+}
+
+if (neatOn('at_files') && NEAT.code && !FRAMED) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (!box || !box.parentNode) return;
+    var brief = box;
+    var list = el('div', 'neat-at-list');
+    list.id = 'neatAtList';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Files of Rouh\'s code');
+    list.hidden = true;
+    brief.parentNode.insertBefore(list, brief.nextSibling);
+    ATF.list = list;
+    brief.setAttribute('aria-controls', 'neatAtList');
+    brief.addEventListener('input', function () { atDraw(brief); });
+    brief.addEventListener('click', function () { atDraw(brief); });
+    brief.addEventListener('blur', function () { window.setTimeout(atClose, 150); });
+    brief.addEventListener('keydown', function (e) {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); atMove(e.key === 'ArrowDown' ? 1 : -1); return; }
+      if ((e.key === 'Enter' || e.key === 'Tab') && ATF.shown.length && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault(); e.stopPropagation(); atPick(brief, ATF.shown[ATF.at]); return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); atClose(); }
+    }, true);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) atClose(); })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  }());
+}

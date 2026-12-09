@@ -6296,6 +6296,158 @@
     "rouh/static/app.css",
     "rouh/static/app/runs.js"
    ]
+  },
+  "n67-brief-version": {
+   "name": "Which version of Rouh you were looking at, in a run's brief",
+   "what": "A run started on Rouh's code is told which commit the screen was drawn from, when the page was loaded, and whether Rouh runs a newer commit now.",
+   "switch": "brief_version",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was told which version of Rouh the screen was"
+    }
+   },
+   "files": [
+    "rouh/build_neat.py",
+    "rouh/web/build_neat.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-jumpy-screen": {
+   "name": "A screen that jumps as it loads says so, with Fix it",
+   "what": "Parts of a screen that move by themselves after they were drawn are named in a notice, at most once a day, with Fix it, which starts a run with it written.",
+   "switch": "jumpy_screen",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on the notice that a screen jumped as it drew"
+    }
+   },
+   "files": [
+    "rouh/build_neat.py",
+    "rouh/web/build_neat.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-requests-check": {
+   "name": "Check the requests, in Start a run",
+   "what": "Start a run on Rouh's code has Check the requests: what the screen behind asked Rouh for since it opened, the slowest, the largest and what was asked again, with Put it in the brief.",
+   "switch": "requests_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check the requests in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_neat.py",
+    "rouh/web/build_neat.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-at-files": {
+   "name": "Type @ to name a file, in Start a run",
+   "what": "An @ typed in Start a run's brief lists the files of Rouh's code, narrowed as more is typed, and the one picked is written as its path.",
+   "switch": "at_files",
+   "signals": {
+    "events": {
+     "named": "You picked a file from the @ list in Start a run's brief"
+    }
+   },
+   "files": [
+    "rouh/build_neat.py",
+    "rouh/web/build_neat.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-file-in-place": {
+   "name": "A file in the chat opens in place",
+   "what": "Pressing a file's card in a chat opens it over the chat: a text as words, a PDF in a viewer, anything else with Download, and Close brings the chat back.",
+   "switch": "file_in_place",
+   "signals": {
+    "events": {
+     "opened": "You pressed a file in the chat and it opened over the chat"
+    }
+   },
+   "files": [
+    "rouh/first_snug.py",
+    "rouh/web/first_snug.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-left-chat": {
+   "name": "Rouh answered in the chat you left",
+   "what": "When an answer finishes in a chat you have left for another, a notice says so with the chat's name and Open it.",
+   "switch": "left_chat",
+   "signals": {
+    "events": {
+     "opened": "You pressed Open it on the notice that Rouh answered in the chat you left"
+    }
+   },
+   "files": [
+    "rouh/first_snug.py",
+    "rouh/web/first_snug.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-chat-days": {
+   "name": "Go to a day in this chat",
+   "what": "Over a chat written on more than one day, Days lists each day with how many messages, and pressing one goes to its first message.",
+   "switch": "chat_days",
+   "signals": {
+    "events": {
+     "went": "You picked a day from Days over the chat"
+    }
+   },
+   "files": [
+    "rouh/first_snug.py",
+    "rouh/web/first_snug.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n67-phone-qr": {
+   "name": "Carry this chat to your phone",
+   "what": "At a desk, On your phone over the chat shows a QR code of this chat's address, which a phone's camera opens.",
+   "switch": "phone_qr",
+   "signals": {
+    "events": {
+     "shown": "You pressed On your phone over the chat"
+    }
+   },
+   "files": [
+    "rouh/first_snug.py",
+    "rouh/web/first_snug.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

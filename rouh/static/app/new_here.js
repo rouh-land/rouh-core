@@ -27,7 +27,8 @@ import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, narrow, SB, sbSet, setPane } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
-import { WS } from 'app/runs.js';
+import { threadName, WS } from 'app/runs.js';
+import { chatById, CHATS, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
 
 /** @type {{on: string[]}} */
@@ -3236,5 +3237,403 @@ if (fondOn('hash_task')) {
       }
     }, true);
     input.addEventListener('blur', function () { window.setTimeout(hashClose, 150); });
+  }());
+}
+
+/* ---------- night 67: rouh/first_snug.py ---------- */
+
+/** @type {{on: string[]}} */
+var SNUG = (function () {
+  try {
+    var node = document.getElementById('rouhFirstSnug');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function snugOn(name) { return SNUG.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function snugUsed(name, event, detail) {
+  fetch('/api/first-snug', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* file_in_place */
+
+/** Files shown as words, by their ending. */
+var SNUG_TEXT = /\.(txt|md|markdown|csv|tsv|json|log|ya?ml|xml|ini|toml|py|js|ts|css|html?|sql|sh)$/i;
+/** The most of a text shown in place. */
+var SNUG_TEXT_MOST = 200000;
+
+/** The dialog a file opens in, made the first time it is needed. @returns {HTMLDialogElement} */
+function snugFileDialog() {
+  var dlg = /** @type {HTMLDialogElement | null} */ ($('snugFile'));
+  if (dlg) return dlg;
+  dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'snug-file'));
+  dlg.id = 'snugFile';
+  dlg.setAttribute('aria-labelledby', 'snugFileName');
+  var head = el('div', 'snug-file-head');
+  var name = el('h2', 'snug-file-name', '');
+  name.id = 'snugFileName';
+  var close = el('button', 'ctl small snug-file-close', 'Close');
+  close.type = 'button';
+  close.addEventListener('click', function () { dlg.close(); });
+  head.append(name, close);
+  var body = el('div', 'snug-file-body');
+  body.id = 'snugFileBody';
+  var foot = el('div', 'snug-file-foot');
+  foot.id = 'snugFileFoot';
+  dlg.append(head, body, foot);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', function () {
+    var b = $('snugFileBody');
+    if (b) b.textContent = '';
+    // What waited while the file was open is said now.
+    var held = SNUG_HELD.splice(0);
+    window.setTimeout(function () { held.forEach(function (q) { if (!q.gone) { q.how.__snugSaid = true; notify(q.words, q.how); } }); }, 400);
+  });
+  document.body.appendChild(dlg);
+  return dlg;
+}
+
+/** A file's size in plain words: "83 B" is "83 bytes". @param {string} size */
+function snugSize(size) {
+  var m = /^([\d.,]+)\s*(B|kB|KB|MB|GB)$/i.exec(String(size || '').trim());
+  if (!m) return '';
+  var unit = m[2].toUpperCase();
+  return 'Size: ' + m[1] + ' ' + (unit === 'B' ? (m[1] === '1' ? 'byte' : 'bytes') : unit);
+}
+
+/** Notices that came while a file was open, said when it closes: nothing pulls the eye from what is being read. */
+var SNUG_HELD = /** @type {{words: string, how: any, gone: boolean}[]} */ ([]);
+
+/** Open a file of the chat over it. @param {string} url @param {string} name @param {string} size */
+function snugFileOpen(url, name, size) {
+  var dlg = snugFileDialog();
+  var body = /** @type {HTMLElement} */ ($('snugFileBody'));
+  var foot = /** @type {HTMLElement} */ ($('snugFileFoot'));
+  /** @type {HTMLElement} */ ($('snugFileName')).textContent = name;
+  body.textContent = '';
+  foot.textContent = '';
+  var down = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small', 'Download'));
+  down.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
+  down.setAttribute('download', name);
+  var kind = 'other';
+  if (/\.pdf$/i.test(name)) {
+    kind = 'pdf';
+    var frame = /** @type {HTMLIFrameElement} */ (el('iframe', 'snug-file-pdf'));
+    frame.src = url;
+    frame.title = name;
+    body.appendChild(frame);
+    var tab = /** @type {HTMLAnchorElement} */ (el('a', 'ctl small', 'Open in a new tab'));
+    tab.href = url;
+    tab.target = '_blank';
+    tab.rel = 'noopener';
+    foot.append(el('span', 'snug-file-size', snugSize(size)), tab, down);
+  } else if (SNUG_TEXT.test(name)) {
+    kind = 'text';
+    var pre = el('pre', 'snug-file-text', 'Opening…');
+    body.appendChild(pre);
+    // A text is read whole here, so its size says nothing.
+    foot.append(el('span', 'snug-file-size', ''), down);
+    fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.text();
+    }).then(function (t) {
+      pre.textContent = t.length > SNUG_TEXT_MOST ? t.slice(0, SNUG_TEXT_MOST) + '\n\n… the rest is in the file: press Download.' : t;
+    }).catch(function () { pre.textContent = 'This file could not be opened here. Download keeps a copy on this device.'; });
+  } else {
+    body.appendChild(el('p', 'snug-file-say', 'This kind of file cannot be shown here. Download keeps a copy on this device, to open it there.'));
+    foot.append(el('span', 'snug-file-size', snugSize(size)), down);
+  }
+  dlg.showModal();
+  var shut = /** @type {HTMLElement | null} */ (dlg.querySelector('.snug-file-close'));
+  if (shut) shut.focus();
+  snugUsed('file_in_place', 'opened', kind + ' ' + name.slice(0, 60));
+}
+
+if (snugOn('file_in_place')) {
+  // After the other genes have set their own hold, so theirs still runs when no file is open.
+  window.setTimeout(function () {
+    var before = ON_HOLD.hold;
+    ON_HOLD.hold = function (words, how) {
+      var dlg = /** @type {HTMLDialogElement | null} */ ($('snugFile'));
+      if (dlg && dlg.open && how && !how.__snugSaid) {
+        var q = { words: words, how: how, gone: false };
+        SNUG_HELD.push(q);
+        return { id: 0, remove: function () { q.gone = true; } };
+      }
+      return before ? before(words, how) : null;
+    };
+  }, 50);
+  document.addEventListener('click', function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    var chip = t ? t.closest('#transcript .turn-files .att') : null;
+    if (!chip || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    // A picture already opens full size where it is pressed.
+    if (t && t.closest('img.att-thumb')) return;
+    var a = /** @type {HTMLAnchorElement | null} */ (chip.querySelector('a.att-name'));
+    if (!a || !a.href) return;
+    e.preventDefault();
+    var size = chip.querySelector('.att-size');
+    snugFileOpen(a.href, (a.textContent || 'file').trim(), size ? (size.textContent || '').trim() : '');
+  }, true);
+}
+
+/* left_chat */
+
+/** The chats being answered when last told, when each was last said, and the chats this page has been in. */
+var LEFT = { was: /** @type {string[]} */ ([]), told: /** @type {Record<string, number>} */ ({}), been: /** @type {Record<string, boolean>} */ ({}) };
+
+if (snugOn('left_chat')) {
+  // Only a chat the person was in on this page and left: one answered on another device, or by a run, is not news here.
+  window.setInterval(function () { if (CHATS && CHATS.active) LEFT.been[CHATS.active] = true; }, 1000);
+  document.addEventListener('rouh:answering', function () {
+    var now = (CHATS && CHATS.answering || []).slice();
+    var done = LEFT.was.filter(function (id) { return now.indexOf(id) < 0; });
+    LEFT.was = now;
+    done.forEach(function (id) {
+      if (!id || !CHATS || id === CHATS.active || !LEFT.been[id]) return;
+      var at = Date.now();
+      if (LEFT.told[id] && at - LEFT.told[id] < 60000) return;
+      LEFT.told[id] = at;
+      var chat = chatById(id);
+      var name = chat ? threadName(chat) : 'another chat';
+      notify('Rouh answered in ' + name + '.', {
+        tone: 'info', kind: 'left_chat',
+        body: 'You left that chat while Rouh was still answering. The answer is there now.',
+        action: { label: 'Open it', run: function () { snugUsed('left_chat', 'opened', name.slice(0, 60)); openChat(id); } },
+        for: 20000
+      });
+    });
+  });
+}
+
+/* chat_days and phone_qr: a row of pills beside Find and Files */
+
+/** The day a message was written, as a key and in words. @param {number} at seconds */
+function dayOf(at) {
+  var d = new Date(at * 1000);
+  var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  var today = new Date();
+  var y = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  var words = key === today.getFullYear() + '-' + (today.getMonth() + 1) + '-' + today.getDate() ? 'Today'
+    : key === y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate() ? 'Yesterday'
+      : d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+  return { key: key, words: words };
+}
+
+/** The days of the chat on screen, oldest first, each with its first message and how many.
+ * @returns {{key: string, words: string, first: HTMLElement, count: number}[]} */
+function daysHere() {
+  var tr = $('transcript');
+  if (!tr) return [];
+  /** @type {{key: string, words: string, first: HTMLElement, count: number}[]} */
+  var out = [];
+  tr.querySelectorAll('.turn').forEach(function (n) {
+    var turn = /** @type {any} */ (n);
+    if (turn.__at == null || n.closest('[hidden]') || !n.getBoundingClientRect().height) return;
+    var d = dayOf(Number(turn.__at));
+    var last = out[out.length - 1];
+    var had = out.filter(function (o) { return o.key === d.key; })[0];
+    if (had) { had.count += 1; return; }
+    if (last && last.key === d.key) { last.count += 1; return; }
+    out.push({ key: d.key, words: d.words, first: /** @type {HTMLElement} */ (n), count: 1 });
+  });
+  return out;
+}
+
+function daysClose() {
+  var list = $('chatDaysList');
+  var b = $('chatDaysBtn');
+  if (list) list.hidden = true;
+  if (b) b.setAttribute('aria-expanded', 'false');
+}
+
+function daysDraw() {
+  var list = $('chatDaysList');
+  if (!list) return;
+  var days = daysHere();
+  list.textContent = '';
+  list.appendChild(el('p', 'fond-files-say', 'This chat was written on ' + days.length + ' days. Press one to go to its first message.'));
+  var ul = el('ul', 'fond-files-ul');
+  days.slice().reverse().forEach(function (d) {
+    var li = el('li', null, '');
+    var b = el('button', 'fond-file snug-day', '');
+    b.type = 'button';
+    b.append(el('span', 'fond-file-name', d.words), el('span', 'fond-file-who', d.count === 1 ? '1 message' : d.count + ' messages'));
+    b.addEventListener('click', function () {
+      daysClose();
+      d.first.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      d.first.classList.add('fond-file-here');
+      window.setTimeout(function () { d.first.classList.remove('fond-file-here'); }, 2600);
+      snugUsed('chat_days', 'went', d.words + ', ' + d.count + ' of ' + days.length + ' days');
+    });
+    li.appendChild(b);
+    ul.appendChild(li);
+  });
+  list.appendChild(ul);
+}
+
+/** Whether this is a desk: a phone has no use for a code to carry the chat to a phone. */
+function snugDesk() {
+  return window.innerWidth >= 900 && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+
+/** The row of pills sits left of the pills already over the chat (Your questions, Find, Files), whichever show.
+ * @param {HTMLElement} bar */
+function snugPlace(bar) {
+  bar.style.right = '';
+  var cs = getComputedStyle(bar);
+  if (bar.hidden || cs.position !== 'absolute') return;
+  var parent = bar.offsetParent;
+  if (!parent) return;
+  var left = Infinity;
+  ['myQuestions', 'chatFindBar', 'chatFilesBar'].forEach(function (id) {
+    var other = $(id);
+    if (!other || other.hidden || other.parentNode !== bar.parentNode || getComputedStyle(other).position !== 'absolute') return;
+    other.querySelectorAll(':scope > .ctl, :scope > button').forEach(function (b) {
+      var r = b.getBoundingClientRect();
+      if (r.width) left = Math.min(left, r.left);
+    });
+  });
+  if (left === Infinity) return;
+  bar.style.right = Math.max(8, Math.round(parent.getBoundingClientRect().right - left + 6)) + 'px';
+}
+
+/** A list under the row of pills, inside the chat's own room: right to its right edge, never under a fork's rail.
+ * @param {HTMLElement} bar @param {HTMLElement} list @param {number} most */
+function snugListPlace(bar, list, most) {
+  var col = bar.closest('.col-chat') || document.body;
+  var cr = col.getBoundingClientRect();
+  var start = cr.left + 12;
+  var strip = $('readingStrip');
+  if (strip && !strip.hidden && strip.getBoundingClientRect().width) start = Math.max(start, strip.getBoundingClientRect().left);
+  var end = Math.min(cr.right - 8, window.innerWidth - 8);
+  var br = bar.getBoundingClientRect();
+  list.style.right = Math.round(br.right - end) + 'px';
+  list.style.width = Math.max(200, Math.min(most, Math.round(end - start))) + 'px';
+}
+
+if (snugOn('chat_days') || snugOn('phone_qr')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentNode) return;
+    var bar = el('div', 'calm-myq fond-files-bar snug-bar');
+    bar.id = 'snugBar';
+    bar.hidden = true;
+    tr.parentNode.insertBefore(bar, tr);
+    /** @type {HTMLElement | null} */
+    var days = null;
+    /** @type {HTMLElement | null} */
+    var dlist = null;
+    if (snugOn('chat_days')) {
+      days = el('button', 'ctl small', 'Days');
+      days.id = 'chatDaysBtn';
+      /** @type {HTMLButtonElement} */ (days).type = 'button';
+      days.title = 'The days this chat was written on, to go to one';
+      days.setAttribute('aria-expanded', 'false');
+      days.setAttribute('aria-controls', 'chatDaysList');
+      dlist = el('div', 'calm-myq-list fond-files');
+      dlist.id = 'chatDaysList';
+      dlist.setAttribute('role', 'region');
+      dlist.setAttribute('aria-label', 'Days in this chat');
+      dlist.hidden = true;
+      bar.append(days, dlist);
+      var dl = dlist;
+      days.addEventListener('click', function () {
+        if (!dl.hidden) { daysClose(); return; }
+        daysDraw();
+        dl.hidden = false;
+        snugListPlace(bar, dl, 360);
+        /** @type {HTMLElement} */ (days).setAttribute('aria-expanded', 'true');
+        var first = /** @type {HTMLElement | null} */ (dl.querySelector('.fond-file'));
+        if (first) first.focus();
+      });
+    }
+    /** @type {HTMLElement | null} */
+    var phone = null;
+    /** @type {HTMLElement | null} */
+    var plist = null;
+    if (snugOn('phone_qr')) {
+      phone = el('button', 'ctl small', 'On your phone');
+      phone.id = 'phoneQrBtn';
+      /** @type {HTMLButtonElement} */ (phone).type = 'button';
+      phone.title = 'A code your phone\'s camera reads, to open this chat there';
+      phone.setAttribute('aria-expanded', 'false');
+      phone.setAttribute('aria-controls', 'phoneQrBox');
+      plist = el('div', 'calm-myq-list snug-qr');
+      plist.id = 'phoneQrBox';
+      plist.setAttribute('role', 'region');
+      plist.setAttribute('aria-label', 'This chat on your phone');
+      plist.hidden = true;
+      bar.append(phone, plist);
+      var pl = plist;
+      phone.addEventListener('click', function () {
+        if (!pl.hidden) { pl.hidden = true; /** @type {HTMLElement} */ (phone).setAttribute('aria-expanded', 'false'); return; }
+        daysClose();
+        var path = location.pathname + location.search;
+        pl.textContent = '';
+        var img = /** @type {HTMLImageElement} */ (el('img', 'snug-qr-pic'));
+        img.alt = 'A QR code of this chat\'s address';
+        fetch('/api/first-snug/qr?path=' + encodeURIComponent(path), { credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (got) {
+            if (got && got.qr) { img.src = got.qr; if (got.address) addr.textContent = got.address; return; }
+            img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.'));
+          })
+          .catch(function () { img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.')); });
+        var addr = el('p', 'snug-qr-addr', location.origin + path);
+        pl.append(el('p', 'snug-qr-head', 'Open this chat on your phone'), img,
+          el('p', 'fond-files-say', 'Point your phone\'s camera at the code and press the link it shows. Sign in there once if it asks; you land in this same chat.'),
+          addr);
+        // An address only this computer knows cannot be opened from a phone: say so rather than let the code fail there.
+        if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
+          pl.appendChild(el('p', 'fond-files-say snug-qr-local', 'This is this computer\'s own address, which a phone cannot open. Open Rouh by its usual address here, and the code will work.'));
+        }
+        pl.hidden = false;
+        snugListPlace(bar, pl, 300);
+        /** @type {HTMLElement} */ (phone).setAttribute('aria-expanded', 'true');
+        snugUsed('phone_qr', 'shown', path.slice(0, 80));
+      });
+    }
+    var close = function () {
+      daysClose();
+      if (plist) { plist.hidden = true; if (phone) phone.setAttribute('aria-expanded', 'false'); }
+    };
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var open = (dlist && !dlist.hidden) || (plist && !plist.hidden);
+      if (!open) return;
+      e.preventDefault();
+      var back = dlist && !dlist.hidden ? days : phone;
+      close();
+      if (back) back.focus();
+    }, true);
+    document.addEventListener('pointerdown', function (e) {
+      if (e.target instanceof Node && !bar.contains(e.target)) close();
+    }, true);
+    var draw = function () {
+      var n = days ? daysHere().length : 0;
+      if (days) days.hidden = n < 2;
+      if (days) days.textContent = 'Days (' + n + ')';
+      var desk = snugDesk() && !!(CHATS && CHATS.active);
+      if (phone) phone.hidden = !desk;
+      bar.hidden = !(days && !days.hidden) && !(phone && !phone.hidden);
+      if (bar.hidden) close();
+      snugPlace(bar);
+    };
+    var later = 0;
+    var soon = function () { window.clearTimeout(later); later = window.setTimeout(draw, 400); };
+    new MutationObserver(function (list) {
+      // Its own lists opening are not the chat changing.
+      if (list.every(function (m) { return bar.contains(/** @type {Node} */ (m.target)); })) return;
+      soon();
+    }).observe(tr.parentNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('resize', soon);
+    draw();
   }());
 }

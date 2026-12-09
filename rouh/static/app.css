@@ -14139,3 +14139,33 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .browser-pairs .bp-words { flex: 0 1 auto; }
 .browser-pairs .bp-lead-short { display: none; }
 @media (max-width: 600px) { .browser-pairs .bp-lead { display: none; } .browser-pairs .bp-lead-short { display: inline; } .browser-pairs { padding-left: 150px; } }
+
+/* night 67: rouh/build_neat.py and rouh/first_snug.py */
+.neat-req-head { margin-top: 8px; font-weight: 600; }
+.neat-at-list { margin-top: 6px; max-height: 300px; overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); }
+.neat-at-list[hidden] { display: none; }
+.neat-at-item { gap: 10px; min-width: 0; cursor: pointer; }
+.neat-at-name { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; flex: none; }
+.neat-at-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snug-bar { gap: 6px; }
+.snug-bar > [hidden] { display: none; }
+.snug-day { display: grid; gap: 1px; }
+.snug-qr { padding: 12px; }
+.snug-qr-head { margin: 0 0 8px; font-weight: 600; font-size: 14px; }
+.snug-qr-pic { display: block; width: 200px; height: 200px; margin: 0 auto 8px; border-radius: 8px; background: #fff; }
+.snug-qr-addr { margin: 4px 4px 0; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.snug-file { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-m, 12px);
+  background: var(--panel); color: var(--text); display: none; }
+.snug-file[open] { display: flex; flex-direction: column; }
+.snug-file::backdrop { background: rgba(0, 0, 0, 0.55); }
+.snug-file-head, .snug-file-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+.snug-file-head { border-bottom: 1px solid var(--line-soft); }
+.snug-file-foot { border-top: 1px solid var(--line-soft); justify-content: flex-end; flex-wrap: wrap; }
+.snug-file-name { flex: 1; min-width: 0; margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.snug-file-head .ctl, .snug-file-foot .ctl { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.snug-file-size { margin-right: auto; font-size: 13px; color: var(--dim); }
+.snug-file-body { flex: 1; min-height: 0; overflow: auto; }
+.snug-file-text { margin: 0; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
+.snug-file-pdf { display: block; width: 100%; height: min(70dvh, 900px); border: 0; background: #fff; }
+.snug-file-say { margin: 0; padding: 20px 16px; color: var(--dim); }
+.col-chat:has(#snugBar:not([hidden])) .reading-strip { max-width: calc(100% - 300px); }
