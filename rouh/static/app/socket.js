@@ -29,7 +29,7 @@ import { applyChats, chatById, CHATS, forkHold, forkKeptStale, forkPark, forkRef
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
   findMsgReveal } from 'app/search.js';
 import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH } from 'app/address.js';
-import { boxLeave, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, showDictation, voiceKeyed } from 'app/controls.js';
+import { boxLeave, dictated, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, showDictation, voiceKeyed } from 'app/controls.js';
 import { onClip, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
 import { notify, noteBuild, noticesHeard } from 'app/notices.js';
@@ -1080,6 +1080,10 @@ function handleMessage(m) {
       break;
     case 'dictation':
       // The server confirming the switch; the button already shows it.
+      break;
+    case 'dictated':
+      // What was dictated, written out: into the box, not sent (app/controls.js).
+      dictated(m.text || '');
       break;
     case 'recall':
       // What Master's look-ups are doing for the person's message, drawn in

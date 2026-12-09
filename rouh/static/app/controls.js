@@ -57,8 +57,8 @@ function showDictation(on) {
   var b = $('dictateBtn');
   if (b) {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    b.title = on ? 'Finish (Ctrl+Shift+Space): Rouh answers the whole of it'
-                 : 'Dictate (Ctrl+Shift+Space): press, say it all, press again when you have finished. Pauses never end your turn.';
+    b.title = on ? 'Finish (Ctrl+Shift+Space): what you said goes into the box, for you to send'
+                 : 'Dictate (Ctrl+Shift+Space): press, say it all, press again: Rouh writes it into the box. Pauses never end it.';
   }
   var label = $('dictateLabel');
   if (label) label.textContent = on ? 'Finish' : 'Dictate';
@@ -80,13 +80,50 @@ function setDictation(on) {
   send({ type: 'dictation', on: on });
   if (on) {
     // Dictation holds the utterance open itself and nothing but the hard
-    // cap closes it.
+    // cap closes it. Something already being said to the voice conversation
+    // is ended as that, so the dictated words start an utterance of their own
+    // (it is the utterance's start that says its words go into the box).
+    if (A.utterance) endUtterance('stop');
     A.held = true;
-    if (!A.utterance) beginUtterance();
+    beginUtterance();
   } else {
     A.held = false;
     endUtterance('released');
+    // A microphone Dictate opened for itself closes with it: dictating never
+    // leaves the voice conversation on (Petar, 9 December 2026: "There is a
+    // crappy bug that turns on also the live talk, which is not something I
+    // want"). One the person had already opened for the conversation stays.
+    if (dictMic) { dictMic = false; releaseMic(); micSays(); }
   }
+}
+
+//: Whether the microphone open now was opened by Dictate alone, so Finish
+//: closes it again. The voice conversation taking it over (`setMic`) clears it.
+var dictMic = false;
+
+/** What was dictated, back from the server (`dictated`): put into the box at
+    the cursor, never sent, so the person reads it and sends it themselves.
+    @param {string} text */
+function dictated(text) {
+  text = String(text || '').trim();
+  if (S.state === 'thinking' && !S.busy) setState('idle');
+  if (!text) {
+    notify('Nothing was heard while you were dictating. Try again a little closer to the microphone.');
+    return;
+  }
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box) return;
+  var mine = document.activeElement === box;
+  var at = mine ? box.selectionStart : box.value.length;
+  var end = mine ? box.selectionEnd : at;
+  var before = box.value.slice(0, at), after = box.value.slice(end);
+  var lead = before && !/\s$/.test(before) ? ' ' : '';
+  var tail = after && !/^\s/.test(after) ? ' ' : '';
+  box.value = before + lead + text + tail + after;
+  var caret = (before + lead + text).length;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.focus();
+  try { box.setSelectionRange(caret, caret); } catch (e) {}
 }
 
 // Pressing Dictate is asking to be listened to, so it is one of the two
@@ -95,7 +132,48 @@ function setDictation(on) {
 // which owns that decision for both of them.
 function toggleDictation() {
   if (S.dictating) { setDictation(false); return; }
-  withMic(function () { setDictation(true); });
+  // The voice conversation already has the microphone: dictate on it, and it
+  // stays the conversation's when Finish is pressed.
+  if (S.micReady) { setDictation(true); return; }
+  // Otherwise Dictate opens one for itself and does not turn the voice
+  // conversation on: `S.muted` stays as it is, the microphone button keeps
+  // saying the conversation is off, and Finish closes it again (`dictMic`).
+  if (!S.voiceKey) { voiceNeedsKey(); return; }
+  micTrouble = '';
+  dictMic = true;
+  acquireMic().then(function () {
+    if (dictMic && S.micReady) setDictation(true);
+  }, function (err) {
+    if (!dictMic) return;
+    dictMic = false;
+    releaseMic();
+    micSays();
+    dictationRefused(err);
+  });
+}
+
+/** Dictate could not open a microphone: said in plain words, on the screen, with the box to type in
+    as the one thing to press. It says nothing on the voice conversation's button, which was never
+    pressed: a retry offered there would look like starting the conversation the person did not want.
+    @param {any} err */
+function dictationRefused(err) {
+  var name = err && err.name;
+  var title = name === 'NotAllowedError' || name === 'SecurityError'
+    ? 'Dictate cannot use the microphone: this browser is blocking it for Rouh.'
+    : name === 'NotFoundError' || name === 'OverconstrainedError'
+      ? 'Dictate found no microphone on this device.'
+      : name === 'NotReadableError'
+        ? 'Dictate cannot use the microphone: another app is holding it.'
+        : 'Dictate could not open the microphone.';
+  var body = name === 'NotAllowedError' || name === 'SecurityError'
+    ? 'Allow the microphone for this site in the browser\'s settings, then press Dictate again. Typing still works.'
+    : name === 'NotFoundError' || name === 'OverconstrainedError'
+      ? 'Connect a microphone or headset, then press Dictate again. Typing still works.'
+      : name === 'NotReadableError'
+        ? 'Close the other app using it, then press Dictate again. Typing still works.'
+        : 'Press Dictate to try again. Typing still works.';
+  notify(title, { tone: 'error', body: body, details: err && err.message ? String(err.message) : '',
+    action: { label: 'Type instead', run: function () { var box = $('input'); if (box) box.focus(); } } });
 }
 
 var dictateBtn = $('dictateBtn');
@@ -1695,6 +1773,9 @@ function setMic(muted) {
   }
   // Turning the microphone off mid-dictation is being done with it.
   if (muted && S.dictating) setDictation(false);
+  // The voice conversation opened while dictating takes the microphone over,
+  // so Finish leaves it open.
+  if (!muted) dictMic = false;
   S.muted = muted;
   if (muted) {
     releaseMic();
@@ -1729,7 +1810,7 @@ var micTrouble = '';
 function micSays() {
   var mb = $('micBtn');
   if (!mb || mb.disabled) return;
-  var opening = !!MIC.opening && !S.micReady;
+  var opening = !!MIC.opening && !S.micReady && !dictMic;
   var on = S.micReady && !S.muted;
   mb.classList.toggle('off', !on);
   mb.classList.toggle('opening', opening);
@@ -2402,7 +2483,7 @@ if (window.ResizeObserver) {
   }).observe(transcriptEl(), { childList: true });
 }
 
-export { boxBack, boxLeave, boxSent, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { boxBack, boxLeave, boxSent, dictated, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

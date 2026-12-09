@@ -53,6 +53,8 @@ export interface ServerMessages {
   retry: { root: any; version: any; text: any; turn_id: any; chat: any; };
   version_picked: { root: any; version: any; versions: any; edited: any; messages: any[]; chat: any; };
   dictation: { on: any; };
+  /** What was dictated, written out for the box and never asked (`Session` `into_box`); '' when nothing was heard. */
+  dictated: { text: string; };
   tool_start: { id: any; name: any; input: any; what: any; detail: any; orb_only?: boolean; };
   /** What Synapse Master's look-ups did for one of the person's messages: its whole timeline, sent whenever it changes (`rouh/recalling.py`). */
   recall: { timeline: RecallTimeline; msg: number | null; note: boolean; turn_id?: any; chat?: any; };
@@ -186,7 +188,7 @@ export interface ServerMessages {
 export interface ClientMessages {
   hello: { client: any; chat?: any; /** The device's time zone, the person's clock (`rouh/clock.py`). */ tz?: string;
     /** Where the tab's strip of forks around that chat ends, or '' (`forks.strip`). */ strip?: string; };
-  speech_start: {};
+  speech_start: { /** Dictated: the words go into the box, not to Rouh (`dictated`). */ into_box?: boolean; };
   speech_end: { discard?: any; finish?: any; };
   interrupt: {};
   dictation: { on: any; };

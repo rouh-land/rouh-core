@@ -5831,6 +5831,9 @@ class Session:
         #: While it is on, nothing they pause on ends their turn, so nothing
         #: waits on a clock either - Finish is what answers.
         self.dictating = False
+        #: Whether the utterance being heard is dictation for the box (`speech_start` `into_box`):
+        #: its words go back as `dictated` and nothing is asked.
+        self.into_box = False
         #: Whether this tab has the Live browser open, which is what decides
         #: whether its screen is sent here (`browsing.Desk`).
         self.web_watching = False
@@ -7167,6 +7170,7 @@ class Session:
             # deliberate interruption or something that was actually said.
             self.buffer = bytearray()
             self.capturing = True
+            self.into_box = bool(msg.get("into_box"))
             if not self.a_turn_is_running():
                 await self.state("listening")
             if config.use_realtime_stt and ears.ready:
@@ -7180,6 +7184,7 @@ class Session:
         elif kind == "speech_end":
             self.turn_times = {"speech_end": time.monotonic()}
             self.capturing = False
+            into_box, self.into_box = self.into_box, False
             pcm = bytes(self.buffer)
             self.buffer = bytearray()
             if msg.get("discard"):
@@ -7221,11 +7226,19 @@ class Session:
                 elif not text:
                     log.info("heard %.1fs of audio with no words in it", len(pcm) / 32000)
             elif pcm:
-                if not self.a_turn_is_running():
+                if not self.a_turn_is_running() and not into_box:
                     await self.state("thinking")
                 text = await self._transcribe_batch(pcm)
             else:
                 text = ""
+
+            if into_box:
+                # Dictation: the words go into the box on this tab, for the person to read and send.
+                # Nothing is asked, answered or put in the conversation (Petar, 9 December 2026).
+                await self.emit({"type": "dictated", "text": text})
+                if not self.a_turn_is_running():
+                    await self.state("idle")
+                return
 
             if not text:
                 if self.device is not None:
@@ -7988,6 +8001,9 @@ class Session:
                 self.live = None
 
     async def _on_partial(self, text: str) -> None:
+        # Dictation's words are not said to the conversation, even half heard: they go into the box.
+        if self.into_box:
+            return
         await self.emit({"type": "stt", "text": text, "final": False})
 
     async def _transcribe_batch(self, pcm: bytes) -> str:

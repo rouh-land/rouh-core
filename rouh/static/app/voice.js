@@ -188,7 +188,8 @@ function onMicFrame(pcm, rms) {
   while (A.ring.length > cap) A.ring.shift();
 
   if (A.note) { A.note.push(pcm); return; }
-  if (S.muted || !S.micReady) return;
+  // Dictation listens with the voice conversation off: its microphone is its own.
+  if ((S.muted && !S.dictating) || !S.micReady) return;
 
   // Nothing counts as speech until the room has been measured. Dictation
   // is exempt: that is a person saying they are talking now.
@@ -230,7 +231,9 @@ function beginUtterance() {
   T.typed = null;
   debug.utterances++;
 
-  if (S.state === 'speaking') {
+  // Dictating into the box is not talking to Rouh: an answer being spoken goes
+  // on, and nothing running is stopped.
+  if (S.state === 'speaking' && !S.dictating) {
     // Barge-in: kill what is queued before anything else, then tell the server.
     stopPlayback();
     send({ type: 'interrupt' });
@@ -239,7 +242,8 @@ function beginUtterance() {
   }
 
   setState('listening');
-  send({ type: 'speech_start' });
+  // Dictated words go into the box rather than to Rouh (`dictated`, app/controls.js).
+  send(S.dictating ? { type: 'speech_start', into_box: true } : { type: 'speech_start' });
 
   for (var i = 0; i < A.ring.length; i++) {
     if (sendBinary(A.ring[i].buffer) && i < A.ring.length - 1) debug.prerollFrames++;
@@ -274,7 +278,9 @@ function endUtterance(why, silent) {
     // so the whole of what they have said is answered rather than judged
     // for whether they had finished (rouh/turnmarks.py).
     send({ type: 'speech_end', finish: why === 'released' });
-    setState('thinking');
+    // Finish puts the words into the box and asks nothing, so nothing is thought about.
+    if (why !== 'released') setState('thinking');
+    else if (S.state === 'listening') setState('idle');
   }
 }
 
