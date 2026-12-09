@@ -785,7 +785,10 @@ DATA_DIR, WORKSPACE = DATA + "/rouh", DATA + "/workspace"
 ONE_RUN, HOME = "/one-run", "/worker-home"
 FILES_DIR = ONE_RUN + "/files"
 places = {TOP + "/data/": DATA_DIR, TOP + "/workspace/": WORKSPACE, TOP + "/files/": FILES_DIR,
-          TOP + "/worker/home/": HOME}
+          TOP + "/worker/home/": HOME,
+          # The worker's files with long names in a copy made before 9 December 2026, 13:30 UTC (bundle
+          # versions 3 and 4), which kept their name in the worker's own tar, home/..., at the top.
+          "home/": HOME}
 names = {DATA_DIR: "data", WORKSPACE: "workspace", FILES_DIR: "files", HOME: "worker"}
 # An absolute link is made again only when it points where that part's own container keeps what it
 # points at: Rouh's data (/data), the store of files (/run/one/files), the worker's home and /run/one.

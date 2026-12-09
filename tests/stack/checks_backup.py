@@ -54,7 +54,12 @@ FILE, TEXT = "/data/rouh/attachments/stack-test/kept.txt", "a file of the Rouh, 
 AS_ROUH = "cd /code && export ROUH_ENCRYPTION_KEY=\"$(tr -d '\\r\\n' < /keys/encryption.key)\"; "
 #: The worker's part (one/backup.py): what each is, where the worker keeps it, and what it holds.
 SESSION = "/home/rouh/.claude/projects/-home-rouh-runs-free-chat-1-chat-5ac0ffee0001/0f1e2d3c-stack-test.jsonl"
+#: A session at a path past 100 characters, as a run's real ones are: until 9 December 2026 such a file
+#: went into the copy outside the worker's part and was not brought back (rouh/bundle.py, _worker_into).
+LONG_SESSION = ("/home/rouh/.claude/projects/-home-rouh-runs-0f1e2d3c-a-run-with-a-long-name-as-runs-have-"
+                "them/0f1e2d3c-1111-2222-3333-444455556666.jsonl")
 WORKER_KEPT = ((SESSION, '{"type":"user","message":"a chat to carry on"}'),
+               (LONG_SESSION, '{"type":"user","message":"a run with a long path"}'),
                ("/home/rouh/one-data/free-chat/prompts/chat-5ac0ffee0001.txt", "the chat's own words"),
                ("/home/rouh/.claude/cache/left-out.txt", "a cache, never in a copy"))
 DROPPED, DROPPED_TEXT = "/run/one/files/chats/chat-5ac0ffee0001/dropped.txt", "a file dropped into a chat"

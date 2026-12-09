@@ -502,6 +502,11 @@ def _worker_into(t: tarfile.TarFile, worker) -> dict:
             m.name = f"{WORKER}/{name}"
             if m.islnk():
                 m.linkname = f"{WORKER}/{m.linkname}"
+            # A long name comes in the pax header too, and tarfile writes the header's over m.name: so
+            # until 9 December 2026 every file with a path past 100 characters (3.4 GB of .claude's
+            # sessions) went into the copy as home/..., outside the worker's part (task 225).
+            m.pax_headers.pop("path", None)
+            m.pax_headers.pop("linkpath", None)
             _plain(m)
             t.addfile(m, part.extractfile(m) if m.isfile() else None)
             n += 1
