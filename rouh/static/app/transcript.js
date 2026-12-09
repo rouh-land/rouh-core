@@ -12,9 +12,9 @@ import { S, send } from 'app/socket.js';
 import { ADDR } from 'app/address.js';
 import { PB, readAloud, stopPlayback } from 'app/playback.js';
 import { ANSWER_HELD, answerHeldGo, cardsUnpark, footnotes, goToAddress, renderBlock, resetCanvas, resetStreamCards, svgEl } from 'app/cards.js';
-import { copyText, growToLines } from 'app/runs.js';
+import { copyText, growToLines, threadName } from 'app/runs.js';
 import { findShow } from 'app/search.js';
-import { CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
+import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, forkKeys, forkMarksDraw, FORKS, keysHintPaint, sendKeys } from 'app/chats.js';
 import { screenHeight } from 'app/controls.js';
 import { drawTurnFiles, isDrawn } from 'app/attachments.js';
 import { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove } from 'app/turnline.js';
@@ -406,6 +406,67 @@ function drawWords(node, text) {
   // left as they typed them.
   var turn = node.closest && node.closest('.turn');
   if (!turn || !turn.classList.contains('user')) taskRefs(node);
+  // A chat's link, pasted or written, by its name (`chatRefs`), in either's words.
+  chatRefs(node);
+}
+
+/* ---------- a chat's link, as its name ------------------------------------
+
+   Petar, 9 December 2026: every chat's dots copy its link, to paste into
+   another chat and say "look at that chat" (`copyChatLink`). Pasted, the long
+   address is drawn as the chat's icon and its name, one link that opens it;
+   Rouh reads that chat before it answers (`rouh/chat_refs.py`). Only an
+   address on the name this page is on, and only a chat this page knows: any
+   other stays as it was written. */
+var CHAT_LINK = /https?:\/\/[^\s<>()"'`\/]+\/chat\/([A-Za-z0-9_-]{1,80})(?![\w-])\/?/g;
+
+/** @param {Element} root */
+function chatRefs(root) {
+  if (!root || !root.querySelectorAll || !CHATS) return;
+  var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  var hits = [], node;
+  while ((node = walk.nextNode())) {
+    if ((node.nodeValue || '').indexOf('/chat/') < 0) continue;
+    if (node.parentElement && node.parentElement.closest('a, code, pre, button, .tool')) continue;
+    hits.push(node);
+  }
+  hits.forEach(function (text) {
+    var said = text.nodeValue || '', parts = document.createDocumentFragment(), last = 0, any = false, m;
+    CHAT_LINK.lastIndex = 0;
+    while ((m = CHAT_LINK.exec(said))) {
+      var url;
+      try { url = new URL(m[0]); } catch (err) { continue; }
+      if (url.host !== location.host) continue;
+      var chat = chatById(decodeURIComponent(m[1]));
+      if (!chat) continue;
+      parts.appendChild(document.createTextNode(said.slice(last, m.index)));
+      parts.appendChild(chatRefLink(chat));
+      last = m.index + m[0].length;
+      any = true;
+    }
+    if (!any || !text.parentNode) return;
+    parts.appendChild(document.createTextNode(said.slice(last)));
+    text.parentNode.replaceChild(parts, text);
+  });
+}
+
+function chatRefLink(chat) {
+  var a = /** @type {HTMLAnchorElement} */ (el('a', 'task-ref chat-ref'));
+  var addr = '/chat/' + encodeURIComponent(chat.id);
+  linkTo(a, addr);
+  var name = threadName(chat) || 'A chat';
+  a.title = 'The chat ' + name;
+  var mark = el('span', 'task-ref-icon');
+  mark.setAttribute('aria-hidden', 'true');
+  mark.appendChild(RouhMenu.svg('chat'));
+  a.appendChild(mark);
+  a.appendChild(el('span', 'task-ref-name', name));
+  a.addEventListener('click', function (e) {
+    if (browserTakes(e)) return;
+    e.preventDefault();
+    goToAddress(addr);
+  });
+  return a;
 }
 
 // The words a bubble holds, as they were written.

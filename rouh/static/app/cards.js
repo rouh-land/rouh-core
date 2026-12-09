@@ -4558,12 +4558,27 @@ function taskPageAct(frame, m) {
           'drop_file', 'mine', 'not_mine', 'rouhs', 'pdf', 'cards', 'slack_unlink',
           'slack_remove', 'check_sources', 'doc_changes', 'doc_names', 'doc_on_page', 'doc_add',
           'doc_comments', 'doc_comments_apply', 'deck_rehearse', 'deck_picture', 'deck_rehearsed', 'doc_attach',
-          'retitle', 'to_send', 'open_item', 'task_time', 'live'].indexOf(m.act) === -1) {
+          'retitle', 'to_send', 'open_item', 'task_time', 'live', 'link'].indexOf(m.act) === -1) {
     projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that task from here.' });
     return;
   }
   // A chat's own dots on this page (`objectindex._chat_line`).
   if (m.chat) {
+    // Copy link: the chat's own address, to paste into another chat (`copyChatLink`). Copied
+    // here, in the press the frame handed up, which a browser still counts as the person's own.
+    if (m.act === 'link') {
+      var chatId = String(m.chat);
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(chatId)) {
+        projectSay(frame, m.id, { ok: false, error: 'That is not a chat.' });
+        return;
+      }
+      copyText(location.origin + '/chat/' + encodeURIComponent(chatId)).then(function () {
+        projectSay(frame, m.id, { ok: true });
+      }).catch(function (err) {
+        projectSay(frame, m.id, { ok: false, error: err.message || 'This browser would not copy it.' });
+      });
+      return;
+    }
     if (['pdf', 'cards', 'pin', 'unpin', 'delete'].indexOf(m.act) === -1) {
       projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that chat from here.' });
       return;

@@ -992,8 +992,12 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
     # (`to_input`).
     from .brain import late_memory, memory_for_turn
     found, remembered = await memory_for_turn(session_id, seeds, recall, began or time.monotonic())
+    # Another chat the person's message names by its link or id, read now (`rouh/chat_refs.py`).
+    from . import chat_refs
+
+    named = await asyncio.to_thread(chat_refs.block, brain.memory, brain.cfg, session_id, user_content)
     system = await asyncio.to_thread(brain._system, plan, openai=model or True, seeds=found,
-                                     recall=remembered)
+                                     recall=remembered, named=named)
     instructions = system[0]["text"]
     clock = "\n\n".join(block["text"] for block in system[1:])
     notes = ""

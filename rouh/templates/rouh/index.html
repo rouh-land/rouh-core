@@ -1111,6 +1111,12 @@ with {% asset %}, which gives it its hashed address.
         <div id="chatMenu" class="menu crumb-menu" role="menu" hidden>
           <button id="renameChatBtn" class="menu-item" type="button" role="menuitem"
                   data-icon="rename">Rename</button>
+          {% comment %} The chat's own address, to paste into another chat and say "look
+               at that chat" (Petar, 9 December 2026). On every chat, General
+               included; pasted into a chat, Rouh reads the one it names before
+               it answers (`rouh/chat_refs.py`). {% endcomment %}
+          <button id="copyChatLinkBtn" class="menu-item" type="button" role="menuitem"
+                  data-icon="link" data-stay>Copy link</button>
           {% comment %} A chat belongs to a project or to a task, or to nothing, which
                is the default and is not a state to be tidied up. {% endcomment %}
           <button id="ownChatBtn" class="menu-item" type="button" role="menuitem"
@@ -1794,6 +1800,11 @@ with {% asset %}, which gives it its hashed address.
         <button id="shareOpenItem" class="menu-item" type="button" role="menuitem"
                 aria-haspopup="dialog" aria-controls="sharePanel"
                 data-icon="share">Share this page</button>
+        {% comment %} The open chat's own address, as on its three dots (`copyChatLink`): a person
+             after a link to the conversation looks for it under Share as often as on the chat
+             (a tester, 9 December 2026). Only while a chat is open beside the page. {% endcomment %}
+        <button id="shareChatLink" class="menu-item" type="button" role="menuitem"
+                data-icon="link" data-stay hidden>Copy the chat's link</button>
         <div id="pdfSection" hidden>
           <hr class="menu-rule">
           <div class="menu-head" id="pdfHead">PDF</div>
@@ -5926,6 +5937,9 @@ with {% asset %}, which gives it its hashed address.
           data-icon="pin">Pin</button>
   <button class="menu-item" type="button" role="menuitem" data-do="rename"
           data-icon="rename">Rename</button>
+  {# A chat's own address, as on the chat's own dots (`copyChatLink`). #}
+  <button class="menu-item" type="button" role="menuitem" data-do="link" id="rowMenuLink"
+          data-icon="link" hidden>Copy link</button>
   <button class="menu-item" type="button" role="menuitem" data-do="project"
           id="rowMenuProject" aria-haspopup="menu" aria-expanded="false"
           aria-controls="rowProjects" data-icon="move" hidden>

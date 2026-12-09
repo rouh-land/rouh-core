@@ -353,11 +353,28 @@
       var dots = line && line.querySelector('.odots');
       if (!dots) { return; }
       dots.hidden = false;
-      itemMenus.push(window.RouhMenu.bind(dots, menu, { align: 'end' }));
+      var showMenu = window.RouhMenu.bind(dots, menu, { align: 'end' });
+      itemMenus.push(showMenu);
       Array.prototype.forEach.call(menu.querySelectorAll('[data-act]'), function (b) {
         b.addEventListener('click', function () {
           var act = b.getAttribute('data-act');
           if (act === 'rename') { itemRenameStart(line, dots); return; }
+          // Copy link (Petar, 9 December 2026): Rouh copies the chat's address, and the item says
+          // "Chat link copied" with a tick before the menu closes (`data-stay`, `copyChatLink` in Rouh).
+          if (act === 'link') {
+            tell(TASK, { act: 'link', chat: line.getAttribute('data-chat') || '' }, function () {
+              showMenu(false);
+            }, function () {
+              window.RouhMenu.label(b, 'Chat link copied');
+              window.RouhMenu.icon(b, 'check');
+              window.setTimeout(function () {
+                showMenu(false);
+                window.RouhMenu.label(b, 'Copy link');
+                window.RouhMenu.icon(b, 'link');
+              }, 1600);
+            });
+            return;
+          }
           var said = { act: act };
           ['item', 'chat', 'sub', 'name', 'title'].forEach(function (k) {
             var v = line.getAttribute('data-' + k);

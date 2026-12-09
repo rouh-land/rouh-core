@@ -815,10 +815,16 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
     # What a session started again because the one asked for was lost is told (`one/claude_live.py`).
     history = await asyncio.to_thread(_history_words, brain, session_id) if session and not bare else ""
     again = "" if bare else await asyncio.to_thread(_asked, brain, session_id, user_content, question.note)
+    # Another chat the person's message names by its link or id, read now (`rouh/chat_refs.py`).
+    from . import chat_refs
+
+    named = "" if bare else await asyncio.to_thread(chat_refs.block, brain.memory, brain.cfg, session_id,
+                                                    user_content)
     from . import rule_tiers
 
     rule_tiers.TURN.set({})
-    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered, asked=again)
+    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered, asked=again,
+                                     named=named)
     rules_text = blocks[0]["text"] if blocks else ""
     now_text = "\n\n".join(b["text"] for b in blocks[1:]) if len(blocks) > 1 else ""
     system = system_for(connection, opts) + "\n\n" + rules_text

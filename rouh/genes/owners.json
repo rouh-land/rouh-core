@@ -923,6 +923,7 @@
    "name": "Self-link resolution",
    "what": "Rouh recognizes links to its own pages and reads them directly as the signed-in person instead of fetching them over the web.",
    "files": [
+    "rouh/chat_refs.py",
     "rouh/rouhlinks.py"
    ]
   },

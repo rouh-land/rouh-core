@@ -6888,6 +6888,8 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .task-ref-num { margin-right: calc(0.3em / 0.82); font-size: 0.82em; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
 .task-ref-icon { margin-right: 0.3em; }
 .task-ref-icon img { width: 1.05em; height: 1.05em; vertical-align: -0.15em; border-radius: 3px; object-fit: cover; }
+/* A chat's link drawn by its name (`chatRefs`): the chat's own mark in the colour of the words. */
+.task-ref-icon svg { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--dim); }
 /* A list renderMarkdown drew (cards.js `mdList`). One written with blank
    lines between its items keeps that air, and what is indented under an
    item - a second paragraph, a list inside it - sits close under its words. */

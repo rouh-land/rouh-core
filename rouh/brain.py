@@ -1055,7 +1055,7 @@ class Brain:
 
     def _system(self, plan: toolsearch.Plan | None = None,
                 openai: bool | str = False, seeds: str = "", recall: str = "",
-                asked: str = "") -> list[dict]:
+                asked: str = "", named: str = "") -> list[dict]:
         """The system prompt as two blocks: the part that is the same for every
         turn, cached, and the clock after it, which is not.
 
@@ -1263,7 +1263,9 @@ class Brain:
                 # Whether Rouh may offer to draft a gene, as the person set it (`genedraft`).
                 (150, "Genes on the fly", "rouh/genedraft.py", lambda: _gene_drafts_line(chat)),
                 # A request typed again and again, offered once as scheduled work, and plain words.
-                (160, "Asked again, and plain words", "rouh/asked_again.py", lambda: asked)):
+                (160, "Asked again, and plain words", "rouh/asked_again.py", lambda: asked),
+                # Another chat the person's message names by its link or id, read before this answer.
+                (165, "Other chats the message names", "rouh/chat_refs.py", lambda: named)):
             turn.at(at)
             if demo.on_stage() and at not in _STAGE_CONTEXT:
                 # What only the person's own life fills in, left out on the stage (`rouh/demo.py`).
@@ -1691,11 +1693,19 @@ class Brain:
                                     if reads["rules"] and sealed is None else ""))
         if plain:
             again = (again + "\n\n" + plain) if again else plain
+        # Another chat the person's message names by its link or id, read now (`rouh/chat_refs.py`).
+        if sealed is None:
+            from . import chat_refs  # noqa: PLC0415 - read only on a turn that has one
+
+            named = await asyncio.to_thread(chat_refs.block, self.memory, self.cfg, session_id, user_content)
+        else:
+            named = ""
         # What this turn's message is told by tier, filled in as its prompt is put together (`rule_tiers`).
         from . import rule_tiers as _tiers
 
         _tiers.TURN.set({})
-        system = await asyncio.to_thread(self._system, plan, seeds=found, recall=remembered, asked=again)
+        system = await asyncio.to_thread(self._system, plan, seeds=found, recall=remembered, asked=again,
+                                         named=named)
         # The system prompt is only the part that is the same from one turn to the next. What is
         # true of this turn alone goes after the conversation, into the turn's first request
         # (`turn_context`), so nothing in front of the conversation changes between two messages.

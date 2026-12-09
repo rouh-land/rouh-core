@@ -174,6 +174,8 @@ declare var RouhMenu: {
   keys(menu: Element, e: KeyboardEvent): boolean;
   place(menu: HTMLElement, anchor: Element, how?: string): void;
   bind(button: Element | null, menu: Element | null, opts?: any): any;
+  /** One of the menus' icons, drawn in the colour of the words around it. */
+  svg(name: string): SVGElement;
 };
 
 /* The page keeps a little of its own state on the elements it draws, under

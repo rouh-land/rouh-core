@@ -5,7 +5,7 @@
  */
 import { askDelete, CANVAS, canvasChatsFollow, canvasOn, canvasTask, CLOCK, goalsViewing, goNow,
   openTaskThread, openUnder, ownerWords, projectById, projectParts, renderThreads, tasksFrame,
-  settingsViewing, startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName } from 'app/runs.js';
+  settingsViewing, startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName, copyChatLink } from 'app/runs.js';
 import { shared } from 'app/shared.js';
 import { $, el, linkFresh, linkTo, now } from 'app/helpers.js';
 import { tabChatKeep } from 'app/settings.js';
@@ -220,8 +220,10 @@ function showCrumb() {
     // Nor the main chat, Rouh, which is the system's own chat and has no
     // options at all for now (Petar, 4 November 2026, fr_ad19bb8be13e:
     // "main rouh has no options it is the main system chat"). A fork has
-    // the dots like any other chat, with Unlink on them.
-    menu.hidden = !chat || !!chat.draft || (chat.id === CHATS.general && !forkOf);
+    // the dots like any other chat, with Unlink on them. Since 9 December 2026 General has them
+    // too, with Copy link alone on them: "an option (for every chat) to somehow copy id or some
+    // kind of unique reference" (Petar).
+    menu.hidden = !chat || !!chat.draft;
     menu.title = name ? 'What you can do with “' + name + '”'
       : 'What you can do with this chat';
   }
@@ -260,6 +262,15 @@ function showCrumb() {
    * so Pin and Un-pin on it would both do nothing anybody could see, and
    * neither is offered. */
   var promote = $('promoteChatBtn'), pin = $('pinChatBtn'), unlink = $('unlinkChatBtn');
+  // General is the system's own chat, never renamed or moved: Copy link is all its dots hold.
+  var mainChat = !!chat && chat.id === CHATS.general && !forkOf;
+  if ($('renameChatBtn')) $('renameChatBtn').hidden = mainChat;
+  if ($('ownChatBtn')) $('ownChatBtn').hidden = mainChat;
+  var linkItem = $('copyChatLinkBtn');
+  if (linkItem) {
+    linkItem.title = 'Copy this chat\'s link. Paste it into another chat and Rouh reads this one'
+      + ' before it answers.';
+  }
   // Unlink is a fork's alone: it is the one thing hanging off another chat.
   if (unlink) {
     unlink.hidden = !forkOf;
@@ -3160,6 +3171,14 @@ $('renameChatBtn').addEventListener('click', function () {
   var said = window.prompt('What should this chat be called?', chat.title);
   if (said == null) return;
   send({ type: 'rename_chat', id: chat.id, title: said });
+});
+
+// Its own address, to paste into another chat (`copyChatLink`): straight from the press, so an
+// iPhone lets it reach the clipboard.
+$('copyChatLinkBtn').addEventListener('click', function () {
+  var chat = chatById(CHATS.active);
+  if (!chat || chat.draft) { chatMenuShow(false); return; }
+  copyChatLink(chat.id, $('copyChatLinkBtn'), function () { chatMenuShow(false); });
 });
 
 /* "This one is work."

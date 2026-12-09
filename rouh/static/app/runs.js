@@ -485,6 +485,36 @@ function copyText(text) {
   return copyTheOldWay(text);
 }
 
+/* A chat's own address, copied, to paste into another chat and say "look at that chat" (Petar,
+   9 December 2026). The whole address, on the name this page is on, so it opens the chat from
+   anywhere and Rouh reads it when it is pasted (`rouh/chat_refs.py`). Called straight from the
+   press, so Safari on an iPhone lets the clipboard be written.
+
+   It says so on the item that was pressed, "Chat link copied" with a tick, and then the menu closes
+   (`close`): a notice at the top of the screen can sit under another one, and the item is where
+   the person is looking. */
+function copyChatLink(id, item, close) {
+  if (!id) { if (close) close(); return; }
+  var link = location.origin + '/chat/' + encodeURIComponent(id);
+  copyText(link).then(function () {
+    if (!item) { notify('Chat link copied.', { tone: 'success', for: 3000 }); return; }
+    var name = item.querySelector('.menu-name');
+    var was = name ? name.textContent : 'Copy link';
+    RouhMenu.label(item, 'Chat link copied');
+    RouhMenu.icon(item, 'check');
+    item.classList.add('copied');
+    window.setTimeout(function () {
+      if (close) close();
+      RouhMenu.label(item, was);
+      RouhMenu.icon(item, 'link');
+      item.classList.remove('copied');
+    }, 1600);
+  }).catch(function (err) {
+    if (close) close();
+    notify(err.message, { tone: 'error' });
+  });
+}
+
 function copyTheOldWay(text) {
   return new Promise(function (resolve, reject) {
     var box = document.createElement('textarea');
@@ -4140,6 +4170,8 @@ function rowMenuShow(on, spec, dots) {
   // Every card it drew, side by side on the canvas: a chat's, and only a
   // chat's (`drawnOpen`).
   $('rowMenuCards').hidden = spec.kind !== 'chat';
+  // A chat's own address, to paste into another chat (`copyChatLink`).
+  $('rowMenuLink').hidden = spec.kind !== 'chat';
   // A chat is the one thing here that is filed into a project by a link, so
   // it is the one thing offered a project. And there is nothing to remove
   // from until it is in one.
@@ -4439,6 +4471,11 @@ function rowMenuAct(what) {
   // nothing at all. Escape and a press anywhere else put it away.
   if (what === 'project') {
     rowPickShow(true, true);
+    return;
+  }
+  // Copy link says it worked on itself, and closes the menu after (`copyChatLink`).
+  if (what === 'link') {
+    copyChatLink(spec.id, $('rowMenuLink'), function () { rowMenuShow(false); });
     return;
   }
   rowMenuShow(false);
@@ -8563,6 +8600,8 @@ var shareMenuShow = RouhMenu.bind($('shareBtn'), $('shareMenu'), {
     if (sharePanelOpen()) { shareShut(); return false; }
     crumbMenuClose();
     RouhMenu.label($('shareOpenItem'), 'Share this ' + shareWord());
+    var open = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+    $('shareChatLink').hidden = !open || !!open.draft;
     // Who it is shared with is read as the menu opens, so it is there when Share is pressed.
     shareAsk();
     if (PDF.rel) pdfAsk();
@@ -8570,6 +8609,12 @@ var shareMenuShow = RouhMenu.bind($('shareBtn'), $('shareMenu'), {
   }
 });
 $('shareOpenItem').addEventListener('click', function () { shareMenuShow(false); shareOpen(); });
+// The open chat's own address (`copyChatLink`), said on the item before the menu closes.
+$('shareChatLink').addEventListener('click', function () {
+  var open = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+  if (!open || open.draft) { shareMenuShow(false); return; }
+  copyChatLink(open.id, $('shareChatLink'), function () { shareMenuShow(false); });
+});
 // A press inside the page on the canvas never reaches this document, so the
 // menu would stay open over it; the window losing the focus to that frame
 // is what says it happened.
@@ -20611,7 +20656,7 @@ export { WS, APPS, appsAddress, appsClose, appsOpen, appsViewing, applyObjects, 
   briefViewing, BROWSE_ROOT, browseGo, browserZone, CANVAS, canvasChatsFollow, canvasDoc,
   canvasLeftBehind, canvasLoad, canvasMessage, canvasOn, canvasStep, canvasStepPage, canvasTask,
   cardWasFiled, CLOCK, clockHeard, clockLoad, clockPost, clockShown, controlClose, controlOpen,
-  controlViewing, copyText, CRUMB_HOME, crumbLevels, delPlanned, drawCrumb, drawUnder,
+  controlViewing, copyChatLink, copyText, CRUMB_HOME, crumbLevels, delPlanned, drawCrumb, drawUnder,
   goalsClose, goalsOpen, goalsTake, goalsViewing, goNow, growToLines, locFind, locPermission,
   memoryAddress, memoryClose, memoryHeard, memoryOpen, memoryViewing, MEMORY, modelsLoad, movedTell, moveOpen, moveSend, askTaskName, OBJ, ONE, oneClose,
   oneIsOpen, oneOpen, oneOwnerPaint, oneSend, oneStartOpen, oneViewing, openOwner, openTaskThread, openUnder,

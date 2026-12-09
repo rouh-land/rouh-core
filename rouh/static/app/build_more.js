@@ -3188,8 +3188,10 @@ if (tidyOn('brief_kept') && TIDY.code && !FRAMED) {
 
 /* text_overlap */
 
-/** Where words lying over other words are not looked for: what floats over everything on purpose. */
-var OVERLAP_SKIP = CUT_SKIP + ', #ntList, .notices, .nt-card, .point-at-bar, .tidy-bar, [role="tooltip"], .tooltip, dialog, #sbScrim, .calm-myq-list, .slash-list';
+/** Where words lying over other words are not looked for: what floats over everything on purpose.
+ *  An open three-dot menu is one (9 December 2026): it lay over a message for the moment Copy link
+ *  says "Chat link copied", and the alarm about it landed on top of that very confirmation. */
+var OVERLAP_SKIP = CUT_SKIP + ', #ntList, .notices, .nt-card, .point-at-bar, .tidy-bar, [role="tooltip"], .tooltip, dialog, #sbScrim, .calm-myq-list, .slash-list, [role="menu"], .menu';
 
 /** The rectangles the words of a text node are drawn in, one per line. @param {Text} t */
 function wordRects(t) {

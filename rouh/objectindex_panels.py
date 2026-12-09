@@ -1141,7 +1141,10 @@ def _chat_line(row: str, chat, person) -> str:
     if page_pdf.on(getattr(person, "org_id", None)):
         parts.append(_PDF_ITEMS.format(what="chat"))
     pinned = bool(getattr(chat, "pinned", False))
-    parts.append(_menu_item("cards", "cards", "Cards")
+    # Copy link (Petar, 9 December 2026): the chat's own address, to paste into another chat, where
+    # Rouh reads it before it answers (`rouh/chat_refs.py`). It closes its menu once it has said so.
+    parts.append(_menu_item("link", "link", "Copy link").replace("<button ", "<button data-stay ", 1)
+                 + _menu_item("cards", "cards", "Cards")
                  + _menu_item("unpin" if pinned else "pin", "unpin" if pinned else "pin",
                               "Un-pin" if pinned else "Pin"))
     parts.append(_menu_item("delete", "delete", "Delete", danger=True))

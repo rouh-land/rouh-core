@@ -640,11 +640,16 @@ async def _folder_object(tools, kind: str, row, rest: str, fragment: str) -> Got
 
 
 async def _chat(tools, chat_id: str) -> Got:
-    memory = getattr(tools, "memory", None)
-    chat = await asyncio.to_thread(memory.chat, chat_id) if memory is not None else None
+    return await asyncio.to_thread(chat_text, getattr(tools, "memory", None), chat_id)
+
+
+def chat_text(memory, chat_id: str, most: int = 80) -> Got:
+    """One chat, its last `most` messages, as text boxed as a conversation's words. Sync; also what
+    a chat named in the person's own message is read with before Rouh answers (`chat_refs.py`)."""
+    chat = memory.chat(chat_id) if memory is not None else None
     if not chat or chat.get("draft"):
         return Got(False, f"There is no chat {chat_id}.", title="no such chat", kind="chat")
-    said = await asyncio.to_thread(memory.transcript, chat_id, 80)
+    said = memory.transcript(chat_id, most)
     from . import clock
 
     lines = [f"Chat: {chat.get('title') or chat_id} ({len(said)} messages shown, newest last)"]

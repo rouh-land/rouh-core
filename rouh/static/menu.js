@@ -141,6 +141,11 @@
     + '<path d="M5.17 11.75l-1.71 1.71a5 5 0 0 0 .12 7.07 5 5 0 0 0 6.95 0l1.71-1.71"/>'
     + '<path d="M8 2v3M2 8h3M16 19v3M19 16h3"/>';
   // A folder with a plus in it: New folder, in a folder's own three dots (`folderpage.js`).
+  // Copy link, on a chat's dots: two links of a chain (Lucide's "link", ISC licence).
+  ICONS.link = '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>'
+    + '<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>';
+  // Copy link's own word for it worked: a tick, for a moment, before the menu closes.
+  ICONS.check = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
   ICONS.newfolder = '<path d="M3.5 7.5v10A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 19 7.5h-7L10 5H5'
     + 'A1.5 1.5 0 0 0 3.5 6.5z"/><path d="M12 10.5v6M9 13.5h6"/>';
   ICONS.up = '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>';
@@ -320,7 +325,8 @@
     });
     menu.addEventListener('click', function (e) {
       var item = e.target.closest ? e.target.closest('.menu-item') : null;
-      if (!item || item.getAttribute('aria-haspopup')) return;
+      // An item marked `data-stay` closes the menu itself, once it has said it worked (Copy link).
+      if (!item || item.getAttribute('aria-haspopup') || item.hasAttribute('data-stay')) return;
       show(false);
     });
     menu.addEventListener('keydown', function (e) {
@@ -354,7 +360,7 @@
 
   window.RouhMenu = {
     dress: dress, label: label, icon: icon, items: items, first: first,
-    keys: keys, place: place, bind: bind
+    keys: keys, place: place, bind: bind, svg: svg
   };
 
   // Everything above this script is here already, which on every page that
