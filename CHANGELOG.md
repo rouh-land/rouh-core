@@ -6,6 +6,42 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.6.7 - 9 December 2026
+
+Commit `0a42da191a8e`.
+
+- Backup: a checkout on a commit rather than a branch still has its unsaved work kept
+
+## Rouh 1.6.6 - 9 December 2026
+
+Commit `11aa573aa62e`.
+
+- Restore: a new machine brings a Rouh back from its bucket with one command, the bucket details and the password
+- Backup: the copy off the machine holds what a restore from the bucket alone needs, and survives a restart
+- Test worlds: the worker's ~/workspace is a workspace to copy, so a landing's own screen re-check can stand the talking world up
+- Rouh: Copy link on every chat's dots, and a pasted chat link is read before Rouh answers
+- Mac: its signed grant copy always carries computer use, even right after a restart
+
+## Rouh 1.6.5 - 9 December 2026
+
+Commit `10d3b87789fb`.
+
+- Computer use: every step carries the arguments the Mac reads, so quitting an app works
+
+## Rouh 1.6.4 - 9 December 2026
+
+Commit `159d2f87992c`.
+
+- Computer use from any chat: the mac tool runs it on the paired Mac, apps are granted in chat and on Devices, and the Mac really gets every step
+- Stack: import.existing brings the worker's part back - a chat's session, the one program's data, a dropped file
+- Find in this chat also finds the chat's side chats by their names
+- Backup: the copy carries the chats' sessions, the one program's data and dropped files
+- A landing cut off before it answers is looked up, not reported as lost
+- Phone: the orb stays right above the chat box, keyboard up or down; the menu puts the keyboard away
+- Rouh: Dictate only dictates - its words go into the box and it never turns the voice conversation on
+- Chat checkouts only when a chat writes, removed once landed; run side folders and the 5 Dec disk fix
+- Changelog: Rouh 1.6.3 [skip ci]
+
 ## Rouh 1.6.3 - 9 December 2026
 
 Commit `e8836735cd61`.
