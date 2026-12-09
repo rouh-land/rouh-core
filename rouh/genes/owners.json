@@ -355,7 +355,8 @@
     "rouh/agefile.py",
     "rouh/bundle.py",
     "one/backup.py",
-    "rouh/management/commands/offsite_backup.py"
+    "rouh/management/commands/offsite_backup.py",
+    "deploy/linux/bucket.py"
    ]
   },
   "gene-registry": {

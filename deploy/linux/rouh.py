@@ -18,6 +18,9 @@ Compose, so there is one engine and this only says it in plain words.
                                  the relay a Connected Rouh's phone address goes through
     rouh doctor                  checks this server and says what to fix
     rouh uninstall               Keep my data (recommended) or Wipe my data
+    rouh bring-back --from-bucket
+                                 a new machine: your Rouh brought back from the copies it sent to its
+                                 bucket, with the bucket's details and the password alone
 
 Add --debug to any of them for the technical detail (commands and their output).
 """
@@ -768,6 +771,10 @@ def remove_everything() -> list[str]:
 
 
 def cmd_bring_back(a) -> int:
+    if a.from_bucket or a.bundle:
+        # The whole install, as a new machine's, with the Rouh brought back before its first start.
+        a.yes, a.no_setup = False, True
+        return cmd_install(a)
     need_docker()
     import kept
 
@@ -831,10 +838,18 @@ def cmd_install(a) -> int:
     need_docker()
     import kept
 
+    import bucket
+
     rouh_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(rouh_dir(), 0o700)
     first = not (rouh_dir() / "releases" / "current.json").is_file()
-    back = kept.waiting() if first else None
+    from_bucket, bundle = bucket.wanted(getattr(a, "from_bucket", False)), getattr(a, "bundle", "") or ""
+    if (from_bucket or bundle) and not first:
+        raise Stop("This machine runs a Rouh already. A Rouh is brought back from its bucket only into a new one, "
+                   "before its first start (to replace this one: rouh uninstall, then this again).")
+    if from_bucket and not bundle:
+        bucket.answers()            # asked first, before anything is downloaded or installed
+    back = kept.waiting() if first and not (from_bucket or bundle) else None
     if back is not None:
         m = json.loads((back / "manifest.json").read_text())
         heading("A kept Rouh is on this server")
@@ -852,7 +867,17 @@ def cmd_install(a) -> int:
     # Is this machine just for Rouh? Asked once, before anything is given to the runs (task 98, G1).
     import machine
 
-    picked = machine.at_install(assume_yes=bool(a.yes)) if back is None else {"host": machine.host_on(), "nightly": True}
+    picked = machine.at_install(assume_yes=bool(a.yes)) if back is None and not (from_bucket or bundle) \
+        else {"host": machine.host_on(), "nightly": True}
+    if from_bucket or bundle:
+        heading("Bringing back your Rouh" + (" from its bucket" if not bundle else ""))
+        r = stack_tool("prepare")
+        if r.returncode:
+            raise Stop("The release could not be got ready to bring your Rouh back into; nothing was changed.")
+        bucket.bring_back(bundle)
+        if os.environ.get("ROUH_STOP_AFTER_BRING_BACK") == "1":
+            say("Brought back; not started (ROUH_STOP_AFTER_BRING_BACK). Start it: rouh update")
+            return 0
     if back is not None:
         heading("Bringing back your Rouh")
         r = stack_tool("prepare")
@@ -879,6 +904,10 @@ def cmd_install(a) -> int:
     rel = release() or {}
     say(f"{OK} Rouh is running (base {rel.get('level', '?')}, release {rel.get('version', '?')}, signature checked).")
     say(_standing_host())
+    if from_bucket or bundle:
+        say("", f"{OK} Your Rouh is back as itself: its owner, its chats and their sessions, its files, its settings and keys.",
+            "Sign in with a one-time link:", "", f"    {BOLD}rouh open{RESET}", "")
+        return 0
     if a.no_setup or not can_ask():
         say("", "Next, set your Rouh up in a terminal on this server:", "", f"    {BOLD}rouh setup{RESET}", "")
         return 0
@@ -948,12 +977,17 @@ def main(argv: list[str] | None = None) -> int:
     un.add_argument("--keep", dest="how", action="store_const", const="keep", help=argparse.SUPPRESS)
     un.add_argument("--wipe", dest="how", action="store_const", const="wipe", help=argparse.SUPPRESS)
     un.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
-    bb = sub.add_parser("bring-back", help=argparse.SUPPRESS)
+    bb = sub.add_parser("bring-back", help="a new machine: your Rouh brought back from its bucket (--from-bucket)")
     bb.add_argument("folder", nargs="?")
+    bb.add_argument("--from-bucket", action="store_true", help="from the copies it sent off its machine: asks for the "
+                                                               "bucket and the password")
+    bb.add_argument("--bundle", default="", help="from a bundle already opened (export_rouh, or a copy opened with age)")
     sub.add_parser("fingerprint", help=argparse.SUPPRESS)
     ins = sub.add_parser("install", help=argparse.SUPPRESS)
     ins.add_argument("--yes", action="store_true")
     ins.add_argument("--no-setup", action="store_true")
+    ins.add_argument("--from-bucket", action="store_true", help=argparse.SUPPRESS)
+    ins.add_argument("--bundle", default="", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     if a.debug:
         common.DEBUG = True

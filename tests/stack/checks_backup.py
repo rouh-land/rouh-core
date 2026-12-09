@@ -17,6 +17,12 @@ the data directory. Each check puts them there, takes the copy, and gets them ba
   data in the worker's home, and a file dropped into a chat in the store of files, each back where
   the second stack's worker and core look for it, as rouh's, with a cache left out. It stops this
   stack to free its ports, so smoke.py runs it last.
+  Since 9 December 2026 (task 225, bundle version 4) the Rouh it brings in comes from the bucket, as
+  `rouh bring-back --from-bucket` brings one: sent by the core (`offsite_backup run`), read back and
+  opened by `linux_stack.fetch_box` in a box of the base, then imported; and it carries the settings
+  file (a setting found again, the bucket's secret never in it), the rest of the keys volume (a grant
+  back in the second stack's keys), and a run checkout's unsaved work (a new file, back under
+  ~/unsaved-work).
 """
 from __future__ import annotations
 
@@ -52,6 +58,10 @@ WORKER_KEPT = ((SESSION, '{"type":"user","message":"a chat to carry on"}'),
                ("/home/rouh/one-data/free-chat/prompts/chat-5ac0ffee0001.txt", "the chat's own words"),
                ("/home/rouh/.claude/cache/left-out.txt", "a cache, never in a copy"))
 DROPPED, DROPPED_TEXT = "/run/one/files/chats/chat-5ac0ffee0001/dropped.txt", "a file dropped into a chat"
+#: The rest of the keys volume (version 4): a grant the owner gave, as the key proxy keeps it.
+GRANT, GRANT_TEXT = "/keys/stack_test_grant.json", '{"until": 1, "what": "a grant to carry"}'
+#: A run's checkout with work never saved anywhere else (one/backup.py, unsaved-work).
+UNSAVED_RUN, UNSAVED_TEXT = "/home/rouh/runs/stack-test-unsaved", "a file a run made and never committed"
 
 
 def _core(s: Stack, command: str, compose: list[str] | None = None, timeout: float = 600) -> str:
@@ -259,6 +269,14 @@ def backup_offsite(s: Stack) -> None:
            f"the copy's database did not restore: {(r.stdout + r.stderr)[-500:]}")
 
 
+def rouh_bundle_about(path: Path) -> dict:
+    from rouh import bundle
+
+    about = bundle.read_about(str(path))
+    bundle.check_dump(str(path), about)
+    return about
+
+
 def _project(s: Stack) -> str:
     """This stack's Compose project, run.sh's -p."""
     return s.compose[s.compose.index("-p") + 1]
@@ -286,7 +304,7 @@ def _release_env(s: Stack) -> dict:
 # A restore starts Rouh again, and bringing it into a second stack stops this one.
 smoke.LAST.add("backup.daily")
 smoke.FINAL.add("import.existing")
-smoke.LIMIT.update({"backup.daily": 900, "backup.offsite": 600, "import.existing": 2400})
+smoke.LIMIT.update({"backup.daily": 900, "backup.offsite": 600, "import.existing": 3000})
 
 
 @check("import.existing")
@@ -305,6 +323,11 @@ def import_existing(s: Stack) -> None:
         r = s.run("worker", f"mkdir -p {shlex.quote(os.path.dirname(where))} && printf %s {shlex.quote(text)} > {shlex.quote(where)}",
                   user="10001")
         expect(r.returncode == 0, f"could not put {where} in the worker: {r.stderr[-300:]}")
+    # The rest of the keys volume, and a run's checkout with a file never committed (version 4).
+    _core(s, f"printf %s {shlex.quote(GRANT_TEXT)} > {GRANT} && chmod 440 {GRANT}")
+    r = s.run("worker", f"set -e; git init -q {UNSAVED_RUN}; printf %s {shlex.quote(UNSAVED_TEXT)} > {UNSAVED_RUN}/new.txt",
+              user="10001")
+    expect(r.returncode == 0, f"could not make a run's checkout in the worker: {r.stderr[-300:]}")
     # The export, in this stack's core, never saying a key.
     said = _core(s, "rm -f /data/export.bundle; out=$(env -u ROUH_ENCRYPTION_KEY python manage.py export_rouh --out /data/export.bundle --dump newest 2>&1); "
                     "k=$(tr -d '\\r\\n' < /keys/encryption.key); case \"$out\" in *\"$k\"*) echo LEAKED;; esac; "
@@ -316,11 +339,45 @@ def import_existing(s: Stack) -> None:
     django = s.run("core", "sha256sum < /data/rouh/django-secret.key", user="10001").stdout.split()[0]
     base = _release_env(s).get("ROUH_BASE_IMAGE", "")
     expect(base, "the stack test's release.env names no base image")
+    s.run("core", "rm -f /data/export.bundle", user="10001")
     second, SECOND = _second(s)
+    # The copy off the machine, sent now, and read back from the bucket as `rouh bring-back --from-bucket`
+    # reads it: listed, then read and opened in a box of the base on the stand-ins' network.
+    sent = _core(s, "env -u ROUH_ENCRYPTION_KEY python manage.py offsite_backup run", timeout=1200)
+    expect(f"Sent rouh-backups/{_project(s)}/" in sent, f"offsite_backup run: {sent[-500:]}")
+    settings = _release_env(s)
+    for k in ("ROUH_OFFSITE_ENDPOINT", "ROUH_OFFSITE_BUCKET", "ROUH_OFFSITE_KEY_ID", "ROUH_OFFSITE_SECRET"):
+        os.environ[k] = settings.get(k, "")
+    os.environ["ROUH_OFFSITE_PREFIX"] = f"rouh-backups/{_project(s)}/"
+    net = f"{_project(s)}_standins"
     with tempfile.TemporaryDirectory() as tmp:
+        os.chmod(tmp, 0o777)            # the box writes the opened copy as this user, or as root with rootless Docker
+        held = linux_stack.fetch_box(base, ["list"], network=net)
+        copies = (held.get("rouhs") or {}).get(os.environ["ROUH_OFFSITE_PREFIX"]) or []
+        expect(copies, f"fetch --list does not see this Rouh's copies: {json.dumps(held)[:400]}")
+        try:
+            got = linux_stack.fetch_box(base, ["open", copies[-1]["key"], "rouh.bundle"], out=Path(tmp), network=net,
+                                        identity=os.environ.get("STACK_OFFSITE_KEY", ""))
+        except linux_stack.Stop as e:
+            raise Failed(f"the copy could not be read back from the bucket and opened: {e}") from None
         path = Path(tmp) / "rouh.bundle"
-        subprocess.run([*s.compose, "cp", "core:/data/export.bundle", str(path)], check=True, capture_output=True, timeout=600)
-        s.run("core", "rm -f /data/export.bundle", user="10001")
+        expect(path.is_file() and got.get("plain_bytes") == path.stat().st_size, f"fetch open: {got}")
+        about = rouh_bundle_about(path)
+        expect(about.get("version") == 4 and "stack_test_grant.json" in (about.get("more_keys") or []),
+               f"the copy does not carry the rest of the keys volume: {about.get('version')} {about.get('more_keys')}")
+        carried = linux_stack.carried_settings(path) or ""
+        recipient = settings.get("ROUH_OFFSITE_RECIPIENT", "")
+        expect(recipient and f"ROUH_OFFSITE_RECIPIENT={recipient}" in carried,
+               f"the copy's settings file does not carry the settings it ran with: {carried[:300]!r}")
+        for never in ("ROUH_OFFSITE_SECRET", "ROUH_ENCRYPTION_KEY=", settings.get("ROUH_OFFSITE_SECRET", "-")):
+            expect(never not in carried, f"the copy's settings file holds {never.split('=')[0]}, which it never may")
+        merged = Path(tmp) / "settings.env"
+        merged.write_text("POSTGRES_PASSWORD=this-machines-own\nROUH_PORT=1\n")
+        linux_stack.merge_settings(merged, carried, offsite={"ROUH_OFFSITE_PASSPHRASE": "given at the restore"})
+        lines = merged.read_text().splitlines()
+        expect("POSTGRES_PASSWORD=this-machines-own" in lines and f"ROUH_OFFSITE_RECIPIENT={recipient}" in lines
+               and "ROUH_OFFSITE_PASSPHRASE='given at the restore'" in lines and "ROUH_PORT=1" not in lines,
+               f"the settings were not merged into the new machine's as they should be: {lines}")
         # This stack stops, so the second can have its ports; its code and libraries are copied into
         # the second's volumes, as run.sh made them, since a code install would ask rouh.land.
         subprocess.run([*s.compose, "stop"], capture_output=True, timeout=600)
@@ -355,6 +412,15 @@ def import_existing(s: Stack) -> None:
             # (handholding.on_start), so the page is asked for with its chat named, which is only
             # answered to somebody signed in and sends anybody else to /login.
             # The worker's part, back where the second stack's worker looks, as rouh's; the cache left out.
+            # The rest of the keys volume, where the key proxy and the core read it.
+            got = _core(s, f"cat {GRANT}; echo; stat -c '%u %g' {GRANT}", second).splitlines()
+            expect(got[:1] == [GRANT_TEXT] and got[1:2] and got[1].split()[0] == "10001",
+                   f"the grant did not come back into the keys volume: {got[:2]}")
+            # The run's unsaved work, under ~/unsaved-work, named by where it was.
+            back = subprocess.run([*second, "exec", "-T", "--user", "10001", "worker", "bash", "-c",
+                                   "cat /home/rouh/unsaved-work/runs--stack-test-unsaved/untracked/new.txt"],
+                                  capture_output=True, text=True, timeout=120).stdout
+            expect(back == UNSAVED_TEXT, f"a run's unsaved work did not come back under ~/unsaved-work: {back[:200]!r}")
             for where, text in WORKER_KEPT:
                 back = subprocess.run([*second, "exec", "-T", "--user", "10001", "worker", "bash", "-c",
                                        f"cat {shlex.quote(where)} 2>/dev/null && echo && stat -c '%u' {shlex.quote(where)}"],

@@ -14,6 +14,8 @@ INSTALL-LINUX.md done by hand, and nothing stopped a stack that failed its check
     linux_stack.py restore [NAME] [--dir DIR]           a nightly copy of the database put back (the newest)
     linux_stack.py import BUNDLE [--dir DIR] [--release FILE]
                                                        an existing Rouh brought into a fresh stack
+    linux_stack.py fetch FILE [--key NAME] [--dir DIR]  a copy off the machine read from its bucket
+                                                       (ROUH_OFFSITE_*) and opened into FILE, for import
     linux_stack.py hardware [--dir DIR] [--recreate]   this machine's graphics card put in (or taken
                                                        out of) the stack in use, in place
 
@@ -855,6 +857,19 @@ with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
             keep(KEYS + "/encryption.key", t.extractfile(m), 0o400)
         elif m.name == TOP + "/keys/django-secret.key":
             keep(DATA_DIR + "/django-secret.key", t.extractfile(m), 0o600)
+        elif m.name.startswith(TOP + "/keys/more/") and m.isfile():
+            # The rest of the keys volume (bundle version 4, task 225 gap G8): the model keys, the
+            # owner's grants and the servers' logins, as the key proxy and the core read them.
+            name = m.name[len(TOP + "/keys/more/"):]
+            if name and "/" not in name and not name.startswith(".") and name != "encryption.key":
+                tmp = KEYS + "/" + name + ".new"
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "wb") as out:
+                    out.write(t.extractfile(m).read())
+                os.chown(tmp, 10001, 10002)
+                os.chmod(tmp, (m.mode & 0o640) or 0o440)
+                os.replace(tmp, KEYS + "/" + name)
+                counts["keys"] += 1
         else:
             for prefix, root in places.items():
                 if m.name.startswith(prefix):
@@ -1106,6 +1121,210 @@ def import_bundle(path: Path, compose: list[str], project: str, base: str, *, wa
     return about
 
 
+#: Settings of the new machine's own that a carried settings file never changes: its database's new
+#: password (the import makes the database with it) and its first start's code.
+KEEP_HERE = ("POSTGRES_PASSWORD", "ROUH_INSTALL_CODE", "ROUH_SETUP_CODE_HOURS", "ROUH_SETTINGS_FILE")
+#: The copy's own bucket and lock, which the person gives a restore (`fetch`): written in afterwards,
+#: so the Rouh brought back carries on sending its copies to the same place, locked the same way.
+OFFSITE = ("ROUH_OFFSITE_PROVIDER", "ROUH_OFFSITE_REGION", "ROUH_OFFSITE_ENDPOINT", "ROUH_OFFSITE_BUCKET",
+           "ROUH_OFFSITE_KEY_ID", "ROUH_OFFSITE_SECRET", "ROUH_OFFSITE_PASSPHRASE", "ROUH_OFFSITE_PREFIX")
+
+
+def carried_settings(path: Path) -> str | None:
+    """The settings file a bundle carries (version 4), None for one made before it did."""
+    try:
+        with tarfile.open(path, mode="r:") as t:
+            try:
+                return t.extractfile(rouh_bundle.SETTINGS).read().decode("utf-8", "replace")
+            except KeyError:
+                return None
+    except (tarfile.TarError, OSError):
+        return None
+
+
+def offsite_answers() -> dict:
+    """What `fetch` was given for the bucket, from this process's environment (never a command line)."""
+    return {k: os.environ[k] for k in OFFSITE if os.environ.get(k, "").strip()}
+
+
+def _settings_pairs(text: str) -> list[tuple[str, str, str]]:
+    """Each KEY=value line of a settings file: its key, its line as written, and its value read as Compose reads it."""
+    out = []
+    for line in text.splitlines():
+        found = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", line)
+        if found:
+            out.append((found.group(1), line, found.group(2)))
+    return out
+
+
+def _quoted(value: str) -> str:
+    if value == value.strip() and not any(c in value for c in "'\"$#\\\n `"):
+        return value
+    if "'" not in value and "\n" not in value:
+        return f"'{value}'"
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("$", "$$") + '"'
+
+
+def merge_settings(settings: Path, carried: str, *, offsite: dict | None = None) -> str:
+    """The carried settings file put into this machine's (the one the stack reads), before anything starts:
+    every setting it carries replaces this machine's, but KEEP_HERE; then the bucket and lock `fetch` was
+    given. The file before is kept beside it, and the result is the owner's alone. Says what it did."""
+    before = settings.read_text() if settings.is_file() else ""
+    lines = before.splitlines()
+    index: dict[str, int] = {}
+    for i, line in enumerate(lines):
+        found = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=", line)
+        if found:
+            index[found.group(1)] = i
+    took = 0
+    for key, line, _v in _settings_pairs(carried):
+        if key in KEEP_HERE:
+            continue
+        if key in index:
+            lines[index[key]] = line
+        else:
+            index[key] = len(lines)
+            lines.append(line)
+        took += 1
+    for key, value in (offsite or {}).items():
+        line = f"{key}={_quoted(value)}"
+        if key in index:
+            lines[index[key]] = line
+        else:
+            index[key] = len(lines)
+            lines.append(line)
+    if before:
+        keep = settings.with_name(settings.name + time.strftime(".before-bring-back-%Y%m%d-%H%M%S"))
+        fd = os.open(keep, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(before)
+    tmp = settings.with_name(settings.name + ".new")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    os.replace(tmp, settings)
+    os.chmod(settings, 0o600)
+    return (f"The settings it ran with are in this machine's settings file: {took} of them"
+            + (", and the bucket and the lock of its copies" if offsite else "")
+            + (f" (the file before is {keep.name})" if before else "") + ".")
+
+
+#: Run by the release's base image, which has boto3 and cryptography, with the bucket's details and the
+#: lock in its environment and this checkout's rouh/ read-only at /opt/rouh-core: lists the Rouhs and
+#: their copies in the bucket, or opens one copy into /out (rouh/offsite.py, open_from_bucket).
+FETCH = r"""
+import json, os, sys
+sys.path.insert(0, "/opt/rouh-core")
+from rouh import offsite
+e = lambda k: os.environ.get(k, "").strip()
+s = {"endpoint": e("ROUH_OFFSITE_ENDPOINT"), "bucket": e("ROUH_OFFSITE_BUCKET"), "key_id": e("ROUH_OFFSITE_KEY_ID"),
+     "secret": e("ROUH_OFFSITE_SECRET"), "provider": e("ROUH_OFFSITE_PROVIDER"), "region": e("ROUH_OFFSITE_REGION"),
+     "prefix": e("ROUH_OFFSITE_PREFIX")}
+what = sys.argv[1]
+try:
+    if what == "list":
+        s3 = offsite.client(s)
+        rouhs = offsite.rouhs_in(s3, s)
+        out = {"rouhs": {}}
+        for p in rouhs:
+            out["rouhs"][p] = [{"key": o["Key"], "bytes": int(o["Size"]),
+                                "at": o["LastModified"].strftime("%Y-%m-%d %H:%M UTC")}
+                               for o in offsite.objects(s3, {**s, "prefix": p})]
+        print(json.dumps(out))
+    else:
+        ident = []
+        if e("ROUH_OFFSITE_IDENTITY_FILE"):
+            from rouh import agefile
+            ident = agefile.identities_in(open(e("ROUH_OFFSITE_IDENTITY_FILE")).read())
+        said = lambda at, size: print(f"  read {at / 1e9:.1f} of {size / 1e9:.1f} GB", file=sys.stderr, flush=True)
+        got = offsite.open_from_bucket(s, sys.argv[2], "/out/" + sys.argv[3], passphrase=e("ROUH_OFFSITE_PASSPHRASE"),
+                                       identities=ident, progress=said)
+        print(json.dumps(got))
+except Exception as ex:
+    print(json.dumps({"error": str(ex)[:500] or type(ex).__name__}))
+    sys.exit(3)
+"""
+
+
+def fetch_box(base: str, args: list[str], *, out: Path | None = None, network: str = "", identity: str = "",
+              user: str = "", timeout: float = 4 * 3600) -> dict:
+    """FETCH run in a box of base: the answer it printed, or Stop with what it said. Nothing of the
+    bucket's keys or the lock is on a command line: the box is handed their names, and takes their
+    values from this process's environment."""
+    core = Path(__file__).resolve().parents[2]
+    cmd = ["docker", "run", "--rm", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL",
+           "--security-opt", "no-new-privileges:true", "--user", user or f"{os.getuid()}:{os.getgid()}",
+           "-e", "HOME=/tmp", "-v", f"{core / 'rouh'}:/opt/rouh-core/rouh:ro"]
+    if network:
+        cmd += ["--network", network]
+    if out is not None:
+        cmd += ["-v", f"{out}:/out"]
+    env = dict(CLEAN_ENV)
+    for k in (*OFFSITE, "ROUH_OFFSITE_RECIPIENT"):
+        if os.environ.get(k):
+            cmd += ["-e", k]
+            env[k] = os.environ[k]
+    if identity:
+        cmd += ["-v", f"{Path(identity).resolve()}:/run/identity.txt:ro", "-e", "ROUH_OFFSITE_IDENTITY_FILE=/run/identity.txt"]
+    cmd += ["--entrypoint", "python", base, "-I", "-c", FETCH, *args]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=None, env=env)
+    try:
+        said, _ = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        raise Stop("reading the copy from the bucket took too long; nothing was brought in")
+    text = said.decode(errors="replace").strip().splitlines()
+    try:
+        got = json.loads(text[-1]) if text else {}
+    except ValueError:
+        got = {"error": (text[-1] if text else "")[:300]}
+    if p.returncode or got.get("error"):
+        raise Stop(f"the bucket: {got.get('error') or 'it did not answer'}")
+    return got
+
+
+def fetch_cmd(m: Machine, to: str, key: str, release_file: str | None, network: str = "", identity: str = "") -> int:
+    """A copy in the bucket (ROUH_OFFSITE_* in this process's environment; ROUH_OFFSITE_PREFIX picks the
+    Rouh, key one copy, else its newest) read and opened into the file to, in a box of the release's
+    base, ready for `import`. `--list` prints what the bucket holds instead, as JSON."""
+    base = ""
+    if m.release_env.is_file():
+        base = (re.findall(r"(?m)^ROUH_BASE_IMAGE=(.*)$", m.release_env.read_text()) or [""])[-1].strip()
+    if not base:
+        r, _ = newest_release(release_file, mac_release.CHANNEL)
+        base = r["images"]["base"]
+        run(["docker", "pull", "--quiet", base], timeout=1800, check=True)
+    held = fetch_box(base, ["list"], network=network, user=m.user())
+    if to == "--list":
+        print(json.dumps(held))
+        return 0
+    rouhs = held.get("rouhs") or {}
+    prefix = os.environ.get("ROUH_OFFSITE_PREFIX", "").strip()
+    if not prefix:
+        if len(rouhs) != 1:
+            raise Stop("the bucket holds the copies of " + (f"{len(rouhs)} Rouhs ({', '.join(rouhs)})" if rouhs else "no Rouh")
+                       + ": say which with ROUH_OFFSITE_PREFIX")
+        prefix = next(iter(rouhs))
+    copies = rouhs.get(prefix) or []
+    if not copies:
+        raise Stop(f"the bucket holds no copy under {prefix}")
+    pick = next((c for c in copies if c["key"] == key or c["key"].rsplit("/", 1)[-1] == key), None) if key else copies[-1]
+    if pick is None:
+        raise Stop(f"there is no copy {key} under {prefix}")
+    dest = Path(to).expanduser().resolve()
+    if dest.exists():
+        raise Stop(f"{dest} is there already; give a new file")
+    free = shutil.disk_usage(dest.parent).free
+    if free < pick["bytes"] * 1.05:
+        raise Stop(f"the copy is {pick['bytes'] / 1e9:.1f} GB and {dest.parent} has {free / 1e9:.1f} GB free")
+    say(f"Reading {pick['key']} ({pick['bytes'] / 1e9:.1f} GB, sent {pick['at']}) from the bucket, and opening it")
+    got = fetch_box(base, ["open", pick["key"], dest.name], out=dest.parent, network=network, identity=identity,
+                    user=m.user())
+    say(f"Opened, and checked against what was sent: {dest} ({got.get('plain_bytes', 0) / 1e9:.1f} GB). "
+        "It opens every saved login: it is deleted once it is brought in.")
+    return 0
+
+
 def import_cmd(m: Machine, bundle: str, release_file: str | None) -> int:
     if m.read_release("current.json") is not None:
         raise Stop("this machine runs a Rouh already (releases/current.json): an existing Rouh is brought in only "
@@ -1119,6 +1338,10 @@ def import_cmd(m: Machine, bundle: str, release_file: str | None) -> int:
     m.reference.write_text(r["compose"])
     for image in (r["images"]["postgres"], r["images"]["base"]):
         run(["docker", "pull", "--quiet", image], timeout=1800, check=True)
+    carried = carried_settings(path)
+    if carried is not None:
+        said = merge_settings(m.settings, carried, offsite=offsite_answers())
+        say(said)
     about = import_bundle(path, m.compose(m.reference), PROJECT, r["images"]["base"])
     import_code(about, PROJECT, r["images"]["base"], r["images"]["guard"], lambda: m.code_check(r, mark=False))
     say("Start it with: linux_stack.py update. Its owner is the one it had; to sign in, open the address that "
@@ -1170,6 +1393,13 @@ def main(argv: list[str] | None = None) -> int:
     imp = sub.add_parser("import")
     imp.add_argument("bundle", help="a bundle made by manage.py export_rouh (rouh/bundle.py)")
     imp.add_argument("--release", help="a signed release file, instead of rouh.land's newest")
+    fe = sub.add_parser("fetch", help="a copy off the machine read from its bucket and opened, for import "
+                                      "(the bucket and the lock in ROUH_OFFSITE_*)")
+    fe.add_argument("to", help="the file to open it into, a new one; --list prints what the bucket holds")
+    fe.add_argument("--key", default="", help="one copy by its name; the newest without")
+    fe.add_argument("--release", help="a signed release file, instead of rouh.land's newest")
+    fe.add_argument("--network", default="", help=argparse.SUPPRESS)
+    fe.add_argument("--identity", default="", help="an age key file, for copies locked with an age key")
     hw = sub.add_parser("hardware", help="this machine's graphics card put in the stack in use, or taken out (ROUH_GPU=0)")
     hw.add_argument("--recreate", action="store_true", help="and start the worker again on it")
     a = ap.parse_args(argv)
@@ -1187,6 +1417,7 @@ def main(argv: list[str] | None = None) -> int:
                 "status": lambda: status(m), "restore": lambda: restore(m, a.name),
                 "prepare": lambda: prepare_only(m, a.release),
                 "import": lambda: import_cmd(m, a.bundle, a.release),
+                "fetch": lambda: fetch_cmd(m, a.to, a.key, a.release, a.network, a.identity),
                 "hardware": lambda: hardware_cmd(m, a.recreate)}[a.cmd]()
     except Stop as e:
         say(str(e))
