@@ -219,8 +219,11 @@ def unsaved_of(where: str) -> tuple[dict, list[tuple[str, bytes | str]]]:
         head = _git(where, "rev-parse", "--verify", "-q", "HEAD").strip()
     except OSError:
         head = ""                           # a repository with no commit yet: only its files
-    about: dict = {"head": head, "branch": _git(where, "symbolic-ref", "--short", "-q", "HEAD").strip() if head else "",
-                   "skipped": []}
+    try:
+        branch = _git(where, "symbolic-ref", "--short", "-q", "HEAD").strip() if head else ""
+    except OSError:
+        branch = ""                         # on a commit, not a branch (a run's detached checkout)
+    about: dict = {"head": head, "branch": branch, "skipped": []}
     files: list[tuple[str, bytes | str]] = []
     room = PER_CHECKOUT_MAX
     remotes = [r for r in _git(where, "for-each-ref", "--format=%(refname:short)", "refs/remotes").split() if r]
