@@ -82,7 +82,7 @@
    "means": "A silo is one part of your life, such as Work or Personal, kept apart from the others."
   },
   "orb": {
-   "means": "The orb is the round button in the bottom-left corner: the live picture of what Rouh is doing, and the button that opens the menu."
+   "means": "The orb is the round button at the bottom left, just above the box you type in: the live picture of what Rouh is doing, and the button that opens the menu."
   },
   "canvas": {
    "means": "The canvas is the space beside the chat where pages, tables and pictures appear."
@@ -375,7 +375,7 @@
      "title": "The Orb: The most important button",
      "minutes": 3,
      "summary": [
-      "The orb is the round button in the bottom-left corner. It is the menu button, a gauge of the machine Rouh runs on, and a live picture of everything Rouh is doing."
+      "The orb is the round button at the bottom left, just above the box you type in. It is the menu button, a gauge of the machine Rouh runs on, and a live picture of everything Rouh is doing."
      ],
      "sections": [
       {
@@ -596,7 +596,7 @@
       },
       {
        "name": "The orb, which is also the menu button",
-       "text": "The round button in the bottom-left corner: press it for the menu with every part of Rouh. When a tip says open the menu, press the orb."
+       "text": "The round button at the bottom left, just above the box you type in: press it for the menu with every part of Rouh. When a tip says open the menu, press the orb."
       },
       {
        "name": "The buttons at the top",
@@ -1897,7 +1897,7 @@
       "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy, Connections, Devices, then Add phone or Mac, and scan the code with the app. The topic Mobile and your devices has every step.",
       "For the browser: open the menu, then Anatomy, then Your Rouh. Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
       "Press Show sign-in code and scan it with your phone's camera: it signs you in once, for ten minutes. Then use Share, Add to Home Screen, to keep it like an app.",
-      "On the phone, the chat and the canvas take turns, and the orb in the bottom-left corner opens the menu, as on a desk."
+      "On the phone, the chat and the canvas take turns, and the orb at the bottom left, just above the box you type in opens the menu, as on a desk."
      ],
      "says": [
       "How can I reach you from my phone?"
@@ -3419,7 +3419,7 @@
      ],
      "how": [
       "Say the rule, starting with From now on, always or never.",
-      "Rouh keeps it with your rules: press See your rules on this tip to see only the ones you gave. From anywhere else, open the menu (on a phone, the round button in the bottom-left corner, which shows three lines while Rouh is at rest), then Memory, then Rules.",
+      "Rouh keeps it with your rules: press See your rules on this tip to see only the ones you gave. From anywhere else, open the menu (on a phone, the round button at the bottom left, just above the box you type in, which shows three lines while Rouh is at rest), then Memory, then Rules.",
       "On the Rules page each rule has two switches under Use this rule for: Chat, for your conversations with Rouh, and Agent, for the work Rouh does in the background. Turn both off to pause a rule.",
       "When you correct Rouh twice about the same thing, make it a rule."
      ],

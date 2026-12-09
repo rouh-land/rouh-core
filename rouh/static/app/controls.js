@@ -2041,6 +2041,20 @@ growInput();
    `--fold-nav-room`. The person's name stays at the very foot, under the
    button ("Profile should remain on the bottom of the sidebar though"). */
 var FOLD_GAP = 8;
+/* The text box the circle stands on, on a phone: the first one at the foot of
+   a conversation that is on the screen. `orbTarget` in app/orb.js reads it as
+   well, to put the circle on its top edge directly. */
+/** @returns {HTMLElement | null} */
+function foldBox() {
+  /** @type {HTMLElement | null} */
+  var box = null;
+  if (window.matchMedia('(max-width: 899px)').matches) {
+    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.col-chat .composer')).forEach(function (c) {
+      if (!box && c.getBoundingClientRect().height > 0) box = c;
+    });
+  }
+  return box;
+}
 function placeFold() {
   var btn = $('sidebarToggle'), app = /** @type {HTMLElement} */ (document.querySelector('.app'));
   if (!btn || !app) return;
@@ -2051,13 +2065,7 @@ function placeFold() {
   // then close it the menu button is missing". It is measured again the
   // moment it is back (the marks watched below).
   if (!btn.getClientRects().length) return;
-  /** @type {HTMLElement | null} */
-  var box = null;
-  if (window.matchMedia('(max-width: 899px)').matches) {
-    /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.col-chat .composer')).forEach(function (c) {
-      if (!box && c.getBoundingClientRect().height > 0) box = c;
-    });
-  }
+  var box = foldBox();
   // A box still moving is somewhere it is not staying: the button waits
   // where it is, and is placed when the box has landed.
   var gliding = /** @type {HTMLElement | null} */ (box);
@@ -2483,7 +2491,7 @@ if (window.ResizeObserver) {
   }).observe(transcriptEl(), { childList: true });
 }
 
-export { boxBack, boxLeave, boxSent, dictated, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

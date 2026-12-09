@@ -13,7 +13,7 @@ import { showStop, stillSpeaking } from 'app/transcript.js';
 import { CARDS, goToAddress, showConflictCard } from 'app/cards.js';
 import { taskRecs } from 'app/tasks.js';
 import 'app/attachments.js';
-import { sbSet } from 'app/controls.js';
+import { FOLD_GAP, foldBox, sbSet, typingHere } from 'app/controls.js';
 import { ORB_SOUND, orbSoundArrived, orbSoundSync, wireOrbSound } from 'app/orb_sound.js';
 import { orbUsageOpen, orbUsageShow, orbUsageUp, wireOrbUsage } from 'app/orb_costs.js';
 import { orbPanelOpen, orbPanelPaint, orbPanelShow, wireOrbPanel } from 'app/orb_panel.js';
@@ -2087,7 +2087,9 @@ function drawOrb(ts) {
   else {
     // What it sits over has moved or changed size: follow it on this frame,
     // not at the next one drawn.
-    if (ORBX.dirty) { ORBX.dirty = false; orbApply(); }
+    // And for a moment after a keyboard comes or goes on every frame, dirty or
+    // not: Safari slides the page in steps it does not always say.
+    if (ORBX.dirty || ts < ORBX.settle) { ORBX.dirty = false; orbApply(); }
     // The open 3D orb is turned by hand and flashes for 80 ms at a time, so
     // it is drawn at the screen's own rate; everything else at thirty.
     var cap = O3.on && ORBX.state === 'open' ? 0 : ORB_FRAME_MS - 1;
@@ -2822,7 +2824,7 @@ function costWatch(on) {
  * the picture in it changes size with the box.
  */
 var ORBX = { state: 'corner', open: false, menu: false, back: null, anim: null, dirty: true,
-             ring: false, fit: 0, now: '', side: 'left', drag: null };
+             ring: false, fit: 0, now: '', side: 'left', drag: null, settle: 0 };
 var ORB_MOVE_MS = 300;
 /* The circle growing into the row at the foot of a phone's navigation, and
    shrinking back, in step with the drawer sliding in and out (`.sidebar` at
@@ -2881,9 +2883,20 @@ function orbTarget(state) {
       var rowH = orbRowHeight(f.height), half = rowH / 2, x = cx - half;
       return { x: x, y: cy - half, w: Math.max(rowH, right - 2 * x), h: rowH };
     }
+    /* Shut, on a phone, the circle stands on the text box's own top edge,
+       read straight off the box on every frame it moves, rather than off the
+       hidden button that `placeFold` moves after it. Petar, 9 December 2026,
+       on an iPhone in Safari: "When closed, the orb needs to be always above
+       the input field. No matter if we have keyboard open or closed and no
+       matter how big our input grew." The button is fixed to the layout
+       viewport, which Safari slides about under the keyboard, and the circle
+       read off it flew up over the chat's name at the top. The box is where
+       the person sees it, so the circle is too. */
+    var y = f.top, box = orbMenuButton() ? foldBox() : null;
+    if (box) y = box.getBoundingClientRect().top - FOLD_GAP - f.height;
     // Flicked to the right, the circle rests in the mirror of that spot: as
     // far in from the right hand edge, at the same height (`ORBX.side`).
-    return { x: ORBX.side === 'right' ? orbLayerWidth() - f.right : f.left, y: f.top, w: f.width, h: f.height };
+    return { x: ORBX.side === 'right' ? orbLayerWidth() - f.right : f.left, y: y, w: f.width, h: f.height };
   }
   /* The top left corner of the window, in the square the navigation button
      had until 30 September 2026, and it never moves. Petar: "swap the
@@ -2908,9 +2921,17 @@ function orbLayerWidth() {
   return (layer && layer.getBoundingClientRect().width) || window.innerWidth;
 }
 
+/* Screen places are measured, and the box is set inside the layer, so the
+   layer's own place is taken off: under an iPhone's keyboard the layer, fixed
+   to the layout viewport, need not start where the measurements do. */
+function orbOrigin(box) {
+  var layer = box.parentNode && /** @type {HTMLElement} */ (box.parentNode).getBoundingClientRect
+    ? /** @type {HTMLElement} */ (box.parentNode).getBoundingClientRect() : null;
+  return { x: layer ? layer.left : 0, y: layer ? layer.top : 0 };
+}
 function orbSet(box, r) {
-  var s = box.style;
-  s.left = r.x + 'px'; s.top = r.y + 'px';
+  var s = box.style, o = orbOrigin(box);
+  s.left = (r.x - o.x) + 'px'; s.top = (r.y - o.y) + 'px';
   s.width = r.w + 'px'; s.height = r.h + 'px';
 }
 
@@ -2918,8 +2939,8 @@ function orbSet(box, r) {
 function orbApply() {
   var box = $('orbBox');
   if (!box || ORBX.anim || ORBX.drag) return;
-  var r = orbTarget(ORBX.state), s = box.style;
-  if (s.left === r.x + 'px' && s.top === r.y + 'px' &&
+  var r = orbTarget(ORBX.state), s = box.style, o = orbOrigin(box);
+  if (s.left === (r.x - o.x) + 'px' && s.top === (r.y - o.y) + 'px' &&
       s.width === r.w + 'px' && s.height === r.h + 'px') return;
   orbSet(box, r);
   shared.orbSizedAt = -1e9; // the picture follows at the next frame
@@ -3259,6 +3280,15 @@ function orbMenu(on, silent) {
   // Only a keyboard's focus is carried across; a finger's press leaves none
   // to carry, and a ring drawn round the cross it never touched would be one.
   var shown = hadFocus && active.matches(':focus-visible');
+  /* The menu takes the whole height, so the keyboard goes first: the field
+     typed in lets go of the focus, and the drawer is laid out on the screen
+     the keyboard leaves. Petar, 9 December 2026: "If we open the menu, the
+     keyboard needs to go away." With it still up the drawer was squeezed
+     into what was left above it, its links over each other. */
+  if (on && typingHere() && active && /** @type {HTMLElement} */ (active).blur) {
+    /** @type {HTMLElement} */ (active).blur();
+    active = document.activeElement;
+  }
   ORBX.menu = on;
   orbPlace(orbWanted(), silent);
   orbOpenSays();
@@ -3558,6 +3588,15 @@ wireOrbPanel();
   var follow = function () { ORBX.dirty = true; };
   window.addEventListener('resize', follow);
   window.addEventListener('scroll', follow, true);
+  // A keyboard coming or going, and the window sliding under it: followed on
+  // every frame until it has settled.
+  var settle = function () { ORBX.dirty = true; ORBX.settle = performance.now() + 900; };
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', settle);
+    window.visualViewport.addEventListener('scroll', settle);
+  }
+  document.addEventListener('focusin', settle);
+  document.addEventListener('focusout', settle);
   if (window.ResizeObserver) {
     var watch = new ResizeObserver(follow);
     // The menu button too, which the circle sits on: anything that ever takes
