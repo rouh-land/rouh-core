@@ -212,13 +212,21 @@ def _sign(rec: dict, label: str, body: str) -> str:
     return b64u(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
 
 
+def _default_for(rec: dict, name: str) -> str:
+    """The default for one command on this device: its own catalog's word first. A name two kinds share
+    (device.status) keeps the phone's entry in `COMMANDS`, so the Mac's "allowed" status was read as the
+    phone's "ask each time" and the Mac answered "You said not now" to Rouh's own status check (9 December 2026)."""
+    own = (catalog_of(rec).get(name) or {}).get("default")
+    return own if own in MODES and own in modes_of(name) else default_mode(name)
+
+
 def grants_of(rec: dict) -> dict[str, str]:
     """This phone's grants, every command named, each in a mode it may be in."""
     got = rec.get("commands") if isinstance(rec.get("commands"), dict) else {}
     out = {}
     for name in catalog_of(rec):
-        mode = got.get(name, default_mode(name))
-        out[name] = mode if mode in modes_of(name) else default_mode(name)
+        mode = got.get(name, _default_for(rec, name))
+        out[name] = mode if mode in modes_of(name) else _default_for(rec, name)
     # A grant scoped to one thing (a folder, a site): "files.write@<folder id>", over its command's.
     for key, mode in got.items():
         if "@" in key and key.split("@", 1)[0] in out and mode in modes_of(key.split("@", 1)[0]):
@@ -240,7 +248,23 @@ def grants_doc(rec: dict) -> dict:
     return {"doc": doc, "sig": _sign(rec, "rouh-grants-v1", doc), "rouh_key": rouh_key(rec)}
 
 
-def set_mode(rec: dict, name: str, mode: str, *, by: str = "screen", scope: str = "") -> dict:
+def tell_grants(rec: dict) -> bool:
+    """A device that stays online (Rouh for Mac) keeps its own signed copy of the grants, which it fetched
+    when it connected. Tell it to fetch them again, so a grant changed since reaches it before the next
+    command does (it takes the frames in order, and fetches before it reads the next one). The browser
+    extension's frame carries its grants itself (`rouh/your_browser.py`), so only a Mac is told here."""
+    if str(rec.get("platform") or "") != "macos":
+        return False
+    try:
+        from . import device_socket
+
+        return device_socket.send_frame(rec["id"], {"type": "grants"})
+    except Exception:  # noqa: BLE001 - it fetches them again at its next connect anyway
+        log.info("could not tell device %s its grants changed", rec.get("id"), exc_info=True)
+        return False
+
+
+def set_mode(rec: dict, name: str, mode: str, *, by: str = "screen", scope: str = "", tell: bool = True) -> dict:
     """A grant changed, on the Devices page or from the phone's activity list."""
     key = f"{name}@{_short(scope, 120)}" if scope else name
     if name not in COMMANDS:
@@ -256,6 +280,8 @@ def set_mode(rec: dict, name: str, mode: str, *, by: str = "screen", scope: str 
         fresh["grants_at"] = int(time.time())
         mobile._save(fresh)
     log.info("phone %s: %s set to %s by %s", rec["id"], name, mode, by)
+    if tell:
+        tell_grants(fresh)
     return fresh
 
 

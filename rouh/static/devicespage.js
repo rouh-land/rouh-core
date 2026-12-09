@@ -148,7 +148,7 @@
       const p = phones[0];
       return [`${p.name} is paired. `, p.platform === "chrome"
         ? `Rouh works only in its own tab group there, and asks before it submits or pays. ${p.online ? "Online now." : `Last seen ${ago(p.last_seen_at)}.`}`
-        : `Rouh reaches only the folders you connect in Rouh for Mac. Last seen ${ago(p.last_seen_at)}.`];
+        : `Rouh reaches the folders you connect in Rouh for Mac and the apps you allow below. ${p.online ? "Connected now." : `Last seen ${ago(p.last_seen_at)}.`}`];
     }
     if (phones.length === 1) {
       const p = phones[0];
@@ -328,8 +328,12 @@
     return el("article", { class: "dv-phone", "aria-label": p.name },
       el("div", { class: "dv-phone-top" }, el("div", { class: "dv-glyph" }, p.platform === "macos" ? macGlyph() : p.platform === "chrome" ? browserGlyph() : phoneGlyph()), head),
       el("dl", { class: "dv-lines" },
-        el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "Only the folders you connect in Rouh for Mac"
+        el("dt", { text: "Reaches" }), el("dd", { text: p.platform === "macos" ? "The folders you connect in Rouh for Mac, and the apps you allow below"
           : p.platform === "chrome" ? "Any site, only in its own Rouh tab group; " + guardWords(p.protections) : "What you allow in it" }),
+        p.platform === "macos" ? el("dt", { text: "Now" }) : null,
+        p.platform === "macos" ? el("dd", {}, p.online ? state("good", "Connected: Rouh can reach this Mac")
+          : [state("warn", "Not connected: the Mac is asleep or off, or Rouh for Mac is not running"),
+             el("p", { class: "dv-perm-note", text: "Open Rouh for Mac on it; it connects by itself within a few seconds." })]) : null,
         p.platform === "chrome" ? el("dt", { text: "Now" }) : null,
         p.platform === "chrome" ? el("dd", {}, p.online ? state("good", "Online: the browser is open")
           : [state("warn", "Offline: the browser is closed or the extension is off"),

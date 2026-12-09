@@ -410,6 +410,7 @@ urlpatterns = [
     path("api/devices/phones/<str:device_id>/commands", mobile_web.phone_commands),
     path("api/devices/phones/<str:device_id>/command", mobile_web.phone_command_grant),
     path("api/devices/phones/<str:device_id>/ask", mobile_web.phone_ask),
+    path("api/devices/phones/<str:device_id>/apps", mobile_web.mac_apps),
     path("api/devices/places", mobile_web.places_edit),
     path("api/devices/phones/<str:device_id>/<str:what>", mobile_web.act),
     path("api/mobile/pair", mobile_web.pair),

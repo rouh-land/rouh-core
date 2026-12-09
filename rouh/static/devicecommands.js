@@ -72,6 +72,8 @@
     if (m === "allow") return "Allowed";
     return c.kind === "write" ? "Ask, with Face ID" : "Ask each time";
   }
+  // A Mac's computer-use steps are kept in line with its apps' grants (Apps Rouh may use), never set one by one.
+  const shownGroups = (d) => d.catalog.filter((g) => g.id !== "computer_use");
   function counts(d) {
     const n = { allow: 0, ask: 0, off: 0 };
     for (const g of d.catalog) for (const c of g.commands) n[d.grants[c.name] || "off"]++;
@@ -98,13 +100,99 @@
     if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: `Loading what Rouh may ask this ${thing(p)}...` })); return; }
     if (d.error) { slot.replaceChildren(el("p", { class: "dv-said-bad", role: "alert", text: d.error })); return; }
     const canAsk = d.catalog.some((g) => g.commands.some((c) => c.name === "device.status"));
-    slot.replaceChildren(canAsk ? askRow(p) : "", actsBlock(p, d), grantsBlock(p, d));
+    slot.replaceChildren(canAsk ? askRow(p) : "", p.platform === "macos" ? appsBlock(p) : "", actsBlock(p, d), grantsBlock(p, d));
+  }
+
+  // --- a Mac's apps, for computer use (rouh/computer_use.py, task 219) ------------------------------------
+  // Each app Off, Read only, or Read and act; the step-by-step command grants behind them are Rouh's to keep in
+  // line with these, so they are not listed per command below.
+  const apps = new Map();          // device id -> {apps, known, online, accessibility, asked, error}
+  const openApps = new Set();
+  const appsLoading = new Set();
+  const GRANT = { off: "Off", read: "Read only", act: "Read and act" };
+  async function loadApps(p, post) {
+    try {
+      const d = await call(post ? "POST" : "GET", `/api/devices/phones/${encodeURIComponent(p.id)}/apps${post ? "" : (p.online ? "?live=1" : "")}`, post);
+      const was = apps.get(p.id) || {};
+      // A grant set from the page keeps the running apps the Mac listed a moment ago.
+      if (post && !d.apps.some((a) => a.running) && was.apps) for (const a of was.apps) if (a.running) {
+        const row = d.apps.find((x) => x.app === a.app);
+        if (row) row.running = true; else d.apps.push({ ...a, grant: "off" });
+      }
+      apps.set(p.id, d);
+      return d;
+    } catch (e) {
+      if (post) throw e;
+      apps.set(p.id, { error: e.message, apps: [], known: [] });
+    } finally { if (!post) paint(p); }
+  }
+  async function setApp(p, a, grant, was) {
+    try {
+      await loadApps(p, { app: a.app, name: a.name, grant });
+      paint(p);
+      const s = document.getElementById(`dv-a-${p.id}-${a.app.replace(/[^a-z0-9]/gi, "-")}-${grant}`); if (s) s.focus();
+      toast(`${a.name}: ${GRANT[grant].toLowerCase()} for Rouh on ${p.name}.`, () => setApp(p, a, was, grant));
+    } catch (e) { toast(`Not saved: ${a.name} stays ${GRANT[was].toLowerCase()}. ${e.message}`); paint(p); }
+  }
+  function appsBlock(p) {
+    const d = apps.get(p.id);
+    if (!d && !appsLoading.has(p.id)) { appsLoading.add(p.id); loadApps(p).finally(() => appsLoading.delete(p.id)); }
+    const rows = d ? d.apps : [];
+    const allowed = rows.filter((a) => a.grant !== "off");
+    // The names themselves while they fit, so the closed row already answers "which apps?".
+    const count = !d ? "loading" : d.error ? "could not load" : !allowed.length ? "none yet"
+      : allowed.length <= 3 ? allowed.map((a) => `${a.name} (${GRANT[a.grant].toLowerCase()})`).join(", ") : `${allowed.length} allowed`;
+    const listed = new Set(rows.map((a) => a.app));
+    const choices = d ? [...rows.filter((a) => a.grant === "off" && !a.never).map((a) => ({ app: a.app, name: a.name, running: a.running })),
+      ...(d.known || []).filter((k) => !listed.has(k.app))] : [];
+    const box = el("details", { class: "dv-perms dv-apps", open: openApps.has(p.id) },
+      // The open state is kept at the press itself: a redraw between the press and the browser's later "toggle"
+      // event (the list arriving from the Mac) used to close it again under the person's finger.
+      el("summary", { onclick: () => {
+        if (box.open) { openApps.delete(p.id); return; }
+        openApps.add(p.id);
+        // On a phone the row sits low on the screen: bring what opened into view, or only the arrow seems to move.
+        requestAnimationFrame(() => {
+          const now = document.querySelector(`.dv-cmds-slot[data-phone="${CSS.escape(p.id)}"] details.dv-apps`);
+          if (now) now.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        });
+      } },
+        "Apps Rouh may use ", el("span", { class: "dv-count", text: count })),
+      !d ? el("p", { class: "dv-dim", text: "Loading the apps..." })
+        : d.error ? el("p", { class: "dv-said-bad", role: "alert", text: d.error }) : [
+        el("p", { class: "dv-perm-note dv-apps-lead", text: "Read only: Rouh may look at the app's windows. Read and act: it may also click and type there. Ask Rouh in any chat, such as \u201cOpen TextEdit and write my shopping list\u201d. Sending, deleting, paying, submitting and saving over always wait for your Touch ID." }),
+        d.online === false ? el("p", { class: "dv-dim", text: `${p.name} is not connected now. What you set here still counts: the Mac takes it the moment Rouh for Mac connects.` }) : null,
+        d.accessibility === false ? el("p", { class: "dv-said-bad", role: "alert", text: "Rouh for Mac cannot see or press anything in apps yet. On the Mac: System Settings, Privacy & Security, Accessibility, turn on Rouh for Mac." }) : null,
+        d.asked ? el("p", { class: "dv-dim", text: `The Mac did not list its running apps: ${d.asked}` }) : null,
+        rows.length ? el("ul", { class: "dv-perm-list" }, ...rows.map((a) => {
+          const id = `dv-a-${p.id}-${a.app.replace(/[^a-z0-9]/gi, "-")}`;
+          const sub = a.never ? "Never Rouh's: you use it yourself" : a.running ? "Open on the Mac now" : "";
+          return el("li", { class: "dv-perm" },
+            el("div", { class: "dv-cmd-words", id: `${id}-l` }, a.name, sub ? el("span", { class: "dv-sub", text: sub }) : null),
+            a.never ? el("span", { class: "dv-dim", text: "Off" }) : el("div", { class: "dv-seg", role: "radiogroup", "aria-labelledby": `${id}-l` },
+              ...["off", "read", "act"].map((x) => el("span", { class: "dv-seg-item" },
+                el("input", { type: "radio", name: id, id: `${id}-${x}`, value: x, checked: x === a.grant, onchange: () => setApp(p, a, x, a.grant) }),
+                el("label", { for: `${id}-${x}`, text: GRANT[x] })))));
+        })) : el("p", { class: "dv-dim dv-act-empty", text: "No app yet. The first time Rouh needs one, the Mac asks you: Read only, Read and act, or Don't allow. Or add one here." }),
+        choices.length ? el("form", { class: "dv-app-add", onsubmit: (e) => {
+            e.preventDefault();
+            const pick = choices.find((c) => c.app === $(`#dv-add-${p.id}`).value);
+            if (pick) setApp(p, pick, $(`#dv-add-g-${p.id}`).value, "off");
+          } },
+          el("label", { for: `dv-add-${p.id}`, text: "Add an app" }),
+          el("select", { id: `dv-add-${p.id}` }, ...choices.map((c) => el("option", { value: c.app, text: c.running ? `${c.name} (open now)` : c.name }))),
+          el("label", { for: `dv-add-g-${p.id}`, text: "Rouh may" }),
+          el("select", { id: `dv-add-g-${p.id}` }, el("option", { value: "act", text: "Read and act" }), el("option", { value: "read", text: "Read only" })),
+          el("button", { class: "dv-secondary", type: "submit" }, "Allow")) : null,
+        el("p", { class: "dv-perm-note", text: "Keychain Access, System Settings, Terminal, password managers and banking apps can never be allowed. The Mac keeps its own signed copy of these and checks every step again." })]);
+    return box;
   }
 
   function grantsBlock(p, d) {
+    const groups = shownGroups(d);
     const box = el("details", { class: "dv-perms dv-cmds", open: openGrants.has(p.id) },
-      el("summary", {}, "What Rouh may ask ", el("span", { class: "dv-count", text: counts(d) })),
-      ...d.catalog.map((g) => el("div", { class: "dv-cmd-group", role: "group", "aria-labelledby": `dv-cg-${p.id}-${g.id}` },
+      el("summary", {}, p.platform === "macos" ? "What Rouh may ask: folders " : "What Rouh may ask ", el("span", { class: "dv-count", text: counts({ ...d, catalog: groups }) })),
+      ...groups.map((g) => el("div", { class: "dv-cmd-group", role: "group", "aria-labelledby": `dv-cg-${p.id}-${g.id}` },
         el("h4", { id: `dv-cg-${p.id}-${g.id}`, text: g.words }),
         el("ul", { class: "dv-perm-list" }, ...g.commands.map((c) => {
           const id = `dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}`;
@@ -130,7 +218,7 @@
       el("button", { class: "dv-secondary", type: "button", disabled: a.busy || p.state !== "paired", "aria-busy": a.busy ? "true" : null,
         onclick: () => askStatus(p) }, a.busy ? "Asking..." : "Ask for its status now"),
       el("p", { class: "dv-ask-said", "aria-live": "polite" }, a.said ? el("span", { class: `dv-state dv-${a.kind}` }, shape(a.kind), a.said)
-        : p.push === false ? el("span", { class: "dv-dim", text: "Its notifications are off, so a request will not reach it until Rouh is opened on it." }) : ""));
+        : p.push === false && !["macos", "chrome"].includes(p.platform) ? el("span", { class: "dv-dim", text: "Its notifications are off, so a request will not reach it until Rouh is opened on it." }) : ""));
   }
 
   function actsBlock(p, d) {
@@ -266,6 +354,6 @@
       }
       paintPlaces();
     },
-    refresh() { for (const p of phonesSeen) if (p.state === "paired") load(p); },
+    refresh() { for (const p of phonesSeen) if (p.state === "paired") { if (p.platform === "macos") apps.delete(p.id); load(p); } },
   };
 })();

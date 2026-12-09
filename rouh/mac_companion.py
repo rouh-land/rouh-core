@@ -570,7 +570,7 @@ def run_tool(who, args: dict) -> tuple[str, bool]:
     """Rouh's `mac` tool: one command on the person's Mac, said in plain words, and whether what it
     says quotes the Mac's files (names and contents are whoever wrote them: boxed by the tool)."""
     text = _run_tool(who, args)
-    boxed = str(args.get("action") or "") in ("folders", "list", "read", "search") and "\n" in text
+    boxed = str(args.get("action") or "") in ("folders", "list", "read", "search", "apps") and "\n" in text
     return text, boxed
 
 
@@ -586,9 +586,19 @@ def _run_tool(who, args: dict) -> str:
                 return "Rouh has not asked the Mac for anything yet."
             return "\n".join(f"- {time.strftime('%d %b %H:%M', time.localtime(r['at'] or 0))} {r['name']}: "
                              f"{r['state_words']}" + (f" - {r['summary']}" if r.get("summary") else "") for r in rows)
+        if action == "status":
+            return status_said(rec)
+        if action in ("apps", "grant"):
+            from . import computer_use as cu
+
+            if action == "grant":
+                return cu.grant_said(rec["id"], _s(args.get("app"), 200), _s(args.get("grant"), 20),
+                                     rec.get("name") or "the Mac")
+            return apps_said(rec)
         name = TOOL_ACTIONS.get(action)
         if not name:
-            return "Say which: folders, list, read, search, write, move, trash, watch, undo, status or activity."
+            return ("Say which: do, apps, grant, folders, list, read, search, write, move, trash, watch, undo, "
+                    "status or activity.")
         a = dict(args.get("args") or {})
         for k in ("folder", "path", "to", "to_folder", "query", "text", "replace", "depth", "change", "on", "offset"):
             if k in args and k not in a:
@@ -598,6 +608,77 @@ def _run_tool(who, args: dict) -> str:
         return said(name, got)
     except Refused as exc:
         return exc.words
+
+
+def _ago(t) -> str:
+    s = max(0, time.time() - float(t or 0))
+    return ("just now" if s < 90 else f"{int(s // 60)} min ago" if s < 3600 else f"{int(s // 3600)} h ago"
+            if s < 86400 else time.strftime("%d %b", time.localtime(float(t or 0))))
+
+
+def status_said(rec: dict) -> str:
+    """Whether the Mac is there, said from what Rouh knows for certain (its live line, when it was last
+    seen, its app's version), then what the Mac itself answers when it is there. Never "not now": that
+    was the Mac's answer to a status check its grants made ask each time (9 December 2026)."""
+    from . import device_socket, mobile_commands
+
+    name = rec.get("name") or "The Mac"
+    ver = rec.get("app_version") or ""
+    head = f"{name}, paired" + (f", Rouh for Mac {ver} when it paired" if ver else "")
+    if not device_socket.online(rec["id"]):
+        seen = rec.get("last_seen_at")
+        return (f"{head}. It is not connected now" + (f" (last seen {_ago(seen)})" if seen else "")
+                + ": the Mac is asleep, off, or Rouh for Mac is not running. Nothing can be done on it until it is.")
+    mobile_commands.tell_grants(rec)
+    got = _ask(rec, "device.status", {}, why="Is the Mac there")
+    if got.get("state") == "done":
+        d = got.get("data") or {}
+        bits = [f"Rouh for Mac {d['app_version']}" if d.get("app_version") else "",
+                d.get("os") or "", f"{d.get('folders')} connected folders" if d.get("folders") is not None else "",
+                "low power mode" if d.get("low_power") else ""]
+        out = f"{name} is connected now and answered: " + ", ".join(b for b in bits if b) + "."
+    else:
+        out = (f"{name} is connected now, but did not answer its status check "
+               f"({got.get('state_words') or got.get('state')}: {got.get('error') or 'no answer'}).")
+    try:
+        from . import computer_use as cu
+
+        g = cu.grants(rec["id"])["apps"]
+        out += (" Computer use: " + (", ".join(f"{v.get('name') or b} {cu.GRANT_WORDS[v['grant']].lower()}"
+                                              for b, v in g.items())
+                                     if g else "no app allowed yet; the first time Rouh uses an app, the Mac asks you")
+                + ".")
+    except Exception:  # noqa: BLE001 - the status stands without it
+        log.debug("computer use grants for the status", exc_info=True)
+    return out
+
+
+def apps_said(rec: dict) -> str:
+    """The apps Rouh may use on this Mac, and the ones running there it may not yet."""
+    from . import computer_use as cu, device_socket
+
+    running = []
+    note = ""
+    if device_socket.online(rec["id"]):
+        try:
+            cu.mirror_grants(rec["id"])
+            got = cu._transport(_who(rec))(rec["id"], "apps.list", {}, 20)
+        except Exception as exc:  # noqa: BLE001
+            got = {"ok": False, "said": str(exc)}
+        if got.get("ok"):
+            running = list(got.get("apps") or [])
+            if got.get("accessibility") is False:
+                note = (" Rouh for Mac does not have Accessibility yet: System Settings > Privacy & Security > "
+                        "Accessibility, turn on Rouh for Mac.")
+        else:
+            note = f" The Mac did not list its apps ({got.get('error') or ''} {got.get('said') or ''})".rstrip() + "."
+    else:
+        note = " The Mac is not connected now, so only what Rouh keeps is listed."
+    rows = cu.mac_apps(rec["id"], running)
+    if not rows:
+        return "No app is allowed for Rouh on this Mac yet; the first time Rouh uses one, the Mac asks you." + note
+    return "\n".join(f"- {r['name']} ({r['app']}): " + ("never Rouh's" if r["never"] else cu.GRANT_WORDS[r["grant"]].lower())
+                     + (", running" if r["running"] else "") for r in rows) + ("\n" + note.strip() if note else "")
 
 
 def said(name: str, got: dict) -> str:

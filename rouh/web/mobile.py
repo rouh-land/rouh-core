@@ -379,6 +379,53 @@ async def phone_command_grant(request: HttpRequest, device_id: str):
         return _refused(exc)
 
 
+@only("GET", "POST")
+async def mac_apps(request: HttpRequest, device_id: str):
+    """A Mac's apps for computer use (`rouh/computer_use.py`, task 219): GET the apps Rouh may use and the
+    ones running there (?live=1 asks the Mac), POST {app, name, grant: off|read|act} to set one."""
+    from rouh import computer_use as cu, device_socket, mobile
+
+    me = await asyncio.to_thread(_me, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request) if request.method == "POST" else {}
+    live = request.GET.get("live") == "1"
+
+    def go():
+        rec = mobile._mine(str(me.user_id), str(me.org_id), device_id)
+        if rec.get("platform") != "macos" or rec.get("state") != mobile.PAIRED:
+            raise mobile.Refused("Only a paired Mac has apps for Rouh.", 409)
+        said = ""
+        if request.method == "POST":
+            app = str(body.get("app") or "")
+            grant = str(body.get("grant") or "")
+            if grant not in cu.GRANTS:
+                raise mobile.Refused("A grant is off, read or act.", 400)
+            try:
+                cu.set_grant(rec["id"], app, grant, name=str(body.get("name") or "")[:80])
+            except cu.Refused as exc:
+                raise mobile.Refused(exc.words, 400) from None
+            said = f"{str(body.get('name') or app)[:80]}: {cu.GRANT_WORDS[grant].lower()}."
+        online = device_socket.online(rec["id"])
+        running, access, asked = [], None, ""
+        if live and online:
+            cu.mirror_grants(rec["id"])
+            got = cu._transport(me)(rec["id"], "apps.list", {}, 20)
+            if got.get("ok"):
+                running = list(got.get("apps") or [])
+                access = got.get("accessibility")
+            else:
+                asked = str(got.get("said") or got.get("error") or "The Mac did not list its apps.")
+        known = [{"app": b, "name": n} for b, n in dict(cu.KNOWN_APPS.values()).items() if not cu.never_grantable(b, n)]
+        return {"ok": True, "said": said, "online": online, "asked": asked, "accessibility": access,
+                "apps": cu.mac_apps(rec["id"], running), "known": known,
+                "grants": [{"id": g, "words": cu.GRANT_WORDS[g]} for g in cu.GRANTS]}
+    try:
+        return answer(await asyncio.to_thread(go), headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
 @only("POST")
 async def phone_ask(request: HttpRequest, device_id: str):
     from rouh import mobile, mobile_commands as mc

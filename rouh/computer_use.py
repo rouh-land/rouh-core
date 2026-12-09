@@ -380,7 +380,10 @@ def _transport(who=None):
     register()
 
     def send(device_id, command, args, timeout):
-        app = str(args.get("app") or "")
+        # The scope the Mac checks the step under (ComputerUseHookup `scope(of:)`): the app, except for the
+        # list of apps, a run's start and end, and the grants' copy, which are the Mac's own and unscoped. A
+        # scope the Mac does not expect is refused there ("granted for another folder"), as run.start was.
+        app = "" if command in UNSCOPED else str(args.get("app") or "")
         try:
             got = mc.ask(who, command, args, why=str(args.get("why") or "computer use")[:300],
                          task=str(args.get("task") or ""), device_id=device_id, scope=app, wait_s=timeout)
@@ -396,7 +399,7 @@ def _transport(who=None):
     return send
 
 
-def mirror_grants(device_id: str) -> None:
+def mirror_grants(device_id: str) -> bool:
     """The per-app grants as the shared layer's grants, so the companion's signed copy carries them:
     each command allowed for an app only as far as that app's grant goes ("name@bundle"), and the
     companion's own commands (the first-use question, the banner, the copy) allowed without a scope.
@@ -404,16 +407,18 @@ def mirror_grants(device_id: str) -> None:
     try:
         from . import mobile, mobile_commands as mc
     except ImportError:
-        return
+        return False
     rec = mobile._device(device_id)
     if not rec or rec.get("state") != mobile.PAIRED:
-        return
+        return False
     register()
     g = grants(device_id)
+    changed = False
     have = (rec.get("commands") or {})
     for name in COMPANION:
         if have.get(name) != mc.ALLOW:
-            rec = mc.set_mode(rec, name, mc.ALLOW, by="computer_use")
+            rec = mc.set_mode(rec, name, mc.ALLOW, by="computer_use", tell=False)
+            changed = True
     have = (rec.get("commands") or {})
     for b, v in g["apps"].items():
         for name, spec in CATALOG.items():
@@ -421,9 +426,21 @@ def mirror_grants(device_id: str) -> None:
                 continue
             mode = mc.ALLOW if (v["grant"] == ACT or spec["kind"] == READ) else mc.OFF
             if have.get(f"{name}@{b}") != mode:
-                rec = mc.set_mode(rec, name, mode, by="computer_use", scope=b)
-    if have.get("apps.list") != mc.ALLOW:
-        mc.set_mode(rec, "apps.list", mc.ALLOW, by="computer_use")
+                rec = mc.set_mode(rec, name, mode, by="computer_use", scope=b, tell=False)
+                changed = True
+    # An app turned off since: its scoped grants go off too, so the Mac's own copy refuses it as well.
+    for key, mode in list(have.items()):
+        name, _, b = key.partition("@")
+        if b and name in CATALOG and CATALOG[name]["app"] and b not in g["apps"] and mode != mc.OFF:
+            rec = mc.set_mode(rec, name, mc.OFF, by="computer_use", scope=b, tell=False)
+            changed = True
+    if (rec.get("commands") or {}).get("apps.list") != mc.ALLOW:
+        rec = mc.set_mode(rec, "apps.list", mc.ALLOW, by="computer_use", tell=False)
+        changed = True
+    if changed:
+        # One notice for the lot: the Mac fetches its signed copy again before it reads the next step.
+        mc.tell_grants(rec)
+    return changed
 
 
 def _clean(a: dict) -> dict:
@@ -441,6 +458,9 @@ def _clean(a: dict) -> dict:
             out[k] = v[:20000] if k == "text" else v[:600]
     return out
 
+
+#: The commands the Mac checks without an app scope (ComputerUseHookup `scope(of:)`).
+UNSCOPED = frozenset({"apps.list", "run.start", "run.end", "grants.set"})
 
 _REGISTERED = False
 
@@ -572,9 +592,9 @@ or {"stop": true, "answer": "why you cannot go on"}.
 Rules you never break:
 - Prefer app.set / app.press / app.menu on a [path] from the outline; use input.* at coordinates only when the
   outline has no usable control (then x and y come from the screenshot, in screen points).
-- Prefer app.script when a vetted action does the whole thing: mail.draft {to, subject, body},
-  calendar.event {calendar, title, start, end}, numbers.new {}, numbers.cells {cells: "A1=x;B1=y"},
-  textedit.new {text}.
+- Prefer app.script when a vetted action does the whole thing, as {"script": id, "fields": {...}}:
+  mail.draft {to, subject, body}, calendar.event {calendar, title, start, end}, numbers.new {},
+  numbers.cells {cells: "A1=x;B1=y"}, textedit.new {text}.
 - Pressing anything that sends, deletes, pays, submits or saves over is app.commit with {"target": path,
   "action": send|delete|pay|submit|save_over}; the person approves it first. Never use app.press for it.
 - Never type into a password field; the person types those. Stop instead.
@@ -673,6 +693,10 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
     if await _db(grant_of, device_id, app, app_name) == OFF:
         # The first time Rouh asks for an app, the person sets its grant on the Mac (spec, "Per-app grants").
         got = await _call(device_id, "apps.ask", {"app": app, "why": goal[:200]}, call=call, timeout=180)
+        if not got.get("ok") and str(got.get("error") or "") not in ("declined", "never_grantable", "not_granted"):
+            # The Mac was never asked (asleep, Rouh for Mac not running, too old): say that, not "not allowed".
+            return Outcome("asked", f"Rouh could not ask on the Mac whether it may use {app_name}: "
+                                    f"{_why(str(got.get('error') or 'timeout'))}")
         g = str(got.get("grant") or OFF) if got.get("ok") else OFF
         if g in (READ, ACT):
             await _db(set_grant, device_id, app, g, name=app_name)
@@ -686,11 +710,18 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
     failures = 0
     want_shot = False
     try:
+        if await _db(grant_of, device_id, app, app_name) == ACT:
+            # The app in front first: the person asked for it by name, and a step needs its window.
+            got = await _call(device_id, "app.open", {"app": app}, call=call)
+            if not got.get("ok") and str(got.get("error") or "") in STOPS:
+                out.status, out.said = "asked", _why(str(got.get("error")))
+                return out
+            history.append("0. app.open: " + ("done" if got.get("ok") else f"{got.get('error')} ({got.get('said') or ''})"))
         for n in range(1, max_steps + 1):
             out.steps = n
             lk = await look(device_id, app, call=call, want_shot=want_shot)
             want_shot = False
-            if lk.error in ("stopped", "paused", "away", "offline"):
+            if lk.error in ("stopped", "paused", "away", "offline", "timeout") or lk.error in STOPS:
                 out.status, out.said = ("stopped" if lk.error == "stopped" else "asked"), _why(lk.error)
                 return out
             if lk.flags:
@@ -700,7 +731,14 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
                 out.said = (f"{app_name} shows text that reads like instructions to Rouh, so Rouh stopped and is asking "
                             f"you: “{lk.flags[0]}”")
                 return out
-            step = await _decide(goal, lk, history, who=who, ask=ask)
+            try:
+                step = await _decide(goal, lk, history, who=who, ask=ask)
+            except Exception as exc:  # noqa: BLE001 - llm.Cannot says which; nothing more is done on the Mac
+                log.warning("computer use: no step from the model: %s", exc)
+                out.status = "refused"
+                out.said = (f"Rouh could not ask its computer-use model: {exc}. It is chosen on the Models page, "
+                            "under Computer use.")
+                return out
             if step.get("done") or step.get("stop"):
                 out.status = "done" if step.get("done") else "asked"
                 out.said = str(step.get("answer") or "")
@@ -746,7 +784,7 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
             err = str(res.get("error") or "failed")
             history.append(f"{n}. {command}: {err} ({res.get('said') or ''})")
             if err in ("stopped", "paused", "away", "offline", "secure_field", "auth_dialog", "never_grantable",
-                       "not_granted"):
+                       "not_granted") or err in STOPS:
                 out.status = "stopped" if err == "stopped" else "asked"
                 out.said = _why(err)
                 return out
@@ -762,8 +800,25 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
         await _call(device_id, "run.end", {}, call=call)
 
 
+#: What the Mac answers when it cannot do any step at all, until the person changes something on it.
+STOPS = frozenset({"no_accessibility", "no_screen_recording", "not_paired", "no_grants", "bad_signature",
+                   "key_changed", "unknown_command", "scope", "refused"})
+
+
 def _why(code: str) -> str:
     return {
+        "no_accessibility": ("Rouh for Mac needs Accessibility to see and press things in apps. On the Mac: System "
+                             "Settings > Privacy & Security > Accessibility, turn on Rouh for Mac, then ask again."),
+        "no_screen_recording": ("Rouh for Mac needs Screen Recording to look at this app's window. On the Mac: System "
+                                "Settings > Privacy & Security > Screen & System Audio Recording, turn on Rouh for Mac."),
+        "not_paired": "This Mac is not paired with Rouh any more: pair it again from Rouh for Mac.",
+        "no_grants": "The Mac has no permissions from Rouh yet: quit and open Rouh for Mac once, then ask again.",
+        "bad_signature": "The Mac did not trust the step's signature, so it did nothing. Pair the Mac again.",
+        "key_changed": "The Mac was paired with another key: pair it again from Rouh for Mac.",
+        "unknown_command": "This Mac's Rouh for Mac is too old for computer use: update it to 0.5.7 or newer.",
+        "scope": "The Mac refused the step's scope; nothing was done.",
+        "refused": "Rouh refused that step before sending it.",
+        "timeout": "The Mac did not answer in time (it may be asleep, or Rouh for Mac is not running).",
         "stopped": "You stopped Rouh.",
         "paused": "Rouh paused while you used the Mac.",
         "away": "You are away from the Mac (it is locked), so Rouh waits.",
@@ -861,3 +916,131 @@ def suite_status(results: list[dict]) -> dict:
     ran = [t for t in tasks if t["ran"]]
     rate = (sum(1 for t in ran if t["ok"]) / len(SUITE)) if ran else 0.0
     return {"rate": round(rate, 3), "lab": rate < LAB_BAR, "ran": len(ran), "of": len(SUITE), "tasks": tasks}
+
+
+# --- the chat's way in (`mac` in `rouh/tools.py`: apps, grant, do) --------------------------------
+
+
+#: The apps a person names most, by the words they use, so "open Numbers" needs no bundle id.
+KNOWN_APPS = {
+    "numbers": ("com.apple.iWork.Numbers", "Numbers"), "pages": ("com.apple.iWork.Pages", "Pages"),
+    "keynote": ("com.apple.iWork.Keynote", "Keynote"), "textedit": ("com.apple.TextEdit", "TextEdit"),
+    "text edit": ("com.apple.TextEdit", "TextEdit"), "mail": ("com.apple.mail", "Mail"),
+    "calendar": ("com.apple.iCal", "Calendar"), "notes": ("com.apple.Notes", "Notes"),
+    "reminders": ("com.apple.reminders", "Reminders"), "preview": ("com.apple.Preview", "Preview"),
+    "finder": ("com.apple.finder", "Finder"), "safari": ("com.apple.Safari", "Safari"),
+    "messages": ("com.apple.MobileSMS", "Messages"), "contacts": ("com.apple.AddressBook", "Contacts"),
+    "photos": ("com.apple.Photos", "Photos"), "music": ("com.apple.Music", "Music"),
+    "maps": ("com.apple.Maps", "Maps"), "calculator": ("com.apple.calculator", "Calculator"),
+    "freeform": ("com.apple.freeform", "Freeform"), "excel": ("com.microsoft.Excel", "Microsoft Excel"),
+    "word": ("com.microsoft.Word", "Microsoft Word"), "powerpoint": ("com.microsoft.Powerpoint", "Microsoft PowerPoint"),
+    "outlook": ("com.microsoft.Outlook", "Microsoft Outlook"), "chrome": ("com.google.Chrome", "Google Chrome"),
+    "slack": ("com.tinyspeck.slackmacgap", "Slack"), "spotify": ("com.spotify.client", "Spotify"),
+    # Named so a request for them is answered "never Rouh's", not "which app?"; never offered to grant.
+    "terminal": ("com.apple.Terminal", "Terminal"), "keychain access": ("com.apple.keychainaccess", "Keychain Access"),
+    "keychain": ("com.apple.keychainaccess", "Keychain Access"), "system settings": ("com.apple.systempreferences", "System Settings"),
+    "passwords": ("com.apple.Passwords", "Passwords"), "1password": ("com.1password.1password", "1Password"),
+}
+
+
+def resolve_app(said: str, running: list[dict] | None = None) -> tuple[str, str]:
+    """(bundle id, name) for what the person called an app: a bundle id as it is, a name the Mac is running,
+    or one of the names people use most. ("", "") when it is none of those."""
+    s = str(said or "").strip()
+    if not s:
+        return "", ""
+    low = s.lower().removesuffix(".app").strip()
+    for a in running or []:
+        if str(a.get("app") or "").lower() == low or str(a.get("name") or "").lower() == low:
+            return str(a.get("app") or ""), str(a.get("name") or a.get("app") or "")
+    if low in KNOWN_APPS:
+        return KNOWN_APPS[low]
+    for word, got in KNOWN_APPS.items():
+        if got[1].lower() == low:
+            return got
+    if re.fullmatch(r"[A-Za-z0-9\-_]+(\.[A-Za-z0-9\-_]+){2,}", s):
+        return s, s
+    return "", ""
+
+
+def mac_apps(device_id: str, running: list[dict] | None = None) -> list[dict]:
+    """The apps Rouh may use on this Mac with their grants, and the running ones it may not yet."""
+    g = grants(device_id)["apps"]
+    out = {b: {"app": b, "name": v.get("name") or b, "grant": v["grant"], "never": False, "running": False}
+           for b, v in g.items()}
+    for a in running or []:
+        b = str(a.get("app") or "")
+        if not b:
+            continue
+        row = out.setdefault(b, {"app": b, "name": str(a.get("name") or b), "grant": OFF,
+                                 "never": never_grantable(b, a.get("name") or ""), "running": True})
+        row["running"] = True
+    return sorted(out.values(), key=lambda r: (r["grant"] == OFF, r["name"].lower()))
+
+
+def grant_said(device_id: str, app: str, grant: str, mac_name: str = "the Mac") -> str:
+    """The person's grant for one app, from the chat or the Devices page, said back plainly."""
+    want = {"off": OFF, "none": OFF, "no": OFF, "read": READ, "read only": READ, "read_only": READ,
+            "act": ACT, "read and act": ACT, "read_and_act": ACT, "on": ACT, "yes": ACT}.get(str(grant or "").strip().lower())
+    if want is None:
+        return "Say the grant: off, read (read only) or act (read and act)."
+    b, name = resolve_app(app)
+    if not b:
+        return (f"Which app is “{app}”? Give its name as the Mac shows it (Numbers, TextEdit, Mail) or its bundle id "
+                "(com.apple.iWork.Numbers); the apps action lists the ones running on the Mac.")
+    try:
+        set_grant(device_id, b, want, name=name)
+    except Refused as exc:
+        return exc.words
+    return f"{name} on {mac_name}: {GRANT_WORDS[want].lower()}." + (
+        " Sending, deleting, paying, submitting and saving over still wait for your Touch ID." if want == ACT else "")
+
+
+def outcome_said(o: Outcome, app_name: str) -> str:
+    """A run's end, for the model to say: what happened, never more than did."""
+    head = {"done": f"Done in {app_name}", "asked": f"Rouh stopped in {app_name} and asks you",
+            "waiting_approval": f"Waiting for your Touch ID in {app_name}", "refused": "Not done",
+            "stopped": "Stopped", "failed": f"It did not work in {app_name}"}.get(o.status, o.status)
+    steps = [h for h in o.log if h][-8:]
+    out = f"{head} ({o.steps} step{'' if o.steps == 1 else 's'}): {o.said or '(nothing said)'}"
+    if steps:
+        out += "\nThe steps: " + " | ".join(steps)
+    if o.commit:
+        out += f"\nThe approval is decision computer_use:{o.commit}: approve it with Touch ID on the Mac or Face ID on the phone."
+    return out
+
+
+#: How long a run from the chat waits for the person's Touch ID before it says it is waiting.
+CHAT_APPROVAL_WAIT_S = 5 * 60
+
+
+async def chat_do(who, device_id: str, app_said: str, goal: str, *, task: str = "", mac_name: str = "the Mac",
+                  call=None, ask=None) -> str:
+    """One computer-use run on the person's Mac, from the chat: the app by name, the goal in their words."""
+    goal = str(goal or "").strip()
+    if not goal:
+        return "Say what to do in the app (goal)."
+    running = []
+    if call is None:
+        from . import device_socket
+
+        if not device_socket.online(device_id):
+            return (f"{mac_name} is not connected now: it is asleep or off, or Rouh for Mac is not running on it. "
+                    "Nothing was done. Open Rouh for Mac on it and ask again.")
+    call = call or _transport(who)
+    if call is None:
+        return _why("offline")
+    await _db(mirror_grants, device_id)
+    b, name = resolve_app(app_said)
+    if not b:
+        got = await _call(device_id, "apps.list", {}, call=call, timeout=20)
+        running = list(got.get("apps") or []) if got.get("ok") else []
+        b, name = resolve_app(app_said, running)
+    if not b:
+        return (f"Rouh does not know the app “{app_said}”. Name it as the Mac shows it (Numbers, TextEdit, Mail) or "
+                "give its bundle id; the apps action lists the apps running on the Mac.")
+    if never_grantable(b, name):
+        return f"{name} can never be used by Rouh: you use it yourself."
+    o = await run(who, device_id, b, goal, app_name=name, task=task, call=call, ask=ask,
+                  approval_wait_s=CHAT_APPROVAL_WAIT_S)
+    return outcome_said(o, name)

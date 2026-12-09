@@ -3823,21 +3823,38 @@ class ToolRegistry:
         # Devices page and checked again on the Mac; a change needs their approval with Touch ID.
         self._own(
             "mac",
-            "Reach the folders ‹owner› connected on ‹his› Mac with Rouh for Mac, and nothing else on it. "
-            "folders: the connected folders, each with its id. list: a folder's contents (folder, path inside "
-            "it, depth up to 6). read: a file's text (PDF and Office text too) or its bytes in parts (folder, "
-            "path; offset and length for big ones). search: names and contents (query; folder to narrow it). "
-            "write (folder, path, text; replace: true only when ‹he› asked to replace a file, otherwise it is "
-            "written next to the original), move (folder, path, to_folder, to: the new path inside to_folder) "
-            "and trash (folder, path): each is an approval ‹he› answers with Touch ID on the Mac or Face ID on "
-            "the phone; nothing changes before that, and each can be undone for 30 days (undo: change, the id "
-            "the result names). watch: tell Rouh about new files in a folder (on: true or false). status: is "
-            "the Mac there. activity: what Rouh asked the Mac lately. A Mac that is asleep or offline does not "
-            "answer: say so, never guess what a file says. A command that is off says so: it is turned on per "
-            "Mac, per folder, on the Devices page.",
+            "‹Owner›'s Mac, through Rouh for Mac: its apps (computer use) and the folders ‹he› connected. "
+            "do (app, goal): Rouh operates one app on the Mac for ‹him› - opens it, reads its window, clicks and "
+            "types, step by step - until the goal is done, as in \"open Numbers and make a sheet with Rent 1200 "
+            "and Food 450\" or \"write a note in TextEdit\". Use it whenever ‹he› asks for something done in an "
+            "app on ‹his› computer; ‹he› is running Rouh for Mac on it. app is the app's name as the Mac shows it "
+            "(Numbers, TextEdit, Mail, Calendar, Notes, Finder, Preview, Keynote, Pages) or its bundle id; goal is "
+            "what to do, in ‹his› words, with every detail ‹he› gave. The first time Rouh uses an app, the Mac asks "
+            "‹him› to allow it (read only, or read and act); sending, deleting, paying, submitting and saving over "
+            "always wait for ‹his› Touch ID; Keychain Access, System Settings, Terminal, password managers and "
+            "banking apps are never used. It can take a few minutes: say once that Rouh is working on the Mac, "
+            "then say what came back, never more than it says. apps: the apps Rouh may use on the Mac and the ones "
+            "running there. grant (app, grant: off, read or act): ‹his› choice for one app, only when ‹he› asked "
+            "for it in this conversation. folders: the connected folders, each with its id. list: a folder's "
+            "contents (folder, path inside it, depth up to 6). read: a file's text (PDF and Office text too) or its "
+            "bytes in parts (folder, path; offset and length for big ones). search: names and contents (query; "
+            "folder to narrow it). write (folder, path, text; replace: true only when ‹he› asked to replace a "
+            "file, otherwise it is written next to the original), move (folder, path, to_folder, to: the new path "
+            "inside to_folder) and trash (folder, path): each is an approval ‹he› answers with Touch ID on the Mac "
+            "or Face ID on the phone; nothing changes before that, and each can be undone for 30 days (undo: "
+            "change, the id the result names). watch: tell Rouh about new files in a folder (on: true or false). "
+            "status: whether the Mac is connected now, and what it answers. activity: what Rouh asked the Mac "
+            "lately. A Mac that is asleep or offline does not answer: say so, never guess what a file says or "
+            "what an app shows. A folder command that is off says so: it is turned on per Mac, per folder, on "
+            "the Devices page, where the apps' grants are too.",
             {"type": "object", "properties": {
-                "action": {"type": "string", "enum": ["folders", "list", "read", "search", "write", "move",
-                                                      "trash", "watch", "undo", "status", "activity"]},
+                "action": {"type": "string", "enum": ["do", "apps", "grant", "folders", "list", "read", "search",
+                                                      "write", "move", "trash", "watch", "undo", "status",
+                                                      "activity"]},
+                "app": {"type": "string", "description": "For do and grant: the app's name (Numbers) or bundle id."},
+                "goal": {"type": "string", "description": "For do: what to do in the app, in ‹his› words, whole."},
+                "grant": {"type": "string", "enum": ["off", "read", "act"],
+                          "description": "For grant: off, read only, or read and act."},
                 "folder": {"type": "string", "description": "The connected folder's id (from folders)."},
                 "path": {"type": "string", "description": "The path inside the folder."},
                 "to_folder": {"type": "string"}, "to": {"type": "string"},
@@ -3848,7 +3865,7 @@ class ToolRegistry:
                 "task": {"type": "string", "description": "The task (or step) it is for."},
             }, "required": ["action"]},
             self._mac, area="home",
-            brief="The Mac: connected folders, read and search; write, move and Trash with Touch ID",
+            brief="The Mac: operate its apps (computer use: Numbers, TextEdit, Mail...); connected folders with Touch ID",
         )
 
         # Rouh's own address on rouhmail.com (`rouh/rouhmail.py`). Petar, 1 December 2026: "we are going with
@@ -19200,8 +19217,22 @@ class ToolRegistry:
         who = await self._whose_turn()
         if who is None:
             return untrusted.ours("Whose Mac? Nobody is signed in.")
-        text, boxed = await asyncio.to_thread(mac_companion.run_tool, who, dict(args or {}))
-        return untrusted.wrap(text, "mac") if boxed else untrusted.ours(text)
+        args = dict(args or {})
+        if args.get("action") == "do":
+            # Computer use (`rouh/computer_use.py`, task 219): a run on one app, to its end. What it says
+            # quotes the app's window, which is whoever wrote what is in it: boxed.
+            from . import computer_use
+
+            try:
+                rec = await asyncio.to_thread(mac_companion.pick_mac, str(who.user_id), str(who.org_id),
+                                              str(args.get("device") or ""))
+            except mac_companion.Refused as exc:
+                return untrusted.ours(exc.words)
+            said = await computer_use.chat_do(who, rec["id"], str(args.get("app") or ""), str(args.get("goal") or ""),
+                                              task=str(args.get("task") or "")[:20], mac_name=rec.get("name") or "the Mac")
+            return said  # boxed once, as the Mac's (`untrusted.wrap_for`, SOURCES["mac"])
+        text, boxed = await asyncio.to_thread(mac_companion.run_tool, who, args)
+        return text if boxed else untrusted.ours(text)
 
     async def _rouh_mail(self, args, emit):
         """Rouh's own rouhmail.com address (`rouh/rouhmail.py`): what was found is the senders' words and is

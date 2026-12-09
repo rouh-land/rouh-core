@@ -77,7 +77,8 @@ SOURCES = {
     "edit_slides": "what a Google Slides deck said before it was changed, written by whoever wrote it",
     "read_workspace": "a file from the workspace, which may quote anything",
     # The person's Mac (`rouh/mac_companion.py`): file names and contents in their connected folders.
-    "mac": "files and folder names on the person's Mac, written by whoever wrote each file",
+    "mac": ("files and folder names on the person's Mac, and what its apps' windows show, written by whoever "
+            "wrote each of them"),
     # Rouh's own log and its connections' last refusals quote what services and people sent
     # (`rouh/rouh_log.py`, `rouh/connection_status.py`); what the tool says itself is `ours`.
     "read_rouh_log": "Rouh's own log, whose lines quote what services, pages and people sent",

@@ -60,3 +60,15 @@ details.dv-acts { display: grid; }
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 20px; }
 .dv-act-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A Mac's apps for computer use: the same rows and segments as the commands; the add form wraps on a phone. */
+.dv-apps-lead { margin-top: 4px; }
+.dv-app-add { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin-top: 10px; }
+.dv-app-add label { flex-basis: 100%; font-size: 13px; color: var(--dim); margin-top: 4px; }
+.dv-app-add select { min-height: 44px; min-width: 0; flex: 1 1 160px; border-radius: var(--radius-s, 9px); border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); font: inherit; padding: 0 10px; }
+.dv-app-add select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 561px) {
+  .dv-app-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) auto; }
+  .dv-app-add label { grid-row: 1; flex-basis: auto; margin: 0; }
+  .dv-app-add select, .dv-app-add button { grid-row: 2; }
+}

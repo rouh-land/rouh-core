@@ -609,6 +609,25 @@ def tester_refuses(body: dict) -> bool:
     return is_trial_step(body) and TESTER_REFUSES in _flat(body.get("system"))
 
 
+#: The words that open computer use's step prompt (`rouh/computer_use.py` SYSTEM).
+COMPUTER_STEP = "You operate one app on the person's Mac for Rouh, one step at a time."
+
+
+def is_computer_step(body: dict) -> bool:
+    return COMPUTER_STEP in _flat(body.get("system"))
+
+
+def a_computer_step(body: dict) -> str:
+    """One step of computer use: the whole goal as one vetted TextEdit action, then done. Enough for a
+    run to go from its first look through a step on the Mac to its end, as a real model's would."""
+    said = " ".join(b.get("text") or "" for b in last_user_blocks(body) if b.get("type") == "text")
+    goal = (re.search(r"Goal: (.*)", said) or [None, ""])[1].strip()
+    if re.search(r"app\.script .*: done", said):
+        return json.dumps({"done": True, "answer": "A new TextEdit document now says: " + goal})
+    return json.dumps({"command": "app.script", "args": {"script": "textedit.new", "fields": {"text": goal}},
+                       "why": "one vetted action does it all", "doing": "writing it in TextEdit"})
+
+
 def a_trial_step(body: dict) -> str:
     """A tester who looks once and is done, so a try goes from its first step to its ending."""
     return json.dumps({
@@ -3288,6 +3307,7 @@ def build_app(record_dir: str) -> FastAPI:
             (is_triage(body), TRIAGE_FILE, a_decision),
             (is_step_naming(body), "step-names-", step_names),
             (is_trial_step(body), "trial-step-", a_trial_step),
+            (is_computer_step(body), "computer-step-", a_computer_step),
             (is_filing(body), FILING_FILE, a_filing),
             (is_space_work(body), "space-work-", a_space_plan),
             (is_page_work(body), "page-work-", a_page_plan),

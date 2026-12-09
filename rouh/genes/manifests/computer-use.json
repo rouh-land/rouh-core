@@ -21,6 +21,7 @@
   },
   "touches": {
     "permissions": [
+      "runs from any chat through the mac tool (do: an app and a goal; apps; grant, only when the person asked), and shows each Mac's apps with Off / Read only / Read and act on Devices (GET/POST /api/devices/phones/<id>/apps)",
       "sends computer-use steps (apps.list, app.open, app.tree, app.text, app.screenshot, app.press, app.set, app.menu, input.click/type/key/scroll, app.script, app.commit) to a paired Mac through the device-command layer, each only for an app the person granted on that Mac (off, read only, read and act; Keychain Access, System Settings, Terminal, password managers and banking apps never)",
       "puts every committing step (send, save over, delete, pay, submit) to the person as a decision whose question carries the step's fingerprint, and hands the Mac only an answer signed with Face ID or Touch ID",
       "asks the model of the use computer_use for one step at a time, from a window's accessibility outline and, when the app shows none, a screenshot of that one window",
@@ -31,6 +32,6 @@
       "app_state (cu:grants:<device>, cu:activity:<device>, cu:commit:<id>, cu:commits)"
     ],
     "jobs": [],
-    "remove": "Delete rouh/computer_use.py and this manifest, ComputerUseSource and its entry in _SOURCES in rouh/decision_sources.py, the keep_signed call in mobile.answer_decision (rouh/mobile.py), the use computer_use in rouh/modeldefaults.py and rouh/model_standard.json, and the computer-use entry in rouh/genes/owners.json; delete the app_state rows that start cu: and the folder computer-use/ under the data directory. The Mac side is rouh-land/rouh-mac Sources/ComputerUse*, which does nothing unless Rouh sends it steps."
+    "remove": "Delete rouh/computer_use.py and this manifest, the do/apps/grant actions of the mac tool (rouh/tools.py, rouh/mac_companion.py), mac_apps in rouh/web/mobile.py and its route, appsBlock in rouh/static/devicecommands.js, ComputerUseSource and its entry in _SOURCES in rouh/decision_sources.py, the keep_signed call in mobile.answer_decision (rouh/mobile.py), the use computer_use in rouh/modeldefaults.py and rouh/model_standard.json, and the computer-use entry in rouh/genes/owners.json; delete the app_state rows that start cu: and the folder computer-use/ under the data directory. The Mac side is rouh-land/rouh-mac Sources/ComputerUse*, which does nothing unless Rouh sends it steps."
   }
 }
