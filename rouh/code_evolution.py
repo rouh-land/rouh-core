@@ -1152,6 +1152,62 @@ def join(doc: dict, i: int, rel: dict, by: str, work: Path, start: str, refused:
     return False
 
 
+#: The most plain changes taken together as one undo point.
+BATCH_MOST = 12
+
+
+def plain(row: dict) -> bool:
+    """A change that needs no model and no rehearsal wherever it copies exactly: no database, no security."""
+    return not (row.get("database") or row.get("security") or row.get("urgent")) and not was_put_back(row)
+
+
+def batch(doc: dict, i: int, rel: dict, by: str, work: Path, start: str) -> bool:
+    """The plain changes from row i on, each copied exactly, taken as one undo point and one restart
+    (10 December 2026); True when such a group went to the protected core.
+
+    Petar, 10 December 2026, of Maria's Rouh, which took 9 released changes one restart at a time for
+    over an hour: changes were still taken strictly one after another. The order stays (the group
+    is a run of consecutive changes, so the code is still shared main at one commit, plus this Rouh's
+    own changes), but a run of changes that are all exact copies, none touching the database or
+    security, goes in at once. The group stops before the first change that is not plain, or whose
+    files this Rouh changed itself, which is then taken alone, as before. A group the protected core
+    refuses is taken again one change at a time."""
+    rows = doc["changes"]
+    u._git("reset", "--hard", start, cwd=work, check=True)
+    u._git("clean", "-fdq", cwd=work, check=True)
+    unit: list[dict] = []
+    for r in rows[i:i + BATCH_MOST]:
+        if r.get("status") in TAKEN or not plain(r):
+            break
+        if r["files"]:
+            sort = sort_files(r, work)
+            if sort["whole"] or sort["clash"] or sort["merged"]:
+                break
+            copy_exact(r, work, sort["exact"])
+            u._git("commit", "-q", "--allow-empty", "-m", "a change of a group", cwd=work, check=True)
+        unit.append(r)
+    if len(unit) < 2 or not unit[0]["files"]:
+        u._git("reset", "--hard", start, cwd=work, check=True)
+        u._git("clean", "-fdq", cwd=work, check=True)
+        return False
+    u._git("reset", "-q", "--soft", start, cwd=work, check=True)
+    u._step(f"copying {len(unit)} changes together: " + "; ".join(r["purpose"] for r in unit)[:300])
+    plan = {"reason": f"Copied exactly, {len(unit)} changes in order as one undo point: "
+                      + "; ".join(f"“{r['purpose']}”" for r in unit)[:600]}
+    if any(f in u.LIBRARIES for r in unit for f in r["files"]):
+        u._libraries(work)
+    try:
+        _propose(doc, unit[-1], rel, by, work, plan, True, unit=unit)
+        return True
+    except (u.Refused, ValueError) as exc:
+        log_ = getattr(u, "log", None)
+        if log_ is not None:
+            log_.info("update: %d changes together were refused, taken one by one: %s", len(unit), str(exc)[:300])
+        u._git("reset", "--hard", start, cwd=work, check=True)
+        u._git("clean", "-fdq", cwd=work, check=True)
+        return False
+
+
 def advance(rel: dict, by: str, work: Path) -> None:
     """Walk in order, one protected undo point a change. Resume remaining work after each restart."""
     reconcile_ledger()
@@ -1221,6 +1277,11 @@ def advance(rel: dict, by: str, work: Path) -> None:
         needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or \
             (row["security"] and not no_proof)
         start = _git("rev-parse", "HEAD", cwd=work)
+        if exact_only and plain(row) and not row.get("batch_refused"):
+            if batch(doc, i, rel, by, work, start):
+                return  # A restart may interrupt here. The durable continuation precedes the proposal.
+            row["batch_refused"] = True
+            save(doc)
         feedback = ""
         refused_exact = ""
         for attempt in range(3 if needs_model else 1):
