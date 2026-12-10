@@ -1008,8 +1008,10 @@ def _why(code: str) -> str:
     return {
         "no_accessibility": ("Rouh for Mac needs Accessibility to see and press things in apps. On the Mac: System "
                              "Settings > Privacy & Security > Accessibility, turn on Rouh for Mac, then ask again."),
-        "no_screen_recording": ("Rouh for Mac needs Screen Recording to look at this app's window. On the Mac: System "
-                                "Settings > Privacy & Security > Screen & System Audio Recording, turn on Rouh for Mac."),
+        "no_screen_recording": ("Rouh for Mac needs the Screen Recording permission to see an app's window. On the "
+                                "Mac: System Settings > Privacy & Security > Screen & System Audio Recording, turn on "
+                                "Rouh for Mac (if it is not in the list, press + and add it from Applications), then "
+                                "quit Rouh for Mac and open it again."),
         "not_paired": "This Mac is not paired with Rouh any more: pair it again from Rouh for Mac.",
         "no_grants": "The Mac has no permissions from Rouh yet: quit and open Rouh for Mac once, then ask again.",
         "bad_signature": "The Mac did not trust the step's signature, so it did nothing. Pair the Mac again.",
@@ -1029,6 +1031,23 @@ def _why(code: str) -> str:
     }.get(code, code)
 
 
+def shot_failed(shot: dict, app_name: str) -> str:
+    """Why the preview screenshot before a commit failed, in words the person can act on.
+
+    10 December 2026, a message typed into Viber: the Mac had no Screen Recording permission, and Rouh said
+    only that it "could not take the preview screenshot", so neither Rouh nor the person knew why. Rouh for
+    Mac 0.5.10 and newer answer `no_screen_recording`; older ones answer `failed` with words naming it."""
+    err = str(shot.get("error") or "failed")
+    said = str(shot.get("said") or "").strip()
+    if err == "no_screen_recording" or "screen recording" in said.lower():
+        return (f"Nothing in {app_name} was sent or saved: Rouh needs to see the window before it asks you to "
+                f"approve, and could not. " + _why("no_screen_recording"))
+    if err in STOPS or err in ("timeout", "offline", "away", "stopped", "paused"):
+        return f"Rouh could not take the preview screenshot, so it did not ask to commit: {_why(err)}"
+    return ("Rouh could not take the preview screenshot, so it did not ask to commit"
+            + (f": {said}" if said else "."))
+
+
 async def _commit(who, device_id, app, app_name, args, lk: Look, *, task, call, wait_s, poll_s, run_id) -> Outcome:
     """A committing step: preview, decision, the person's signed approval, then the press."""
     target = str(args.get("target") or "")
@@ -1041,7 +1060,7 @@ async def _commit(who, device_id, app, app_name, args, lk: Look, *, task, call, 
             node["label"].lower().split(" ")[0], "submit")
     shot = await _call(device_id, "app.screenshot", {"app": app}, call=call)
     if not shot.get("ok"):
-        return Outcome("asked", "Rouh could not take the preview screenshot, so it did not ask to commit.")
+        return Outcome("asked", shot_failed(shot, app_name))
     preview_sha = keep_shot(str(shot.get("png") or "")) or str(shot.get("sha256") or "")
     ticket = {"app": app, "path": target, "label": node["label"], "role": node["role"], "action": action,
               "preview": str(shot.get("sha256") or preview_sha)}
