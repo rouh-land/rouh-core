@@ -375,6 +375,27 @@ def _with_tabs(words: str, tabs: dict) -> str:
                     "a tab outside Rouh's tab group.)")
 
 
+#: The first extension version whose side panel draws Rouh's Markdown (bold, lists, tables) as formatted text
+#: (task 219, step 219-15). Older panels show the raw characters (Petar, 11 December 2026: "The text is raw Md
+#: with ** rather than rendered"), so a message from one of them asks for an answer in plain words.
+FORMATS_FROM = (0, 2, 5)
+
+
+def plain_for_old_panel(content: str, rec: dict) -> str:
+    """The person's words from a panel, with a line asking for a plain-text answer when that panel's
+    extension is older than `FORMATS_FROM`. The line goes inside the tab note, which the panel hides."""
+    from .your_browser import _version
+
+    got = _version(rec.get("app_version"))
+    if got and got >= FORMATS_FROM:
+        return content
+    note = ("This side panel shows your answer as plain text, so write it without Markdown: no ** or __, no # "
+            "headings, no tables, no backticks; a list is lines starting with a dash.")
+    if content.endswith(")") and "(Said in the Rouh side panel of my Chrome" in content:
+        return content[:-1] + " " + note + ")"
+    return content + "\n\n(Said in the Rouh side panel of my Chrome. " + note + ")"
+
+
 def _general() -> str:
     from . import runtime
 
@@ -501,6 +522,7 @@ async def on_say(rec: dict, frame: dict) -> None:
     title = " ".join(str(frame.get("title") or "").split())[:160]
     tabs = frame.get("tabs")
     content = _with_tabs(words, tabs) if isinstance(tabs, dict) else _with_tab(words, url, title)
+    content = plain_for_old_panel(content, rec)
     try:
         await ask_in(rec, chat, words, content)
     except Exception:  # noqa: BLE001 - said on the panel, never silent

@@ -565,8 +565,14 @@ def answer_of(rec: dict, got: dict) -> dict:
         log.warning("browser %s reported a commit whose approval did not check out", rec["id"])
         return {"words": "The browser reported a commit without a valid signed approval. Treat it as not "
                          "done and tell the person.", "stop": True}
-    out = {"words": json.dumps({k: v for k, v in data.items() if k not in ("shot", "approval", "image")},
-                               ensure_ascii=False)[:60_000]}
+    name = cmd.get("name")
+    if name == "page.read" and isinstance(data.get("controls"), list):
+        out = {"words": page_words(data)}
+    elif name == "page.find" and isinstance(data.get("controls"), list):
+        out = {"words": found_words(data)}
+    else:
+        out = {"words": json.dumps({k: v for k, v in data.items() if k not in ("shot", "approval", "image")},
+                                   ensure_ascii=False)[:60_000]}
     if data.get("unapproved"):
         out["words"] = ("(Pressed without asking: the person turned \"Wait for my Approve\" off in Rouh's "
                         "Permissions. Tell them what was pressed.)\n" + out["words"])
@@ -583,4 +589,116 @@ def answer_of(rec: dict, got: dict) -> dict:
     return out
 
 
-__all__ = ["ACTIONS", "CATALOG", "COMMANDS", "browsers", "check", "for_page", "money_site", "run", "site_of"]
+#: How much of a read reaches the model: all of it until 11 December 2026 went out as one JSON text cut at
+#: 60,000 characters, the page's text first, so on a long page the controls at the end (often the very one
+#: wanted) were cut off mid-list and Rouh said it could not find them (Petar, 11 December 2026: "Said it
+#: couldn't find something. When it was just off screen"). Now the controls go first, one short line each,
+#: and only the page's text is shortened, with a line that says so and how to search the rest.
+WORDS_MOST = 60_000
+CONTROLS_MOST = 36_000
+
+
+def _control_line(c: dict) -> str:
+    if not isinstance(c, dict):
+        return ""
+    bits = [str(c.get("ref") or "?"), str(c.get("role") or "control")]
+    name = " ".join(str(c.get("name") or "").split())[:120]
+    bits.append(json.dumps(name, ensure_ascii=False))
+    if c.get("value") not in (None, ""):
+        bits.append("value=" + json.dumps(str(c["value"])[:200], ensure_ascii=False))
+    for k in ("checked", "selected", "expanded"):
+        if isinstance(c.get(k), bool):
+            bits.append(f"{k}={'yes' if c[k] else 'no'}")
+    for k in ("disabled", "required", "secret", "commits"):
+        if c.get(k):
+            bits.append(k)
+    if c.get("options"):
+        bits.append("options=" + json.dumps([str(o)[:60] for o in c["options"][:40]], ensure_ascii=False))
+    if c.get("href"):
+        bits.append("href=" + str(c["href"])[:200])
+    if c.get("where"):
+        bits.append(f"[{c['where']} the screen]")
+    return "- " + " ".join(bits)
+
+
+def _view_line(v) -> str:
+    if not isinstance(v, dict):
+        return ""
+    box = str(v.get("box") or "page")
+    box = "the page" if box == "page" else box
+    where = "the top" if v.get("at_top") else "the bottom" if v.get("at_bottom") else "a part further down"
+    more = "" if v.get("at_bottom") else " More may load below as it scrolls (long lists often do)."
+    return f"The screen shows {where} of {box}.{more}"
+
+
+def page_words(data: dict) -> str:
+    """A page.read as the model reads it: where, the controls (all of them, on and off the screen), then
+    the page's text, within `WORDS_MOST`."""
+    head = [f"Page: {_short(data.get('title'), 300)}", f"Address: {_short(data.get('url'), 1000)}"]
+    if data.get("tab"):
+        head.append(f"Tab: {data.get('tab')}")
+    if data.get("flags"):
+        head.append("Flags: " + ", ".join(map(str, data["flags"])))
+    head.append("This is the whole page, also what is off the screen: a control marked [below the screen] or "
+                "[above the screen] is there; click, type and select scroll to it by themselves. A screenshot "
+                "shows only what is on the screen.")
+    view = _view_line(data.get("view"))
+    if view:
+        head.append(view)
+    controls = [x for x in (_control_line(c) for c in data.get("controls") or []) if x]
+    kept, used = [], 0
+    for line in controls:
+        if used + len(line) + 1 > CONTROLS_MOST:
+            break
+        kept.append(line)
+        used += len(line) + 1
+    ctl = [f"Controls ({len(controls)}{' or more' if data.get('controls_cut') else ''}, in the page's order):"] + kept
+    if len(kept) < len(controls) or data.get("controls_cut"):
+        ctl.append(f"[{len(controls) - len(kept)} more controls not listed here{' and more on the page' if data.get('controls_cut') else ''}: "
+                   "use find with words from the one you want; it searches every control on the page]")
+    text = str(data.get("text") or "")
+    total = int(data.get("text_length") or len(text))
+    words = "\n".join(head) + "\n\n" + "\n".join(ctl) + "\n\nText of the page:\n"
+    room = max(2_000, WORDS_MOST - len(words) - 200)
+    if len(text) > room:
+        text = text[:room] + f"\n[... cut here: {room:,} of {total:,} characters shown. Use find to search the rest of the page.]"
+    elif total > len(text):
+        text += f"\n[{len(text):,} of {total:,} characters. Use find to search the rest of the page.]"
+    return words + text
+
+
+def found_words(data: dict) -> str:
+    """A page.find as the model reads it: every control and every piece of text that matched, each with
+    its ref where the extension gives one (0.2.5 on)."""
+    out = [f"Page: {_short(data.get('title'), 300)}", f"Address: {_short(data.get('url'), 1000)}"]
+    if data.get("tab"):
+        out.append(f"Tab: {data.get('tab')}")
+    out.append("Searched the whole page, also what is off the screen.")
+    controls = [x for x in (_control_line(c) for c in data.get("controls") or []) if x]
+    out.append(f"Controls that match ({len(controls)}):" if controls else "No control matches.")
+    out += controls
+    hits = data.get("text") or []
+    lines = []
+    for h in hits[:30]:
+        if isinstance(h, dict):
+            bits = [str(h.get("ref") or "")]
+            if h.get("role"):
+                bits.append(str(h["role"]))
+            bits.append(json.dumps(" ".join(str(h.get("text") or "").split())[:200], ensure_ascii=False))
+            if h.get("where"):
+                bits.append(f"[{h['where']} the screen]")
+            lines.append("- " + " ".join(b for b in bits if b))
+        else:
+            lines.append("- " + json.dumps(" ".join(str(h).split())[:200], ensure_ascii=False))
+    out.append(f"Text that matches ({len(lines)}):" if lines else "No text matches.")
+    out += lines
+    if not controls and not lines:
+        out.append("Not on the page as it is now. If the page is a long list that loads more as it scrolls, scroll "
+                   "down and find again before saying it is not there.")
+    view = _view_line(data.get("view"))
+    if view:
+        out.append(view)
+    return "\n".join(out)[:WORDS_MOST]
+
+
+__all__ = ["ACTIONS", "found_words", "page_words", "CATALOG", "COMMANDS", "browsers", "check", "for_page", "money_site", "run", "site_of"]
