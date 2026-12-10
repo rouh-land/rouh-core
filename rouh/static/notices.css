@@ -372,7 +372,7 @@
 /* With the sidebar folded away its button carries the dot, so something still to
    read is never out of sight. On a phone the orb's circle is the menu button
    (since 10 October 2026), and a dot of its own sits just off the circle
-   (`orbDot` in app/notices.js), above the orb's layer. */
+   (`orbDot` in app/notices.js), in the orb's own layer, over the circle. */
 .app[data-sb="shut"] #sidebarToggle.nt-dot::after {
   content: ""; position: absolute; top: 5px; right: 5px;
   width: 8px; height: 8px; border-radius: 50%;
@@ -381,7 +381,7 @@
   pointer-events: none;
 }
 .nt-orb-dot {
-  position: fixed; z-index: 49;
+  position: absolute; z-index: 1;
   width: 11px; height: 11px; border-radius: 50%;
   background: var(--bad);
   box-shadow: 0 0 0 2px var(--bg);

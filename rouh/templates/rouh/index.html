@@ -5502,9 +5502,10 @@ with {% asset %}, which gives it its hashed address.
       </div>
     </div>
     <div id="orbTip" class="orb-tip" role="status" hidden></div>
+    {# In the orb's own layer, so it moves with the circle (plugPlace in app/orb.js). #}
+    <button id="orbPlug" class="orb-plug orb-plug-corner" type="button" hidden
+            aria-label="On battery power"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 1.5v3.2M10.5 1.5v3.2M3.5 4.7h9v2.6a4.5 4.5 0 0 1-9 0zM8 11.8v2.7"/></svg></button>
   </div>
-  <button id="orbPlug" class="orb-plug orb-plug-corner" type="button" hidden
-          aria-label="On battery power"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5.5 1.5v3.2M10.5 1.5v3.2M3.5 4.7h9v2.6a4.5 4.5 0 0 1-9 0zM8 11.8v2.7"/></svg></button>
   <div id="orbPlugSays" class="orb-plug-says" role="status" hidden></div>
   {# What today has cost, at a glance, beside the circle (app/orb.js, costPaint). #}
   <button id="orbCost" class="orb-cost" type="button" hidden

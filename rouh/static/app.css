@@ -893,7 +893,7 @@ button { font: inherit; color: inherit; }
 }
 .orb-plug-open svg { width: 16px; height: 16px; }
 .orb-plug-corner {
-  position: fixed; z-index: 49;
+  position: absolute; z-index: 2; pointer-events: auto;
   width: 17px; height: 17px; border-radius: 50%;
   background: var(--bg); box-shadow: 0 0 0 1px var(--line-soft);
 }
@@ -10286,7 +10286,7 @@ a.att-name:hover { text-decoration: underline; }
 @media (max-width: 899px) {
   body { z-index: -1; }
   .orb-layer { visibility: hidden; }
-  .orb-box { visibility: visible; }
+  .orb-box, .orb-layer > .nt-orb-dot, .orb-layer > .orb-plug-corner { visibility: visible; }
   .gt-drawer { visibility: hidden; }
 }
 

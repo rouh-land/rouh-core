@@ -976,47 +976,59 @@ function bell() {
   // orb's circle is the menu button, the circle does.
   var fold = $('sidebarToggle');
   if (fold) fold.classList.toggle('nt-dot', !!n);
-  orbDot(!!n);
+  orbDot(n);
 }
 
 /* The dot beside the orb's circle on a phone. The circle's own box clips to a circle and
-   the orb's rings are drawn over it, so the dot is a badge of its own, fixed to the window
-   just off the circle's upper right, and it follows the circle wherever the orb puts it
-   (`orbSet` in app/orb.js rewrites the box's style as it moves). Only on the circle:
-   grown into the navigation's row, or opened over the screen, it says nothing. */
+   the orb's rings are drawn over it, so the dot is a badge of its own just off the circle's
+   upper right, but it lives in the orb's own layer (#orbLayer) and is placed from the
+   circle's own place in that layer, never from the window. Whatever moves the layer (an
+   iPhone's keyboard sliding the page, a scroll) moves the two together, and whatever moves
+   the circle (`orbSet` in app/orb.js rewrites the box's style) moves the dot with it.
+   Petar, 10 December 2026, on an iPhone: "that red dot is still floating independently.
+   Maybe it should be in the same div?" Fixed to the window and measured there, it was
+   left in the middle of the list when the circle went back above the text box. Only on the
+   circle: grown into the navigation's row, or opened over the screen, it says nothing. */
 /** @type {HTMLElement | null} */
 var ORB_DOT = null;
 
-/** @param {boolean} on */
-function orbDot(on) {
+/** @param {number} n how many are still to read */
+function orbDot(n) {
+  var on = n > 0;
   var box = $('orbBox');
   if (!ORB_DOT) {
     ORB_DOT = el('span', 'nt-orb-dot');
     ORB_DOT.setAttribute('aria-hidden', 'true');
     ORB_DOT.hidden = true;
-    document.body.appendChild(ORB_DOT);
+    ($('orbLayer') || document.body).appendChild(ORB_DOT);
     if (box && window.MutationObserver) {
       new MutationObserver(orbDotPlace).observe(box, { attributes: true, attributeFilter: ['style', 'class'] });
     }
     window.addEventListener('resize', orbDotPlace);
   }
+  var was = ORB_DOT.getAttribute('data-count');
   ORB_DOT.setAttribute('data-on', on ? '1' : '');
+  // The dot has no words, so the circle's own name says it to a screen reader
+  // (`orbOpenSays` in app/orb.js): "Open menu, 1 notification to read".
+  ORB_DOT.setAttribute('data-count', String(n || 0));
   orbDotPlace();
+  if (was !== String(n || 0)) document.dispatchEvent(new CustomEvent('rouh:orbdot'));
 }
 
 function orbDotPlace() {
   var dot = ORB_DOT, box = $('orbBox'), circle = $('orbOpen');
   if (!dot) return;
-  var r = box ? box.getBoundingClientRect() : null;
   // The circle, and not the row it grows into: 66 across since 10 October 2026, when it
   // outgrew the 64 this used to allow, and the dot stopped showing at all.
-  var shown = !!(dot.getAttribute('data-on') && r && r.width && r.width <= 80 &&
+  var w = box ? box.offsetWidth : 0;
+  var shown = !!(dot.getAttribute('data-on') && box && w && w <= 80 &&
     circle && !circle.hidden && !box.classList.contains('moving') &&
     window.matchMedia('(max-width: 640px)').matches);
   dot.hidden = !shown;
-  if (!shown) return;
-  dot.style.left = Math.round(r.right - 10) + 'px';
-  dot.style.top = Math.round(r.top - 1) + 'px';
+  if (!shown || !box) return;
+  // In the layer's own terms, the same ones the box is set in.
+  dot.style.left = Math.round(box.offsetLeft + w - 10) + 'px';
+  dot.style.top = Math.round(box.offsetTop - 1) + 'px';
 }
 
 /* ---------- what the page itself has to say ----------

@@ -2622,9 +2622,11 @@ function orbRingShow(on) {
    rouh/machine_load.py, on the same poll as the rings). It goes the moment
    the status does. No reading - no NUT, no UPS - is no plug.
 
-   Two of them, one function: the circle's is fixed to the window just off
-   the circle's upper right, the way the notification dot is (`orbDotPlace`
-   in app/notices.js), because the circle's own box clips to a circle; the
+   Two of them, one function: the circle's sits just off the circle's upper
+   right, in the orb's own layer and placed in the layer's terms, the way the
+   notification dot is (`orbDotPlace` in app/notices.js), because the circle's
+   own box clips to a circle; so the layer and the circle carry it with them
+   wherever they go (placed again on every change of the box's style). The
    open orb's sits in the row of its controls. Pointed at, or tapped, either
    says what it means in one line. */
 var PLUG = { power: null, watching: false, held: false, hover: null, timer: 0 };
@@ -2657,15 +2659,15 @@ function plugPlace() {
   var box = $('orbBox'), corner = $('orbPlug'), open = $('orbPlugOpen');
   if (open) open.hidden = !(on && state === 'open');
   if (!corner || !box) return;
-  var r = box.getBoundingClientRect();
-  var shown = on && state === 'corner' && r.width > 0 && !box.classList.contains('moving');
+  var shown = on && state === 'corner' && box.offsetWidth > 0 && !box.classList.contains('moving');
   corner.hidden = !shown;
   if (!shown) { if ($('orbPlugSays') && PLUG.held === corner) plugSay(null); return; }
-  // Just off the circle's upper right, half over its rim. The notification
-  // dot has that spot on a phone when it is lit, so the plug steps left of it.
+  // Just off the circle's upper right, half over its rim, in the layer's own
+  // terms, the same ones the box is set in. The notification dot has that
+  // spot on a phone when it is lit, so the plug steps left of it.
   var dot = document.querySelector('.nt-orb-dot:not([hidden])');
-  corner.style.left = Math.round(r.right - (dot ? 28 : 14)) + 'px';
-  corner.style.top = Math.round(r.top - 3) + 'px';
+  corner.style.left = Math.round(box.offsetLeft + box.offsetWidth - (dot ? 28 : 14)) + 'px';
+  corner.style.top = Math.round(box.offsetTop - 3) + 'px';
 }
 
 // The one line, under the plug it belongs to, kept on the screen; null
@@ -3367,12 +3369,16 @@ function orbIntroTip() {
 
 // What the circle is to a screen reader: the menu button wherever the
 // navigation is a drawer, and the way to the orb everywhere else.
+document.addEventListener('rouh:orbdot', function () { orbOpenSays(); });
 function orbOpenSays() {
   var btn = $('orbOpen');
   if (!btn) return;
   orbIntroWord();
   if (orbMenuButton()) {
-    btn.setAttribute('aria-label', 'Open menu');
+    // The red dot on the circle (`orbDot` in app/notices.js) in words: it has
+    // none of its own, and a trial's tester found a screen reader never told.
+    var dot = document.querySelector('.nt-orb-dot'), n = dot ? Number(dot.getAttribute('data-count')) || 0 : 0;
+    btn.setAttribute('aria-label', 'Open menu' + (n ? ', ' + n + ' notification' + (n === 1 ? '' : 's') + ' to read' : ''));
     btn.setAttribute('aria-expanded', ORBX.menu ? 'true' : 'false');
     btn.setAttribute('aria-controls', 'tasksPanel');
   } else {
