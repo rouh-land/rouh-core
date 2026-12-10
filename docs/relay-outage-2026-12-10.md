@@ -41,7 +41,11 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
 ## What stops it now
 
 0. **Nothing switches an address off silently.**
-   Turn off now asks first ("Turn off your Rouh's URL? Your phone and every link you sent stop reaching it until you turn it on again.").
+   **Replaced (10 December 2026, Petar: "Why do we have a turn off button? Shall we just remove it?"):** Turn off on the URL card, asking first.
+   Now nothing that closes the address sits on the URL card or beside any everyday button.
+   The one way left is an emergency card of its own at the foot of Your Rouh, "Close my Rouh to the internet", for a lost phone or a suspected break-in: it says what it does, asks ("Close <address> now? Nobody can reach your Rouh from outside until you turn it on again."), and only then closes it with Close it now.
+   Turn on URL, on the URL card, opens it again.
+   Checked the same evening: the Mac app (its setup API calls are state, name and open), the phone app, the first-run and setup screens and Anatomy have no other button that closes the address; Disconnect from rouh.land, which also stops the URL, opens a sheet that says so and asks first.
    When it is pressed, who, when and from where (through the address itself, or the computer's address) are kept, written to the log, and told to the owner at once, on the phone too, with the way to turn it on again.
    While it is off, Your Rouh's URL tile says "Off, turned off by <who>", the card says who turned it off and when, and the setup API's `off_said` says the same, so Rouh for Mac says "Your address is turned off" instead of "All good", and never restarts anything for it.
 

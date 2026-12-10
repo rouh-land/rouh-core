@@ -5,7 +5,8 @@
    The one place a Rouh's URL is: the address the relay gave it at birth, Turn on URL (where the
    chat's setup step "Reach me from my phone" sends the owner), the real state of the line to the
    relay (Connected, Reconnecting, Connecting, Off), this month's traffic beside the fair limit when
-   the relay says it, the QR code that signs the owner in on the phone once, and Turn off.
+   the relay says it, the QR code that signs the owner in on the phone once, and, in a card of its own at the foot of Your
+   Rouh, the emergency Close my Rouh to the internet (`drawClose`).
 
    Change (19 November 2026, Petar: "there should be a "Change/update" link next to my current
    link"): a link beside the address opens an editor in place, the name before the relay's domain
@@ -233,25 +234,13 @@
             });
           }));
         } else {
-          if (d.state === 'connected' && !P.edit && !P.confirmOff) {
+          // Nothing that closes the address sits here, beside what people press every day: Petar, 10 December
+          // 2026, after a Turn off beside Show sign-in code took an address offline unnoticed. Closing it is the
+          // emergency card at the foot of Your Rouh (`drawClose`).
+          if (d.state === 'connected' && !P.edit) {
             acts.appendChild(button(P.link ? 'New sign-in code' : 'Show sign-in code', 'primary', function () {
               call('POST', '/api/settings/phone/signin');
             }));
-          }
-          // Asked first, and never silent after (10 December 2026: an address turned off unnoticed
-          // looked like a broken relay for hours).
-          if (!P.confirmOff) {
-            acts.appendChild(button('Turn off', 'yr-quiet', function () { P.confirmOff = true; draw(); }));
-          } else {
-            page.appendChild(el('p', 'hb-say bad', 'Turn off your Rouh\u2019s URL? Your phone and every link you sent stop reaching it until you turn it on again.'));
-            acts.appendChild(button('Turn off URL', 'primary', function () {
-              P.confirmOff = false;
-              P.link = null;
-              call('POST', '/api/settings/phone/off').then(function (j) {
-                if (j && !j.error) say('URL off. Phones signed in stop reaching it.');
-              });
-            }));
-            acts.appendChild(button('Keep it on', 'yr-quiet', function () { P.confirmOff = false; draw(); }));
           }
         }
         if (!P.edit) page.appendChild(acts);
@@ -272,7 +261,39 @@
       }
     }
     body.replaceChildren(page);
+    drawClose(d, admin);
     tell();
+  }
+
+  /* The one way to close the address, for an emergency (a lost phone, a suspected break-in): a card of
+     its own at the foot of Your Rouh, never beside an everyday button, asking first and saying what it
+     does. Shown only to an administrator while the address is open. */
+  function drawClose(d, admin) {
+    var card = $('yrClose'), box = $('phoneClose');
+    if (!card || !box) return;
+    var show = !!(d && d.relay && d.hostname && d.on && admin);
+    card.hidden = !show;
+    if (!show) { P.confirmOff = false; box.replaceChildren(); return; }
+    var page = el('div', 'hb-page');
+    page.appendChild(el('p', 'hb-note', 'For an emergency, such as a lost phone or a suspected break-in. It closes your Rouh\u2019s URL at once: '
+      + 'every phone signed in and every link you sent stop reaching it. Rouh keeps working on this computer, you are told on your phone, '
+      + 'and you open it again with Turn on URL above.'));
+    var acts = el('div', 'hb-actions');
+    if (!P.confirmOff) {
+      acts.appendChild(button('Close my Rouh to the internet\u2026', 'yr-quiet', function () { P.confirmOff = true; draw(); }));
+    } else {
+      page.appendChild(el('p', 'hb-say bad', 'Close ' + (d.current || d.hostname) + ' now? Nobody can reach your Rouh from outside until you turn it on again.'));
+      acts.appendChild(button('Close it now', 'danger', function () {
+        P.confirmOff = false;
+        P.link = null;
+        call('POST', '/api/settings/phone/off').then(function (j) {
+          if (j && !j.error) say('Closed to the internet. Turn on URL opens it again.');
+        });
+      }));
+      acts.appendChild(button('Keep it open', 'yr-quiet', function () { P.confirmOff = false; draw(); }));
+    }
+    page.appendChild(acts);
+    box.replaceChildren(page);
   }
 
   /** A whole address as it is read: no scheme. @param {string} u */

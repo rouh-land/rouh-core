@@ -4018,6 +4018,12 @@ with {% asset %}, which gives it its hashed address.
               <div id="phoneBody" class="hb-body" aria-busy="false"></div>
             </section>
             <div id="yrAfter" class="hb-body yr-page"></div>
+            {% comment %} The one way to close the address, for an emergency: at the foot of Your Rouh, never beside
+                 an everyday button (Petar, 10 December 2026). phonepage.js draws it (`drawClose`). {% endcomment %}
+            <section class="setting-card hb-card yr-card" id="yrClose" aria-labelledby="yrCloseH" hidden>
+              <h4 class="hb-h" id="yrCloseH">Close my Rouh to the internet</h4>
+              <div id="phoneClose" class="hb-body"></div>
+            </section>
             <dialog id="yrSheet" class="yr-sheet" aria-labelledby="yrSheetH"></dialog>
             <div id="yrToast" class="yr-toast" role="status" aria-live="polite" hidden></div>
           </div>
