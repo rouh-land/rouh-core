@@ -79,3 +79,16 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
    A name that is offline there while its owner's Rouh says it is running is that Rouh's line, not the relay.
    Test a live name (from Your Rouh), never a retired one or the bare domain.
    Before anything else, look at the Rouh's own switch: Your Rouh's URL card (or `"on"` in its relay state) says whether its address is turned off, and since this night, by whom.
+
+## Later that evening: "offline again" at 22:29 Sofia time
+
+- Petar, at Maria's Mac, signed Claude Code in at about 22:28 (Sofia time, CET+1); a minute later the page showed "Rouh could not be reached. Check that this device is online, then try again.", the Claude limits said Unavailable, and thor.rouh.page answered again at 23:06.
+- What the relay shows: Maria's line (`comfy-hawthorn`) had no break from 20:07 CET until 22:04 CET (21:07 to 23:04 Sofia), and her core had run without a restart since 21:07 Sofia (`/healthz`, `started`).
+  So at 22:29 her Rouh had not dropped off the relay.
+  That toast is the page's plain words for any error that mentions a lost or refused connection (`plain_errors`, `rouh/static/app/new_here.js`), so it can come from a request inside Rouh that failed, not only from the device being offline.
+  Her Mac's own logs (frpc's in `/data/rouh/relay/frpc.log` in `rouh-core-1`) were not reachable from a run, so which request failed is not known.
+- What did cut every Rouh's line, hers included, was the relay's own watchdog: at 22:04 CET it restarted frps because "2 of 9 addresses frps holds as online are turned away", and the only thing turned away at that second was another Rouh reconnecting (its listener closed at 22:04:07).
+  A restart of frps drops every Rouh's line for a few seconds and every open page has to reconnect.
+  **Fixed the same night** (rouh-land/rouh-relay `relay/heal.py`, installed on the relay): a name counts as unrouted only when it is still turned away 20 seconds later and frps still holds it as online.
+- From 19:00 to 20:07 CET Maria's frpc was started again about every two minutes (a new frpc each time); that stopped when her core restarted at 20:07 CET onto the evening's code, and did not come back.
+- Rouh for Mac 0.5.15 (Stop Rouh can be confirmed again) did not build that evening because GitHub's Apple-chip Macs were not acquired ("The job was not acquired by Runner of type hosted"); mac-build.yml now takes the Mac to build on as an input, and 0.5.15 was built on an Intel Mac, which builds both chips the same way.
