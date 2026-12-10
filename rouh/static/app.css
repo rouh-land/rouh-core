@@ -14213,6 +14213,7 @@ body.chat-free .crumb #incogBtn { display: none !important; }
   border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--text);
   font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 #composerBox .cosy-big-btn:hover { border-color: var(--dim); }
+#composerBox .cosy-big-btn[hidden] { display: none; }
 #composerBox .cosy-big-btn::before { content: ""; position: absolute; inset: -7px -2px; border-radius: 999px; }
 .cosy-big { width: min(900px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--line);
   border-radius: var(--radius-m, 12px); background: var(--panel); color: var(--text); display: none; }
