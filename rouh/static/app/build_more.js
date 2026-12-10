@@ -3841,6 +3841,12 @@ if (fineOn('dead_press') && !FRAMED) {
     };
     var wo = window.open;
     window.open = function () { if (DEAD.at) DEAD.did = true; return wo.apply(window, /** @type {any} */ (arguments)); };
+    // A press that opens the browser's own picker (the paperclip's file chooser, a date or a colour) did something,
+    // though nothing of the page changes until a file is chosen: the dialog is the browser's, not the page's.
+    var ic = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () { if (DEAD.at) DEAD.did = true; return ic.apply(this, /** @type {any} */ (arguments)); };
+    var isp = HTMLInputElement.prototype.showPicker;
+    if (isp) HTMLInputElement.prototype.showPicker = function () { if (DEAD.at) DEAD.did = true; return isp.apply(this, /** @type {any} */ (arguments)); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       var cw = navigator.clipboard.writeText;
       navigator.clipboard.writeText = function () { if (DEAD.at) DEAD.did = true; return cw.apply(navigator.clipboard, /** @type {any} */ (arguments)); };
