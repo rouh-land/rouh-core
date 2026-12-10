@@ -1798,16 +1798,46 @@ async def turn_on() -> dict:
         raise Refused("This installation has no relay (ROUH_RELAY=0).")
     if await asyncio.to_thread(chose_connected) is not True:
         raise Refused("This Rouh is on its own, so it opens no address to the internet.")
-    await asyncio.to_thread(lambda: _change(on=True, on_at=time.time(),
+    await asyncio.to_thread(lambda: _change(on=True, on_at=time.time(), off_at=None, off_by=None, off_from=None,
                                             mark=read().get("mark") or secrets.token_urlsafe(24)))
     SUPERVISOR.start()
     return await asyncio.to_thread(status)
 
 
-async def turn_off() -> dict:
-    await asyncio.to_thread(lambda: _change(on=False))
+async def turn_off(by: str = "", where: str = "") -> dict:
+    """The address closed, by the owner's press: never silently. Who, when and from where are kept and
+    shown, and the owner is told at once, on the phone too, with how to turn it on again.
+
+    10 December 2026: Maria's Rouh had "on": false from 15:21 UTC, nothing anywhere said so, Rouh for
+    Mac said "All good", and hours went into looking at the relay and the Mac instead
+    (`docs/relay-outage-2026-12-10.md`). This press is the only thing in Rouh that switches it off."""
+    now = time.time()
+    held = await asyncio.to_thread(lambda: _change(on=False, off_at=now, off_by=by or "someone",
+                                                   off_from=where or None))
     await SUPERVISOR.stop()
+    host = current_host(held) or str(held.get("hostname") or "")
+    log.warning("relay: the address %s was turned off by %s%s", host, by or "someone",
+                f" ({where})" if where else "")
+    if host:
+        await asyncio.to_thread(
+            _tell_owner, f"Your Rouh's address was turned off: https://{host}",
+            f"{by or 'Someone'} turned it off {_when(now)}{' (' + where + ')' if where else ''}. Until it is "
+            f"turned on again, your phone and the links you sent can't reach Rouh. To turn it on again: "
+            f"Your Rouh, Your Rouh's URL, Turn on URL.",
+            key=f"relay-off:{int(now)}", phone=True)
     return await asyncio.to_thread(status)
+
+
+def off_words(held: dict | None = None) -> str:
+    """What is said while the owner's address is turned off, plainly: by whom, when, and the way back."""
+    held = read() if held is None else held
+    if held.get("on") or not held.get("hostname"):
+        return ""
+    who, at = str(held.get("off_by") or ""), float(held.get("off_at") or 0)
+    when = f" {_when(at)}" if at else ""
+    by = f" by {who}" if who else ""
+    return (f"Your Rouh's URL is turned off{by}{when}, so your phone and the links you sent can't reach it. "
+            f"Turn it on again in Your Rouh, Your Rouh's URL.")
 
 
 def _safe(fn) -> bool:
@@ -1873,6 +1903,8 @@ def status() -> dict:
         "said": said,
         "since": snap["since"] if on else 0,
         "reachable": can_reach,
+        "off": {"at": held.get("off_at") or 0, "by": held.get("off_by") or "", "where": held.get("off_from") or "",
+                "said": off_words(held)} if not on and held.get("hostname") else None,
         "relay_fault": held.get("relay_fault") or "",
         "healed": {"at": held.get("healed_at") or 0, "why": held.get("healed_why") or ""}
         if held.get("healed_at") else None,

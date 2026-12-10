@@ -27,7 +27,7 @@
 (function () {
   'use strict';
 
-  var P = { open: false, data: null, busy: false, error: '', link: null, timer: 0, seq: 0, seen: '', info: false,
+  var P = { open: false, data: null, busy: false, error: '', link: null, timer: 0, seq: 0, seen: '', info: false, confirmOff: false,
             land: /** @type {{kind: string, admin: boolean, owner: string} | null} */ (null),
             /* Change: the editor, while it is open. */
             edit: /** @type {{value: string, verdict: string, why: string, seq: number, timer: number} | null} */ (null) };
@@ -205,6 +205,7 @@
         return;
       }
       page.appendChild(stateLine(d));
+      if (!d.on && d.off && d.off.said) page.appendChild(el('p', 'hb-say bad', d.off.said));
       if (d.on && d.checked && !d.checked.ok && d.checked.error) {
         page.appendChild(el('p', 'hb-say bad', 'Checked from outside at ' + clock(d.checked.at) + ': ' + d.checked.error + '.'));
       }
@@ -232,17 +233,26 @@
             });
           }));
         } else {
-          if (d.state === 'connected' && !P.edit) {
+          if (d.state === 'connected' && !P.edit && !P.confirmOff) {
             acts.appendChild(button(P.link ? 'New sign-in code' : 'Show sign-in code', 'primary', function () {
               call('POST', '/api/settings/phone/signin');
             }));
           }
-          acts.appendChild(button('Turn off', 'yr-quiet', function () {
-            P.link = null;
-            call('POST', '/api/settings/phone/off').then(function (j) {
-              if (j && !j.error) say('URL off. Phones signed in stop reaching it.');
-            });
-          }));
+          // Asked first, and never silent after (10 December 2026: an address turned off unnoticed
+          // looked like a broken relay for hours).
+          if (!P.confirmOff) {
+            acts.appendChild(button('Turn off', 'yr-quiet', function () { P.confirmOff = true; draw(); }));
+          } else {
+            page.appendChild(el('p', 'hb-say bad', 'Turn off your Rouh\u2019s URL? Your phone and every link you sent stop reaching it until you turn it on again.'));
+            acts.appendChild(button('Turn off URL', 'primary', function () {
+              P.confirmOff = false;
+              P.link = null;
+              call('POST', '/api/settings/phone/off').then(function (j) {
+                if (j && !j.error) say('URL off. Phones signed in stop reaching it.');
+              });
+            }));
+            acts.appendChild(button('Keep it on', 'yr-quiet', function () { P.confirmOff = false; draw(); }));
+          }
         }
         if (!P.edit) page.appendChild(acts);
         if (!d.on) page.appendChild(help('Turning it on lets your phone open this Rouh from anywhere. Only people who sign in can use it. Nothing is open to the internet until then.'));

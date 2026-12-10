@@ -84,7 +84,13 @@ async def turn_on(request: HttpRequest) -> HttpResponse:
 async def turn_off(request: HttpRequest) -> HttpResponse:
     from rouh import relay
 
-    return await _admin_do(request, lambda me: relay.turn_off())
+    # Who and from where, kept and told (`relay.turn_off`): the address is never switched off silently.
+    async def work(me):
+        by = str(getattr(me, "name", "") or getattr(me, "email", "") or "")
+        where = ("through the address itself" if await asyncio.to_thread(relay.through, request)
+                 else f"from {client_ip(request) or 'this computer'}")
+        return await relay.turn_off(by=by, where=where)
+    return await _admin_do(request, work)
 
 
 @only("POST")

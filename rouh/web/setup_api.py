@@ -150,6 +150,8 @@ def _relay_part() -> dict:
             # "All good" from this, and on 10 December 2026 it said so for hours while it did not.
             "reachable": relay.reachable(held),
             "reachable_said": "" if relay.reachable(held) or not held.get("on") else relay.unreachable_words(held),
+            # Turned off by its owner's press (`relay.turn_off`): Rouh for Mac says so instead of "All good".
+            "off_said": relay.off_words(held),
             "pending": (held.get("pending") or {}).get("said") or "", "claim_error": held.get("claim_error") or "",
             "name_progress": relay.name_progress(held)}
 

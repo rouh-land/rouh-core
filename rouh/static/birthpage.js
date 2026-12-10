@@ -379,6 +379,7 @@
       // The address does not open from outside (`relay.reachable`): never "On" in green then.
       : ph.on && ph.state === 'unreachable' ? ['Can\u2019t be reached', host(ph.preferred || ph.address) + ', right now', 'st-warn']
       : ph.on ? ['On', host(ph.preferred || ph.address), ph.state === 'connected' ? 'st-good' : 'st-warn']
+      : ph.off && ph.off.by ? ['Off', 'Turned off by ' + ph.off.by, 'st-warn']
       : ['Off', 'Nothing open to the internet', 'st-none'];
     ul.appendChild(tile('URL', url[0], url[1], url[2], 'yrUrl'));
     return ul;

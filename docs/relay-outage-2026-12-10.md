@@ -7,10 +7,15 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
 - At 16:21 CET a person's Rouh, running in Rouh for Mac, lost its line to the relay.
   frps (the relay) closed that name's listener, and from then on every visitor to its addresses (`thor.rouh.page`, and the born name behind it) was turned away at the TLS hello with the alert "unrecognized name".
   That alert is what frps sends for a name it has no line for.
-- The Rouh's last check-in at rouh.land was at the same moment.
-  Nothing was refused by the relay's judge for it afterwards.
-  So the Rouh itself had stopped reaching out: the Linux machine inside the Mac (colima) had lost its network.
-  Stop Rouh, then Start Rouh, which starts that machine again, is the cure.
+- **The cause: the address had been turned off.**
+  Found at the Mac that evening: Rouh's relay state (`/data/rouh/relay/state.json` in `rouh-core-1`) said `"on": false`, last changed at 15:21 UTC, the minute the address died, and frpc was not running at all.
+  Everything else in it was fine (the certificate covered both names until 2027, the last outside check had passed).
+  In Rouh's code exactly one thing writes `"on": false`: an administrator pressing Turn off on Your Rouh's URL card (`POST /api/settings/phone/off`, `relay.turn_off`).
+  Not the data limit, not a health check, not the relay's judge, not the sign-in change: none of them touches it.
+  Off stays off by design (the owner's choice survives restarts), which is why neither a colima restart nor a container restart brought it back; switching it on again did.
+  The press itself said nothing anywhere: no notice, no line in the log, nothing on the card but "Off".
+  Who pressed it, and from where, is in that core's own access log (`docker logs rouh-core-1 | grep phone/off`), asked for from the Mac.
+- **Replaced (10 December 2026, by the cause above):** "The Rouh's last check-in at rouh.land was at the same moment, nothing was refused by the relay's judge, so the Linux machine inside the Mac (colima) had lost its network, and Stop then Start is the cure." The check-in and the line stopped together because frpc was stopped by the switch, not because the network went.
 - Rouh for Mac said "Rouh: connected · All good" the whole time.
   Its headline looked only at whether the containers were running and healthy.
   Inside Rouh, the relay's supervisor said "connected" as long as frpc's own status page said its proxies were running, and checked the address from outside only every 10 minutes, without acting on a failure.
@@ -23,6 +28,11 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
   The relay itself was healthy throughout: `pepe.rouh.page` answered.
 
 ## What stops it now
+
+0. **Nothing switches an address off silently.**
+   Turn off now asks first ("Turn off your Rouh's URL? Your phone and every link you sent stop reaching it until you turn it on again.").
+   When it is pressed, who, when and from where (through the address itself, or the computer's address) are kept, written to the log, and told to the owner at once, on the phone too, with the way to turn it on again.
+   While it is off, Your Rouh's URL tile says "Off, turned off by <who>", the card says who turned it off and when, and the setup API's `off_said` says the same, so Rouh for Mac says "Your address is turned off" instead of "All good", and never restarts anything for it.
 
 1. **The relay is opened from outside every minute, and its operator is told.**
    `rouh/relay_watch.py` opens `https://mailbox.rouh.page/v1/health` over TLS, with a certificate a phone trusts, the way a visitor comes.
@@ -48,7 +58,9 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
    This is Rouh for Mac 0.5.14 (tagged `mac-v0.5.14`, its Swift tests passed on GitHub's Mac).
    On 10 December 2026 its build waited, because the organisation's GitHub Actions budget ($100 a month, set to stop at the limit) was spent; it builds and reaches Macs as soon as the budget allows.
    The same evening Stop Rouh in the menu could not be confirmed (its confirmation hung on the menu's window, which closed when pressed); 0.5.15, on rouh-mac's branch `one/stop-confirm`, asks in an alert of the app's own instead.
+   0.5.15 also says "Your address is turned off" when it is.
 5. **How to tell next time.**
    The relay keeps the truth: `curl -s http://127.0.0.1:7400/api/proxy/https` on the relay lists each name, online or offline, with its last start and close.
    A name that is offline there while its owner's Rouh says it is running is that Rouh's line, not the relay.
    Test a live name (from Your Rouh), never a retired one or the bare domain.
+   Before anything else, look at the Rouh's own switch: Your Rouh's URL card (or `"on"` in its relay state) says whether its address is turned off, and since this night, by whom.
