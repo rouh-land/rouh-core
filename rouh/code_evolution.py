@@ -188,11 +188,16 @@ def stuck(rows: list[dict]) -> dict | None:
     (``hold_after``), so a Rouh can sit behind one change for good, security fixes too. This says which
     change that is, why, how many wait behind it and how many of all those are security fixes, for the
     "Your Rouh is stuck" sign on Meta, Changes; the owner's Unstuck press (``code_update.unstuck``)
-    is the way out. Nothing here takes or skips a change."""
+    is the way out. Nothing here takes or skips a change.
+
+    Only a change the walk really stopped at is stuck: one it tried and could not take, or one put
+    back. A change merely not reached yet ("Waiting for its turn.") is queued, not stuck: until
+    10 December 2026 every new release made the sign say "Your Rouh is stuck" at its first change,
+    even while an update was copying that very change in (Maria's Rouh, reject_gene)."""
     for i, row in enumerate(rows):
         if row.get("status") in TAKEN:
             continue
-        if row.get("status") != "waiting":
+        if row.get("status") != "waiting" or not stopped_at(row):
             return None
         behind = [r for r in rows[i + 1:] if r.get("status") not in TAKEN]
         security = [r for r in [row, *behind] if r.get("security") or r.get("urgent")]
@@ -202,6 +207,16 @@ def stuck(rows: list[dict]) -> dict | None:
                 "behind": len(behind), "security": len(security),
                 "security_purposes": [r.get("purpose") or "" for r in security][:5]}
     return None
+
+
+#: What a listed change says before any walk has tried it.
+NOT_TRIED = "Waiting for its turn."
+
+
+def stopped_at(row: dict) -> bool:
+    """Whether a walk tried this change and stopped at it, rather than not having reached it yet."""
+    return bool(int(row.get("tries") or 0) or was_put_back(row)
+                or (row.get("reason") or NOT_TRIED) != NOT_TRIED)
 
 
 def shown() -> dict:
@@ -382,7 +397,7 @@ def scan(release: dict, b: dict, *, report: bool = True) -> dict:
                                "status": "copied" if already_here else "waiting",
                                "local": sha if already_here else None,
                                "reason": "Already present as this master commit in this Rouh's recorded history."
-                               if already_here else "Waiting for its turn."})
+                               if already_here else NOT_TRIED})
     for row in doc["changes"]:
         # A row listed before 17 November 2026 read a vendored library's words as a security change.
         if row.get("status") not in TAKEN and row.get("classified") != CLASSIFIED:

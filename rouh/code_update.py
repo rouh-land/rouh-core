@@ -548,8 +548,17 @@ def public(who, *, look: bool = False) -> dict:
 # so there is no lane that skips it, for security fixes either). Meta, Changes says so, as "Your Rouh is
 # stuck", and the owner's Unstuck press runs the catch-up in the protected core (guard/rouh_guard/unstuck.py):
 # a copy of the database, the newest release in place, this Rouh's own changes kept where they fit,
-# anything left out named and kept in its history, as one undo point that Put back reverses. Only the
-# owner presses it: no tool, schedule or walk of Rouh's asks for it.
+# anything left out named and kept in its history, as one undo point that Put back reverses.
+#
+# Rouh unsticks itself (10 December 2026). Petar, of Maria's Rouh: "The changes are supposed to copy
+# automatically ... even if rouh did something different like build something, the merge should have
+# happened automatically. not asking us to unstuck. and also - I remember we made it so one stuck change
+# doesn't stop everything after it." That was the walk of 17 November 2026, which took later changes
+# around a waiting one and broke Rouhs two days later; what keeps both promises is the whole release
+# at once, which ran as released: so once the walk has really stopped at a change (tried twice, or
+# stopped for AUTO_UNSTUCK_AFTER), the ride along asks the protected core for Unstuck by itself
+# (``auto_unstuck``), at a quiet moment, once a day at most for the same change. The owner's press
+# stays, for now. A Rouh on My own path, or on its own, is never unstuck by itself.
 
 #: For a protected core older than 1.2, which has no Unstuck: the same, typed at the machine.
 UNSTUCK_BY_HAND = {
@@ -574,9 +583,62 @@ def _core() -> dict:
             "unstuck": got.get("unstuck") or None}
 
 
+#: How long the walk stands stopped at one change before Rouh unsticks itself.
+AUTO_UNSTUCK_AFTER = float(os.environ.get("ROUH_AUTO_UNSTUCK_AFTER", "3600"))
+
+
+def _updating(s: dict) -> bool:
+    return bool(run_going(s) or s.get("pending") or s.get("continue_update")
+                or (s.get("busy") and _busy_alive(s["busy"])))
+
+
+def auto_unstuck_when(where: dict | None, s: dict | None = None) -> float | None:
+    """When Rouh unsticks itself from this stop (a time, possibly past), or None if it never will by itself."""
+    if not where or not _guard() or mode() == "own" or on_its_own():
+        return None
+    s = s if s is not None else state()
+    tried = s.get("auto_unstuck") or {}
+    if tried.get("master") == where.get("master") and time.time() - float(tried.get("at") or 0) < DAY:
+        return float(tried["at"]) + DAY
+    if int(where.get("tries") or 0) >= 2 or where.get("put_back"):
+        return time.time()
+    return float(where.get("since") or time.time()) + AUTO_UNSTUCK_AFTER
+
+
+def auto_unstuck() -> str:
+    """Rouh unsticks itself: the protected core brings it to the newest release, as the owner's press
+    does, once the walk has really stopped. Returns what it did, or "" when there was nothing to do."""
+    s = state()
+    if _updating(s):
+        return ""
+    from . import code_evolution, guardface
+
+    where = code_evolution.shown().get("stuck")
+    at = auto_unstuck_when(where, s)
+    if at is None or time.time() < at:
+        return ""
+    core = _core()
+    if not core.get("can") or (core.get("unstuck") or {}).get("going"):
+        return ""
+    busy = quiet()
+    if busy:
+        return "Unstuck waits for a quiet moment: " + busy
+    _change(auto_unstuck={"master": where["master"], "at": time.time()})
+    try:
+        guardface.ask("unstuck", by="Rouh by itself, stopped at " + where["master"][:12], timeout=60)
+    except (guardface.Refused, guardface.Unavailable) as exc:
+        log.warning("unstuck by itself: the protected core said no: %s", exc)
+        return f"Unstuck refused: {exc}"
+    log.info("unstuck by itself: stopped at %s behind %s changes", where["master"][:12], where.get("behind"))
+    return "started Unstuck by itself"
+
+
 def stuck_public(evolution: dict, got: dict, core: dict | None = None) -> dict | None:
-    """The "Your Rouh is stuck" sign's facts, or None when nothing is stuck and no Unstuck is to be told."""
+    """The "Your Rouh is stuck" sign's facts, or None when nothing is stuck and no Unstuck is to be told.
+    While an update is going nothing is stuck: the walk may be taking that very change (10 December 2026)."""
     where = (evolution or {}).get("stuck")
+    if where and ((got.get("run") or {}).get("going") or got.get("busy") or got.get("pending")):
+        where = None
     core = _core() if core is None and (where or _guard()) else (core or {})
     last = core.get("unstuck") or None
     if last and not last.get("going") and not last.get("started_at"):
@@ -586,10 +648,10 @@ def stuck_public(evolution: dict, got: dict, core: dict | None = None) -> dict |
     out = {"where": where, "unstuck": last, "core": core.get("version") or "", "can": bool(core.get("can")),
            "admin": bool(got.get("admin")), "why_not": ""}
     if where:
-        updating = (got.get("run") or {}).get("going") or got.get("busy") or got.get("pending")
-        if updating:
-            out["why_not"] = "An update is going now; Unstuck waits until it has stopped."
-        elif last and last.get("going"):
+        auto = auto_unstuck_when(where)
+        if auto is not None:
+            out["auto_at"] = auto
+        if last and last.get("going"):
             out["why_not"] = "Unstuck is going now."
         elif not _guard():
             out["why_not"] = "This Rouh has no protected core beside it, so there is nothing to unstick it with here."
@@ -676,8 +738,10 @@ def said(got: dict) -> str:
         sec = where.get("security") or 0
         parts.append(f"This Rouh is stuck at “{where['purpose']}”: it and the {where['behind']} "
                      f"change{'s' if where['behind'] != 1 else ''} after it wait"
-                     + (f", {sec} of them security fix{'es' if sec != 1 else ''}" if sec else "") + ". Only the owner unsticks it, "
-                     "with Unstuck on Meta, Changes; Rouh never presses it.")
+                     + (f", {sec} of them security fix{'es' if sec != 1 else ''}" if sec else "") + ". "
+                     + ("Rouh brings itself to the newest release by itself, at a quiet moment; the owner can also press "
+                        "Unstuck on Meta, Changes." if (got.get("stuck") or {}).get("auto_at")
+                        else "The owner unsticks it with Unstuck on Meta, Changes."))
     return " ".join(parts)
 
 
@@ -1451,6 +1515,10 @@ async def _ride_once() -> str:
     if run_going(s):
         # The run drives the walk, one step a call; nothing here takes a change out of its sight.
         return "a run is updating"
+    # A walk that really stopped is not left for anybody to unstick (10 December 2026).
+    unstuck_said = await asyncio.to_thread(auto_unstuck)
+    if unstuck_said:
+        return unstuck_said
     continuation = s.get("continue_update")
     retry = s.get("retry_release") if time.time() >= float(s.get("retry_at") or 0) else None
     if continuation or retry:
@@ -1458,6 +1526,8 @@ async def _ride_once() -> str:
         if continuation or (urgent and mode() != "own" and not on_its_own()) or (mode() == "ride" and not on_its_own()):
             if continuation and _restarting(s):
                 return "waiting for Rouh to start again on the change it took"
+            if (_core().get("unstuck") or {}).get("going"):
+                return "Unstuck is bringing this Rouh to the newest release"
             if not s.get("pending") and not quiet():
                 rel = continuation["release"] if continuation else retry
                 by = continuation.get("by", "riding along") if continuation else "retrying a waiting change"

@@ -49,6 +49,14 @@
     var d = new Date(at * 1000);
     return d.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
+  /* "today at 19:17", "tomorrow at 19:17", or the date for anything further. */
+  function dayAt(at) {
+    var d = new Date(at * 1000), now = new Date();
+    var hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    var days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    return days <= 0 ? 'today at ' + hm : days === 1 ? 'tomorrow at ' + hm : 'on ' + when(at);
+  }
   function short(c) { return String(c || '').slice(0, 12); }
   /* While Rouh takes released changes, each one starts it again (an undo point a change), so the page
      cannot reach it for a minute or so each time. That is the update going on, not a fault. */
@@ -192,10 +200,11 @@
     var going = !!(last && last.going) || !!(S.name && w);
     var done = !going && last && last.finished_at && !w;
     var failed = !going && last && last.finished_at && !last.ok && w;
+    var auto = !going && !done && w && st.auto_at;
     var s = card(going ? 'Unsticking your Rouh' : done ? (last.ok ? 'Your Rouh is unstuck' : 'Unstuck did not finish')
-      : 'Your Rouh is stuck');
+      : auto ? 'Updates are held up, and Rouh sorts it out' : 'Your Rouh is stuck');
     s.classList.add('st-card');
-    if (!going && !done) s.classList.add('st-stuck');
+    if (!going && !done && !auto) s.classList.add('st-stuck');
     s.setAttribute('aria-busy', going ? 'true' : 'false');
     if (going) {
       var g = el('p', 'st-lead', 'Working: ' + ((last && last.going && last.step) || 'copying the database first') + '…');
@@ -214,11 +223,18 @@
       return;
     }
     var sec = w.security || 0;
-    var head = 'Updates stopped at one change that does not fit this Rouh, and ' +
-      plural(w.behind, 'later change waits', 'later changes wait') + ' behind it' +
+    if (auto) {
+      var soon = st.auto_at * 1000 <= Date.now() + 60000;
+      var ap = el('p', 'st-lead', 'Nothing for you to do. Rouh brings itself to the newest release on its own, ' +
+        (soon ? 'at its next quiet moment.' : dayAt(st.auto_at) + '.'));
+      ap.setAttribute('role', 'status');
+      s.appendChild(ap);
+    }
+    var head = 'Updates stopped at one change that does not fit this Rouh, so ' +
+      plural(w.behind + 1, 'change waits', 'changes wait') + ': it and ' + plural(w.behind, 'change', 'changes') + ' after it' +
       (sec ? ', ' + plural(sec, 'security fix', 'security fixes') + ' among them.' : '.');
-    var lp = el('p', 'st-lead', head);
-    lp.setAttribute('role', 'status');
+    var lp = el('p', auto ? 'ch-sub' : 'st-lead', head);
+    if (!auto) lp.setAttribute('role', 'status');
     s.appendChild(lp);
     var dl = el('dl', 'hb-ask-dl ch-dl st-dl');
     [['Stuck at', w.purpose || short(w.master)],
@@ -230,11 +246,14 @@
       var sp = el('p', 'st-sec');
       sp.appendChild(el('span', 'st-tag', 'Security'));
       sp.appendChild(document.createTextNode(' ' + (w.security_itself ? 'The change it stopped at is a security fix. ' : '') +
-        plural(sec, 'security fix is', 'security fixes are') + ' not in this Rouh yet. Updates come in strictly in order, so none comes in around a stuck one.'));
+        plural(sec, 'security fix is', 'security fixes are') + ' not in this Rouh yet. ' + (sec === 1 ? 'It comes' : 'They come') +
+        ' in with the newest release' + (auto ? ', as above.' : '.')));
       s.appendChild(sp);
     }
     if (failed) s.appendChild(el('p', 'hb-say bad', 'The last Unstuck, ' + when(last.finished_at) + ', did not finish: ' + (last.said || '')));
-    s.appendChild(el('p', 'ch-sub', 'Unstuck brings in the newest release at once, keeps your own changes where they fit, and names anything ' +
+    if (auto) s.appendChild(el('p', 'ch-sub', 'Unstuck does the same now, instead of waiting. A copy of the database is taken first, ' +
+      'your own changes are kept where they fit, and anything that does not fit stays in the history.'));
+    else s.appendChild(el('p', 'ch-sub', 'Unstuck brings in the newest release at once, keeps your own changes where they fit, and names anything ' +
       'left out (it stays in the history). A copy of the database is taken first, and Put back undoes it.'));
     var say = S.busy ? 'Starting Unstuck…' : (S.error || S.said);
     if (say) s.appendChild(el('p', 'hb-say' + (S.error && S.error !== RESTARTING ? ' bad' : ''), say));
