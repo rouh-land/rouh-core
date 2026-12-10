@@ -152,6 +152,9 @@
    "files": [
     "designs/phone-chat-head/**",
     "designs/chat-composer-circles/**",
+    "rouh/seen_once.py",
+    "rouh/web/seen_once.py",
+    "rouh/static/seen_once.js",
     "rouh/artifacts.py",
     "rouh/asking.py",
     "rouh/composing.py",
