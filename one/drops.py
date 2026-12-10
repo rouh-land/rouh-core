@@ -55,11 +55,15 @@ KINDS: dict[str, str] = {
 EXTENSIONS = frozenset(KINDS.values()) | {".jpeg", ".markdown"}
 
 #: Said whenever a file is refused, so the answer names what would work.
-TAKEN = ("png, jpg, gif and webp pictures, and pdf, txt, md, csv, json, docx "
-         "and xlsx files, up to 20 MB each")
+#: The most one file may be: the same as a chat box takes (`rouh/attachments.py` MAX_BYTES). The file is
+#: written to disk for Claude Code to open, so it never travels inside a message. 20 MB until
+#: 10 December 2026, when Petar asked for files as big as Claude's own apps take.
+MOST_BYTES = 512 * 1024 * 1024
+#: The most one drop may carry in all: it is read into memory once on the way to the disk.
+MOST_DROP_BYTES = 1024 * 1024 * 1024
 
-#: The most one file may be: the same as a chat box takes.
-MOST_BYTES = 20 * 1024 * 1024
+TAKEN = ("png, jpg, gif and webp pictures, and pdf, txt, md, csv, json, docx "
+         f"and xlsx files, up to {MOST_BYTES >> 20} MB each")
 #: The most files one drop may carry at once.
 MOST_FILES = 10
 
@@ -116,8 +120,8 @@ def check(name: str, content_type: str, size: int) -> str:
     if size <= 0:
         raise DropRefused(f"{called} is empty")
     if size > MOST_BYTES:
-        raise DropRefused(f"{called} is {size / 1_000_000:.1f} MB, and the most one file "
-                          f"may be is 20 MB")
+        raise DropRefused(f"{called} is {size / 1_048_576:.0f} MB, and the most one file "
+                          f"may be is {MOST_BYTES >> 20} MB")
     ext = extension(name, content_type)
     if not ext:
         raise DropRefused(f"{called} is not a kind a run takes. It takes {TAKEN}.")

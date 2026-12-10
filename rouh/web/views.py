@@ -1450,6 +1450,9 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # And how big one file may be, so the page refuses a bigger one before
         # it goes up rather than after (`attachments.MAX_BYTES`).
         "ATTACH_MAX": attachments.MAX_BYTES,
+        # And how much of a message's files the model is shown, so a chip past it says so before it is
+        # sent (`attachments.INLINE_BUDGET`).
+        "ATTACH_INLINE": attachments.INLINE_BUDGET,
         # Who is signed in, for the Settings panel.
         "USERNAME": getattr(user, "username", "") or "",
         # What the foot of the navigation calls them, on the button to their profile.

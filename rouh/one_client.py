@@ -244,8 +244,25 @@ class OneClient:
             await asyncio.sleep(retry)
 
 
+#: The longest line the program reads (`one/web.py`, SOCKET_LINE_LIMIT, which this must match). A message
+#: longer than that, a Claude Code chat's turn with too many files in it, is refused here in words that
+#: say so, rather than sent and cut off as a reset that the chat could only call "Rouh could not be
+#: reached" (Petar, 10 December 2026: "make sure the error does say that exact problem so they know").
+LINE_LIMIT = 160 << 20
+
+
+def too_big(size: int) -> str:
+    """What a message of ``size`` bytes, past LINE_LIMIT, is refused with."""
+    return (f"this message comes to {size / 1_048_576:.0f} MB with its files, and the most one message can carry "
+            f"to Claude Code is {LINE_LIMIT >> 20} MB. Send fewer or smaller files, or spread them over "
+            "several messages.")
+
+
 async def _send(writer: asyncio.StreamWriter, message: dict) -> None:
-    writer.write((json.dumps(message) + "\n").encode("utf-8"))
+    data = (json.dumps(message) + "\n").encode("utf-8")
+    if len(data) > LINE_LIMIT:
+        raise OneRefused(too_big(len(data)))
+    writer.write(data)
     await writer.drain()
 
 

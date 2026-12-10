@@ -47,6 +47,29 @@ var ATT_BLOCKED = {
 //: on the file picker, so a file too big is refused here, in words, before a
 //: byte of it goes up. The number after it is only for a page with no picker.
 var ATT_MAX = Number(document.getElementById('fileInput')?.dataset.max) || 512 * 1024 * 1024;
+//: How much of one message's files the model is shown: attachments.INLINE_BUDGET, also
+//: written on the picker. A file past it is still kept and named to Rouh, but not shown,
+//: and its chip says exactly that, with the numbers (Petar, 10 December 2026: "make sure
+//: the error does say that exact problem so they know").
+var ATT_INLINE = Number(document.getElementById('fileInput')?.dataset.inline) || 80 * 1024 * 1024;
+
+/** What each chip past ATT_INLINE says, in the order the server fills it: first file first. */
+function attOver() {
+  var room = ATT_INLINE;
+  var total = 0;
+  shared.attached.forEach(function (a) { if (a.status !== 'failed') total += a.size || 0; });
+  shared.attached.forEach(function (a) {
+    a.over = '';
+    if (a.status === 'failed') return;
+    var size = a.size || 0;
+    if (size <= room) { room -= size; return; }
+    a.over = size > ATT_INLINE
+      ? 'Too big for Rouh to see: it is ' + attSize(size) + ', and one message shows Rouh ' +
+        attSize(ATT_INLINE) + ' of files at most. It is kept, and Rouh is told where.'
+      : 'Rouh will not see this one: this message\'s files come to ' + attSize(total) +
+        ', and one message shows ' + attSize(ATT_INLINE) + ' at most. Send it in its own message.';
+  });
+}
 
 //: A file bigger than this goes up as it is rather than being read into
 //: memory first (`takeInFile`). The read is for a screenshot a phone may take
@@ -112,6 +135,7 @@ function drawAttachments() {
   if (!row) return;
   row.innerHTML = '';
   row.hidden = shared.attached.length === 0;
+  attOver();
   shared.attached.forEach(function (a) {
     var chip = el('div', 'att' + (a.status === 'uploading' ? ' is-uploading' :
                                   a.status === 'failed' ? ' is-failed' : ''));
@@ -126,7 +150,8 @@ function drawAttachments() {
     else if (a.reading) text.appendChild(el('div', 'att-size', 'Reading it…'));
     else if (a.status === 'uploading') {
       text.appendChild(el('div', 'att-size', Math.round(a.pct * 100) + '% of ' + attSize(a.size)));
-    } else text.appendChild(el('div', 'att-size', attSize(a.size)));
+    } else if (a.over) text.appendChild(el('div', 'att-err', a.over));
+    else text.appendChild(el('div', 'att-size', attSize(a.size)));
     chip.appendChild(text);
 
     if (a.status === 'failed' && a.retry) chip.appendChild(attRetryButton(a, attRetry));

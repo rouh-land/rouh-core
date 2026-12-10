@@ -621,7 +621,7 @@ var RUN_BRIEF = (function () {
     var got = node ? JSON.parse(node.textContent || '{}') : {};
     var pics = got.pictures || {};
     return { on: Array.isArray(got.on) ? got.on : [], most: Number(pics.most) || 6,
-             bytes: Number(pics.bytes) || 20000000 };
+             bytes: Number(pics.bytes) || 512 * 1024 * 1024 };
   } catch (err) { return { on: [], most: 6, bytes: 20000000 }; }
 }());
 
@@ -793,7 +793,8 @@ function picsAdd(files) {
       return;
     }
     if (f.size > RUN_BRIEF.bytes) {
-      error.textContent = (f.name || 'That picture') + ' is too big: the most one may be is 20 MB.';
+      error.textContent = (f.name || 'That picture') + ' is ' + Math.round(f.size / 1048576) + ' MB, and the most one may be is ' +
+        Math.round(RUN_BRIEF.bytes / 1048576) + ' MB.';
       error.hidden = false;
       return;
     }
@@ -1929,7 +1930,7 @@ function oneDropFiles(files) {
     .then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (got) {
         if (!res.ok || !got.ok) throw new Error(got.why || (res.status === 413
-          ? 'that file is too big: the most one may be is 20 MB'
+          ? 'that drop is too big for the program to take'
           : 'the program could not take that file'));
         return got;
       });

@@ -57,7 +57,7 @@ _STEP = re.compile(r"(?<![\w.-])(\d{1,5})-(\d{2,3})(?![\w-])")
 
 #: Pictures with a brief: how many, and how big each may be (a drop's own limit, `one/drops.py`).
 PICTURES_MOST = 6
-PICTURE_BYTES = 20_000_000
+PICTURE_BYTES = 512 * 1024 * 1024
 
 
 def _org(who) -> str | None:

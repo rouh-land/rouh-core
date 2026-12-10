@@ -44,7 +44,7 @@ import secrets
 from . import version
 from .devices import hash_token, new_device_id, new_token
 from .documents import DocumentsError
-from .drops import MOST_BYTES, MOST_FILES, DropRefused
+from .drops import MOST_DROP_BYTES, MOST_FILES, DropRefused
 from .protocol import Client
 from .runs import RunError
 
@@ -181,7 +181,7 @@ def _configure_django(program: "Program") -> None:
         USE_TZ=True,
         USE_I18N=False,
         LOGGING_CONFIG=None,
-        # A drop carries up to ten files of 20 MB; files past a few megabytes
+        # A drop carries up to ten files and 1 GB in all; files past a few megabytes
         # are spooled to disk while the form is read.
         DATA_UPLOAD_MAX_NUMBER_FILES=MOST_FILES + 1,
     )
@@ -337,15 +337,16 @@ async def drop(request):
     if dev is None:
         return _json({"ok": False, "why": "this browser is not paired with the program"},
                      status=401, headers=no_store)
-    # Refused on what it says it is, before it is read onto the disk. A drop
-    # of ten 20 MB files, plus what multipart adds around them.
+    # Refused on what it says it is, before it is read onto the disk: 1 GB of
+    # files in all, plus what multipart adds around them.
     try:
         size = int(request.headers.get("content-length") or 0)
     except ValueError:
         size = 0
-    if size > MOST_FILES * MOST_BYTES + (1 << 20):
-        return _json({"ok": False, "why": f"that drop is {size / 1_000_000:.0f} MB, "
-                                          "which is more than a drop may carry"},
+    if size > MOST_DROP_BYTES + (1 << 20):
+        return _json({"ok": False, "why": f"that drop is {size / 1_048_576:.0f} MB, and one drop "
+                                          f"carries {MOST_DROP_BYTES >> 20} MB at most: drop the files "
+                                          "a few at a time"},
                      status=413, headers=no_store)
     try:
         files = await asyncio.to_thread(lambda: request.FILES.getlist("file"))
@@ -622,7 +623,7 @@ class SocketServer:
 #: and the files a chat hands to a run (`rouh/runfiles.py`, the same 80 MB). At 8 MB a message with a
 #: big screenshot made the program drop the connection unread, and the chat said "Rouh could not be
 #: reached" (10 December 2026).
-SOCKET_LINE_LIMIT = 160 << 20
+SOCKET_LINE_LIMIT = 160 << 20  # and `rouh/one_client.py` LINE_LIMIT, which refuses a longer one in words
 
 
 async def serve_socket(program: "Program", path: str) -> SocketServer:
