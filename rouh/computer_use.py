@@ -434,6 +434,9 @@ TOUCH_ID = (
     ("pay", "Paying"),
 )
 TOUCH_ID_LOCKED = frozenset({"pay"})
+#: Kinds that start without Touch ID until the person turns it on: a message they asked for in the chat
+#: is sent when they ask (‹owner›, 10 December 2026: "don't require it for sending messages").
+TOUCH_ID_OFF_AT_FIRST = frozenset({"send"})
 #: The first Rouh for Mac that takes a step without Touch ID when the person turned it off.
 NO_TOUCH_ID_FROM = "0.5.13"
 
@@ -441,7 +444,7 @@ NO_TOUCH_ID_FROM = "0.5.13"
 def touch_id(device_id: str) -> dict[str, bool]:
     """Whether each kind of step waits for Touch ID on this Mac (or Face ID on the phone)."""
     got = _get(PREFIX + "touchid:" + str(device_id)) or {}
-    return {k: (True if k in TOUCH_ID_LOCKED else bool(got.get(k, True))) for k, _ in TOUCH_ID}
+    return {k: (True if k in TOUCH_ID_LOCKED else bool(got.get(k, k not in TOUCH_ID_OFF_AT_FIRST))) for k, _ in TOUCH_ID}
 
 
 def asks_touch_id(device_id: str, action: str) -> bool:
