@@ -45,6 +45,9 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
    Every 30 seconds the app reads Rouh's `reachable` (setup API, `reachable` and `reachable_said`) and opens the address and the relay's own address from macOS.
    When the address does not open, the menu, its icon and the home window say "Your address can't be reached right now", and that it is not the person's doing.
    When the Mac reaches the relay but not its own address for 3 minutes, the app starts Rouh and its Linux machine again, as Stop then Start did by hand, at most once every 30 minutes (rouh-land/rouh-mac, `AddressHealth`).
+   This is Rouh for Mac 0.5.14 (tagged `mac-v0.5.14`, its Swift tests passed on GitHub's Mac).
+   On 10 December 2026 its build waited, because the organisation's GitHub Actions budget ($100 a month, set to stop at the limit) was spent; it builds and reaches Macs as soon as the budget allows.
+   The same evening Stop Rouh in the menu could not be confirmed (its confirmation hung on the menu's window, which closed when pressed); 0.5.15, on rouh-mac's branch `one/stop-confirm`, asks in an alert of the app's own instead.
 5. **How to tell next time.**
    The relay keeps the truth: `curl -s http://127.0.0.1:7400/api/proxy/https` on the relay lists each name, online or offline, with its last start and close.
    A name that is offline there while its owner's Rouh says it is running is that Rouh's line, not the relay.
