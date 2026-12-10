@@ -22,9 +22,10 @@
   "touches": {
     "permissions": [
       "runs from any chat through the mac tool (do: an app and a goal; apps; grant, only when the person asked), and shows each Mac's apps with Off / Read only / Read and act on Devices (GET/POST /api/devices/phones/<id>/apps)",
-      "sends computer-use steps (apps.list, app.open, app.tree, app.text, app.screenshot, app.press, app.set, app.menu, input.click/type/key/scroll, app.script, app.commit) to a paired Mac through the device-command layer, each only for an app the person granted on that Mac (off, read only, read and act; Keychain Access, System Settings, Terminal, password managers and banking apps never)",
+      "sends computer-use steps (apps.list, app.open, app.tree, app.text, app.screenshot, app.press, app.set, app.menu, input.click/type/key/scroll, app.script, app.commit, and app.link, which opens only a messaging app's own chat link such as viber://chat?number=) to a paired Mac through the device-command layer, each only for an app the person granted on that Mac (off, read only, read and act; Keychain Access, System Settings, Terminal, password managers and banking apps never)",
       "puts every committing step (send, save over, delete, pay, submit) to the person as a decision whose question carries the step's fingerprint, and hands the Mac only an answer signed with Face ID or Touch ID",
-      "asks the model of the use computer_use for one step at a time, from a window's accessibility outline and, when the app shows none, a screenshot of that one window",
+      "asks the model of the use computer_use for one step at a time, from a window's accessibility outline and a screenshot of that one window, and clicks what only the screenshot shows by its place in the picture (the window's frame comes with the screenshot from Rouh for Mac 0.5.11)",
+      "in a messaging app (Viber, WhatsApp, Telegram, Messages, Signal...) refuses Return and a typed new line, which send, and asks the same model, from the screenshot, whether the open chat's header is the person in the goal before a message is typed and again before it is sent, stopping when it cannot confirm",
       "keeps every step and its after-screenshot for 7 days"
     ],
     "accounts": [],
