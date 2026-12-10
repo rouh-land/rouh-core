@@ -288,7 +288,10 @@ def snapshot(chat: str) -> dict | None:
     return {"type": "chat", "chat": chat, "title": row.get("title") or "New chat",
             "task": str(row.get("number") or "") if row.get("number") is not None else "",
             "general": chat == general, "transcript": lines, "running": running,
-            "asks": asks if running else []}
+            "asks": asks if running else [],
+            # Rouh's clock: the panel (0.2.4) places each browser step, which carries the browser's time, in
+            # the turn that made it, even when the two clocks differ.
+            "now": time.time()}
 
 
 async def on_chats(rec: dict, frame: dict) -> None:
