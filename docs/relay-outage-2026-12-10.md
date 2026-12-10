@@ -15,6 +15,17 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
   Off stays off by design (the owner's choice survives restarts), which is why neither a colima restart nor a container restart brought it back; switching it on again did.
   The press itself said nothing anywhere: no notice, no line in the log, nothing on the card but "Off".
   Who pressed it, and from where, is in that core's own access log (`docker logs rouh-core-1 | grep phone/off`), asked for from the Mac.
+- **The sign-in code did not do it, traced (10 December 2026).**
+  Around 15:21 UTC Maria had pressed "Show sign-in code" and scanned the QR code it showed.
+  That flow, end to end: the press (`POST /api/settings/phone/signin`, `relay.signin_link`) makes a random one-time code, kept only as its SHA-256 in the memory of the Rouh that made it, for ten minutes; the QR code holds `https://<that Rouh's own address>/phone/in?code=<code>`.
+  Scanning it opens that link in the phone's browser, which reaches that Rouh through the relay like any visitor; `phone_in` takes the code once (`relay.take_signin`) and signs the phone in there, and nothing else.
+  No step asks rouh.land or the relay anything, claims or moves an address, changes a relay pass, or tells any other Rouh anything, the person's other Rouhs included; a code cannot even reach another Rouh, since it exists only in the memory of the one that made it.
+  The hop between one Rouh's own addresses (`/phone/hop`) only ever goes to that same Rouh's names.
+  The setup API Rouh for Mac uses (`state`, `name`, `open`) has no way to close an address either.
+  The logs agree: on the relay, 15:15 to 15:25 UTC, the only line for her names is frps closing `comfy-hawthorn`'s listener at 15:21:00 (frpc ended by Rouh, as a turn-off ends it), with no refused login, no takedown and no change of names; rouh.land's own log has nothing for her Rouh then (its two errors in that window, 15:19:42 and 15:20:30, were timeouts of the Gene Pool's catalogue).
+  So the switch was a press of Turn off, on her Rouh's own Your Rouh card, where Turn off sat right beside Show sign-in code (and New sign-in code, once a code is shown) and, until this evening, closed the address at once without asking and without saying so.
+  Who pressed it is in that Rouh's own access log only.
+  `rouh/selfcheck/relay_switch.py` now holds both halves: a sign-in code, made and used, never changes an address's switch, names, pass or certificate; and a turn-off always keeps who, when and from where, and says so to Your Rouh's card and to Rouh for Mac.
 - **Replaced (10 December 2026, by the cause above):** "The Rouh's last check-in at rouh.land was at the same moment, nothing was refused by the relay's judge, so the Linux machine inside the Mac (colima) had lost its network, and Stop then Start is the cure." The check-in and the line stopped together because frpc was stopped by the switch, not because the network went.
 - Rouh for Mac said "Rouh: connected · All good" the whole time.
   Its headline looked only at whether the containers were running and healthy.

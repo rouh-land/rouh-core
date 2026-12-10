@@ -1408,6 +1408,7 @@
    "files": [
     "rouh/relay.py",
     "rouh/relay_watch.py",
+    "rouh/selfcheck/relay_switch.py",
     "rouh/management/commands/relay_watch.py",
     "docs/relay-outage-2026-12-10.md",
     "rouh/acme.py",
