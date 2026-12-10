@@ -90,6 +90,9 @@ CHALLENGE_PATH = "/.well-known/acme-challenge/"
 #: How often the supervisor looks at frpc, and checks the address from outside.
 LOOK_EVERY = 3.0
 CHECK_EVERY = 600.0
+#: How many checks from outside in a row the address people are sent may miss before its owner is
+#: told, once (`watch_address`): two, about 20 minutes, so a landing's restart of a minute never is.
+ADDRESS_MISSES = 2
 USAGE_EVERY = 1800.0
 RENEW_LOOK_EVERY = 6 * 3600.0
 
@@ -1333,6 +1336,69 @@ def check_chosen_from_outside(held: dict | None = None) -> bool:
     return ok
 
 
+def watch_address(born_ok: bool, held: dict | None = None, now: float | None = None) -> str:
+    """Keep checking the address this Rouh's links are sent on, and tell its owner once when it stops
+    answering from outside, and once when it answers again: "missed", "told", "back", "ok" or "".
+
+    Task 189, 10 December 2026: the chosen name was checked from outside only while it was being set
+    up (`check_chosen_from_outside`), and the born name every `CHECK_EVERY` (`check_from_outside`),
+    so a chosen name that stopped answering later would have gone unseen while every connect link,
+    share and live space on it failed. ``born_ok`` is the born name's check just made; the chosen
+    name, when it is the address, is checked here. A change of the name on its way is its own
+    watch (`_watch_rename`), so it is left to that."""
+    held = read() if held is None else held
+    now = time.time() if now is None else now
+    host = current_host(held)
+    if not host or (held.get("rename") or {}).get("state") == "working":
+        return ""
+    if host == str(held.get("hostname") or ""):
+        ok = born_ok
+        said = "" if ok else str(read().get("check_error") or "")
+    else:
+        ok = check_chosen_from_outside(held)
+        said = "" if ok else str(read().get("name_said") or "")
+        if not ok:
+            # Your Rouh's URL card says the check it reads (`status`, "checked"): the address that
+            # was sent, not the born one behind it, which may still answer.
+            _change(checked_at=now, checked_ok=False, check_error=f"https://{host} did not answer from outside")
+    told = str(held.get("address_told") or "")
+    if ok:
+        if held.get("address_misses") or told:
+            _change(address_misses=None, address_down_since=None, address_told=None)
+        if told == host:
+            _tell_owner(f"Your Rouh's address answers again: https://{host}",
+                        "Links you sent on it open again.", key=f"relay-address-back:{host}:{int(now)}")
+            return "back"
+        return "ok"
+    misses = int(held.get("address_misses") or 0) + 1
+    since = float(held.get("address_down_since") or now)
+    _change(address_misses=misses, address_down_since=since)
+    if misses < ADDRESS_MISSES or told == host:
+        return "missed"
+    _change(address_told=host)
+    body = (f"https://{host} has not answered from outside since {_when(since)}, so connect links, shares "
+            f"and live spaces on it do not open. You need not do anything: Rouh keeps trying and tells you "
+            f"when it answers again. If it lasts, check that the computer Rouh runs on is on and online.")
+    _tell_owner("Your Rouh's address stopped answering", body, key=f"relay-address-down:{host}:{int(since)}",
+                details=said)
+    log.warning("relay: %s has not answered from outside %s times (%s)", host, misses, said)
+    return "told"
+
+
+def _tell_owner(title: str, body: str, *, key: str, details: str = "") -> None:
+    """One notice to this Rouh's owner, with Your Rouh to open; never a reason for the watch to stop."""
+    try:
+        from . import notices, runtime
+
+        user = owner()
+        who = runtime.tenancy.current(user) if user is not None else None
+        if who is not None:
+            notices.post(who, title=title, body=body, details=details, link="/anatomy/your-rouh/this-rouh",
+                         link_label="Open Your Rouh", kind="rouh", key=key)
+    except Exception:  # noqa: BLE001 - the watch goes on; the log keeps what happened
+        log.exception("relay: could not tell the owner about the address")
+
+
 def _fresh_choice(held: dict, now: float) -> bool:
     """A name chosen a moment ago whose certificate has not come yet: asked for again soon."""
     chosen = str(held.get("chosen") or "")
@@ -1600,7 +1666,8 @@ class Supervisor:
                             await asyncio.to_thread(check_chosen_from_outside, held)
                         if now - checked > CHECK_EVERY:
                             checked = now
-                            await asyncio.to_thread(check_from_outside)
+                            born_ok = await asyncio.to_thread(check_from_outside)
+                            await asyncio.to_thread(watch_address, born_ok)
                         if now - usage_at > USAGE_EVERY:
                             usage_at = now
                             await asyncio.to_thread(usage)
