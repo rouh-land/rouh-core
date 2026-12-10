@@ -12,7 +12,7 @@ import { S, send, tabChatWanted } from 'app/socket.js';
 import { A, acquireMic, beginUtterance, endUtterance, MIC, releaseMic } from 'app/voice.js';
 import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
-import { atBottom, closeAssistant, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
+import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
   emptyWords, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsBackInPlace, cardsGoOut, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
@@ -2490,6 +2490,14 @@ if (window.ResizeObserver) {
     });
   }).observe(transcriptEl(), { childList: true });
 }
+// And the moment anything in it is drawn, changed or loaded, before the browser has laid it out:
+// a scroll that comes of it is the conversation moving by itself, and the end is put back rather
+// than the following stopped (app/transcript.js `judgeLater`, Petar, 10 December 2026).
+new MutationObserver(movedBySelf).observe(transcriptEl(),
+  { childList: true, subtree: true, characterData: true, attributes: true });
+['load', 'error', 'toggle'].forEach(function (kind) {
+  transcriptEl().addEventListener(kind, movedBySelf, true);
+});
 
 export { foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,

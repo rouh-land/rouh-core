@@ -86,12 +86,29 @@ var FOLD_SETTLES = 400;
    or nothing in the conversation had just changed size, which is how a
    jump to something found on the page or to a link given the focus looks.
    Anything else is the conversation moving by itself, and while following
-   is on the end is put back. */
+   is on the end is put back.
+
+   Petar, 10 December 2026: "I load the page and scroll all the way down and
+   then after a few seconds it jumps up and the latest button appears." Two
+   holes let the conversation's own moves through as the reader's. A
+   trackpad goes on sending wheel events for a second or two after the
+   fingers leave it, and every one of them, downward too, counted as the
+   reader reaching for the conversation; so a card drawn again in that time,
+   which shrinks the conversation for an instant and lets the browser pull it
+   up, read as the reader going up. Now only a reach that can move it up
+   counts: a wheel turned up, a finger drawn down, a key, a press. And "nothing
+   had just changed size" was asked before the browser had said what changed:
+   it gives the scroll event first and the size change after it, in the same
+   frame. Now anything drawn or loaded in the conversation counts as a change
+   the moment it happens (`movedBySelf`), and a move up with no hand behind it
+   is judged two frames later, once every size change has been told. */
 var lastTop = 0;        // where the conversation was, as last seen or put
 var fromEnd = 0;        // how far above its end that was
 var unseen = false;     // it has been off the screen since it was last seen
 var sizedAt = 0;        // when the box or something in it last changed size
-var handAt = 0;         // when the reader last reached for it
+var handAt = 0;         // when the reader last reached for it in a way that can move it up
+var judging = 0;        // a move up with no hand behind it, waiting to be judged
+var toldAt = 0;         // when the browser last told of a size change (`keepEnd`), as against a change drawn
 var handHeld = false;   // a press on the scrollbar, not yet let go
 var touchY = null;      // where a finger on it started
 var HAND_MS = 600;
@@ -116,15 +133,50 @@ function onTranscriptScroll() {
   if (app && app.classList.contains('no-chat')) return;
   if (Date.now() - shared.foldMoved < FOLD_SETTLES) return;
   var now = Date.now();
-  var byHand = handHeld || now - handAt < HAND_MS || now - sizedAt > SIZE_MS;
+  var byHand = handHeld || now - handAt < HAND_MS;
   // A little slack, because "all the way down" by hand is rarely exact, and
   // a smooth scroll can stop a pixel short.
   if (atBottom(28)) shared.stick = true;
   else if (up && byHand) shared.stick = false;
+  else if (up && shared.stick && now - sizedAt > SIZE_MS) {
+    // Left where it went until it is judged: `updateJump` would put a chat that is following back at its end.
+    judgeLater(now);
+    return;
+  }
   else if (shared.stick) keepEnd();
   if (t.clientHeight) fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
   updateJump();
   olderNear();
+}
+
+/* A move up that no hand made and that nothing changing size explains yet:
+   a jump to something found on the page, or to a link given the focus, which
+   stops the following; or the conversation moving by itself, whose size
+   change the browser tells only after the scroll. Two frames on, every size
+   change of the frame it moved in has been told (`keepEnd` marks them), and
+   it is judged then. Only by what the browser told: something drawn after
+   the move, as what comes into view draws itself, is not why it moved.
+   @param {number} at */
+function judgeLater(at) {
+  var mine = ++judging;
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      if (mine !== judging || !shared.stick) return;
+      var t = transcriptEl();
+      if (!t) return;
+      if (toldAt >= at || atBottom(28)) { keepEnd(); return; }
+      shared.stick = false;
+      if (t.clientHeight) fromEnd = t.scrollHeight - t.scrollTop - t.clientHeight;
+      updateJump();
+      olderNear();
+    });
+  });
+}
+
+/** Something in the conversation was drawn, changed or loaded: the conversation moving by itself, not the
+    reader (controls.js watches for it). */
+function movedBySelf() {
+  sizedAt = Date.now();
 }
 
 /* What was said before the page the conversation opened on (23 October 2026).
@@ -288,19 +340,22 @@ function readerHand(e) {
     if (handHeld) { handHeld = false; handAt = Date.now(); }
     return;
   }
-  handAt = Date.now();
+  // Only a reach that can move the conversation up marks it as the reader's: a wheel still
+  // coasting down after the fingers left the trackpad is not one (Petar, 10 December 2026).
   if (kind === 'pointerdown') {
+    handAt = Date.now();
     // On the scroller itself rather than on anything in it: its scrollbar.
     if (e.target === t) handHeld = true;
     return;
   }
-  if (kind === 'keydown') return;
+  if (kind === 'keydown') { handAt = Date.now(); return; }
   if (kind === 'touchstart') {
     touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
     return;
   }
   if (kind === 'wheel' ? e.deltaY >= 0 || Math.abs(e.deltaX) > -e.deltaY
     : touchY == null || e.touches.length !== 1 || e.touches[0].clientY - touchY < 6) return;
+  handAt = Date.now();
   if (t.scrollTop <= 0 || !shared.stick) return;
   // A box of its own in the conversation that still has room to go up, a
   // command's output or a long code block, takes the move, and the
@@ -334,7 +389,7 @@ function scrollDown(force) {
 function keepEnd() {
   var t = transcriptEl();
   if (!t) return;
-  sizedAt = Date.now();
+  sizedAt = toldAt = Date.now();
   // Nor while it has no height of its own yet (`scrollerUnsettled`): a place
   // put then is cut to the top, and the next measure takes the top for it.
   if (scrollerUnsettled(t)) { unseen = true; return; }
@@ -3189,7 +3244,7 @@ function onToolEnd(m) {
   scrollDown();
 }
 
-export { actBtn, emptyWords, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
+export { actBtn, emptyWords, movedBySelf, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, editTurn, endTurnOnScreen,
   drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,
