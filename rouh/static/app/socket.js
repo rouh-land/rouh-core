@@ -29,7 +29,7 @@ import { applyChats, chatById, CHATS, forkHold, forkKeptStale, forkPark, forkRef
 import { detachAnswer, detachAnswered, FIND, findAnswer, findAsk, findChanged, findLabels, findReconnected,
   findMsgReveal } from 'app/search.js';
 import { ADDR, addrAsk, addrFound, addrSocketGone, FRESH } from 'app/address.js';
-import { boxLeave, dictated, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, showDictation, voiceKeyed } from 'app/controls.js';
+import { boxLeave, dictated, dictationReconnected, earlyFlush, earlyLift, panelsForChat, setMic, setVoice, voiceKeyed } from 'app/controls.js';
 import { onClip, onPicturePartial, onPictures, picturesReady } from 'app/attachments.js';
 import { gtBoardRefresh } from 'app/feedback.js';
 import { notify, noteBuild, noticesHeard } from 'app/notices.js';
@@ -551,8 +551,9 @@ function handleMessage(m) {
       // utterance was a whole question is the model's, on the server
       // (rouh/turnmarks.py).
       //
-      // A new connection starts with dictation off on the server.
-      if (S.dictating) showDictation(false);
+      // A new connection starts with dictation off on the server: told again, and dictation goes on
+      // into the box rather than turning into speech Rouh answers (app/controls.js).
+      dictationReconnected();
       // A key added or taken away since the page was served (`voiceKeyed`).
       voiceKeyed(!!m.ears);
       // Which conversation this tab's uploads belong to. None at the

@@ -57,16 +57,25 @@ function showDictation(on) {
   var b = $('dictateBtn');
   if (b) {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    b.title = on ? 'Finish (Ctrl+Shift+Space): what you said goes into the box, for you to send'
+    b.title = on ? 'Stop (Ctrl+Shift+Space): what you said goes into the box, for you to send'
                  : 'Dictate (Ctrl+Shift+Space): press, say it all, press again: Rouh writes it into the box. Pauses never end it.';
   }
   var label = $('dictateLabel');
-  if (label) label.textContent = on ? 'Finish' : 'Dictate';
+  if (label) label.textContent = on ? 'Stop' : 'Dictate';
   var note = $('dictationNote');
   if (note) note.hidden = !on;
+  // While dictating the line is Cancel and Stop and nothing else (Petar, 10 December 2026: "Once I
+  // start recording I need stop and cancel buttons. Cancel button can replace attach and image
+  // generation. Maybe submit and fork and voice conversation should disappear too"): app.css,
+  // `#composerBox.dictating`.
+  var box = $('composerBox');
+  if (box) box.classList.toggle('dictating', !!on);
+  var cancel = $('dictateCancelBtn');
+  if (cancel) cancel.hidden = !on;
 }
 
-function setDictation(on) {
+/** @param {boolean} on @param {boolean} [cancel] Cancel rather than Stop: nothing goes into the box. */
+function setDictation(on, cancel) {
   on = !!on;
   if (on === !!S.dictating) return;
   // Dictating with no microphone is not a state. Whoever turns it on has
@@ -84,11 +93,21 @@ function setDictation(on) {
     // is ended as that, so the dictated words start an utterance of their own
     // (it is the utterance's start that says its words go into the box).
     if (A.utterance) endUtterance('stop');
+    DICT.pieces = [];
     A.held = true;
     beginUtterance();
   } else {
     A.held = false;
-    endUtterance('released');
+    if (cancel) {
+      // Whatever is still on its way back is thrown away as it arrives, and so is what came back.
+      DICT.drop = A.boxWaiting;
+      DICT.pieces = [];
+      endUtterance('cancel');
+    } else {
+      endUtterance('released');
+      // Nothing left on its way back: what came back goes into the box now.
+      if (!A.boxWaiting) dictationIntoBox();
+    }
     // A microphone Dictate opened for itself closes with it: dictating never
     // leaves the voice conversation on (Petar, 9 December 2026: "There is a
     // crappy bug that turns on also the live talk, which is not something I
@@ -101,11 +120,53 @@ function setDictation(on) {
 //: closes it again. The voice conversation taking it over (`setMic`) clears it.
 var dictMic = false;
 
-/** What was dictated, back from the server (`dictated`): put into the box at
-    the cursor, never sent, so the person reads it and sends it themselves.
+//: Dictation's pieces, held on the page until Stop. A dictation longer than MAX_UTTERANCE_MS is sent
+//: in pieces, and each came straight into the box as it was written out, in the middle of the person
+//: talking (Petar, 10 December 2026: "At some point after starting to dictate it breaks through and
+//: starts writing text, which is unexpected"). Now nothing reaches the box until Stop, and then all
+//: of it at once. `drop` counts the pieces still on their way back from a dictation that was cancelled.
+var DICT = { pieces: /** @type {string[]} */ ([]), drop: 0 };
+
+/** One piece of what was dictated, back from the server (`dictated`). Held while dictation goes on;
+    the last one back after Stop puts the whole of it into the box.
     @param {string} text */
 function dictated(text) {
+  A.boxWaiting = Math.max(0, A.boxWaiting - 1);
+  if (DICT.drop > 0) { DICT.drop--; return; }
   text = String(text || '').trim();
+  if (text) DICT.pieces.push(text);
+  if (S.dictating || A.boxWaiting) return;
+  dictationIntoBox();
+}
+
+/** Cancel: the dictation ends, its microphone closes, and nothing goes into the box. */
+function cancelDictation() {
+  if (!S.dictating) return;
+  setDictation(false, true);
+  var box = $('input');
+  if (box) box.focus();
+}
+
+/** The connection came back while the person was dictating. The server lost the piece it was hearing
+    and does not know dictation is on, so it is told again and a new piece starts; the pieces already
+    back stay. Left as it was, the page went on holding the turn open as ordinary speech, and what was
+    said next was asked of Rouh and answered like the voice conversation (Petar, 10 December 2026: "It
+    also seems to put messages live like the live conversation"). */
+function dictationReconnected() {
+  DICT.drop = 0;
+  A.boxWaiting = 0;
+  if (!S.dictating) return;
+  if (!S.micReady) { showDictation(false); A.held = false; return; }
+  send({ type: 'dictation', on: true });
+  // The piece the old connection was hearing is gone with it; the next frame opens a fresh one, for the box.
+  if (A.utterance) endUtterance('stop', true);
+  notify('The connection dropped while you were dictating, so the last few seconds may be missing. Keep talking, then press Stop.');
+}
+
+/** Everything dictated, into the box at the cursor, never sent, so the person reads it and sends it themselves. */
+function dictationIntoBox() {
+  var text = DICT.pieces.join(' ').trim();
+  DICT.pieces = [];
   if (S.state === 'thinking' && !S.busy) setState('idle');
   if (!text) {
     notify('Nothing was heard while you were dictating. Try again a little closer to the microphone.');
@@ -178,6 +239,8 @@ function dictationRefused(err) {
 
 var dictateBtn = $('dictateBtn');
 if (dictateBtn) dictateBtn.addEventListener('click', toggleDictation);
+var dictateCancel = $('dictateCancelBtn');
+if (dictateCancel) dictateCancel.addEventListener('click', cancelDictation);
 document.addEventListener('keydown', function (e) {
   if (e.code === 'Space' && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && !e.repeat) {
     e.preventDefault();
@@ -2499,7 +2562,7 @@ new MutationObserver(movedBySelf).observe(transcriptEl(),
   transcriptEl().addEventListener(kind, movedBySelf, true);
 });
 
-export { foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
+export { foldBox, FOLD_GAP, typingHere, boxBack, boxLeave, boxSent, dictated, dictationReconnected, voiceKeyed, accountMenu, ownName, CANVAS_MIN, canvasAwayIfBare, canvasIsWanted, canvasShown, CHAT_W, chatIsWanted, chatOnScreen, chatPutAway, chatRoom,
   cols, drawerEntryTaken, drawerPopped, drawerUnwinding, drawTyped, earlyFlush, earlyLift, growInput, input, micSays, narrow, paintPaneButton, pane, queueFold, SB, screenHeight,
   panelsChoseCanvas, panelsForChat, panelsHold, panelsShown, sbSet, sendTyped, setMic, setPane, setVoice, showDictation, sidebarDone, TASKS_FULL,
   tasksHold, tasksTakeChat };

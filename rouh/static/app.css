@@ -14002,6 +14002,25 @@ html.tidy-nudging body *:not(#tidyNudgeBar):not(#tidyNudgeBar *) { cursor: cross
 #composerBox.idle .composer-tools > :not(.attach-wrap),
 #composerBox.idle #forkBtn, #composerBox.idle .meter { display: none; }
 
+/* Dictating: the line is Cancel at its left, where Attach and Make a picture stand, and Stop at its right, and
+   nothing else, so nothing moves or swaps while the person talks (Petar, 10 December 2026: "buttons change,
+   swap, which is confusing. Once I start recording I need stop and cancel buttons. Cancel button can replace
+   attach and image generation. Maybe submit and fork and voice conversation should disappear too"). Both say
+   their word: Stop is the one filled button, Cancel the quiet one. */
+#dictateCancelBtn[hidden], .dictate-stop { display: none; }
+#composerBox.dictating :is(.composer-tools, #forkBtn, #sendBtn, #stopBtn, #micBtn, .cosy-big-btn) { display: none !important; }
+#composerBox.dictating .composer-end { margin-left: auto; }
+#composerBox.dictating :is(#dictateBtn, #dictateCancelBtn) {
+  display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 14px 0 12px; border-radius: 999px;
+  font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+}
+#composerBox.dictating #dictateCancelBtn { color: var(--text); }
+#composerBox.dictating #dictateBtn { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#composerBox.dictating #dictateBtn:hover { filter: brightness(1.07); }
+#composerBox.dictating #dictateBtn .dictate-mic { display: none; }
+#composerBox.dictating #dictateBtn .dictate-stop { display: block; }
+#composerBox.dictating #dictateLabel { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+
 /* On a phone: the box's circles 34 across, a step under the head's 38, with a 44 pixel target round each, and
    the buttons under an answer the same. The head's circles already have theirs (`.crumb .crumb-act::after`). */
 @media (max-width: 899px) {
@@ -14182,9 +14201,15 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .cosy-ans-body.cosy-ans-shut { max-height: var(--cosy-ans-h, 63px); overflow: hidden; cursor: pointer; position: relative;
   border-bottom: 1px dashed var(--line); }
 .cosy-ans-body.cosy-ans-shut:hover, .cosy-ans-body.cosy-ans-shut:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+/* Bigger box: a small round button in the top right corner of the box, inside it, and only once the box has
+   grown as tall as it goes (Petar, 10 December 2026: "should appear only when the box has maxed out its size and
+   it should be in the top-right corner of the input, not the button bar below the input. This area down there is
+   sacred"). The words keep out from under it while it is there. */
 .cosy-big-btn[hidden] { display: none; }
-.cosy-big-btn { flex: none; width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
-@media (max-width: 600px) { .cosy-big-btn { padding: 0; width: 36px; justify-content: center; } .cosy-big-word { display: none; } }
+#composerBox .cosy-big-btn { position: absolute; top: 6px; right: 6px; z-index: 2; width: 30px; height: 30px; padding: 0;
+  border-radius: 50%; background: var(--panel); }
+#composerBox .cosy-big-btn::before { content: ""; position: absolute; inset: -7px; border-radius: 999px; }
+#composerBox.big-offered .composer-input { padding-right: 44px; }
 .cosy-big { width: min(900px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--line);
   border-radius: var(--radius-m, 12px); background: var(--panel); color: var(--text); display: none; }
 .cosy-big[open] { display: flex; flex-direction: column; }

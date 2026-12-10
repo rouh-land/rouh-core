@@ -3960,15 +3960,13 @@ if (cosyOn('fold_answers')) {
 
 /* big_box */
 
-/** Past this many lines in the box, Bigger box is offered. */
-var BIG_LINES = 4;
-
 if (cosyOn('big_box')) {
   (function () {
     var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
-    var end = $('composerEnd');
+    var frame = $('composerBox');
     var send = /** @type {HTMLButtonElement | null} */ ($('sendBtn'));
-    if (!box || !end || !send) return;
+    if (!box || !frame || !send) return;
+    var holder = frame;
     var input = box;
     var sendBtn = send;
     var open = el('button', 'tog cosy-big-btn', '');
@@ -3978,9 +3976,10 @@ if (cosyOn('big_box')) {
     open.setAttribute('aria-label', 'Bigger box');
     open.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" '
       + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/>'
-      + '<path d="M4 20l7-7"/></svg><span class="cosy-big-word">Bigger box</span>';
+      + '<path d="M4 20l7-7"/></svg>';
     open.hidden = true;
-    end.insertBefore(open, end.firstChild);
+    // In the box's top right corner, never on the line of buttons under the words (app.css).
+    holder.appendChild(open);
     var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'cosy-big'));
     dlg.id = 'bigBox';
     dlg.setAttribute('aria-labelledby', 'bigBoxHead');
@@ -4006,12 +4005,14 @@ if (cosyOn('big_box')) {
       input.value = area.value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     };
+    // Offered only once the box is as tall as it grows and scrolls (`growToLines` marks it `scrolls`).
     var draw = function () {
-      var lines = input.value ? Math.max(input.value.split('\n').length, cosyLines(input)) : 0;
-      open.hidden = lines <= BIG_LINES && !(input.value.length > 400);
+      var maxed = !!input.value && input.classList.contains('scrolls');
+      open.hidden = !maxed;
+      holder.classList.toggle('big-offered', maxed);
     };
     input.addEventListener('input', draw);
-    new MutationObserver(draw).observe(input, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(draw).observe(input, { attributes: true, attributeFilter: ['style', 'class'] });
     open.addEventListener('click', function () {
       area.value = input.value;
       dlg.showModal();

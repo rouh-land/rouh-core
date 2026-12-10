@@ -42,6 +42,11 @@ var A = {
   level: 0,
   utterance: false,
   held: false,          // dictation is holding the turn open
+  intoBox: false,       // the utterance open now is dictation, for the box (`speech_start` `into_box`)
+  //: Dictated pieces sent to the server and not yet back as `dictated`: one for each `speech_end`
+  //: of an utterance that was for the box. Dictation is cut into pieces of at most MAX_UTTERANCE_MS,
+  //: and the page holds every piece until the last is back (`dictated`, app/controls.js).
+  boxWaiting: 0,
   vad: null,            // the Silero module, once it has loaded
   vadP: 0,              // latest probability that what we are hearing is speech
   vadBuf: null,         // samples waiting to make up a whole model frame
@@ -197,6 +202,9 @@ function onMicFrame(pcm, rms) {
 
   var t = now();
   if (!A.utterance) {
+    // Held open only for dictation. Held with dictation off is a leftover (a dropped connection
+    // used to leave one), and must never become an ordinary utterance that Rouh answers.
+    if (A.held && !S.dictating) { A.held = false; return; }
     if (A.held) { beginUtterance(); return; }
     if (speechNow(rms)) {
       A.openCount++;
@@ -228,6 +236,7 @@ function beginUtterance() {
   A.openCount = 0;
   A.quietSince = 0;
   A.startedAt = now();
+  A.intoBox = !!S.dictating;
   T.typed = null;
   debug.utterances++;
 
@@ -261,9 +270,17 @@ var MIN_UTTERANCE_MS = 220;
 function endUtterance(why, silent) {
   if (!A.utterance) return;
   var lasted = now() - A.startedAt;
+  var box = A.intoBox;
   A.utterance = false;
+  A.intoBox = false;
   A.openCount = 0;
   A.quietSince = 0;
+  if (!silent && why === 'cancel') {
+    // Dictation cancelled: the server forgets the audio and sends nothing back.
+    send({ type: 'speech_end', discard: true });
+    if (S.state === 'listening') setState('idle');
+    return;
+  }
   if (!silent) {
     if (lasted < MIN_UTTERANCE_MS && why !== 'released') {
       // Too short to be anything said. Tell the server to forget the audio
@@ -278,8 +295,14 @@ function endUtterance(why, silent) {
     // so the whole of what they have said is answered rather than judged
     // for whether they had finished (rouh/turnmarks.py).
     send({ type: 'speech_end', finish: why === 'released' });
-    // Finish puts the words into the box and asks nothing, so nothing is thought about.
-    if (why !== 'released') setState('thinking');
+    if (box) {
+      // A piece of dictation: its words come back as `dictated` and wait on the page until the
+      // person presses Stop. Nothing is thought about, and a piece cut at the hard cap goes on
+      // listening as one (Petar, 10 December 2026: "At some point after starting to dictate it
+      // breaks through and starts writing text").
+      A.boxWaiting++;
+      if (why === 'released' && S.state === 'listening') setState('idle');
+    } else if (why !== 'released') setState('thinking');
     else if (S.state === 'listening') setState('idle');
   }
 }

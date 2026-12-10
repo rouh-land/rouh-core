@@ -7269,7 +7269,9 @@ class Session:
                 # Dictation: the words go into the box on this tab, for the person to read and send.
                 # Nothing is asked, answered or put in the conversation (Petar, 9 December 2026).
                 await self.emit({"type": "dictated", "text": text})
-                if not self.a_turn_is_running():
+                # A piece cut at the page's hard cap while dictation goes on is not the end of
+                # anything: the light stays as it is until Stop (Petar, 10 December 2026).
+                if not self.a_turn_is_running() and not self.dictating:
                     await self.state("idle")
                 return
 

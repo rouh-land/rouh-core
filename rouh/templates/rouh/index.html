@@ -1248,8 +1248,8 @@ with {% asset %}, which gives it its hashed address.
     <div class="browser-pairs" id="browserPairs" hidden role="status" aria-live="polite"></div>
     <form class="composer" id="composer" autocomplete="off">
       <div id="dictationNote" class="dictation-note" role="status" hidden>
-        Dictating into the box. Pauses are fine.
-        Press <b>Finish</b> or Ctrl+Shift+Space when you are done, then read it and send it.
+        Dictating. Pauses are fine.
+        Press <b>Stop</b> when you are done and it goes into the box for you to read and send, or <b>Cancel</b> to throw it away.
       </div>
       {% comment %} What is attached to the message not yet sent. Above the box rather
            than inside it: a chip with a thumbnail is two lines tall, and inside
@@ -1338,6 +1338,17 @@ with {% asset %}, which gives it its hashed address.
         <span id="meterVal" class="mono sr-only">off</span>
 
         <div class="composer-controls" id="composerControls">
+          {% comment %} Cancel, on the line only while dictating, where Attach and Make a picture were: the
+               dictation ends and nothing goes into the box. While dictating the line is this and Stop (Dictate,
+               pressed) and nothing else (Petar, 10 December 2026: "Once I start recording I need stop and cancel
+               buttons. Cancel button can replace attach and image generation"; `#composerBox.dictating`). {% endcomment %}
+          <button id="dictateCancelBtn" class="tog dictate-cancel" type="button" hidden
+                  title="Cancel: stop dictating and throw away what you said">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+            <span class="dictate-word">Cancel</span>
+          </button>
           {% comment %} Two groups (Petar, 18 November 2026: "submit and fork should always be on the
                first line. if anything goes down to new line to make space, it has to be from the other
                buttons"): the tools, which wrap onto a second line when the row is short of room, and
@@ -1459,8 +1470,12 @@ with {% asset %}, which gives it its hashed address.
                     data-first="dictate" data-first-name="Dictate"
                     data-first-tip="Press, say the whole message, press again: Rouh writes it into the box. Pauses never end your turn."
                     title="Dictate (Ctrl+Shift+Space): press, say it all, press again: Rouh writes it into the box. Pauses never end it.">
-              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="dictate-mic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
+              </svg>
+              {% comment %} While dictating it is Stop: a square and the word (`#composerBox.dictating`). {% endcomment %}
+              <svg class="dictate-stop" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="currentColor">
+                <rect x="5" y="5" width="14" height="14" rx="3"/>
               </svg>
               <span id="dictateLabel" class="sr-only">Dictate</span>
             </button>
