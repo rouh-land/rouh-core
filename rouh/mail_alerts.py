@@ -924,7 +924,13 @@ def gmail_confirmed(header: str, address: str, mailbox: str, own=()) -> tuple[bo
                 if signer == other or signer.endswith("." + other):
                     return True, (f"DKIM passed for {other}, the domain of {one}, another of "
                                   "your own addresses")
-    said = ", ".join(f"{method}={result}" for method, result, _ in checks) or "nothing"
+    def one(method: str, result: str, props: dict) -> str:
+        # Which domain a DKIM signature was for, so a refusal says what did pass.
+        signer = (props.get("header.d") or props.get("header.i") or "").lstrip("@") \
+            .rpartition("@")[2].strip(".").lower() if method == "dkim" else ""
+        return f"{method}={result}" + (f" for {signer}" if signer else "")
+
+    said = ", ".join(one(*check) for check in checks) or "nothing"
     return False, f"its check did not pass for {domain} ({said})"
 
 
