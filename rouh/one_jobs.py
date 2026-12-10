@@ -85,6 +85,19 @@ DONE_KINDS = ("work.landed", "work.nothing-new", "work.not-landed", "agent.stopp
               "agent.pause-ended", "run.ended")
 
 
+def _files_said(body) -> str:
+    """The files a run left uncommitted, by name: "rouh/x.py and README.md", or "" when not known."""
+    names = [str(n) for n in (body.get("left_files") or []) if str(n).strip()]
+    if not names:
+        return ""
+    count = max(int(body.get("left_count") or 0), len(names))
+    shown = names[:4]
+    more = count - len(shown)
+    if more > 0:
+        return ", ".join(shown) + f" and {more} more"
+    return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+
+
 def _left_behind(body: dict) -> str:
     """What a run's ``run.ended`` says it left behind unsaved, in words, or "".
 
@@ -93,7 +106,12 @@ def _left_behind(body: dict) -> str:
     the program over a socket and holds none of its code.
     """
     if body.get("dirty"):
-        return "it left changes that were never committed"
+        named = _files_said(body)
+        if not named:
+            return "it left changes that were never committed"
+        count = max(int(body.get("left_count") or 0), len(body.get("left_files") or []))
+        return (f"it left {'a file' if count == 1 else f'{count} files'} it changed and never "
+                f"committed ({named})")
     unsaved = int(body.get("unsaved") or 0)
     if unsaved:
         where = str(body.get("target") or "main")
@@ -832,16 +850,23 @@ class OneLander(Lander):
         saved = bool(body.get("saved"))
         where = (f"Some of its work is on main; {left}." if saved
                  else f"None of its work reached main: {left}.")
-        cwd = str(run.get("cwd") or "")
-        # Where its checkout is kept is Rouh's to know, and is in the note below, not on screen.
+        cwd = str(run.get("cwd") or body.get("kept_at") or "")
+        # Whether anything is lost, and where it is, in plain words (Petar, 10 December 2026: the
+        # notice says which files were left, where they are kept and whether anything is lost).
+        # The program never removes a checkout that still holds work (`Runs.holds_work`).
+        kept = (f"Nothing is lost: they are kept in its folder, {cwd}, which is not removed "
+                "while they are there." if cwd and body.get("dirty") else "")
         blocks = [{"block": "text", "text": where}]
+        if kept:
+            blocks.append({"block": "text", "text": kept})
         said = answer_from(final)
         if said:
             blocks.append({"block": "text", "text": said})
         card_id = await self._card(f"Unfinished: {title}", blocks,
                                    foot={"ended": run_report.STOPPED,
                                          "why": "it ended with work that is not on main"})
-        result.update(kind="unfinished", card_id=card_id, reason=left, saved=saved)
+        result.update(kind="unfinished", card_id=card_id,
+                      reason=" ".join(x for x in (where, kept) if x), saved=saved)
         log.warning("one run %s ended unfinished: %s (checkout %s)", run_id, left, cwd or "gone")
         await self._say(
             f'[The job "{title}" has ended without finishing. {where} Its checkout is still at '
@@ -991,7 +1016,10 @@ class OneLander(Lander):
         card_id = await self._card(f"Unfinished: {title}", blocks,
                                    foot={"ended": run_report.STOPPED,
                                          "why": "nothing new of it reached main"})
-        result.update(kind="unfinished", card_id=card_id, reason=left)
+        cwd = str((run or {}).get("cwd") or body.get("kept_at") or "")
+        kept = (f" Nothing is lost: they are kept in its folder, {cwd}, which is not removed "
+                "while they are there." if cwd and body.get("dirty") else "")
+        result.update(kind="unfinished", card_id=card_id, reason=left + "." + kept)
         log.info("change to Rouh %s stopped with nothing saved: %s", run_id, left)
         spoken = summary_from(final, limit=1500)
         await self._say(

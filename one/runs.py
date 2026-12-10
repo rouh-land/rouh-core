@@ -2015,7 +2015,13 @@ class Runs(_RunInteraction):
             return {}
         if not got.get("ok") or not got.get("exists", True):
             return {}
-        return {"dirty": bool(got.get("dirty")), "unsaved": int(got.get("unsaved") or 0)}
+        out = {"dirty": bool(got.get("dirty")), "unsaved": int(got.get("unsaved") or 0)}
+        if out["dirty"] and got.get("left_files"):
+            # Which files, and where they are kept, for the words said about them (`work_left`).
+            out.update(left_files=list(got["left_files"])[:20],
+                       left_count=int(got.get("left_count") or len(got["left_files"])),
+                       kept_at=cwd)
+        return out
 
     async def holds_work(self, run: dict[str, Any]) -> str:
         """Why this run must not be closed yet, in words, or "".

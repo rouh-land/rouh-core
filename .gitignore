@@ -16,7 +16,8 @@ __pycache__/
 /data/
 /crew/
 .passphrase
-.venv-*/
+# No slash: ./e2e.sh links another run's .venv-e2e in, and a link is not a directory to git.
+.venv-*
 .local-data/
 
 # What a failed end-to-end test leaves behind.

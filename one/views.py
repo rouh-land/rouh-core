@@ -132,6 +132,19 @@ def cut_off(run: dict[str, Any], how: str) -> bool:
             and agents.engine_of(run.get("engine")) != "codex" and not between_turns(run))
 
 
+def _files_said(body) -> str:
+    """The files a run left uncommitted, by name: "rouh/x.py and README.md", or "" when not known."""
+    names = [str(n) for n in (body.get("left_files") or []) if str(n).strip()]
+    if not names:
+        return ""
+    count = max(int(body.get("left_count") or 0), len(names))
+    shown = names[:4]
+    more = count - len(shown)
+    if more > 0:
+        return ", ".join(shown) + f" and {more} more"
+    return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+
+
 def work_left(body: dict[str, Any]) -> str:
     """What a run left behind that never reached its target branch, in words.
 
@@ -147,7 +160,12 @@ def work_left(body: dict[str, Any]) -> str:
     nothing about the way it ended looked at the work.
     """
     if body.get("dirty"):
-        return "it left changes that were never committed"
+        named = _files_said(body)
+        if not named:
+            return "it left changes that were never committed"
+        count = max(int(body.get("left_count") or 0), len(body.get("left_files") or []))
+        return (f"it left {'a file' if count == 1 else f'{count} files'} it changed and never "
+                f"committed ({named})")
     unsaved = int(body.get("unsaved") or 0)
     if unsaved:
         where = str(body.get("target") or "main")

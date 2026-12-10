@@ -93,6 +93,69 @@ OWN_BIN = _agent_environment.OWN_BIN
 #: the run does, and shredded when it ends.
 OWN_FILES = (".one", ".secrets")
 
+#: What a tool leaves in a run's checkout that is never the run's work, at any depth: the test
+#: world's venv (`./e2e.sh` links another run's ``.venv-e2e`` in, and a link is not matched by a
+#: ``.venv-*/`` in .gitignore), a browser's snapshots, a package manager's and Python's caches.
+#: Never counted as work left behind and never committed by a landing. On 10 December 2026 runs
+#: 90c1bcab and d82018c8 had landed and gone live, and each still ended "unfinished" and sent
+#: the person "Needs you" for nothing but a ``.venv-e2e`` link.
+SCRATCH = ("**/.venv-*", "**/.playwright-mcp", "**/node_modules", "**/__pycache__",
+           "**/.pytest_cache", "**/*.pyc", "**/.design")
+
+
+def _not_ours() -> list[str]:
+    """The pathspecs that leave the program's own files and every tool's scratch out."""
+    return ([f":(exclude){name}" for name in OWN_FILES]
+            + [f":(exclude,glob){pattern}{tail}" for pattern in SCRATCH for tail in ("", "/**")])
+
+
+def _porcelain_paths(porcelain: str) -> list[str]:
+    """The paths of a ``git status --porcelain`` (v1), the new name of a rename."""
+    paths = []
+    for line in porcelain.splitlines():
+        if len(line) < 4:
+            continue
+        path = line[3:].split(" -> ")[-1]
+        if path.startswith('"') and path.endswith('"'):
+            try:
+                path = path[1:-1].encode("latin-1").decode("unicode_escape").encode(
+                    "latin-1").decode("utf-8")
+            except (UnicodeError, ValueError):
+                path = path[1:-1]
+        paths.append(path)
+    return paths
+
+
+def _links_away(path: str, porcelain: str) -> list[str]:
+    """New symbolic links in the checkout that lead out of it: a tool's borrowing, never work.
+
+    A run's own work never needs a link to another folder on this machine, and a borrowed one
+    (another run's venv, a shared cache) means nothing anywhere else.
+    """
+    root = os.path.realpath(path)
+    away = []
+    for line, name in zip([x for x in porcelain.splitlines() if len(x) >= 4],
+                          _porcelain_paths(porcelain)):
+        if not line.startswith("??"):
+            continue
+        full = os.path.join(path, name.rstrip("/"))
+        if os.path.islink(full) and not _inside(os.path.realpath(full), root):
+            away.append(name.rstrip("/"))
+    return away
+
+
+def left_files(path: str) -> tuple[int, list[str]]:
+    """What in a checkout is the run's own work never committed, as ``(rc, paths)``.
+
+    The program's own files, every tool's scratch (``SCRATCH``) and links out of the checkout
+    are left out, so what is left is what a person would call work.
+    """
+    rc, porcelain, _ = _git("status", "--porcelain", "--", ".", *_not_ours(), cwd=path)
+    if rc != 0:
+        return rc, []
+    away = set(_links_away(path, porcelain))
+    return rc, [p for p in _porcelain_paths(porcelain) if p.rstrip("/") not in away]
+
 MACHINE_MCP_SERVERS = _agent_mcp.MACHINE_MCP_SERVERS
 
 
@@ -278,8 +341,7 @@ def status(args) -> int:
     """
     if not os.path.isdir(args.path):
         return _out({"ok": True, "exists": False})
-    own = [f":(exclude){name}" for name in OWN_FILES]
-    rc, porcelain, _ = _git("status", "--porcelain", "--", ".", *own, cwd=args.path)
+    rc, left = left_files(args.path)
     branches = [args.target] + ([args.also] if args.also else [])
     for name in branches:
         # Bring the remote's copy up to date; on failure the last one stands.
@@ -301,7 +363,9 @@ def status(args) -> int:
     _, head, _ = _git("rev-parse", "HEAD", cwd=args.path)
     _, tip, _ = _git("rev-parse", "--verify", "-q", against, cwd=args.path)
     return _out({"ok": rc == 0 and unsaved is not None, "exists": True,
-                 "dirty": bool(porcelain.strip()), "unsaved": unsaved,
+                 "dirty": bool(left), "unsaved": unsaved,
+                 # Which files, for the words said about them (`views.work_left`).
+                 "left_files": left[:20], "left_count": len(left),
                  "head": head.strip(), "target_sha": tip.strip()})
 
 
@@ -589,10 +653,13 @@ def land(args) -> int:
         return _out({"ok": True, "landed": False, "clash": False,
                      "reason": "a replay is half done in its checkout, so nothing was "
                                "committed or pushed. Finish or abort the rebase first"})
-    rc, status, _ = _git("status", "--porcelain", "--", ".", *own, cwd=path)
+    rc, work = left_files(path)
     left = False
-    if rc == 0 and status.strip() and not args.leave_uncommitted:
-        _git("add", "-A", "--", ".", *own, cwd=path)
+    if rc == 0 and work and not args.leave_uncommitted:
+        _, porcelain, _ = _git("status", "--porcelain", "--", ".", *_not_ours(), cwd=path)
+        # A tool's link out of the checkout is never committed with the work.
+        away = [f":(exclude,literal){name}" for name in _links_away(path, porcelain)]
+        _git("add", "-A", "--", ".", *_not_ours(), *away, cwd=path)
         rc, _, _ = _git("commit", "-q", "-m", args.leftover_message, cwd=path)
         left = rc == 0
     rc, base, _ = _git("merge-base", "HEAD", f"origin/{target}", cwd=path)
