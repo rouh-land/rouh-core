@@ -1196,7 +1196,7 @@
      ],
      "how": [
       {
-       "text": "Press the Voice button: the small person with sound waves, first on the left under the message box. A panel opens above it. On a narrow phone it is inside the paperclip's menu, under Voice.",
+       "text": "Press the Voice button: the small person with sound waves, first on the left under the message box. A panel opens above it.",
        "image": {
         "src": "handholding/voice.webp",
         "alt": "The Voice button and its panel, numbered: the button, the microphone, voice replies and dictate.",
@@ -1451,7 +1451,7 @@
       },
       "On the canvas the same button is a speech bubble, Show the conversation. Press it to go back.",
       "On a phone, cards stay in the conversation and open full screen when pressed. Cards open in Chat or Canvas, over the canvas, changes that: Canvas sends every new card out to the canvas as it is drawn.",
-      "The return key starts a new line; send with the blue arrow. When the line is too narrow, Voice and Make a picture are inside the paperclip."
+      "The return key starts a new line; send with the blue arrow. Until you press into the message box it is one short line, with only the paperclip on its left; Make a picture and the chat's settings show once it opens."
      ],
      "glyph": "phone"
     },
@@ -1525,7 +1525,7 @@
       "Rouh can draw a picture from a description, and change part of a picture you already have."
      ],
      "how": [
-      "Press Make a picture under the message box. The box now asks for a picture, and a Picture bar lets you choose the model, the shape, the quality, how many and the background.",
+      "Press into the message box, then press Make a picture, the picture button right of the paperclip. The box now asks for a picture, and a Picture bar lets you choose the model, the shape, the quality, how many and the background.",
       "Describe the picture and send it. The x on the Picture bar, Stop making a picture, goes back to talking.",
       "Or just ask for a picture in words, typed or spoken.",
       "To change part of one, open the picture full size and press Change an area. Paint over the part, say what should be there instead, and press Change it. The original is kept.",

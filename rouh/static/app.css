@@ -12522,40 +12522,22 @@ body.cot-open { overflow: hidden; }
   .tog.fork-btn:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 }
 /* A panel opened from the line is drawn over the orb's circle and its notice dot in the corner just above
-   the box, not under them: on a phone they sit where the voice, model and paperclip panels open. */
+   the box, not under them: on a phone they sit where the voice and model panels open. */
 @media (max-width: 899px) {
-  .composer:has(:is(#voicePop, #modelPop, #attachPop):not([hidden])) { position: relative; z-index: 50; }
+  .composer:has(:is(#voicePop, #modelPop):not([hidden])) { position: relative; z-index: 50; }
 }
 .attach-wrap { position: relative; flex: 0 0 auto; display: flex; }
-.attach-pop {
-  position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40;
-  display: grid; gap: 4px; width: 240px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px;
-  background: var(--panel-2); border: 1px solid var(--line);
-  border-radius: var(--radius-s); box-shadow: var(--shadow); cursor: default;
-}
-.attach-pop[hidden] { display: none; }
-.attach-item {
-  appearance: none; cursor: pointer; font: inherit; font-size: 15px; text-align: left;
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px;
-  background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-s);
-}
-.attach-item svg { flex: 0 0 auto; color: var(--dim); }
-.attach-item:hover:not(:disabled) { border-color: var(--dim); }
-.attach-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.attach-item:disabled { color: var(--dim); cursor: not-allowed; }
-.attach-item[aria-pressed="true"] svg { color: var(--accent); }
-.attach-item-state { margin-left: auto; font-size: 12px; color: var(--dim); }
-.attach-item-state:empty { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .attach-pop:not([hidden]) { animation: pop-up 0.16s ease-out; }
-}
+/* A narrow phone box (under 360 pixels: a fork's card on any phone, General on a small one). The picture button
+   used to fold into Attach here; since Petar, 10 December 2026 ("Keep attach icon and generate image separately"),
+   both stay, so the room comes from Settings, which keeps its icon and gives up its word, a circle like the tools
+   beside it. The model's word is never squeezed to nothing: if the line is still short of room, the tools wrap, and Fork and Send stay on the first line. */
 @media (max-width: 899px) {
-  @container composer (max-width: 379px) {
-    #composerControls #pictureBtn { display: none; }
-    /* What the folded picture button would have said, on Attach: the box asking for a picture. */
-    #composerTools:has(#pictureBtn[aria-pressed="true"]) .attach-btn {
-      color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: var(--accent-soft);
-    }
+  @container composer (max-width: 359px) {
+    #composerControls { align-items: flex-start; }
+    #composerControls .composer-tools { flex-wrap: wrap; row-gap: 6px; }
+    #composerControls .composer-tools .model-wrap { flex-shrink: 0; }
+    #composerControls .reading-btn { width: var(--ctl-h); padding: 0; justify-content: center; }
+    #composerControls .reading-btn .model-btn-word { display: none; }
   }
 }
 
@@ -14067,9 +14049,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 /* The menu that opens from + (Attach files, Make a picture) by the same rule as the box (Petar, 7 December 2026:
    "The attach menu is not as per design standards in roundness"): fully round rows, and the menu's corners their
    radius plus the room round them, so each row sits concentric in it; the focus ring follows the row's shape. */
-.attach-pop { --pop-pad: 6px; padding: var(--pop-pad); border-radius: calc(44px / 2 + var(--pop-pad)); }
-.attach-item { border-radius: 999px; padding: 0 16px 0 14px; }
-.attach-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
 
 /* The idle line hugs its circles (Petar, 7 December 2026: "a bit too wide (big in height) should just wrap around
    the circles"): the words are exactly a circle tall, with no air of their own above or below, so the line is a

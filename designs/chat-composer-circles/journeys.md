@@ -11,3 +11,14 @@ Petar's six points are the spine. Most frequent: 1 and 2.
 7. **Fork while typing**. Starts: text in the box. Action: Fork, immediately right of the microphone. Target: 1 press (unchanged).
 
 Must-keep items these touch: Send/Stop spot, Fork, Dictate, Voice conversation, Voice replies, Read this aloud, Chat Settings, Attach.
+
+## 10 December 2026: no + (small change)
+
+Petar: "Remove the plus sign. Keep attach icon and generate image separately. In the mini fire box, keep attach sign only."
+The + is gone: Attach is a paperclip, and Make a picture is its own button at every width (it no longer folds into a menu under Attach on a phone).
+The idle one-line box (the "mini" box) shows the paperclip only, then the words, the wave and the microphone.
+
+8. **Attach a file**. Starts: any chat, the box idle or open. Question: "where do I add a photo?" Data: a paperclip at the left of the line. Action: press it, the file picker opens. Target: 1 press, at every width.
+9. **Make a picture**. Starts: a chat, the box open. Question: "how do I get Rouh to draw something?" Data: the picture button beside the paperclip, its own button. Action: press it, describe, Send. Target: 1 press after opening the box, at every width (it was 2 on a phone, through the + menu).
+
+Must-keep items these touch: Attach, Make a picture.

@@ -2390,7 +2390,7 @@ function composerShape() {
   var shown = function (/** @type {string} */ id) { var n = $(id); return !!n && !n.hidden; };
   var busy = typed || document.activeElement === input || SHAPE.kept
     || shown('attachRow') || shown('pictureBar') || shown('dictationNote') || shown('pageAbout') || shown('readingPop')
-    || shown('modelPop') || shown('attachPop') || shown('voicePop');
+    || shown('modelPop') || shown('voicePop');
   box.classList.toggle('has-text', typed);
   if (box.classList.contains('idle') === !busy) return;
   box.classList.toggle('idle', !busy);
@@ -2423,7 +2423,7 @@ function composerShape() {
   }, true);
   // Something drawn in it, or a panel of it opened, by anything else on the page.
   var watch = new MutationObserver(composerShape);
-  ['attachRow', 'pictureBar', 'dictationNote', 'pageAbout', 'readingPop', 'modelPop', 'attachPop'].forEach(function (id) {
+  ['attachRow', 'pictureBar', 'dictationNote', 'pageAbout', 'readingPop', 'modelPop'].forEach(function (id) {
     var n = $(id);
     if (n) watch.observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] });
   });

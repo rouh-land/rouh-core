@@ -368,9 +368,6 @@ function uploadFile(a, file) {
 
 if ($('attachBtn') && $('fileInput')) {
   $('attachBtn').addEventListener('click', function () {
-    // Folded on a narrow phone box, the paperclip opens its menu instead (app/composer_extras.js).
-    var pic = $('pictureBtn');
-    if (pic && getComputedStyle(pic).display === 'none') return;
     $('fileInput').click();
   });
   $('fileInput').addEventListener('change', /** @this {HTMLInputElement} */ function () {
