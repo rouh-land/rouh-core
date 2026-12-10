@@ -532,7 +532,6 @@ def move_over(user=None) -> bool:
     if not on_old_domain(held) or (held.get("rename") or {}).get("state") == "working":
         return False
     was, was_host = hostnames(held), str(held.get("hostname") or "")
-    was_share = share_address(held)
     _change(move_tried_at=time.time())
     try:
         claim(user)
@@ -548,11 +547,14 @@ def move_over(user=None) -> bool:
         _repoint_peers()
     except Exception:  # noqa: BLE001 - a peer's address is found again when it next says hello
         log.exception("relay: the linked Rouhs' addresses could not be moved over")
-    # The name its owner chose, on the new domain, as soon as its certificate is got: said now.
-    new_share = origin(str(now.get("chosen") or now.get("hostname") or ""), now)
+    # Both names, so what the owner reads matches every page: the one they chose, which links use
+    # once its certificate is got, and the born one, its backup, which some pages show.
+    born, chosen = str(now.get("hostname") or ""), str(now.get("chosen") or "")
+    old_domain = was_host.split(".", 1)[1] if "." in was_host else "the old domain"
+    names = (f"{chosen}, and {born} as its backup address" if chosen and chosen != born else born)
     _tell_owner("Your Rouh has a new address",
-                f"Your Rouh moved from {was_share or was_host} to {new_share}, as every Rouh on rouh.land's relay "
-                "did. Use the new one from now on: links sent on the old address stop working.",
+                f"Your Rouh's address moved from {old_domain} to {domain()}: it is now {names}. Every Rouh on "
+                f"rouh.land's relay moved the same way. Links sent on the old {old_domain} address stop working.",
                 key=f"relay-moved:{now.get('hostname')}", phone=True)
     return True
 
