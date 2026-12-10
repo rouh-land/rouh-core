@@ -6,7 +6,7 @@ A flaw in it can hurt a real person, so we want to hear about one before anybody
 ## How to report a vulnerability
 
 - **Privately, never in a public issue, pull request or discussion.**
-- Use GitHub's private vulnerability reporting on this repository (Security, Report a vulnerability), or write to **abuse@rouh.page**, which reaches the maintainers.
+- Use GitHub's private vulnerability reporting on this repository (Security, Report a vulnerability), or write to **abuse@rouh.is**, which reaches the maintainers.
 - Say what you found, where (file and line, or the address and the request), how to reproduce it, and what an attacker gains. A proof of concept helps; please keep it to your own installation and test data.
 - Do not read, change or delete anybody else's data, and do not test against somebody else's Rouh, rouh.land's services or the relay at rouh.is beyond what proves the flaw.
 
