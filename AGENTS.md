@@ -605,6 +605,8 @@ Gene: decisions
 The key is a gene manifest's id (`rouh/genes/manifests/<id>.json`), or a key already in the gene log, or a new key for a new ability, which the log then makes as a new gene.
 A commit that changes several genes has one `Gene:` line for each.
 A commit that takes a gene out ends with `Gene-removed: <key>` instead.
+When it is taken out because the owner rejected or cancelled it, in Mutations, a chat or a brief, it also carries `Gene-rejected: <their reason, word for word, on one line>`: the gene is then rejected in Mutations exactly as its Reject button does, in the Rejected view with their reason, and told to every later night (`evolution.taken_out_by_commit`). Without that line it is only taken out, and their reason teaches nothing.
+Petar, 10 December 2026: "did you remove it as if I have rejected it with a reason so reasons accumulate for teaching the next features?"
 Change the gene's manifest in the same commit whenever what it is, where it appears, what it touches or how to remove it changes: that is what grows a sub-gene in the log rather than a revision.
 The genes a change goes to are its files' owners; the line names a gene being installed or grown, whose files are given to its key in the map.
 A commit from before the map, with no line, was put to a gene by the gene writer, a model call.

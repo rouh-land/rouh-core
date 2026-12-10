@@ -1849,6 +1849,83 @@ async def reject(who, gene_id, reason: str) -> dict:
             "said": f"{g.name} is rejected and off, and your reason is kept for every night. {said}"}
 
 
+def taken_out_by_commit(org: str, keys, sha: str, why: str = "") -> list[int]:
+    """A landed commit took a gene's code out (`Gene-removed: <key>`), most often a run started from a
+    chat because the owner cancelled the gene there. Mutations is brought to where Reject and its run
+    would have left it, so the gene log, which follows Mutations, does not put it back as kept.
+
+    With the owner's reason (`Gene-rejected: <why>`, read by `genelog`), it is his rejection exactly as
+    the Reject button keeps one (Petar, 10 December 2026: "did you remove it as if I have rejected it
+    with a reason so reasons accumulate for teaching the next features?"): switched off, "Rejected:
+    <why>" as its verdict, a "rejected" event by the person with his words, its trial failed, a night's
+    gene counted as its run found wanting and its night answered, and then taken out. So it is in the
+    Rejected view and every later night is told it (`rejected_for_night`). Without a reason it is only
+    taken out. `keys` are the gene log's or Mutations' keys. Returns the ids it changed; never raises."""
+    import types
+
+    from . import switches
+
+    m = _models()
+    keys = [k for k in dict.fromkeys(str(k or "").strip() for k in keys) if k]
+    why = re.sub(r"\s+", " ", str(why or "")).strip().replace("—", "-")[:REASON_MOST]
+    if len(why.split()) < 2:
+        why = ""
+    done: list[int] = []
+    for key in keys:
+        try:
+            names = {key}
+            node = m.GeneLogGene.objects.filter(org_id=org, key=key).first()
+            if node is not None and node.mutations_key:
+                names.add(node.mutations_key)
+            rows = list(m.MutationsGene.objects.filter(org_id=org, key__in=names)
+                        .exclude(state__in=("removed", "replaced")).order_by("-version", "-id"))
+            if not rows and node is not None and node.switch:
+                rows = list(m.MutationsGene.objects.filter(org_id=org, switch=node.switch)
+                            .exclude(state__in=("removed", "replaced")).order_by("-version", "-id"))
+            for g in rows:
+                who = types.SimpleNamespace(org_id=g.org_id, user_id=g.user_id)
+                now = _now()
+                rejecting = bool(why) and not is_rejected(g)
+                if g.switch:
+                    with contextlib.suppress(Exception):
+                        switches.set_on(g.switch, False, by=f"{_by_name(who)}, taken out of the code",
+                                        org_id=g.org_id, title=g.name)
+                if rejecting:
+                    m.MutationsGene.objects.filter(id=g.id).update(
+                        state="rejected", answered_at=now, updated_at=now, verdict=f"{REJECTED_SAID}{why}",
+                        reviewed_at=now, reviewed_as="rejected",
+                        trial=_ended(g, f"Failed: you rejected it: {why}", "failed", "you", now))
+                    record(g, "rejected", by="person", detail=why, data={"channel": "chat", "commit": sha})
+                    if g.source == "night" and g.night_id:
+                        _night_rejected(who, g, why)
+                g = m.MutationsGene.objects.get(id=g.id)
+                m.MutationsGene.objects.filter(id=g.id).update(
+                    state="removed", updated_at=_now(),
+                    verdict=g.verdict if is_rejected(g) else "Its code was taken out")
+                record(g, "removed", detail=f"Its code was taken out in {sha[:8]}.", data={"commit": sha})
+                _logged(who, m.MutationsGene.objects.get(id=g.id))
+                _poke(who)
+                done.append(g.id)
+        except Exception:  # noqa: BLE001 - the gene log's own record of the removal stands
+            log.exception("Mutations could not follow gene %s taken out in %s", key, sha[:8])
+    return done
+
+
+def _night_rejected(who, g, why: str) -> None:
+    """A night's gene rejected with a reason: its run found wanting, and its night answered, as
+    `reject` does."""
+    from . import modeloutcomes, nightly_feature
+
+    night = _models().NightlyFeatureNight.objects.filter(**_whose(who), id=g.night_id).first()
+    if night is None:
+        return
+    with contextlib.suppress(Exception):
+        if night.run_id:
+            modeloutcomes.rejected(f"run-{night.run_id}", org_id=str(who.org_id), use=nightly_feature.USE)
+    with contextlib.suppress(Exception):
+        nightly_feature.decide(who, night, "rejected", f"Rejected, because: {why}")
+
+
 def removal_brief(g, services: list | None = None, why: str = "") -> str:
     commits = ", ".join(g.commits or []) or "the commits its night's ledger lists for it"
     cancel = [f"   - {r['service']}" + (f", signed up as {r['address']}" if r.get("address") else "")

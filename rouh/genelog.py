@@ -102,6 +102,9 @@ def now_called(key: str) -> str:
 
 TRAILER = re.compile(r"^Gene:\s*([a-z][a-z0-9.-]{1,80})\s*$", re.M)
 TRAILER_REMOVED = re.compile(r"^Gene-removed:\s*([a-z][a-z0-9.-]{1,80})\s*$", re.M)
+#: The owner's reason, word for word on one line, when a gene is taken out because they rejected it
+#: (from a chat as much as from Mutations): kept as their rejection (`evolution.taken_out_by_commit`).
+TRAILER_REJECTED = re.compile(r"^Gene-rejected:[ \t]*(\S.*?)[ \t]*$", re.M)
 NIGHT = re.compile(r"\bnight (\d{1,4})\b", re.I)
 SWITCH_SAID = re.compile(r"\bswitch ([a-z][a-z0-9_]{1,62})\b")
 REQUEST = re.compile(r"\bfr_[0-9a-f]{6,}\b")
@@ -751,8 +754,18 @@ async def landed(who, commits=()) -> dict:
 
 
 def _removed(org: str, c: dict) -> None:
+    """A commit that took genes out: each is taken out here, and in Mutations too, with the owner's
+    reason as their rejection when the commit carries one (`Gene-rejected:`); Mutations first, or the
+    gene log, which follows it, would put a gene still on trial there back as kept."""
     G = _m().GeneLogGene
-    for key in TRAILER_REMOVED.findall(c["body"]):
+    keys = TRAILER_REMOVED.findall(c["body"])
+    if not keys:
+        return
+    from . import evolution
+
+    why = " ".join(TRAILER_REJECTED.findall(c["body"]))
+    evolution.taken_out_by_commit(org, keys, c["sha"], why)
+    for key in keys:
         gone = G.objects.filter(org_id=org, key=key).first()
         if gone is not None:
             set_status(gone, "removed", by="commit", detail=f"Its code was taken out in {c['sha'][:7]}.")
