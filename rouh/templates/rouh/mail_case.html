@@ -606,7 +606,9 @@ html:not(.js) .hp-panel[hidden] { display: block; }
        contacts. A contact no longer trusted still says so, and somebody not on the list is
        told how to trust them. The line on why is kept for a case with no asks, where nothing
        below says it.{% endcomment %}
-    {% if implicit %}
+    {% if owners_own %}
+    <p class="muted small case-who" id="caseWho">Your own email, from {{ from_said }}, and Gmail confirmed it: Rouh carries it out as your instruction, in its own conversation.</p>
+    {% elif implicit %}
     <p class="muted small case-who" id="caseWho">{{ contact.name }} is not on your Trusted contacts, so Rouh does not answer them. <a href="{{ route }}">Trust them</a> to let Rouh write back to them, or give them more.</p>
     {% elif contact and not contact.trusted %}
     <p class="muted small case-who" id="caseWho">{{ contact.name }} is <strong>no longer trusted</strong>. <a href="{{ route }}{% if contact.id %}/{{ contact.id }}{% endif %}">Change it</a></p>

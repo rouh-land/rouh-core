@@ -676,6 +676,36 @@ class CaseStore:
     def get(self, user_id: str, org_id: str, case_id: int):
         return self._q(user_id, org_id).filter(id=case_id).first()
 
+    def owners_own(self, user_id: str, org_id: str, message_id: str, said: str) -> int:
+        """A message's case closed because the message is the owner's own after all: their address, and Gmail
+        confirmed it (`mail_alerts.MailAlerts.handle`), so it is their instruction and never a case of somebody
+        else's. Its open decision is taken back, so nothing of it waits on them. The case's id, or 0."""
+        from django.db import transaction
+
+        from .models import MailApproval
+
+        found = self._q(user_id, org_id).filter(message_id=message_id).exclude(
+            stage__in=(DONE, MERGED, *JUNKED)).values_list("id", flat=True).first()
+        if found is None:
+            return 0
+        with transaction.atomic():
+            MailApproval.objects.filter(user_id=user_id, org_id=org_id, case_id=found,
+                                        status="pending").update(
+                status="superseded", why_invalid=said[:600])
+            # Its asks are the owner's own instruction, carried out in their own turn: nothing of
+            # them waits here, and the page reads the case done from them (`case_state.of`).
+            asks = [a for a in ledger.rows(user_id, org_id, found)
+                    if not a.gone and a.status not in ledger.GONE_ON]
+            for a in asks:
+                a.status, a.why = ledger.DONE, "Your own email: Rouh carries it out as your instruction."
+                a.hard_limit = ""
+            if asks:
+                ledger.write(user_id, org_id, found, asks)
+            self.put(user_id, org_id, found, stage=DONE, route="owner", identity_ok=True,
+                     outcome=said[:MAX_TEXT])
+            self.event(user_id, org_id, found, DONE, said)
+        return found
+
     def by_key(self, user_id: str, org_id: str, key: str):
         return self._q(user_id, org_id).filter(key=str(key or "")[:64]).first() if key else None
 
@@ -3819,6 +3849,8 @@ class CaseDesk:
             "contact_levels": sorted({tree.name(k) for k in tree.given(contact)},
                                      key=str.lower) if contact is not None else [],
             "implicit": bool(contact is not None and contact.implicit),
+            # Closed as the owner's own email after all (`CaseStore.owners_own`): never a stranger's.
+            "owners_own": case.route == "owner",
             "summary": report.get("summary") or "",
             "addressed_to_rouh": bool(report.get("addressed_to_rouh")),
             "approval": decision,

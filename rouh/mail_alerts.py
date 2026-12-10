@@ -837,7 +837,26 @@ def _aligned(found: str, domain: str) -> bool:
                              or domain.endswith("." + found))
 
 
-def gmail_confirmed(header: str, address: str, mailbox: str) -> tuple[bool, str]:
+#: Mail services anybody can open an account at: a signature of theirs says which service sent a message,
+#: never whose it is, so it never vouches for another address of the owner's (`gmail_confirmed`).
+PUBLIC_MAIL = frozenset({
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
+    "ymail.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "pm.me",
+    "gmx.com", "gmx.net", "gmx.de", "mail.com", "yandex.com", "yandex.ru", "zoho.com", "fastmail.com",
+    "abv.bg", "mail.bg", "dir.bg", "web.de", "mail.ru", "qq.com", "163.com"})
+
+
+def _google_default_key(signer: str, domain: str) -> bool:
+    """Whether a DKIM signer is the key Google Workspace signs a domain's mail with until the domain sets up a
+    key of its own: `<the domain, dots made dashes>.<selector>.gappssmtp.com`, such as
+    mgpepe-com.20230601.gappssmtp.com for mgpepe.com. Google signs with it only for a domain its Workspace
+    customer proved is theirs, so it vouches for that domain as its own key would."""
+    signer = (signer or "").lstrip("@").rpartition("@")[2].strip(".").lower()
+    return bool(domain) and re.fullmatch(
+        re.escape(domain.replace(".", "-")) + r"\.[a-z0-9-]+\.gappssmtp\.com", signer) is not None
+
+
+def gmail_confirmed(header: str, address: str, mailbox: str, own=()) -> tuple[bool, str]:
     """Whether Gmail itself confirmed a message came from the address in its From line.
 
     Read from the first Authentication-Results header, the one Gmail writes on
@@ -846,6 +865,14 @@ def gmail_confirmed(header: str, address: str, mailbox: str) -> tuple[bool, str]
     for it. A domain that publishes DMARC with p=none has Gmail deliver a
     forgery of an address of its rather than refuse it, and this check is
     what tells the two apart.
+
+    Two more DKIM signatures vouch for the From address (Petar, 10 December 2026, after his own mail from
+    p@mgpepe.com was refused as "not certain who really wrote" with dkim=pass on it): Google Workspace's
+    own key for the From domain (`_google_default_key`), which is what a Workspace domain that never set up a
+    key of its own signs with; and, when the From address is one of the owner's own (`own`, from
+    `my_card.own_addresses`), a signature of the domain of another of their own addresses, such as their
+    company's Workspace sending as their private address, which it lets only once that address is proved
+    theirs. A public mail service's signature (`PUBLIC_MAIL`) never vouches for another domain.
 
     Mail between two addresses of the inbox's own Google Workspace may reach
     it without that header at all, because it never came in from outside;
@@ -876,17 +903,38 @@ def gmail_confirmed(header: str, address: str, mailbox: str) -> tuple[bool, str]
         if method == "spf" and result == "pass" and _aligned(props.get("smtp.mailfrom", ""),
                                                            domain):
             return True, f"SPF passed for {domain}"
+    for method, result, props in checks:
+        signer = props.get("header.d") or props.get("header.i") or ""
+        if method == "dkim" and result == "pass" and _google_default_key(signer, domain):
+            return True, f"DKIM passed with Google Workspace's own key for {domain}"
+    address = (address or "").strip().lower()
+    mine = [one.strip().lower() for one in own or () if one and "@" in one]
+    if address in mine:
+        theirs = {}
+        for one in mine:
+            other = _domain(one)
+            if one != address and other and other != domain and other not in PUBLIC_MAIL:
+                theirs.setdefault(other, one)
+        for method, result, props in checks:
+            signer = (props.get("header.d") or props.get("header.i") or "").lstrip("@") \
+                .rpartition("@")[2].strip(".").lower()
+            if method != "dkim" or result != "pass" or not signer:
+                continue
+            for other, one in theirs.items():
+                if signer == other or signer.endswith("." + other):
+                    return True, (f"DKIM passed for {other}, the domain of {one}, another of "
+                                  "your own addresses")
     said = ", ".join(f"{method}={result}" for method, result, _ in checks) or "nothing"
     return False, f"its check did not pass for {domain} ({said})"
 
 
-def authenticated(header: str, address: str, mailbox: str) -> bool:
+def authenticated(header: str, address: str, mailbox: str, own=()) -> bool:
     """Whether Gmail's own Authentication-Results header on the message passed it for its From address: DMARC,
     DKIM or SPF, aligned (`gmail_confirmed`). Stricter than `gmail_confirmed`, which also takes mail sent inside
     the organisation's Workspace with no header at all: here a header has to be there and say pass."""
     if not (header or "").strip():
         return False
-    return gmail_confirmed(header, address, mailbox)[0]
+    return gmail_confirmed(header, address, mailbox, own)[0]
 
 
 #: How much of an email of the person's own automatic recall reads, in characters.
@@ -1718,12 +1766,23 @@ class MailAlerts:
         address = address_of(message.get("from", ""))
         mine = await self._db(my_card.own_addresses, user_id, org_id)
         claims_owner = address in [one for one in mine if one != mailbox]
-        confirmed, how = gmail_confirmed(message.get("authentication") or "", address, mailbox)
+        confirmed, how = gmail_confirmed(message.get("authentication") or "", address, mailbox,
+                                         own=mine)
         if not (claims_owner and confirmed):
             await self._handle_case(who, message, row, address=address, confirmed=confirmed,
                                     how=how, pretender=claims_owner)
             return
 
+        if self.cases is not None:
+            # Handled before as somebody else's - as before 10 December 2026, when Google Workspace's own
+            # key for the owner's domain did not count - it is theirs now, and its case closes.
+            closed = await self._db(
+                self.cases.store.owners_own, user_id, org_id, message_id,
+                f"It is your own email: it came from {address}, one of your own addresses, and "
+                f"Gmail confirmed it ({how}). So Rouh carries it out as your instruction, and "
+                "nothing of it waits on you here.")
+            if closed:
+                log.info("mail alert %s: case %s closed, the owner's own", message_id, closed)
         owner = await self._db(owner_first, self._tenancy, user_id)
         found = await self._db(self.people.by_address, user_id, org_id, address)
         sender = found[0] if found else None
@@ -1753,7 +1812,8 @@ class MailAlerts:
         # His own words, so automatic recall looks up what they name, as for a message he typed: only on a
         # first reading (a job's report handed back is not his words), and only when Gmail's own header
         # passed it, never on mail that merely claims his address (`authenticated`).
-        if not reports and authenticated(message.get("authentication") or "", address, mailbox):
+        if not reports and authenticated(message.get("authentication") or "", address, mailbox,
+                                         own=mine):
             turn.recall_words = recall_words(message)
         loop = asyncio.get_running_loop()
         writes: list[asyncio.Task] = []
