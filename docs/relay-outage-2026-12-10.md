@@ -86,7 +86,10 @@ Petar, that evening: "This relay is a pretty important thing! People will go cra
 - What the relay shows: Maria's line (`comfy-hawthorn`) had no break from 20:07 CET until 22:04 CET (21:07 to 23:04 Sofia), and her core had run without a restart since 21:07 Sofia (`/healthz`, `started`).
   So at 22:29 her Rouh had not dropped off the relay.
   That toast is the page's plain words for any error that mentions a lost or refused connection (`plain_errors`, `rouh/static/app/new_here.js`), so it can come from a request inside Rouh that failed, not only from the device being offline.
-  Her Mac's own logs (frpc's in `/data/rouh/relay/frpc.log` in `rouh-core-1`) were not reachable from a run, so which request failed is not known.
+  **What it was (found the same night):** her message carried three phone photos (7.9, 7.3 and 7.8 MB, about 23 MB) to a Claude Code chat, which goes from Rouh's core to the one program as one line on its control socket, pictures in base64 (about 31 MB).
+  The socket read at most 8 MB a line, so the program closed the connection unread, the core got a reset, and the page said "Rouh could not be reached" four times over, once per retry ("The old answer is not in it").
+  The fix (`one/web.py` SOCKET_LINE_LIMIT, 64 MB at 67e44566, 160 MB at 5b314036) was on main from 21:01 UTC but not yet released: her Rouh ran the release of 19:26 UTC (490b1dc9), and takes the next one by itself.
+  Proved the same night: the same three photos in a Claude Code chat of a test world with the real one program were answered, and the real Claude read all three in one 31 MB message at full size, so the photos are not made smaller.
 - What did cut every Rouh's line, hers included, was the relay's own watchdog: at 22:04 CET it restarted frps because "2 of 9 addresses frps holds as online are turned away", and the only thing turned away at that second was another Rouh reconnecting (its listener closed at 22:04:07).
   A restart of frps drops every Rouh's line for a few seconds and every open page has to reconnect.
   **Fixed the same night** (rouh-land/rouh-relay `relay/heal.py`, installed on the relay): a name counts as unrouted only when it is still turned away 20 seconds later and frps still holds it as online.
