@@ -14206,10 +14206,14 @@ body.chat-free .crumb #incogBtn { display: none !important; }
    it should be in the top-right corner of the input, not the button bar below the input. This area down there is
    sacred"). The words keep out from under it while it is there. */
 .cosy-big-btn[hidden] { display: none; }
-#composerBox .cosy-big-btn { position: absolute; top: 6px; right: 6px; z-index: 2; width: 30px; height: 30px; padding: 0;
-  border-radius: 50%; background: var(--panel); }
-#composerBox .cosy-big-btn::before { content: ""; position: absolute; inset: -7px; border-radius: 999px; }
-#composerBox.big-offered .composer-input { padding-right: 44px; }
+/* It sits on the box's top edge at its right corner, half above it, so it never covers or narrows the words, and
+   it says its name: a bare corner icon was not found by the trial's tester (trial 1313). */
+#composerBox .cosy-big-btn { position: absolute; top: 0; right: 14px; transform: translateY(-50%); z-index: 3;
+  display: inline-flex; align-items: center; gap: 6px; width: auto; height: 30px; padding: 0 12px 0 10px;
+  border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--text);
+  font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+#composerBox .cosy-big-btn:hover { border-color: var(--dim); }
+#composerBox .cosy-big-btn::before { content: ""; position: absolute; inset: -7px -2px; border-radius: 999px; }
 .cosy-big { width: min(900px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--line);
   border-radius: var(--radius-m, 12px); background: var(--panel); color: var(--text); display: none; }
 .cosy-big[open] { display: flex; flex-direction: column; }

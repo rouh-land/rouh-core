@@ -3976,7 +3976,7 @@ if (cosyOn('big_box')) {
     open.setAttribute('aria-label', 'Bigger box');
     open.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" '
       + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/>'
-      + '<path d="M4 20l7-7"/></svg>';
+      + '<path d="M4 20l7-7"/></svg><span class="cosy-big-word">Bigger box</span>';
     open.hidden = true;
     // In the box's top right corner, never on the line of buttons under the words (app.css).
     holder.appendChild(open);
@@ -4009,7 +4009,6 @@ if (cosyOn('big_box')) {
     var draw = function () {
       var maxed = !!input.value && input.classList.contains('scrolls');
       open.hidden = !maxed;
-      holder.classList.toggle('big-offered', maxed);
     };
     input.addEventListener('input', draw);
     new MutationObserver(draw).observe(input, { attributes: true, attributeFilter: ['style', 'class'] });
