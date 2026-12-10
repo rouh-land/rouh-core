@@ -32,7 +32,7 @@ rouh-guard undo N; then, if the database must go back too, rouh-backup restore <
     --check   say what it would do, and change nothing
     --fresh   a Rouh whose code should simply be the newest release, as a fresh install has it: the
               same as --stuck, but nothing of its own code is carried over. Its account, sign-in,
-              connections and settings (the database), keys, rouh.page name (/data/rouh/relay) and
+              connections and settings (the database), keys, rouh.is name (/data/rouh/relay) and
               workspace are kept; the database is migrated to the release when Rouh starts again.
     --stuck   a Rouh that has Rouh's updates, but whose update cannot move (19 November 2026: a Rouh
               said "0 copied exactly, 0 adapted, 74 waiting", every change behind one its model call
@@ -387,10 +387,10 @@ def catch_up(dry: bool, stuck: bool = False, fresh: bool = False) -> int:
         local_release_commit = ""
         if fresh:
             # --fresh: this Rouh's code becomes the release alone, as a fresh install has it; nothing of its
-            # own code is carried (it stays in its history). Its database, keys, rouh.page name and workspace
+            # own code is carried (it stays in its history). Its database, keys, rouh.is name and workspace
             # are not code and are not touched here; Rouh's start migrates the database to the release.
             say("--fresh: the release alone, as a fresh install has it; this Rouh's own code changes are left out "
-                "(they stay in its history), and its database, keys, rouh.page name and workspace are kept")
+                "(they stay in its history), and its database, keys, rouh.is name and workspace are kept")
             merged = local_release
         elif head == b["local"]:
             merged = local_release

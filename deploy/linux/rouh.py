@@ -8,7 +8,7 @@ Compose, so there is one engine and this only says it in plain words.
     rouh status                  is it running, which release, its address, updates, backups, its AI
     rouh setup                   the first run, in this terminal (again, if it was not finished):
                                  a new Rouh, or your Rouh brought back from its copies
-    rouh open                    a one-time sign-in link: your domain, rouh.page, or an SSH tunnel
+    rouh open                    a one-time sign-in link: your domain, rouh.is, or an SSH tunnel
     rouh update [--off|--on]     update now; or turn the nightly update off or on
     rouh back                    back to the release before
     rouh logs [PART] [-f]        the last lines of Rouh's parts (core by default)
@@ -469,7 +469,7 @@ def cmd_domain(a) -> int:
                 f"{DIM}Another: rouh domain NEW.NAME. Off: rouh domain --off.{RESET}")
         else:
             mine = common.public_ip()
-            say("No domain of your own is on: Rouh is reached " + ("at its rouh.page address or " if _state().get("kind") == "connected"
+            say("No domain of your own is on: Rouh is reached " + ("at its rouh.is address or " if _state().get("kind") == "connected"
                                                                      else "") + "through an SSH tunnel (rouh open).",
                 "To give it one, with HTTPS: at your DNS provider point an A record for the name at "
                 + (mine or "this server's public address") + ", then:", "", f"    {BOLD}rouh domain rouh.example.com{RESET}", "")
@@ -477,7 +477,7 @@ def cmd_domain(a) -> int:
     host = (a.name or "").strip().lower().rstrip(".")
     if host.startswith(("http://", "https://")):
         host = host.split("//", 1)[1].split("/", 1)[0]
-    if not HOSTNAME.match(host) or host.endswith((".rouh.page", ".local", ".localhost")):
+    if not HOSTNAME.match(host) or host.endswith((".rouh.is", ".rouh.page", ".local", ".localhost")):
         raise Stop(f"{host or 'That'} is not a domain name Rouh can get a certificate for. Give it as rouh.example.com.")
     st = code_status()
     if not st.get("owner"):
@@ -576,7 +576,7 @@ def _recreate_core() -> None:
 
 
 def cmd_relay(a) -> int:
-    """Which relay a Connected Rouh's phone address goes through: rouh.land's (rouh.page) by default,
+    """Which relay a Connected Rouh's phone address goes through: rouh.land's (rouh.is) by default,
     or one the owner runs (rouh-land/rouh-relay; INSTALL-LINUX.md, "A relay of your own")."""
     need_docker()
     if a.off:
@@ -584,7 +584,7 @@ def cmd_relay(a) -> int:
         say(f"{OK} The relay is off: this Rouh has no phone address. rouh relay --default turns rouh.land's back on.")
     elif a.default:
         set_settings(ROUH_RELAY="", ROUH_RELAY_URL="", ROUH_RELAY_DOMAIN="")
-        say(f"{OK} The relay is rouh.land's: addresses on rouh.page.")
+        say(f"{OK} The relay is rouh.land's: addresses on rouh.is.")
     elif a.url:
         url = a.url.strip()
         if not re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?(/[A-Za-z0-9._/-]*)?", url):
@@ -597,7 +597,7 @@ def cmd_relay(a) -> int:
             "address there the next time it starts.")
     else:
         url = setting("ROUH_RELAY_URL")
-        say("The relay: " + ("off" if setting("ROUH_RELAY") == "0" else (url or "rouh.land's (rouh.page)")))
+        say("The relay: " + ("off" if setting("ROUH_RELAY") == "0" else (url or "rouh.land's (rouh.is)")))
         return 0
     _recreate_core()
     return 0
@@ -1021,7 +1021,7 @@ def _after_bring_back() -> list[str]:
         else:
             lines.append(f"{WARN} Your own address {domain} came back with it, but https://{domain} does not answer yet. "
                          "Your router must pass port 443 to this machine; rouh logs edge says what the certificate is doing.")
-    elif host and not host.endswith((".rouh.page", ".localhost", ".local")) and host not in ("localhost", "127.0.0.1"):
+    elif host and not host.endswith((".rouh.is", ".rouh.page", ".localhost", ".local")) and host not in ("localhost", "127.0.0.1"):
         lines.append(f"{WARN} Your Rouh's address was https://{host}, served on the old machine by something outside Rouh, "
                      "which no copy holds. To serve it from Rouh itself, and in every copy from now on: "
                      f"rouh domain {host}")

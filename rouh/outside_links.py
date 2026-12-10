@@ -9,7 +9,7 @@ the sign-in letters built their link from that address, or from the address the 
 Such a link works only on that one computer. So:
 
 - `outside_base` is where a letter's link may point: the installation's public address when it is
-  one the world can reach, else this Rouh's own address on rouh.page through the relay while it is
+  one the world can reach, else this Rouh's own address on rouh.is through the relay while it is
   on, else nothing, and the letter carries only its code.
 - `clean` is the guard every mail exit runs (`mailer.Mailer.send`, `Gmail.send`, the sign-in letter
   rouh.land sends for this Rouh): a link to a loopback, private-network or `.local` address is moved
@@ -81,7 +81,7 @@ def outside_base() -> str:
     """Where this Rouh is reached from anywhere, with no slash at the end, or "".
 
     The installation's public address when the world can reach it (a server's own name); else, on a
-    Rouh at home such as Rouh for Mac, its rouh.page address through the relay while it is on; else
+    Rouh at home such as Rouh for Mac, its rouh.is address through the relay while it is on; else
     nothing."""
     try:
         from .config import config

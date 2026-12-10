@@ -105,7 +105,7 @@
   var KEY = 'rouh.link.mine';
   var D = {};
   try { D = JSON.parse(document.getElementById('join-data').textContent) || {}; } catch (e) { D = {}; }
-  var DOMAIN = D.domain || 'rouh.page', OWN = D.own || [], LINK = D.link || (location.origin + location.pathname);
+  var DOMAIN = D.domain || 'rouh.is', OWN = D.own || [], LINK = D.link || (location.origin + location.pathname);
   var form = document.getElementById('typed'), input = document.getElementById('mine');
   var open = document.getElementById('open'), land = document.getElementById('land');
   var missing = document.getElementById('missing'), ownsaid = document.getElementById('ownsaid');

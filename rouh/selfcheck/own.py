@@ -1083,14 +1083,14 @@ def no_local_addresses_in_mail() -> None:
 
     for sample in _LOCAL_SAMPLES:
         expect(outside_links.local_left(sample), f"the check does not see the local address in: {sample}")
-        for base in ("", "https://amber-fern.rouh.page"):
+        for base in ("", "https://amber-fern.rouh.is"):
             for html in (False, True):
                 out = outside_links.guard(sample, base=base, html=html)
                 expect(not outside_links.local_left(out), f"a local address is left in {out!r}")
-        expect("https://amber-fern.rouh.page/login/link/abc" in outside_links.clean(
-            sample, base="https://amber-fern.rouh.page") or "login/link" not in sample,
+        expect("https://amber-fern.rouh.is/login/link/abc" in outside_links.clean(
+            sample, base="https://amber-fern.rouh.is") or "login/link" not in sample,
             "a sign-in link is not moved onto the Rouh's outside address")
-    kept = "See https://rouh.land/mac/ and https://amber-fern.rouh.page/chat/7."
+    kept = "See https://rouh.land/mac/ and https://amber-fern.rouh.is/chat/7."
     expect(outside_links.guard(kept) == kept, "a link the world can reach was changed")
 
     subject, text = signin.letter("Amber Fern", "http://127.0.0.1:8420/login/link/abc", "296883")

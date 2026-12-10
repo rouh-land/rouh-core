@@ -9,7 +9,7 @@ with a form on this Rouh: their first name and last name, and from then on a sig
 rouh.land who they are instead:
 
 1. **The letter** links to the share on this Rouh's current relay address (`address`): the name its
-   owner chose once it works, else the born one: `https://<its name>.rouh.page/shared/<token>`
+   owner chose once it works, else the born one: `https://<its name>.rouh.is/shared/<token>`
    (Petar, 7 December 2026: one address for everything; the born name is backup access only). A
    rename moves the share's whole way in to the new name: the old chosen name stops answering, so a
    letter sent on it is sent again; a letter sent on the born name still opens, and `/shared/in`

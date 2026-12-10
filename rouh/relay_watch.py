@@ -1,4 +1,4 @@
-"""The rouh.page relay, watched from outside every minute the way a visitor comes, and its operator told.
+"""The relay (rouh.is, rouh.page before 11 December 2026), watched from outside every minute the way a visitor comes, and its operator told.
 
 On 10 December 2026 every rouh.page address looked down: the relay turned connections away with
 the TLS alert "unrecognized name" (frps has no route for a name whose Rouh has no line open to it),
@@ -184,6 +184,8 @@ def _mins(seconds: float) -> str:
 def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
     """The next state and the notices to give, from the state kept and the canary just opened.
     Pure, so its arithmetic is checked without a network."""
+    from . import relay
+
     st = dict(st)
     tell: list[dict] = []
     host = canary_host()
@@ -191,7 +193,7 @@ def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
         if st.get("told"):
             tell.append({
                 "key": f"relay-back-{int(st['told'])}",
-                "title": "rouh.page works again",
+                "title": f"{relay.domain()} works again",
                 "body": f"The relay passes visitors through again, after about {_mins(now - float(st.get('since') or now))}. "
                         f"Every check from outside passes.",
             })
@@ -204,12 +206,12 @@ def decide(st: dict, got: dict, now: float) -> tuple[dict, list[dict]]:
             st["told"] = st["since"]
             if got.get("kind") == "answer":
                 title = "The relay's own mailbox is failing"
-                what = ("The relay routes it, so people's rouh.page addresses may still open, but messages left "
+                what = (f"The relay routes it, so people's {relay.domain()} addresses may still open, but messages left "
                         "for a Rouh that is off are not taken in.")
             else:
-                title = "rouh.page is down"
+                title = f"{relay.domain()} is down"
                 what = ("That address is the relay's own and never depends on anybody's computer, so every "
-                        "rouh.page address is failing for its visitors, not one person's.")
+                        f"{relay.domain()} address is failing for its visitors, not one person's.")
             tell.append({
                 "key": f"relay-down-{int(st['since'])}",
                 "title": title,

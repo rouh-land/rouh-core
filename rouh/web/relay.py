@@ -8,7 +8,7 @@
     POST /api/settings/phone/claim      ask the relay for the address again (when the claim at
                                         birth did not get through)
     POST /api/settings/phone/signin     a one-time sign-in link for the phone, with its QR code
-    GET  /api/settings/phone/name?name= whether that name is free on rouh.page, as rouh.land says
+    GET  /api/settings/phone/name?name= whether that name is free on rouh.is, as rouh.land says
     POST /api/settings/phone/name       {"name"}: Change, the address moves to that name (and back
                                         to the old one if the new one never comes up);
                                         {"do": "seen"}: the result of a change is closed

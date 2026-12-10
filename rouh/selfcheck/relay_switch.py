@@ -1,6 +1,6 @@
 """A sign-in never takes an address offline, and an address is never switched off silently.
 
-10 December 2026: Maria's Rouh's address (thor.rouh.page) died at 15:21 UTC with ``"on": false`` in its
+10 December 2026: Maria's Rouh's address (thor.rouh.is) died at 15:21 UTC with ``"on": false`` in its
 relay state, around the time she pressed "Show sign-in code" and scanned the QR code, and nothing
 anywhere said it was off (`docs/relay-outage-2026-12-10.md`). The sign-in code's whole flow touches no
 address: the code is kept only in the memory of the Rouh that made it (`relay.signin_link`), the QR code
@@ -41,8 +41,8 @@ def _own_relay_state(held: dict):
             relay._READ.update(at=None, held={})
 
 
-HELD = {"on": True, "on_by": "birth", "hostname": "still-heron.rouh.page", "chosen": "maria-home.rouh.page",
-        "cert_for": "still-heron.rouh.page,maria-home.rouh.page", "user": "still-heron", "server_addr": "relay.example",
+HELD = {"on": True, "on_by": "birth", "hostname": "still-heron.rouh.is", "chosen": "maria-home.rouh.is",
+        "cert_for": "still-heron.rouh.is,maria-home.rouh.is", "user": "still-heron", "server_addr": "relay.example",
         "server_port": 7000, "auth_token": "sealed-token", "secret": "sealed-pass", "mark": "mark-1"}
 KEPT = ("on", "on_by", "hostname", "chosen", "cert_for", "user", "auth_token", "secret", "mark")
 
@@ -55,7 +55,7 @@ def signin_keeps_address() -> None:
         owner = SimpleNamespace(pk=1, org_id="org-check")
         for purpose in ("phone", "open"):
             got = relay.signin_link(owner, purpose)
-            expect(got["link"].startswith("https://maria-home.rouh.page/phone/in?code="),
+            expect(got["link"].startswith("https://maria-home.rouh.is/phone/in?code="),
                    f"the {purpose} code does not go to this Rouh's own address: {got['link'][:60]}")
             code = got["link"].split("code=", 1)[1]
             expect(relay.take_signin(code) == "1", f"the {purpose} code does not sign its owner in")

@@ -690,7 +690,7 @@ def cloudflare_token(zone: str, org_id: str | None = None) -> str:
 
 def _body_of(r: dict) -> dict:
     """A record as dns_records gives it, as the body that makes it again."""
-    return {k: r.get(k) for k in ("type", "name", "content", "proxied", "ttl", "priority", "comment")
+    return {k: r.get(k) for k in ("type", "name", "content", "proxied", "ttl", "priority", "comment", "data")
             if r.get(k) not in (None, "")}
 
 
@@ -751,6 +751,15 @@ class ZoneAPI:
                 body["comment"] = str(w["comment"])[:100]
             if kind == "MX":
                 body["priority"] = int(w.get("priority") or 10)
+            if kind == "CAA":
+                # Cloudflare takes a CAA record's parts, not its text: `0 issue "letsencrypt.org"`
+                # (11 December 2026: rouh.is's CAA, as the relay's domain, was refused without them).
+                parts = content.split(None, 2)
+                if len(parts) != 3 or not parts[0].isdigit():
+                    raise CFError(f'a CAA record reads like 0 issue "letsencrypt.org", not {content}')
+                body["data"] = {"flags": int(parts[0]), "tag": parts[1], "value": parts[2].strip('"')}
+                content = f'{int(parts[0])} {parts[1]} "{parts[2].strip(chr(34))}"'
+                body["content"] = content
             same = [r for r in have if r.get("type") == kind and r.get("name") == name
                     and str(r.get("content")).rstrip(".") == content.rstrip(".")]
             if same:

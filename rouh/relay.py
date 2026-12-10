@@ -30,8 +30,10 @@ given an address of its own, ``<its-name>.<the relay's domain>``, by the birth s
    in on the phone with a one-time code shown as a QR code on the computer (`signin_link`).
 
 Everything that names a service is a setting, so an installation can have a relay of its own:
-``ROUH_RELAY_URL`` (the claim endpoint's folder), ``ROUH_RELAY_DOMAIN`` (only shown before the
-claim answers; the claim's hostname is the truth), ``ROUH_RELAY=0`` (no relay at all),
+``ROUH_RELAY_URL`` (the claim endpoint's folder), ``ROUH_RELAY_DOMAIN`` (the relay's domain, rouh.is
+by default: what a name is put on before the claim answers, and the domain a Rouh moves onto, below;
+the claim's hostname is the truth), ``ROUH_RELAY_OLD_DOMAINS`` (domains the relay served before,
+rouh.page), ``ROUH_RELAY=0`` (no relay at all),
 ``ROUH_FRPC`` (the frpc binary), ``ROUH_ACME_DIRECTORY`` and, for tests, ``ROUH_ACME_CA_BUNDLE``
 ``ROUH_RELAY_CHECK_CA`` and ``ROUH_RELAY_HTTP_PORT`` (the relay's plain-HTTP port, 80).
 
@@ -67,7 +69,14 @@ log = logging.getLogger("rouh.relay")
 
 #: Made from ROUH_SITE_URL, the one setting for Rouh's public site (`rouh/site.py`, task 165).
 DEFAULT_URL = _site.url("/relay/")
-DEFAULT_DOMAIN = "rouh.page"
+#: rouh.is since 11 December 2026 (Petar: "I don't really need rouh.page. the important one is that
+#: rouh.is becomes available as the relay"); rouh.page until then.
+DEFAULT_DOMAIN = "rouh.is"
+#: Domains the relay served before. A Rouh whose address is on one asks rouh.land again and moves onto
+#: the relay's domain by itself (`move_over`); the relay carries the old names meanwhile.
+DEFAULT_OLD_DOMAINS = ("rouh.page",)
+#: How often a Rouh still on an old domain asks rouh.land again, while rouh.land still gives the old one.
+MOVE_GAP = 3600.0
 #: The frp release this Rouh runs, and each build's tarball by its sha256 (the release's own
 #: frp_sha256_checksums.txt). Dockerfile.base installs the same one.
 FRP_VERSION = "0.71.1"
@@ -124,6 +133,20 @@ def service_url() -> str:
 
 def domain() -> str:
     return (os.environ.get("ROUH_RELAY_DOMAIN", "").strip().lower() or DEFAULT_DOMAIN).strip(".")
+
+
+def domains() -> list[str]:
+    """The relay's domain, then each it served before: what a relay address is recognised by."""
+    raw = os.environ.get("ROUH_RELAY_OLD_DOMAINS")
+    old = [d.strip().lower().strip(".") for d in raw.split(",")] if raw is not None else list(DEFAULT_OLD_DOMAINS)
+    out = [domain()]
+    return out + [d for d in old if d and d not in out]
+
+
+def on_relay_domain(host: str) -> bool:
+    """Whether ``host`` is a name on the relay's domain, or on one it served before."""
+    host = str(host or "").split(":")[0].strip().lower().rstrip(".")
+    return any(host.endswith("." + d) for d in domains())
 
 
 def label_for(name: str) -> str:
@@ -273,7 +296,7 @@ def retired_host(host: str, held: dict | None = None) -> bool:
     and work with new name." The relay drops the name's route once frpc starts again without it; this
     makes it stop at once, here, in the seconds before that (`gate.SignInRequired`), and never redirects."""
     host = str(host or "").split(":")[0].strip().lower().rstrip(".")
-    if not host or not host.endswith("." + domain()):
+    if not host or not on_relay_domain(host):
         return False
     held = read() if held is None else held
     if not held.get("hostname"):
@@ -490,6 +513,74 @@ def claim(user=None, *, rotate: bool = False) -> dict:
     return {"state": "granted", "address": address(held)}
 
 
+def on_old_domain(held: dict | None = None) -> bool:
+    """Whether this Rouh's born address is on a domain other than the relay's: rouh.page, from before
+    11 December 2026."""
+    held = read() if held is None else held
+    host = str(held.get("hostname") or "")
+    return bool(host) and not host.endswith("." + domain())
+
+
+def move_over(user=None) -> bool:
+    """Move this Rouh's address onto the relay's domain (rouh.page to rouh.is, 11 December 2026): ask
+    rouh.land again, which answers with the same label and chosen name on the new domain. True when it
+    moved; then frpc is to start again with the new names, and a certificate for them is got, as for a
+    newborn address. Nothing changes while rouh.land still answers with the old domain, or while a change
+    of name is on its way. The Rouhs it is linked with are looked for on the new domain too
+    (`_repoint_peers`), as every Rouh moves the same way, and the owner is told the new address once."""
+    held = read()
+    if not on_old_domain(held) or (held.get("rename") or {}).get("state") == "working":
+        return False
+    was, was_host = hostnames(held), str(held.get("hostname") or "")
+    was_share = share_address(held)
+    _change(move_tried_at=time.time())
+    try:
+        claim(user)
+    except Refused as exc:
+        log.info("relay: could not move off %s yet: %s", was_host, exc)
+        return False
+    now = read()
+    if now.get("hostname") == was_host or on_old_domain(now):
+        return False
+    _change(moved_from=was, moved_at=time.time())
+    log.warning("relay: the address moved from %s to %s", ", ".join(was), ", ".join(hostnames(now)))
+    try:
+        _repoint_peers()
+    except Exception:  # noqa: BLE001 - a peer's address is found again when it next says hello
+        log.exception("relay: the linked Rouhs' addresses could not be moved over")
+    # The name its owner chose, on the new domain, as soon as its certificate is got: said now.
+    new_share = origin(str(now.get("chosen") or now.get("hostname") or ""), now)
+    _tell_owner("Your Rouh has a new address",
+                f"Your Rouh moved from {was_share or was_host} to {new_share}, as every Rouh on rouh.land's relay "
+                "did. Use the new one from now on: links sent on the old address stop working.",
+                key=f"relay-moved:{now.get('hostname')}", phone=True)
+    return True
+
+
+def _repoint_peers() -> int:
+    """The Rouhs this one is linked with, found at their addresses on the relay's domain: every Rouh
+    on the relay moves off the old domains the same way, so an address there is where it is now."""
+    from rouh.models import LinkPeer, LinkSpace
+
+    new = domain()
+    old = [d for d in domains() if d != new]
+    moved = 0
+    for model, field in ((LinkPeer, "address"), (LinkSpace, "holder_address")):
+        for row in model.objects.exclude(**{field: ""}).only("pk", field):
+            url = getattr(row, field)
+            p = urlsplit(url)
+            host = (p.hostname or "").lower()
+            d = next((d for d in old if host.endswith("." + d)), "")
+            if not d:
+                continue
+            netloc = host[: -len(d)] + new + (f":{p.port}" if p.port else "")
+            model.objects.filter(pk=row.pk).update(**{field: url.replace(p.netloc, netloc, 1)})
+            moved += 1
+    if moved:
+        log.info("relay: %s linked Rouh addresses moved onto %s", moved, new)
+    return moved
+
+
 # --- 1b. a name of the owner's own (task 140, step 140-13) -----------------------------------------
 
 #: The shape rouh.land takes; rouh.land is the judge of everything else (taken, kept, brand names).
@@ -498,10 +589,12 @@ NAME_SHAPE = "Use 3 to 30 letters, digits or dashes."
 
 def plain_name(text: str) -> str:
     """What the owner typed, as an address's first part: "Petar P" -> petar-p; a whole address
-    typed (petar.rouh.page) is cut to its first part."""
+    typed (petar.rouh.is, or on a domain the relay served before) is cut to its first part."""
     text = str(text or "").strip().lower()
-    if text.endswith("." + domain()):
-        text = text[: -len(domain()) - 1]
+    for d in domains():
+        if text.endswith("." + d):
+            text = text[: -len(d) - 1]
+            break
     text = text.replace("_", "-").replace(" ", "-")
     return "".join(c for c in text if c.isalnum() or c == "-")[:40]
 
@@ -1402,7 +1495,7 @@ def watch_address(born_ok: bool, held: dict | None = None, now: float | None = N
     if misses < ADDRESS_MISSES or told == host:
         return "heal" if heal else "missed"
     _change(address_told=host)
-    why = (f"From here the rouh.page relay's own address does not answer either ({fault}): either the relay is "
+    why = (f"From here the relay's own address does not answer either ({fault}): either the relay is "
            f"down, or this computer's way to the internet is. Neither is something you did."
            if fault else
            "Rouh is running; it is the way in from outside that fails, and that is not something you did.")
@@ -1429,7 +1522,7 @@ def unreachable_words(held: dict | None = None) -> str:
     """What a person is told while the address can't be reached: plain, and never their fault."""
     held = read() if held is None else held
     if held.get("relay_fault"):
-        return ("Can't be reached from outside right now: from here the rouh.page relay doesn't answer either, so "
+        return ("Can't be reached from outside right now: from here the relay doesn't answer either, so "
                 "either the relay or this computer's way to the internet is down. It's not something you did. "
                 "Rouh keeps trying by itself.")
     return ("Can't be reached from outside right now. Rouh is running here; it's the way in from outside that "
@@ -1635,7 +1728,7 @@ class Supervisor:
         cert_wait_until = 0.0
         cert_backoff = 900.0
         name_tries = probe_misses = 0
-        chosen_look = down_look = 0.0
+        chosen_look = down_look = move_look = 0.0
         while True:
             try:
                 held = read()
@@ -1660,6 +1753,15 @@ class Supervisor:
                     if not held.get("hostname"):
                         await asyncio.sleep(max(30, int((held.get("pending") or {}).get("retry_after") or 60)))
                         continue
+                if on_old_domain(held) and time.time() - move_look >= MOVE_GAP:
+                    # An address from before rouh.is (11 December 2026): moved by itself, then
+                    # frpc starts again with the new names and their certificate is got.
+                    move_look = time.time()
+                    if await asyncio.to_thread(move_over):
+                        self.restart_wanted = True
+                        cert_wait_until = 0.0
+                        cert_backoff = 900.0
+                        held = read()
                 if self.proc is None or self.proc.returncode is not None or self.restart_wanted:
                     if self.proc is not None and self.proc.returncode is not None:
                         log.warning("relay: frpc ended (%s); starting it again", self.proc.returncode)

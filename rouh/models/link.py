@@ -30,7 +30,7 @@ class LinkPeer(models.Model):
     org_id = models.TextField()
     label = models.TextField()
     name = models.TextField(blank=True, default="")
-    #: Where it is reached: https://<label>.rouh.page, or what its signed card says.
+    #: Where it is reached: https://<label>.rouh.is, or what its signed card says.
     address = models.TextField(blank=True, default="")
     card = models.JSONField(default=dict, blank=True)
     daily_key = models.TextField(blank=True, default="")

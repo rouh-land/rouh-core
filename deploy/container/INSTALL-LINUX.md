@@ -26,13 +26,13 @@ It goes in this order, and can be run again at any time:
 
 `rouh setup` is Rouh's first run, the same as Rouh for Mac's and the web's, in the same order and words, through the same setup API on 127.0.0.1 (`rouh/web/setup_api.py`, with the setup code as its key):
 
-1. **What kind of Rouh**: a **Connected Rouh** (recommended: a free rouh.land account and its own address on rouh.page, which works behind any router with no port opened) or an **Independent Rouh** (nothing leaves the server). For now the Independent Rouh is shown **Coming soon** and cannot be chosen, so Enter goes on with Connected (`birth.INDEPENDENT_OPEN`, 4 December 2026).
+1. **What kind of Rouh**: a **Connected Rouh** (recommended: a free rouh.land account and its own address on rouh.is, which works behind any router with no port opened) or an **Independent Rouh** (nothing leaves the server). For now the Independent Rouh is shown **Coming soon** and cannot be chosen, so Enter goes on with Connected (`birth.INDEPENDENT_OPEN`, 4 December 2026).
 2. **About you**: first and last name, email, your time zone, and a password, typed twice and hidden, its rules shown before you type.
 3. **Connected only: check your email.** rouh.land sends a 6-digit code; type it. `r` resends it and `c` changes the email (`i`, to make it Independent instead, comes back once Independent is open).
 4. **Born**: its Name (in orange), its Birthday and its URL. It always answers to Rouh; a nickname is optional.
 5. **A brain**: an Anthropic or OpenAI API key, required, checked live with a real answer from the company.
 6. **A plan for its agents**, strongly recommended: a Claude plan (open Claude's sign-in address on any device, or scan the QR code, and paste back the code Claude shows) or a ChatGPT plan (Codex's device code: allow device code sign-in in ChatGPT's security settings first, then approve the code shown). Going on without one needs **Go on without a plan…** and a yes to the cost warning: every job then costs much more, on the API key.
-7. **Ready**: a one-time sign-in link, with a QR code for a phone. Connected: `https://<its name>.rouh.page/...`. Independent: the `ssh -L` line to type on your own computer, and a link for it.
+7. **Ready**: a one-time sign-in link, with a QR code for a phone. Connected: `https://<its name>.rouh.is/...`. Independent: the `ssh -L` line to type on your own computer, and a link for it.
 
 Stopped half way? `rouh setup` carries on where you left off.
 The setup code is never printed: `rouh setup` asks the core for it and writes a new one each time, a start never puts it in `docker logs`, and on a server it lasts 24 hours while there is no owner (`ROUH_SETUP_CODE_HOURS`).
@@ -43,7 +43,7 @@ The setup code is never printed: `rouh setup` asks the core for it and writes a 
 |---|---|
 | `rouh status` | Running or not, its name and kind, its address, the release (signature checked), the nightly update and the last one, backups, the open ports, and its AI (it reminds you while no plan is connected) |
 | `rouh setup` | The first run, in the terminal; again, to connect a plan later |
-| `rouh open` | A one-time sign-in link: your own domain, else its rouh.page address, else the `ssh -L` line and a local link |
+| `rouh open` | A one-time sign-in link: your own domain, else its rouh.is address, else the `ssh -L` line and a local link |
 | `rouh update` | Update now; `--off` and `--on` turn the nightly update off and on |
 | `rouh back` | Back to the release before, on the images kept for it |
 | `rouh logs [PART] [-f]` | The last lines of a part (`core` by default) |
@@ -73,7 +73,7 @@ Nothing has to be run on another computer for it:
 
 ## Reaching it from a phone
 
-- **A Connected Rouh** has its own address, `https://<its name>.rouh.page`, from its birth: it dials out to the relay and needs no open port, no domain and no router setting. `rouh open` gives a sign-in link and QR code for it.
+- **A Connected Rouh** has its own address, `https://<its name>.rouh.is`, from its birth: it dials out to the relay and needs no open port, no domain and no router setting. `rouh open` gives a sign-in link and QR code for it.
 - **An Independent Rouh** has three ways:
   1. **An SSH tunnel**: `rouh open` prints the line to type on your own computer, `ssh -L 8420:127.0.0.1:8420 you@server`; then the link it gives opens Rouh there.
   2. **Tailscale or WireGuard** (a private network between your own devices): put the server and your laptop on it, and the tunnel works from anywhere, with no SSH port open to the internet. Rouh's page itself stays on the server's 127.0.0.1.
@@ -96,7 +96,7 @@ Docker's published ports go round ufw; that is intended for 80 and 443 here, and
 
 ### A relay of your own
 
-A Connected Rouh's phone address goes through rouh.land's relay (rouh.page) unless its settings say another:
+A Connected Rouh's phone address goes through rouh.land's relay (rouh.is) unless its settings say another:
 
 ```bash
 rouh relay https://relay.example.com/relay/ --domain rouh.example.com
@@ -132,7 +132,7 @@ Bring back checks every SHA-256 again, makes each volume with Compose's own labe
 
 ## Signing in again
 
-`rouh open`, any time, from the server's terminal: a one-time link (ten minutes) on your domain or rouh.page, or the tunnel line and a local link that works once.
+`rouh open`, any time, from the server's terminal: a one-time link (ten minutes) on your domain or rouh.is, or the tunnel line and a local link that works once.
 Or sign in with your email and the password you chose in setup, at any address Rouh answers on.
 
 # By hand, and the rest

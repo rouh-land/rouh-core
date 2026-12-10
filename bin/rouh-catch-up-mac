@@ -22,7 +22,7 @@
 #   ... | bash -s stuck        a Rouh that has Rouh's updates but whose update cannot move: the same,
 #                              over the changes it took (rouh-catch-up --stuck)
 #   ... | bash -s fresh        its code becomes the newest release alone, as a fresh install has it;
-#                              its account, sign-in, connections, keys, rouh.page name, workspace and
+#                              its account, sign-in, connections, keys, rouh.is name, workspace and
 #                              database are kept (rouh-catch-up --fresh)
 set -euo pipefail
 say() { printf 'rouh-catch-up: %s\n' "$*"; }

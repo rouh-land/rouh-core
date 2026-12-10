@@ -64,8 +64,9 @@ def check(part: dict) -> dict:
     points.append("its keys are not on rouh.land's list of dead keys" if read
                   else "rouh.land's list of dead keys could not be read just now")
     host = urlsplit(str(part.get("address") or "")).hostname or ""
-    on_relay = host == f"{part.get('label')}.{relay.domain()}" or host.endswith("." + relay.domain())
-    points.append("its address is its own name on rouh.page" if on_relay else "it has no address on rouh.page")
+    on_relay = relay.on_relay_domain(host)
+    points.append(f"its address is its own name on {relay.domain()}" if on_relay
+                  else f"it has no address on {relay.domain()}")
     ok = read and on_relay
     return {"ok": ok, "said": ("Checked: " if ok else "Partly checked: ") + "; ".join(points) + ".", "points": points}
 

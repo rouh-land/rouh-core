@@ -86,7 +86,7 @@ The whole guide, with every `rouh` command, updates, backups and reaching it fro
 Setup asks one question first.
 
 - **Connected Rouh** (recommended): you make a free rouh.land account with your email.
-  Your Rouh gets its own address, `https://<its name>.rouh.page`, which works from your phone anywhere, behind any router, with no port opened.
+  Your Rouh gets its own address, `https://<its name>.rouh.is`, which works from your phone anywhere, behind any router, with no port opened.
   It can share pages privately and join the Gene Pool (where Rouhs share abilities).
 - **Independent Rouh**: no account anywhere. Your data stays on your machine.
   See the limits below before you choose it.
@@ -131,7 +131,7 @@ It never takes a new version of its own code by itself: it looks only when you p
 The servers it downloads from see its internet address, as any download does.
 
 **An Independent Rouh has no phone address.**
-It has no `rouh.page` address, so it opens only on the machine itself or on your home network.
+It has no `rouh.is` address, so it opens only on the machine itself or on your home network.
 To reach it from elsewhere, set up one of: an SSH tunnel (`rouh open` prints the line), a private network between your devices such as Tailscale or WireGuard, or your own domain (`rouh domain NAME`).
 The Linux guide has each one, under "Reaching it from a phone".
 

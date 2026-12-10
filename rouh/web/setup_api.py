@@ -508,7 +508,7 @@ def _connected_owner():
 
 @endpoint("GET", "POST")
 async def name(request: HttpRequest) -> JsonResponse:
-    """GET ``?name=``: whether that name is free on rouh.page (asked of rouh.land). POST ``{name}``:
+    """GET ``?name=``: whether that name is free on rouh.is (asked of rouh.land). POST ``{name}``:
     take it as this Rouh's own address beside its born one ("" gives it back); the name it already
     has, or ``{"do": "again"}``, is Try again. The answer comes at once: the state's
     ``name_progress`` says how the setting up goes, and the screen reads it until it is ready
@@ -549,7 +549,7 @@ async def address_email(request: HttpRequest) -> JsonResponse:
 @endpoint("POST")
 async def open_rouh(request: HttpRequest) -> JsonResponse:
     """Where Open Rouh goes, signed in: the owner's own domain when ``rouh domain`` turned one on
-    (task 176, step 176-25), else the rouh.page address with a one-time sign-in when the relay has
+    (task 176, step 176-25), else the rouh.is address with a one-time sign-in when the relay has
     it reachable, else this computer's own address with the setup code (``where: local``). The app
     tries the first and falls back to the second when the Mac cannot reach it. ``qr`` is the link as
     rows for a terminal to draw."""

@@ -77,7 +77,7 @@ def dialable(address: str) -> str:
 
 def born_address(address: str, label: str) -> str:
     """The Rouh's born address, from its label and the relay domain of an address it was reached at:
-    ``https://mgpepe.rouh.page`` of ``dignified-cumulus`` is ``https://dignified-cumulus.rouh.page``.
+    ``https://mgpepe.rouh.is`` of ``dignified-cumulus`` is ``https://dignified-cumulus.rouh.is``.
     A Rouh's label is its born name, which the relay keeps answering for good, while a name its owner
     chose may be changed and then stops working (`relay.change_name`). "" when it cannot be told."""
     p = urlsplit(str(address or ""))
@@ -209,7 +209,7 @@ def parse_link(link: str) -> tuple[str, str]:
     link = str(link or "").strip()
     parts = urlsplit(link)
     if parts.scheme not in ("https", "http") or not parts.netloc or "/link/join/" not in parts.path:
-        raise Problem("That is not a Rouh connect link: it looks like https://<name>.rouh.page/link/join/...")
+        raise Problem("That is not a Rouh connect link: it looks like https://<name>.rouh.is/link/join/...")
     token = parts.path.split("/link/join/", 1)[1].strip("/")
     if not token or len(token) > 120:
         raise Problem("That connect link has no secret in it.")
@@ -246,12 +246,12 @@ async def connect_address(org: str, address: str, *, trust_level: str = "known",
 
 
 def normal_address(text: str) -> str:
-    """https://still-heron.rouh.page from "still-heron.rouh.page", "Still Heron", or a link."""
+    """https://still-heron.rouh.is from "still-heron.rouh.is", "Still Heron", or a link."""
     from rouh import relay
 
     t = str(text or "").strip().rstrip("/")
     if not t:
-        raise Problem("Which Rouh? Its address looks like still-heron.rouh.page.")
+        raise Problem("Which Rouh? Its address looks like still-heron.rouh.is.")
     if "://" not in t:
         if "." not in t:
             t = relay.label_for(t.split("·")[0]) + (("-" + t.split("·")[1].strip().lower()) if "·" in t else "")

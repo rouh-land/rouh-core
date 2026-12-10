@@ -362,7 +362,7 @@
   /** The part before the relay's domain, as rouh.land reads what was typed. @param {string} v */
   function plain(v) {
     v = String(v || '').trim().toLowerCase();
-    var dom = '.' + ((P.data && P.data.domain) || 'rouh.page');
+    var dom = '.' + ((P.data && P.data.domain) || 'rouh.is');
     if (v.slice(-dom.length) === dom) v = v.slice(0, -dom.length);
     return v.replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '');
   }

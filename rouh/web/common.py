@@ -105,7 +105,7 @@ def public_base(request: HttpRequest) -> str:
     name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
     if name.lower() in config.public_host_list():
         return f"{request.scheme}://{host.lower()}"
-    # Its own names on rouh.page, through the relay, are Rouh's too (task 220, step 220-07): a hosted
+    # Its own names on the relay (rouh.is), through it, are Rouh's too (task 220, step 220-07): a hosted
     # Rouh, or one at home, is reached only there while its public URL stays this machine's, and a
     # pairing code made on Devices carried http://127.0.0.1:8420, which no browser or phone can reach.
     relayed = _relay_name(name.lower())

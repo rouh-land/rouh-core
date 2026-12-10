@@ -353,7 +353,7 @@
      "title": "Reach your Rouh from anywhere",
      "minutes": 2,
      "summary": [
-      "Your Rouh's machine can sit behind a home router with nothing opened to the internet. A Rouh connected to rouh.land gets its own address, https://its-name.rouh.page, through rouh.land's relay, from the moment it is born."
+      "Your Rouh's machine can sit behind a home router with nothing opened to the internet. A Rouh connected to rouh.land gets its own address, https://its-name.rouh.is, through rouh.land's relay, from the moment it is born."
      ],
      "how": [
       "The machine dials out to the relay and keeps that line open, so no port, domain or router setting is needed.",
@@ -3645,7 +3645,7 @@
        "text": [
         "No tracking, no analytics and no crash reports: there are none in Rouh.",
         "A Connected Rouh sends rouh.land only its birth (its name and a public key) and your email, for your account. A gene, a new ability, leaves only when you approve it, with names, addresses and numbers taken out. For genes you gave or installed, Rouh sends counts of how much each is used, never a word of a chat.",
-        "Its address, your-name.rouh.page, passes your pages through still locked: only your Rouh can open them, so the relay sees the address and how much passed, not what. You can turn it off under Connections, Phone.",
+        "Its address, your-name.rouh.is, passes your pages through still locked: only your Rouh can open them, so the relay sees the address and how much passed, not what. You can turn it off under Connections, Phone.",
         "Every Rouh downloads the list of models, its starting rules and its updates from rouh.land and GitHub. Those downloads send nothing of yours.",
         "A Rouh on its own, not Connected, has no account, no relay and no Gene Pool, and updates only when you tell it to."
        ]

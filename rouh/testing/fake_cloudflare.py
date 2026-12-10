@@ -252,6 +252,9 @@ def _writable(request: Request, zone_id: str):
 
 def _clash(name: str, body: dict, but: str = ""):
     """Cloudflare's own refusal of a record beside a CNAME of the same name."""
+    if body.get("type") == "CAA" and not all(k in (body.get("data") or {}) for k in ("flags", "tag", "value")):
+        # As Cloudflare does: a CAA record is made from its parts, never from its text alone.
+        return _no(9101, "flags is a required data field.", 400)
     others = [r for r in RECORDS.setdefault(name, []) if r["name"] == body.get("name") and r["id"] != but]
     if body.get("type") == "CNAME" and others or any(r["type"] == "CNAME" for r in others):
         return _no(81053, "An A, AAAA, or CNAME record with that host already exists.", 400)

@@ -457,7 +457,7 @@ function contactBlock(b) {
 
 /* ---------- Their Rouh, on a contact (Rouh Link, task 189) ----------------
 
-   A contact's Rouh, by its address (still-heron.rouh.page): kept by this Rouh only, never in
+   A contact's Rouh, by its address (still-heron.rouh.is): kept by this Rouh only, never in
    iCloud (`rouh/link/peers.py`, `note_contact`). Once noted, a hello from that Rouh connects at
    once, and Connect asks it now. Read when the card is drawn, from /api/link/contact/<id>. */
 
@@ -487,7 +487,7 @@ function contactRouh(b) {
     }
     var input = el('input', 'ct-input');
     input.setAttribute('aria-label', 'Their Rouh’s address');
-    input.setAttribute('placeholder', 'their-rouh.rouh.page');
+    input.setAttribute('placeholder', 'their-rouh.rouh.is');
     body.appendChild(input);
     // The card's own button look (`ct-edit`, as Add a pet), in a row under the field: `ct-own-edit`
     // has no style of its own, so these drew as the browser's grey buttons.

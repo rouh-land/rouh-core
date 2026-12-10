@@ -679,7 +679,7 @@ async def _disk_watch_loop() -> None:
 
 
 async def _relay_watch_loop() -> None:
-    """The rouh.page relay opened from outside every minute, and its operator told on the phone when it
+    """The rouh.is relay opened from outside every minute, and its operator told on the phone when it
     breaks, heals or works again (`rouh/relay_watch.py`). Only on the Rouh that operates the relay."""
     from . import relay, relay_watch
 
@@ -8661,7 +8661,7 @@ async def startup() -> None:
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())
     asyncio.ensure_future(_disk_watch_loop())
-    # The rouh.page relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
+    # The rouh.is relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
     asyncio.ensure_future(_relay_watch_loop())
     # A try whose runner went away is given its ending from its kept steps (`trials.close_stalled`).
     asyncio.ensure_future(_trials_stalled_loop())

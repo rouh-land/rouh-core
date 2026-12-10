@@ -147,15 +147,15 @@ async def join_page(request: HttpRequest, token: str):
 
 
 def _relay_domain() -> str:
-    """The relay's domain, which a bare Rouh name typed on the page is put on: rouh.page, or the one
-    this Rouh's own born name is on."""
+    """The relay's domain, which a bare Rouh name typed on the page is put on: the one this Rouh's own
+    born name is on, else the relay's (rouh.is)."""
     from rouh import relay
 
     try:
         born = relay.hostname().lower()
     except Exception:  # noqa: BLE001
         born = ""
-    return born.split(".", 1)[1] if born.count(".") >= 2 else "rouh.page"
+    return born.split(".", 1)[1] if born.count(".") >= 2 else relay.domain()
 
 
 def urlsplit_host(url: str) -> str:

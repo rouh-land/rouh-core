@@ -1,7 +1,7 @@
 """Sending to another Rouh and taking in what it sends: the inbox, the outbox and the mailbox.
 
 Every message is an envelope (`seal.py`), POSTed to the other Rouh's inbox, ``<its address>/link/in``.
-Its address is ``https://<label>.rouh.page``, so it goes through the relay, which routes it by the
+Its address is ``https://<label>.rouh.is``, so it goes through the relay, which routes it by the
 name in the TLS hello and never holds a key that opens it; and the envelope inside is locked again,
 to the other Rouh's link key, so even the TLS ending on the other side's own machine is not what
 keeps it private. The answer is an envelope locked back to the sender.
@@ -46,7 +46,11 @@ def _now() -> float:
 
 
 def mailbox_url() -> str:
-    url = os.environ.get("ROUH_LINK_MAILBOX", "").strip() or "https://mailbox.rouh.page/"
+    from rouh import relay
+
+    # The mailbox beside the relay, on the relay's domain (mailbox.rouh.is; mailbox.rouh.page, the same
+    # mailbox, before 11 December 2026).
+    url = os.environ.get("ROUH_LINK_MAILBOX", "").strip() or f"https://mailbox.{relay.domain()}/"
     return url if url.endswith("/") else url + "/"
 
 

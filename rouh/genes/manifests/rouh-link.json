@@ -32,7 +32,7 @@
       "holds the room of each live space its person makes, and follows the rooms of spaces its person joined"
     ],
     "accounts": [
-      "the mailbox beside the rouh.page relay (mailbox.rouh.page), which holds locked messages for a Rouh that is off, up to 30 days"
+      "the mailbox beside the rouh.is relay (mailbox.rouh.is), which holds locked messages for a Rouh that is off, up to 30 days"
     ],
     "tables": [
       "link_self",

@@ -1,4 +1,4 @@
-"""``python manage.py relay_watch``: the rouh.page relay opened from outside now (`rouh/relay_watch.py`).
+"""``python manage.py relay_watch``: the rouh.is relay opened from outside now (`rouh/relay_watch.py`).
 
     python manage.py relay_watch          open the relay's own address now and say what came back
     python manage.py relay_watch on       this Rouh operates the relay: tell its owner when it breaks
@@ -15,7 +15,7 @@ from django.core.management.base import BaseCommand
 
 
 class Command(BaseCommand):
-    help = "The rouh.page relay opened from outside, and whether this Rouh is told when it breaks."
+    help = "The rouh.is relay opened from outside, and whether this Rouh is told when it breaks."
 
     def add_arguments(self, parser):
         parser.add_argument("what", nargs="?", choices=["check", "on", "off"], default="check")

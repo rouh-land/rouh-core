@@ -365,20 +365,21 @@ def step_plan(api: Api, doc: dict) -> dict:
 
 
 def step_address(api: Api, doc: dict) -> None:
-    """Connected: a name of the owner's own on rouh.page, beside the born one, if they want one."""
+    """Connected: a name of the owner's own on the relay's domain (rouh.is), beside the born one, if they want one."""
     if doc.get("kind") != "connected" or doc.get("chosen"):
         return
-    if not yes("Choose your own address on rouh.page too, such as yourname.rouh.page?", default=False):
+    dom = str(doc.get("relay_domain") or "rouh.is")
+    if not yes(f"Choose your own address on {dom} too, such as yourname.{dom}?", default=False):
         return
     while True:
-        want = ask("Your own address (letters, digits and dashes; Enter to skip): ").lower().removesuffix(".rouh.page")
+        want = ask("Your own address (letters, digits and dashes; Enter to skip): ").lower().removesuffix("." + dom)
         if not want:
             return
         status, got = api.call(f"name?name={want}")
         if status == 200 and got.get("free"):
             status, got = api.call("name", {"name": want})
             if status == 200:
-                say(f"{OK} {want}.rouh.page is yours too. Your born address keeps working for good.")
+                say(f"{OK} {want}.{dom} is yours too. Your born address keeps working for good.")
                 return
         say(f"{WARN} {got.get('said') or got.get('problem') or 'That name is taken. Try another.'}")
 
@@ -401,7 +402,7 @@ def finish(api: Api) -> None:
 
 
 def open_rouh(api: Api, *, wait: bool = False) -> None:
-    """A one-time sign-in link, by the best way there is: the owner's own domain, the rouh.page
+    """A one-time sign-in link, by the best way there is: the owner's own domain, the rouh.is
     address, or an SSH tunnel and a local link."""
     end = time.monotonic() + (150 if wait else 0)
     while True:

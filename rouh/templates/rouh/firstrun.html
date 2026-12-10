@@ -103,7 +103,7 @@
   .facts dd.nm{font-size:22px;font-weight:650;line-height:1.25;color:var(--rn)}
   .facts .host{color:#8fb8ff;text-decoration:underline;text-underline-offset:3px}
   .facts .soon{color:#8b95a3}
-  /* The born screen's Access URL: one box that reads as one address, .rouh.page fixed right after
+  /* The born screen's Access URL: one box that reads as one address, .rouh.is fixed right after
      the name typed (Petar, 8 December 2026). */
   .joined{display:flex;align-items:center;border:1px solid #232a33;border-radius:10px;background:#11151a;min-height:46px}
   .joined:focus-within{outline:2px solid #4c8dff;outline-offset:1px}
@@ -470,7 +470,7 @@
  <form method="post" action="/setup/born" id="bornForm">
   {% csrf_token %}{% if rouh_id %}
   {% comment %} The address to reach it, the owner's own pick (Petar, 8 December 2026): one box that
-       reads as one address, the name typed in it and .rouh.page fixed after it. Optional: empty,
+       reads as one address, the name typed in it and .rouh.is fixed after it. Optional: empty,
        the ID's address is the one (`relay.choose_name`, and the born name always answers). {% endcomment %}
   <div class="field">
    <label for="access" id="accessLabel">Access URL</label>
