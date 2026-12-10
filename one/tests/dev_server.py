@@ -84,6 +84,12 @@ def world(folder: Path, port: int) -> Settings:
     codex.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE_CODEX} \"$@\"\n")
     codex.chmod(0o755)
     os.environ["ONE_ASUSER_HOME"] = str(home)
+    if os.environ.get("ONE_CLAUDE_SIGNIN") == "1" and not os.environ.get("ONE_CLAUDE"):
+        # The sign-in on Rouh's page (`one/claude_signin.py`) runs this stand-in in a folder of this world's,
+        # never the worker's real Claude Code and its ~/.claude, which every run on the machine uses: a press of
+        # Sign in or Sign out in a world used to replace the machine's own sign-in.
+        os.environ["ONE_CLAUDE"] = str(wrapper)
+        os.environ["CLAUDE_CONFIG_DIR"] = str(folder / "claude-config")
     # The key and address of a Rouh, for Rouh's tools (`rouh/worker_mcp.py`) and commands in every run and
     # free chat this program starts, which are handed this variable as it is (`agent_environment.PASSED_ON`).
     # This world's own, never the worker's shared /run/one/rouh-worker.json, which is the live Rouh's: on

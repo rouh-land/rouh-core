@@ -381,9 +381,25 @@ def auth(args):
     home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     mark = os.path.join(home, ".fake-signed-in")
     if args[1:2] == ["status"]:
+        try:
+            with open(os.path.join(home, "settings.json"), encoding="utf-8") as fh:
+                token = (json.load(fh).get("env") or {}).get("CLAUDE_CODE_OAUTH_TOKEN")
+        except (OSError, ValueError, AttributeError):
+            token = None
+        if token or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
+            # A long-lived token wins over the sign-in, and Claude Code says no account for it.
+            print(json.dumps({"loggedIn": True, "authMethod": "oauth_token", "apiProvider": "firstParty"}))
+            sys.exit(0)
         on = os.path.exists(mark)
+        # When the sign-in stops for good: `.fake-login-ends` in its folder says another day, such as one gone by.
+        try:
+            with open(os.path.join(home, ".fake-login-ends"), encoding="utf-8") as fh:
+                ends = fh.read().strip()
+        except OSError:
+            ends = "2026-12-11T15:00:00.000Z"
         print(json.dumps({"loggedIn": on, "authMethod": "claude.ai" if on else "none",
-                          **({"email": "pat@example.test", "subscriptionType": "pro"} if on else {}),
+                          **({"email": "pat@example.test", "subscriptionType": "pro",
+                              "loginExpiresAt": ends} if on else {}),
                           "configDirectory": home}))
         sys.exit(0 if on else 1)
     if args[1:2] == ["logout"]:
@@ -406,9 +422,36 @@ def auth(args):
     sys.exit(2)
 
 
+def setup_token():
+    """``claude setup-token`` as Claude Code does it: only in a terminal (it draws its screen there and prints
+    nothing to a pipe), an address, a wait at "Paste code here", and with FAKE-CODE a long-lived token printed
+    once and kept nowhere. FAKE-STALE gives a short-lived sign-in's words with no token in them."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        import time
+        time.sleep(3600)
+        sys.exit(1)
+    print("Welcome to Claude Code\r\n\r\nThis will guide you through long-lived (1-year) auth token setup for your\r\n"
+          "Claude account. Claude subscription required.\r\n\r\n"
+          "\x1b]8;id=1;https://claude.example.test/oauth/authorize?code=true&client_id=fake&scope=user%3Ainference\x07"
+          "Browser didn't open? Use the url below to sign in (c to copy)\x1b]8;;\x07\r\n\r\n"
+          "\x1b[2mhttps://claude.example.test/oauth/authorize?code=true&client_id=fake&scope=user%3Ainference\x1b[22m\r\n\r\n"
+          "Paste code here if prompted > ", end="", flush=True)
+    got = sys.stdin.readline().strip()
+    if got == "FAKE-CODE":
+        print("\r\n\x1b[32m\u2713 Long-lived authentication token created successfully!\x1b[39m\r\n\r\n"
+              "Your OAuth token (valid for 1 year):\r\n\r\n\x1b[33msk-ant-oat01-FAKE0123456789abcdefghijklmnop_QRSTUV-wxyz\x1b[39m"
+              "\r\n\r\nStore this token securely. You won't be able to see it again.\r\n\r\n"
+              "Use this token by setting: export CLAUDE_CODE_OAUTH_TOKEN=<token>\r\n", flush=True)
+        sys.exit(0)
+    print("\r\nOAuth error: Invalid code\r\n", flush=True)
+    sys.exit(1)
+
+
 ARGS = sys.argv[1:]
 if ARGS[:1] == ["auth"]:
     auth(ARGS)
+if ARGS[:1] == ["setup-token"]:
+    setup_token()
 if "-p" in ARGS and arg_value(ARGS, "--input-format") == "stream-json" and "--include-partial-messages" in ARGS:
     free_chat(ARGS)
 if "-p" in ARGS and arg_value(ARGS, "--input-format") == "stream-json":

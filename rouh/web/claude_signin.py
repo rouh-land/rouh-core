@@ -97,6 +97,10 @@ def how_signed_in(status: dict) -> str:
     method = status.get("method") or ""
     if status.get("api_key_through_proxy") or method in ("api_key_helper", "api_key"):
         return "Claude Code uses your Anthropic API key, which Rouh adds to its requests. The worker never sees the key."
+    if status.get("long_lived") and not status.get("overridden_by"):
+        said = "Claude Code is signed in with your Claude account, for a year"
+        until = _date(status.get("lasts_until"))
+        return said + (f", until {until}." if until else ".")
     if status.get("overridden_by") or method == "oauth_token":
         said = "Claude Code is using a long-lived token or key, not the account signed in here"
         if status.get("signed_in_as"):
@@ -109,7 +113,24 @@ def how_signed_in(status: dict) -> str:
         said += f", {who}"
     if plan:
         said += f" ({plan})"
+    if status.get("short_lived"):
+        import time
+        ends = _date(status.get("login_ends"))
+        if ends and float(status["login_ends"]) <= time.time():
+            return said + f". This sign-in ended on {ends}, so jobs fail. Press Sign in with Claude for one that lasts a year."
+        return (said + (f". This sign-in ends on {ends}" if ends else ". This sign-in can end within a day") +
+                ", and jobs then fail. Press Sign in with Claude for one that lasts a year.")
     return said + "."
+
+
+def _date(ts) -> str:
+    """A day a person reads, such as 10 December 2027, or ""."""
+    import datetime
+    try:
+        day = datetime.datetime.fromtimestamp(float(ts), datetime.timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+    return f"{day.day} {day:%B %Y}"
 
 
 def keep_key(value: str, provider: str = "anthropic") -> None:
@@ -177,6 +198,8 @@ def _page(request: HttpRequest, status: dict, *, problem: str = "", key_problem:
         "state": state,
         "address": status.get("address", ""),
         "how": how_signed_in(status) if state == "signed_in" else "",
+        # A sign-in of `claude auth login`'s, which stops by itself: the way to one that lasts a year, at once.
+        "short_lived": state == "signed_in" and bool(status.get("short_lived")),
         "problem": problem,
         # The API key's section is opened only for a problem with the key.
         "key_problem": key_problem,

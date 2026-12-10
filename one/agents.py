@@ -121,7 +121,12 @@ def api_error_words(error: str, message: str) -> str:
     if said.startswith("API Error:"):
         said = said[len("API Error:"):].strip()
     kind = str(error or "unknown").replace("_", " ")
-    return f"{kind}: {said[:300]}" if said else kind
+    words = f"{kind}: {said[:300]}" if said else kind
+    if os.environ.get("ONE_CLAUDE_SIGNIN", "").strip() == "1" and (
+            error == "authentication_failed" or "/login" in said or "auth login" in said):
+        # In the containers nobody runs /login: the sign-in is Rouh's page (one/claude_signin.py).
+        words += ". To mend it, sign Claude Code in again: Anatomy, Connections, Claude Code, Sign in"
+    return words
 
 
 def api_carry_on(words: str, tries: int, of: int) -> str:

@@ -7,13 +7,27 @@ asks this program on its own connection (``claude_signin``, which only the
 voice, Rouh's connection, may send), and this program, which runs as the
 worker's user, does the signing in with Claude Code's own documented commands:
 
-* ``claude auth login --claudeai`` prints the address of Claude's sign-in page
-  and then waits at "Paste code here if prompted" for the code Claude shows
-  when the browser cannot come back to it, which in a container it never can.
+* ``claude setup-token`` prints the address of Claude's sign-in page and then
+  waits at "Paste code here if prompted" for the code Claude shows when the
+  browser cannot come back to it, which in a container it never can.
   :meth:`SignIn.start` runs it and hands back the address; :meth:`SignIn.code`
-  types the code into it and waits for it to finish. Claude Code keeps the
-  sign-in in ``~/.claude/.credentials.json`` and renews it itself.
+  types the code into it, reads the token it prints once, and keeps it as
+  ``CLAUDE_CODE_OAUTH_TOKEN`` in Claude Code's own settings (mode 600), where
+  every run, Free Chat on Rouh's connection and Claude question finds it.
 * ``claude auth status`` says whether it is signed in, and how.
+
+Why not ``claude auth login`` (10 December 2026). Until then the page ran it,
+and Claude Code kept that sign-in in ``.credentials.json``. On a hosted Rouh
+signed in on 9 December every job failed the next afternoon with "Login
+reached its time limit · Please run /login": such a sign-in now has a time
+limit of its own and "cannot be renewed", and Claude Code's own words for it
+are to "use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended
+jobs", which a worker's jobs all are. ``setup-token`` gives a sign-in that
+lasts a year, with the same two presses: an address, then the code. It draws
+its screen only in a terminal, so it runs in a pseudo-terminal of its own here.
+Which token is this page's own is kept beside it (:func:`marker_file`, its
+fingerprint and when it ends, never the token), so it is not mistaken for a
+token put in by hand that wins over the sign-in.
 
 The other way is the installation's Anthropic API key, which the worker never
 holds: the core keeps it in the keys volume and the key proxy adds it to every
@@ -42,11 +56,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import fcntl
+import hashlib
 import json
 import logging
 import os
 import re
 import signal
+import struct
+import termios
+import time
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +73,17 @@ log = logging.getLogger("one.claude_signin")
 
 #: The address Claude Code prints, on the line "If the browser didn't open, visit: ...".
 SIGN_IN_ADDRESS = re.compile(r"https://\S+/oauth/authorize\?\S+")
+
+#: The long-lived token ``claude setup-token`` prints once, and no other text.
+LONG_LIVED_TOKEN = re.compile(r"sk-ant-oat\d+-[A-Za-z0-9_-]{20,}")
+
+#: How long a token from ``claude setup-token`` lasts, as it says ("valid for 1 year").
+LASTS = 365 * 24 * 3600
+
+#: A terminal's control sequences: OSC (a link, a title) and CSI (colour, the cursor), taken out before reading.
+_OSC = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+_FORWARD = re.compile(r"\x1b\[(\d*)C")
+_CSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])")
 
 #: The stand-in the apiKeyHelper prints. It is not a key: the proxy takes it off.
 STAND_IN = "via-keyproxy"
@@ -94,34 +124,65 @@ def account_file() -> Path:
 
 
 def signed_in_as() -> str:
-    """The email of the account the sign-in in ``.credentials.json`` belongs to, or ""."""
+    """The email of the account the sign-in in ``.credentials.json`` belongs to, or "". Nothing while this
+    page's long-lived token is in use: Claude Code says no account for one, and the email left from an older
+    sign-in may be somebody else's."""
+    if long_lived():
+        return ""
     account = _read_json(account_file()).get("oauthAccount") or {}
     return str(account.get("emailAddress") or "") if isinstance(account, dict) else ""
+
+
+def marker_file() -> Path:
+    """Which token in the settings is this page's own, and when it ends: its fingerprint, never the token."""
+    return config_dir() / "rouh-sign-in.json"
+
+
+def _fingerprint(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()[:24]
+
+
+def long_lived() -> dict[str, Any]:
+    """This page's long-lived token, while it is the one in Claude Code's settings: ``{"token", "made",
+    "lasts_until"}``, or {} (none, or a token put there some other way)."""
+    env = _read_json(settings_file()).get("env")
+    token = env.get("CLAUDE_CODE_OAUTH_TOKEN") if isinstance(env, dict) else None
+    mark = _read_json(marker_file())
+    if not token or not isinstance(token, str) or mark.get("fingerprint") != _fingerprint(token):
+        return {}
+    return {"token": token, "made": mark.get("made"), "lasts_until": mark.get("lasts_until")}
 
 
 def overrides() -> list[str]:
     """The names of what wins over the sign-in, never their values: each variable of
     :data:`WINS_OVER_SIGN_IN` set in the settings' ``env`` or in this program's environment, and an
-    ``apiKeyHelper`` that is not the key proxy's (which is the API key way, chosen on purpose)."""
+    ``apiKeyHelper`` that is not the key proxy's (which is the API key way, chosen on purpose). This page's
+    own long-lived token is the sign-in itself, never something that wins over it."""
     s = _read_json(settings_file())
     env = s.get("env") if isinstance(s.get("env"), dict) else {}
-    found = [name for name in WINS_OVER_SIGN_IN if env.get(name) or os.environ.get(name)]
+    own = bool(long_lived())
+    found = [name for name in WINS_OVER_SIGN_IN
+             if os.environ.get(name) or (env.get(name) and not (own and name == "CLAUDE_CODE_OAUTH_TOKEN"))]
     helper = s.get("apiKeyHelper")
     if helper and helper != f"echo {STAND_IN}":
         found.append("apiKeyHelper")
     return found
 
 
-def only(api_key: bool) -> list[str]:
-    """Leaves Claude Code one credential: the sign-in in ``.credentials.json``, or with ``api_key`` the
-    key proxy's. Every other one is taken out of the settings and out of this program's environment, so
-    nothing older wins over it. Says the names it took out; their values are never kept or logged."""
+def only(api_key: bool, token: str = "") -> list[str]:
+    """Leaves Claude Code one credential: with ``token`` that long-lived token, from ``claude setup-token``;
+    with ``api_key`` the key proxy's; else the sign-in in ``.credentials.json``. Every other one is taken out
+    of the settings and out of this program's environment, so nothing older wins over it. Says the names it
+    took out; their values are never kept or logged."""
     path = settings_file()
     s = _read_json(path)
     env = dict(s.get("env") or {}) if isinstance(s.get("env"), dict) else {}
-    gone = [name for name in WINS_OVER_SIGN_IN if name in env]
-    for name in gone:
-        env.pop(name)
+    own = long_lived()
+    # This page's own token goes too, unless it is the one being kept, but is not named as having won over it.
+    gone = [name for name in WINS_OVER_SIGN_IN
+            if name in env and not (own and name == "CLAUDE_CODE_OAUTH_TOKEN")]
+    for name in WINS_OVER_SIGN_IN:
+        env.pop(name, None)
     helper = s.get("apiKeyHelper")
     if helper and (not api_key or helper != f"echo {STAND_IN}"):
         s.pop("apiKeyHelper")
@@ -132,11 +193,19 @@ def only(api_key: bool) -> list[str]:
         env["ANTHROPIC_BASE_URL"] = proxy_url()
     elif env.get("ANTHROPIC_BASE_URL") == proxy_url():
         env.pop("ANTHROPIC_BASE_URL")
+    if token and not api_key:
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = token
     if env:
         s["env"] = env
     else:
         s.pop("env", None)
     _write_json(path, s)
+    if token and not api_key:
+        now = int(time.time())
+        _write_json(marker_file(), {"fingerprint": _fingerprint(token), "made": now, "lasts_until": now + LASTS})
+    else:
+        with contextlib.suppress(FileNotFoundError):
+            marker_file().unlink()
     for name in WINS_OVER_SIGN_IN:
         if os.environ.pop(name, None) is not None and name not in gone:
             gone.append(name)
@@ -155,6 +224,8 @@ class SignIn:
 
     def __init__(self) -> None:
         self._proc: asyncio.subprocess.Process | None = None
+        self._master: int | None = None
+        self._seen = ""
         self._address = ""
         self._expiry: asyncio.TimerHandle | None = None
         self._lock = asyncio.Lock()
@@ -200,34 +271,49 @@ class SignIn:
             for field in ("email", "orgName", "subscriptionType"):
                 if got.get(field):
                     out[field] = str(got[field])
+            # When `claude auth login`'s sign-in stops for good: it cannot be renewed past it.
+            ends = got.get("loginExpiresAt")
+            with contextlib.suppress(ValueError, TypeError, AttributeError, OverflowError):
+                if ends:
+                    from datetime import datetime
+                    out["login_ends"] = int(datetime.fromisoformat(str(ends).replace("Z", "+00:00")).timestamp())
         out["api_key_through_proxy"] = self._api_mode()
         # Whom the sign-in here is for, and what Claude Code uses instead of it, if anything:
         # with a long-lived token it says no email at all, so the page must not guess one.
         out["signed_in_as"] = signed_in_as()
         out["overridden_by"] = overrides()
+        own = long_lived()
+        if own:
+            out["long_lived"] = True
+            out["lasts_until"] = own.get("lasts_until")
+        elif out.get("signed_in") and out.get("method") == "claude.ai" and not out["overridden_by"]:
+            # `claude auth login`'s sign-in, made before 10 December 2026: it stops by itself, and jobs with it.
+            out["short_lived"] = True
         return out
 
     async def start(self) -> dict[str, Any]:
-        """Starts ``claude auth login`` and hands back the address it prints."""
+        """Starts ``claude setup-token`` in a terminal of its own and hands back the address it prints."""
         await self._drop()
         binary = claude_binary()
         if not os.access(binary, os.X_OK):
             raise Refused("Claude Code is not installed in the worker yet; it installs itself on the worker's first start")
-        self._proc = await asyncio.create_subprocess_exec(
-            binary, "auth", "login", "--claudeai",
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-            env={**os.environ, "BROWSER": "/bin/false"}, start_new_session=True)
-        seen = b""
+        master, child = os.openpty()
+        # Wide enough that neither the address nor the token is ever broken over two lines.
+        fcntl.ioctl(child, termios.TIOCSWINSZ, struct.pack("HHHH", 60, 4000, 0, 0))
         try:
-            async with asyncio.timeout(45):
-                while not SIGN_IN_ADDRESS.search(seen.decode("utf-8", "replace")):
-                    chunk = await self._proc.stdout.read(4096)
-                    if not chunk:
-                        break
-                    seen += chunk
-        except TimeoutError:
-            pass
-        found = SIGN_IN_ADDRESS.search(seen.decode("utf-8", "replace"))
+            self._proc = await asyncio.create_subprocess_exec(
+                binary, "setup-token", stdin=child, stdout=child, stderr=child,
+                env={**os.environ, "BROWSER": "/bin/false", "TERM": "xterm-256color", "COLUMNS": "4000"},
+                start_new_session=True)
+        except OSError:
+            os.close(master)
+            raise
+        finally:
+            os.close(child)
+        os.set_blocking(master, False)
+        self._master, self._seen = master, ""
+        seen = await self._read_until(lambda text: SIGN_IN_ADDRESS.search(text), 45)
+        found = SIGN_IN_ADDRESS.search(seen)
         if not found:
             await self._drop()
             raise Refused("Claude Code did not give a sign-in address; the worker may not reach the internet yet")
@@ -238,34 +324,67 @@ class SignIn:
         return {"address": self._address}
 
     async def code(self, code: str) -> dict[str, Any]:
-        """Types the code Claude showed into the waiting sign-in and waits for it to finish."""
+        """Types the code Claude showed into the waiting sign-in, reads the long-lived token it prints, and
+        makes it the one credential Claude Code has."""
         code = code.strip()
         if not code or len(code) > 1000 or any(c.isspace() for c in code):
             raise Refused("paste the whole code Claude shows, in one piece")
-        proc = self._proc
-        if not self._waiting() or proc is None or proc.stdin is None:
+        proc, master = self._proc, self._master
+        if not self._waiting() or proc is None or master is None:
             raise Refused("that sign-in is no longer waiting; press Sign in with Claude again")
-        proc.stdin.write(code.encode() + b"\n")
+        before = len(_plain(self._seen))
         with contextlib.suppress(OSError):
-            await proc.stdin.drain()
-        try:
-            async with asyncio.timeout(90):
-                rest = await proc.stdout.read()
-                await proc.wait()
-        except TimeoutError:
-            await self._drop()
-            raise Refused("Claude did not answer in time; press Sign in with Claude again")
-        self._forget()
-        if proc.returncode != 0:
-            said = rest.decode("utf-8", "replace")
-            log.info("claude sign-in refused: %s", _first_failure(said))
+            os.write(master, code.encode())
+            await asyncio.sleep(0.3)
+            os.write(master, b"\r")
+        said = await self._read_until(lambda text: LONG_LIVED_TOKEN.search(text[before:]), 90, until_exit=True)
+        rest = said[before:]
+        found = LONG_LIVED_TOKEN.search(rest)
+        await self._drop()
+        if not found:
+            log.info("claude sign-in refused: %s", _first_failure(rest))
             raise Refused("Claude did not accept that code. Press Sign in with Claude again, "
                           "and paste the new code Claude shows")
-        log.info("claude sign-in finished")
-        # A subscription comes after an apiKeyHelper, an API key and a long-lived token in
-        # Claude Code's order, so every one of them is taken out, or the sign-in would do nothing.
-        only(api_key=False)
+        log.info("claude sign-in finished: a long-lived token, kept in Claude Code's settings")
+        # The one credential Claude Code has: an apiKeyHelper, an API key or a token put in some other way would
+        # each win over it, so every one of them is taken out.
+        only(api_key=False, token=found.group(0))
         return await self.status()
+
+    async def _read_until(self, done, timeout: float, until_exit: bool = False) -> str:
+        """Reads what the sign-in draws until ``done(text)`` holds, it ends, or ``timeout`` passes; the text
+        with the terminal's control sequences taken out. With ``until_exit``, a moment more once it holds, so
+        a process that ends by itself is not killed half way."""
+        loop = asyncio.get_running_loop()
+        master = self._master
+        ends = loop.time() + timeout
+        while master is not None and loop.time() < ends:
+            text = _plain(self._seen)
+            if done(text):
+                break
+            got = asyncio.Event()
+            loop.add_reader(master, got.set)
+            try:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(got.wait(), min(1.0, max(0.05, ends - loop.time())))
+            finally:
+                loop.remove_reader(master)
+            try:
+                chunk = os.read(master, 65536)
+            except BlockingIOError:
+                chunk = b""
+                if self._proc is not None and self._proc.returncode is not None:
+                    break
+            except OSError:  # EIO: the terminal's other end closed, the process has ended
+                break
+            if chunk:
+                self._seen += chunk.decode("utf-8", "replace")
+            elif self._proc is not None and self._proc.returncode is not None:
+                break
+        if until_exit and self._proc is not None and self._proc.returncode is None:
+            with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
+                await asyncio.wait_for(self._proc.wait(), 2)
+        return _plain(self._seen)
 
     async def logout(self) -> dict[str, Any]:
         await self._drop()
@@ -320,7 +439,11 @@ class SignIn:
     def _forget(self) -> None:
         if self._expiry is not None:
             self._expiry.cancel()
-        self._proc, self._address, self._expiry = None, "", None
+        if self._master is not None:
+            with contextlib.suppress(OSError):
+                os.close(self._master)
+        # What it drew is dropped with it: after a code, it held the token.
+        self._proc, self._master, self._seen, self._address, self._expiry = None, None, "", "", None
 
     async def _drop(self) -> None:
         proc = self._proc
@@ -334,10 +457,17 @@ class SignIn:
                 await asyncio.wait_for(proc.wait(), 5)
 
 
+def _plain(drawn: str) -> str:
+    """What a terminal shows, without its control sequences."""
+    # Its screen spaces words by moving the cursor forward, which is a space to whoever reads it.
+    drawn = _FORWARD.sub(lambda m: " " * min(int(m.group(1) or 1), 200), _OSC.sub("", drawn))
+    return _CSI.sub("", drawn).replace("\r", "")
+
+
 def _first_failure(said: str) -> str:
     for line in said.splitlines():
-        line = line.strip()
-        if line.lower().startswith(("login failed", "error")):
+        line = LONG_LIVED_TOKEN.sub("[token]", line.strip())
+        if line.lower().startswith(("login failed", "error", "oauth error")) or "failed" in line.lower():
             return line[:200]
     return "it gave no reason"
 

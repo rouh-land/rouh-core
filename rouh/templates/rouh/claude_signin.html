@@ -46,7 +46,11 @@
  </script>
 
 {% elif state == "signed_in" %}
- <p class="good">{{ how }}</p>
+ <p class="{% if short_lived %}bad{% else %}good{% endif %}"{% if short_lived %} role="alert"{% endif %}>{{ how }}</p>{% if short_lived %}
+ <form method="post" action="/setup/claude">
+  {% csrf_token %}<input type="hidden" name="do" value="start">
+  <button type="submit">Sign in with Claude</button>
+ </form>{% endif %}
 
 {% elif state == "waiting_for_code" %}
  <div class="steps">
@@ -97,7 +101,7 @@
 {% if state != "starting" and state != "waiting_for_code" %}
  <details{% if key_problem %} open{% endif %}>
   <summary>{% if state == "signed_in" %}Sign Claude Code in another way{% else %}Run Claude Code on an Anthropic API key instead{% endif %}</summary>
-  {% if state == "signed_in" %}
+  {% if state == "signed_in" and not short_lived %}
   <form method="post" action="/setup/claude" style="margin-bottom:14px">
    {% csrf_token %}<input type="hidden" name="do" value="start">
    <button type="submit" class="quiet">Sign in with Claude</button>

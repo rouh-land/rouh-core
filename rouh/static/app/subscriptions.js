@@ -5,6 +5,8 @@ const states = {};
 const busy = new Set();
 const loading = new Set();
 const generations = {};
+/** What each card last drew, so a poll that brings nothing new leaves its buttons alone under a finger. */
+const drawn = {};
 const names = { claude: 'Claude Code', codex: 'Codex' };
 const root = () => document.getElementById('subscriptions');
 function el(tag, text, cls) {
@@ -24,6 +26,12 @@ function when(ts) {
   return new Intl.DateTimeFormat(undefined, {timeZone: zone, day: 'numeric', month: 'short',
     hour: '2-digit', minute: '2-digit', timeZoneName: 'short'}).format(new Date(ts * 1000)) + ' (' + zone + ')';
 }
+/** A day a sign-in ends, as words: "today", "tomorrow" or the date. */
+function day(ts) {
+  const date = new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'long', year: 'numeric'}).format(new Date(ts * 1000));
+  const days = Math.floor(ts / 86400) - Math.floor(Date.now() / 86400000);
+  return days === 0 ? 'today (' + date + ')' : days === 1 ? 'tomorrow (' + date + ')' : date;
+}
 function field(text, input) { const n = el('label', text); n.append(input); return n; }
 function fact(list, title, text) {
   const row = el('div'); row.append(el('dt', title), el('dd', text)); list.append(row);
@@ -35,6 +43,12 @@ function show(provider, s) {
   const typed = oldCode ? oldCode.value : '';
   // Polling must never replace a field while someone is typing.
   if (card.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+  // Nor a button about to be pressed, when the card would come out the same: a press that lands while its
+  // button is swapped for a new one is lost, and nothing on the screen says so.
+  const steady = Object.assign({}, s.limits || {}); delete steady.checked_at;
+  const same = JSON.stringify(Object.assign({}, s, {limits: steady}));
+  if (drawn[provider] === same && body.childElementCount) return;
+  drawn[provider] = same;
   body.replaceChildren();
   if (!s.reached) {
     body.append(el('p', s.problem || 'The worker is not answering. Press Refresh to try again.', 'subscription-warning'));
@@ -42,13 +56,18 @@ function show(provider, s) {
   }
   const waiting = !!(s.waiting || s.waiting_for_code);
   const overridden = Array.isArray(s.overridden_by) && s.overridden_by.length > 0;
+  const ends = typeof s.login_ends === 'number' && s.short_lived ? s.login_ends :
+    typeof s.lasts_until === 'number' && s.long_lived ? s.lasts_until : null;
+  const ended = ends !== null && ends * 1000 <= Date.now();
   const state = el('p', waiting ? 'Sign-in in progress' : overridden ? 'Signed in, but a token wins over it' :
-    s.on_plan ? 'Signed in' : 'Not signed in to a plan', 'subscription-state');
+    ended ? 'Sign-in ended' : s.on_plan ? (ends !== null ? 'Signed in until ' + day(ends) : 'Signed in') :
+    'Not signed in to a plan', 'subscription-state');
   state.setAttribute('role', 'status'); body.append(state);
   if (s.signed_in) {
     const facts = el('dl', null, 'subscription-facts');
     // The account Claude Code really uses, in its own words: a long-lived token says no email.
-    fact(facts, 'Account in use', s.email || (s.method === 'oauth_token' ? 'A long-lived token; Claude Code does not say whose' : 'Email unavailable'));
+    fact(facts, 'Account in use', s.email || (s.long_lived ? 'Your Claude account, signed in on this page' :
+      s.method === 'oauth_token' ? 'A long-lived token; Claude Code does not say whose' : 'Email unavailable'));
     if (s.signed_in_as && s.signed_in_as !== s.email) fact(facts, 'Signed in here', s.signed_in_as);
     fact(facts, 'Plan and workspace', [s.plan || (s.on_plan ? 'Plan unavailable' : 'API key'),
       s.workspace, s.workspace_name && s.workspace_name !== s.workspace ? s.workspace_name : ''].filter(Boolean).join(' · '));
@@ -59,6 +78,9 @@ function show(provider, s) {
     if (over.length) body.append(el('p', 'Jobs are not using the account signed in here' +
       (s.signed_in_as ? ' (' + s.signed_in_as + ')' : '') + ': ' + over.join(', ') +
       ' in Claude Code\'s settings or environment wins over it. Sign in again and it is taken out.', 'subscription-warning'));
+    else if (s.short_lived && !waiting) body.append(el('p', (ended ? 'This sign-in has ended, so jobs fail. ' :
+      (ends !== null ? 'This sign-in ends ' + day(ends) : 'This sign-in can end within a day') + ', and jobs then fail. ') +
+      'Press Sign in for one that lasts a year.', 'subscription-warning'));
     else if (s.on_plan) body.append(el('p', 'Jobs use this account. To use another, sign in with it; it replaces this one.', 'subscription-muted'));
   }
   if (s.api_key_chosen) body.append(el('p', 'Jobs are currently billed to the OpenAI API key. Sign in to use your ChatGPT plan.', 'subscription-warning'));
@@ -98,7 +120,7 @@ function show(provider, s) {
   });
   signout.disabled = !s.signed_in || waiting; actions.append(signout);
   if (!waiting) {
-    const signin = button('Sign in', () => act(provider, {do: 'start'}), !s.on_plan);
+    const signin = button('Sign in', () => act(provider, {do: 'start'}), !s.on_plan || !!s.short_lived);
     signin.disabled = !s.installed; actions.append(signin);
   }
   body.append(actions);
@@ -157,12 +179,18 @@ async function act(provider, action) {
   generations[provider] = (generations[provider] || 0) + 1;
   const card = root().querySelector('[data-provider="' + provider + '"]');
   card.querySelectorAll('button').forEach(b => {b.disabled = true;});
+  drawn[provider] = '';  // what is drawn now is the pressed state, so whatever comes back is drawn again
   const status = card.querySelector('.subscription-state');
   if (status) status.textContent = {start:'Starting sign-in…',logout:'Signing out…',code:'Finishing sign-in…',cancel:'Cancelling sign-in…'}[action.do];
   try {
     const s = await fetchCard(provider, action);
     if (!s) return;
     states[provider] = s; show(provider, s);
+    if (action.do === 'code' && s.signed_in) {
+      // The end of the sign-in, said: the card alone changes too quietly to be sure it took.
+      const done = el('p', s.long_lived ? 'Done: signed in for a year. Jobs use it from now on.' : 'Done: signed in. Jobs use it from now on.', 'subscription-done');
+      done.setAttribute('role', 'status'); card.querySelector('.subscription-body').prepend(done);
+    }
   } catch (err) {
     show(provider, states[provider] || {reached:false});
     const note = el('p', err.message, 'subscription-warning'); note.setAttribute('role','alert');

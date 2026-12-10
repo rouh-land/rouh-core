@@ -134,13 +134,15 @@ async def claude_limits() -> dict:
     import httpx
 
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    from .claude_signin import overrides
-    # These are the limits of the sign-in in .credentials.json. With a token or key winning over it,
-    # they are another account's, and showing them would hide whose limits the runs really spend.
+    from .claude_signin import long_lived, overrides
+    # These are the limits of the sign-in in .credentials.json, or of the long-lived token Rouh's page signed
+    # in with. With a token or key winning over either, they are another account's, and showing them would
+    # hide whose limits the runs really spend.
     if overrides():
         return {"why": "Claude Code is using a token or key, not this sign-in, so its limits cannot be read here."}
-    oauth = read(folder / ".credentials.json").get("claudeAiOauth") or {}
-    token = oauth.get("accessToken")
+    own = long_lived()
+    oauth = {} if own else read(folder / ".credentials.json").get("claudeAiOauth") or {}
+    token = own.get("token") or oauth.get("accessToken")
     if not token:
         return {"why": "Claude Code has not supplied live limits."}
     try:
@@ -162,6 +164,11 @@ async def claude_limits() -> dict:
                 mapped[target] = {"used_percent": w.get("utilization"), "resets_at": reset, "window_minutes": minutes}
         # Extra usage is money, not credits. Do not turn it into a credit balance.
         return limits(mapped)
+    except httpx.HTTPStatusError as exc:
+        if own and exc.response.status_code in (401, 403):
+            # A long-lived token may only ask the model, not read the account's usage.
+            return {"why": "Claude does not give live limits for a sign-in that lasts a year."}
+        return {"why": "Claude Code could not read live limits. Press Refresh to try again."}
     except (httpx.HTTPError, ValueError, TypeError, AttributeError):
         return {"why": "Claude Code could not read live limits. Press Refresh to try again."}
 

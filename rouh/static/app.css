@@ -11852,6 +11852,7 @@ html:not(.demo) .demo-dot:not(.keep) { display: none; }
 .subscription-card input,.subscription-card select{box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);padding:8px 12px;font:inherit}
 .subscription-card :is(button,a,input,select):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .subscription-warning{border:1px solid var(--line);border-radius:8px;padding:12px;font-weight:600}
+.subscription-done{margin:0;border:1px solid var(--good);border-radius:8px;padding:12px;font-weight:600;color:var(--good)}
 .subscription-code{display:block;font-size:24px;font-weight:650;letter-spacing:.08em;overflow-wrap:anywhere;user-select:all}
 .subscription-signin{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:12px}
 .subscription-capacity{display:grid;gap:12px;border-block:1px solid var(--line);padding-block:12px}
