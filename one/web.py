@@ -616,6 +616,14 @@ class SocketServer:
             await asyncio.wait_for(self.server.wait_closed(), 5)
 
 
+#: The longest one message on the control socket may be. Rouh's core sends a chat's turn over it whole
+#: (``claude_live``, `rouh/claude_code_chats.py`), with its pictures and files in base64: up to
+#: `rouh/attachments.py` INLINE_BUDGET (20 MB, about 27 MB on the wire) and the conversation besides.
+#: At 8 MB a message with a big screenshot made the program drop the connection unread, and the chat
+#: said "Rouh could not be reached" (10 December 2026).
+SOCKET_LINE_LIMIT = 64 << 20
+
+
 async def serve_socket(program: "Program", path: str) -> SocketServer:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(FileNotFoundError):
@@ -636,7 +644,14 @@ async def serve_socket(program: "Program", path: str) -> SocketServer:
         program.clients.add(client)
         try:
             while True:
-                line = await reader.readline()
+                try:
+                    line = await reader.readline()
+                except ValueError:
+                    # Longer than SOCKET_LINE_LIMIT: the rest of it cannot be read, so the connection
+                    # ends, and says why here rather than only as a reset at the other end.
+                    log.warning("a message on the control socket was over %d MB, so its connection "
+                                "was closed unread", SOCKET_LINE_LIMIT >> 20)
+                    break
                 if not line:
                     break
                 try:
@@ -655,7 +670,7 @@ async def serve_socket(program: "Program", path: str) -> SocketServer:
 
     old = os.umask(0o177)
     try:
-        server = await asyncio.start_unix_server(handle, path=path, limit=8 * 1024 * 1024)
+        server = await asyncio.start_unix_server(handle, path=path, limit=SOCKET_LINE_LIMIT)
     finally:
         os.umask(old)
     return SocketServer(server, writers)
