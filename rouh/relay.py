@@ -89,10 +89,19 @@ SIGNIN_PATH = "/phone/in"
 CHALLENGE_PATH = "/.well-known/acme-challenge/"
 #: How often the supervisor looks at frpc, and checks the address from outside.
 LOOK_EVERY = 3.0
-CHECK_EVERY = 600.0
+#: Every minute since 10 December 2026 (was 10 minutes): the night every rouh.page address failed, a
+#: Rouh said "connected" for hours while nobody could open it (`docs/relay-outage-2026-12-10.md`).
+CHECK_EVERY = 60.0
+#: How many checks from outside in a row the address people are sent may miss before Rouh stops saying
+#: it can be reached (`reachable`): two, so one lost packet never does.
+UNREACHABLE_AFTER = 2
+#: Misses in a row after which this Rouh heals its side by itself: frpc, its line to the relay, is
+#: started again (`watch_address`), at most once every HEAL_GAP.
+HEAL_AFTER = 3
+HEAL_GAP = 600.0
 #: How many checks from outside in a row the address people are sent may miss before its owner is
-#: told, once (`watch_address`): two, about 20 minutes, so a landing's restart of a minute never is.
-ADDRESS_MISSES = 2
+#: told, once (`watch_address`): five, about five minutes, so a landing's restart of a minute never is.
+ADDRESS_MISSES = 5
 USAGE_EVERY = 1800.0
 RENEW_LOOK_EVERY = 6 * 3600.0
 
@@ -1337,15 +1346,20 @@ def check_chosen_from_outside(held: dict | None = None) -> bool:
 
 
 def watch_address(born_ok: bool, held: dict | None = None, now: float | None = None) -> str:
-    """Keep checking the address this Rouh's links are sent on, and tell its owner once when it stops
-    answering from outside, and once when it answers again: "missed", "told", "back", "ok" or "".
+    """Keep checking the address this Rouh's links are sent on, heal this Rouh's side when it keeps
+    failing, and tell its owner once when it stops answering from outside, and once when it answers
+    again: "missed", "heal", "told", "back", "ok" or "".
 
     Task 189, 10 December 2026: the chosen name was checked from outside only while it was being set
     up (`check_chosen_from_outside`), and the born name every `CHECK_EVERY` (`check_from_outside`),
     so a chosen name that stopped answering later would have gone unseen while every connect link,
     share and live space on it failed. ``born_ok`` is the born name's check just made; the chosen
     name, when it is the address, is checked here. A change of the name on its way is its own
-    watch (`_watch_rename`), so it is left to that."""
+    watch (`_watch_rename`), so it is left to that.
+
+    The same day Maria's Rouh for Mac said "All good" for hours while its address answered nothing:
+    after `HEAL_AFTER` misses "heal" asks the supervisor to start frpc again (at most once every
+    `HEAL_GAP`), and `reachable` is false after `UNREACHABLE_AFTER`, so nothing says "connected"."""
     held = read() if held is None else held
     now = time.time() if now is None else now
     host = current_host(held)
@@ -1364,29 +1378,67 @@ def watch_address(born_ok: bool, held: dict | None = None, now: float | None = N
     told = str(held.get("address_told") or "")
     if ok:
         if held.get("address_misses") or told:
-            _change(address_misses=None, address_down_since=None, address_told=None)
+            _change(address_misses=None, address_down_since=None, address_told=None, relay_fault=None)
         if told == host:
+            healed = float(held.get("healed_at") or 0)
             _tell_owner(f"Your Rouh's address answers again: https://{host}",
-                        "Links you sent on it open again.", key=f"relay-address-back:{host}:{int(now)}")
+                        "Links you sent on it open again."
+                        + (" Rouh restarted its line to the relay to get there." if healed > float(held.get("address_down_since") or now) else ""),
+                        key=f"relay-address-back:{host}:{int(now)}", phone=True)
             return "back"
         return "ok"
     misses = int(held.get("address_misses") or 0) + 1
     since = float(held.get("address_down_since") or now)
-    _change(address_misses=misses, address_down_since=since)
+    # Whether the relay itself is down for everyone: then it is plainly nobody's fault here.
+    fault = ""
+    with contextlib.suppress(Exception):
+        from . import relay_watch
+
+        fault = relay_watch.relay_down_for_everyone()
+    _change(address_misses=misses, address_down_since=since, relay_fault=fault or None)
+    # Healed even when the relay's own address fails too: from inside, that can as well be this
+    # computer's way out (Maria's Mac, 10 December 2026: the Linux machine lost its network).
+    heal = misses >= HEAL_AFTER and now - float(held.get("healed_at") or 0) >= HEAL_GAP
     if misses < ADDRESS_MISSES or told == host:
-        return "missed"
+        return "heal" if heal else "missed"
     _change(address_told=host)
-    body = (f"https://{host} has not answered from outside since {_when(since)}, so connect links, shares "
-            f"and live spaces on it do not open. You need not do anything: Rouh keeps trying and tells you "
-            f"when it answers again. If it lasts, check that the computer Rouh runs on is on and online.")
-    _tell_owner("Your Rouh's address stopped answering", body, key=f"relay-address-down:{host}:{int(since)}",
-                details=said)
+    why = (f"From here the rouh.page relay's own address does not answer either ({fault}): either the relay is "
+           f"down, or this computer's way to the internet is. Neither is something you did."
+           if fault else
+           "Rouh is running; it is the way in from outside that fails, and that is not something you did.")
+    body = (f"https://{host} has not answered from outside since {_when(since).removeprefix('on ')}, so connect links, shares "
+            f"and live spaces on it do not open. {why} You need not do anything: Rouh keeps trying, restarts "
+            f"its line to the relay by itself, and tells you when it answers again.")
+    _tell_owner("Your Rouh's address can't be reached right now", body,
+                key=f"relay-address-down:{host}:{int(since)}", details=said, phone=True)
     log.warning("relay: %s has not answered from outside %s times (%s)", host, misses, said)
-    return "told"
+    return "heal" if heal else "told"
 
 
-def _tell_owner(title: str, body: str, *, key: str, details: str = "") -> None:
-    """One notice to this Rouh's owner, with Your Rouh to open; never a reason for the watch to stop."""
+def reachable(held: dict | None = None, now: float | None = None) -> bool:
+    """Whether this Rouh's address can be opened from outside right now, as far as the checks from
+    outside know: on, connected, with a certificate, and the address people are sent not missed
+    `UNREACHABLE_AFTER` times in a row. Before the first check after a start it is the line's word."""
+    held = read() if held is None else held
+    if not held.get("on") or not has_cert(held) or SUPERVISOR.snapshot()["state"] != "connected":
+        return False
+    return int(held.get("address_misses") or 0) < UNREACHABLE_AFTER
+
+
+def unreachable_words(held: dict | None = None) -> str:
+    """What a person is told while the address can't be reached: plain, and never their fault."""
+    held = read() if held is None else held
+    if held.get("relay_fault"):
+        return ("Can't be reached from outside right now: from here the rouh.page relay doesn't answer either, so "
+                "either the relay or this computer's way to the internet is down. It's not something you did. "
+                "Rouh keeps trying by itself.")
+    return ("Can't be reached from outside right now. Rouh is running here; it's the way in from outside that "
+            "fails, and it's not something you did. Rouh keeps trying by itself.")
+
+
+def _tell_owner(title: str, body: str, *, key: str, details: str = "", phone: bool = False) -> None:
+    """One notice to this Rouh's owner, with Your Rouh to open, and on the phone too when ``phone``;
+    never a reason for the watch to stop."""
     try:
         from . import notices, runtime
 
@@ -1394,7 +1446,8 @@ def _tell_owner(title: str, body: str, *, key: str, details: str = "") -> None:
         who = runtime.tenancy.current(user) if user is not None else None
         if who is not None:
             notices.post(who, title=title, body=body, details=details, link="/anatomy/your-rouh/this-rouh",
-                         link_label="Open Your Rouh", kind="rouh", key=key)
+                         link_label="Open Your Rouh", kind="rouh", key=key,
+                         phone_text=f"{title}. {body}" if phone else "")
     except Exception:  # noqa: BLE001 - the watch goes on; the log keeps what happened
         log.exception("relay: could not tell the owner about the address")
 
@@ -1495,6 +1548,12 @@ class Supervisor:
                              _span(self.since - was_since), said_by_frpc)
         self.state, self.said = state, said
 
+    def _heal(self, why: str) -> None:
+        """This Rouh's side of the line healed: frpc started again, and written down for the owner."""
+        log.warning("relay: starting frpc again to heal the address: %s", why)
+        _change(healed_at=time.time(), healed_why=why)
+        self.restart_wanted = True
+
     # running
 
     def start(self) -> None:
@@ -1576,7 +1635,7 @@ class Supervisor:
         cert_wait_until = 0.0
         cert_backoff = 900.0
         name_tries = probe_misses = 0
-        chosen_look = 0.0
+        chosen_look = down_look = 0.0
         while True:
             try:
                 held = read()
@@ -1667,7 +1726,8 @@ class Supervisor:
                         if now - checked > CHECK_EVERY:
                             checked = now
                             born_ok = await asyncio.to_thread(check_from_outside)
-                            await asyncio.to_thread(watch_address, born_ok)
+                            if await asyncio.to_thread(watch_address, born_ok) == "heal":
+                                self._heal("frpc says its line is up, but the address has not answered from outside")
                         if now - usage_at > USAGE_EVERY:
                             usage_at = now
                             await asyncio.to_thread(usage)
@@ -1680,6 +1740,12 @@ class Supervisor:
                 else:
                     self._set("reconnecting" if self.ever_connected else "connecting",
                               "Waiting for the relay to answer.")
+                    # A line that stays down counts as misses too, so its owner is told and it is
+                    # started again, rather than "reconnecting" for ever (10 December 2026).
+                    if self.ever_connected and now - down_look > CHECK_EVERY:
+                        down_look = now
+                        if await asyncio.to_thread(watch_address, False) == "heal":
+                            self._heal("frpc has not got its line to the relay back")
                     checked = 0.0
                 await asyncio.sleep(LOOK_EVERY)
             except asyncio.CancelledError:
@@ -1775,6 +1841,12 @@ def status() -> dict:
     if on and state == "off":
         state = "connecting"
     usage_held = held.get("usage") or None
+    said = snap["said"] if on else ""
+    can_reach = reachable(held)
+    if state == "connected" and not can_reach:
+        # The line is up as far as frpc knows, but the address does not open from outside: never
+        # "connected" then (Maria's Mac, 10 December 2026).
+        state, said = "unreachable", unreachable_words(held)
     return {
         "relay": enabled(),
         "connected_choice": chose_connected(),
@@ -1798,8 +1870,12 @@ def status() -> dict:
         "account": _safe(in_account),
         "on": on,
         "state": state,
-        "said": snap["said"] if on else "",
+        "said": said,
         "since": snap["since"] if on else 0,
+        "reachable": can_reach,
+        "relay_fault": held.get("relay_fault") or "",
+        "healed": {"at": held.get("healed_at") or 0, "why": held.get("healed_why") or ""}
+        if held.get("healed_at") else None,
         "pending": (held.get("pending") or {}).get("said") or "",
         "claim_error": held.get("claim_error") or "",
         "certificate": {"until": held.get("cert_until") or 0, "error": held.get("cert_error") or ""}

@@ -256,7 +256,9 @@
     if (k === 'connected') {
       if (named()) p.appendChild(el('strong', 'yr-break rouh-name', nm)); else b(nm);
       if (!inAccount()) t(' is registered with rouh.land, and not yet in your rouh.land account.');
-      else t(' is connected to rouh.land' + (phoneOn() ? ' and you can reach it from your phone.'
+      else t(' is connected to rouh.land' + (phoneOn() && G.phone.state === 'unreachable'
+        ? ', but its URL can\u2019t be reached from outside right now. That is not something you did.'
+        : phoneOn() ? ' and you can reach it from your phone.'
         : G.phone && G.phone.relay === false ? '.' : '. Its URL is off.'));
     } else if (k === 'free') {
       // Never "free" as this kind's name: the rouh.land account is free too (task 176).
@@ -374,6 +376,8 @@
       : !ph ? ['…', 'Reading', 'st-none']
       : ph.relay === false ? ['None', 'No relay here', 'st-none']
       : !ph.hostname ? ['None yet', 'On its way from rouh.land', 'st-none']
+      // The address does not open from outside (`relay.reachable`): never "On" in green then.
+      : ph.on && ph.state === 'unreachable' ? ['Can\u2019t be reached', host(ph.preferred || ph.address) + ', right now', 'st-warn']
       : ph.on ? ['On', host(ph.preferred || ph.address), ph.state === 'connected' ? 'st-good' : 'st-warn']
       : ['Off', 'Nothing open to the internet', 'st-none'];
     ul.appendChild(tile('URL', url[0], url[1], url[2], 'yrUrl'));

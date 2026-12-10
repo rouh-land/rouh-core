@@ -94,6 +94,10 @@
 .ph-state.connecting .hb-pulse, .ph-state.reconnecting .hb-pulse {
   background: var(--warn); animation: none; box-shadow: none;
 }
+/* The line is up but the address does not open from outside (`relay.reachable`): a hollow mark, so it
+   reads by shape as well as by colour. */
+.ph-state.unreachable .hb-pulse { background: transparent; border: 2px solid var(--bad); animation: none; box-shadow: none; }
+.ph-state.unreachable .ph-said { color: var(--text, inherit); flex-basis: 100%; }
 .ph-state.off .hb-pulse { background: var(--dimmer); animation: none; box-shadow: none; }
 .ph-card .hb-actions { margin-top: 10px; }
 .ph-usage { margin-top: 8px; display: grid; gap: 5px; font-size: 13px; color: var(--dim); }

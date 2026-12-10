@@ -678,6 +678,23 @@ async def _disk_watch_loop() -> None:
         await asyncio.sleep(disk_watch.EVERY_S)
 
 
+async def _relay_watch_loop() -> None:
+    """The rouh.page relay opened from outside every minute, and its operator told on the phone when it
+    breaks, heals or works again (`rouh/relay_watch.py`). Only on the Rouh that operates the relay."""
+    from . import relay, relay_watch
+
+    await asyncio.sleep(45)
+    while True:
+        try:
+            if relay.enabled() and await asyncio.to_thread(relay_watch.on):
+                owner = await asyncio.to_thread(telegram.phone_owner, tenancy)
+                if owner is not None:
+                    await relay_watch.tick(owner)
+        except Exception:  # noqa: BLE001 - tried again on the next beat
+            log.exception("the relay watch failed")
+        await asyncio.sleep(relay_watch.EVERY)
+
+
 #: How often the core looks for tries whose runner went away before their ending (`trials.close_stalled`).
 TRIALS_STALLED_EVERY = 5 * 60
 
@@ -8644,6 +8661,8 @@ async def startup() -> None:
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())
     asyncio.ensure_future(_disk_watch_loop())
+    # The rouh.page relay opened from outside every minute, where this Rouh operates it (`rouh/relay_watch.py`).
+    asyncio.ensure_future(_relay_watch_loop())
     # A try whose runner went away is given its ending from its kept steps (`trials.close_stalled`).
     asyncio.ensure_future(_trials_stalled_loop())
     # Every app of the person's checked by its address every five minutes (`rouh/apps_hosting.py`).

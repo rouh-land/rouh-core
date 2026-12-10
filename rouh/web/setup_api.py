@@ -146,7 +146,10 @@ def _relay_part() -> dict:
     return {"relay": True, "hostname": held.get("hostname") or "", "chosen": held.get("chosen") or "",
             "addresses": relay.hostnames(held), "address": relay.preferred_address(held),
             "relay_state": st["state"] if held.get("on") else "off", "relay_said": st["said"] if held.get("on") else "",
-            "reachable": bool(held.get("on") and st["state"] == "connected" and relay.has_cert(held)),
+            # Only when the address really opens from outside (`relay.reachable`): Rouh for Mac says
+            # "All good" from this, and on 10 December 2026 it said so for hours while it did not.
+            "reachable": relay.reachable(held),
+            "reachable_said": "" if relay.reachable(held) or not held.get("on") else relay.unreachable_words(held),
             "pending": (held.get("pending") or {}).get("said") or "", "claim_error": held.get("claim_error") or "",
             "name_progress": relay.name_progress(held)}
 

@@ -107,6 +107,7 @@
   var WORDS = {
     connected: ['Connected', 'yes'],
     reconnecting: ['Reconnecting', 'wait'],
+    unreachable: ['Can\u2019t be reached right now', 'no'],
     connecting: ['Connecting', 'wait'],
     off: ['Off', 'no']
   };

@@ -1407,6 +1407,9 @@
   "phone": {
    "files": [
     "rouh/relay.py",
+    "rouh/relay_watch.py",
+    "rouh/management/commands/relay_watch.py",
+    "docs/relay-outage-2026-12-10.md",
     "rouh/acme.py",
     "rouh/web/relay.py",
     "rouh/static/phonepage.*",
