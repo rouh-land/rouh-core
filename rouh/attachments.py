@@ -189,10 +189,11 @@ NOT_SEEN = ("{name} could not be opened as a picture, so I cannot see it. It is 
             "attached as a file. Send it again as a JPEG or a PNG: on an iPhone, "
             "a screenshot of it, or Settings > Camera > Formats > Most Compatible.")
 
-#: The most one picture may be, as the API counts it. It refuses an image
-#: over 5 MB, and the refusal fails the whole turn, so a picture is held to
-#: this in base64, which is four bytes for every three.
-PICTURE_BYTES = 5 * 1024 * 1024 * 3 // 4 - 4096
+#: The most one picture may be, as the API counts it. Anthropic's refuses an
+#: image over 10 MB in base64 (5 MB until late 2026; OpenAI sets no size of its
+#: own), and the refusal fails the whole turn, so a picture is held to this in
+#: base64, which is four bytes for every three.
+PICTURE_BYTES = 10 * 1024 * 1024 * 3 // 4 - 4096
 
 #: The longest side the API takes, in pixels. A picture longer than this is
 #: the only one that is ever made smaller before it is sent.
@@ -205,13 +206,22 @@ PICTURE_SIDE = 8000
 TEXT_LIMIT = 40_000
 
 #: How many raw bytes of attachments one request may carry. The Messages API
-#: refuses a request over 32 MB, and base64 is four bytes for every three, so
-#: 20 MB of files is about 27 MB on the wire and leaves room for the rest of
-#: the conversation. Everything is expanded newest first and anything past this
-#: becomes a line of text saying where the file is, so an old screenshot - or a
-#: file bigger than one request can hold at all - degrades into a note instead
-#: of making the whole turn fail.
-INLINE_BUDGET = 20 * 1024 * 1024
+#: refuses a request over 128 MB (32 MB until late 2026) and OpenAI's over 512 MB,
+#: and base64 is four bytes for every three, so 80 MB of files is about 107 MB on
+#: the wire and leaves room for the rest of the conversation (Petar, 10 December
+#: 2026: "can we increase that 20mb of files in one message?"). Everything is
+#: expanded newest first and anything past this becomes a line of text saying
+#: where the file is, so an old screenshot - or a file bigger than one request
+#: can hold at all - degrades into a note instead of making the whole turn fail.
+#: A Claude Code chat carries the same files to the one program over its socket,
+#: whose line limit is above this (`one/web.py`, SOCKET_LINE_LIMIT).
+INLINE_BUDGET = 80 * 1024 * 1024
+
+#: The same for Gemini and Grok, through their Chat Completions APIs (`rouh/compat.py`),
+#: and models on OpenRouter or a server of your own: Gemini takes about 20 MB inline in
+#: one request, and the others say less than Anthropic and OpenAI, so they keep the old
+#: budget.
+COMPAT_BUDGET = 20 * 1024 * 1024
 
 #: The only files that are refused for what they are, and the reason the rest
 #: are not.
@@ -1639,7 +1649,7 @@ def expand(content, store: Attachments, budget: int, role: str = "user") -> tupl
     return out, budget
 
 
-def hydrate(messages: list[dict], store: Attachments) -> list[dict]:
+def hydrate(messages: list[dict], store: Attachments, budget: int = INLINE_BUDGET) -> list[dict]:
     """Every attachment marker in a conversation, expanded, newest first.
 
     Newest first is the whole point of walking backwards: when there is more
@@ -1647,7 +1657,6 @@ def hydrate(messages: list[dict], store: Attachments) -> list[dict]:
     handed over is the one that has to arrive, and the one from twenty turns ago
     is the one that can become a line of text.
     """
-    budget = INLINE_BUDGET
     out: list[dict] = []
     for msg in reversed(messages):
         content, budget = expand(msg.get("content"), store, budget,

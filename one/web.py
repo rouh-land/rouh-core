@@ -618,10 +618,11 @@ class SocketServer:
 
 #: The longest one message on the control socket may be. Rouh's core sends a chat's turn over it whole
 #: (``claude_live``, `rouh/claude_code_chats.py`), with its pictures and files in base64: up to
-#: `rouh/attachments.py` INLINE_BUDGET (20 MB, about 27 MB on the wire) and the conversation besides.
-#: At 8 MB a message with a big screenshot made the program drop the connection unread, and the chat
-#: said "Rouh could not be reached" (10 December 2026).
-SOCKET_LINE_LIMIT = 64 << 20
+#: `rouh/attachments.py` INLINE_BUDGET (80 MB, about 107 MB on the wire) and the conversation besides,
+#: and the files a chat hands to a run (`rouh/runfiles.py`, the same 80 MB). At 8 MB a message with a
+#: big screenshot made the program drop the connection unread, and the chat said "Rouh could not be
+#: reached" (10 December 2026).
+SOCKET_LINE_LIMIT = 160 << 20
 
 
 async def serve_socket(program: "Program", path: str) -> SocketServer:

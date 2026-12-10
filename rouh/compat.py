@@ -275,7 +275,7 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
     noted = answer_now and replymode.NOW.get().marks
     if noted:
         messages = messages + [{"role": "user", "content": turnmarks.ANSWER_NOW}]
-    messages = attachments.hydrate(messages, brain.files)
+    messages = attachments.hydrate(messages, brain.files, attachments.COMPAT_BUDGET)
     # Only Rouh's own tools: the web tools are Anthropic's and OpenAI's, run on their side.
     entries = [t for t in brain.tool_entries("other", messages) if t.portable]
     from .brain import _has_tool_calls, _reads

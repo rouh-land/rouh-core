@@ -25,8 +25,11 @@ of documents (`one/drops.py`). A .heic, or a picture too big to carry, goes
 as the copy the model is shown (`Attachments.for_model`), which is a PNG or a
 JPEG of the same picture.
 
-**How big.** The program's socket reads one line of at most 8 MB, and the
-files travel inside it in base64, a third bigger: so 5 MB in all.
+**How big.** The files travel inside one line on the program's socket in
+base64, a third bigger, and that line may be 160 MB (`one/web.py`,
+SOCKET_LINE_LIMIT): so 80 MB in all, what a chat's message carries to a model
+(`attachments.INLINE_BUDGET`). Until 10 December 2026 the line was 8 MB and
+this 5 MB.
 """
 from __future__ import annotations
 
@@ -36,7 +39,7 @@ import os
 from . import attachments, mailfiles
 
 #: The most the files of one message may come to, in bytes, before base64.
-MOST_BYTES = 5 * 1024 * 1024
+MOST_BYTES = attachments.INLINE_BUDGET
 
 #: The most files one message carries: what one drop on a terminal takes.
 MOST_FILES = 10
