@@ -3771,11 +3771,19 @@ if (cosyOn('long_mine')) {
 
 /* fork_told */
 
-/** Where this device keeps that the line was understood: it is said once. */
+/** Where this browser keeps that the line was understood: it is said once, on every device. The
+    owner, 10 December 2026: "once I click got it, it will no longer appear on any of my devices."
+    So the server keeps it too (`rouh/seen_once.py`, seen_once.js): put away anywhere, put away here. */
 var FORK_KEY = 'rouh.forkTold';
 
-function forkToldSeen() { try { return localStorage.getItem(FORK_KEY) === '1'; } catch (err) { return false; } }
-function forkToldKeep() { try { localStorage.setItem(FORK_KEY, '1'); } catch (err) { /* said again next time */ } }
+function forkToldSeen() {
+  if (window.rouhSeenOnce && window.rouhSeenOnce.has('fork_told')) return true;
+  try { return localStorage.getItem(FORK_KEY) === '1'; } catch (err) { return false; }
+}
+function forkToldKeep() {
+  try { localStorage.setItem(FORK_KEY, '1'); } catch (err) { /* kept on the server all the same */ }
+  if (window.rouhSeenOnce) window.rouhSeenOnce.tell();
+}
 
 if (cosyOn('fork_told') && !forkToldSeen()) {
   (function () {
@@ -3815,6 +3823,8 @@ if (cosyOn('fork_told') && !forkToldSeen()) {
     });
     var draw = function () {
       if (done) return;
+      // Put away on another device while this tab was open.
+      if (forkToldSeen()) { done = true; row.hidden = true; return; }
       var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
       var parentId = chat && chat.fork_of ? String(chat.fork_of) : '';
       if (!parentId) { row.hidden = true; return; }

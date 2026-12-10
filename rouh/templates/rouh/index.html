@@ -554,6 +554,7 @@ with {% asset %}, which gives it its hashed address.
         {{ RUN_HEAD|json_script:"rouhRunHead" }}
         {{ RUN_TOOLS|json_script:"rouhRunTools" }}
         {{ NEWCOMER|json_script:"rouhNewcomer" }}
+        {{ SEEN_ONCE|json_script:"rouhSeenOnce" }}
         {{ RUN_DESK|json_script:"rouhRunDesk" }}
         {{ FIRST_STEPS|json_script:"rouhFirstSteps" }}
         {{ RUN_BRIEF|json_script:"rouhRunBrief" }}
@@ -6085,6 +6086,8 @@ with {% asset %}, which gives it its hashed address.
 <script type="importmap">{% importmap %}</script>
 {% modulepreload %}
 <script defer src="{% asset "csrf.js" %}"></script>
+{# Before every script that may show a notice: what was put away on any device is put away here (`rouh/seen_once.py`). #}
+<script defer src="{% asset "seen_once.js" %}"></script>
 {# Before app.js, so it hears every address the page goes to (`rouh/events.py`). #}
 <script defer src="{% asset "track.js" %}"></script>
 <script defer src="{% asset "xterm.js" %}"></script>

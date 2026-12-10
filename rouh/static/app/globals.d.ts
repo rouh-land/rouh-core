@@ -10,6 +10,8 @@ interface Window {
   rouhPartnerAtWork?: { on: boolean; who: string[] };
   /** What can wait until the conversation is on the screen, and the call that lets it go (index.html). */
   rouhLater: (fn: () => void) => void;
+  /** Notices put away on any device (seen_once.js, `rouh/seen_once.py`). */
+  rouhSeenOnce?: { has: (name: string) => boolean; tell: () => void };
   rouhLaterGo: () => void;
   /** When a page was last put on the screen (`showLayer`), for the slow-screen notice. */
   rouhAskedAt?: number;

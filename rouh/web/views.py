@@ -1356,6 +1356,17 @@ def _newcomer(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _seen_once(request: HttpRequest) -> dict:
+    """Every notice, hint and explainer this person has put away, on any device (`rouh/seen_once.py`)."""
+    from rouh import seen_once
+
+    try:
+        return seen_once.for_page(who(request))
+    except Exception:
+        log.warning("seen_once: not read for the page", exc_info=True)
+        return {"seen": [], "failed": True}
+
+
 def _plainer(request: HttpRequest) -> dict:
     """Whether Say it more simply is on here, and what it sends."""
     from rouh import say_plainer
@@ -1449,6 +1460,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "RUN_TOOLS": _run_tools(request),
         # A newcomer's plain lines, the keys and Search's two (`rouh/newcomer.py`).
         "NEWCOMER": _newcomer(request),
+        # Every notice put away on any device, so none is said again on this one (`rouh/seen_once.py`).
+        "SEEN_ONCE": _seen_once(request),
         # A run's twin, not started twice, Copy report, Ctrl+Enter starts (`rouh/run_desk.py`).
         "RUN_DESK": _run_desk(request),
         # Search reads a question, Ask Rouh instead, a setting found, type anywhere (`rouh/first_steps.py`).

@@ -1419,6 +1419,8 @@
     box.appendChild(el('p', 'hh-orbnote-t', 'Is the round button in the corner covering words? Drag it to the right side of the screen. It stays there until you drag it back.'));
     box.appendChild(k(button('Got it', 'hh-quiet hh-small', function () {
       try { localStorage.setItem(ORB_NOTE, '1'); } catch (e) { /* this visit only */ }
+      // And for every device (seen_once.js, `rouh/seen_once.py`).
+      if (window.rouhSeenOnce) { window.rouhSeenOnce.tell(); }
       draw();
     }), 'orbnote'));
     return box;
