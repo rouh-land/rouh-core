@@ -382,7 +382,8 @@ async def phone_command_grant(request: HttpRequest, device_id: str):
 @only("GET", "POST")
 async def mac_apps(request: HttpRequest, device_id: str):
     """A Mac's apps for computer use (`rouh/computer_use.py`, task 219): GET the apps Rouh may use and the
-    ones running there (?live=1 asks the Mac), POST {app, name, grant: off|read|act} to set one."""
+    ones running there (?live=1 asks the Mac), POST {app, name, grant: off|read|act} to set one, or
+    POST {touch_id: send|delete|submit|save_over|files, on: true|false} for one of its Touch ID switches."""
     from rouh import computer_use as cu, device_socket, mobile
 
     me = await asyncio.to_thread(_me, request)
@@ -396,6 +397,15 @@ async def mac_apps(request: HttpRequest, device_id: str):
         if rec.get("platform") != "macos" or rec.get("state") != mobile.PAIRED:
             raise mobile.Refused("Only a paired Mac has apps for Rouh.", 409)
         said = ""
+        if request.method == "POST" and "touch_id" in body:
+            kind = str(body.get("touch_id") or "")
+            try:
+                now = cu.set_touch_id(rec["id"], kind, bool(body.get("on")))
+            except cu.Refused as exc:
+                raise mobile.Refused(exc.words, 400) from None
+            return {"ok": True, "said": f"{dict(cu.TOUCH_ID)[kind]}: " + (
+                "waits for your Touch ID." if now[kind] else "no Touch ID, Rouh does it when you ask."),
+                    "touch_id": cu.touch_id_rows(rec["id"])}
         if request.method == "POST":
             app = str(body.get("app") or "")
             grant = str(body.get("grant") or "")
@@ -418,7 +428,7 @@ async def mac_apps(request: HttpRequest, device_id: str):
                 asked = str(got.get("said") or got.get("error") or "The Mac did not list its apps.")
         known = [{"app": b, "name": n} for b, n in dict(cu.KNOWN_APPS.values()).items() if not cu.never_grantable(b, n)]
         return {"ok": True, "said": said, "online": online, "asked": asked, "accessibility": access,
-                "apps": cu.mac_apps(rec["id"], running), "known": known,
+                "apps": cu.mac_apps(rec["id"], running), "known": known, "touch_id": cu.touch_id_rows(rec["id"]),
                 "grants": [{"id": g, "words": cu.GRANT_WORDS[g]} for g in cu.GRANTS]}
     try:
         return answer(await asyncio.to_thread(go), headers=NO_STORE)

@@ -606,8 +606,12 @@ def _run_tool(who, args: dict) -> str:
         for k in ("folder", "path", "to", "to_folder", "query", "text", "replace", "depth", "change", "on", "offset"):
             if k in args and k not in a:
                 a[k] = args[k]
+        from . import mobile_commands as mcmd
+
+        # A change waits for its approval, unless the person turned Touch ID off for their folders: then it is
+        # done now, and what came back is said like any other answer.
         got = _ask(rec, name, a, why=_s(args.get("why"), 300), task=_s(args.get("task"), 20),
-                   wait=COMMANDS[name]["kind"] != "write")
+                   wait=COMMANDS[name]["kind"] != "write" or mcmd.no_touch_id_for_files(rec))
         return said(name, got)
     except Refused as exc:
         return exc.words

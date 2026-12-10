@@ -2621,16 +2621,21 @@ class Brain:
                 }
             )
             began = time.monotonic()
+            outcome = {"ok": True}
+            marked = toolresults.CALL_OUTCOME.set(outcome)
             try:
                 # The call's own id goes with it, so a tool that has to be
                 # asked about can say which call the question is about and the
                 # orb can draw the waiting on that call's own twig.
                 out = await self.tools.call(block.name, block.input, emit,
                                             call_id=block.id)
-                ok, payload = True, out
+                # A tool that ran but did not do it says so (`tools.not_done`).
+                ok, payload = outcome["ok"], out
             except Exception as exc:  # a failing tool must not end the turn
                 log.exception("tool %s failed", block.name)
                 ok, payload = False, f"{type(exc).__name__}: {exc}"
+            finally:
+                toolresults.CALL_OUTCOME.reset(marked)
             # Which tool, how long and whether it worked; never what it was given or said.
             events.emit("tool.called", actor="rouh",
                         source="telegram" if telegram_chat.FROM_PHONE.get() is not None else "server",

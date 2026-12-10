@@ -3880,7 +3880,9 @@ class ComputerUseSource(Source):
     kind = "computer_use"
     label = "Computer use"
     tag = "Computer use"
-    notifies = False
+    # The run tells the phone (a Face ID approval) and the screen itself the moment it asks
+    # (`computer_use.ask_commit`, `_commit`), so the desk does not tell them twice.
+    notifies = True
 
     def gate(self, who, ask):
         from . import decision_gate as gate
@@ -3914,7 +3916,9 @@ class ComputerUseSource(Source):
         r = cu.commit_rec(row.source_id)
         if r is None:
             return Settled(decisions.WITHDRAWN, result="The run is over.")
-        if r["status"] in ("done", "failed", "expired"):
+        if r["status"] == "expired":
+            return Settled(decisions.EXPIRED, result=r.get("said") or "No answer came in time; nothing was pressed.")
+        if r["status"] in ("done", "failed"):
             return Settled(decisions.APPLIED, said=r.get("said", ""), result=r.get("said", ""))
         return None
 

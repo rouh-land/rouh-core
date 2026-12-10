@@ -254,7 +254,26 @@ def grants_of(rec: dict) -> dict[str, str]:
     for key, mode in got.items():
         if "@" in key and key.split("@", 1)[0] in out and mode in modes_of(key.split("@", 1)[0]):
             out[key] = mode
+    if no_touch_id_for_files(rec):
+        # The person turned Touch ID off for changes in their connected folders (the Mac's Touch ID switches,
+        # `computer_use.TOUCH_ID`): a write that would ask is allowed, in the Mac's own signed copy too.
+        for key, mode in out.items():
+            if mode == ASK and is_write(key.split("@", 1)[0]):
+                out[key] = ALLOW
     return out
+
+
+def no_touch_id_for_files(rec: dict) -> bool:
+    """Whether a Mac's person turned Touch ID off for changing files in the folders they connected."""
+    if str(rec.get("platform") or "") != "macos":
+        return False
+    try:
+        from . import computer_use
+
+        return not computer_use.asks_touch_id(rec["id"], "files")
+    except Exception:  # noqa: BLE001 - asked, as before
+        log.exception("the Mac's Touch ID switch for files could not be read")
+        return False
 
 
 def mode_of(rec: dict, name: str, scope: str = "") -> str:
@@ -532,7 +551,7 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
         _remember(rec["id"], cmd["id"])
         _event(cmd, "refused")
         return shown(cmd)
-    if c["kind"] == "write":
+    if c["kind"] == "write" and mode != ALLOW:
         cmd["state"] = APPROVAL
         _save(cmd)
         _remember(rec["id"], cmd["id"])
@@ -565,6 +584,10 @@ def ask(who, name: str, args: dict | None = None, *, why: str = "", task: str = 
             return shown(_get(cmd["id"]) or cmd)
         ev.wait((wait_s or WAIT_S) if went else 0.1)
         got = _get(cmd["id"]) or cmd
+        if c["kind"] == "write" and got.get("state") == FAILED and got.get("code") == "needs_approval":
+            # A Mac older than 0.5.13 asks for every change whatever the switch says: asked the usual way.
+            got = _update(cmd["id"], state=APPROVAL, error="", code="", done_at=None, mode=ASK) or got
+            return shown(_ask_approval(who, got))
         if got.get("state") == SENT:
             got = _update(cmd["id"], state=TIMEOUT, timeout_at=time.time()) or got
             _event(got, "timeout")
@@ -784,7 +807,7 @@ def result(rec: dict, cmd_id: str, body: dict) -> dict:
     cmd = _mine(rec, cmd_id)
     if cmd.get("state") not in OPEN:
         raise Refused(f"This request is {STATE_WORDS.get(cmd.get('state'), 'closed').lower()}.", 409)
-    if is_write(cmd["name"]) and cmd.get("state") != APPROVED:
+    if is_write(cmd["name"]) and cmd.get("state") != APPROVED and cmd.get("mode") != ALLOW:
         raise Refused("A write needs your Face ID approval first.", 403)
     now = time.time()
     if not body.get("ok"):

@@ -34,6 +34,7 @@ nothing here changes what a tool does.
 """
 from __future__ import annotations
 
+import contextvars
 import json
 import re
 from collections import Counter
@@ -55,6 +56,20 @@ MOST_NAMES = 20
 _BOX = re.compile(r"(<untrusted-content-[0-9a-f]{8} source=\"[^\"\n]*\">\n)(.*?)(\n</untrusted-content-[0-9a-f]{8}>)",
                   re.DOTALL)
 _ALIAS = "«{}»"
+
+
+#: One call's own record of whether it did what it was asked, set by the turn loop around each call
+#: (`brain`). A tool that ran but did not do it (a Mac run that sent nothing) calls `not_done`, so the
+#: chat's line for that call is not drawn with a tick (10 December 2026: a Viber send that never went
+#: out looked done).
+CALL_OUTCOME: contextvars.ContextVar[dict | None] = contextvars.ContextVar("rouh_tool_outcome", default=None)
+
+
+def not_done() -> None:
+    """Marks the call now running as not having done what it was asked."""
+    box = CALL_OUTCOME.get()
+    if box is not None:
+        box["ok"] = False
 
 
 # -- 1. the same facts, fewer tokens ------------------------------------------------------------------

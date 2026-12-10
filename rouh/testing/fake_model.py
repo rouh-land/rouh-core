@@ -617,11 +617,52 @@ def is_computer_step(body: dict) -> bool:
     return COMPUTER_STEP in _flat(body.get("system"))
 
 
+#: The words that open computer use's chat check (`rouh/computer_use.py` CHAT_CHECK).
+CHAT_CHECK = "You check one thing for Rouh before it types or sends a message in a messaging app"
+
+
+def is_chat_check(body: dict) -> bool:
+    return CHAT_CHECK in _flat(body.get("system"))
+
+
+def a_chat_check(body: dict) -> str:
+    """The open chat's header, as the stand-in Viber's outline names it: the person in the goal."""
+    said = " ".join(b.get("text") or "" for b in last_user_blocks(body) if b.get("type") == "text")
+    m = re.search(r'StaticText "([^"]+)"', said)
+    header = m.group(1).split(" +")[0] if m else ""
+    return json.dumps({"header": header, "same": bool(header), "why": "the header names him"})
+
+
+def a_viber_step(said: str, goal: str) -> str:
+    """10 December 2026 as it went in Viber: his first number is not on Viber, so the second; the message
+    typed; then Send, an unlabelled button, as a committing step."""
+    links = re.findall(r"app\.link .*?: done", said)
+    nums = re.findall(r"\+\d{6,}", goal) or ["+359888000111", "+18085550123"]
+    message = (re.search(r"[\"“](.+?)[\"”]", goal) or [None, "Can you take the demo for tomorrow?"])[1]
+    if re.search(r"app\.commit .*: done", said):
+        return json.dumps({"done": True, "answer": f"Sent to Nikola: {message}"})
+    if not links:
+        return json.dumps({"command": "app.link", "args": {"url": "viber://chat?number=%2B" + nums[0].lstrip("+")},
+                           "why": "Open Nikola's chat by his phone number"})
+    if len(links) == 1 and len(nums) > 1:
+        return json.dumps({"command": "app.link", "args": {"url": "viber://chat?number=%2B" + nums[1].lstrip("+")},
+                           "why": f"{nums[0]} is not on Viber, so use his other number"})
+    if not re.search(r"app\.set .*: done", said):
+        return json.dumps({"command": "app.set", "args": {"target": "0/1", "text": message, "into": "message"},
+                           "why": "Type the message into his chat"})
+    if "app.commit" in said or "Not sent" in said:
+        return json.dumps({"stop": True, "answer": "The message is typed and waits for Send."})
+    return json.dumps({"command": "app.commit", "args": {"target": "0/2", "action": "send"}, "why": "Send it to Nikola"})
+
+
 def a_computer_step(body: dict) -> str:
     """One step of computer use: the whole goal as one vetted TextEdit action, then done. Enough for a
-    run to go from its first look through a step on the Mac to its end, as a real model's would."""
+    run to go from its first look through a step on the Mac to its end, as a real model's would. A goal
+    in Viber plays the chat instead (`a_viber_step`)."""
     said = " ".join(b.get("text") or "" for b in last_user_blocks(body) if b.get("type") == "text")
     goal = (re.search(r"Goal: (.*)", said) or [None, ""])[1].strip()
+    if "Rakuten Viber" in said:
+        return a_viber_step(said, goal)
     if re.search(r"app\.script .*: done", said):
         return json.dumps({"done": True, "answer": "A new TextEdit document now says: " + goal})
     return json.dumps({"command": "app.script", "args": {"script": "textedit.new", "fields": {"text": goal}},
@@ -3308,6 +3349,7 @@ def build_app(record_dir: str) -> FastAPI:
             (is_step_naming(body), "step-names-", step_names),
             (is_trial_step(body), "trial-step-", a_trial_step),
             (is_computer_step(body), "computer-step-", a_computer_step),
+            (is_chat_check(body), "chat-check-", a_chat_check),
             (is_filing(body), FILING_FILE, a_filing),
             (is_space_work(body), "space-work-", a_space_plan),
             (is_page_work(body), "page-work-", a_page_plan),

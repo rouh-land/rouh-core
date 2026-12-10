@@ -67,10 +67,10 @@
   let places = [];
   let phonesSeen = [];
 
-  function modeWords(c, m) {
+  function modeWords(c, m, p) {
     if (m === "off") return "Off";
     if (m === "allow") return "Allowed";
-    return c.kind === "write" ? "Ask, with Face ID" : "Ask each time";
+    return c.kind === "write" ? (p && p.platform === "macos" ? "On" : "Ask, with Face ID") : "Ask each time";
   }
   // A Mac's computer-use steps are kept in line with its apps' grants (Apps Rouh may use), never set one by one.
   const shownGroups = (d) => d.catalog.filter((g) => g.id !== "computer_use");
@@ -100,7 +100,8 @@
     if (!d) { slot.replaceChildren(el("p", { class: "dv-dim", text: `Loading what Rouh may ask this ${thing(p)}...` })); return; }
     if (d.error) { slot.replaceChildren(el("p", { class: "dv-said-bad", role: "alert", text: d.error })); return; }
     const canAsk = d.catalog.some((g) => g.commands.some((c) => c.name === "device.status"));
-    slot.replaceChildren(canAsk ? askRow(p) : "", p.platform === "macos" ? appsBlock(p) : "", actsBlock(p, d), grantsBlock(p, d));
+    slot.replaceChildren(canAsk ? askRow(p) : "", p.platform === "macos" ? appsBlock(p) : "",
+      p.platform === "macos" ? touchBlock(p) : "", actsBlock(p, d), grantsBlock(p, d));
   }
 
   // --- a Mac's apps, for computer use (rouh/computer_use.py, task 219) ------------------------------------
@@ -160,7 +161,7 @@
         "Apps Rouh may use ", el("span", { class: "dv-count", text: count })),
       !d ? el("p", { class: "dv-dim", text: "Loading the apps..." })
         : d.error ? el("p", { class: "dv-said-bad", role: "alert", text: d.error }) : [
-        el("p", { class: "dv-perm-note dv-apps-lead", text: "Read only: Rouh may look at the app's windows. Read and act: it may also click and type there. Ask Rouh in any chat, such as \u201cOpen TextEdit and write my shopping list\u201d. Sending, deleting, paying, submitting and saving over always wait for your Touch ID." }),
+        el("p", { class: "dv-perm-note dv-apps-lead", text: "Read only: Rouh may look at the app's windows. Read and act: it may also click and type there. Ask Rouh in any chat, such as \u201cOpen TextEdit and write my shopping list\u201d. Whether sending, deleting, submitting and saving over wait for your Touch ID is yours to set, below." }),
         d.online === false ? el("p", { class: "dv-dim", text: `${p.name} is not connected now. What you set here still counts: the Mac takes it the moment Rouh for Mac connects.` }) : null,
         d.accessibility === false ? el("p", { class: "dv-said-bad", role: "alert", text: "Rouh for Mac cannot see or press anything in apps yet. On the Mac: System Settings, Privacy & Security, Accessibility, turn on Rouh for Mac." }) : null,
         d.asked ? el("p", { class: "dv-dim", text: `The Mac did not list its running apps: ${d.asked}` }) : null,
@@ -188,6 +189,44 @@
     return box;
   }
 
+  // --- a Mac's Touch ID switches (rouh/computer_use.py, TOUCH_ID; Petar, 10 December 2026) ----------------
+  // One switch for each kind of step that commits; paying always asks. The data comes with the apps' answer.
+  const openTouch = new Set();
+  const ONOFF = { on: "Touch ID", off: "No Touch ID" };
+  async function setTouch(p, t, on) {
+    try {
+      const d = await call("POST", `/api/devices/phones/${encodeURIComponent(p.id)}/apps`, { touch_id: t.id, on });
+      const was = apps.get(p.id) || {};
+      apps.set(p.id, { ...was, touch_id: d.touch_id });
+      paint(p);
+      const s = document.getElementById(`dv-t-${p.id}-${t.id}-${on ? "on" : "off"}`); if (s) s.focus();
+      toast(d.said || `${t.words}: saved.`, () => setTouch(p, t, !on));
+    } catch (e) { toast(`Not saved: ${t.words} stays as it was. ${e.message}`); paint(p); }
+  }
+  function touchBlock(p) {
+    const d = apps.get(p.id);
+    const rows = (d && d.touch_id) || [];
+    const off = rows.filter((t) => !t.on);
+    const count = !d ? "loading" : d.error ? "could not load" : !rows.length ? "" :
+      !off.length ? `on for all ${rows.length}: sending, deleting, paying and more` : `off for ${off.map((t) => t.words.toLowerCase().replace(/^changing /, "")).join(", ")}`;
+    const box = el("details", { class: "dv-perms dv-touch", open: openTouch.has(p.id) },
+      el("summary", {}, "When Rouh asks for your Touch ID ", el("span", { class: "dv-count", text: count })),
+      !d ? el("p", { class: "dv-dim", text: "Loading..." }) : d.error ? el("p", { class: "dv-said-bad", role: "alert", text: d.error }) : [
+        el("p", { class: "dv-perm-note dv-apps-lead", text: `One switch for each kind of step that cannot be taken back, such as sending a message. On: Rouh stops first and your Mac and phone ask for your Touch ID or Face ID. Off: Rouh does it as soon as you ask, still only in the apps you allowed above.` }),
+        el("ul", { class: "dv-perm-list" }, ...rows.map((t) => {
+          const id = `dv-t-${p.id}-${t.id}`;
+          return el("li", { class: "dv-perm" },
+            el("div", { class: "dv-cmd-words", id: `${id}-l` }, t.words, t.locked ? el("span", { class: "dv-sub", text: "Always asks: spending money is yours to approve" }) : null),
+            t.locked ? el("span", { class: "dv-dim", text: "Touch ID" }) : el("div", { class: "dv-seg", role: "radiogroup", "aria-labelledby": `${id}-l` },
+              ...["on", "off"].map((x) => el("span", { class: "dv-seg-item" },
+                el("input", { type: "radio", name: id, id: `${id}-${x}`, value: x, checked: (x === "on") === t.on, onchange: () => setTouch(p, t, x === "on") }),
+                el("label", { for: `${id}-${x}`, text: ONOFF[x] })))));
+        })),
+        el("p", { class: "dv-perm-note", text: "A switch turned off reaches the Mac at Rouh's next step there. Rouh for Mac 0.5.13 or newer takes it; an older one still asks for Touch ID every time." })]);
+    box.addEventListener("toggle", () => { if (box.open) openTouch.add(p.id); else openTouch.delete(p.id); });
+    return box;
+  }
+
   function grantsBlock(p, d) {
     const groups = shownGroups(d);
     const box = el("details", { class: "dv-perms dv-cmds", open: openGrants.has(p.id) },
@@ -196,15 +235,17 @@
         el("h4", { id: `dv-cg-${p.id}-${g.id}`, text: g.words }),
         el("ul", { class: "dv-perm-list" }, ...g.commands.map((c) => {
           const id = `dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}`;
-          const m = d.grants[c.name] || "off";
-          const sub = c.kind === "write" ? "Always needs your Face ID on the phone" : c.screen ? "Needs you on the phone: you take, pick or tap" : "";
+          const raw = d.grants[c.name] || "off";
+          // On a Mac a change is allowed only through its Touch ID switch for folders (above): shown on its "ask" row.
+          const m = c.kind === "write" && raw === "allow" ? "ask" : raw;
+          const sub = c.kind === "write" ? (p.platform === "macos" ? (raw === "allow" ? "No Touch ID: you turned it off above" : "Needs your Touch ID, or Face ID on the phone") : "Always needs your Face ID on the phone") : c.screen ? "Needs you on the phone: you take, pick or tap" : "";
           return el("li", { class: "dv-perm" },
             el("div", { class: "dv-cmd-words", id: `${id}-l` }, c.words, sub ? el("span", { class: "dv-sub", text: sub }) : null),
             el("div", { class: "dv-seg", role: "radiogroup", "aria-labelledby": `${id}-l` }, ...c.modes.map((x) => {
               const rid = `${id}-${x}`;
               return el("span", { class: "dv-seg-item" },
                 el("input", { type: "radio", name: id, id: rid, value: x, checked: x === m, onchange: () => setMode(p, c, x, m) }),
-                el("label", { for: rid, text: modeWords(c, x) }));
+                el("label", { for: rid, text: modeWords(c, x, p) }));
             })));
         })))),
       el("p", { class: "dv-perm-note", text: "Allowed ones can run in the background without asking. The phone keeps its own signed copy of these and refuses anything not allowed there; the iPhone also asks you the first time each one is used." }));
@@ -271,8 +312,8 @@
       const d = cache.get(p.id); if (d) d.grants[c.name] = mode;
       paint(p);
       const s = document.getElementById(`dv-c-${p.id}-${c.name.replace(/[^a-z0-9]/gi, "-")}-${mode}`); if (s) s.focus();
-      toast(`${c.words}: ${modeWords(c, mode).toLowerCase()} on ${p.name}.`, () => setMode(p, c, was, mode));
-    } catch (e) { toast(`Not saved: ${c.words} stays ${modeWords(c, was).toLowerCase()}. ${e.message}`); paint(p); }
+      toast(`${c.words}: ${modeWords(c, mode, p).toLowerCase()} on ${p.name}.`, () => setMode(p, c, was, mode));
+    } catch (e) { toast(`Not saved: ${c.words} stays ${modeWords(c, was, p).toLowerCase()}. ${e.message}`); paint(p); }
   }
 
   async function askStatus(p) {
