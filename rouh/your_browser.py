@@ -264,10 +264,11 @@ def _shot(data) -> str:
 
 
 async def _on_say(rec: dict, frame: dict) -> None:
-    """The person told Rouh something in the side panel ("do this on this page"): a turn in General,
-    the way a message from Discord or iMessage is (`chat_apps.Hub`), answered back on the panel."""
-    from . import chat_apps, device_socket, runtime
-    from .tenancy import Identity
+    """The person told Rouh something in the old side panel's Tell Rouh box (extension 0.1.x, which knows
+    no chats): a turn of that panel session's own fork off General, never of General itself (Petar,
+    10 December 2026: "A chrome plugin shouldn't post in general. If chat is not defined, it should start a
+    new fork from the general. and have it's own chat for the session."), answered back on the panel."""
+    from . import panel_chats, runtime
 
     words = _short(frame.get("words"), 2000)
     ident = _short(frame.get("id"), 40)
@@ -275,30 +276,44 @@ async def _on_say(rec: dict, frame: dict) -> None:
         return
     url = str(frame.get("url") or "")[:1000]
     title = _short(frame.get("title"), 160)
-    if url:
-        # The panel names the tab by its title and address, not its number: a model that guessed a
-        # number got "That tab is closed" (task 220, step 220-07), so it is told where the number is.
-        words += (f"\n\n(Said in the Rouh side panel of my Chrome, about the tab \"{title or url}\" "
-                  f"({url}), which is now in Rouh's tab group: use your_browser on it. Its tab id is "
-                  f"the one at that address in your_browser's tabs; never guess a tab id.)")
-    who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
-    hub = runtime.chat_app_hub
-    owner = await asyncio.to_thread(hub.owner)
-    if owner is None or str(owner.user_id) != str(rec["user_id"]) or str(owner.org_id) != str(rec["org_id"]):
-        # General is the installation owner's conversation; nobody else's words go into it.
-        await asyncio.to_thread(device_socket.send_frame, rec["id"], {
+    if not await panel_chats._owner_ok(rec):
+        # Chats are the installation owner's; nobody else's words go into them.
+        await asyncio.to_thread(device_socket_send, rec["id"], {
             "type": "said", "id": ident,
             "text": "Talking to Rouh from the side panel works for the owner of this Rouh. Write in Rouh itself."})
         return
-    incoming = chat_apps.Incoming(app="browser", ident=rec["id"], name="Chrome", text=words,
-                                  message_id=ident, at=time.time())
     try:
-        async with hub._lock:
-            reply = await hub.ask(who, incoming)
+        chat, made = await asyncio.to_thread(panel_chats.session_chat, rec["id"])
+        if made:
+            await panel_chats._made(rec, chat)
+        turn = await panel_chats.ask_in(rec, chat, words, panel_chats._with_tab(words, url, title))
+        task = getattr(turn, "task", None)
+        if task is not None:
+            await asyncio.wait({task})
+        reply = await asyncio.to_thread(_answer_of, chat)
+        link = f"{runtime.chat_app_hub.public_url}/chat/{chat}" if runtime.chat_app_hub.public_url else ""
+        reply = (reply or "I could not answer that here. Ask again, or look in Rouh.") + (
+            f"\n\nThis panel's conversation is its own chat in Rouh: {link}" if link else "")
     except Exception:  # noqa: BLE001 - said on the panel, never silent
         log.exception("a side-panel message could not be answered")
         reply = "Something went wrong on Rouh's side while answering that. Ask again, here or in Rouh."
-    await asyncio.to_thread(device_socket.send_frame, rec["id"], {"type": "said", "id": ident, "text": reply})
+    await asyncio.to_thread(device_socket_send, rec["id"], {"type": "said", "id": ident, "text": reply})
+
+
+def device_socket_send(device_id: str, frame: dict) -> None:
+    from . import device_socket
+
+    device_socket.send_frame(device_id, frame)
+
+
+def _answer_of(chat: str) -> str:
+    """The last answer written in a chat, as plain words for the old panel."""
+    from . import runtime
+
+    for row in reversed(runtime.memory.transcript(chat, 6)):
+        if row.get("role") == "assistant" and not row.get("note") and str(row.get("text") or "").strip():
+            return str(row["text"]).strip()[:6000]
+    return ""
 
 
 def activity(user_id: str, org_id: str, device_id: str, most: int = 30) -> list[dict]:

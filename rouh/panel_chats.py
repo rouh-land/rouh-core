@@ -27,8 +27,16 @@ All of it rides on the device's own signed socket (`rouh/device_socket.py`), nev
   ``{"type": "chat_said", "id", "chat", "ok", "why"?}`` (a panel message taken, and which chat it
   went to).
 
-Only the owner of this Rouh may do any of it, the same rule as the panel's old "Tell Rouh", which
-went into General (`your_browser._on_say`, kept for extension 0.1.x).
+Only the owner of this Rouh may do any of it, the same rule as the panel's old "Tell Rouh"
+(`your_browser._on_say`, kept for extension 0.1.x).
+
+**Nothing from the extension is ever a turn in General.** Petar, 10 December 2026 (task 219): "A chrome
+plugin shouldn't post in general. If chat is not defined, it should start a new fork from the general. and
+have it's own chat for the session." So a panel message with no chat (0.2.x's Start new conversation, or
+the old Tell Rouh box of 0.1.x) starts a new fork off General (`fork_of_general`), and that fork is the
+panel's chat from then on: 0.2.x is told which chat it went to (`chat_said`) and pairs its tab with it,
+and 0.1.x's messages all go to the one fork its panel session has (`session_chat`). General itself is
+never offered in the panel's picker, never opened there, and a message aimed at it is refused with why.
 """
 from __future__ import annotations
 
@@ -59,6 +67,14 @@ TOOL_MOST = 1500
 HISTORY = 60
 RECENT = 15
 SEARCHED = 25
+#: The fork each browser's old Tell Rouh box (0.1.x) writes in, in `app_state`, as JSON {device: {"chat",
+#: "at"}}: kept across a restart of Rouh, and a fresh fork once the panel has been quiet this long.
+SESSION_KEY = "panel_session_forks"
+SESSION_QUIET = 6 * 3600
+GENERAL_REFUSED = ("Messages from the side panel never go into General. Press Start new conversation: "
+                   "it starts a chat of its own, off General.")
+GENERAL_NOT_HERE = ("General is not opened in the side panel. Continue another conversation, or start "
+                    "a new one, which comes off General as a chat of its own.")
 
 
 def watching(device_id: str) -> str:
@@ -174,6 +190,17 @@ def row_of(chat: dict, general: str) -> dict:
             "at": chat.get("updated_at"), "general": chat["id"] == general}
 
 
+def _general_forks(general: str, most: int = 40) -> list[dict]:
+    """General's newest forks, which no list of chats shows (they hang off General), so the ones the panel
+    started can be continued from it. From a thread."""
+    from . import conversations
+    from .models import ChatFork
+
+    ids = list(ChatFork.objects.filter(parent_id=general, cut_at__isnull=True)
+               .order_by("-created_at").values_list("chat_id", flat=True)[:most])
+    return [c for c in (conversations.chat(i) for i in ids) if c]
+
+
 def _matches(chat: dict, q: str) -> bool:
     """Whether a chat answers a search: its title, or its task's number or name."""
     words = " ".join([str(chat.get("title") or ""), str(chat.get("number") or ""),
@@ -182,14 +209,16 @@ def _matches(chat: dict, q: str) -> bool:
 
 
 def recent(q: str = "") -> dict:
-    """The chats the panel offers: General first, then the newest; or those a search finds. From a thread."""
+    """The chats the panel offers, newest first, or those a search finds; never General, which takes nothing
+    from the panel (Petar, 10 December 2026). From a thread."""
     from . import runtime
 
     general = runtime.memory.ensure_general()
-    rows = runtime.memory.chats()
+    rows = runtime.memory.chats() + _general_forks(general)
+    rows.sort(key=lambda r: float(r.get("updated_at") or 0), reverse=True)
     q = " ".join(str(q or "").split())[:120]
-    pool = [r for r in rows if _matches(r, q)] if q else [r for r in rows if r.get("id") == general] + rows
-    out, seen = [], set()
+    pool = [r for r in rows if _matches(r, q)] if q else rows
+    out, seen = [], {general}
     for c in pool:
         if c["id"] in seen:
             continue
@@ -281,6 +310,10 @@ async def on_open(rec: dict, frame: dict) -> None:
             await _send(rec, {"type": "chat", "chat": "", "gone": True, "transcript": [],
                               "why": "That is not a link to one of your chats in Rouh."})
             return
+    general = await asyncio.to_thread(_general)
+    if not asked or asked == general:
+        await _send(rec, {"type": "chat", "chat": asked, "gone": True, "transcript": [], "why": GENERAL_NOT_HERE})
+        return
     snap = await asyncio.to_thread(snapshot, asked)
     if snap is None:
         await _send(rec, {"type": "chat", "chat": asked, "gone": True, "transcript": [],
@@ -335,10 +368,104 @@ def _with_tabs(words: str, tabs: dict) -> str:
                     "your_browser's tabs; never guess a tab id. Never use a tab outside Rouh's tab group.)")
 
 
-async def on_say(rec: dict, frame: dict) -> None:
-    """What the person typed in the panel, into the chat it is showing (a new one for "" or "new")."""
-    from . import events, runtime, thoughts
+def _general() -> str:
+    from . import runtime
+
+    return runtime.memory.ensure_general()
+
+
+def fork_of_general() -> str:
+    """A new fork off General, as a panel's own chat: never a turn in General itself. From a thread.
+
+    General with nothing in it yet has nothing to carry, and a fork of nothing is a new chat (`forks.make`)."""
+    from . import forks, runtime
+
+    general = runtime.memory.ensure_general()
+    return forks.make(general) or runtime.memory.new_chat()
+
+
+def _sessions() -> dict:
+    from .models import AppState
+
+    raw = AppState.objects.filter(key=SESSION_KEY).values_list("value", flat=True).first() or ""
+    try:
+        got = json.loads(raw) if raw else {}
+    except ValueError:
+        got = {}
+    return got if isinstance(got, dict) else {}
+
+
+def _keep_sessions(all_: dict) -> None:
+    from .models import AppState
+
+    AppState.objects.bulk_create([AppState(key=SESSION_KEY, value=json.dumps(all_))], update_conflicts=True,
+                                 unique_fields=["key"], update_fields=["value"])
+
+
+def session_chat(device_id: str, now: float | None = None) -> tuple[str, bool]:
+    """The chat an old panel (0.1.x, which knows no chats) writes in, and whether it was made now: its
+    session's fork off General while that is still there and the panel was not quiet for `SESSION_QUIET`,
+    else a new fork off General. From a thread."""
+    from . import runtime
+
+    now = time.time() if now is None else now
+    all_ = _sessions()
+    had = all_.get(device_id) if isinstance(all_.get(device_id), dict) else None
+    general = runtime.memory.ensure_general()
+    if (had and had.get("chat") and had["chat"] != general and now - float(had.get("at") or 0) < SESSION_QUIET
+            and runtime.chat_is_there(had["chat"])):
+        chat, made = had["chat"], False
+    else:
+        chat, made = fork_of_general(), True
+    all_ = {k: v for k, v in all_.items() if isinstance(v, dict) and now - float(v.get("at") or 0) < 30 * 86400}
+    all_[device_id] = {"chat": chat, "at": now}
+    _keep_sessions(all_)
+    return chat, made
+
+
+async def _made(rec: dict, chat: str) -> None:
+    """A fork off General was made for a panel: on every screen's list of chats, and counted as a fork."""
+    from . import events, runtime
     from .tenancy import Identity
+
+    events.emit("chat.forked", who=Identity(user_id=rec["user_id"], org_id=rec["org_id"]), actor="person",
+                source="browser", chat_id=chat, object_type="chat", object_id=chat,
+                props={"from_chat": await asyncio.to_thread(_general), "way": "side_panel"})
+    await runtime.announce_chats()
+
+
+async def ask_in(rec: dict, chat: str, words: str, content: str):
+    """The person's words from the panel as a turn of `chat` (never General), on every screen showing it.
+    Returns the turn that answers it: a new one, or the one already running there that took the words."""
+    from . import events, runtime, thoughts
+    from .tenancy import SPEAKER, Identity
+
+    if chat == await asyncio.to_thread(_general):
+        raise ValueError("a side-panel message aimed at General")
+    who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
+    events.emit("chat.message_sent", who=who, actor="person", source="browser", chat_id=chat,
+                object_type="chat", object_id=chat, count=len(words),
+                props={"files": 0, "voice": False, "messages_n": 1})
+    running = runtime.Turns.of(chat)
+    steer = "s" + uuid.uuid4().hex[:12] if running is not None else ""
+    # On every screen in the chat (Rouh's own pages and this panel), as a message from another device is.
+    await runtime.Hub.mirror(None, "user", words, [], chat=chat, steer=steer)
+    speaker_was = SPEAKER.set(who)
+    how_was = thoughts.HOW.set("typed")
+    try:
+        await thoughts.keep_prefixed(who, words, chat)
+        if running is not None and running.wait_in(content, sid=steer, text=words, files=[], by=None):
+            return running
+        return await runtime.Turns.start(chat, content, asked_by=None, speak=False, answer_now=True)
+    finally:
+        thoughts.HOW.reset(how_was)
+        SPEAKER.reset(speaker_was)
+
+
+async def on_say(rec: dict, frame: dict) -> None:
+    """What the person typed in the panel, into the chat it is showing; for "" or "new" (Start new
+    conversation), a new fork off General, never General itself (Petar, 10 December 2026)."""
+    from . import runtime
 
     ident = str(frame.get("id") or "")[:40]
     words = str(frame.get("words") or "").replace("\r", "").strip()[:8000]
@@ -348,9 +475,13 @@ async def on_say(rec: dict, frame: dict) -> None:
         await _send(rec, {"type": "chat_said", "id": ident, "ok": False, "why": NOT_OWNER})
         return
     asked = str(frame.get("chat") or "")[:200]
-    if asked in ("", "new"):
-        chat = await asyncio.to_thread(runtime.memory.new_chat)
-        await runtime.announce_chats()
+    new = asked in ("", "new")
+    if new:
+        chat = await asyncio.to_thread(fork_of_general)
+        await _made(rec, chat)
+    elif asked == await asyncio.to_thread(_general):
+        await _send(rec, {"type": "chat_said", "id": ident, "ok": False, "chat": asked, "why": GENERAL_REFUSED})
+        return
     elif await asyncio.to_thread(runtime.chat_is_there, asked):
         chat = asked
     else:
@@ -358,37 +489,18 @@ async def on_say(rec: dict, frame: dict) -> None:
                           "why": "That chat is not there any more. Pick another one."})
         return
     _watching[rec["id"]] = chat
-    await _send(rec, {"type": "chat_said", "id": ident, "ok": True, "chat": chat,
-                      "new": asked in ("", "new")})
+    await _send(rec, {"type": "chat_said", "id": ident, "ok": True, "chat": chat, "new": new})
     url = str(frame.get("url") or "")[:1000]
     title = " ".join(str(frame.get("title") or "").split())[:160]
     tabs = frame.get("tabs")
     content = _with_tabs(words, tabs) if isinstance(tabs, dict) else _with_tab(words, url, title)
-    who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
-    events.emit("chat.message_sent", who=who, actor="person", source="browser", chat_id=chat,
-                object_type="chat", object_id=chat, count=len(words),
-                props={"files": 0, "voice": False, "messages_n": 1})
-    running = runtime.Turns.of(chat)
-    steer = "s" + uuid.uuid4().hex[:12] if running is not None else ""
-    # On every screen in the chat (Rouh's own pages and this panel), as a message from another device is.
-    await runtime.Hub.mirror(None, "user", words, [], chat=chat, steer=steer)
-    from .tenancy import SPEAKER
-
-    speaker_was = SPEAKER.set(who)
-    how_was = thoughts.HOW.set("typed")
     try:
-        await thoughts.keep_prefixed(who, words, chat)
-        if running is not None and running.wait_in(content, sid=steer, text=words, files=[], by=None):
-            return
-        await runtime.Turns.start(chat, content, asked_by=None, speak=False, answer_now=True)
+        await ask_in(rec, chat, words, content)
     except Exception:  # noqa: BLE001 - said on the panel, never silent
         log.exception("a side-panel message could not be answered in chat %s", chat)
         await _send(rec, {"type": "chat_live", "chat": chat, "m": {
             "type": "error", "chat": chat, "fatal": False, "at": time.time(),
             "message": "Something went wrong on Rouh's side while answering that. Ask again, here or in Rouh."}})
-    finally:
-        thoughts.HOW.reset(how_was)
-        SPEAKER.reset(speaker_was)
 
 
 async def on_tab_pairs(rec: dict, frame: dict) -> None:
@@ -472,4 +584,5 @@ def register() -> None:
     device_socket.on_event("tab_pairs", on_tab_pairs)
 
 
-__all__ = ["chat_id_in", "forward", "pairs_of", "recent", "register", "snapshot", "unpair", "watching"]
+__all__ = ["ask_in", "chat_id_in", "fork_of_general", "forward", "pairs_of", "recent", "register", "session_chat",
+           "snapshot", "unpair", "watching"]
