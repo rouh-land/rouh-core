@@ -1,14 +1,17 @@
-<section id="subscriptions" class="subscriptions" aria-labelledby="subscriptionsHeading" hidden>
-  <div class="subscriptions-head"><div><h3 id="subscriptionsHeading">Subscriptions</h3>
-    <p class="settings-help">Give long jobs a brain with your own plan.</p></div>
+{% if SUBSCRIPTIONS.may %}<section id="subscriptions" class="subscriptions" aria-labelledby="subscriptionsHeading">
+  <div class="subscriptions-head"><div><h3 id="subscriptionsHeading">Subscriptions and keys</h3>
+    <p class="settings-help">Claude, OpenAI or Google: give Rouh a brain with your own plan or key.</p></div>
     <button type="button" class="ctl small" id="subscriptionsRefresh">Refresh</button></div>
   <div class="subscription-grid">
-    <article class="subscription-card" data-provider="claude" aria-labelledby="subscriptionClaude">
+    {% if SUBSCRIPTIONS.worker %}<article class="subscription-card" data-provider="claude" aria-labelledby="subscriptionClaude">
       <h4 id="subscriptionClaude">Claude Code</h4><div class="subscription-body"><p role="status">Reading the worker's sign-in…</p></div>
     </article>
     <article class="subscription-card" data-provider="codex" aria-labelledby="subscriptionCodex">
       <h4 id="subscriptionCodex">Codex</h4><div class="subscription-body"><p role="status">Reading the worker's sign-in…</p></div>
+    </article>{% endif %}
+    <article class="subscription-card" data-provider="google" data-has="{{ SUBSCRIPTIONS.google|yesno:'1,' }}" aria-labelledby="subscriptionGoogle">
+      <h4 id="subscriptionGoogle">Google Gemini</h4><div class="subscription-body"><p role="status">Reading the Google key…</p></div>
     </article>
   </div>
-  <p class="settings-help">New jobs use the current sign-in. Existing jobs reload it before their next message; no manual restart is needed.</p>
-</section>
+  {% if SUBSCRIPTIONS.worker %}<p class="settings-help">Claude Code and Codex do the long jobs. New jobs use the current sign-in. Existing jobs reload it before their next message; no manual restart is needed.</p>{% endif %}
+</section>{% endif %}

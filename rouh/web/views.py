@@ -923,6 +923,28 @@ def _switch_for(request: HttpRequest):
     return on
 
 
+def _subscriptions_here(request: HttpRequest) -> dict:
+    """Which cards Connections' Subscriptions and keys has here, drawn from the first paint so the
+    menu under them never jumps: Google's key for whoever may change the keys, and the worker's
+    Claude Code and Codex sign-ins where this installation has them (`rouh/web/subscriptions.py`)."""
+    from . import claude_signin
+
+    try:
+        may = claude_signin._may(getattr(request, "user", None))
+    except Exception:
+        may = False
+    has = False
+    if may:
+        try:
+            from rouh import providerkeys
+
+            has = bool(providerkeys.typed_shown("google", str(who(request).org_id)).get("has"))
+        except Exception:
+            log.warning("subscriptions: the Google key was not read for the page", exc_info=True)
+    # Whether Google's key is there, so its card is drawn in its right shape before the answer comes.
+    return {"may": may, "worker": may and claude_signin.enabled(), "google": has}
+
+
 def _chats_need_key(request: HttpRequest) -> dict | None:
     """What the chat says while no AI service is connected here, with where to set one up; None
     once the chats can answer (`providerkeys.chat_setup`)."""
@@ -1521,6 +1543,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         # When the chats have no AI service at all, the standard chat says so in plain words, with
         # one button to set it up and what it costs (`providerkeys.chat_setup`, review 51).
         "CHATS_NEED_KEY": _chats_need_key(request),
+        # Connections' Subscriptions and keys: which of its cards are here.
+        "SUBSCRIPTIONS": _subscriptions_here(request),
         # Free Chat, the demo beside the eye: chats answered by a Claude Code session (`rouh/freechat.py`).
         "FREE_CHAT": _free_chat(),
         # Whether Rouh can hear and speak here: an ElevenLabs key. Without one the voice popup says

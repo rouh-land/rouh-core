@@ -7,7 +7,11 @@ const loading = new Set();
 const generations = {};
 /** What each card last drew, so a poll that brings nothing new leaves its buttons alone under a finger. */
 const drawn = {};
-const names = { claude: 'Claude Code', codex: 'Codex' };
+const names = { claude: 'Claude Code', codex: 'Codex', google: 'Google Gemini' };
+/** The cards that are sign-ins in the worker, polled; Google's is a key, read when the page opens and on Refresh. */
+const WORKER = ['claude', 'codex'];
+/** Cards answered 404: not on this installation, so not asked again until the page is loaded again. */
+const absent = new Set();
 const root = () => document.getElementById('subscriptions');
 function el(tag, text, cls) {
   const n = document.createElement(tag);
@@ -36,8 +40,58 @@ function field(text, input) { const n = el('label', text); n.append(input); retu
 function fact(list, title, text) {
   const row = el('div'); row.append(el('dt', title), el('dd', text)); list.append(row);
 }
-function show(provider, s) {
+/** Google's card: a key, not a plan. The same steps and the same check with Google as the first run's
+ * (`/setup/brain/google`), and kept as the organisation's own Google key, the one the Models page shows. */
+function showGoogle(card, s, pressed) {
+  const body = card.querySelector('.subscription-body');
+  // Refresh never wipes a key being typed; the card's own buttons always redraw it.
+  if (!pressed && card.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const old = /** @type {HTMLInputElement|null} */ (card.querySelector('input[name="key"]'));
+  const typed = pressed === 'kept' && old ? old.value : '';
+  body.replaceChildren();
+  if (!s.reached) { body.append(el('p', s.problem || 'The Google key could not be read. Press Refresh to try again.', 'subscription-warning')); return; }
+  const state = el('p', s.reading ? 'Reading the Google key…' : s.has ? (s.last4 ? 'Key saved, ending ' + s.last4 : 'Key saved') : 'No Google key yet', 'subscription-state');
+  state.setAttribute('role', 'status'); body.append(state);
+  // What the key is for, and the one place Gemini is then picked to answer (Models).
+  const what = el('p', s.has ? 'Next step: to have Gemini answer your chats, pick a Gemini model on ' :
+    'Add a key from Google AI Studio and Rouh\'s chats can answer with Google\'s Gemini models.', 'subscription-muted');
+  if (s.has) {
+    const models = el('a', 'Models'); models.href = '/anatomy/behaviour/models';
+    what.append(models, document.createTextNode('.'));
+  }
+  body.append(what);
+  if (s.has && s.source === 'server') body.append(el('p', 'This key is this server\'s own. A key saved here is used instead.', 'subscription-muted'));
+  const how = el('details', null, 'subscription-how'); how.open = !s.has;
+  how.append(el('summary', 'How to get a Google key'));
+  const steps = el('ol', null, 'subscription-steps');
+  const first = el('li'); first.append(el('b', 'Sign in. '), document.createTextNode('Open Google AI Studio and sign in with your Google account. '));
+  const open = el('a', 'Open Google AI Studio'); open.href = s.where || 'https://aistudio.google.com/apikey';
+  open.target = '_blank'; open.rel = 'noopener noreferrer'; first.append(open); steps.append(first);
+  [['Make the key. ', 'Press Create API key, and pick or make a project for it.'],
+   ['Copy it. ', 'It starts with AIza. Paste it in the box below.']].forEach(([b, t]) => {
+    const li = el('li'); li.append(el('b', b), document.createTextNode(t)); steps.append(li);
+  });
+  how.append(steps, el('p', 'A new key works free, with low daily limits. For more, press Set up billing beside the key in Google AI Studio: you then pay only for what Rouh uses.', 'subscription-muted'));
+  body.append(how);
+  const key = /** @type {HTMLInputElement} */ (el('input')); key.name = 'key'; key.type = 'password';
+  key.autocomplete = 'off'; key.spellcheck = false; key.placeholder = 'AIza…';
+  key.setAttribute('autocapitalize', 'none'); key.value = typed;
+  body.append(field(s.has ? 'Paste another Google key' : 'Your Google key', key));
+  const actions = el('div', null, 'subscription-actions');
+  const save = button('Check and save', () => {
+    if (!key.value.trim()) { key.focus(); return; }
+    act('google', {do: 'key', key: key.value});
+  }, true);
+  key.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
+  actions.append(save);
+  if (s.has && s.source === 'settings') actions.append(button('Remove', () => {
+    if (confirm('Remove the Google key? Rouh\'s chats stop using Gemini until a key is saved again.')) act('google', {do: 'remove', confirmed: true});
+  }));
+  body.append(actions);
+}
+function show(provider, s, pressed) {
   const card = root().querySelector('[data-provider="' + provider + '"]');
+  if (provider === 'google') { showGoogle(card, s, pressed); return; }
   const body = card.querySelector('.subscription-body');
   const oldCode = /** @type {HTMLInputElement|null} */ (card.querySelector('input[name="code"]'));
   const typed = oldCode ? oldCode.value : '';
@@ -161,13 +215,16 @@ async function fetchCard(provider, action) {
   return data;
 }
 async function load(provider) {
-  if (busy.has(provider) || loading.has(provider)) return;
+  if (busy.has(provider) || loading.has(provider) || absent.has(provider)) return;
   loading.add(provider);
   const generation = generations[provider] || 0;
   try {
     const s = await fetchCard(provider);
     if (generation !== (generations[provider] || 0)) return;
-    if (!s) return;
+    // A card this installation does not have (no worker sign-in here) is left out, not left reading.
+    const card = /** @type {HTMLElement|null} */ (root().querySelector('[data-provider="' + provider + '"]'));
+    if (card) card.hidden = !s;
+    if (!s) { absent.add(provider); return; }
     root().hidden = false; states[provider] = s; if (s.zone) states.zone = s.zone; show(provider, s);
   } catch (err) {
     root().hidden = false; show(provider, {reached:false, problem:err.message});
@@ -181,31 +238,43 @@ async function act(provider, action) {
   card.querySelectorAll('button').forEach(b => {b.disabled = true;});
   drawn[provider] = '';  // what is drawn now is the pressed state, so whatever comes back is drawn again
   const status = card.querySelector('.subscription-state');
-  if (status) status.textContent = {start:'Starting sign-in…',logout:'Signing out…',code:'Finishing sign-in…',cancel:'Cancelling sign-in…'}[action.do];
+  if (status) status.textContent = {start:'Starting sign-in…',logout:'Signing out…',code:'Finishing sign-in…',cancel:'Cancelling sign-in…',
+    key:'Checking with Google…',remove:'Removing the key…'}[action.do];
   try {
     const s = await fetchCard(provider, action);
     if (!s) return;
-    states[provider] = s; show(provider, s);
+    states[provider] = s; show(provider, s, 'done');
+    if (action.do === 'key' && s.has) {
+      const done = el('p', 'Done: Google accepted the key. Gemini is now there to pick on Models.', 'subscription-done');
+      done.setAttribute('role', 'status'); card.querySelector('.subscription-body').prepend(done);
+    }
     if (action.do === 'code' && s.signed_in) {
       // The end of the sign-in, said: the card alone changes too quietly to be sure it took.
       const done = el('p', s.long_lived ? 'Done: signed in for a year. Jobs use it from now on.' : 'Done: signed in. Jobs use it from now on.', 'subscription-done');
       done.setAttribute('role', 'status'); card.querySelector('.subscription-body').prepend(done);
     }
   } catch (err) {
-    show(provider, states[provider] || {reached:false});
+    drawn[provider] = '';
+    // A key Google refused stays in its box, to be corrected rather than pasted again.
+    show(provider, states[provider] || {reached:false}, 'kept');
     const note = el('p', err.message, 'subscription-warning'); note.setAttribute('role','alert');
     card.querySelector('.subscription-body').append(note);
   } finally { busy.delete(provider); }
 }
+/** The cards this installation has, as the page drew them (`SUBSCRIPTIONS` in `views.index`). */
+function here() { return WORKER.filter(p => root().querySelector('[data-provider="' + p + '"]')); }
 export function subscriptionsLoad() {
   if (!root()) return;
+  // Google's card is drawn whole at once, with or without a key as the page was told, so the screen does not jump when the answer comes.
+  const google = root().querySelector('[data-provider="google"]');
+  if (google && !states.google) showGoogle(google, {reached: true, has: !!(/** @type {HTMLElement} */ (google)).dataset.has, reading: true, source: 'settings'});
   if (!loaded) {
     loaded = true;
-    document.getElementById('subscriptionsRefresh').addEventListener('click', () => {load('claude'); load('codex');});
+    document.getElementById('subscriptionsRefresh').addEventListener('click', () => {here().forEach(load); load('google');});
     timer = setInterval(() => {
       if (!root().getClientRects().length || document.hidden) return;
-      load('claude'); load('codex');
+      here().forEach(load);
     }, 5000);
   }
-  load('claude'); load('codex');
+  here().forEach(load); load('google');
 }

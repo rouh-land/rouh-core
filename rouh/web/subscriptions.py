@@ -5,11 +5,14 @@ cross the worker boundary; authentication always completes in the vendors' flow.
 """
 import asyncio
 import json
+import logging
 
 from django.http import Http404, JsonResponse
 
 from rouh.one_client import OneRefused, OneUnavailable
 from . import claude_signin, codex_signin
+
+log = logging.getLogger("rouh.subscriptions")
 
 
 async def card(provider: str) -> dict:
@@ -29,7 +32,73 @@ async def card(provider: str) -> dict:
     return out
 
 
+#: Google beside Claude Code and Codex since 10 December 2026 (Petar, on this page: "but I don't see
+#: it here in connections", after Google was added to the first run's choice of a brain). It has no
+#: plan to sign in with: its card is a key, checked with Google the way the first run checks one
+#: (`firstrun.check_key`) and kept as the organisation's own Google key (`providerkeys.save`), the
+#: one the Models page shows. Its card needs no worker, so it is there on any installation.
+GOOGLE = "google"
+
+
+async def google_card(user) -> dict:
+    from rouh import providerkeys
+
+    org = str(user.org_id)
+    got = await asyncio.to_thread(providerkeys.typed_shown, GOOGLE, org)
+    return {"reached": True, "kind": "key", "has": bool(got.get("has")), "source": got.get("source", ""),
+            "last4": got.get("last4", ""), "saved_by": got.get("saved_by", ""),
+            "saved_at": got.get("saved_at"), "where": providerkeys.WHERE.get(GOOGLE, "")}
+
+
+async def google_endpoint(request):
+    from rouh import new_owner, providerkeys
+    from . import firstrun
+
+    user = await request.auser()
+    if request.method == "POST":
+        try:
+            body = json.loads(request.body)
+        except (ValueError, UnicodeDecodeError):
+            body = None
+        if not isinstance(body, dict):
+            return JsonResponse({"problem": "The request could not be read."}, status=400)
+        do = body.get("do")
+        by = str(getattr(user, "username", "") or "")
+        if do == "remove":
+            if body.get("confirmed") is not True:
+                return JsonResponse({"problem": "Confirm Remove first."}, status=400)
+            await asyncio.to_thread(providerkeys.save, str(user.org_id), GOOGLE, "", by=by)
+        elif do == "key":
+            raw = str(body.get("key") or "")
+            if len(raw) > 2000:
+                return JsonResponse({"problem": "That is not a Google key. Copy the key again from Google AI Studio."},
+                                    status=400)
+            own, key, _ = await asyncio.to_thread(new_owner.tidy, GOOGLE, raw, user)
+            if own in firstrun.COMPANIES and own != GOOGLE:
+                c = firstrun.COMPANIES[own]
+                return JsonResponse({"problem": f"That is {'an' if own in ('anthropic', 'openai') else 'a'} "
+                                                f"{c['name']} key. Google's keys start with AIza: copy one "
+                                                "from Google AI Studio."}, status=400)
+            shape = firstrun._shape(GOOGLE, key)
+            if shape:
+                return JsonResponse({"problem": shape}, status=400)
+            got = await firstrun.check_key(GOOGLE, key, user)
+            if got.state != "ok":
+                return JsonResponse({"problem": got.said or "Google did not take this key."}, status=400)
+            await asyncio.to_thread(providerkeys.save, str(user.org_id), GOOGLE, key, by=by)
+            log.info("connections: a working Google key was kept")
+        else:
+            return JsonResponse({"problem": "Choose Check and save, or Remove."}, status=400)
+    return JsonResponse(await google_card(user), headers={"Cache-Control": "no-store"})
+
+
 async def endpoint(request, provider):
+    if provider == GOOGLE:
+        if not claude_signin._may(await request.auser()):
+            raise Http404
+        if request.method not in ("GET", "POST"):
+            return JsonResponse({"problem": "Use GET or POST."}, status=405)
+        return await google_endpoint(request)
     if not claude_signin.enabled() or not claude_signin._may(request.user) or provider not in ("claude", "codex"):
         raise Http404
     if request.method not in ("GET", "POST"):

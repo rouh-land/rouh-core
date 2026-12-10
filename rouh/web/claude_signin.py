@@ -167,11 +167,13 @@ def keep_key(value: str, provider: str = "anthropic") -> None:
 
 
 def provider_of(key: str) -> str:
-    """Whose key this is, from how it starts: "anthropic", "openai", or "" for neither."""
+    """Whose key this is, from how it starts: "anthropic", "openai", "google", or "" for none."""
     if key.startswith("sk-ant-"):
         return "anthropic"
     if key.startswith("sk-"):
         return "openai"
+    if key.startswith("AIza"):
+        return "google"
     return ""
 
 
@@ -246,7 +248,22 @@ async def page(request: HttpRequest) -> HttpResponse:
                              chat_problem="Paste the whole key, in one piece.")
             if not provider:
                 return _page(request, await _status(), http=400, chat_problem=(
-                    "That is not an Anthropic key (it starts sk-ant-) or an OpenAI key (it starts sk-)."))
+                    "That is not an Anthropic key (it starts sk-ant-), an OpenAI key (it starts sk-) "
+                    "or a Google key (it starts AIza)."))
+            if provider == "google":
+                # Google's is the organisation's own key, checked with Google first, the way the first
+                # run and Connections keep it (`firstrun.check_key`, `providerkeys.save`).
+                from rouh import providerkeys
+                from . import firstrun
+
+                user = await request.auser()
+                got = await firstrun.check_key("google", key, user)
+                if got.state != "ok":
+                    return _page(request, await _status(), http=400, chat_problem=got.said)
+                await asyncio.to_thread(providerkeys.save, str(user.org_id), "google", key,
+                                        by=str(getattr(user, "username", "") or ""))
+                log.info("first run: a Google key for the chats was kept from %s", client_ip(request))
+                return HttpResponseRedirect(PATH + "#chats", status=303)
             await asyncio.to_thread(keep_key, key, provider)
             log.info("first run: an %s key for the chats was kept from %s", CHAT_KEYS[provider][3], client_ip(request))
             return HttpResponseRedirect(PATH + "#chats", status=303)

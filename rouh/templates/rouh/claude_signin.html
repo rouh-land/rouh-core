@@ -83,15 +83,15 @@
  <section class="chats" id="chats" aria-labelledby="chatsTitle">
   <h3 id="chatsTitle">Rouh's own chats</h3>{% if chats_key and not chat_problem %}
   <p class="good">Rouh's chats answer with your {{ chats_key }} key.</p>{% else %}
-  <p>Your Claude account signs in Claude Code only. Rouh's own chats need an Anthropic or OpenAI API key, billed by what they use. Claude Code stays on your account.</p>{% if chat_problem %}
+  <p>Your Claude account signs in Claude Code only. Rouh's own chats need an Anthropic, OpenAI or Google API key, billed by what they use. Claude Code stays on your account.</p>{% if chat_problem %}
   <div class="bad" role="alert"><p>{{ chat_problem }}</p></div>{% endif %}
   <form method="post" action="/setup/claude#chats" class="field">
    {% csrf_token %}<input type="hidden" name="do" value="chat_key">
-   <label for="chatKey">Anthropic or OpenAI API key</label>
+   <label for="chatKey">Anthropic, OpenAI or Google API key</label>
    <input id="chatKey" name="key" type="password" autocomplete="off" spellcheck="false" required>
    <button type="submit">Save the key for chats</button>
   </form>
-  <p>Make one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a> or <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com</a>.</p>{% endif %}
+  <p>Make one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a>, <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com</a> or <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</p>{% endif %}
  </section>
 {% endif %}
 {% if state == "signed_in" %}

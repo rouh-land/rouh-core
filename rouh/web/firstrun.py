@@ -1259,7 +1259,9 @@ def _bad_key(exc: BaseException) -> bool:
     """Google answers a key it does not know with 400 "API key not valid", not with 401."""
     from rouh import llm
 
-    return _status(exc) == 400 and "api key not valid" in llm.failure(exc).lower()
+    said = llm.failure(exc).lower()
+    # The OpenAI-shaped client sometimes keeps only the second sentence, "Please pass a valid API key".
+    return _status(exc) == 400 and ("api key not valid" in said or "pass a valid api key" in said)
 
 
 def _model_list_failure(company: str, exc: BaseException) -> Check:
