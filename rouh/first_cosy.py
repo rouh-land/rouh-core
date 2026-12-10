@@ -11,8 +11,8 @@ in the page (the night 68 part of `rouh/static/app/new_here.js`):
   it is, whether Rouh reads the chat it came from, and that what you write stays here, with Back to
   that chat and Got it. It does not come again on this device.
 - **Fold the answers, to skim a long chat** (`fold_answers`, you ask for it). Over a chat with
-  three or more long answers, First lines only shows the first lines of each; an answer pressed
-  opens whole, and Whole answers brings them all back.
+  three or more long answers, First lines only in the chat's three dots shows the first lines of
+  each; an answer pressed opens whole, and Whole answers there brings them all back.
 - **Write in a bigger box** (`big_box`, changes how you work). Once what you type runs past four
   lines, Bigger box opens the same words in a box that fills the chat, with Send and Smaller.
 

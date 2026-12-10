@@ -11,8 +11,9 @@ in the page (the night 67 part of `rouh/static/app/new_here.js`):
 - **Rouh answered in the chat you left** (`left_chat`, shows up by itself). When an answer finishes
   in a chat you have left for another, a notice says so, with the chat's name and Open it.
 - **Go to a day in this chat** (`chat_days`, you ask for it). Over a chat whose messages span more
-  than one day, Days lists each day with how many messages; a day picked is scrolled to and marked.
-- **Carry this chat to your phone** (`phone_qr`, changes how you work). At a desk, On your phone
+  than one day, the Days tab of Find in this chat lists each day with how many messages; a day
+  picked is scrolled to and marked.
+- **Carry this chat to your phone** (`phone_qr`, changes how you work). At a desk, QR over the chat
   shows a QR code of this chat's address (`qr`), drawn here, which a phone's camera opens.
 
 The page is told which are on in `#rouhFirstSnug` (`for_page`) and reports each use through

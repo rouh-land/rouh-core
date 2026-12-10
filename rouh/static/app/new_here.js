@@ -30,6 +30,7 @@ import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
 import { threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
 import { S, send } from 'app/socket.js';
+import { shared } from 'app/shared.js';
 
 /** @type {{on: string[]}} */
 var HERE = (function () {
@@ -2439,18 +2440,29 @@ function findEnds() {
 
 /** Which of the Find sheet's two tabs is open: Search, or List messages (on a phone, where the tabs show).
  * @param {string} which */
+/** Which of Find's tabs shows: Search, List messages, or Days (Petar, 10 December 2026: "days should go in
+ * search"). @param {string} which */
 function findTab(which) {
   var panel = $('chatFind');
   if (!panel) return;
-  var list = which === 'list';
-  panel.setAttribute('data-tab', list ? 'list' : 'find');
-  var tf = $('chatFindTabFind'), tl = $('chatFindTabList');
-  if (tf) { tf.setAttribute('aria-selected', String(!list)); tf.tabIndex = list ? -1 : 0; }
-  if (tl) { tl.setAttribute('aria-selected', String(list)); tl.tabIndex = list ? 0 : -1; }
+  var dt = $('chatFindTabDays');
+  if (which === 'days' && (!dt || dt.hidden)) which = 'find';
+  var list = which === 'list', days = which === 'days';
+  panel.setAttribute('data-tab', list || days ? which : 'find');
+  [['chatFindTabFind', 'find'], ['chatFindTabList', 'list'], ['chatFindTabDays', 'days']].forEach(function (pair) {
+    var t = $(pair[0]);
+    if (!t) return;
+    var on = (pair[1] === which) || (pair[1] === 'find' && !list && !days);
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  });
   var pl = $('chatFindListPane');
   if (pl) pl.hidden = !list;
-  if (list) {
-    findListDraw();
+  var pd = $('chatFindDaysPane');
+  if (pd) pd.hidden = !days;
+  if (list) findListDraw();
+  if (days) daysDraw();
+  if (list || days) {
     var q = /** @type {HTMLInputElement | null} */ ($('chatFindQ'));
     if (q && document.activeElement === q) q.blur();
   }
@@ -2473,14 +2485,26 @@ function findListDraw() {
     go.type = 'button';
     go.addEventListener('click', function () {
       findClose();
-      q.turn.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      q.turn.classList.remove('kept-flash');
-      void (/** @type {HTMLElement} */ (q.turn)).offsetWidth;
-      q.turn.classList.add('kept-flash');
+      findLand(/** @type {HTMLElement} */ (q.turn), 'kept-flash');
       calmUsed('my_questions', 'jumped', q.words.slice(0, 60));
     });
     li.appendChild(go);
     ul.appendChild(li);
+  });
+}
+
+/** Goes to a message picked in Find, once Find has closed, and marks it so it can be seen where it landed.
+ * Until 10 December 2026 the chat, still following its end, pulled itself straight back down, so neither Days
+ * nor List messages moved it at all.
+ * @param {HTMLElement} turn @param {string} mark */
+function findLand(turn, mark) {
+  window.requestAnimationFrame(function () {
+    // Going up to it is the reader moving: the chat stops following its end, or it is pulled straight back.
+    shared.stick = false;
+    turn.scrollIntoView({ block: 'start' });
+    turn.classList.remove(mark);
+    void turn.offsetWidth;
+    turn.classList.add(mark);
   });
 }
 
@@ -2550,7 +2574,16 @@ if (warmOn('chat_find')) {
     var done = el('button', 'warm-find-done', 'Done');
     done.type = 'button';
     done.title = 'Close Find (Escape)';
-    tabs.append(tf, tl, done);
+    // Days, the days this chat was written on, to go to one: shown when it was written on two or more.
+    var td = el('button', 'warm-find-tab', 'Days');
+    td.type = 'button';
+    td.id = 'chatFindTabDays';
+    td.setAttribute('role', 'tab');
+    td.setAttribute('aria-selected', 'false');
+    td.setAttribute('aria-controls', 'chatFindDaysPane');
+    td.tabIndex = -1;
+    td.hidden = true;
+    tabs.append(tf, tl, td, done);
     var box = el('div', 'warm-find-box');
     var clear = el('button', 'warm-find-clear');
     clear.type = 'button';
@@ -2596,7 +2629,16 @@ if (warmOn('chat_find')) {
     forksUl.id = 'chatFindForkList';
     forksUl.setAttribute('aria-label', 'Side chats named with these words');
     forksBox.append(el('p', 'warm-find-forks-say', 'Side chats with it in their name'), forksUl);
-    panel.append(tabs, box, count, up, down, x, whereLine, forksBox, listPane);
+    var daysPane = el('div', 'warm-find-listpane');
+    daysPane.id = 'chatFindDaysPane';
+    daysPane.setAttribute('role', 'tabpanel');
+    daysPane.setAttribute('aria-labelledby', 'chatFindTabDays');
+    daysPane.hidden = true;
+    var daysUl = el('ul', 'warm-find-list');
+    daysUl.id = 'chatDaysList';
+    daysUl.setAttribute('aria-label', 'Days in this chat, newest first');
+    daysPane.append(el('p', 'warm-find-list-say'), daysUl);
+    panel.append(tabs, box, count, up, down, x, whereLine, forksBox, listPane, daysPane);
     tr.parentNode.insertBefore(bar, tr);
     tr.parentNode.insertBefore(panel, tr);
     // The chat Find was opened in: it searches that chat, so it closes when another chat is opened.
@@ -2604,6 +2646,7 @@ if (warmOn('chat_find')) {
     b.addEventListener('click', function () {
       if (!panel.hidden) { findClose(); return; }
       openedIn = CHATS.active || '';
+      findDaysTab();
       panel.hidden = false;
       b.setAttribute('aria-expanded', 'true');
       q.focus();
@@ -2637,20 +2680,25 @@ if (warmOn('chat_find')) {
     });
     tf.addEventListener('click', function () { findTab('find'); q.focus(); });
     tl.addEventListener('click', function () { findTab('list'); });
+    td.addEventListener('click', function () { findTab('days'); });
     tabs.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       var t = e.target instanceof Element ? e.target : null;
       if (!t || !t.classList.contains('warm-find-tab')) return;
       e.preventDefault();
-      var next = t === tf ? tl : tf;
-      findTab(next === tl ? 'list' : 'find');
+      var all = [tf, tl, td].filter(function (x) { return !x.hidden; });
+      var next = all[(all.indexOf(/** @type {any} */ (t)) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+      findTab(next === tl ? 'list' : next === td ? 'days' : 'find');
       next.focus();
     });
     panel.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !panel.hidden && e.target !== q) { e.preventDefault(); e.stopPropagation(); findClose(); }
     });
     var draw = function () {
-      bar.hidden = tr.querySelectorAll('.turn').length < FIND_FEWEST && panel.hidden;
+      // A short chat written on two days still has Find, for its Days tab.
+      bar.hidden = tr.querySelectorAll('.turn').length < FIND_FEWEST && panel.hidden
+        && !(snugOn('chat_days') && daysHere().length >= 2);
+      if (!panel.hidden) findDaysTab();
       // Next to Your questions, where that is shown, rather than a bar of its own.
       var myq = $('myQuestions');
       if (myq && !myq.hidden) { if (b.parentNode !== myq) myq.insertBefore(b, myq.firstChild); bar.hidden = true; }
@@ -3504,36 +3552,39 @@ function daysHere() {
   return out;
 }
 
-function daysClose() {
-  var list = $('chatDaysList');
-  var b = $('chatDaysBtn');
-  if (list) list.hidden = true;
-  if (b) b.setAttribute('aria-expanded', 'false');
+/** Find's Days tab, shown while chat_days is on and the chat was written on two or more days, with how many. */
+function findDaysTab() {
+  var t = $('chatFindTabDays');
+  if (!t) return;
+  var n = snugOn('chat_days') ? daysHere().length : 0;
+  t.hidden = n < 2;
+  t.textContent = 'Days (' + n + ')';
+  t.setAttribute('aria-label', 'Days: this chat was written on ' + n + ' days');
+  var panel = $('chatFind');
+  if (t.hidden && panel && panel.getAttribute('data-tab') === 'days') findTab('find');
 }
 
+/** The days, in Find's Days tab: newest first, each going to its first message. */
 function daysDraw() {
-  var list = $('chatDaysList');
-  if (!list) return;
+  var ul = $('chatDaysList');
+  if (!ul) return;
   var days = daysHere();
-  list.textContent = '';
-  list.appendChild(el('p', 'fond-files-say', 'This chat was written on ' + days.length + ' days. Press one to go to its first message.'));
-  var ul = el('ul', 'fond-files-ul');
+  var say = ul.previousElementSibling;
+  if (say) say.textContent = 'This chat was written on ' + days.length + ' days. Press one to go to its first message.';
+  ul.textContent = '';
   days.slice().reverse().forEach(function (d) {
-    var li = el('li', null, '');
-    var b = el('button', 'fond-file snug-day', '');
+    var li = el('li');
+    var b = el('button', 'warm-find-msg warm-find-day', '');
     b.type = 'button';
-    b.append(el('span', 'fond-file-name', d.words), el('span', 'fond-file-who', d.count === 1 ? '1 message' : d.count + ' messages'));
+    b.append(el('span', 'warm-find-day-name', d.words), el('span', 'warm-find-day-n', d.count === 1 ? '1 message' : d.count + ' messages'));
     b.addEventListener('click', function () {
-      daysClose();
-      d.first.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      d.first.classList.add('fond-file-here');
-      window.setTimeout(function () { d.first.classList.remove('fond-file-here'); }, 2600);
+      findClose();
+      findLand(d.first, 'kept-flash');
       snugUsed('chat_days', 'went', d.words + ', ' + d.count + ' of ' + days.length + ' days');
     });
     li.appendChild(b);
     ul.appendChild(li);
   });
-  list.appendChild(ul);
 }
 
 /** Whether this is a desk: a phone has no use for a code to carry the chat to a phone. */
@@ -3576,7 +3627,9 @@ function snugListPlace(bar, list, most) {
   list.style.width = Math.max(200, Math.min(most, Math.round(end - start))) + 'px';
 }
 
-if (snugOn('chat_days') || snugOn('phone_qr')) {
+// Days is a tab of Find (`findDaysTab`), and this row holds only QR (Petar, 10 December 2026: "days should go in
+// search ... on your phone stays and rename it to QR").
+if (snugOn('phone_qr')) {
   (function () {
     var tr = $('transcript');
     if (!tr || !tr.parentNode) return;
@@ -3584,110 +3637,65 @@ if (snugOn('chat_days') || snugOn('phone_qr')) {
     bar.id = 'snugBar';
     bar.hidden = true;
     tr.parentNode.insertBefore(bar, tr);
-    /** @type {HTMLElement | null} */
-    var days = null;
-    /** @type {HTMLElement | null} */
-    var dlist = null;
-    if (snugOn('chat_days')) {
-      days = el('button', 'ctl small', 'Days');
-      days.id = 'chatDaysBtn';
-      /** @type {HTMLButtonElement} */ (days).type = 'button';
-      days.title = 'The days this chat was written on, to go to one';
-      days.setAttribute('aria-expanded', 'false');
-      days.setAttribute('aria-controls', 'chatDaysList');
-      dlist = el('div', 'calm-myq-list fond-files');
-      dlist.id = 'chatDaysList';
-      dlist.setAttribute('role', 'region');
-      dlist.setAttribute('aria-label', 'Days in this chat');
-      dlist.hidden = true;
-      bar.append(days, dlist);
-      var dl = dlist;
-      days.addEventListener('click', function () {
-        if (!dl.hidden) { daysClose(); return; }
-        daysDraw();
-        dl.hidden = false;
-        snugListPlace(bar, dl, 360);
-        /** @type {HTMLElement} */ (days).setAttribute('aria-expanded', 'true');
-        var first = /** @type {HTMLElement | null} */ (dl.querySelector('.fond-file'));
-        if (first) first.focus();
-      });
-    }
-    /** @type {HTMLElement | null} */
-    var phone = null;
-    /** @type {HTMLElement | null} */
-    var plist = null;
-    if (snugOn('phone_qr')) {
-      phone = el('button', 'ctl small', 'On your phone');
-      phone.id = 'phoneQrBtn';
-      /** @type {HTMLButtonElement} */ (phone).type = 'button';
-      phone.title = 'A code your phone\'s camera reads, to open this chat there';
-      phone.setAttribute('aria-expanded', 'false');
-      phone.setAttribute('aria-controls', 'phoneQrBox');
-      plist = el('div', 'calm-myq-list snug-qr');
-      plist.id = 'phoneQrBox';
-      plist.setAttribute('role', 'region');
-      plist.setAttribute('aria-label', 'This chat on your phone');
-      plist.hidden = true;
-      bar.append(phone, plist);
-      var pl = plist;
-      phone.addEventListener('click', function () {
-        if (!pl.hidden) { pl.hidden = true; /** @type {HTMLElement} */ (phone).setAttribute('aria-expanded', 'false'); return; }
-        daysClose();
-        var path = location.pathname + location.search;
-        pl.textContent = '';
-        var img = /** @type {HTMLImageElement} */ (el('img', 'snug-qr-pic'));
-        img.alt = 'A QR code of this chat\'s address';
-        fetch('/api/first-snug/qr?path=' + encodeURIComponent(path), { credentials: 'same-origin' })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (got) {
-            if (got && got.qr) { img.src = got.qr; if (got.address) addr.textContent = got.address; return; }
-            img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.'));
-          })
-          .catch(function () { img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.')); });
-        var addr = el('p', 'snug-qr-addr', location.origin + path);
-        pl.append(el('p', 'snug-qr-head', 'Open this chat on your phone'), img,
-          el('p', 'fond-files-say', 'Point your phone\'s camera at the code and press the link it shows. Sign in there once if it asks; you land in this same chat.'),
-          addr);
-        // An address only this computer knows cannot be opened from a phone: say so rather than let the code fail there.
-        if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
-          pl.appendChild(el('p', 'fond-files-say snug-qr-local', 'This is this computer\'s own address, which a phone cannot open. Open Rouh by its usual address here, and the code will work.'));
-        }
-        pl.hidden = false;
-        snugListPlace(bar, pl, 300);
-        /** @type {HTMLElement} */ (phone).setAttribute('aria-expanded', 'true');
-        snugUsed('phone_qr', 'shown', path.slice(0, 80));
-      });
-    }
-    var close = function () {
-      daysClose();
-      if (plist) { plist.hidden = true; if (phone) phone.setAttribute('aria-expanded', 'false'); }
-    };
+    var phone = el('button', 'ctl small', 'QR');
+    phone.id = 'phoneQrBtn';
+    /** @type {HTMLButtonElement} */ (phone).type = 'button';
+    phone.title = 'A QR code your phone\'s camera reads, to open this chat there';
+    phone.setAttribute('aria-label', 'QR code: open this chat on your phone');
+    phone.setAttribute('aria-expanded', 'false');
+    phone.setAttribute('aria-controls', 'phoneQrBox');
+    var pl = el('div', 'calm-myq-list snug-qr');
+    pl.id = 'phoneQrBox';
+    pl.setAttribute('role', 'region');
+    pl.setAttribute('aria-label', 'This chat on your phone');
+    pl.hidden = true;
+    bar.append(phone, pl);
+    var close = function () { pl.hidden = true; phone.setAttribute('aria-expanded', 'false'); };
+    phone.addEventListener('click', function () {
+      if (!pl.hidden) { close(); return; }
+      var path = location.pathname + location.search;
+      pl.textContent = '';
+      var img = /** @type {HTMLImageElement} */ (el('img', 'snug-qr-pic'));
+      img.alt = 'A QR code of this chat\'s address';
+      fetch('/api/first-snug/qr?path=' + encodeURIComponent(path), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (got) {
+          if (got && got.qr) { img.src = got.qr; if (got.address) addr.textContent = got.address; return; }
+          img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.'));
+        })
+        .catch(function () { img.replaceWith(el('p', 'fond-files-say', 'The code could not be drawn just now. Type the address below on your phone instead.')); });
+      var addr = el('p', 'snug-qr-addr', location.origin + path);
+      pl.append(el('p', 'snug-qr-head', 'Open this chat on your phone'), img,
+        el('p', 'fond-files-say', 'Point your phone\'s camera at the code and press the link it shows. Sign in there once if it asks; you land in this same chat.'),
+        addr);
+      // An address only this computer knows cannot be opened from a phone: say so rather than let the code fail there.
+      if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
+        pl.appendChild(el('p', 'fond-files-say snug-qr-local', 'This is this computer\'s own address, which a phone cannot open. Open Rouh by its usual address here, and the code will work.'));
+      }
+      pl.hidden = false;
+      snugListPlace(bar, pl, 300);
+      phone.setAttribute('aria-expanded', 'true');
+      snugUsed('phone_qr', 'shown', path.slice(0, 80));
+    });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      var open = (dlist && !dlist.hidden) || (plist && !plist.hidden);
-      if (!open) return;
+      if (e.key !== 'Escape' || pl.hidden) return;
       e.preventDefault();
-      var back = dlist && !dlist.hidden ? days : phone;
       close();
-      if (back) back.focus();
+      phone.focus();
     }, true);
     document.addEventListener('pointerdown', function (e) {
       if (e.target instanceof Node && !bar.contains(e.target)) close();
     }, true);
     var draw = function () {
-      var n = days ? daysHere().length : 0;
-      if (days) days.hidden = n < 2;
-      if (days) days.textContent = 'Days (' + n + ')';
-      var desk = snugDesk() && !!(CHATS && CHATS.active);
-      if (phone) phone.hidden = !desk;
-      bar.hidden = !(days && !days.hidden) && !(phone && !phone.hidden);
+      phone.hidden = !(snugDesk() && !!(CHATS && CHATS.active));
+      bar.hidden = phone.hidden;
       if (bar.hidden) close();
       snugPlace(bar);
     };
     var later = 0;
     var soon = function () { window.clearTimeout(later); later = window.setTimeout(draw, 400); };
     new MutationObserver(function (list) {
-      // Its own lists opening are not the chat changing.
+      // Its own box opening is not the chat changing.
       if (list.every(function (m) { return bar.contains(/** @type {Node} */ (m.target)); })) return;
       soon();
     }).observe(tr.parentNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -3870,21 +3878,26 @@ function foldLong() {
   return out;
 }
 
+// First lines only is an item of the chat's three dots, not a pill over the chat (Petar, 10 December 2026:
+// "first lines only should go in the chat context menu with ..."). Shown over a chat with enough long
+// answers to fold, and while they are folded, as Whole answers, the way back.
 if (cosyOn('fold_answers')) {
   (function () {
     var tr = $('transcript');
-    if (!tr || !tr.parentNode) return;
-    var bar = el('div', 'calm-myq fond-files-bar snug-bar cosy-bar');
-    bar.id = 'cosyFoldBar';
-    bar.hidden = true;
-    var b = el('button', 'ctl small', 'First lines only');
+    var menu = $('chatMenu');
+    if (!tr || !menu) return;
+    var b = el('button', 'menu-item', 'First lines only');
     b.type = 'button';
     b.id = 'foldAnswersBtn';
+    b.setAttribute('role', 'menuitem');
+    b.setAttribute('data-icon', 'list');
     b.title = 'Show only the first lines of each long answer, to skim this chat; press an answer to read it whole';
-    b.setAttribute('aria-label', 'Show only the first lines of each long answer');
-    b.setAttribute('aria-pressed', 'false');
-    bar.appendChild(b);
-    tr.parentNode.insertBefore(bar, tr);
+    b.hidden = true;
+    var rule = $('deleteChatRule');
+    menu.insertBefore(b, rule && rule.parentNode === menu ? rule : null);
+    var RM = /** @type {any} */ (window).RouhMenu;
+    if (RM && RM.dress) RM.dress(menu);
+    var words = function (/** @type {string} */ w) { if (RM && RM.label) RM.label(b, w); else b.textContent = w; };
     var folded = false;
     var fold = function (/** @type {boolean} */ on) {
       folded = on;
@@ -3900,9 +3913,9 @@ if (cosyOn('fold_answers')) {
         if (on) { body.tabIndex = 0; body.title = 'Press to read this answer whole'; }
         else { body.removeAttribute('tabindex'); body.removeAttribute('title'); }
       });
-      b.textContent = on ? 'Whole answers' : 'First lines only';
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.setAttribute('aria-label', on ? 'Show every answer whole again' : 'Show only the first lines of each long answer');
+      words(on ? 'Whole answers' : 'First lines only');
+      b.title = on ? 'Show every answer whole again'
+        : 'Show only the first lines of each long answer, to skim this chat; press an answer to read it whole';
     };
     b.addEventListener('click', function () {
       var top = null;
@@ -3927,36 +3940,20 @@ if (cosyOn('fold_answers')) {
     };
     tr.addEventListener('click', openOne, true);
     tr.addEventListener('keydown', openOne, true);
-    var place = function () {
-      bar.style.right = '';
-      if (bar.hidden || getComputedStyle(bar).position !== 'absolute' || !bar.offsetParent) return;
-      var left = Infinity;
-      ['myQuestions', 'chatFindBar', 'chatFilesBar', 'snugBar'].forEach(function (id) {
-        var other = $(id);
-        if (!other || other.hidden || other.parentNode !== bar.parentNode || getComputedStyle(other).position !== 'absolute') return;
-        other.querySelectorAll(':scope > .ctl, :scope > button').forEach(function (x) {
-          var r = x.getBoundingClientRect();
-          if (r.width) left = Math.min(left, r.left);
-        });
-      });
-      if (left === Infinity) return;
-      bar.style.right = Math.max(8, Math.round(bar.offsetParent.getBoundingClientRect().right - left + 6)) + 'px';
-    };
     var lastChat = '';
     var draw = function () {
       var chat = CHATS && CHATS.active || '';
       if (chat !== lastChat) { lastChat = chat; if (folded) fold(false); }
-      bar.hidden = !folded && foldLong().length < FOLD_MANY;
-      // After the other pills have placed themselves.
-      window.setTimeout(place, 60);
+      b.hidden = !folded && foldLong().length < FOLD_MANY;
     };
     var later = 0;
-    new MutationObserver(function (list) {
-      if (list.every(function (m) { return bar.contains(/** @type {Node} */ (m.target)); })) return;
+    new MutationObserver(function () {
       window.clearTimeout(later);
       later = window.setTimeout(function () { draw(); if (folded) fold(true); }, 450);
-    }).observe(tr.parentNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    window.addEventListener('resize', function () { window.setTimeout(place, 80); });
+    }).observe(tr, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    // Counted again as the menu opens, so it is right whatever changed since.
+    var dots = $('chatMenuBtn');
+    if (dots) dots.addEventListener('pointerdown', draw, true);
     draw();
   }());
 }

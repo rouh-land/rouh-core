@@ -13819,7 +13819,7 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 }
 .warm-find-clear:hover > span { background: var(--dim); color: var(--bg); }
 /* List messages: the box, the count and the steps make way for the list, which scrolls inside the sheet. */
-.warm-find[data-tab="list"] > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
+.warm-find:is([data-tab="list"], [data-tab="days"]) > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
 .warm-find-listpane { display: block; flex: 1 1 100%; min-width: 0; }
 .warm-find-listpane[hidden] { display: none; }
 .warm-find-list {
@@ -13836,7 +13836,12 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 .warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
 /* Side chats whose names hold the words, under the count (Petar, 9 December 2026). */
 .warm-find-forks { flex: 1 1 100%; min-width: 0; padding-bottom: 4px; }
-.warm-find-forks[hidden], .warm-find[data-tab="list"] > .warm-find-forks { display: none; }
+.warm-find-forks[hidden], .warm-find:is([data-tab="list"], [data-tab="days"]) > .warm-find-forks { display: none; }
+/* Days, Find's third tab (Petar, 10 December 2026): each day with how many messages under it. */
+.warm-find-tab[hidden] { display: none; }
+.warm-find-day { display: grid; gap: 2px; }
+.warm-find-day-name { font-weight: 600; }
+.warm-find-day-n { font-size: 12.5px; color: var(--dim); }
 .warm-find-forks-say { margin: 2px 0 2px; font-size: 12.5px; color: var(--dim); }
 .warm-find-forklist { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
 .warm-find-fork {
@@ -14168,7 +14173,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .neat-at-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .snug-bar { gap: 6px; }
 .snug-bar > [hidden] { display: none; }
-.snug-day { display: grid; gap: 1px; }
 .snug-qr { padding: 12px; }
 .snug-qr-head { margin: 0 0 8px; font-weight: 600; font-size: 14px; }
 .snug-qr-pic { display: block; width: 200px; height: 200px; margin: 0 auto 8px; border-radius: 8px; background: #fff; }
@@ -14187,7 +14191,7 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .snug-file-text { margin: 0; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
 .snug-file-pdf { display: block; width: 100%; height: min(70dvh, 900px); border: 0; background: #fff; }
 .snug-file-say { margin: 0; padding: 20px 16px; color: var(--dim); }
-.col-chat:has(#snugBar:not([hidden])) .reading-strip { max-width: calc(100% - 300px); }
+.col-chat:has(#snugBar:not([hidden])) .reading-strip { max-width: calc(100% - 140px); }
 
 /* night 68: rouh/build_crisp.py and rouh/first_cosy.py */
 .crisp-bang-name { flex: none; font-weight: 600; }
@@ -14199,7 +14203,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .cosy-ans-body.cosy-ans-shut { max-height: var(--cosy-ans-h, 63px); overflow: hidden; cursor: pointer; position: relative;
   border-bottom: 1px dashed var(--line); }
 .cosy-ans-body.cosy-ans-shut:hover, .cosy-ans-body.cosy-ans-shut:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.cosy-bar > [hidden] { display: none; }
 .cosy-big-btn[hidden] { display: none; }
 .cosy-big-btn { flex: none; width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 @media (max-width: 600px) { .cosy-big-btn { padding: 0; width: 36px; justify-content: center; } .cosy-big-word { display: none; } }
