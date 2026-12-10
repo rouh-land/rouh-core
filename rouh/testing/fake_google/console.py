@@ -84,7 +84,8 @@ def _console_routes(app, world, seen, reset, note, made_up):
         sent, labelled SENT and nothing else, from them, to `"to"`, and
         `"days_ago"` puts it that far back - what the ghost list looks for.
         It is not pushed to the watch, as Gmail does not push the sent mail.
-        `"days_ago"` dates a received one back the same way.
+        `"days_ago"` dates a received one back the same way. `"spam": true` has
+        Gmail put it in Spam instead of the inbox.
         """
         body = await request.json()
         raw = _raw_delivered(body)
@@ -92,7 +93,9 @@ def _console_routes(app, world, seen, reset, note, made_up):
         message_id = f"new-{world['next_id']}"
         # `"read": true` has it opened already; `"date"` is its own Date line, such as one written on
         # another clock ("Tue, 03 Nov 2026 09:12:00 -0500"), when the sender's clock matters.
-        labels = ["INBOX"] + ([] if body.get("read") else ["UNREAD"]) + [str(one) for one in body.get("labels") or []]
+        # `"spam": true` is mail Gmail put in Spam as it arrived, never in the inbox.
+        labels = (["SPAM"] if body.get("spam") else ["INBOX"]) + ([] if body.get("read") else ["UNREAD"]) \
+            + [str(one) for one in body.get("labels") or []]
         if body.get("sent"):
             earlier = next((m for m in world["messages"] if m["id"] == body.get("thread")), None)
             at = time.time() - float(body.get("days_ago") or 0) * 86400

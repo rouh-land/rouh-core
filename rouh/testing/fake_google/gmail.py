@@ -209,7 +209,9 @@ def _gmail_routes(app, world, seen, note, made_up, changed):
         # Gmail's own names in historyTypes, and the field each record puts it under.
         types = {"messageAdded": "messagesAdded", "messageDeleted": "messagesDeleted",
                  "labelAdded": "labelsAdded", "labelRemoved": "labelsRemoved"}
-        wanted = {types[t] for t in historyTypes.split(",") if t in types} or set(types.values())
+        # Repeated, as Google's clients send a repeated field, or with commas.
+        asked = [t for one in request.query_params.getlist("historyTypes") for t in one.split(",")]
+        wanted = {types[t] for t in asked if t in types} or set(types.values())
         records = [one for one in world["history"]
                    if one["id"] > start and one.get("kind", "messagesAdded") in wanted
                    and (not labelId or labelId in one["labels"] or labelId in one.get("changed", []))]

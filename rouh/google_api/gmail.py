@@ -898,7 +898,7 @@ class Gmail:
                 "history_id": str(body.get("historyId") or "")}
 
     async def added_since(self, history_id: str, *, label: str = "INBOX",
-                          pages: int = 10) -> tuple[list[str], str]:
+                          pages: int = 10, moved_in: bool = False) -> tuple[list[str], str]:
         """The messages added to a label since a history id, and where the mailbox is now.
 
         Oldest first, each once. A notification from Gmail says only that
@@ -906,8 +906,15 @@ class Gmail:
         change is read. Raises `HistoryGone` when Gmail no longer keeps history
         that far back, which it answers with a 404: a watch that stopped for a
         week, or a history id from another mailbox.
+
+        `moved_in` counts a message that was given the label later, too: mail
+        that arrived in Spam, or under a filter's label, and was moved into the
+        inbox afterwards is new mail there all the same. Without it only mail
+        that arrived with the label is, and the owner's own email taken out of
+        Spam on 10 December 2026 was never seen.
         """
-        params = {"startHistoryId": history_id, "historyTypes": "messageAdded",
+        params = {"startHistoryId": history_id,
+                  "historyTypes": ["messageAdded", "labelAdded"] if moved_in else "messageAdded",
                   "labelId": label, "maxResults": 500}
         ids: list[str] = []
         latest = history_id
@@ -924,6 +931,10 @@ class Gmail:
                 for added in record.get("messagesAdded") or []:
                     found = (added.get("message") or {}).get("id")
                     if found and found not in ids:
+                        ids.append(found)
+                for added in (record.get("labelsAdded") or []) if moved_in else []:
+                    found = (added.get("message") or {}).get("id")
+                    if found and label in (added.get("labelIds") or []) and found not in ids:
                         ids.append(found)
             following = body.get("nextPageToken")
             if not following:

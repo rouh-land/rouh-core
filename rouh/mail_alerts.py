@@ -129,6 +129,11 @@ TOPIC_SHAPE = re.compile(
 #: The label watched. The request said INBOX, and INBOX is what "new mail" is.
 LABEL = "INBOX"
 
+#: Gmail's Spam, also read: the owner's own email that Gmail put there is
+#: still theirs (`MailAlerts._owners_from_spam`), and everything else in it is
+#: written down as passed over, never simply missing.
+SPAM = "SPAM"
+
 #: When a watch is made again: once it is this old, or has this little left.
 RENEW_AFTER_SECONDS = 23 * 3600
 RENEW_BEFORE_END_SECONDS = 2 * 86400
@@ -136,6 +141,12 @@ RENEW_BEFORE_END_SECONDS = 2 * 86400
 #: The first look after Rouh starts, and how often after that (config).
 FIRST_BEAT_SECONDS = 90
 BEAT_MINUTES = 60
+
+#: While Gmail's notes have stopped coming - none for this long - the inbox is
+#: read this often instead, so mail is never an hour late. From 7 to 10 December
+#: 2026 no note came at all and the owner's email waited for the hourly read.
+PUSH_QUIET_SECONDS = 3600
+QUIET_BEAT_MINUTES = 5
 
 #: At most this many new messages are read in one look. A mailbox that has
 #: just had a thousand messages imported into it is not a thousand notes.
@@ -395,18 +406,35 @@ class AlertStore:
                    .filter(user_id=user_id, org_id=org_id, message_id__in=ids)
                    .values_list("message_id", flat=True))
 
+    def passed_over(self, user_id: str, org_id: str, message_ids) -> set[str]:
+        """Of these messages, the ones read before and passed over (in Spam, out of the inbox)."""
+        from .models import MailAlertSeen
+
+        ids = [str(one) for one in message_ids or ()]
+        if not ids:
+            return set()
+        return set(MailAlertSeen.objects
+                   .filter(user_id=user_id, org_id=org_id, message_id__in=ids, stage=PASSED)
+                   .values_list("message_id", flat=True))
+
     def keep(self, user_id: str, org_id: str, message_id: str, *, sender: str,
              subject: str, stage: str, why: str = "", address: str = "", labels: str = "",
              snippet: str = "", thread_id: str = "") -> None:
-        """One message read: passed over, or waiting for Rouh."""
+        """One message read: passed over, or waiting for Rouh.
+
+        One read before and passed over is read afresh - taken out of Spam into
+        the inbox since - and anything further along is left as it is.
+        """
         from .models import MailAlertSeen
 
+        fields = dict(at=time.time(), sender=sender[:300], subject=subject[:300],
+                      worth=stage != PASSED, why=why[:600], sent=False, stage=stage[:20],
+                      address=address[:300], labels=labels[:600],
+                      snippet=snippet[:MAX_SNIPPET_CHARS], thread_id=thread_id[:200])
+        MailAlertSeen.objects.filter(user_id=user_id, org_id=org_id, message_id=message_id,
+                                     stage=PASSED).update(**fields)
         MailAlertSeen.objects.bulk_create(
-            [MailAlertSeen(user_id=user_id, org_id=org_id, message_id=message_id,
-                           at=time.time(), sender=sender[:300], subject=subject[:300],
-                           worth=stage != PASSED, why=why[:600], sent=False,
-                           stage=stage[:20], address=address[:300], labels=labels[:600],
-                           snippet=snippet[:MAX_SNIPPET_CHARS], thread_id=thread_id[:200])],
+            [MailAlertSeen(user_id=user_id, org_id=org_id, message_id=message_id, **fields)],
             ignore_conflicts=True)
         old = list(MailAlertSeen.objects.filter(user_id=user_id, org_id=org_id)
                    .order_by("-at").values_list("id", flat=True)[KEEP_SEEN:KEEP_SEEN + 200])
@@ -1523,7 +1551,7 @@ class MailAlerts:
         from .google_oauth import NeedsMoreAccess, NeedsReconnect, NotConnected
 
         try:
-            return await self._clients.for_user(who).gmail.watch(topic, labels=(LABEL,))
+            return await self._clients.for_user(who).gmail.watch(topic, labels=(LABEL, SPAM))
         except (NotConnected, NeedsReconnect, NeedsMoreAccess) as exc:
             raise ValueError(str(exc)) from None
         except GoogleSaidNo as exc:
@@ -1626,7 +1654,12 @@ class MailAlerts:
                                    now["history_id"])
                     return 0
                 try:
-                    added, latest = await gmail.added_since(row["history_id"], label=LABEL)
+                    # Mail moved into the inbox later counts as new there too, and
+                    # Spam is read beside it (`_owners_from_spam`).
+                    inbox, latest = await gmail.added_since(row["history_id"], label=LABEL,
+                                                            moved_in=True)
+                    spam, _ = await gmail.added_since(row["history_id"], label=SPAM)
+                    added = inbox + [one for one in spam if one not in inbox]
                 except HistoryGone:
                     now = await gmail.profile()
                     await self._db(self.store.read_to, who.user_id, who.org_id,
@@ -1635,6 +1668,8 @@ class MailAlerts:
                                 who.user_id)
                     return 0
                 seen = await self._db(self.store.already, who.user_id, who.org_id, added)
+                # Passed over before - in Spam - and in the inbox now: read again.
+                seen -= await self._db(self.store.passed_over, who.user_id, who.org_id, inbox)
                 fresh = [one for one in added if one not in seen]
                 trouble = ""
                 if len(fresh) > MOST_AT_ONCE:
@@ -1669,6 +1704,9 @@ class MailAlerts:
                 return 0
             raise
         passed_over = not_for_rouh(message, row.get("mailbox") or "")
+        if SPAM in (message.get("labels") or ()) and await self._owners_from_spam(
+                who, gmail, message, row):
+            passed_over = ""
         await self._db(self.store.keep, who.user_id, who.org_id, message_id,
                        sender=sender_said(message.get("from", "")),
                        subject=message.get("subject") or "",
@@ -1688,6 +1726,30 @@ class MailAlerts:
                                         sender_said(message.get("from", "")),
                                         message.get("subject") or "")
         return 0 if passed_over else 1
+
+    async def _owners_from_spam(self, who: Identity, gmail, message: dict, row: dict) -> bool:
+        """The owner's own email that Gmail put in Spam: back in the inbox, and theirs.
+
+        Only from one of their own addresses and confirmed by Gmail's own
+        sender checks (`gmail_confirmed`), exactly as in the inbox; a message
+        that merely claims their address stays in Spam, passed over. Moving it
+        out also tells Gmail it was not spam. True when it was taken out.
+        """
+        mailbox = (row.get("mailbox") or "").strip().lower()
+        address = address_of(message.get("from", ""))
+        mine = await self._db(my_card.own_addresses, who.user_id, who.org_id)
+        if not address or address == mailbox or address not in mine:
+            return False
+        confirmed, _how = gmail_confirmed(message.get("authentication") or "", address,
+                                          mailbox, own=mine)
+        if not confirmed:
+            return False
+        if not await self._write_mail(who, "take out of Spam", str(message.get("id") or ""),
+                                      gmail.modify(str(message.get("id") or ""),
+                                                   add=[LABEL], remove=[SPAM])):
+            return False
+        message["labels"] = [one for one in (message.get("labels") or ()) if one != SPAM] + [LABEL]
+        return True
 
     # --- handing each message to Rouh ------------------------------------------------------
 
@@ -2397,9 +2459,16 @@ class MailAlerts:
         return (now - float(row.get("watch_renewed_at") or 0) >= RENEW_AFTER_SECONDS
                 or float(row.get("watch_expires_at") or 0) - now < RENEW_BEFORE_END_SECONDS)
 
+    @staticmethod
+    def quiet(row: dict, now: float | None = None) -> bool:
+        """Whether Gmail's notes have stopped coming for this inbox."""
+        now = time.time() if now is None else now
+        return now - float(row.get("last_push_at") or 0) >= PUSH_QUIET_SECONDS
+
     async def _beat(self) -> None:
         await asyncio.sleep(FIRST_BEAT_SECONDS)
         while True:
+            wait = self.minutes
             try:
                 # The watch, and the inbox read as a backstop for a push that
                 # never came. Everything else is the case sweep's (`chores`).
@@ -2408,13 +2477,15 @@ class MailAlerts:
                     row = await self._db(self.store.alert, user_id, org_id)
                     if self.due(row):
                         await self.renew(who)
+                    if self.quiet(row):
+                        wait = min(wait, QUIET_BEAT_MINUTES)
                     await self.look(who)
                     self.handle_soon(who)
             except asyncio.CancelledError:
                 raise
             except Exception:  # the beat must never kill the app
                 log.exception("the mail alerts beat stumbled; carrying on")
-            await asyncio.sleep(self.minutes * 60)
+            await asyncio.sleep(wait * 60)
 
     async def chores(self) -> None:
         """The mail log's upkeep, on the case sweep's clock (`mail_cases.CaseDesk.sweep`).
