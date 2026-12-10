@@ -1335,7 +1335,7 @@ def _build_crisp(request: HttpRequest) -> dict:
 
 
 def _first_cosy(request: HttpRequest) -> dict:
-    """Which of night 68's four genes for somebody new are on here (`rouh/first_cosy.py`)."""
+    """Which of night 68's three genes for somebody new are on here (`rouh/first_cosy.py`)."""
     from rouh import first_cosy
 
     try:

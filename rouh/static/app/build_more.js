@@ -2084,8 +2084,8 @@ function nimbleStart(brief) {
 /** Where words are never looked at for being cut. */
 var CUT_SKIP = '[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, textarea, input, select, '
   + '.notice, #pointAtBar, .xterm, .one-term-wrap, iframe, .sr-only, .visually-hidden, [contenteditable="true"], '
-  // Folded on purpose, with Show all or a press to open it (night 68: long_mine, fold_answers).
-  + '.cosy-mine-folded, .cosy-ans-shut';
+  // Folded on purpose, with a press to open it (night 68: fold_answers).
+  + '.cosy-ans-shut';
 
 /** The first words on the screen cut off by the box they are in, with no "…" to say so, or null.
  * @param {Element | null} [skip] @returns {{node: Element, box: Element, words: string, side: string} | null} */

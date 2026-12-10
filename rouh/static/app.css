@@ -14193,8 +14193,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 
 /* night 68: rouh/build_crisp.py and rouh/first_cosy.py */
 .crisp-bang-name { flex: none; font-weight: 600; }
-.cosy-mine-body.cosy-mine-folded { max-height: var(--cosy-mine-h, 126px); overflow: hidden; }
-.cosy-mine-btn { margin: 6px 0 0 auto; display: block; }
 .cosy-fork { align-items: center; flex-wrap: wrap; }
 .cosy-fork p { flex: 1 1 260px; -webkit-line-clamp: 4; }
 .cosy-fork-acts { display: flex; gap: 6px; flex-wrap: wrap; }

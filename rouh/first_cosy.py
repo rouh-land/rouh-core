@@ -1,11 +1,9 @@
-"""Four genes for somebody new to Rouh (night 68 of the ledger, 10 December 2026).
+"""Three genes for somebody new to Rouh (night 68 of the ledger, 10 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance that half of what is built
 makes Rouh easier for first-time users, technical or not. Each has its own switch, and each lives
 in the page (the night 68 part of `rouh/static/app/new_here.js`):
 
-- **A long message of yours folded** (`long_mine`, invisible). A message of yours longer than 12
-  lines is shown as its first lines with Show all; pressed, it opens whole, and Show less folds it.
 - **What a side chat is, said the first time you are in one** (`fork_told`, shows up by itself).
   The first time you are in a side chat (a fork), one line over the box says in plain words what
   it is, whether Rouh reads the chat it came from, and that what you write stays here, with Back to
@@ -19,12 +17,15 @@ in the page (the night 68 part of `rouh/static/app/new_here.js`):
 The page is told which are on in `#rouhFirstCosy` (`for_page`) and reports each use through
 ``POST /api/first-cosy`` (`rouh/web/first_cosy.py`). No model is asked, and nothing is kept in the
 database.
+
+A fourth, "A long message of yours folded" (`long_mine`), was taken out on 10 December 2026 at the
+owner's word: a message keeps its whole length on the screen, because its size is how a person
+finds their place in a chat ("I'd like the original length of the message just to stay on screen").
 """
 from __future__ import annotations
 
 #: Each gene's switch, its title, and the events the page reports.
 GENES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "long_mine": ("A long message of yours folded", ("opened",)),
     "fork_told": ("What a side chat is, said the first time you are in one", ("back", "understood")),
     "fold_answers": ("Fold the answers, to skim a long chat", ("folded",)),
     "big_box": ("Write in a bigger box", ("opened",)),
@@ -36,7 +37,7 @@ def _org(who) -> str | None:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the four that are on for this person's organisation, for the page."""
+    """The switches of the three that are on for this person's organisation, for the page."""
     from . import switches
 
     if who is None:
@@ -50,7 +51,7 @@ def for_page(who) -> dict:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the four used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the three used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -59,9 +60,7 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
     if not switches.on(switch, _org(who)):
         return False
     detail = " ".join(str(detail or "").split())[:120]
-    if switch == "long_mine":
-        evolution.used("long_mine", "opened", who=who, detail=detail)
-    elif switch == "fork_told" and event == "back":
+    if switch == "fork_told" and event == "back":
         evolution.used("fork_told", "back", who=who, detail=detail)
     elif switch == "fork_told":
         evolution.used("fork_told", "understood", who=who, detail=detail)

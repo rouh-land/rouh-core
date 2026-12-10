@@ -3733,50 +3733,6 @@ function cosyLines(n) {
   return Math.max(1, Math.round((n.scrollHeight - pad) / lh));
 }
 
-/* long_mine */
-
-/** A message of yours longer than this many lines is folded, to this many. */
-var MINE_LONG = 12;
-var MINE_SHOWN = 6;
-
-/** Fold one message of yours, if it is long. @param {HTMLElement} turn */
-function mineFold(turn) {
-  if (turn.__cosyMine) return;
-  var body = /** @type {HTMLElement | null} */ (turn.querySelector(':scope > .turn-body'));
-  if (!body || body.querySelector('[contenteditable="true"], textarea') || !body.getBoundingClientRect().height) return;
-  var lines = cosyLines(body);
-  if (lines <= MINE_LONG) return;
-  turn.__cosyMine = true;
-  var lh = parseFloat(getComputedStyle(body).lineHeight) || 21;
-  body.classList.add('cosy-mine-body', 'cosy-mine-folded');
-  body.style.setProperty('--cosy-mine-h', Math.round(lh * MINE_SHOWN + (parseFloat(getComputedStyle(body).paddingTop) || 0)) + 'px');
-  var b = el('button', 'ctl small cosy-mine-btn', 'Show all (' + lines + ' lines)');
-  b.type = 'button';
-  b.setAttribute('aria-expanded', 'false');
-  b.addEventListener('click', function () {
-    var folded = body.classList.toggle('cosy-mine-folded');
-    b.textContent = folded ? 'Show all (' + lines + ' lines)' : 'Show less';
-    b.setAttribute('aria-expanded', folded ? 'false' : 'true');
-    if (!folded) cosyUsed('long_mine', 'opened', lines + ' lines');
-    else if (body.getBoundingClientRect().top < 0) turn.scrollIntoView({ block: 'start' });
-  });
-  body.insertAdjacentElement('afterend', b);
-}
-
-if (cosyOn('long_mine')) {
-  (function () {
-    var tr = $('transcript');
-    if (!tr) return;
-    var later = 0;
-    var look = function () {
-      tr.querySelectorAll('.turn.user').forEach(function (n) { mineFold(/** @type {HTMLElement} */ (n)); });
-    };
-    new MutationObserver(function () { window.clearTimeout(later); later = window.setTimeout(look, 250); })
-      .observe(tr, { childList: true, subtree: true });
-    look();
-  }());
-}
-
 /* fork_told */
 
 /** Where this browser keeps that the line was understood: it is said once, on every device. The

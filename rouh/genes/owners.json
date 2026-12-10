@@ -6538,25 +6538,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n68-long-mine": {
-   "name": "A long message of yours folded",
-   "what": "A message of yours longer than 12 lines is shown as its first lines with Show all, and Show less folds it again.",
-   "switch": "long_mine",
-   "signals": {
-    "events": {
-     "opened": "You pressed Show all on a long message of yours"
-    }
-   },
-   "files": [
-    "rouh/first_cosy.py",
-    "rouh/web/first_cosy.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n68-fork-told": {
    "name": "What a side chat is, said the first time you are in one",
    "what": "The first time you are in a side chat, one line over the box says what it is, whether Rouh reads the chat it came from, and that what you write stays here, with Back and Got it.",
