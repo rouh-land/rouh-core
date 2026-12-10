@@ -63,7 +63,8 @@ DESCRIPTION = (
     "of {find, put, slides}: `find` the exact words as they stand on the slide, with their case, "
     "`put` what goes in their place, and `slides` the slide numbers to change, or left out for "
     "every slide. `notes` is a list of {slide, text, add}: the slide's number, the notes, and "
-    "`add` true to put them under what the notes say now rather than in their place. "
+    "`add` true to put them under what the notes say now rather than in their place, or `clear` "
+    "true (with no text) to empty that slide's notes. "
     "`add_slides` is a list of {after, layout, title, text, copy_of}: a new slide after slide "
     "`after` (0 for the very first place, the end when left out), on the layout TITLE_AND_BODY "
     "(the default when it has words), TITLE_ONLY or BLANK, with its title and words; or, with "
@@ -88,8 +89,10 @@ SCHEMA = {
                   "items": {"type": "object",
                             "properties": {"slide": {"type": "integer"},
                                            "text": {"type": "string"},
-                                           "add": {"type": "boolean"}},
-                            "required": ["slide", "text"]}},
+                                           "add": {"type": "boolean"},
+                                           "clear": {"type": "boolean",
+                                                     "description": "True to empty this slide's notes; text is then left out."}},
+                            "required": ["slide"]}},
         "add_slides": {"type": "array", "description": "Slides to add, or copies of the deck's own.",
                        "items": {"type": "object",
                                  "properties": {"after": {"type": "integer",
@@ -187,10 +190,15 @@ def plan(read: dict, args: dict) -> tuple[list[dict], list[str], str]:
             return [], [], f"The deck has {count} slide{'s' if count != 1 else ''}; there is no slide {n}."
         if not slide.get("notes_id"):
             return [], [], f"Slide {n} has no speaker notes box Google lets Rouh write in."
+        before = slide.get("notes") or ""
+        if one.get("clear"):
+            if before.strip():
+                requests.append({"deleteText": {"objectId": slide["notes_id"], "textRange": {"type": "ALL"}}})
+                lines.append(f"slide {n}'s notes emptied (they said «{_clip(before)}»)")
+            continue
         text = str(one.get("text") or "").strip()
         if not text:
-            return [], [], f"Say what the notes of slide {n} should say."
-        before = slide.get("notes") or ""
+            return [], [], f"Say what the notes of slide {n} should say, or clear them with clear: true."
         after = (before.rstrip() + "\n" + text) if (one.get("add") and before.strip()) else text
         if after == before:
             continue
