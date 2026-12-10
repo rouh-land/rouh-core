@@ -111,11 +111,11 @@ ARG_WORDS = {
     "app.set": '{"target": "<path>", "text": "<the new value>", "into": "search|message|other"}',
     "app.menu": '{"menu": "<menu > item, by their titles, such as \\"File > New\\" or \\"Mail > Quit Mail\\">"}',
     "input.click": ('{"shot_x": <number>, "shot_y": <number>} (a point in the screenshot\'s pixels, the middle of what '
-                    'you click; or "x" and "y" in screen points; "count": 2 for a double click, "button": "right")'),
+                    'you click; "count": 2 for a double click, "button": "right")'),
     "input.type": ('{"text": "<what to type>", "into": "search|message|other"} (into the focused field; "shot_x" and '
-                   '"shot_y", or "x" and "y", to click there first)'),
+                   '"shot_y" to click there first)'),
     "input.key": '{"keys": "<shortcut such as cmd+q, cmd+shift+n, return, tab, escape>"}',
-    "input.scroll": '{"x": <number>, "y": <number>, "dy": <whole number, negative scrolls down>, "dx": <whole number>}',
+    "input.scroll": '{"shot_x": <number>, "shot_y": <number>, "dy": <whole number, negative scrolls down>, "dx": <whole number>}',
     "app.script": '{"script": "<id>", "fields": {...}}',
     "app.commit": '{"target": "<path>", "action": "send|delete|pay|submit|save_over"}',
     "app.open": "{}",
@@ -1156,6 +1156,10 @@ async def run(who, device_id: str, app: str, goal: str, *, app_name: str = "", t
                 node = _node(lk.outline, str(args["target"])) or {}
                 args.setdefault("label", node.get("label", ""))
             into = str(args.pop("into", "") or "").strip().lower()
+            if command.startswith("input.") and "shot_x" not in args and "x" in args:
+                # The model sees only the picture, so a bare x and y are a point in it too; never a guessed point
+                # on the screen (run 79e4f3e0's finding, 10 December 2026).
+                args["shot_x"], args["shot_y"] = args.pop("x"), args.pop("y", None)
             if command.startswith("input.") and ("shot_x" in args or "shot_y" in args):
                 pt = to_screen(lk, args.pop("shot_x", None), args.pop("shot_y", None))
                 if pt is None:
