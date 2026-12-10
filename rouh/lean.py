@@ -60,8 +60,10 @@ PRESET_ABOUT = {
                  "records kept longer.",
     "creator": "The Rouh that makes Rouh's releases: everything on and every record kept.",
 }
-#: The days a kept record offers, besides its preset's own value.
-DAYS = (7, 14, 30, 90)
+#: The days a kept record offers, besides its preset's own value (a value set another way, 1 to
+#: 3,650, is offered too). 180 and 365 since 10 December 2026: the owner asked for 180 days
+#: of AI requests and memory searches, and the menu stopped at 90.
+DAYS = (7, 14, 30, 90, 180, 365)
 #: The copies the nightly database copies offer; never fewer than one (the floor).
 COPIES = (1, 2, 3, 5, 7)
 #: The newest versions a version record offers to keep of each thing; never fewer than UNDO_FLOOR.
@@ -126,6 +128,10 @@ class Item:
     money: str = ""
     #: Copies rather than days.
     copies: bool = False
+    #: For copies: the numbers the menu offers, and the fewest allowed (0 means none of this kind).
+    counts: tuple[int, ...] = ()
+    least: int = 1
+    most: int = 30
     #: What off means, for a record whose rows Rouh reads while it works.
     off_means: str = ""
     parts: tuple[Part, ...] = ()
@@ -137,7 +143,8 @@ class Item:
     note: str = ""
     #: Earlier versions, which Undo reads: never off, and kept by days or as the newest number of each.
     versions: bool = False
-    #: Removed outside Rouh's database: "copies" (the protected core's copy part) or "run_logs" (the one program).
+    #: Removed outside Rouh's database: "copies" (the protected core's copy part), "run_logs" (the one
+    #: program) or "offsite" (the copies in the bucket off this machine, `rouh/offsite.py`).
     outside: str = ""
     #: The page where the same setting is also changed, and the words of the link to it.
     link: str = ""
@@ -244,11 +251,29 @@ ITEMS: tuple[Item, ...] = (
          parts=(Part("synapse.query", "id", "created_at", kind="ts", scope="dataset", extra=_OLD_ROWS,
                      children=_SEARCH_CHILDREN),),
          sized=("synapse.query", "synapse.trace", "synapse.trace_step")),
-    Item("nightly_copies", "record", "Nightly database copies",
-         "A whole copy of the database each night, in case it is lost. Counted in copies.",
-         ("keep",), copies=True, outside="copies",
+    Item("nightly_copies", "record", "Nightly database copies on this machine",
+         "A whole copy of the database each night, in case it is lost. Counted in copies. With a bucket set up "
+         "on Backups none stays here: each goes to the bucket and is removed from this machine once it is "
+         "checked there, so this many are kept only while there is no bucket.",
+         ("keep",), copies=True, outside="copies", counts=COPIES,
          note="The protected core's copy part keeps this many. A lower number removes the oldest copies "
               "at the next night's copy, and only after you pressed to remove them here."),
+    # The owner, 10 December 2026: "I want daily backups, 14 max, 4 weekly after those 14 and 2 monthly
+    # after those 14." Each a number of copies of the whole Rouh in the bucket (`rouh/offsite.py`, `keep_set`).
+    Item("offsite_daily", "record", "Copies in your bucket: daily",
+         "A copy of the whole Rouh goes to the bucket off this machine every day (Backups). The newest this "
+         "many days are kept, one copy a day.",
+         ("keep",), wave=2, copies=True, outside="offsite", counts=(3, 7, 14, 30), least=1, most=90,
+         note="Only with a bucket set up on Backups. A lower number removes the copies it no longer keeps "
+              "from the bucket at the next copy, and only after you pressed to remove them here."),
+    Item("offsite_weekly", "record", "Copies in your bucket: weekly",
+         "After the daily copies, one copy a week is kept, for this many weeks older than them.",
+         ("keep",), wave=2, copies=True, outside="offsite", counts=(0, 2, 4, 8, 12), least=0, most=104,
+         note="Only with a bucket set up on Backups."),
+    Item("offsite_monthly", "record", "Copies in your bucket: monthly",
+         "After the weekly copies, one copy a month is kept, for this many months older than them.",
+         ("keep",), wave=2, copies=True, outside="offsite", counts=(0, 1, 2, 3, 6, 12), least=0, most=120,
+         note="Only with a bucket set up on Backups."),
     Item("turn_records", "record", "Turn records and recall timelines",
          "What happened in each turn of a conversation, and how memory and the model were picked for it.",
          ("off", "keep", "forever"), wave=2, rate=0.0002,
@@ -347,6 +372,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "model_words": ("keep", 14), "synapse_working": ("keep", 14), "synapse_steps": ("keep", 14),
         "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 1), "turn_records": ("keep", 30), "model_outcome": ("keep", 90),
+        "offsite_daily": ("keep", 7), "offsite_weekly": ("keep", 4), "offsite_monthly": ("keep", 3),
         "usage_events": ("keep", 90), "synapse_jobs": ("keep", 30), "audit_trails": ("keep", 90),
         "old_versions": ("keep", 90), "contact_versions": ("keep", 90), "page_versions": ("keep", 90),
         "card_versions": ("versions", 50), "file_versions": ("keep", 90),
@@ -361,6 +387,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
         "model_words": ("keep", 30), "synapse_working": ("keep", 30), "synapse_steps": ("keep", 30),
         "synapse_searches": ("keep", 90),
         "nightly_copies": ("keep", 3), "turn_records": ("keep", 90), "model_outcome": ("keep", 90),
+        "offsite_daily": ("keep", 7), "offsite_weekly": ("keep", 4), "offsite_monthly": ("keep", 3),
         "usage_events": ("keep", 90), "synapse_jobs": ("keep", 30), "audit_trails": ("keep", 90),
         "old_versions": ("keep", 90), "contact_versions": ("keep", 90), "page_versions": ("keep", 90),
         "card_versions": ("versions", 100), "file_versions": ("keep", 90),
@@ -369,6 +396,7 @@ PRESETS: dict[str, dict[str, tuple[str, int | None]]] = {
     "creator": {
         **{j: ("on", None) for j in JOBS}, "dreaming": ("later", None),
         **{r: ("forever", None) for r in RECORDS}, "nightly_copies": ("keep", 3),
+        "offsite_daily": ("keep", 14), "offsite_weekly": ("keep", 4), "offsite_monthly": ("keep", 3),
     },
 }
 #: Petar's own picks for the Creator Rouh where they differ from its preset (185-02, `choices.json`,
@@ -653,7 +681,7 @@ def cut_days(item: Item, mode_: str, days: int | None) -> float | None:
     """The age in days beyond which a record's rows go, or None for never (or, for "versions", not by
     age). For the nightly copies, the number of copies kept."""
     if item.copies:
-        return float(days or 1) if mode_ == "keep" else None
+        return float(days if days is not None else 1) if mode_ == "keep" else None
     if not _removes(item) or mode_ == "versions":
         return None
     span = _span(mode_, days)
@@ -672,11 +700,16 @@ def _looser_or_same(item: Item, new_mode: str, new_days, old_mode: str, old_days
     if old_mode in ("forever", "on"):
         return False
     if item.copies:
-        return int(new_days or 1) >= int(old_days or 1)
+        return _n(new_days) >= _n(old_days)
     if new_mode == "versions" or old_mode == "versions":
         return new_mode == old_mode and int(new_days or 0) >= int(old_days or 0)
     new, old = cut_days(item, new_mode, new_days), cut_days(item, old_mode, old_days)
     return new is None or (old is not None and new >= old)
+
+
+def _n(copies) -> int:
+    """A number of copies; none given is one (the nightly copies' floor), and 0 is none of that kind."""
+    return int(copies) if copies is not None else 1
 
 
 # --- sizes and previews ------------------------------------------------------------------------------
@@ -871,7 +904,42 @@ def _one_logs(days: float, *, dry: bool) -> dict | None:
     return got
 
 
-def _preview_outside(item: Item, mode_: str, days: int | None) -> dict:
+def offsite_numbers(org_id=None, *, applied: bool = True, override: dict | None = None) -> dict | None:
+    """The bucket's daily, weekly and monthly numbers: the confirmed ones (`applied`), or the values chosen
+    now, with `override` ({item: copies}) over them. None when one of the three was never confirmed, which
+    `rouh/offsite.py` reads as keep as before (the newest KEEP)."""
+    org = _org(org_id)
+    out = {}
+    for tier in ("daily", "weekly", "monthly"):
+        item = f"offsite_{tier}"
+        got = applied_value(item, org) if applied else choice(item, org)
+        if override and item in override:
+            got = {"mode": "keep", "days": override[item]}
+        if got["mode"] != "keep" or got["days"] is None:
+            return None
+        out[tier] = int(got["days"])
+    return out
+
+
+def _preview_outside(item: Item, mode_: str, days: int | None, org: str = "") -> dict:
+    if item.outside == "offsite":
+        from . import offsite
+
+        new = offsite_numbers(org, applied=False, override={item.id: days})
+        if new is None:
+            new = offsite_numbers(org, applied=False)
+        try:
+            got = offsite.would_go(new) if new else None
+        except Exception:  # noqa: BLE001 - said as cannot be counted; the page still draws
+            log.exception("lean: what the bucket's numbers would remove could not be counted")
+            got = None
+        if got is None:
+            return {"rows": 0, "bytes": 0, "exact": False, "unknown": True, "cut_days": None,
+                    "said": "The bucket could not be listed just now, so what would go cannot be counted; nothing is removed."}
+        n, b = len(got), sum(g["bytes"] for g in got)
+        said = ("Nothing would go." if not n else
+                f"{n} of the copies in your bucket, about {said_bytes(b)}, would go at the next copy.")
+        return {"rows": n, "bytes": b, "exact": True, "said": said, "cut_days": float(days or 0)}
     if item.outside == "copies":
         have = copies_here()
         if have is None:
@@ -909,7 +977,7 @@ def preview(item_id: str, mode_: str, days: int | None, org_id=None) -> dict:
     if _looser_or_same(item, mode_, days, applied["mode"], applied["days"]):
         return {**nothing, "said": "Nothing more would go.", "cut_days": cut_days(item, mode_, days)}
     if item.outside:
-        return _preview_outside(item, mode_, days)
+        return _preview_outside(item, mode_, days, org)
     cutoff, newest = _bounds(item, mode_, days)
     rows, nbytes, exact = 0, 0, True
     for part in item.parts:
@@ -983,6 +1051,10 @@ def _apply(item_id: str, org: str, mode_: str, days: int | None, by: str) -> Non
 
 def _instead(item: Item, now: dict) -> dict:
     """What the page offers in place of removing: as many copies as there are, or keep forever."""
+    if item.outside == "offsite":
+        app = applied_value(item.id)
+        n = int(app["days"]) if app["mode"] == "keep" and app["days"] is not None else item.most
+        return {"mode": "keep", "days": n, "label": f"Keep {_copies_said(item, n)} instead"}
     if item.copies:
         n = max(int(now["days"] or 1), len(copies_here() or []))
         return {"mode": "keep", "days": n, "label": f"Keep {n} {'copy' if n == 1 else 'copies'} instead"}
@@ -1008,7 +1080,7 @@ def waiting(item_id: str, org_id=None, *, look: bool = True) -> dict | None:
     return {"mode": now["mode"], "days": now["days"], **got, "instead": _instead(item, now)}
 
 
-def settle(org_id=None, by: str = "the sweep") -> dict:
+def settle(org_id=None, by: str = "the sweep", only: tuple[str, ...] = ()) -> dict:
     """Every record's confirmed limit brought to its value where that removes nothing more: a raise at
     once, a lowering that would remove nothing (a fresh install). A lowering that would remove
     something, or whose removal cannot be counted now, waits."""
@@ -1017,7 +1089,7 @@ def settle(org_id=None, by: str = "the sweep") -> dict:
         return {"waiting": [], "moved": []}
     moved, held = [], []
     for item in ITEMS:
-        if not _removes(item):
+        if not _removes(item) or (only and item.id not in only):
             continue
         now = choice(item.id, org)
         app = applied_value(item.id, org)
@@ -1054,9 +1126,11 @@ def _clean_value(item: Item, mode_: str, days) -> tuple[str, int | None]:
         raise Refused("Say how many " + ("copies" if item.copies else "versions" if mode_ == "versions" else "days")
                       + " to keep.") from None
     if item.copies:
-        if n < 1:
-            raise Refused("At least one nightly copy is always kept: without one a lost database cannot be brought back.")
-        return mode_, min(n, 30)
+        if n < item.least:
+            raise Refused("At least one nightly copy is always kept: without one a lost database cannot be brought back."
+                          if item.outside == "copies" else
+                          f"Keep at least {item.least} {'copy' if item.least == 1 else 'copies'} of this kind.")
+        return mode_, min(n, item.most)
     if mode_ == "versions":
         if n < UNDO_FLOOR:
             raise Refused(f"At least the newest {UNDO_FLOOR} versions of each are always kept, so Undo always works.")
@@ -1088,6 +1162,8 @@ def set_choice(item_id: str, mode_: str, days=None, *, by: str, org_id=None, con
     _write_choice(item, org, mode_, days, by)
     if _removes(item) and not held:
         _apply(item_id, org, mode_, days, by + (", confirmed on the page" if confirm else ""))
+        if confirm:
+            _apply_siblings(item, org, by)
     out = {"saved": True, "item": item_id, "mode": mode_, "days": days, "swept": bool(confirm) and not held}
     if held:
         out["held"] = held
@@ -1121,7 +1197,23 @@ def confirm_waiting(item_id: str, *, by: str, org_id=None) -> dict:
     org = _org(org_id)
     now = choice(item_id, org)
     _apply(item_id, org, now["mode"], now["days"], by + ", confirmed on the page")
+    _apply_siblings(BY_ID[item_id], org, by)
     return {"saved": True, "item": item_id, "swept": True}
+
+
+#: The bucket's three numbers are one rule (`offsite.tiers_of`): what one would remove was counted with all three.
+OFFSITE_ITEMS = ("offsite_daily", "offsite_weekly", "offsite_monthly")
+
+
+def _apply_siblings(item: Item, org: str, by: str) -> None:
+    """A removal confirmed for one of the bucket's numbers confirms the other two as chosen now: its count of
+    what would go was made with all three, so the press was for all three."""
+    if item.id not in OFFSITE_ITEMS:
+        return
+    for other in OFFSITE_ITEMS:
+        if other != item.id:
+            now = choice(other, org)
+            _apply(other, org, now["mode"], now["days"], by + ", confirmed on the page with " + item.name.lower())
 
 
 def set_preset(name: str, *, by: str, org_id=None, confirm: bool = False) -> dict:
@@ -1298,6 +1390,15 @@ def sweep_item(item_id: str, org_id=None, *, budget: float = 1800.0) -> dict:
     item = BY_ID[item_id]
     org = _org(org_id)
     app = applied_value(item_id, org)
+    if item.outside == "offsite":
+        # The bucket's copies are kept by the three numbers together, at each copy and when a lowering is
+        # confirmed here (`rouh/offsite.py`, `prune_now`).
+        from . import offsite
+
+        if org != _install_org():
+            return {"item": item_id, "touched": 0}
+        gone = offsite.prune_now()
+        return {"item": item_id, "touched": 0, "copies_gone": len(gone)}
     if not _removes(item) or item.copies:
         return {"item": item_id, "touched": 0}
     if item.outside == "run_logs":
@@ -1462,8 +1563,10 @@ def _option_list(item: Item, value: dict, base: tuple[str, int | None]) -> list[
             out.append({"mode": m, "days": None, "label": MODE_SAID[m]})
         return out
     if item.copies:
-        counts = sorted(set(COPIES) | {base[1] or 3} | ({value["days"]} if value["days"] else set()))
-        return [{"mode": "keep", "days": n, "label": f"Keep {n} {'copy' if n == 1 else 'copies'}"} for n in counts]
+        counts = set(item.counts or COPIES) | ({base[1]} if base[1] is not None else set())
+        if value["mode"] == "keep" and value["days"] is not None:
+            counts.add(value["days"])
+        return [{"mode": "keep", "days": n, "label": f"Keep {_copies_said(item, n)}"} for n in sorted(counts)]
     if "off" in item.modes:
         out.append({"mode": "off", "days": None, "label": "Off"})
     if "keep" in item.modes:
@@ -1527,6 +1630,13 @@ def _kept_bytes(item: Item, org: str, mode_: str, days: int | None) -> int | Non
 def _disk_for(item: Item, mode_: str, days: int | None, org: str = "") -> str:
     """Roughly the disk a value holds: measured on this Rouh where it can be, else at the Creator
     Rouh's measured growth."""
+    if item.outside == "offsite":
+        from . import offsite
+
+        listed = offsite.bucket_listing()
+        if not listed:
+            return ""
+        return f"about {said_bytes(listed[-1]['bytes'] * _n(days))}" if _n(days) else "nothing"
     if item.copies:
         have = copies_here()
         if have is None:
@@ -1562,6 +1672,17 @@ def _disk_for(item: Item, mode_: str, days: int | None, org: str = "") -> str:
 def _size_of(item: Item, sizes: dict[str, int]) -> tuple[int | None, str, str]:
     """What a record holds now: (bytes counted in the page's total, the words to say it, or the words
     for a table it shares with a row above)."""
+    if item.outside == "offsite":
+        from . import offsite
+
+        held = offsite.held_by_tier(offsite_numbers() or offsite_numbers(applied=False))
+        if held is None:
+            return None, "", ""
+        mine = held.get(item.id.split("_", 1)[1]) or []
+        if not mine:
+            return None, "none in the bucket", ""
+        b = sum(h["bytes"] for h in mine)
+        return None, f"{said_bytes(b)} in the bucket, {len(mine)} {'copy' if len(mine) == 1 else 'copies'}", ""
     if item.copies:
         have = copies_here()
         if not have:
@@ -1631,10 +1752,19 @@ def page(org_id=None, *, look: bool = True) -> dict:
             "items": rows}
 
 
+def _copies_said(item: Item, n: int | None) -> str:
+    """"3 copies", "1 copy", or for the bucket's copies "14 daily copies", "no monthly copies"."""
+    n = _n(n)
+    kind = {"offsite_daily": "daily ", "offsite_weekly": "weekly ", "offsite_monthly": "monthly "}.get(item.id, "")
+    if n == 0:
+        return f"no {kind}copies"
+    return f"{n} {kind}{'copy' if n == 1 else 'copies'}"
+
+
 def _value_said(item: Item, mode_: str, days: int | None) -> str:
     if mode_ == "keep":
         if item.copies:
-            return f"Keep {days} {'copy' if days == 1 else 'copies'}"
+            return f"Keep {_copies_said(item, days)}"
         return f"Keep {said_days(days or 0)}"
     if mode_ == "versions":
         return f"Keep the newest {days} of each"

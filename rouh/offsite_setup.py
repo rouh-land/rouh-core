@@ -1,4 +1,4 @@
-"""Anatomy, Meta, Copy off this machine: the weekly copy set up in Rouh, step by step, and asked about once.
+"""Anatomy, Meta, Copy off this machine: the copy off the machine set up in Rouh, step by step, and asked about once.
 
 Task 98, gap G18 (25 November 2026). Petar: "we should offer only s3, r2 backups" ... "We should have a
 sign in settings -> meta, no other nagging. one time ask at some point with a modal popup."
@@ -14,7 +14,7 @@ was a settings file or six boxes on Anatomy, Connections, Keys. Here it is:
   this Rouh's own prefix, so a token without write rights is refused at once, with what to change.
 - **A password Rouh makes**, 30 letters and digits that cannot be mistaken for each other, shown once
   as it is made, to be kept in a password manager: it is the only thing that opens a copy on another
-  machine. It is kept here sealed, like every key (`rouh/service_keys.py`), so the weekly copy can be
+  machine. It is kept here sealed, like every key (`rouh/service_keys.py`), so the copy off the machine can be
   locked with it, and it is never shown again: a new one can be made, and the older copies still need
   the older password. A Rouh already locking its copies with its own age key keeps that key.
 - **Asked once** (`ask`): to the owner, in a popup, at least `ASK_AFTER_DAYS` after this Rouh was set
@@ -210,7 +210,7 @@ def state(who) -> dict:
         why = ""
     out: dict = {"admin": bool(getattr(who, "is_admin", False)), "set_up": s is not None,
                  "kinds": [{"id": k, **v} for k, v in KINDS.items()], "sending": _SENDING.locked() or offsite.busy(),
-                 "nightly": offsite.nightly(), "asked": asked(who)}
+                 "nightly": offsite.nightly(), "asked": asked(who), "kept": _kept()}
     if s is None:
         # Half set up (a settings file missing a value) is said; not set up at all is the plain case.
         out["problem"] = why if "half set up" in why or "needs ROUH_OFFSITE" in why else ""
@@ -225,7 +225,7 @@ def state(who) -> dict:
         "prefix": s["prefix"],
         "lock": "key" if s["recipient"] else "password",
         "password_made": _when(_saved_at("ROUH_OFFSITE_PASSPHRASE")) if s["passphrase"] else "",
-        "every_days": offsite.EVERY_DAYS, "keep": offsite.KEEP, "retry_hours": offsite.RETRY_HOURS,
+        "every_days": 1, "keep": offsite.KEEP, "retry_hours": offsite.RETRY_HOURS,
         "last_good": {"at": _at(good.get("at", "")), "bytes": int(good.get("bytes") or 0),
                       # The worker's part: whether the chats' sessions went in (one/backup.py).
                       "worker": _worker_said(good.get("worker"))} if good else None,
@@ -243,6 +243,17 @@ def state(who) -> dict:
         # locked with a password nobody holds.
         out["password"] = s["passphrase"]
     return out
+
+
+def _kept() -> dict:
+    """What is kept where (`offsite.kept_where`); a page that still draws when it cannot be worked out."""
+    from . import offsite
+
+    try:
+        return offsite.kept_where()
+    except Exception:  # noqa: BLE001 - the page draws without it, and the log says why
+        log.exception("what is kept where could not be worked out")
+        return {}
 
 
 def restore_needs(s: dict) -> dict:
@@ -291,7 +302,7 @@ def _worker_said(w) -> dict | None:
 
 
 def _sent_now(last: dict) -> dict:
-    """What the last press of Send a copy now did, until the weekly copy says something newer."""
+    """What the last press of Send a copy now did, until the next copy says something newer."""
     if not _SENT or _SENDING.locked():
         return dict(_SENT)
     if float(last.get("ts") or 0) > float(_SENT.get("started") or 0) + 120:
@@ -329,7 +340,7 @@ def password_saved(who) -> dict:
 
 def _check(values: dict) -> None:
     """The bucket listed, and one small file written and deleted under this Rouh's prefix: the token
-    can do what the weekly copy does. Refused with what to change otherwise."""
+    can do what the copy off the machine does. Refused with what to change otherwise."""
     from . import offsite
 
     s = {"endpoint": values["ROUH_OFFSITE_ENDPOINT"], "bucket": values["ROUH_OFFSITE_BUCKET"],

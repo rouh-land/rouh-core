@@ -103,3 +103,8 @@
   .bk-fact-act { min-height: 44px; }
 }
 .bk-pre.bk-pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* What is kept where (`keptCard`): the same tiles and list as the cards around it. */
+.bk-kept-list { gap: 4px; }
+.bk-kept-change { margin: 0; }
+.bk-kept-change a { display: inline-block; padding: 12px 0; }

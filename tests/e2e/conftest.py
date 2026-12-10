@@ -585,6 +585,9 @@ def rouh_app(tmp_path_factory) -> App:
         # (`python -m rouh.testing.fake_s3`) and names it in E2E_FAKE_R2.
         ROUH_OFFSITE_R2_ENDPOINT=os.environ.get("E2E_FAKE_R2") or "http://127.0.0.1:1/no-r2",
         ROUH_OFFSITE_S3_ENDPOINT="http://127.0.0.1:1/no-s3",
+        # A backups volume of the world's own (the backup part's `daily/` folder), when a check of yours
+        # names one in E2E_BACKUP_DIR: the nightly copies Rouh sends to the bucket (`rouh/offsite.py`).
+        **({"ROUH_BACKUP_DIR": os.environ["E2E_BACKUP_DIR"]} if os.environ.get("E2E_BACKUP_DIR") else {}),
         # A keys folder of its own, as the core's keys volume, for what Keys writes there for the
         # key proxy (GitHub for your runs) and the Permissions page reads.
         ROUH_KEYS_DIR=str(folder / "keys"),

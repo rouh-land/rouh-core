@@ -14,6 +14,8 @@
 #                              the newest KEEP kept (below)
 #   rouh-backup now            a copy now
 #   rouh-backup list           the copies there are, newest last
+#   rouh-backup tidy           every copy already checked in the bucket off this machine removed now
+#                              (what serve does every minute)
 #   rouh-backup restore NAME   the database put back as it was in that copy (or "newest"); the core
 #                              must be stopped first, and this refuses while it is connected
 #
@@ -22,6 +24,13 @@
 # has none, or it cannot be read, ROUH_BACKUP_KEEP (7). Never fewer than one. Rouh confirms a lower
 # number only after the owner pressed to remove the copies its page showed would go, or when none
 # would; so a copy is never removed for the setting without that press.
+#
+# With a bucket off the machine (rouh/offsite.py), no copy stays here: the owner, 10 December 2026, "no
+# backups should stay on computer. all backups should go to R2 If there is one." Rouh sends each copy to the
+# bucket, checks it arrived whole and opens, and only then writes it into offsite_sent. Every minute this
+# removes every copy no newer than the newest one written there, and nothing else: a copy that did not reach
+# the bucket stays until a newer one has, so there is never a moment with no copy at all. With no bucket
+# nothing is written there, and the newest KEEP stay, as before.
 #
 # As root only long enough to give the volume to rouh (10001); every copy is rouh's alone (0600).
 #   docker compose exec backup rouh-backup now
@@ -82,6 +91,25 @@ status() {                       # status OK FILE BYTES ERROR
   mv -f "$tmp" "$DIR/last.json"
 }
 
+# The newest nightly copy Rouh checked in the bucket off this machine (offsite_sent), or nothing.
+newest_sent() {
+  got="$(psql -Atqc "select case when to_regclass('public.offsite_sent') is null then null else (select max(name) from offsite_sent where key <> '' and checked_at > 0) end" 2>/dev/null || true)"
+  case "$got" in rouh-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].dump) echo "$got" ;; esac
+}
+
+# Every copy no newer than the newest one checked in the bucket, removed from here. The names sort as the
+# times they were made. Never while a restore runs.
+let_go() {
+  [ -e "$DIR/.restoring" ] && return 0
+  sent="$(newest_sent)"
+  [ -n "$sent" ] || return 0
+  ls -1 "$DIR" | grep '^rouh-[0-9]\{8\}-[0-9]\{6\}\.dump$' | sort | while read -r f; do
+    [ "$(printf '%s\n%s\n' "$f" "$sent" | sort | tail -n 1)" = "$sent" ] || continue
+    rm -f "$DIR/$f"
+    echo "rouh-backup: $f is in the bucket off this machine, checked there, so it is removed from here"
+  done
+}
+
 prune() {
   ls -1 "$DIR" | grep '^rouh-[0-9]\{8\}-[0-9]\{6\}\.dump$' | sort -r | tail -n +"$((KEEP + 1))" |
     while read -r old; do rm -f "$DIR/$old"; done
@@ -131,6 +159,7 @@ serve() {
       tried="$(date +%s)"
       now || true                # tried again in an hour; last.json says why
     fi
+    let_go || true
     sleep 60 &
     wait $! || true
   done
@@ -157,6 +186,8 @@ restore() {                      # (its own variable: now() sets $name)
   # own, by renaming the two: a restore that fails leaves Rouh's database exactly as it was.
   # (pg_restore --clean over the live one cannot drop a partitioned table's constraints.)
   db="${PGDATABASE:-rouh}" new="${PGDATABASE:-rouh}_restoring" old="${PGDATABASE:-rouh}_before_restore"
+  : > "$DIR/.restoring"
+  trap 'rm -f "$DIR/.restoring"' EXIT
   EXTRA=1                        # so the copy made now never pushes out the one being restored
   now >/dev/null || { echo "rouh-backup: the database as it is now could not be copied first; nothing restored" >&2; exit 1; }
   echo "rouh-backup: the database as it was just now is kept as $(ls -1 "$DIR" | grep '^rouh-[0-9]\{8\}-[0-9]\{6\}\.dump$' | sort | tail -n 1)"
@@ -178,6 +209,7 @@ case "${1:-}" in
   serve) serve ;;
   now) now ;;
   list) list ;;
+  tidy) let_go ;;
   restore) restore "${2:-}" ;;
-  *) echo "rouh-backup serve | now | list | restore NAME|newest" >&2; exit 2 ;;
+  *) echo "rouh-backup serve | now | list | tidy | restore NAME|newest" >&2; exit 2 ;;
 esac

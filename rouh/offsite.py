@@ -1,5 +1,26 @@
-"""The weekly copy of a Rouh off its machine, encrypted, to Cloudflare R2 or any S3, and the
-nightly copies it is made from.
+"""The copies of a Rouh off its machine, encrypted, to Cloudflare R2 or any S3, and the nightly
+copies they are made from.
+
+The owner, 10 December 2026: "no backups should stay on computer. all backups should go to R2 If there
+is one. if there is not, then keep those 2 backups on machine. Also give full flexibility in settings
+about how many backups a person wants ... 'I want daily backups, 14 max, 4 weekly after those 14 and 2
+monthly after those 14.'" So, with a bucket set up:
+
+- **Every copy goes to the bucket.** Each nightly copy of the database (and each one the updater makes
+  before an update, which it hands to the backups volume) is bundled and sent as soon as it is there,
+  once a day rather than once a week (`due`).
+- **Checked, then recorded.** What arrived is compared with what was sent (size and SHA-256), and read
+  back from the bucket far enough to open with the password and be read as a bundle (`_read_back`). Only
+  then is the copy written into `offsite_sent` (`rouh/models/offsite.py`), and the stack's backup part
+  (`guard/bin/rouh-backup`) removes from the machine every nightly copy no newer than the newest one
+  recorded there. A failed send records nothing, so the copy stays on the machine until a later one is
+  checked in the bucket: there is never a moment with no copy at all.
+- **Kept by day, week and month.** The bucket keeps the newest copy of each of the newest N days, then
+  the newest of each of W weeks older than those, then of M months older than those (`keep_set`), the
+  three numbers set on Anatomy, Meta, What Rouh keeps and runs (`lean.py`, offsite_daily, _weekly,
+  _monthly). Until all three are confirmed there, the newest KEEP are kept, as before.
+
+Without a bucket nothing changes: the nightly copies stay on the machine, as many as nightly_copies says.
 
 Petar, 29 October 2026: the containers carry everything his own Rouh on a server does. The server
 has a nightly pg_dump and a weekly encrypted copy to R2 (deploy/backup_offsite.py, systemd and the
@@ -8,14 +29,14 @@ host's PostgreSQL); a stack has neither, so:
 - **Every night** the stack's backup part (guard/bin/rouh-backup, on PostgreSQL's own image, so its
   pg_dump is the server's own version) copies the database into the backups volume, which the core
   reads at ROUH_BACKUP_DIR. `nightly` says what is there.
-- **Every week** the core (this file) takes the newest of those, makes one bundle of the Rouh with
+- **Every day** (every week until 10 December 2026) the core (this file) takes the newest of those, makes one bundle of the Rouh with
   it (`rouh/bundle.py`: the database, both keys, the data directory, the workspace, and since 25
   November 2026 its own code with its whole git history and its update ledger, and since 9 December
   2026 the worker's part: the sessions behind every chat and run, the one program's data and the
   worker's sign-ins, which the worker streams to it, `one/backup.py`), encrypts it in
   age's format (`rouh/agefile.py`) for the password Rouh made or an age public key, and sends it
-  to the bucket. The size and SHA-256 of what arrived are compared with what was sent; the
-  newest `KEEP` are kept and older ones under the same prefix deleted. Nothing outside the prefix is
+  to the bucket. The size and SHA-256 of what arrived are compared with what was sent, and it is
+  read back (above); what the numbers no longer keep under the same prefix is deleted. Nothing outside the prefix is
   listed, read or deleted, and nothing readable ever reaches the bucket.
 
 The core does it because the core is what holds what goes in: the keys, the data and the way out.
@@ -49,12 +70,10 @@ import time
 
 log = logging.getLogger("rouh.offsite")
 
-#: Copies kept in the bucket, as on the server (deploy/backup_offsite.py).
+#: Copies kept in the bucket while the daily, weekly and monthly numbers are not all confirmed (`keep_set`).
 KEEP = int(os.environ.get("ROUH_OFFSITE_KEEP") or 8)
-#: How often a copy goes out, in days.
-EVERY_DAYS = float(os.environ.get("ROUH_OFFSITE_EVERY_DAYS") or 7)
-#: A nightly copy older than this is not last night's, and is not sent.
-FRESH_HOURS = 30
+#: A nightly copy older than this is not sent (one that old was missed, and a newer one is on its way).
+FRESH_HOURS = 7 * 24
 #: After a failure, the next try is this long after.
 RETRY_HOURS = 6
 SUFFIX = ".bundle.age"
@@ -191,7 +210,7 @@ def newest_nightly(max_hours: float = FRESH_HOURS) -> str:
     return path if time.time() - os.path.getmtime(path) < max_hours * 3600 else ""
 
 
-# --- the weekly copy ----------------------------------------------------------------------------
+# --- the copy off the machine ----------------------------------------------------------------------------
 
 def status() -> dict:
     return _read_json(os.path.join(work_dir(), "last.json"))
@@ -266,18 +285,94 @@ def _keep_bucket(path: str, got: dict) -> None:
 
 
 def due(now: float | None = None) -> bool:
+    """Whether a copy is to be sent now: a bucket is set up, and the newest nightly copy of the database
+    is not in it yet. After a failure, not again for RETRY_HOURS."""
     if not set_up():
         return False
     if sending():
         return False                         # carried on by carry_on, not started again
     now = now or time.time()
     last = status()
-    good = (last.get("last_good") or {}).get("ts") or 0
-    if now - good < EVERY_DAYS * 86400:
-        return False
     if last and not last.get("ok") and now - float(last.get("ts") or 0) < RETRY_HOURS * 3600:
         return False
-    return bool(newest_nightly())
+    newest = newest_nightly()
+    return bool(newest) and not was_sent(os.path.basename(newest))
+
+
+def was_sent(name: str) -> bool:
+    """Whether the nightly copy `name`, or a newer one, is already checked in the bucket."""
+    good = (status().get("last_good") or {}).get("dump") or ""
+    if good and good >= name:
+        return True
+    try:
+        from .models import OffsiteSent
+
+        return OffsiteSent.objects.filter(name__gte=name).exists()
+    except Exception:  # noqa: BLE001 - no database here: last.json alone says
+        return False
+
+
+def sent_names() -> list[str]:
+    """The nightly copies recorded as checked in the bucket, oldest first (`offsite_sent`)."""
+    try:
+        from .models import OffsiteSent
+
+        return sorted(OffsiteSent.objects.values_list("name", flat=True))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _record_sent(doc: dict, read_back: str) -> None:
+    """The copy written down as checked in the bucket: from now on the backup part removes it, and every
+    older nightly copy, from the machine (`guard/bin/rouh-backup`). Older rows than a month go."""
+    from .models import OffsiteSent
+
+    OffsiteSent.objects.update_or_create(name=doc["dump"], defaults={
+        "key": doc["key"], "bytes": int(doc["bytes"]), "sha256": doc["sha256"], "read_back": read_back,
+        "checked_at": time.time()})
+    newest = OffsiteSent.objects.order_by("-name").values_list("name", flat=True)[:40]
+    OffsiteSent.objects.exclude(name__in=list(newest)).filter(checked_at__lt=time.time() - 31 * 86400).delete()
+
+
+#: How much of a copy is opened again from the bucket once it is sent, in bytes of the bundle.
+READ_BACK = 4 << 20
+
+
+class _Enough(Exception):
+    """Enough of the copy was opened."""
+
+
+class _Sink:
+    def __init__(self) -> None:
+        self.head, self.n = b"", 0
+
+    def write(self, b: bytes) -> int:
+        if len(self.head) < 512:
+            self.head += b[:512 - len(self.head)]
+        self.n += len(b)
+        if self.n >= READ_BACK:
+            raise _Enough
+        return len(b)
+
+
+def _read_back(s3, s: dict, doc: dict) -> str:
+    """The copy just sent, read back from the bucket and opened with the password far enough to be read
+    as a bundle (a tar). What was done, in words; RuntimeError when it does not open. A copy locked for a
+    public key cannot be opened here, by design: its size and SHA-256 are what was checked."""
+    if not s.get("passphrase"):
+        return ""
+    from . import agefile
+
+    sink = _Sink()
+    try:
+        agefile.decrypt(_Pieces(s3, s["bucket"], doc["key"], int(doc["bytes"])), sink, passphrase=s["passphrase"])
+    except _Enough:
+        pass
+    except agefile.AgeError as e:
+        raise RuntimeError(f"the copy in the bucket does not open with the password: {e}") from None
+    if sink.head[257:262] != b"ustar":
+        raise RuntimeError("the copy in the bucket opens with the password, but what is in it is not a bundle")
+    return f"opened with the password, its first {min(sink.n, READ_BACK) / 1e6:.0f} MB read as a bundle"
 
 
 #: A copy is sent in parts this big (or bigger, so no copy needs more than 9,000 of the 10,000 an S3
@@ -323,10 +418,11 @@ def run() -> dict:
 
 def forget_bucket() -> None:
     """What the bucket holds is listed again next time: a copy was just sent, or the bucket changed."""
-    try:
-        os.unlink(os.path.join(work_dir(), "bucket.json"))
-    except OSError:
-        pass
+    for n in ("bucket.json", "bucket-list.json"):
+        try:
+            os.unlink(os.path.join(work_dir(), n))
+        except OSError:
+            pass
 
 
 def _hold(work: str):
@@ -444,6 +540,17 @@ def _send(s: dict, work: str) -> dict:
         head = s3.head_object(Bucket=s["bucket"], Key=doc["key"])
         if head["ContentLength"] != doc["bytes"] or (head.get("Metadata") or {}).get("sha256") != doc["sha256"]:
             raise RuntimeError(f"the bucket holds {head['ContentLength']} bytes of {doc['bytes']}; it is not trusted")
+        try:
+            read_back = _read_back(s3, s, doc)
+        except Exception:
+            # A copy that does not open is no copy: it is not left in the bucket to be counted as one.
+            try:
+                s3.delete_object(Bucket=s["bucket"], Key=doc["key"])
+            except Exception:  # noqa: BLE001 - the next prune counts it as the oldest of its day
+                log.info("the copy %s that did not open could not be deleted from the bucket", doc["key"])
+            raise
+        # Only now may the machine let go of its copy (and of every older one).
+        _record_sent(doc, read_back)
     except Exception:
         _drop_attempt(s3, s, work, sending() or doc, sealed)
         raise
@@ -452,7 +559,8 @@ def _send(s: dict, work: str) -> dict:
     _done(work)
     log.info("the off-site copy is in %s, %d older one(s) deleted", doc["key"], len(gone))
     return {"ts": time.time(), "at": _stamp(time.time()), "key": doc["key"], "bytes": doc["bytes"], "sha256": doc["sha256"],
-            "dump": doc["dump"], "deleted_old": gone, "carried_on": int(doc.get("carried_on") or 0), **doc["about"]}
+            "dump": doc["dump"], "deleted_old": gone, "carried_on": int(doc.get("carried_on") or 0),
+            "read_back": read_back, **doc["about"]}
 
 
 def _drop_attempt(s3, s: dict, work: str, doc: dict, sealed: str) -> None:
@@ -470,7 +578,7 @@ def _drop_attempt(s3, s: dict, work: str, doc: dict, sealed: str) -> None:
 
 
 #: What a copy keeps in the work folder between tries, never a staging bundle: the rest is left over.
-WORK_KEEPS = ("last.json", "bucket.json", "send.lock")
+WORK_KEEPS = ("last.json", "bucket.json", "bucket-list.json", "send.lock")
 
 
 def clear_leftovers() -> list[dict]:
@@ -540,7 +648,7 @@ def _seal(s: dict, work: str, *, remade: dict) -> dict:
             with os.fdopen(w, "wb") as into:
                 about.update(bundle.make(into, dump=dump, data_dir=config.data_dir, workspace=config.assistant_repo,
                                          files_dir=filestore.root(),
-                                         encryption_key=enc, django_key=django, made_by="the weekly off-site copy",
+                                         encryption_key=enc, django_key=django, made_by="the daily off-site copy",
                                          # Rouh's own code and its update ledger (task 98, gap G19).
                                          code_dir=code_dir, update_dir=str(code_update.folder()),
                                          work=work,
@@ -647,11 +755,147 @@ def objects(s3, s: dict) -> list[dict]:
         token = page["NextContinuationToken"]
 
 
+def _when(o: dict) -> dt.datetime:
+    """When a copy was made: from its name (2026-12-10T034046Z.bundle.age), else when it arrived."""
+    name = o["Key"].rsplit("/", 1)[-1]
+    try:
+        return dt.datetime.strptime(name[:-len(SUFFIX)], "%Y-%m-%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        when = o.get("LastModified")
+        if isinstance(when, dt.datetime):
+            return when.astimezone(dt.timezone.utc)
+        return dt.datetime.fromtimestamp(float(when or 0), dt.timezone.utc)
+
+
+TIERS = (("daily", lambda t: t.date()), ("weekly", lambda t: tuple(t.isocalendar())[:2]),
+         ("monthly", lambda t: (t.year, t.month)))
+
+
+def tiers_of(found: list[dict], numbers: dict | None) -> dict[str, list[dict]]:
+    """Which copies the bucket keeps, by why: the newest of each of the newest `daily` days, then the
+    newest of each of `weekly` weeks older than the oldest daily one, then of `monthly` months older than
+    the oldest weekly one (or daily, with no weekly). The newest copy is always kept. numbers None: the
+    newest KEEP, as before 10 December 2026, all said as daily."""
+    ordered = sorted(found, key=_when, reverse=True)
+    out: dict[str, list[dict]] = {"daily": [], "weekly": [], "monthly": []}
+    if not ordered:
+        return out
+    if numbers is None:
+        out["daily"] = ordered[:KEEP]
+        return out
+    rest = ordered
+    for tier, period in TIERS:
+        want, seen = max(0, int(numbers.get(tier) or 0)), set()
+        for o in rest:
+            p = period(_when(o))
+            if p in seen:
+                continue
+            if len(seen) >= want:
+                break
+            seen.add(p)
+            out[tier].append(o)
+        if out[tier]:
+            # The next kind starts before the day (week) of the oldest copy kept here, not on it.
+            oldest = _when(out[tier][-1])
+            rest = [o for o in rest if _when(o) < oldest and period(_when(o)) != period(oldest)]
+    if ordered[0] not in out["daily"]:
+        out["daily"].insert(0, ordered[0])
+    return out
+
+
+def keep_set(found: list[dict], numbers: dict | None) -> set[str]:
+    return {o["Key"] for kept in tiers_of(found, numbers).values() for o in kept}
+
+
+def _numbers() -> dict | None:
+    """The bucket's confirmed daily, weekly and monthly numbers (`lean.offsite_numbers`), or None."""
+    try:
+        from . import lean
+
+        # A raise, or a lowering that removes nothing, takes effect now rather than at the daily sweep; a
+        # lowering that would remove copies waits for the owner's press there.
+        lean.settle(by="the copy off this machine", only=lean.OFFSITE_ITEMS)
+        return lean.offsite_numbers()
+    except Exception:  # noqa: BLE001 - no database here, or not set: keep as before
+        return None
+
+
 def prune(s3, s: dict) -> list[str]:
-    old = objects(s3, s)[:-KEEP]
+    """The copies in the bucket that the numbers no longer keep, deleted. Never one outside the prefix."""
+    found = objects(s3, s)
+    keep = keep_set(found, _numbers())
+    old = [o for o in found if o["Key"] not in keep and o["Key"].startswith(s["prefix"])]
     for o in old:
         s3.delete_object(Bucket=s["bucket"], Key=o["Key"])
     return [o["Key"] for o in old]
+
+
+def prune_now() -> list[str]:
+    """The bucket brought to its numbers now (a lowering just confirmed on What Rouh keeps and runs).
+    Nothing while a copy is being made or sent: that copy prunes when it is done."""
+    if not set_up():
+        return []
+    work = work_dir()
+    os.makedirs(work, mode=0o700, exist_ok=True)
+    held = _hold(work)
+    if held is None:
+        return []
+    try:
+        if _numbers() is None:
+            return []                         # only a copy itself keeps the newest KEEP, as before
+        s = settings()
+        gone = prune(client(s), s)
+    finally:
+        _release(held)
+    forget_bucket()
+    if gone:
+        log.info("%d cop(ies) the bucket's numbers no longer keep were deleted from it", len(gone))
+    return gone
+
+
+def bucket_listing(now: float | None = None) -> list[dict] | None:
+    """Every copy in the bucket under this Rouh's prefix, oldest first, as {key, bytes, ts}; listed at
+    most once an hour (kept in the work folder), with one quick try. None when there is no bucket or it
+    could not be listed."""
+    now = now or time.time()
+    path = os.path.join(work_dir(), "bucket-list.json")
+    seen = _read_json(path)
+    if seen and now - float(seen.get("ts") or 0) < BUCKET_LOOK_EVERY and isinstance(seen.get("copies"), list):
+        return seen["copies"]
+    try:
+        s = settings()
+        found = objects(client(s, quick=True), s)
+    except Exception:  # noqa: BLE001 - not set up, or not reachable now
+        return None
+    got = [{"key": o["Key"], "bytes": int(o["Size"]), "ts": _when(o).timestamp()} for o in found]
+    got.sort(key=lambda c: c["ts"])
+    _keep_bucket(path, {"ts": now, "copies": got})
+    return got
+
+
+def _as_objects(listed: list[dict]) -> list[dict]:
+    return [{"Key": c["key"], "Size": c["bytes"], "LastModified": c["ts"]} for c in listed]
+
+
+def held_by_tier(numbers: dict | None = None) -> dict[str, list[dict]] | None:
+    """What the bucket holds now, by daily, weekly and monthly, as {key, bytes}; None when it cannot be
+    listed. By the numbers given (the confirmed ones, which only read; None: the newest KEEP)."""
+    listed = bucket_listing()
+    if listed is None:
+        return None
+    got = tiers_of(_as_objects(listed), numbers)
+    return {t: [{"key": o["Key"], "bytes": int(o["Size"])} for o in kept] for t, kept in got.items()}
+
+
+def would_go(numbers: dict) -> list[dict] | None:
+    """The copies in the bucket that these numbers would no longer keep, as {key, bytes}; None when the
+    bucket cannot be listed."""
+    listed = bucket_listing()
+    if listed is None:
+        return None
+    found = _as_objects(listed)
+    keep = keep_set(found, numbers)
+    return [{"key": o["Key"], "bytes": int(o["Size"])} for o in found if o["Key"] not in keep]
 
 
 def fetch(to: str, key: str = "") -> dict:
@@ -812,3 +1056,72 @@ def _ago(ts: float) -> str:
     if hours < 48:
         return f"{int(hours)} hour{'s' if int(hours) != 1 else ''} ago"
     return f"{int(hours / 24)} days ago"
+
+
+# --- what is kept where, for the Backups page ---------------------------------------------------
+
+def kept_where() -> dict:
+    """What the Backups page says is kept where: on this machine (the nightly copies, and those made
+    before an update) and in the bucket (by day, week and month), with the words to say it."""
+    from . import lean
+
+    on = set_up()
+    here = lean.copies_here()
+    sent = sent_names()
+    newest_sent = sent[-1] if sent else ""
+    try:
+        local_keep = lean.choice("nightly_copies")["days"] or 1
+    except Exception:  # noqa: BLE001
+        local_keep = 1
+    machine: dict = {"has": here is not None, "count": len(here or []),
+                     "bytes": sum(h["bytes"] for h in here or []), "keep": int(local_keep)}
+    if here is None:
+        machine["said"] = "This Rouh keeps no nightly copies of its own here: the server's own backups are the server's."
+    elif on:
+        machine["said"] = ("With a bucket, copies do not stay here: each nightly copy goes to your bucket and is removed "
+                           "from this machine once it is checked there. Until then it waits here, so there is always a copy "
+                           "somewhere.")
+        lagging = [h for h in here if newest_sent and h["name"] <= newest_sent]
+        machine["in_bucket_too"] = len(lagging)
+        if lagging:
+            machine["lagging"] = (f"{len(lagging)} of the copies here {'is' if len(lagging) == 1 else 'are'} already in your "
+                                  "bucket. This machine's backup part removes them once it has its next update.")
+    else:
+        machine["said"] = (f"The newest {local_keep} nightly {'copy stays' if local_keep == 1 else 'copies stay'} here. "
+                           "Set up a bucket above and none will.")
+    before = ("Before each update the database is copied first. With a bucket, that copy goes to the bucket like the "
+              "nightly ones and does not stay here." if on else
+              "Before each update the database is copied first; the newest 2 of those stay on this machine.")
+    bucket: dict = {"on": on}
+    if on:
+        try:
+            chosen = lean.offsite_numbers(applied=False)
+            confirmed = lean.offsite_numbers()
+        except Exception:  # noqa: BLE001
+            chosen = confirmed = None
+        bucket.update(numbers=chosen, confirmed=bool(chosen) and chosen == confirmed)
+        held = held_by_tier(confirmed or chosen)
+        if held is not None:
+            bucket["held"] = {t: {"count": len(v), "bytes": sum(c["bytes"] for c in v)} for t, v in held.items()}
+            listed = bucket_listing() or []
+            bucket["count"], bucket["bytes"] = len(listed), sum(c["bytes"] for c in listed)
+            one = listed[-1]["bytes"] if listed else 0
+            if chosen and one:
+                n = chosen["daily"] + chosen["weekly"] + chosen["monthly"]
+                bucket["full"] = {"copies": n, "bytes": one * n}
+        if chosen:
+            bucket["said"] = (f"Your bucket keeps a copy for each of the last {chosen['daily']} days, "
+                              f"then {_count_said(chosen['weekly'], 'weekly')} and {_count_said(chosen['monthly'], 'monthly')} older than those.")
+            if not bucket["confirmed"]:
+                bucket["said"] += (" These take effect at the next copy" + (", or once you press to remove what they no "
+                                   "longer keep on What Rouh keeps and runs" if confirmed or listed_any(bucket) else "")
+                                   + (f"; until then the newest {KEEP} are kept." if not confirmed else "."))
+    return {"machine": machine, "before_update": before, "bucket": bucket, "change": "/anatomy/meta/keeps"}
+
+
+def listed_any(bucket: dict) -> bool:
+    return bool(bucket.get("count"))
+
+
+def _count_said(n: int, kind: str) -> str:
+    return f"no {kind} copies" if not n else f"{n} {kind} {'copy' if n == 1 else 'copies'}"

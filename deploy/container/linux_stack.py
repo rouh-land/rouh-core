@@ -27,7 +27,9 @@ it changes nothing:
    that is not newer than the release in use, or that failed here before, changes nothing;
 2. its images pulled, beside the ones that run;
 3. the database saved (pg_dump into DIR/backups, the two newest kept), when a release is in use and
-   its stack runs PostgreSQL;
+   its stack runs PostgreSQL; once the update is healthy, and when Rouh sends its copies to a bucket off
+   the machine, that copy is handed to the backup part's folder, which sends it on and keeps none here
+   (`hand_to_bucket`);
 4. the new base checked with this Rouh's own code and the release's own protected core (its
    check-base.sh, read out of the release's guard image), when the Rouh has code already;
 5. the stack chosen: the Rouh's own stack folder, read out of its code volume, resolved by this
@@ -492,7 +494,56 @@ class Machine:
         os.chmod(out, 0o600)
         self.trim_backups()
         say(f"Saved Rouh's database to {out}")
+        self.saved = out
         return out
+
+    #: The database saved before this update, handed to the bucket after it (`hand_to_bucket`).
+    saved: Path | None = None
+
+    def _box(self, service: str) -> str:
+        found = run(["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}",
+                     "--filter", f"label=com.docker.compose.service={service}"], timeout=30).stdout.decode().split()
+        return found[0] if found else ""
+
+    def offsite_in_use(self) -> bool:
+        """Whether Rouh sends its copies to a bucket off this machine: one was checked there in the last
+        eight days (offsite_sent, rouh/offsite.py). False whenever that cannot be read."""
+        box = self._box("postgres")
+        if not box:
+            return False
+        q = ("select case when to_regclass('public.offsite_sent') is null then 0 else (select count(*) from "
+             "offsite_sent where checked_at > extract(epoch from now()) - 8 * 86400) end")
+        r = run(["docker", "exec", box, "psql", "-U", "rouh", "-d", "rouh", "-Atqc", q], timeout=60)
+        return not r.returncode and r.stdout.decode().strip() not in ("", "0")
+
+    def hand_to_bucket(self) -> bool:
+        """The owner, 10 December 2026: with a bucket, no backup stays on the machine, the ones made before
+        an update included. So after a healthy update the database saved before it goes into the backup
+        part's folder as a copy of its own (rouh-YYYYmmdd-HHMMSS.dump), where Rouh sends it to the bucket
+        like a nightly copy, and the backup part removes it once it is checked there
+        (guard/bin/rouh-backup). Without a bucket, or when it cannot be handed over, it stays here, the
+        newest KEEP_BACKUPS kept. Whether it was handed over."""
+        saved, self.saved = self.saved, None
+        if saved is None or not saved.is_file() or not self.offsite_in_use():
+            return False
+        box = self._box("backup")
+        stamp = re.match(r"(\d{8}-\d{6})-", saved.name)
+        if not box or not stamp:
+            return False
+        name = f"rouh-{stamp.group(1)}.dump"
+        with saved.open("rb") as fh:
+            r = subprocess.run(["docker", "exec", "-i", "-u", "10001:10001", box, "sh", "-c",
+                                'umask 077; d="${ROUH_BACKUP_DIR:-/backups}/daily"; cat > "$d/.$1.part" '
+                                '&& mv -f "$d/.$1.part" "$d/$1" || { rm -f "$d/.$1.part"; exit 1; }', "sh", name],
+                               stdin=fh, capture_output=True, timeout=3600, env=CLEAN_ENV)
+        if r.returncode:
+            say(f"The database saved before the update stays here: it could not be handed to the backup part "
+                f"({(r.stderr or r.stdout).decode(errors='replace').strip()[-200:]})")
+            return False
+        saved.unlink()            # not "cleared": it is still on this disk, in the backups volume, until sent
+        say(f"Handed the database saved before the update to the backup part as {name}: Rouh sends it to the "
+            "bucket off this machine, and none stays here")
+        return True
 
     #: Databases saved before an update, kept: the newest this many (the owner, 9 December 2026: the old
     #: drive held 30 GB of them, never removed).
@@ -751,7 +802,12 @@ def _pinned(ref: str) -> str:
 
 
 def after_update(m: Machine) -> None:
-    """After a healthy update: old images removed and what went handed to Rouh. Never undoes the update."""
+    """After a healthy update: the database saved before it sent on to the bucket (when there is one), old
+    images removed and what went handed to Rouh. Never undoes the update."""
+    try:
+        m.hand_to_bucket()
+    except Exception as e:  # noqa: BLE001 - the copy stays here, the newest two kept
+        say(f"The database saved before the update stays here: {e}")
     try:
         m.prune_images()
     except Exception as e:  # noqa: BLE001 - the update went through; the images wait for the next one

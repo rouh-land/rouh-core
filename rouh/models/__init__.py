@@ -55,6 +55,7 @@ from .freechat import FreeChat
 from .dreame import DreameConnection
 from .servicekeys import ServiceCheck, ServiceKey
 from .lean import LeanApplied, LeanChoice, LeanState
+from .offsite import OffsiteSent
 from .gates import PermissionGate
 from .mode import PermissionMode, PermissionModeFlip, UnrestrictedAction
 from .hue import HueApp, HueConnection
@@ -79,7 +80,7 @@ __all__ = [
     "FeedbackOutbox", "RouhChange",
     "ContactRelation", "RelationType",
     "ServiceCheck", "ServiceKey",
-    "LeanApplied", "LeanChoice", "LeanState",
+    "LeanApplied", "LeanChoice", "LeanState", "OffsiteSent",
     "PermissionGate", "PermissionMode", "PermissionModeFlip", "UnrestrictedAction",
     "IncubatorEvent", "IncubatorIdea",
     "WatchAway",

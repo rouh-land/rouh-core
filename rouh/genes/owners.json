@@ -350,6 +350,7 @@
     "deploy/install_offsite_backup.sh",
     "deploy/rouh-offsite-backup.*",
     "rouh/offsite.py",
+    "rouh/models/offsite.py",
     "rouh/offsite_setup.py",
     "rouh/web/backups.py",
     "rouh/static/backupspage.*",

@@ -1,7 +1,7 @@
-"""``python manage.py offsite_backup``: the weekly encrypted copy off the machine (`rouh/offsite.py`).
+"""``python manage.py offsite_backup``: the encrypted copy off the machine (`rouh/offsite.py`).
 
     python manage.py offsite_backup status            the nightly copies and the off-site one, in words
-    python manage.py offsite_backup run               send one now (the core does it every week by itself)
+    python manage.py offsite_backup run               send one now (the core does it every day by itself)
     python manage.py offsite_backup list              what is in the bucket, under this Rouh's prefix
     python manage.py offsite_backup fetch --to FILE   the newest, downloaded still encrypted, its SHA-256 checked
     python manage.py offsite_backup check [--identity KEYFILE]
@@ -27,7 +27,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
-    help = "The weekly encrypted copy of this Rouh off its machine."
+    help = "The encrypted copy of this Rouh off its machine."
 
     def add_arguments(self, parser):
         parser.add_argument("action", choices=("status", "run", "list", "fetch", "check"))

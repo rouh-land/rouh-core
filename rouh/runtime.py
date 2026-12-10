@@ -744,19 +744,19 @@ async def _reasoning_scrub_loop() -> None:
         await asyncio.sleep(REASONING_SCRUB_EVERY)
 
 
-#: How often the core looks whether the weekly off-site copy is due (`rouh/offsite.py`).
+#: How often the core looks whether a copy off the machine is due (`rouh/offsite.py`).
 OFFSITE_EVERY = 60 * 60
 
 
 async def _offsite_loop() -> None:
-    """The weekly encrypted copy of this Rouh off its machine (`rouh/offsite.py`), made from the
-    newest nightly copy of its database once a week, when the settings file says where it goes.
+    """The encrypted copy of this Rouh off its machine (`rouh/offsite.py`), made from each new nightly
+    copy of its database (daily since 10 December 2026), when a bucket is set up.
     Not set up, nothing is sent and nothing is said but once."""
     from . import offsite
 
     await asyncio.sleep(120)
     if not offsite.set_up():
-        log.info("no weekly off-site copy is set up (Anatomy, Connections, Keys)")
+        log.info("no off-site copy is set up (Anatomy, Connections, Keys)")
     while True:
         try:
             # A copy cut short by a restart (a landing starts the core again) is carried on first (task 225).
@@ -765,9 +765,9 @@ async def _offsite_loop() -> None:
                 log.info("the off-site copy cut short was carried on and sent: %s, %.1f MB", got["key"], got["bytes"] / 1e6)
             if await asyncio.to_thread(offsite.due):
                 got = await asyncio.to_thread(offsite.run)
-                log.info("the weekly off-site copy was sent: %s, %.1f MB", got["key"], got["bytes"] / 1e6)
+                log.info("the off-site copy was sent: %s, %.1f MB", got["key"], got["bytes"] / 1e6)
         except Exception:  # noqa: BLE001 - tried again later; the reason is kept (offsite.status)
-            log.exception("the weekly off-site copy failed")
+            log.exception("the off-site copy failed")
         await asyncio.sleep(OFFSITE_EVERY)
 
 
@@ -8628,7 +8628,7 @@ async def startup() -> None:
     asyncio.ensure_future(_model_standard_loop())
     # The defaults every Rouh starts with, from rouh.land soon after a start and once a day (`rouh/ruledefaults.py`).
     asyncio.ensure_future(_rule_defaults_loop())
-    # The weekly encrypted copy off the machine, where the settings file sets one up (`rouh/offsite.py`).
+    # The daily encrypted copy off the machine, where the settings file sets one up (`rouh/offsite.py`).
     asyncio.ensure_future(_offsite_loop())
     # Whether each scheduled job really ran and worked, said once a morning when not (`rouh/job_watch.py`).
     asyncio.ensure_future(_job_watch_loop())

@@ -233,6 +233,7 @@
   }
   function mb(bytes) {
     var n = (bytes || 0) / 1e6;
+    if (n < 0.1) return Math.max(1, Math.round((bytes || 0) / 1e3)) + ' KB';
     return n >= 1000 ? (n / 1000).toFixed(1) + ' GB' : n.toFixed(n < 10 ? 1 : 0) + ' MB';
   }
   function tile(label, main, small) {
@@ -245,7 +246,7 @@
   }
   function headline(d) {
     var bucket = d.in_bucket || {};
-    var where = 'A copy goes to ' + d.kind_name + ' every week.' + (d.last_failed ? ' The last try did not go.' : '');
+    var where = 'A copy goes to ' + d.kind_name + ' every day.' + (d.last_failed ? ' The last try did not go.' : '');
     if (bucket.ok && bucket.count) return where + ' The newest arrived ' + bucket.arrived_at + '; ' + bucket.count
       + (bucket.count === 1 ? ' is' : ' are') + ' in the bucket.';
     if (d.last_good) return where + ' The newest was sent ' + d.last_good.at + '.';
@@ -259,8 +260,8 @@
     tiles.appendChild(tile('Where', d.kind_name, 'bucket ' + d.bucket + (d.region ? ', ' + d.region : '')));
     var b = d.in_bucket || {};
     var newest = b.ok && b.count ? b.arrived_at : d.last_good ? d.last_good.at : 'None yet';
-    var size = b.ok && b.count ? mb(b.bytes) + '; ' + b.count + ' of at most ' + d.keep + ' in the bucket' :
-      d.last_good ? mb(d.last_good.bytes) + ', the newest ' + d.keep + ' kept' : 'the newest ' + d.keep + ' are kept';
+    var size = b.ok && b.count ? mb(b.bytes) + '; ' + b.count + ' in the bucket' :
+      d.last_good ? mb(d.last_good.bytes) : 'none in the bucket yet';
     tiles.appendChild(tile('Newest copy', newest, size));
     tiles.appendChild(d.lock === 'key' ? tile('Locked with', 'Your own age key', 'its private half kept off this machine')
       : tile('Locked with', 'A password', d.password_made ? 'made ' + d.password_made : ''));
@@ -282,7 +283,7 @@
     else if (d.last_failed) card.appendChild(say('The last try, ' + d.last_failed.at + ', did not go: ' + d.last_failed.error
       + '. Rouh tries again in ' + (d.retry_hours || 6) + ' hours.', 'bad'));
     else if (d.last_good) card.appendChild(say('The last copy went on ' + d.last_good.at + '.', ''));
-    else if (b.ok && b.count) card.appendChild(say('The next copy goes within a week, or press Send a copy now.', 'note'));
+    else if (b.ok && b.count) card.appendChild(say('The next copy goes after tonight’s copy of the database, or press Send a copy now.', 'note'));
     else card.appendChild(say('The first copy goes within the hour, or press Send a copy now.', 'note'));
     var chats = chatsLine(d);
     if (chats && !d.sending) card.appendChild(chats);
@@ -300,6 +301,57 @@
     if (w && w.error) return say(which + 'has no chat histories in it: ' + w.error, 'bad');
     return say(which + 'has no chat histories in it: it was made before Rouh backed them up. '
       + 'Press Send a copy now to make one that has them.', 'bad');
+  }
+
+  /* What is kept where (`offsite.kept_where`): this machine, before an update, and the bucket by day,
+     week and month. The owner, 10 December 2026: with a bucket, no copy stays on the machine. */
+  function keptCard(d) {
+    var k = d.kept || {};
+    var m = k.machine || {}, bucket = k.bucket || {};
+    var card = el('section', 'setting-card hb-card bk-card bk-kept');
+    card.setAttribute('aria-labelledby', 'bkKeptH');
+    var h = el('h4', 'hb-h', 'What is kept where');
+    h.id = 'bkKeptH';
+    card.appendChild(h);
+    var n = bucket.numbers;
+    if (bucket.on && n) {
+      // The rule in one line, with what the bucket holds now (trial 1308).
+      card.appendChild(el('p', 'bk-holds-lead', 'Keeping ' + n.daily + ' daily, ' + n.weekly + ' weekly and ' + n.monthly
+        + ' monthly copies in your bucket' + (bucket.count != null ? ': ' + bucket.count + ' there now, ' + mb(bucket.bytes) + '.' : '.')));
+    }
+    var tiles = el('dl', 'bk-tiles');
+    if (m.has) {
+      // With a bucket, a copy here is one on its way: say which, so the count never reads as kept here.
+      var why = !m.count ? (bucket.on ? 'each goes to the bucket' : '')
+        : !bucket.on ? mb(m.bytes)
+        : m.in_bucket_too ? mb(m.bytes) + ', already in the bucket, to be removed'
+        : mb(m.bytes) + ', waiting to go to the bucket';
+      tiles.appendChild(tile('On this machine', m.count ? m.count + (m.count === 1 ? ' copy' : ' copies') : 'None now', why));
+    }
+    if (bucket.on && n) {
+      var held = bucket.held || {};
+      [['Daily', 'daily', 'days'], ['Weekly', 'weekly', 'weeks'], ['Monthly', 'monthly', 'months']].forEach(function (t) {
+        var has = held[t[1]];
+        tiles.appendChild(tile(t[0] + ' in the bucket', n[t[1]] ? 'Keep ' + n[t[1]] + ' ' + t[2] : 'None',
+          has ? 'holds ' + has.count + (has.count === 1 ? ' copy' : ' copies') + (has.count ? ', ' + mb(has.bytes) : '') : ''));
+      });
+    }
+    if (tiles.children.length) card.appendChild(tiles);
+    var p = el('p', 'settings-help bk-kept-change');
+    var a = el('a', null, bucket.on ? 'Change how many are kept' : 'Change how many stay on this machine');
+    a.href = k.change || '/anatomy/meta/keeps';
+    p.appendChild(a);
+    p.appendChild(document.createTextNode(' on What Rouh keeps and runs.'));
+    card.appendChild(p);
+    var ul = el('ul', 'bk-holds bk-kept-list');
+    if (m.said) ul.appendChild(el('li', null, m.said));
+    if (k.before_update) ul.appendChild(el('li', null, k.before_update));
+    if (bucket.said) ul.appendChild(el('li', null, bucket.said));
+    if (bucket.full) ul.appendChild(el('li', null, 'Once it fills up that is ' + bucket.full.copies + ' copies, about '
+      + mb(bucket.full.bytes) + ' in the bucket at today’s size of a copy.'));
+    if (ul.children.length) card.appendChild(ul);
+    if (m.lagging) card.appendChild(say(m.lagging, 'note'));
+    return card;
   }
 
   function holdsCard(d) {
@@ -540,14 +592,16 @@
         : 'Rouh sends no copy off this machine.';
       page.appendChild(lead);
       if (!S.changing) page.appendChild(el('p', 'settings-help bk-why', 'If this machine is lost, stolen or its disk fails, '
-        + 'everything on it goes too. A locked copy each week, to a bucket of yours, takes a few minutes to set up.'));
+        + 'everything on it goes too. A locked copy each day, to a bucket of yours, takes a few minutes to set up.'));
       if (d.problem) page.appendChild(say(d.problem[0].toUpperCase() + d.problem.slice(1) + '.', 'bad'));
       if (d.admin) page.appendChild(setupCard(d));
       else page.appendChild(el('p', 'settings-help', 'Only this Rouh’s administrator sets up where the copy goes.'));
+      if (!S.changing && d.kept && d.kept.machine) page.appendChild(keptCard(d));
     } else {
       lead.textContent = headline(d);
       page.appendChild(lead);
       page.appendChild(statusCard(d));
+      if (d.kept && d.kept.machine) page.appendChild(keptCard(d));
       page.appendChild(holdsCard(d));
       page.appendChild(needCard(d));
       page.appendChild(backCard(d));
