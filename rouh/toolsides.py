@@ -157,7 +157,7 @@ WORDS: dict[str, str] = {
     "read_rouh_log": "reads Rouh's log", "connection_status": "connection status",
     "deploy_myself": "deploys Rouh", "show_the_gaps": "what Rouh cannot do", "model_defaults": "which model answers",
     "mcp_servers": "MCP servers", "skills": "agent skills", "update_rouh": "updates Rouh", "cloudflare": "Cloudflare", "apps": "your apps", "hosted_rouhs": "hosted Rouhs",
-    "gene_offer": "offers a gene", "gene_draft": "drafts a gene", "incubator_list": "lists ideas",
+    "gene_offer": "offers a gene", "gene_draft": "drafts a gene", "reject_gene": "rejects a gene", "incubator_list": "lists ideas",
     "incubator_read": "reads an idea", "incubator_add": "adds an idea", "incubator_edit": "edits an idea",
     "incubator_status": "an idea's status", "incubator_merge": "merges ideas", "incubator_link": "links ideas",
     "incubator_score": "scores an idea", "trials": "tester trials",

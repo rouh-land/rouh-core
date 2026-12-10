@@ -1940,6 +1940,34 @@ class ToolRegistry:
             self._gene_draft,
             brief="Draft a new gene from this chat and grow it into Rouh",
         )
+        # Reject from the chat (Petar, 10 December 2026: "we need a tool that I can do that on a regular
+        # base you just mark it as rejected and put my reason. so you don't have to do manual code every
+        # time"): exactly what Mutations' Reject button does (`evolution.reject`), no run of hand-written code.
+        self._own(
+            "reject_gene",
+            "Reject one of Rouh's genes (a feature or mutation in Evolution, Mutations) because the person "
+            "does not want it, with their reason. Use it whenever they say they do not like or do not want "
+            "a feature Rouh gained and say why, instead of improve_myself: it does exactly what Mutations' "
+            "Reject button does - switches the gene off now, keeps their reason word for word as its "
+            "Rejected verdict so every later night is told it, and starts the run that takes its code out. "
+            "Name the gene by its number when you know it, or else in 'describe' by what they said or "
+            "showed (its name, what it does, what a screenshot of it shows). If the answer lists more than "
+            "one candidate, name them to the person in a line each and ask which; call again with its "
+            "number. 'reason' is their own words, as they said them; if they gave none, ask why first.",
+            {
+                "type": "object",
+                "properties": {
+                    "gene": {"type": "integer", "description": "The gene's number in Mutations, when known."},
+                    "describe": {"type": "string",
+                                 "description": "Which gene, in words: its name, or what it does or looks like."},
+                    "reason": {"type": "string",
+                               "description": "Why the person rejects it, in their own words, word for word."},
+                },
+                "required": ["reason"],
+            },
+            self._reject_gene,
+            brief="Reject a gene the person does not want, with their reason",
+        )
         # Share my location, pressed on the card the tool below draws: the
         # browser's own question, then the point it gave (`rouh/location.py`).
         asking.register("share_location", self._location_pressed, no=location.declined,
@@ -13441,7 +13469,8 @@ class ToolRegistry:
             "runs in containers). Do NOT "
             "call deploy_myself afterwards: a change that landed is already live or "
             "is already reported as not live, and outside General you are told "
-            "which and what was pushed. " + HAND_OVER,
+            "which and what was pushed. When the person rejects a gene (a feature in Mutations) "
+            "and says why, call reject_gene instead. " + HAND_OVER,
             {
                 "type": "object",
                 "properties": {
@@ -15444,6 +15473,41 @@ class ToolRegistry:
         if who is None:
             return "There is no person in this turn whose genes could be offered."
         return await asyncio.to_thread(evolution.offer, who, args.get("gene"), str(args.get("what") or ""))
+
+    async def _reject_gene(self, args, emit):
+        """A gene rejected from the chat, with the person's reason: found by its number or by what they
+        said of it (`evolution.find_to_reject`), then `evolution.reject`, as the Reject button does."""
+        from . import evolution
+        from .tenancy import speaker
+
+        who = speaker()
+        if who is None:
+            return "There is no person in this turn whose genes could be rejected."
+        reason = " ".join(str(args.get("reason") or "").split())
+        if len(reason.split()) < 2:
+            return "Ask them in a few words why they reject it, then call reject_gene again with their words."
+        gene = args.get("gene")
+        if gene in (None, "", 0):
+            words = str(args.get("describe") or "").strip()
+            if not words:
+                return "Say which gene: its number in Mutations, or in 'describe' what they called it or what it does."
+            found = await asyncio.to_thread(evolution.find_to_reject, who, words)
+            if found["sure"] is None:
+                if not found["candidates"]:
+                    return ("No gene in Mutations matches that. If they mean a part of Rouh that has no gene card "
+                            "in Mutations, start improve_myself to take it out, and tell it to end its commit with "
+                            "`Gene-removed: <key>` and `Gene-rejected: <their reason, word for word>`. Otherwise "
+                            "ask them which feature they mean.")
+                lines = "\n".join(evolution.candidate_line(g) for g in found["candidates"])
+                return ("More than one gene could be the one they mean; nothing was rejected yet:\n" + lines
+                        + "\nIf what they said plainly points at one, call reject_gene again with its number; "
+                          "otherwise name these to them in a line each and ask which.")
+            gene = found["sure"].id
+        try:
+            got = await evolution.reject(who, gene, reason, channel="chat")
+        except evolution.Refused as exc:
+            return f"Not rejected: {exc}"
+        return f"{got.get('said') or 'Rejected.'} Tell them this in one short line."
 
     async def _gene_draft(self, args, emit):
         """A gene drafted on the fly, shaped, grown, left for the night or dropped (`genedraft`)."""

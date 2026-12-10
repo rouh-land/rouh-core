@@ -1753,7 +1753,7 @@ def _answer_night(who, g, verdict: str, words: str) -> None:
                   "run is told.")
 
 
-async def reject(who, gene_id, reason: str) -> dict:
+async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> dict:
     """Reject: the gene is switched off at once, Petar's reason is kept with it and told to every
     later night (`nightly_brief`), and its code is taken out of Rouh.
 
@@ -1763,7 +1763,11 @@ async def reject(who, gene_id, reason: str) -> dict:
     undo always did for a gene brought in from a night, or by a run that reverts this gene's
     commits for one a run registered. Through being taken out and removed it keeps its verdict,
     "Rejected: <why>", so it stays in the Rejected view. A run that cannot start leaves it rejected
-    and off, its code still in, and Reject again tries once more."""
+    and off, its code still in, and Reject again tries once more.
+
+    `channel` is where the person said it: "mutations" for the button, "chat" for the chat tool
+    `reject_gene` (Petar, 10 December 2026: "you just mark it as rejected and put my reason. so you
+    don't have to do manual code every time"). Everything else is the same either way."""
     import asyncio
 
     from . import nightly_feature, switches
@@ -1782,13 +1786,13 @@ async def reject(who, gene_id, reason: str) -> dict:
 
     def rejected() -> None:
         if g.switch:
-            switches.set_on(g.switch, False, by=f"{_by_name(who)}, Mutations: rejected", org_id=str(who.org_id),
-                            title=g.name)
+            switches.set_on(g.switch, False, by=f"{_by_name(who)}, {CHANNEL_SAID.get(channel, 'Mutations')}: rejected",
+                            org_id=str(who.org_id), title=g.name)
         m.MutationsGene.objects.filter(id=g.id, **_whose(who)).update(
             state="rejected", answered_at=now, updated_at=now, verdict=verdict,
             reviewed_at=now, reviewed_as="rejected",
             trial=_ended(g, f"Failed: you rejected it: {why}", "failed", "you", now))
-        record(g, "rejected", by="person", detail=why, data={"channel": "mutations"})
+        record(g, "rejected", by="person", detail=why, data={"channel": channel})
         _logged(who, m.MutationsGene.objects.get(id=g.id))
 
     await asyncio.to_thread(rejected)
@@ -1813,7 +1817,7 @@ async def reject(who, gene_id, reason: str) -> dict:
                 raise RuntimeError("its night is gone, so there is nothing to undo from")
             said = await nightly_feature.undo(who, night)
             await asyncio.to_thread(nightly_feature.decide, who, night, "rejected",
-                                    f"Rejected in Mutations, because: {why}")
+                                    f"Rejected {CHANNEL_IN.get(channel, 'in Mutations')}, because: {why}")
             run = (await asyncio.to_thread(lambda: m.NightlyFeatureNight.objects.get(id=night.id))).undo_run_id
             if not run:
                 raise RuntimeError("Rouh's runs are not ready")
@@ -1835,9 +1839,10 @@ async def reject(who, gene_id, reason: str) -> dict:
                                 detail=f"Rejected and switched off, but the run that takes its code out "
                                        f"could not be started ({why_not}).")
         _poke(who)
+        again = "press Reject again later" if channel == "mutations" else "reject it again later"
         return {"ok": True, "said": f"{g.name} is rejected and off, and your reason is kept. But the run "
                                     f"that takes its code out could not be started: {why_not}. Its code "
-                                    "is still in; press Reject again later to try once more.",
+                                    f"is still in; {again} to try once more.",
                 "gene": card_of(await asyncio.to_thread(m.MutationsGene.objects.get, id=g.id), who)}
     await asyncio.to_thread(lambda: m.MutationsGene.objects.filter(id=g.id).update(
         state="removing", removal_run=run or "", updated_at=_now()))
@@ -1847,6 +1852,88 @@ async def reject(who, gene_id, reason: str) -> dict:
     _poke(who)
     return {"ok": True, "gene": await asyncio.to_thread(card_of, after, who),
             "said": f"{g.name} is rejected and off, and your reason is kept for every night. {said}"}
+
+
+#: Where a rejection was said, as a switch's history and a night's answer name it.
+CHANNEL_SAID = {"mutations": "Mutations", "chat": "in a chat"}
+CHANNEL_IN = {"mutations": "in Mutations", "chat": "in a chat"}
+
+#: Words that say nothing about which gene is meant.
+_FIND_SKIP = frozenset("""a an and are as at be by do does feature for from gene genes i in is it its me mutation my
+of on or that the thing this to was what when which with you your rouh one those these there""".split())
+#: The most candidates `find_to_reject` names.
+FIND_MOST = 6
+
+
+def _find_words(text: str) -> list[str]:
+    words = re.findall(r"[a-z0-9]+", str(text or "").lower().replace("_", " ").replace("-", " "))
+    out = []
+    for w in words:
+        if w in _FIND_SKIP or len(w) < 3 and not w.isdigit():
+            continue
+        out.append(w)
+    return list(dict.fromkeys(out))
+
+
+def _stem(w: str) -> str:
+    """Near enough to match "folds", "folded" and "folding", or "message" and "messages"."""
+    for end in ("ing", "ed", "s"):
+        if len(w) > len(end) + 3 and w.endswith(end):
+            w = w[: -len(end)]
+            break
+    return w[:-1] if len(w) > 4 and w.endswith("e") else w
+
+
+def find_to_reject(who, words: str) -> dict:
+    """The genes in Mutations the person may mean by `words` (a name, a key, what it does, what a
+    screenshot of it shows), for the chat tool `reject_gene`. Only a gene that can still be rejected
+    is a candidate: not already taken out or replaced. Returns {"sure": the one gene when it is
+    plainly the one (its number, its key or switch, or its whole name given, or every word found in
+    its name and no other gene close), "candidates": the best few, best first}."""
+    m = _models()
+    rows = list(m.MutationsGene.objects.filter(**_whose(who))
+                .exclude(state__in=("removed", "removing", "replaced")).order_by("-version", "-id"))
+    newest: dict = {}
+    for g in rows:
+        newest.setdefault(g.key, g)
+    genes = list(newest.values())
+    text = " ".join(str(words or "").split())
+    low = text.lower()
+    number = re.fullmatch(r"(?:gene\s*)?#?(\d+)", low)
+    if number:
+        g = next((g for g in rows if g.id == int(number.group(1))), None)
+        return {"sure": g, "candidates": [g] if g else []}
+    exact = [g for g in genes if low and (low in (g.key.lower(), (g.switch or "").lower(), g.name.lower().strip(" ."))
+                                          or low.replace(" ", "_") == g.key.lower())]
+    if len(exact) == 1:
+        return {"sure": exact[0], "candidates": exact}
+    asked = [_stem(w) for w in _find_words(text)]
+    if not asked:
+        return {"sure": None, "candidates": []}
+    scored = []
+    for g in genes:
+        name = {_stem(w) for w in _find_words(f"{g.name} {g.key} {g.switch}")}
+        rest = {_stem(w) for w in _find_words(f"{g.sentence} {g.place} {g.moment} {g.words} {g.changed}")}
+        in_name = sum(1 for w in asked if w in name)
+        in_rest = sum(1 for w in asked if w not in name and w in rest)
+        score = (2 * in_name + in_rest) / (2 * len(asked))
+        if in_name + in_rest:
+            scored.append((score, in_name, g))
+    scored.sort(key=lambda x: (x[0], x[1], x[2].id), reverse=True)
+    best = [g for _, _, g in scored[:FIND_MOST]]
+    sure = None
+    if scored and scored[0][1] == len(asked) and (len(scored) == 1 or scored[1][0] <= scored[0][0] / 2):
+        sure = scored[0][2]
+    return {"sure": sure, "candidates": best}
+
+
+def candidate_line(g, who=None) -> str:
+    """One gene as `reject_gene` names it, so the person can tell which they mean."""
+    what = _cut(g.sentence, 160)
+    where = _cut(g.place, 80)
+    return (f"- gene {g.id}: \u201c{g.name}\u201d ({STATE_NAMES.get(g.state, g.state)}"
+            + (f", night {g.night}" if g.night else "") + ")"
+            + (f": {what}" if what else "") + (f" Where: {where}" if where else ""))
 
 
 def taken_out_by_commit(org: str, keys, sha: str, why: str = "") -> list[int]:

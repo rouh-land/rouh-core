@@ -300,8 +300,8 @@ NEVERS = frozenset({
     "heartbeat_reported",
     # What the outbox holds: a job queues with notify_owner, and never reads the others'.
     "worker_outbox",
-    # A gene offered or drafted in the chat, with the owner.
-    "gene_offer", "gene_draft",
+    # A gene offered, drafted or rejected in the chat, with the owner.
+    "gene_offer", "gene_draft", "reject_gene",
     # The tools of a turn about a trusted contact's own message (`mail_turn.CASE_ONLY`).
     "case_report", "read_granted_tasks", "share_granted_page", "clockwork_for_contact",
     "remember_for_contact", "shared_task", "find_for_them", "read_capability",
