@@ -344,7 +344,9 @@ def _tab_line(t: object) -> str:
     title = " ".join(str(t.get("title") or "").split())[:160]
     if not url and not title:
         return ""
-    return f"\"{title or url}\" ({url or 'no address yet'})"
+    tab = t.get("tab")
+    num = f", tab {int(tab)}" if isinstance(tab, int) or str(tab or "").isdigit() else ""
+    return f"\"{title or url}\" ({url or 'no address yet'}{num})"
 
 
 def _with_tabs(words: str, tabs: dict) -> str:
@@ -364,8 +366,10 @@ def _with_tabs(words: str, tabs: dict) -> str:
     else:
         lines.append("No tab is in Rouh's tab group in that window.")
     return words + ("\n\n(Said in the Rouh side panel of my Chrome. " + " ".join(lines[:1]) + ("\n" if len(lines) > 1 else "")
-                    + "\n".join(lines[1:]) + "\nRead a page only if my request needs it. Take a tab's id from "
-                    "your_browser's tabs; never guess a tab id. Never use a tab outside Rouh's tab group.)")
+                    + "\n".join(lines[1:]) + "\nRead a page only if my request needs it. Work in the tab I handed you, the "
+                    "one in Rouh's group: to go to another address, your_browser open loads it in that same tab. "
+                    "Take a tab's id from the tab numbers here or your_browser's tabs; never guess a tab id. Never use "
+                    "a tab outside Rouh's tab group.)")
 
 
 def _general() -> str:

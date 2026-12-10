@@ -264,6 +264,9 @@ class DeviceSocket(AsyncWebsocketConsumer):
         await self.send(text_data=json.dumps({"type": "welcome", "device": rec["id"],
                                               "rouh_name": mobile._rouh_name()}))
         log.info("device %s (%s) online", rec["id"], rec.get("platform"))
+        if frame.get("version"):
+            with contextlib.suppress(Exception):
+                await _off(mobile.note_app_version, rec["id"], frame.get("version"))
         await self._dispatch(rec, {"type": "event", "kind": "online"})
 
     async def _result(self, frame: dict) -> None:

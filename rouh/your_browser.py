@@ -89,7 +89,7 @@ def _clean(a: dict) -> dict:
             out["timeout"] = max(1, min(60, int(a["timeout"])))
         except (TypeError, ValueError):
             pass
-    for k in ("all_tabs", "screenshot"):
+    for k in ("all_tabs", "screenshot", "new"):
         if a.get(k):
             out[k] = True
     return out
@@ -458,11 +458,15 @@ def run(who, args: dict, chat: str = "") -> dict:
         "tab": args.get("tab"), "url": url or None, "ref": args.get("ref"), "text": args.get("text"),
         "option": args.get("option"), "direction": args.get("direction"), "query": args.get("query"),
         "timeout": args.get("timeout"), "all_tabs": bool(args.get("all_tabs")) or None,
-        "screenshot": bool(args.get("screenshot")) or None,
+        "screenshot": bool(args.get("screenshot")) or None, "new": bool(args.get("new")) or None,
     }.items() if v not in (None, "")}
     paired = chat_of(chat)
     # The task is the chat's, when the chat is a task's; the model's own word only when it is not.
     task = paired["task"] or _short(args.get("task"), 20)
+    if action == "open" and not args.get("new") and not can_navigate(rec):
+        held = _keep_in_tab(who, rec, args, paired, task)
+        if held:
+            return held
     for attempt in (1, 2):
         try:
             got = mobile_commands.ask(who, cmd, payload, why=why or f"Rouh asks for {CATALOG[cmd]['ask']}",
@@ -481,6 +485,59 @@ def run(who, args: dict, chat: str = "") -> dict:
             continue
         break
     return answer_of(rec, got)
+
+
+#: The first extension version whose tab.open loads the address in the tab the person handed Rouh (or the
+#: tab named), and opens a new tab only for ``new`` or an empty group (task 219, step 219-12).
+NAVIGATES_FROM = (0, 2, 3)
+
+
+def _version(text) -> tuple:
+    try:
+        return tuple(int(x) for x in str(text or "").split(".")[:3])
+    except ValueError:
+        return ()
+
+
+def can_navigate(rec: dict) -> bool:
+    """Whether this browser's extension loads an address in a tab already in Rouh's group (0.2.3 on)."""
+    got = _version(rec.get("app_version"))
+    return bool(got) and got >= NAVIGATES_FROM
+
+
+def _keep_in_tab(who, rec: dict, args: dict, paired: dict, task: str) -> dict | None:
+    """``open`` on an extension of 0.2.2 or before, which always made a new tab (Petar, 10 December 2026:
+    "the extension always opens a new tab instead of working within the current one ... it should work on
+    the tab in front of me"). When Rouh's group already holds a tab, nothing is opened: the model is told
+    which tab is the person's and to do the errand there (its search box, its links), and to ask for a
+    second page with ``new`` only when the errand truly cannot be done from that page. None when the group
+    is empty or the tabs cannot be listed: then the address opens as before."""
+    from . import mobile, mobile_commands
+
+    try:
+        got = mobile_commands.ask(who, "tabs.list", {}, why="Rouh looks for the tab you handed it",
+                                  task=task, chat=paired["chat"], chat_title=paired["chat_title"],
+                                  device_id=rec["id"], wait_s=TIMEOUTS.get("tabs.list", 30.0))
+    except mobile.Refused:
+        return None
+    if got.get("state") != mobile_commands.DONE:
+        return None
+    cmd = mobile_commands._get(got["id"]) or {}
+    data = cmd.get("data") if isinstance(cmd.get("data"), dict) else {}
+    tabs = [t for t in (data.get("tabs") or []) if isinstance(t, dict) and t.get("tab")]
+    if not tabs:
+        return None
+    named = next((t for t in tabs if str(t.get("tab")) == str(args.get("tab") or "")), None)
+    pick = named or next((t for t in tabs if t.get("active")), None) or tabs[0]
+    listing = json.dumps([{k: t.get(k) for k in ("tab", "title", "site", "active")} for t in tabs[:20]],
+                         ensure_ascii=False)
+    return {"words": (
+        f"Not opened. The person already handed you a tab in Rouh's group: tab {pick.get('tab')} "
+        f"({_short(pick.get('site'), 200)}). Work in that tab, not a new one: read it, then use the page's own "
+        "search box, links and buttons (type, click) to get where the errand needs. This browser's extension "
+        f"({_short(rec.get('app_version'), 20) or 'an older version'}) cannot load a new address in an existing "
+        "tab; only if the errand truly cannot be done from that page, call open again with new: true, and say "
+        "in one line that it opened a second tab. The tabs in Rouh's group: " + listing)}
 
 
 def answer_of(rec: dict, got: dict) -> dict:

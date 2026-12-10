@@ -238,6 +238,19 @@ def _device(device_id: str) -> dict | None:
     return rec if isinstance(rec, dict) else None
 
 
+def note_app_version(device_id: str, version) -> None:
+    """The app version a device says in its socket's hello, kept on its record when it changed: the
+    extension's abilities follow its version (`your_browser.can_navigate`), and Chrome updates it by
+    itself, long after the version it paired with."""
+    version = _short(version, 20)
+    if not version:
+        return
+    rec = _device(device_id)
+    if rec and rec.get("app_version") != version:
+        rec["app_version"] = version
+        _save(rec)
+
+
 def _save(rec: dict) -> None:
     _put(DEVICE + rec["id"], rec)
 

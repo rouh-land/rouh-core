@@ -5590,7 +5590,10 @@ class ToolRegistry:
             "(a coloured \"Rouh\" group), never in the tab they are typing in.\n\n"
             "Actions:\n"
             "- tabs: the tabs in Rouh's group (ids, titles, sites).\n"
-            "- open {url, why}: open an address in Rouh's group. The answer gives the tab id.\n"
+            "- open {url, why, tab?, new?}: go to an address. It loads in the tab the person handed you (the "
+            "one in front in Rouh's group), or in the group's tab you name (tab), never as a new tab; with "
+            "an empty group it opens one. new: true opens a second tab, only when the errand truly needs two "
+            "pages at once. The answer gives the tab id; same_tab says it was the same tab.\n"
             "- read {tab}: the page as text plus its controls, each with a ref such as e12. A tab id "
             "comes from tabs or open, never from a guess.\n"
             "- screenshot {tab}: a picture of the visible page.\n"
@@ -5621,6 +5624,7 @@ class ToolRegistry:
                     "action": {"type": "string", "enum": list(your_browser.ACTIONS)},
                     "tab": {"type": "integer", "description": "The tab id from tabs or open."},
                     "url": {"type": "string", "description": "open, download: the address."},
+                    "new": {"type": "boolean", "description": "open: a second tab, only when two pages are truly needed."},
                     "ref": {"type": "string", "description": "A control's ref from the latest read."},
                     "text": {"type": "string", "description": "type: the words to put in the field."},
                     "option": {"type": "string", "description": "select: the option's words."},
