@@ -2222,7 +2222,13 @@ class MailAlerts:
             return (f"The email from {who_said} is being worked on: the job {names} started "
                     "for it is still running, and the email is finished when its report "
                     "comes back. Nothing was started again.")
-        case = await self._db(self._case_said, who, message_id)
+        address = address_of(message.get("from", ""))
+        mine = await self._db(my_card.own_addresses, who.user_id, who.org_id)
+        owners = address in [one for one in mine if one != mailbox] and gmail_confirmed(
+            message.get("authentication") or "", address, mailbox, own=mine)[0]
+        # The owner's own mail, confirmed, is never a case: one opened for it before (`handle`) is
+        # closed as it is handled now, as theirs.
+        case = "" if owners else await self._db(self._case_said, who, message_id)
         if case:
             # Somebody else's email is its case's, once: a second one is never
             # opened, and a blocked one is tried again from its own page.
