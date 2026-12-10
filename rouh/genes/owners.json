@@ -6457,6 +6457,159 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "n68-brief-stuck": {
+   "name": "When the screen stuck, in a run's brief",
+   "what": "A run started on Rouh's code is told the moments the screen behind could not answer a press, how long each held it, and the script and function that held it.",
+   "switch": "brief_stuck",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was told when the screen stuck"
+    }
+   },
+   "files": [
+    "rouh/build_crisp.py",
+    "rouh/web/build_crisp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-heavy-screen": {
+   "name": "A screen grown too heavy says so, with Fix it",
+   "what": "When a screen holds more than 15,000 parts, a notice says so at most once a day, naming the parts that hold the most, with Fix it, which opens Start a run with it written.",
+   "switch": "heavy_screen",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on the notice that a screen had grown too heavy"
+    }
+   },
+   "files": [
+    "rouh/build_crisp.py",
+    "rouh/web/build_crisp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-type-check": {
+   "name": "Check the type, in Start a run",
+   "what": "Start a run has Check the type: every size, weight and font of the words on the screen behind, with words under 12 px and fonts not the screen's own named, and Put it in the brief.",
+   "switch": "type_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check the type in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_crisp.py",
+    "rouh/web/build_crisp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-bang-genes": {
+   "name": "Type ! to name a gene, in Start a run",
+   "what": "An ! typed in Start a run's brief lists Rouh's genes by name, and the one picked is written with its key and the files it owns.",
+   "switch": "bang_genes",
+   "signals": {
+    "events": {
+     "named": "You typed ! in Start a run's brief and picked a gene"
+    }
+   },
+   "files": [
+    "rouh/build_crisp.py",
+    "rouh/web/build_crisp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-long-mine": {
+   "name": "A long message of yours folded",
+   "what": "A message of yours longer than 12 lines is shown as its first lines with Show all, and Show less folds it again.",
+   "switch": "long_mine",
+   "signals": {
+    "events": {
+     "opened": "You pressed Show all on a long message of yours"
+    }
+   },
+   "files": [
+    "rouh/first_cosy.py",
+    "rouh/web/first_cosy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-fork-told": {
+   "name": "What a side chat is, said the first time you are in one",
+   "what": "The first time you are in a side chat, one line over the box says what it is, whether Rouh reads the chat it came from, and that what you write stays here, with Back and Got it.",
+   "switch": "fork_told",
+   "signals": {
+    "events": {
+     "back": "You pressed Back to the chat it came from, on the line that says what a side chat is",
+     "understood": "You pressed Got it on the line that says what a side chat is"
+    }
+   },
+   "files": [
+    "rouh/first_cosy.py",
+    "rouh/web/first_cosy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-fold-answers": {
+   "name": "Fold the answers, to skim a long chat",
+   "what": "Over a chat with three or more long answers, First lines only shows the first lines of each; an answer pressed opens whole, and Whole answers brings them all back.",
+   "switch": "fold_answers",
+   "signals": {
+    "events": {
+     "folded": "You pressed First lines only over a long chat"
+    }
+   },
+   "files": [
+    "rouh/first_cosy.py",
+    "rouh/web/first_cosy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n68-big-box": {
+   "name": "Write in a bigger box",
+   "what": "Once what you type runs past four lines, Bigger box opens the same words in a box that fills the chat, with Send and Smaller.",
+   "switch": "big_box",
+   "signals": {
+    "events": {
+     "opened": "You pressed Bigger box while writing a long message"
+    }
+   },
+   "files": [
+    "rouh/first_cosy.py",
+    "rouh/web/first_cosy.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

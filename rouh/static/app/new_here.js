@@ -3695,3 +3695,340 @@ if (snugOn('chat_days') || snugOn('phone_qr')) {
     draw();
   }());
 }
+
+/* ---------- night 68: rouh/first_cosy.py ---------- */
+
+/** @type {{on: string[]}} */
+var COSY = (function () {
+  try {
+    var node = document.getElementById('rouhFirstCosy');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function cosyOn(name) { return COSY.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function cosyUsed(name, event, detail) {
+  fetch('/api/first-cosy', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** How many lines a part's words take as drawn. @param {HTMLElement} n */
+function cosyLines(n) {
+  var cs = getComputedStyle(n);
+  var lh = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) || 15) * 1.45;
+  var pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  return Math.max(1, Math.round((n.scrollHeight - pad) / lh));
+}
+
+/* long_mine */
+
+/** A message of yours longer than this many lines is folded, to this many. */
+var MINE_LONG = 12;
+var MINE_SHOWN = 6;
+
+/** Fold one message of yours, if it is long. @param {HTMLElement} turn */
+function mineFold(turn) {
+  if (turn.__cosyMine) return;
+  var body = /** @type {HTMLElement | null} */ (turn.querySelector(':scope > .turn-body'));
+  if (!body || body.querySelector('[contenteditable="true"], textarea') || !body.getBoundingClientRect().height) return;
+  var lines = cosyLines(body);
+  if (lines <= MINE_LONG) return;
+  turn.__cosyMine = true;
+  var lh = parseFloat(getComputedStyle(body).lineHeight) || 21;
+  body.classList.add('cosy-mine-body', 'cosy-mine-folded');
+  body.style.setProperty('--cosy-mine-h', Math.round(lh * MINE_SHOWN + (parseFloat(getComputedStyle(body).paddingTop) || 0)) + 'px');
+  var b = el('button', 'ctl small cosy-mine-btn', 'Show all (' + lines + ' lines)');
+  b.type = 'button';
+  b.setAttribute('aria-expanded', 'false');
+  b.addEventListener('click', function () {
+    var folded = body.classList.toggle('cosy-mine-folded');
+    b.textContent = folded ? 'Show all (' + lines + ' lines)' : 'Show less';
+    b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    if (!folded) cosyUsed('long_mine', 'opened', lines + ' lines');
+    else if (body.getBoundingClientRect().top < 0) turn.scrollIntoView({ block: 'start' });
+  });
+  body.insertAdjacentElement('afterend', b);
+}
+
+if (cosyOn('long_mine')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr) return;
+    var later = 0;
+    var look = function () {
+      tr.querySelectorAll('.turn.user').forEach(function (n) { mineFold(/** @type {HTMLElement} */ (n)); });
+    };
+    new MutationObserver(function () { window.clearTimeout(later); later = window.setTimeout(look, 250); })
+      .observe(tr, { childList: true, subtree: true });
+    look();
+  }());
+}
+
+/* fork_told */
+
+/** Where this device keeps that the line was understood: it is said once. */
+var FORK_KEY = 'rouh.forkTold';
+
+function forkToldSeen() { try { return localStorage.getItem(FORK_KEY) === '1'; } catch (err) { return false; } }
+function forkToldKeep() { try { localStorage.setItem(FORK_KEY, '1'); } catch (err) { /* said again next time */ } }
+
+if (cosyOn('fork_told') && !forkToldSeen()) {
+  (function () {
+    var form = $('composer');
+    var inBox = $('composerBox');
+    if (!form || !inBox) return;
+    var row = el('div', 'page-about cosy-fork');
+    row.id = 'forkToldRow';
+    row.hidden = true;
+    row.setAttribute('role', 'status');
+    var p = el('p');
+    var back = el('button', 'ctl small', 'Back');
+    back.type = 'button';
+    back.id = 'forkToldBack';
+    var ok = el('button', 'ctl small', 'Got it');
+    ok.type = 'button';
+    ok.id = 'forkToldOk';
+    var acts = el('div', 'cosy-fork-acts');
+    acts.append(back, ok);
+    row.append(p, acts);
+    form.insertBefore(row, inBox);
+    var shownFor = '';
+    var done = false;
+    var finish = function () { done = true; forkToldKeep(); row.hidden = true; };
+    ok.addEventListener('click', function () {
+      cosyUsed('fork_told', 'understood', shownFor);
+      finish();
+      var box = $('input');
+      if (box) box.focus();
+    });
+    back.addEventListener('click', function () {
+      var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+      var parent = chat && chat.fork_of ? String(chat.fork_of) : '';
+      cosyUsed('fork_told', 'back', shownFor);
+      finish();
+      if (parent) openChat(parent);
+    });
+    var draw = function () {
+      if (done) return;
+      var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+      var parentId = chat && chat.fork_of ? String(chat.fork_of) : '';
+      if (!parentId) { row.hidden = true; return; }
+      if (!row.hidden && shownFor === CHATS.active) return;
+      var parent = chatById(parentId);
+      var name = parent ? threadName(parent) : 'the chat it came from';
+      var strip = $('readingStripWords');
+      var reads = strip ? String(strip.textContent || '') : '';
+      var told = /left out/i.test(reads) ? ' Rouh does not read what was said there, so tell it here what it needs.'
+        : /included|parents?\b/i.test(reads) ? ' Rouh reads what was said there, as it was when this side chat began.' : '';
+      p.textContent = '';
+      p.append(el('b', null, 'This is a side chat'), document.createTextNode(' of ' + name + '.' + told
+        + ' What you write here stays here; ' + name + ' is just as you left it.'));
+      back.textContent = 'Back to ' + name;
+      shownFor = CHATS.active;
+      row.hidden = false;
+    };
+    window.setInterval(draw, 1000);
+    // A message sent in the side chat says it was understood, by doing it.
+    form.addEventListener('submit', function () { if (!row.hidden && !done) finish(); });
+  }());
+}
+
+/* fold_answers */
+
+/** An answer longer than this many lines is long; folded, it shows this many. */
+var FOLD_LONG = 8;
+var FOLD_SHOWN = 3;
+/** This many long answers, and the chat is worth folding. */
+var FOLD_MANY = 3;
+
+/** The long answers of the chat on screen. @returns {HTMLElement[]} */
+function foldLong() {
+  var tr = $('transcript');
+  if (!tr) return [];
+  /** @type {HTMLElement[]} */
+  var out = [];
+  tr.querySelectorAll('.turn:not(.user)').forEach(function (n) {
+    var body = /** @type {HTMLElement | null} */ (n.querySelector(':scope > .turn-body'));
+    if (!body || n.closest('[hidden]') || !body.getBoundingClientRect().height) return;
+    if (body.classList.contains('cosy-ans-body') || cosyLines(body) > FOLD_LONG) out.push(body);
+  });
+  return out;
+}
+
+if (cosyOn('fold_answers')) {
+  (function () {
+    var tr = $('transcript');
+    if (!tr || !tr.parentNode) return;
+    var bar = el('div', 'calm-myq fond-files-bar snug-bar cosy-bar');
+    bar.id = 'cosyFoldBar';
+    bar.hidden = true;
+    var b = el('button', 'ctl small', 'First lines only');
+    b.type = 'button';
+    b.id = 'foldAnswersBtn';
+    b.title = 'Show only the first lines of each long answer, to skim this chat; press an answer to read it whole';
+    b.setAttribute('aria-label', 'Show only the first lines of each long answer');
+    b.setAttribute('aria-pressed', 'false');
+    bar.appendChild(b);
+    tr.parentNode.insertBefore(bar, tr);
+    var folded = false;
+    var fold = function (/** @type {boolean} */ on) {
+      folded = on;
+      tr.classList.toggle('cosy-folding', on);
+      foldLong().forEach(function (body) {
+        if (!body.classList.contains('cosy-ans-body')) {
+          var lh = parseFloat(getComputedStyle(body).lineHeight) || 21;
+          body.classList.add('cosy-ans-body');
+          body.style.setProperty('--cosy-ans-h', Math.round(lh * FOLD_SHOWN + (parseFloat(getComputedStyle(body).paddingTop) || 0)) + 'px');
+        }
+        body.classList.toggle('cosy-ans-shut', on);
+        body.setAttribute('aria-expanded', on ? 'false' : 'true');
+        if (on) { body.tabIndex = 0; body.title = 'Press to read this answer whole'; }
+        else { body.removeAttribute('tabindex'); body.removeAttribute('title'); }
+      });
+      b.textContent = on ? 'Whole answers' : 'First lines only';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? 'Show every answer whole again' : 'Show only the first lines of each long answer');
+    };
+    b.addEventListener('click', function () {
+      var top = null;
+      // Keep the answer at the top of the view where it is, as everything above it folds.
+      var tops = foldLong().filter(function (n) { return n.getBoundingClientRect().bottom > 0; });
+      if (tops.length) top = tops[0].closest('.turn');
+      fold(!folded);
+      if (top) top.scrollIntoView({ block: 'start' });
+      if (folded) cosyUsed('fold_answers', 'folded', foldLong().length + ' answers');
+    });
+    /** One folded answer pressed opens. @param {Event} e */
+    var openOne = function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      var body = t ? t.closest('.cosy-ans-shut') : null;
+      if (!body) return;
+      if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      body.classList.remove('cosy-ans-shut');
+      body.setAttribute('aria-expanded', 'true');
+      body.removeAttribute('tabindex');
+      body.removeAttribute('title');
+    };
+    tr.addEventListener('click', openOne, true);
+    tr.addEventListener('keydown', openOne, true);
+    var place = function () {
+      bar.style.right = '';
+      if (bar.hidden || getComputedStyle(bar).position !== 'absolute' || !bar.offsetParent) return;
+      var left = Infinity;
+      ['myQuestions', 'chatFindBar', 'chatFilesBar', 'snugBar'].forEach(function (id) {
+        var other = $(id);
+        if (!other || other.hidden || other.parentNode !== bar.parentNode || getComputedStyle(other).position !== 'absolute') return;
+        other.querySelectorAll(':scope > .ctl, :scope > button').forEach(function (x) {
+          var r = x.getBoundingClientRect();
+          if (r.width) left = Math.min(left, r.left);
+        });
+      });
+      if (left === Infinity) return;
+      bar.style.right = Math.max(8, Math.round(bar.offsetParent.getBoundingClientRect().right - left + 6)) + 'px';
+    };
+    var lastChat = '';
+    var draw = function () {
+      var chat = CHATS && CHATS.active || '';
+      if (chat !== lastChat) { lastChat = chat; if (folded) fold(false); }
+      bar.hidden = !folded && foldLong().length < FOLD_MANY;
+      // After the other pills have placed themselves.
+      window.setTimeout(place, 60);
+    };
+    var later = 0;
+    new MutationObserver(function (list) {
+      if (list.every(function (m) { return bar.contains(/** @type {Node} */ (m.target)); })) return;
+      window.clearTimeout(later);
+      later = window.setTimeout(function () { draw(); if (folded) fold(true); }, 450);
+    }).observe(tr.parentNode, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('resize', function () { window.setTimeout(place, 80); });
+    draw();
+  }());
+}
+
+/* big_box */
+
+/** Past this many lines in the box, Bigger box is offered. */
+var BIG_LINES = 4;
+
+if (cosyOn('big_box')) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    var end = $('composerEnd');
+    var send = /** @type {HTMLButtonElement | null} */ ($('sendBtn'));
+    if (!box || !end || !send) return;
+    var input = box;
+    var sendBtn = send;
+    var open = el('button', 'tog cosy-big-btn', '');
+    open.type = 'button';
+    open.id = 'bigBoxBtn';
+    open.title = 'Write this message in a box that fills the chat';
+    open.setAttribute('aria-label', 'Bigger box');
+    open.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-7 7"/><path d="M10 20H4v-6"/>'
+      + '<path d="M4 20l7-7"/></svg><span class="cosy-big-word">Bigger box</span>';
+    open.hidden = true;
+    end.insertBefore(open, end.firstChild);
+    var dlg = /** @type {HTMLDialogElement} */ (el('dialog', 'cosy-big'));
+    dlg.id = 'bigBox';
+    dlg.setAttribute('aria-labelledby', 'bigBoxHead');
+    var head = el('div', 'cosy-big-head');
+    var h = el('h2', 'cosy-big-title', 'Your message');
+    h.id = 'bigBoxHead';
+    var small = el('button', 'ctl small', 'Smaller');
+    small.type = 'button';
+    small.id = 'bigBoxSmaller';
+    head.append(h, small);
+    var area = /** @type {HTMLTextAreaElement} */ (el('textarea', 'cosy-big-area'));
+    area.id = 'bigBoxArea';
+    area.setAttribute('aria-label', 'Your message');
+    var foot = el('div', 'cosy-big-foot');
+    var hint = el('span', 'cosy-big-hint', 'Enter makes a new line here. Smaller takes your words back to the chat\'s box.');
+    var go = el('button', 'ctl small primary cosy-big-send', 'Send');
+    go.type = 'button';
+    go.id = 'bigBoxSend';
+    foot.append(hint, go);
+    dlg.append(head, area, foot);
+    document.body.appendChild(dlg);
+    var back = function () {
+      input.value = area.value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    var draw = function () {
+      var lines = input.value ? Math.max(input.value.split('\n').length, cosyLines(input)) : 0;
+      open.hidden = lines <= BIG_LINES && !(input.value.length > 400);
+    };
+    input.addEventListener('input', draw);
+    new MutationObserver(draw).observe(input, { attributes: true, attributeFilter: ['style'] });
+    open.addEventListener('click', function () {
+      area.value = input.value;
+      dlg.showModal();
+      area.focus();
+      area.setSelectionRange(area.selectionEnd = input.selectionEnd || area.value.length, input.selectionEnd || area.value.length);
+      cosyUsed('big_box', 'opened', input.value.split('\n').length + ' lines');
+    });
+    area.addEventListener('input', back);
+    small.addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('close', function () {
+      back();
+      draw();
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    dlg.addEventListener('cancel', function () { back(); });
+    area.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go.click(); }
+    });
+    go.addEventListener('click', function () {
+      back();
+      dlg.close();
+      if (input.value.trim()) sendBtn.click();
+    });
+    draw();
+  }());
+}

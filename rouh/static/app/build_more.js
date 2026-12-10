@@ -2083,7 +2083,9 @@ function nimbleStart(brief) {
 
 /** Where words are never looked at for being cut. */
 var CUT_SKIP = '[hidden], [aria-hidden="true"], dialog:not([open]), script, style, noscript, option, svg, textarea, input, select, '
-  + '.notice, #pointAtBar, .xterm, .one-term-wrap, iframe, .sr-only, .visually-hidden, [contenteditable="true"]';
+  + '.notice, #pointAtBar, .xterm, .one-term-wrap, iframe, .sr-only, .visually-hidden, [contenteditable="true"], '
+  // Folded on purpose, with Show all or a press to open it (night 68: long_mine, fold_answers).
+  + '.cosy-mine-folded, .cosy-ans-shut';
 
 /** The first words on the screen cut off by the box they are in, with no "…" to say so, or null.
  * @param {Element | null} [skip] @returns {{node: Element, box: Element, words: string, side: string} | null} */
@@ -4487,6 +4489,437 @@ if (neatOn('at_files') && NEAT.code && !FRAMED) {
     }, true);
     var dlg = $('oneStartDialog');
     if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) atClose(); })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  }());
+}
+
+/* ---------- night 68: rouh/build_crisp.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var CRISP = (function () {
+  try {
+    var node = document.getElementById('rouhBuildCrisp');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function crispOn(name) { return CRISP.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function crispUsed(name, event, detail) {
+  realFetch('/api/build-crisp', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A row of Start a run under the brief, shown only while the run is on Rouh's code. @param {string} id */
+function crispRow(id) {
+  var box = $('oneStartBrief');
+  var dlg = $('oneStartDialog');
+  if (!box || !dlg) return null;
+  var row = el('div', 'brief-where brisk-row');
+  row.id = id;
+  row.hidden = true;
+  var at = box.closest('.field, label') || box;
+  if (!at.parentNode) return null;
+  var after = $('pointAtRow') && $('pointAtRow').parentNode === at.parentNode ? $('pointAtRow') : at;
+  at.parentNode.insertBefore(row, /** @type {Element} */ (after).nextSibling);
+  var draw = function () { row.hidden = spaceNow() !== CRISP.code; };
+  new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) { draw(); window.setTimeout(draw, 400); } })
+    .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  var pick = $('oneStartSpace');
+  if (pick) pick.addEventListener('change', draw);
+  return row;
+}
+
+/** Start a run on Rouh's code with this brief written. @param {string} brief */
+function crispStart(brief) {
+  oneStartOpen({ brief: brief, space: CRISP.code, agent: 'claude' });
+  window.setTimeout(function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }, 60);
+}
+
+/* brief_stuck */
+
+/** A frame the screen took this long or longer to draw is a moment it could not answer a press. */
+var STUCK_MARK = 200;
+/** The moments kept, per screen's path: the longest few. @type {{path: string, at: number, ms: number, blocked: number, what: string}[]} */
+var STUCK = [];
+/** When Start a run last opened: what it does itself is not the screen's. */
+var STUCK_OPENED = { at: 0 };
+
+/** Which script held a frame, in words. @param {any} e */
+function stuckWhat(e) {
+  var scripts = Array.isArray(e.scripts) ? e.scripts.slice() : [];
+  scripts.sort(function (/** @type {any} */ a, /** @type {any} */ b) { return (b.duration || 0) - (a.duration || 0); });
+  var s = scripts[0];
+  if (!s) return 'no script of the page\'s own: the browser\'s style, layout or painting';
+  var src = String(s.sourceURL || '');
+  try { if (src) src = new URL(src).pathname; } catch (err) { /* kept as said */ }
+  src = src.replace(/\.[0-9a-f]{8,}\.js$/, '.js');
+  var fn = s.sourceFunctionName ? s.sourceFunctionName + '()' : 'its top level';
+  var by = s.invoker ? ', started by ' + String(s.invoker).slice(0, 60) : '';
+  return (src || 'a script with no file') + ', ' + fn + ' for ' + Math.round(s.duration || 0) + ' ms' + by;
+}
+
+/** The moments this screen stuck, for a run's brief; "" when it never did. */
+function stuckWords() {
+  var path = location.pathname;
+  var here = STUCK.filter(function (s) { return s.path === path; });
+  if (!here.length) return '';
+  here.sort(function (a, b) { return b.ms - a.ms; });
+  return ['When the screen stuck: ' + screenName() + ' (' + path + ') took ' + STUCK_MARK + ' ms or more to draw a frame '
+    + here.length + (here.length === 1 ? ' time' : ' times') + ' (the browser\'s long animation frames), so a press then waited. The longest:']
+    .concat(here.slice(0, 5).map(function (s) {
+      return '- ' + s.ms + ' ms' + (s.blocked ? ' (' + s.blocked + ' ms of it blocking)' : '') + ', '
+        + Math.round(s.at / 1000) + ' s after the page opened: ' + s.what;
+    })).join('\n');
+}
+
+if (crispOn('brief_stuck') && CRISP.code && !FRAMED && typeof PerformanceObserver === 'function'
+    && (PerformanceObserver.supportedEntryTypes || []).indexOf('long-animation-frame') >= 0) {
+  (function () {
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (/** @type {any} */ e) {
+        if (e.duration < STUCK_MARK) return;
+        // What Start a run does as it opens is not the screen behind.
+        if (STUCK_OPENED.at && e.startTime >= STUCK_OPENED.at - 50) return;
+        STUCK.push({ path: location.pathname, at: Math.round(e.startTime), ms: Math.round(e.duration),
+          blocked: Math.round(e.blockingDuration || 0), what: stuckWhat(e) });
+        if (STUCK.length > 60) { STUCK.sort(function (a, b) { return b.ms - a.ms; }); STUCK.length = 40; }
+      });
+    }).observe({ type: 'long-animation-frame', buffered: true });
+    var form = $('oneStartForm');
+    var dlg = $('oneStartDialog');
+    if (!form) return;
+    if (dlg) new MutationObserver(function () {
+      STUCK_OPENED.at = (/** @type {HTMLDialogElement} */ (dlg)).open ? performance.now() : 0;
+    }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== CRISP.code) return;
+      var words = stuckWords();
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!words || !box || !box.value.trim() || box.value.indexOf('When the screen stuck: ') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + words;
+      crispUsed('brief_stuck', 'started', location.pathname + ' ' + words.split('\n').length + ' lines');
+    }, true);
+  }());
+}
+
+/* heavy_screen */
+
+/** More parts than this, and a screen is heavy: every press and every change then costs more. */
+var HEAVY_MARK = 15000;
+/** How often the screen is counted. */
+var HEAVY_EVERY = 20000;
+
+/** The parts that hold the most of the screen, each the narrowest part holding a large share.
+ * @param {number} all @returns {{where: string, parts: number}[]} */
+function heavyParts(all) {
+  /** @type {{n: Element, parts: number}[]} */
+  var big = [];
+  document.querySelectorAll('body [id], body main, body section, body ul, body ol').forEach(function (n) {
+    var parts = n.getElementsByTagName('*').length;
+    if (parts >= all * 0.2) big.push({ n: n, parts: parts });
+  });
+  // The narrowest: a part is left out when a part inside it holds most of what it holds.
+  var narrow = big.filter(function (b) {
+    return !big.some(function (o) { return o !== b && b.n.contains(o.n) && o.parts >= b.parts * 0.6; });
+  });
+  narrow.sort(function (a, b) { return b.parts - a.parts; });
+  return narrow.slice(0, 3).map(function (b) {
+    return { where: partSaid(b.n).replace(/, \d+ by \d+ at -?\d+,-?\d+$/, ''), parts: b.parts };
+  });
+}
+
+/** Said at most once a day. @param {number} all */
+function heavySay(all) {
+  var key = 'rouh.heavyScreen';
+  var day = new Date().toDateString();
+  try { if (localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch (err) { /* said in this page only */ }
+  var path = location.pathname;
+  var parts = heavyParts(all);
+  var mins = Math.round(performance.now() / 60000);
+  var count = all.toLocaleString('en-GB');
+  var brief = [
+    'A screen of Rouh\'s has grown too heavy: ' + screenName() + ' (' + path + ') holds ' + count + ' parts (elements), '
+      + 'past the ' + HEAVY_MARK.toLocaleString('en-GB') + ' Rouh marks as heavy, ' + mins + ' min after it opened, in a window '
+      + window.innerWidth + ' by ' + window.innerHeight + '. Every press, every change and every new message costs more on a screen this size, most on a phone.',
+    '',
+    'The parts that hold the most:'
+  ].concat(parts.map(function (p) { return '- ' + p.where + ': ' + p.parts.toLocaleString('en-GB') + ' parts'; })).concat([
+    '',
+    'Draw only what is in view or near it (or fold what is far away), keep what is not seen out of the page, check it at 390 and 1440, and land it.'
+  ]).join('\n');
+  notify('This screen has grown heavy.', {
+    tone: 'warning', kind: 'heavy_screen',
+    body: screenName() + ' now holds ' + count + ' parts, which makes it slower to use, most on a phone. '
+      + 'Fix it starts a run to make it lighter.',
+    action: {
+      label: 'Fix it',
+      run: function () { crispUsed('heavy_screen', 'fixed', path + ' ' + all + ' parts'); crispStart(brief); }
+    },
+    for: 15000
+  });
+}
+
+if (crispOn('heavy_screen') && CRISP.code && !FRAMED) {
+  (function () {
+    var look = function () {
+      if (document.hidden) return;
+      var all = document.getElementsByTagName('*').length;
+      if (all > HEAVY_MARK) heavySay(all);
+    };
+    window.setTimeout(look, 8000);
+    window.setInterval(look, HEAVY_EVERY);
+  }());
+}
+
+/* type_check */
+
+/** The type of the words on the screen behind Start a run: each size, weight and font, counted.
+ * @returns {{rows: {size: number, weight: string, font: string, count: number, where: string}[], small: {size: number, where: string, count: number}[], strange: {font: string, where: string, count: number}[], body: string, looked: number}} */
+function typeLookAll() {
+  var dlg = $('oneStartDialog');
+  var body = String(getComputedStyle(document.body).fontFamily || '');
+  var bodyFirst = body.split(',')[0].trim().replace(/["']/g, '').toLowerCase();
+  // Code and emoji have fonts of their own on purpose.
+  var monoish = /mono|menlo|consolas|courier|sfmono|emoji/i;
+  /** @type {Map<string, {size: number, weight: string, font: string, count: number, where: string}>} */
+  var found = new Map();
+  /** @type {Map<number, {size: number, where: string, count: number}>} */
+  var small = new Map();
+  /** @type {Map<string, {font: string, where: string, count: number}>} */
+  var strange = new Map();
+  var looked = 0;
+  var all = document.body.querySelectorAll('*');
+  for (var i = 0; i < all.length && looked < 4000; i++) {
+    var n = all[i];
+    if ((dlg && dlg.contains(n)) || n.closest('svg, .xterm, iframe, canvas, video, .brisk-check, #ntList') || !shownNow(n)) continue;
+    var hasWords = Array.prototype.some.call(n.childNodes, function (/** @type {Node} */ c) { return c.nodeType === 3 && String(c.nodeValue || '').trim(); });
+    if (!hasWords) continue;
+    looked += 1;
+    var cs = getComputedStyle(n);
+    var size = Math.round(parseFloat(cs.fontSize) * 10) / 10;
+    var weight = String(cs.fontWeight);
+    var first = String(cs.fontFamily || '').split(',')[0].trim().replace(/["']/g, '');
+    var key = size + '|' + weight + '|' + first;
+    var had = found.get(key);
+    if (had) had.count += 1;
+    else found.set(key, { size: size, weight: weight, font: first, count: 1, where: partSaid(n) });
+    if (size < 12) {
+      var s = small.get(size);
+      if (s) s.count += 1; else small.set(size, { size: size, where: partSaid(n), count: 1 });
+    }
+    if (first.toLowerCase() !== bodyFirst && !monoish.test(first)) {
+      var f = strange.get(first);
+      if (f) f.count += 1; else strange.set(first, { font: first, where: partSaid(n), count: 1 });
+    }
+  }
+  var rows = Array.from(found.values()).sort(function (a, b) { return b.size - a.size || b.count - a.count; });
+  return { rows: rows, small: Array.from(small.values()).sort(function (a, b) { return a.size - b.size; }),
+    strange: Array.from(strange.values()).sort(function (a, b) { return b.count - a.count; }), body: bodyFirst, looked: looked };
+}
+
+/** A part, without where it sits on the screen. @param {string} w */
+function typeWhere(w) { return w.replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+$/, '').replace(/, \d+ by \d+ at -?\d+,-?\d+$/, ''); }
+
+if (crispOn('type_check') && CRISP.code && !FRAMED) {
+  (function () {
+    var row = crispRow('typeCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'See every size, weight and font of the words on the screen behind, with what is too small to read.'));
+    var go = el('button', 'ctl small', 'Check the type');
+    go.type = 'button';
+    go.id = 'typeCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'typeCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var got = typeLookAll();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      var sizes = Array.from(new Set(got.rows.map(function (r) { return r.size; }))).sort(function (a, b) { return b - a; });
+      crispUsed('type_check', 'checked', location.pathname + ' ' + sizes.length + ' sizes, ' + got.small.length + ' small');
+      if (!got.rows.length) { out.appendChild(el('p', 'brisk-check-say', 'There are no words on ' + where + ' to check.')); return; }
+      var head = 'The words on ' + where + ' come in ' + sizes.length + (sizes.length === 1 ? ' size' : ' sizes') + ' ('
+        + sizes.map(function (s) { return s + ' px'; }).join(', ') + ') and ' + got.rows.length + ' looks of size, weight and font, in '
+        + got.looked + ' parts.';
+      /** @type {string[]} */
+      var lines = [head];
+      out.appendChild(el('p', 'brisk-check-say', head));
+      /** @param {string} title @param {string[]} items */
+      var part = function (title, items) {
+        if (!items.length) return;
+        out.appendChild(el('p', 'brisk-check-say neat-req-head', title));
+        var ul = el('ul', 'brisk-check-list');
+        items.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+        out.appendChild(ul);
+        lines.push('', title);
+        items.forEach(function (t) { lines.push('- ' + t); });
+      };
+      part('Too small to read well (under 12 px):', got.small.map(function (s) {
+        return s.size + ' px, on ' + s.count + (s.count === 1 ? ' part' : ' parts') + ', such as ' + typeWhere(s.where);
+      }));
+      part('Not the screen\'s own font (' + got.body + '):', got.strange.slice(0, 6).map(function (f) {
+        return f.font + ', on ' + f.count + (f.count === 1 ? ' part' : ' parts') + ', such as ' + typeWhere(f.where);
+      }));
+      part('Every look, largest first:', got.rows.slice(0, 14).map(function (r) {
+        return r.size + ' px, weight ' + r.weight + ', ' + r.font + ': ' + r.count + (r.count === 1 ? ' part' : ' parts');
+      }).concat(got.rows.length > 14 ? [(got.rows.length - 14) + ' more looks, each on fewer parts'] : []));
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd('The type on ' + where + ', in a window ' + window.innerWidth + ' by ' + window.innerHeight + ':\n\n'
+          + lines.join('\n') + '\n\nBring the sizes to the screen\'s own scale, nothing under 12 px for words people read, and its own font; check it at 390 and 1440, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* bang_genes */
+
+/** @type {{genes: {key: string, name: string, what: string, files: string[], more: number}[] | null, asking: boolean, list: HTMLElement | null, shown: {key: string, name: string, what: string, files: string[], more: number}[], at: number, from: number}} */
+var BANG = { genes: null, asking: false, list: null, shown: [], at: 0, from: -1 };
+
+/** The genes that fit the words after the !, at most 8: a name that starts with them first. @param {string} q */
+function bangMatch(q) {
+  var all = BANG.genes || [];
+  var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  /** @type {{g: any, rank: number}[]} */
+  var got = [];
+  all.forEach(function (g) {
+    var hay = (g.name + ' ' + g.key).toLowerCase();
+    if (!words.every(function (w) { return hay.indexOf(w) >= 0; })) return;
+    var name = g.name.toLowerCase();
+    var first = words[0] || '';
+    got.push({ g: g, rank: (first && name.indexOf(first) === 0 ? 0 : first && (' ' + name).indexOf(' ' + first) >= 0 ? 1 : 2) * 1000 + g.name.length });
+  });
+  return got.sort(function (a, b) { return a.rank - b.rank; }).slice(0, 8).map(function (x) { return x.g; });
+}
+
+function bangClose() {
+  if (BANG.list) BANG.list.hidden = true;
+  BANG.from = -1;
+  var box = $('oneStartBrief');
+  if (box) box.removeAttribute('aria-activedescendant');
+}
+
+/** @param {HTMLTextAreaElement} box @param {{key: string, name: string, what: string, files: string[], more: number}} g */
+function bangPick(box, g) {
+  var v = box.value, caret = box.selectionStart || 0;
+  var before = v.slice(0, BANG.from), after = v.slice(caret);
+  var said = 'the gene "' + g.name + '" (' + g.key + ')';
+  box.value = before + said + (/^\s/.test(after) ? '' : ' ') + after;
+  var at = before.length + said.length + 1;
+  // Its files go at the end of the brief, once, so the run starts where the gene is.
+  if (g.files.length && box.value.indexOf('Gene ' + g.key + ' owns') < 0) {
+    box.value = box.value.replace(/\s+$/, '') + '\n\nGene ' + g.key + ' owns ' + g.files.join(', ')
+      + (g.more ? ' and ' + g.more + ' more (rouh/genes/owners.json)' : '') + '; its commit ends with "Gene: ' + g.key + '".';
+  }
+  box.setSelectionRange(at, at);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  bangClose();
+  box.focus();
+  crispUsed('bang_genes', 'named', g.key);
+}
+
+/** @param {HTMLTextAreaElement} box */
+function bangDraw(box) {
+  var list = BANG.list;
+  if (!list) return;
+  var before = box.value.slice(0, box.selectionStart || 0);
+  var m = /(^|\s)!([\w'-]*(?: [\w'-]+){0,3})$/.exec(before);
+  if (!m || spaceNow() !== CRISP.code) { bangClose(); return; }
+  BANG.from = before.length - m[2].length - 1;
+  if (!BANG.genes) {
+    list.textContent = '';
+    list.appendChild(el('div', 'slash-none', 'Reading Rouh\'s genes…'));
+    list.hidden = false;
+    if (!BANG.asking) {
+      BANG.asking = true;
+      realFetch('/api/build-crisp/genes', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : { genes: [] }; })
+        .then(function (got) { BANG.genes = Array.isArray(got.genes) ? got.genes : []; })
+        .catch(function () { BANG.genes = []; })
+        .then(function () { BANG.asking = false; if (BANG.from >= 0) bangDraw(box); });
+    }
+    return;
+  }
+  BANG.shown = bangMatch(m[2]);
+  BANG.at = 0;
+  list.textContent = '';
+  if (!BANG.shown.length) {
+    // Words that fit no gene: the ! was most likely only an !, so the list goes away after a word.
+    if (/\s$/.test(m[2]) || m[2].split(' ').length > 1) { bangClose(); return; }
+    list.appendChild(el('div', 'slash-none', m[2] ? 'No gene of Rouh\'s has "' + m[2] + '" in its name.' : 'No genes to name.'));
+  }
+  BANG.shown.forEach(function (g, i) {
+    var item = el('div', 'slash-item neat-at-item' + (i === 0 ? ' on' : ''), '');
+    item.id = 'crispBang' + i;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    item.append(el('span', 'crisp-bang-name', g.name), el('span', 'slash-says neat-at-dir', g.key));
+    item.addEventListener('mousedown', function (e) { e.preventDefault(); bangPick(box, g); });
+    list.appendChild(item);
+  });
+  list.hidden = false;
+  if (BANG.shown.length) box.setAttribute('aria-activedescendant', 'crispBang0');
+}
+
+/** @param {number} step */
+function bangMove(step) {
+  var list = BANG.list;
+  if (!list || !BANG.shown.length) return;
+  BANG.at = (BANG.at + step + BANG.shown.length) % BANG.shown.length;
+  list.querySelectorAll('.neat-at-item').forEach(function (n, i) {
+    n.classList.toggle('on', i === BANG.at);
+    n.setAttribute('aria-selected', i === BANG.at ? 'true' : 'false');
+  });
+  var on = list.querySelector('.neat-at-item.on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
+  var box = $('oneStartBrief');
+  if (box) box.setAttribute('aria-activedescendant', 'crispBang' + BANG.at);
+}
+
+if (crispOn('bang_genes') && CRISP.code && !FRAMED) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (!box || !box.parentNode) return;
+    var brief = box;
+    var list = el('div', 'neat-at-list');
+    list.id = 'crispBangList';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Rouh\'s genes');
+    list.hidden = true;
+    brief.parentNode.insertBefore(list, brief.nextSibling);
+    BANG.list = list;
+    brief.addEventListener('input', function () { bangDraw(brief); });
+    brief.addEventListener('click', function () { bangDraw(brief); });
+    brief.addEventListener('blur', function () { window.setTimeout(bangClose, 150); });
+    brief.addEventListener('keydown', function (e) {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); bangMove(e.key === 'ArrowDown' ? 1 : -1); return; }
+      if ((e.key === 'Enter' || e.key === 'Tab') && BANG.shown.length && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault(); e.stopPropagation(); bangPick(brief, BANG.shown[BANG.at]); return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bangClose(); }
+    }, true);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) bangClose(); })
       .observe(dlg, { attributes: true, attributeFilter: ['open'] });
   }());
 }
