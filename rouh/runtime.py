@@ -8508,6 +8508,15 @@ async def startup() -> None:
     # In the containers, Rouh's live workspace follows the one main its runs land on too, and
     # takes the work they hand it (`rouh/workspace_follow.py`); off on the server, where land.sh
     # moves it.
+    # Every open tab is told what each move changed, so a page of the workspace open on the
+    # canvas shows its new files by itself (`workspace_follow.moved`, app/runs.js `pageMoved`).
+    home_loop = asyncio.get_running_loop()
+
+    def _tell_tabs(said: dict) -> None:
+        message = {"type": "workspace_moved", **said}
+        home_loop.call_soon_threadsafe(lambda: asyncio.ensure_future(Hub.broadcast(message)))
+
+    workspace_follow.MOVED.append(_tell_tabs)
     workspace_follow.start()
     # Which runs the switch opens the five rouh-open items for, written for the key proxy every
     # few seconds, and the tripwire read (`rouh/run_access.py`, task 191). In the containers only.

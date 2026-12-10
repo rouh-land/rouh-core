@@ -7161,6 +7161,15 @@ function askFromPage(frame, m) {
     ready(typeof m.text === 'string' ? m.text : '');
     return;
   }
+  // The page's layer changed the page itself - a default picked among its
+  // options - or could not take a change in place (`pageAgain` in askai.js),
+  // and asks for it again, where the reader was. A page opened at its clean
+  // address (`.../slides`) asks too, though no Ask AI document is named for it.
+  if (what === 'reload') {
+    if (Number(m.y) >= 0) ASK.y = Math.round(Number(m.y) || 0);
+    askReload();
+    return;
+  }
   if (!askDoc()) return;
   // The sparkle in the corner of the page, or a passage selected and Ask
   // pressed over it.
@@ -7169,13 +7178,6 @@ function askFromPage(frame, m) {
   // again while the conversation is on the screen, it puts it away.
   if (what === 'toggle') {
     if (chatOnScreen()) chatPutAway(); else askTab('page');
-    return;
-  }
-  // The page's layer changed the page itself - a default picked among its
-  // options - and asks for it again, where the reader was.
-  if (what === 'reload') {
-    if (Number(m.y) >= 0) ASK.y = Math.round(Number(m.y) || 0);
-    askReload();
     return;
   }
   // A line of the page's history pressed: the page as it was then, or as
@@ -7761,6 +7763,75 @@ function askReload() {
   if (ASK.y > 0) u.searchParams.set('y', String(ASK.y));
   frameLoad(frame, u.pathname + u.search);
 }
+
+/* The page open on the canvas, when the live workspace moved under it.
+
+   Petar, 10 December 2026, watching a step's slides while a chat beside them
+   changed the files: "the page should be refreshing automatically when you
+   make changes ... it even updated without full refresh". What a chat's or a
+   run's work lands on main reaches the live workspace a moment later
+   (`rouh/workspace_follow.py`), and every tab is told which files changed
+   (`workspace_moved`). The page open here is changed where it stands when the
+   change can be made on it (`patchPage` in askai.js, the way an edit by Ask
+   AI is), and is otherwise loaded again where the reader was. A page is
+   touched when its own file changed, or a file its folder holds that it may
+   show (a picture, a style sheet, a script). A task's own page, drawn by Rouh,
+   when anything in that task changed. */
+function pageMoved(m) {
+  var frame = tasksFrame();
+  if (!frame || !tasksViewing() || !CANVAS.at || CANVAS.at === BROWSE_ROOT) return;
+  // Ask AI is changing this page itself, and says so when it has.
+  if (ASK.busy) return;
+  var files = Array.isArray(m.files) ? m.files : [];
+  if (!files.length && !m.unknown) return;
+  var shown = frame.rouhAt || CANVAS.at;
+  if (shown.indexOf(WORKSPACE_ROUTE) !== 0) return;
+  var rel = '';
+  try { rel = decodeURIComponent(shown.slice(WORKSPACE_ROUTE.length).split('?')[0].split('#')[0]); }
+  catch (err) { return; }
+  var again = !!m.unknown || !!m.more, patch = null;
+  if (shown.indexOf(TASK_PREFIX) === 0) {
+    var folder = rel.slice('_task/'.length).replace(/\/+$/, '');
+    again = again || (!!folder && files.some(function (f) { return f.indexOf(folder + '/') === 0; }));
+  } else {
+    if (/\/$/.test(rel) || !/\.[a-z0-9]+$/i.test(rel)) rel = rel.replace(/\/?$/, '/') + 'index.html';
+    var dir = rel.slice(0, rel.lastIndexOf('/') + 1);
+    files.forEach(function (f) {
+      if (f === rel) {
+        var p = m.patches && m.patches[f];
+        if (p) patch = p; else again = true;
+      } else if (f.indexOf(dir) === 0 && !/\.(md|txt|yml|yaml|py|sh|log|csv|xlsx|docx|pptx|pdf|zip)$/i.test(f)
+                 && (f.slice(dir.length).indexOf('/') < 0 || !/\.html?$/i.test(f))) {
+        again = true;
+      }
+    });
+  }
+  if (again) { pageAgainHere(); pageMovedSay(); return; }
+  if (patch) {
+    // Changed where it stands, shown for a moment there; a page that cannot take it asks to be
+    // sent again (`pageAgain`).
+    askToFrameSay({ what: 'patch', patches: [patch], flash: true });
+    pageMovedSay();
+  }
+}
+
+// Said quietly, once for a burst of moves: the page did not change behind the reader's back.
+var PAGE_MOVED_SAID = 0;
+function pageMovedSay() {
+  if (Date.now() - PAGE_MOVED_SAID < 8000) return;
+  PAGE_MOVED_SAID = Date.now();
+  notify('This page was just updated with the newest changes.', { tone: 'info', for: 20000,
+    body: 'Rouh shows changes here by itself, so there is no need to reload.' });
+}
+
+// The page loaded again where the reader is now, asked of the page first.
+function pageAgainHere() {
+  askContext().then(function () { askReload(); });
+}
+
+window.addEventListener('rouh:workspace-moved', function (e) {
+  pageMoved(/** @type {CustomEvent} */ (e).detail || {});
+});
 
 /* ---------- the controls ---------- */
 

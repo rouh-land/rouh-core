@@ -1145,6 +1145,9 @@ function morph(live, from, to) {
 }
 function patchPage(patch) {
   if (!patch || !Array.isArray(patch.parts) || !patch.parts.length) return false;
+  // A change worked out on another version of the page (one landed while this one was away) is not
+  // made here: the page is sent again instead.
+  if (patch.from && VERSION && String(patch.from) !== VERSION) return false;
   var found = [];
   for (var i = 0; i < patch.parts.length; i++) {
     var p = patch.parts[i];
@@ -1168,6 +1171,21 @@ function patchPage(patch) {
   if (patch.version) VERSION = String(patch.version);
   refreshHighlights();
   return true;
+}
+/* A change that arrived on its own (a chat's work landed on the live
+   workspace, Rouh's runs.js `pageMoved`) is shown for a moment where it was
+   made, so the reader sees what changed rather than having to remember. */
+function patchFlash(patch) {
+  (patch && patch.parts || []).forEach(function (p) {
+    var to = parseMarked(p.after), at = to && to.getAttribute(MARK);
+    var el = at && document.querySelector("[" + MARK + '="' + at + '"]');
+    if (!el || !el.animate) return;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+      el.animate([{ backgroundColor: "rgba(250, 204, 21, 0.35)" }, { backgroundColor: "rgba(250, 204, 21, 0)" }],
+                 { duration: still ? 1 : 9000, easing: "ease-in", delay: still ? 9000 : 0 });
+    } catch (err) {}
+  });
 }
 /* The page sent again, where the reader was, for a change that could not be
    made on it. Hosted, Rouh loads it; shared, the page around this one. */
@@ -2442,7 +2460,8 @@ if (HOSTED) {
        is; the page is asked for again only if one of them cannot be. */
     if (m.what === "patch") {
       pickShow(null);
-      if (!(Array.isArray(m.patches) && m.patches.length && m.patches.every(patchPage))) pageAgain();
+      if (!(Array.isArray(m.patches) && m.patches.length && m.patches.every(patchPage))) { pageAgain(); return; }
+      if (m.flash) m.patches.forEach(patchFlash);
       return;
     }
     /* A change kept as an option, or not, in Rouh's column: the options are

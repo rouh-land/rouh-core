@@ -168,7 +168,73 @@ def move_live() -> tuple[str, str]:
         return head, "could not move onto main: " + (moved.stderr or moved.stdout).strip()[:200]
     _git("branch", "--quiet", "--set-upstream-to=origin/main", "main")
     _changed()
+    _tell_moved(head, want)
     return want, f"moved onto main at {want[:7]}"
+
+
+#: Who hears that the live checkout moved, with `moved(head, want)`'s answer: Rouh's open tabs
+#: (`runtime.startup`), so a page of the workspace open on the canvas shows its new files without
+#: being reloaded by hand. Called on this follower's own thread; a listener must not block.
+MOVED: list = []
+
+#: The most files one move names, and the most pages it works out a change in place for.
+MOST_FILES = 2000
+MOST_PATCHES = 12
+#: A page larger than this is sent again rather than patched.
+PATCH_BYTES = 1_500_000
+
+
+def moved(head: str, want: str) -> dict:
+    """What a move of the live checkout from `head` to `want` changed, for the pages open on it:
+    {"head", "files", "patches"}. `files` are the paths that changed, relative to the workspace;
+    `patches` gives, for each changed page that can take it, the change made on the page where it
+    stands (`askai.patch_of`, the same an edit by Ask AI sends), with `from`, the version of the
+    page it applies to, so a page that is not that version is sent again instead.
+
+    Petar, 10 December 2026, watching a step's slides while a chat changed them: "the page should
+    be refreshing automatically when you make changes ... it even updated without full refresh".
+    """
+    out: dict = {"head": want, "files": [], "patches": {}}
+    if not head:
+        return out
+    listed = _git("diff", "--name-only", "-z", "--no-renames", head, want, "--").stdout
+    files = [p for p in listed.split("\0") if p]
+    out["files"] = files[:MOST_FILES]
+    out["more"] = len(files) > MOST_FILES
+    pages = [p for p in files if p.lower().endswith((".html", ".htm"))][:MOST_PATCHES]
+    if not pages:
+        return out
+    from . import askai
+
+    for rel in pages:
+        try:
+            before = _git("show", f"{head}:{rel}").stdout
+            after = _git("show", f"{want}:{rel}").stdout
+            if not before or not after or max(len(before), len(after)) > PATCH_BYTES:
+                continue
+            patch = askai.patch_of(before, after)
+        except Exception:  # noqa: BLE001 - that page is sent again instead
+            log.warning("a changed page's patch could not be worked out: %s", rel, exc_info=True)
+            continue
+        if patch:
+            patch["from"] = askai.page_version(before)
+            out["patches"][rel] = patch
+    return out
+
+
+def _tell_moved(head: str, want: str) -> None:
+    if not MOVED:
+        return
+    try:
+        said = moved(head, want)
+    except Exception:  # noqa: BLE001 - the move itself stands
+        log.warning("what the move changed could not be read", exc_info=True)
+        said = {"head": want, "files": [], "patches": {}, "unknown": True}
+    for hear in list(MOVED):
+        try:
+            hear(said)
+        except Exception:  # noqa: BLE001 - one listener failing never stops the follower
+            log.warning("a listener of the workspace's moves failed", exc_info=True)
 
 
 def _made_live(land: dict, target: str = "main") -> dict:

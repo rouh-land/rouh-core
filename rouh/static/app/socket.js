@@ -951,6 +951,11 @@ function handleMessage(m) {
       // Rouh changed the page open beside the chat (app/runs.js draws it again).
       window.dispatchEvent(new CustomEvent('rouh:page-changed', { detail: m }));
       break;
+    case 'workspace_moved':
+      // The live workspace moved onto new work, a chat's or a run's landed (`workspace_follow.moved`):
+      // the page open on the canvas shows its new files, in place where it can (app/runs.js `pageMoved`).
+      window.dispatchEvent(new CustomEvent('rouh:workspace-moved', { detail: m }));
+      break;
     case 'browser_pairs':
       // The Chrome tabs paired with a chat (app/composer_extras.js draws the line over the box).
       window.dispatchEvent(new CustomEvent('rouh:browser-pairs', { detail: m }));
