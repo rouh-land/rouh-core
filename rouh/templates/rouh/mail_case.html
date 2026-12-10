@@ -607,7 +607,7 @@ html:not(.js) .hp-panel[hidden] { display: block; }
        told how to trust them. The line on why is kept for a case with no asks, where nothing
        below says it.{% endcomment %}
     {% if owners_own %}
-    <p class="muted small case-who" id="caseWho">Your own email, from {{ from_said }}, and Gmail confirmed it: Rouh carries it out as your instruction, in its own conversation.</p>
+    <p class="small case-who" id="caseWho"><strong>Nothing here waits on you.</strong> This is your own email, from {{ from_said }}, and Gmail confirmed it was you, so Rouh does what it asks as your instruction, in its own conversation.</p>
     {% elif implicit %}
     <p class="muted small case-who" id="caseWho">{{ contact.name }} is not on your Trusted contacts, so Rouh does not answer them. <a href="{{ route }}">Trust them</a> to let Rouh write back to them, or give them more.</p>
     {% elif contact and not contact.trusted %}
