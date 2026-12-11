@@ -301,6 +301,16 @@ async def _guard(request, fn):
     return answer(got, headers=NO_STORE)
 
 
+def _silos_of(me) -> list[dict]:
+    """The person's own silos (Settings, Silos), which a connection, a link and a space are in."""
+    from rouh import silos
+
+    try:
+        return [{"key": x.key, "name": x.name} for x in silos.of(me.user_id, me.org_id)]
+    except Exception:  # noqa: BLE001 - no silos readable: the two everybody starts with
+        return [{"key": "work", "name": "Work"}, {"key": "personal", "name": "Personal"}]
+
+
 async def _state(me) -> dict:
     from rouh.link import card as _card
     from rouh.link import me as _me
@@ -310,7 +320,9 @@ async def _state(me) -> dict:
 
     org = str(me.org_id)
     born = await sync_to_async(_me.born)(org)
-    out = {"born": born, "levels": [{"id": k, "word": trust.WORDS[k], "says": trust.SAYS[k]} for k in trust.LEVELS]}
+    out = {"born": born, "levels": [{"id": k, "word": trust.WORDS[k], "says": trust.SAYS[k], "reaches": trust.REACHES[k]}
+                                    for k in trust.LEVELS],
+           "silos": await sync_to_async(_silos_of)(me)}
     if not born:
         return out
     who_ = await sync_to_async(_me.me)(org)
@@ -337,9 +349,22 @@ async def api_invite(request):
     from rouh.link import peers
 
     async def go(me, b):
+        until = b.get("until")
         return await sync_to_async(peers.invite)(str(me.org_id), trust_level=str(b.get("trust") or "known"),
                                                  silo=str(b.get("silo") or ""), for_label=str(b.get("for_label") or ""),
-                                                 note=str(b.get("note") or ""))
+                                                 for_name=str(b.get("for_name") or ""), note=str(b.get("note") or ""),
+                                                 length=str(b.get("length") or "1m"), never=bool(b.get("never")),
+                                                 until=float(until) if until else None)
+    return await _guard(request, go)
+
+
+@only("POST")
+async def api_lookup(request):
+    """The invite box: one exact match for an email, a name or an address, or nothing."""
+    from rouh.link import finder
+
+    async def go(me, b):
+        return await finder.find(str(me.org_id), getattr(me, "user_id", ""), str(b.get("q") or ""))
     return await _guard(request, go)
 
 
@@ -496,7 +521,7 @@ async def api_settings(request):
                 await sync_to_async(open_network.set_findable)(str(me.org_id), bool(b["findable_by_email"]))
             if "most_members" in b:
                 b["most_members"] = max(2, min(50, int(b.get("most_members") or 5)))
-            chose = [k for k in ("book_calendar_work", "book_calendar_personal") if k in b]
+            chose = [k for k in b if _me._silo_calendar(k)]
             for k in chose:
                 b[k] = str(b.get(k) or "").strip()[:300]
                 if b[k]:
@@ -506,11 +531,12 @@ async def api_settings(request):
                     one = next((c for c in got.get("calendars") or [] if c["id"] == b[k]), None)
                     if one is None:
                         raise ValueError("That calendar is not one this Rouh can put meetings in.")
-                    side = k.rsplit("_", 1)[1]
+                    side = k[len("book_calendar_"):]
                     if one.get("side") and one["side"] not in (side, "*"):
-                        raise ValueError(f"{one['name']} is on the {meeting._side_words(one['side'])} side, so "
-                                         f"{meeting._side_words(side)} meetings do not go in it.")
-            kept = await sync_to_async(_me.set_settings)(str(me.org_id), **{k: v for k, v in b.items() if k in _me.DEFAULTS})
+                        raise ValueError(f"{one['name']} is in your {meeting._side_words(one['side'])} silo, so "
+                                         f"meetings of your {meeting._side_words(side)} silo do not go in it.")
+            kept = await sync_to_async(_me.set_settings)(str(me.org_id), **{k: v for k, v in b.items()
+                                                                            if k in _me.DEFAULTS or _me._silo_calendar(k)})
             if chose:
                 from rouh.link import meeting
 

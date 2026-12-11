@@ -79,7 +79,7 @@ async def my_busy(org: str, begin: datetime, finish: datetime, *, silo: str = ""
 
     who, services = await asyncio.to_thread(_google_for, org)
     if who is None or services is None or getattr(services, "calendar", None) is None:
-        return [], "no calendar is connected on that side"
+        return [], "no calendar is connected in that silo"
     if not await asyncio.to_thread(free_busy.on, who):
         return [], "reading free and busy times is switched off there"
     cal = services.calendar
@@ -91,7 +91,7 @@ async def my_busy(org: str, begin: datetime, finish: datetime, *, silo: str = ""
     if booked_in and booked_in not in ids:
         ids.append(booked_in)
     if not ids:
-        return [], f"no calendar on the {_side_words(silo)} side is known there"
+        return [], f"no calendar of the {_side_words(silo)} silo is known there"
     try:
         got = await cal.free_busy(ids, begin, finish)
     except Exception as exc:  # noqa: BLE001
@@ -118,7 +118,7 @@ def _calendars_of_side(who, services, silo: str) -> list[str]:
 
 
 #: Said in the space when a Personal-side meeting is agreed and there is no calendar to put it in.
-CHOOSE_PERSONAL = "Agreed; choose the calendar for Personal-side meetings on Live to have it put in"
+CHOOSE_PERSONAL = "Agreed; choose the calendar for meetings of your Personal silo on Live to have it put in"
 
 
 def _side_words(silo: str) -> str:
@@ -146,21 +146,21 @@ async def book_calendar(org: str, who, cal, silo: str) -> tuple[str, str]:
     side = _side_words(silo)
     if chosen:
         if chosen not in writable:
-            return "", (f"Agreed; the calendar chosen for {side}-side meetings cannot be written to here any more: "
+            return "", (f"Agreed; the calendar chosen for meetings of your {side} silo cannot be written to here any more: "
                         f"choose another on Live")
         try:
             its = (await asyncio.to_thread(silos.rule_map, who.user_id, who.org_id))["calendar"].get(chosen, "")
         except Exception:  # noqa: BLE001
             its = ""
         if its and its not in (silo, silos.EVERY):
-            return "", (f"Agreed; the calendar chosen for {side}-side meetings is on the {_side_words(its)} side: "
+            return "", (f"Agreed; the calendar chosen for meetings of your {side} silo is in your {_side_words(its)} silo: "
                         f"choose another on Live")
         return chosen, ""
     if silo == "work":
         return await cal.calendar_id(""), ""
     if silo == "personal":
         return "", CHOOSE_PERSONAL
-    return "", f"Agreed; choose the calendar for {side}-side meetings on Live to have it put in"
+    return "", f"Agreed; choose the calendar for meetings of your {side} silo on Live to have it put in"
 
 
 async def writable_calendars(org: str) -> dict:

@@ -67,10 +67,22 @@ class LinkInvite(models.Model):
     for_label = models.TextField(blank=True, default="")
     note = models.TextField(blank=True, default="")
     created_at = models.FloatField(default=0)
-    expires_at = models.FloatField(default=0)
+    #: When it stops working; None for no expiry (the person's choice, 11 December 2026).
+    expires_at = models.FloatField(null=True, blank=True, default=0)
     used_at = models.FloatField(null=True, blank=True)
     used_by = models.TextField(blank=True, default="")
     withdrawn_at = models.FloatField(null=True, blank=True)
+    #: The secret, sealed (`encryption.box`), so its link and QR code can be shown again from Invites
+    #: sent; "" for a link made before 11 December 2026, which was shown once only.
+    token_sealed = models.TextField(blank=True, default="")
+    #: The name shown for whom it is meant ("Comfy Hawthorn ·0mmd"), when made for one Rouh.
+    for_name = models.TextField(blank=True, default="")
+    #: Set when a newer invite to the same Rouh took its place.
+    replaced_at = models.FloatField(null=True, blank=True)
+    #: The last attempt with it that failed, and why: it stays unused (Petar, 11 December 2026: "a
+    #: failed attempt shouldn't be using up the link").
+    failed_at = models.FloatField(null=True, blank=True)
+    failed_why = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "link_invites"

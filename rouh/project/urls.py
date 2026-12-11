@@ -227,6 +227,7 @@ urlpatterns = [
     path("api/link", link_web.api_state),
     path("api/link/invite", link_web.api_invite),
     path("api/link/invite/withdraw", link_web.api_invite_withdraw),
+    path("api/link/lookup", link_web.api_lookup),
     path("api/link/accept", link_web.api_accept),
     path("api/link/connect", link_web.api_connect),
     path("api/link/settings", link_web.api_settings),

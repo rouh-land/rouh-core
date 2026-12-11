@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live: Invites sent</title>
+<style>
+:root {
+  --bg: #0a0c10; --bg-2: #0e1116; --panel: #12161c; --panel-2: #171c24; --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #8d9aac; --accent: #5ec2ff; --accent-ink: #04121c; --good: #57d9a3; --warn: #f2b45e; --bad: #ff7a70;
+  --radius: 14px; --radius-s: 9px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f4f6f9; --bg-2: #ffffff; --panel: #ffffff; --panel-2: #eef1f5; --line: #d5dbe3; --line-soft: #e4e8ee;
+    --text: #141a22; --dim: #56606e; --accent: #0b6fb3; --accent-ink: #ffffff; --good: #1d7a52; --warn: #8a5a00; --bad: #b3261e; color-scheme: light; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.lede h2 { margin: 0; font-size: 19px; font-weight: 650; text-wrap: balance; }
+.lede p { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.col { display: grid; gap: 16px; min-width: 0; }
+.sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.sec > header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.note { margin: 0; font-size: 13px; color: var(--dim); text-wrap: pretty; }
+label, .lab { display: block; font-size: 12.5px; color: var(--dim); margin: 0 0 4px; }
+input[type=text], input[type=date], select { width: 100%; min-height: 44px; padding: 9px 12px; border-radius: var(--radius-s); border: 1px solid var(--line);
+  background: var(--bg-2); color: var(--text); font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ctl { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+  font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.ctl:hover { border-color: var(--dim); }
+.ctl.small { min-height: 36px; padding: 0 12px; }
+.ctl.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.ctl.quiet { background: transparent; }
+.ctl.cut { color: var(--bad); }
+.ctl.link { border: 0; background: none; color: var(--accent); padding: 0 4px; min-height: 36px; }
+.field { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.field > .ctl.link { justify-self: start; }
+.says { font-size: 13px; color: var(--text); margin: 4px 0 0; text-wrap: pretty; }
+.says b { font-weight: 650; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (min-width: 1100px) { .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.acts select { width: auto; min-width: 140px; flex: 0 1 auto; }
+
+/* The finder: one box, a dropdown of one exact match, a picked chip. */
+.finder { position: relative; }
+.drop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 3; background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--radius-s); box-shadow: 0 12px 30px rgba(0,0,0,.35); padding: 4px; }
+.match { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 2px 12px; align-items: center; text-align: left; padding: 8px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; cursor: pointer; min-height: 52px; }
+.match:hover, .match:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.av { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line);
+  font-size: 12.5px; font-weight: 700; grid-row: span 2; }
+.nm { font-weight: 600; overflow-wrap: anywhere; }
+.sub { font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
+.chip { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 8px; border: 1px solid var(--accent);
+  border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 8%, var(--bg-2)); }
+.chip .who { flex: 1; min-width: 0; display: grid; }
+.chip .x { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--dim); font-size: 20px; cursor: pointer; }
+
+/* Good for: a row of choices. */
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label { margin: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--text); font-size: 13.5px; cursor: pointer; }
+.seg input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The five levels side by side. */
+.levels { width: 100%; border-collapse: collapse; font-size: 13px; }
+.levels th, .levels td { text-align: left; vertical-align: top; padding: 8px 6px; border-top: 1px solid var(--line-soft); }
+.levels th { font-weight: 650; white-space: nowrap; }
+.levels tr.on th, .levels tr.on td { color: var(--accent); }
+ @media (max-width: 560px) {
+  .levels thead { display: none; }
+  .levels tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: 8px 0; border-top: 1px solid var(--line-soft); }
+  .levels th, .levels td { border: 0; padding: 2px 4px; }
+  .levels td:last-child { color: var(--dim); }
+}
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 8px; }
+
+/* Rows. */
+.list { display: grid; }
+.item { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.item:first-child { border-top: 0; }
+.item .av { grid-row: span 1; }
+.what { display: grid; gap: 2px; min-width: 0; }
+.item .acts { grid-column: 2; margin-top: 6px; }
+.st { display: inline-flex; align-items: center; gap: 6px; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+.st.wait::before { background: var(--warn); }
+.st.on::before { background: var(--good); }
+.st.off::before { border: 1.5px solid var(--dim); }
+.old .nm { color: var(--dim); font-weight: 500; }
+.more { grid-column: 2; display: grid; gap: 8px; margin-top: 8px; }
+.linkbox { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; padding: 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.qr { background: #fff; padding: 4px; border-radius: var(--radius-s); width: 200px; max-width: 100%; }
+.qr svg { display: block; width: 100%; height: auto; }
+.empty { display: grid; gap: 6px; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius-s); }
+.empty strong { font-size: 14px; }
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--radius-s); padding: 10px 16px; font-size: 13.5px; max-width: calc(100% - 32px); }
+.fresh { animation: fresh 1.2s ease-out; }
+@keyframes fresh { from { background: color-mix(in srgb, var(--accent) 16%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .fresh { animation: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="lede">
+    <h2 id="head"></h2>
+    <p>Other Rouhs reach it at alex.rouh.is.</p>
+  </div>
+  <div class="grid">
+    <div class="col">
+      <section class="sec" aria-labelledby="newH">
+        <header><h3 id="newH">Invite a Rouh</h3></header>
+        <p class="note">Each invite lets one Rouh connect to yours. Choose how far you trust it; you can change that later.</p>
+        <div class="field finder">
+          <label for="who">Who is it for? (optional)</label>
+          <input id="who" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="drop"
+                 placeholder="Email, name or address">
+          <div id="picked" class="chip" hidden></div>
+          <div id="drop" class="drop" role="listbox" hidden></div>
+          <p class="note" id="whoSaid"></p>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="level">Trust it as</label>
+            <select id="level"></select>
+            <p class="says" id="levelSays"></p>
+            <button class="ctl link" type="button" id="cmp" aria-expanded="false" aria-controls="cmpBox">Compare the five levels</button>
+          </div>
+          <div class="field">
+            <label for="silo">Silo</label>
+            <select id="silo"></select>
+            <p class="says" id="siloSays"></p>
+          </div>
+        </div>
+        <div class="tablebox" id="cmpBox" hidden></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0">
+          <legend class="lab">Good for</legend>
+          <div class="seg" id="seg"></div>
+          <input type="date" id="date" aria-label="Good until" hidden>
+          <p class="says" id="forSays"></p>
+        </fieldset>
+        <div class="acts">
+          <button class="ctl go" type="button" id="make">Make a connect link</button>
+          <button class="ctl quiet" type="button" id="makeFor" hidden>Make a link only it can use</button>
+        </div>
+      </section>
+    </div>
+    <div class="col">
+      <section class="sec" aria-labelledby="sentH">
+        <header><h3 id="sentH">Invites sent</h3><span class="sub" id="sentCount"></span></header>
+        <p class="note">Withdrawing only cancels an invite nobody has used yet. A new invite to the same Rouh replaces the older one.</p>
+        <div class="list" id="sent"></div>
+        <button class="ctl small quiet" type="button" id="endedT" aria-expanded="false" style="justify-self:start"></button>
+        <div class="list" id="ended" hidden></div>
+      </section>
+      <section class="sec" aria-labelledby="connH">
+        <header><h3 id="connH">Your connections</h3></header>
+        <div class="list" id="peers"></div>
+      </section>
+      <section class="sec" aria-labelledby="spH">
+        <header><h3 id="spH">On a live space you hold: Weekend plan</h3><span class="sub">the space's own page</span></header>
+        <div class="field finder">
+          <label for="spWho">Ask a Rouh in</label>
+          <input id="spWho" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="spDrop"
+                 placeholder="Email, name or address">
+          <div id="spPicked" class="chip" hidden></div>
+          <div id="spDrop" class="drop" role="listbox" hidden></div>
+          <p class="note" id="spSaid">For example mira, mira.rouh.is or still-fern-b7c2. Only a connected Rouh can be asked in.</p>
+        </div>
+        <div class="field"><label for="spRole">As</label>
+          <select id="spRole"><option value="editor">Editor</option><option value="commenter">Commenter</option><option value="viewer">Viewer</option></select>
+          <p class="says" id="spRoleSays"></p></div>
+        <div class="acts"><button class="ctl go" type="button" id="spAsk" disabled>Ask in</button></div>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+var DATA = {
+  levels: [
+    { id: 'stranger', word: 'Stranger', may: 'Only introduces itself and hands you a brief. In a live space it can only watch or comment.', silo: 'Any silo you give it' },
+    { id: 'known', word: 'Known', may: 'Also sees when you are free or busy, proposes meetings and asks you into live spaces, where it can comment.', silo: 'Any silo you give it' },
+    { id: 'colleague', word: 'Colleague', may: 'Also edits live spaces with you and sees who is there.', silo: 'Never your Personal silo' },
+    { id: 'family', word: 'Family', may: 'Also edits live spaces with you and sees who is there.', silo: 'Never your Work silo' },
+    { id: 'delegate', word: 'Delegate', may: 'Also agrees things for you, only inside a written grant you can withdraw at once.', silo: 'Any silo you give it' }
+  ],
+  silos: [{ key: 'work', name: 'Work' }, { key: 'personal', name: 'Personal' }, { key: 's1', name: 'Northwind Studio board' }, { key: 's2', name: 'Village allotment committee and the summer fair' },
+    { key: 's3', name: 'Health' }, { key: 's4', name: 'House move' }, { key: 's5', name: 'Band' }, { key: 's6', name: 'School parents' }, { key: 's7', name: 'Side project' },
+    { key: 's8', name: 'Charity board' }, { key: 's9', name: 'Running club' }, { key: 's10', name: 'Old university friends' }],
+  rouhs: [
+    { q: ['thor', 'thor.rouh.is', 'sam@example.test', 'cozy-larch-0mmd', 'cozy larch'], label: 'cozy-larch', name: 'Cozy Larch', tag: '0mmd', address: 'thor.rouh.is', person: 'Sam Rivers', connected: false },
+    { q: ['mira', 'mira.rouh.is', 'still-fern-b7c2'], label: 'still-fern', name: 'Still Fern', tag: 'b7c2', address: 'mira.rouh.is', person: 'Mira Kell', connected: true }
+  ],
+  peers: [
+    { label: 'still-fern', name: 'Still Fern ·b7c2', person: 'Mira Kell', level: 'family', silo: 'personal', since: '2 November' },
+    { label: 'bright-moss', name: 'Bright Moss ·x1q4', person: '', level: 'known', silo: 'work', since: '20 November' }
+  ],
+  invites: [
+    { id: 3, who: 'Cozy Larch ·0mmd', person: 'Sam Rivers', how: 'ask', made: '9 December', level: 'family', silo: 'personal', until: '', state: 'waiting' },
+    { id: 2, who: '', how: 'link', made: '10 December', level: 'known', silo: 'work', until: '10 January', state: 'waiting', link: 'https://alex.rouh.is/link/join/3hK2bLqPz7wQe1Rv', failed: '10 December, 18:40: its Rouh’s card did not pass the check' },
+    { id: 5, who: '', how: 'link', made: '2 December', level: 'colleague', silo: 'work', until: '2 January', state: 'waiting', link: '', kept: false },
+    { id: 1, who: '', how: 'link', made: '1 November', level: 'colleague', silo: 'work', until: '15 November', state: 'expired' },
+    { id: 0, who: 'Bright Moss ·x1q4', how: 'link', made: '19 October', level: 'known', silo: 'work', until: '2 November', state: 'replaced', by: '20 October', link: '', kept: false }
+  ],
+  next: 6
+};
+var LEN = { '1m': ['1 month', 31], '3m': ['3 months', 92], '6m': ['6 months', 183], '1y': ['1 year', 365], 'date': ['A date…', 0], 'never': ['No expiry', -1] };
+function $(id) { return document.getElementById(id); }
+function el(t, a, k) { var e = document.createElement(t); for (var x in (a || {})) { if (x === 'text') e.textContent = a[x]; else if (x === 'class') e.className = a[x]; else if (x.slice(0, 2) === 'on') e.addEventListener(x.slice(2), a[x]); else e.setAttribute(x, a[x]); } (k || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
+function lvl(id) { return DATA.levels.filter(function (l) { return l.id === id; })[0]; }
+function siloName(k) { var s = DATA.silos.filter(function (x) { return x.key === k; })[0]; return s ? s.name : 'Any silo'; }
+function ini(n) { var w = String(n || '?').replace(/·.*/, '').trim().split(/\s+/); return ((w[0] || '?')[0] + ((w[1] || '')[0] || '')).toUpperCase(); }
+function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, 4000); }
+function qr() { // a stand-in pattern: the real page draws the link's own code
+  var s = '<svg viewBox="0 0 29 29" xmlns="http://www.w3.org/2000/svg"><rect width="29" height="29" fill="#fff"/>';
+  function f(x, y) { s += '<rect x="' + x + '" y="' + y + '" width="7" height="7" fill="#111"/><rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="5" height="5" fill="#fff"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" fill="#111"/>'; }
+  f(2, 2); f(20, 2); f(2, 20);
+  for (var i = 0; i < 140; i++) { var x = 2 + (i * 7 % 25), y = 2 + (i * 11 % 25); if ((x < 10 && y < 10) || (x > 18 && y < 10) || (x < 10 && y > 18)) continue; s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#111"/>'; }
+  return s + '</svg>';
+}
+var F = { picked: null, len: '1m' };
+
+function fillLevels(sel, chosen) { DATA.levels.forEach(function (l) { sel.appendChild(el('option', { value: l.id, text: l.word })); }); sel.value = chosen; }
+function rules(level, key) { return !((level === 'family' && key === 'work') || (level === 'colleague' && key === 'personal')); }
+function fillSilos(sel, chosen, level) {
+  sel.innerHTML = '';
+  DATA.silos.forEach(function (s) { var o = el('option', { value: s.key, text: s.name + (rules(level, s.key) ? '' : ' (not for ' + lvl(level).word + ')') }); o.disabled = !rules(level, s.key); sel.appendChild(o); });
+  if (!rules(level, chosen)) chosen = DATA.silos.filter(function (s) { return rules(level, s.key); })[0].key;
+  sel.value = chosen; return chosen;
+}
+function headline() {
+  var w = DATA.invites.filter(function (i) { return i.state === 'waiting'; }).length, c = DATA.peers.length;
+  $('head').textContent = 'Your Rouh, Quiet Heron ·k2x9, is connected to ' + c + ' Rouh' + (c === 1 ? '' : 's') + ' and has ' + w + ' invite' + (w === 1 ? '' : 's') + ' waiting.';
+}
+function says(id) { var l = lvl(id); return l.word + ': ' + l.may + ' ' + l.silo + '.'; }
+function waitingFor(name) { return DATA.invites.filter(function (i) { return i.state === 'waiting' && i.who === name; })[0]; }
+function drawSays() {
+  $('levelSays').textContent = says($('level').value);
+  var was = $('silo').value, k = fillSilos($('silo'), was, $('level').value);
+  $('siloSays').textContent = 'Its Rouh only ever sees live spaces in your ' + siloName(k) + ' silo.' + (was && was !== k ? ' Moved from ' + siloName(was) + ': ' + lvl($('level').value).word + ' never reaches it.' : '');
+  var lt = LEN[F.len];
+  $('date').hidden = F.len !== 'date';
+  $('forSays').textContent = F.len === 'never' ? 'No expiry. It still works once: the first Rouh to use it connects, then it stops.'
+    : 'Works once, within ' + (F.len === 'date' ? 'the date you pick' : lt[0]) + '.';
+  Array.prototype.forEach.call(document.querySelectorAll('.levels tr'), function (tr) { tr.className = tr.dataset.id === $('level').value ? 'on' : ''; });
+  var p = F.picked;
+  $('make').textContent = p && p.connected ? p.name + ' is connected already' : p ? 'Ask ' + p.name + ' to connect' : 'Make a connect link';
+  $('make').disabled = !!(p && p.connected);
+  $('makeFor').hidden = !(p && !p.connected);
+  var old = p && waitingFor(p.name + ' ·' + p.tag);
+  $('whoSaid').textContent = !p ? 'For example sam@example.test, thor, or a full name like cozy-larch-0mmd. Leave it empty for a link anyone can use once.'
+    : p.connected ? 'Change its level or silo under Your connections.'
+    : 'Its person says yes on their own Live page.' + (old ? ' This replaces the invite you sent it on ' + old.made + '.' : '');
+}
+function compare() {
+  var box = $('cmpBox'); box.innerHTML = '';
+  var t = el('table', { class: 'levels' }, [el('thead', {}, [el('tr', {}, [el('th', { text: 'Level' }), el('th', { text: 'What its Rouh may do' }), el('th', { text: 'Silos' })])])]);
+  var tb = el('tbody');
+  DATA.levels.forEach(function (l) { var tr = el('tr', {}, [el('th', { text: l.word }), el('td', { text: l.may }), el('td', { text: l.silo })]); tr.dataset.id = l.id; tb.appendChild(tr); });
+  t.appendChild(tb); box.appendChild(t);
+}
+function find(q) {
+  q = q.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/\.rouh\.(is|page)$/, '');
+  if (!q) return null;
+  return DATA.rouhs.filter(function (r) { return r.q.some(function (x) { return x.replace(/\.rouh\.(is|page)$/, '') === q; }); })[0] || null;
+}
+function drawDrop() {
+  var m = find($('who').value), d = $('drop');
+  d.innerHTML = ''; d.hidden = !m; $('who').setAttribute('aria-expanded', m ? 'true' : 'false');
+  if (!m) return;
+  d.appendChild(el('button', { class: 'match', type: 'button', role: 'option', onclick: function () { pick(m); } }, [
+    el('span', { class: 'av', 'aria-hidden': 'true', text: ini(m.name) }),
+    el('span', { class: 'nm', text: m.name + ' ·' + m.tag + (m.person ? ', ' + m.person : '') }),
+    el('span', { class: 'sub', text: m.address + (m.connected ? ' · connected already' : ' · not connected yet') })]));
+}
+function pick(m) {
+  F.picked = m; $('who').value = ''; $('who').hidden = true; $('drop').hidden = true;
+  var c = $('picked'); c.innerHTML = ''; c.hidden = false;
+  c.appendChild(el('span', { class: 'av', 'aria-hidden': 'true', text: ini(m.name) }));
+  c.appendChild(el('span', { class: 'who' }, [el('span', { class: 'nm', text: m.name + ' ·' + m.tag + (m.person ? ', ' + m.person : '') }), el('span', { class: 'sub', text: m.address })]));
+  c.appendChild(el('button', { class: 'x', type: 'button', 'aria-label': 'Clear ' + m.name, text: '×', onclick: unpick }));
+  drawSays();
+}
+function unpick() { F.picked = null; $('picked').hidden = true; $('who').hidden = false; $('who').value = ''; $('who').focus(); drawSays(); }
+function untilWords() {
+  if (F.len === 'never') return '';
+  if (F.len === 'date') return $('date').value || '';
+  var d = new Date(2026, 11, 11 + LEN[F.len][1]); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function make(onlyFor) {
+  if (F.len === 'date' && !$('date').value) { toast('Pick the date it stops working first.'); $('date').focus(); return; }
+  var p = F.picked, ask = p && !onlyFor;
+  var inv = { id: DATA.next++, who: p ? p.name + ' ·' + p.tag : '', person: p ? p.person : '', how: ask ? 'ask' : 'link', made: '11 December', level: $('level').value,
+    silo: $('silo').value, until: ask ? '' : untilWords(), state: 'waiting', link: ask ? '' : 'https://alex.rouh.is/link/join/' + Math.random().toString(36).slice(2, 14), open: !ask };
+  if (p) DATA.invites.forEach(function (i) { if (i.state === 'waiting' && i.who === inv.who) i.state = 'replaced'; });
+  DATA.invites.unshift(inv);
+  DATA.invites.forEach(function (i) { i.open = false; }); inv.open = !ask;
+  if (p) DATA.invites.forEach(function (i) { if (i.state === 'replaced' && !i.by) i.by = inv.made; });
+  F.picked = null; $('picked').hidden = true; $('who').hidden = false; $('who').value = ''; $('level').value = 'known'; $('silo').value = 'personal'; F.len = '1m';
+  drawSeg(); drawSays(); drawSent(inv.id); headline();
+  toast(ask ? 'Asked ' + inv.who + ' to connect. It is in Invites sent.' : 'Link made. It is in Invites sent, with its QR code.');
+  $('who').focus();
+}
+function drawSeg() {
+  var s = $('seg'); s.innerHTML = '';
+  Object.keys(LEN).forEach(function (k) {
+    var i = el('input', { type: 'radio', name: 'len', value: k }); i.checked = F.len === k;
+    i.addEventListener('change', function () { F.len = k; drawSays(); if (k === 'date') $('date').focus(); });
+    s.appendChild(el('label', {}, [i, el('span', { text: LEN[k][0] })]));
+  });
+}
+var STATE = { waiting: ['wait', 'Waiting'], connected: ['on', 'Connected'], expired: ['off', 'Expired'], withdrawn: ['off', 'Withdrawn'], replaced: ['off', 'Replaced'] };
+function row(i, fresh) {
+  var st = STATE[i.state], live = i.state === 'waiting';
+  var who = i.who ? i.who + (i.person ? ', ' + i.person : '') : 'Anyone with the link';
+  var how = (i.how === 'ask' ? 'You asked to connect, ' : 'Link you made, ') + i.made;
+  var facts = lvl(i.level).word + ' · ' + siloName(i.silo) + ' · ' + (i.how === 'ask' ? 'until they answer' : i.until ? 'good until ' + i.until : 'no expiry');
+  var r = el('div', { class: 'item' + (live ? '' : ' old') + (fresh ? ' fresh' : '') }, [
+    el('span', { class: 'av', 'aria-hidden': 'true', text: i.who ? ini(i.who) : '∞' }),
+    el('div', { class: 'what' }, [el('span', { class: 'nm', text: who }), el('span', { class: 'sub', text: how }),
+      el('span', { class: 'sub' }, [el('span', { class: 'st ' + st[0], text: st[1] + (i.state === 'replaced' && i.by ? ' by your invite of ' + i.by : '') }), ' · ' + facts]),
+      live && i.failed ? el('span', { class: 'sub', text: 'Tried on ' + i.failed + '. It still works: a failed try never uses it up.' }) : null])]);
+  if (live) {
+    var acts = el('div', { class: 'acts' }), more = el('div', { class: 'more' });
+    if (i.how === 'link' && i.link) {
+      acts.appendChild(el('button', { class: 'ctl small', type: 'button', text: 'Copy link', onclick: function () { toast('Copied.'); } }));
+      var q = el('button', { class: 'ctl small', type: 'button', 'aria-expanded': i.open ? 'true' : 'false', text: i.open ? 'Hide QR code' : 'QR code',
+        onclick: function () { i.open = !i.open; drawSent(); } });
+      acts.appendChild(q);
+      if (i.open) { more.appendChild(el('div', { class: 'linkbox', text: i.link })); var b = el('div', { class: 'qr', role: 'img', 'aria-label': 'The link as a QR code' }); b.innerHTML = qr(); more.appendChild(b);
+        more.appendChild(el('p', { class: 'note', text: 'They scan this with their phone’s camera. It opens the same link.' })); }
+    } else if (i.how === 'link') acts.appendChild(el('span', { class: 'sub', text: 'Made before Rouh kept links: withdraw it and make a new one to show it again.' }));
+    acts.appendChild(el('button', { class: 'ctl small quiet cut', type: 'button', text: 'Withdraw', onclick: function () { i.state = 'withdrawn'; drawSent(); headline(); toast('Withdrawn. That invite no longer works.'); } }));
+    r.appendChild(acts); if (more.childNodes.length) r.appendChild(more);
+  }
+  return r;
+}
+var SHOW = false;
+function drawSent(fresh) {
+  var box = $('sent'), old = $('ended'); box.innerHTML = ''; old.innerHTML = '';
+  var live = DATA.invites.filter(function (i) { return i.state === 'waiting'; }), done = DATA.invites.filter(function (i) { return i.state !== 'waiting'; });
+  $('sentCount').textContent = live.length + ' waiting';
+  if (!live.length) box.appendChild(el('div', { class: 'empty' }, [el('strong', { text: 'No invite waiting' }), el('span', { class: 'note', text: 'Make one above: it shows up here with its link and QR code.' })]));
+  live.forEach(function (i) { box.appendChild(row(i, i.id === fresh)); });
+  $('endedT').hidden = !done.length; $('endedT').textContent = (SHOW ? 'Hide ended' : 'Show ended') + ' (' + done.length + ')'; $('endedT').setAttribute('aria-expanded', SHOW ? 'true' : 'false');
+  old.hidden = !SHOW; if (SHOW) done.forEach(function (i) { old.appendChild(row(i)); });
+}
+function drawPeers() {
+  var box = $('peers'); box.innerHTML = '';
+  DATA.peers.forEach(function (p) {
+    var s1 = el('select', { 'aria-label': 'Trust level for ' + p.name }); fillLevels(s1, p.level);
+    var line = el('p', { class: 'says', text: says(p.level) });
+    s1.addEventListener('change', function () { p.level = s1.value; var k = fillSilos(s2, p.silo, p.level); line.textContent = says(p.level); toast(p.name + ' is ' + lvl(p.level).word + ' now' + (k !== p.silo ? ', in your ' + siloName(k) + ' silo' : '') + '.'); p.silo = k; });
+    var s2 = el('select', { 'aria-label': 'Silo for ' + p.name }); fillSilos(s2, p.silo, p.level);
+    box.appendChild(el('div', { class: 'item' }, [el('span', { class: 'av', 'aria-hidden': 'true', text: ini(p.name) }),
+      el('div', { class: 'what' }, [el('span', { class: 'nm', text: p.name + (p.person ? ', ' + p.person : '') }),
+        el('span', { class: 'sub' }, [el('span', { class: 'st on', text: 'Connected' }), ', since ' + p.since])]),
+      el('div', { class: 'acts' }, [s1, s2, el('button', { class: 'ctl small cut', type: 'button', text: 'Cut' })]), el('div', { class: 'more' }, [line])]));
+  });
+}
+fillLevels($('level'), 'known'); fillSilos($('silo'), 'personal', 'known'); headline(); compare(); drawSeg(); drawSays(); drawSent(); drawPeers();
+$('level').addEventListener('change', drawSays); $('silo').addEventListener('change', drawSays);
+$('who').addEventListener('input', drawDrop);
+$('who').addEventListener('keydown', function (e) { if (e.key === 'Enter') { var m = find($('who').value); if (m) { e.preventDefault(); pick(m); } } if (e.key === 'Escape') $('drop').hidden = true; });
+$('cmp').addEventListener('click', function () { var b = $('cmpBox'); b.hidden = !b.hidden; this.setAttribute('aria-expanded', b.hidden ? 'false' : 'true'); this.textContent = b.hidden ? 'Compare the five levels' : 'Hide the comparison'; });
+$('make').addEventListener('click', function () { make(false); });
+$('makeFor').addEventListener('click', function () { make(true); });
+$('endedT').addEventListener('click', function () { SHOW = !SHOW; drawSent(); });
+var SP = null;
+function spDraw() {
+  var m = find($('spWho').value), d = $('spDrop'); d.innerHTML = ''; d.hidden = !m;
+  if (!m) return;
+  d.appendChild(el('button', { class: 'match', type: 'button', role: 'option', onclick: function () { spPick(m); } }, [
+    el('span', { class: 'av', 'aria-hidden': 'true', text: ini(m.name) }), el('span', { class: 'nm', text: m.name + ' ·' + m.tag + (m.person ? ', ' + m.person : '') }),
+    el('span', { class: 'sub', text: m.address + (m.connected ? ' · connected' : ' · not connected: invite it on Live first') })]));
+}
+function spPick(m) {
+  SP = m; $('spWho').hidden = true; $('spDrop').hidden = true; var c = $('spPicked'); c.innerHTML = ''; c.hidden = false;
+  c.appendChild(el('span', { class: 'av', 'aria-hidden': 'true', text: ini(m.name) }));
+  c.appendChild(el('span', { class: 'who' }, [el('span', { class: 'nm', text: m.name + ' ·' + m.tag }), el('span', { class: 'sub', text: m.address })]));
+  c.appendChild(el('button', { class: 'x', type: 'button', 'aria-label': 'Clear ' + m.name, text: '×', onclick: function () { SP = null; c.hidden = true; $('spWho').hidden = false; $('spWho').value = ''; spSays(); } }));
+  spSays();
+}
+function spSays() {
+  var p = SP && DATA.peers.filter(function (x) { return x.label === SP.label; })[0];
+  var r = $('spRole').value, top = p ? (p.level === 'known' || p.level === 'stranger' ? 'commenter' : 'editor') : '';
+  $('spAsk').disabled = !p; $('spAsk').textContent = SP && !p ? 'Not connected yet' : SP ? 'Ask ' + SP.name + ' in' : 'Ask in';
+  $('spRoleSays').textContent = !p ? 'Editors change the space; commenters comment; viewers watch.'
+    : (r === 'editor' && top !== 'editor') ? lvl(p.level).word + ' can comment, not edit: it joins as a commenter. Make it Colleague or Family to edit.'
+    : SP.name + ' is ' + lvl(p.level).word + ' in your ' + siloName(p.silo) + ' silo.';
+}
+$('spWho').addEventListener('input', spDraw); $('spRole').addEventListener('change', spSays);
+$('spAsk').addEventListener('click', function () { toast('Asked ' + SP.name + ' in. It shows on the space as invited.'); });
+spSays();
+</script>
+</body>
+</html>

@@ -4,7 +4,8 @@ Three ways in, each ending in a connection with a trust level on each side, chos
 person:
 
 1. **A link or a QR code.** One person makes a connect link (`invite`): ``<address>/link/join/<secret>``,
-   good once, for 14 days, optionally for one Rouh only (``for_label``). The other person brings it
+   good once, for a month unless the person picks another length, a date or no expiry, optionally for
+   one Rouh only (``for_label``). The other person brings it
    to their own Rouh (`accept`), which fetches the first Rouh's card, checks it, and says ``hello``
    with the secret; the first Rouh checks the secret and the card and connects. The QR code is the
    same link.
@@ -19,6 +20,7 @@ here (every message is checked against the row as it is now), and the other side
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import time
 from urllib.parse import urlsplit
@@ -26,7 +28,8 @@ from urllib.parse import urlsplit
 from . import card as _card
 from . import forms, limits, log, trust, wire
 
-INVITE_DAYS = 14
+log_ = logging.getLogger(__name__)
+
 
 
 class Problem(ValueError):
@@ -119,9 +122,37 @@ def listing(org: str) -> list[dict]:
 # --- connect links --------------------------------------------------------------------------------
 
 
-def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: str = "", note: str = "",
-           days: int = INVITE_DAYS) -> dict:
-    """A new connect link. The secret is in the link only; its hash is kept."""
+#: How long a connect link works unless the person picks another (Petar, 11 December 2026: "the
+#: default should be 1m but also quick buttons for 3m 6m 1y"), and the choices the page offers.
+INVITE_DAYS = 31
+LENGTHS = {"1m": 31, "3m": 92, "6m": 183, "1y": 365}
+#: The latest date a person can pick, so a typo cannot make one run for centuries.
+MOST_DAYS = 5 * 366
+
+
+def expiry(*, length: str = "", until: float | None = None, never: bool = False, now: float | None = None) -> float | None:
+    """When a new link stops working: None for no expiry; a picked date (the end of that day); else
+    one of `LENGTHS`, a month when nothing is said."""
+    now = _now() if now is None else now
+    if never or length == "never":
+        return None
+    if until:
+        until = float(until)
+        if until <= now:
+            raise Problem("Pick a date after today for the link to stop working.")
+        if until > now + MOST_DAYS * 86400:
+            raise Problem("Pick a date within five years, or choose No expiry.")
+        return until
+    return now + LENGTHS.get(length or "1m", INVITE_DAYS) * 86400
+
+
+def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: str = "", for_name: str = "",
+           note: str = "", days: int | None = None, length: str = "", until: float | None = None,
+           never: bool = False) -> dict:
+    """A new connect link. The secret is in the link; its hash finds it, and it is kept sealed so its
+    link and QR code can be shown again from Invites sent. A newer link for the same Rouh replaces an
+    older one still waiting, so there are never two for one Rouh."""
+    from rouh.encryption import box
     from rouh.models import LinkInvite
 
     from . import me as _me
@@ -129,18 +160,70 @@ def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: s
     me = _me.me(org)
     if not me.address:
         raise Problem("This Rouh has no address other Rouhs can reach yet (Anatomy, Your Rouh, Your Rouh’s URL).")
+    level = trust.valid(trust_level)
+    if not trust.most_role(level, silo, silo) and silo:
+        raise Problem(f"{trust.WORDS[level]} never reaches your {silo.capitalize()} silo. Choose another silo or level.")
     token = secrets.token_urlsafe(24)
     now = _now()
+    ends = now + days * 86400 if days else expiry(length=length, until=until, never=never, now=now)
+    for_label = for_label[:80]
+    if for_label:
+        LinkInvite.objects.filter(org_id=org, for_label=for_label, used_at__isnull=True, withdrawn_at__isnull=True,
+                                  replaced_at__isnull=True).update(replaced_at=now)
+        # A link made for a Rouh this one asked and that has not answered takes the ask's place.
+        from rouh.models import LinkPeer
+
+        LinkPeer.objects.filter(org_id=org, label=for_label, state="waiting").update(
+            state="cut", note="Replaced by a connect link made for it.", updated_at=now)
     row = LinkInvite.objects.create(org_id=org, token_hash=_hash(token), trust=trust.valid(trust_level),
-                                    silo=silo[:40], for_label=for_label[:80], note=note[:200],
-                                    created_at=now, expires_at=now + days * 86400)
+                                    silo=silo[:40], for_label=for_label, for_name=for_name[:120], note=note[:200],
+                                    created_at=now, expires_at=ends, token_sealed=box().seal(token))
     link = f"{join_base(me.address)}/link/join/{token}"
     words = f"Made a connect link at {trust.WORDS[row.trust]}"
-    words += f", for {for_label} only" if for_label else ""
-    log.write(org, "invite", words + f", good until {time.strftime('%d %B %Y', time.gmtime(row.expires_at))}.",
-              peer=for_label)
-    return {"id": row.id, "link": link, "trust": row.trust, "for_label": row.for_label,
-            "expires_at": row.expires_at, "qr": qr_svg(link)}
+    words += f", for {for_name or for_label} only" if for_label else ""
+    words += (f", good until {time.strftime('%d %B %Y', time.gmtime(ends))}" if ends else ", with no expiry")
+    log.write(org, "invite", words + ".", peer=for_label)
+    return {**invite_row(row, me.address, now=now, with_qr=True), "link": link, "qr": qr_svg(link)}
+
+
+def invite_state(r, now: float | None = None) -> str:
+    now = _now() if now is None else now
+    if r.used_at is not None:
+        return "connected"
+    if r.withdrawn_at is not None:
+        return "withdrawn"
+    if r.replaced_at is not None:
+        return "replaced"
+    if r.expires_at is not None and r.expires_at <= now:
+        return "expired"
+    return "waiting"
+
+
+def invite_link(r, address: str = "") -> str:
+    """The link of a kept invite, or "" for one made before links were kept."""
+    if not r.token_sealed:
+        return ""
+    from rouh.encryption import box
+
+    from . import me as _me
+
+    try:
+        token = box().open_(r.token_sealed)
+    except Exception:  # noqa: BLE001 - a seal that cannot be opened is a link that cannot be shown
+        return ""
+    return f"{join_base(address or _me.own_address())}/link/join/{token}"
+
+
+def invite_row(r, address: str = "", *, now: float | None = None, with_qr: bool = False) -> dict:
+    state = invite_state(r, now)
+    link = invite_link(r, address) if state == "waiting" else ""
+    return {"id": r.id, "kind": "link", "trust": r.trust, "trust_word": trust.WORDS.get(r.trust, r.trust),
+            "silo": r.silo, "for_label": r.for_label, "for_name": r.for_name or r.for_label, "note": r.note,
+            "created_at": r.created_at, "expires_at": r.expires_at, "used_at": r.used_at, "used_by": r.used_by,
+            "withdrawn_at": r.withdrawn_at, "replaced_at": r.replaced_at, "state": state,
+            "failed_at": r.failed_at if state == "waiting" else None, "failed_why": r.failed_why if state == "waiting" else "",
+            "open": state == "waiting", "kept": bool(r.token_sealed), "link": link,
+            "qr": qr_svg(link) if (link and with_qr) else ""}
 
 
 def join_base(fallback: str = "") -> str:
@@ -176,13 +259,23 @@ def qr_svg(link: str) -> str:
 
 
 def invites(org: str) -> list[dict]:
-    from rouh.models import LinkInvite
+    """Invites sent: every connect link (its link and QR code kept for one still waiting) and every
+    Rouh this one asked to connect that has not answered yet, newest first."""
+    from rouh.models import LinkInvite, LinkPeer
+
+    from . import me as _me
 
     now = _now()
-    return [{"id": r.id, "trust": r.trust, "for_label": r.for_label, "note": r.note, "created_at": r.created_at,
-             "expires_at": r.expires_at, "used_at": r.used_at, "used_by": r.used_by,
-             "open": r.used_at is None and r.withdrawn_at is None and r.expires_at > now}
-            for r in LinkInvite.objects.filter(org_id=org).order_by("-created_at")[:50]]
+    address = _me.own_address()
+    out = [invite_row(r, address, now=now, with_qr=True) for r in
+           LinkInvite.objects.filter(org_id=org).order_by("-created_at")[:80]]
+    for p in LinkPeer.objects.filter(org_id=org, state="waiting"):
+        out.append({"id": f"ask:{p.label}", "kind": "ask", "trust": p.trust,
+                    "trust_word": trust.WORDS.get(p.trust, p.trust), "silo": p.silo, "for_label": p.label,
+                    "for_name": p.name, "created_at": p.updated_at or p.created_at, "expires_at": None,
+                    "state": "waiting", "open": True, "kept": False, "link": "", "qr": "", "address": p.address})
+    out.sort(key=lambda i: -(i.get("created_at") or 0))
+    return out
 
 
 def invite_for_token(org: str, token: str) -> dict | None:
@@ -196,8 +289,7 @@ def invite_for_token(org: str, token: str) -> dict | None:
     if r is None:
         return None
     now = _now()
-    state = ("withdrawn" if r.withdrawn_at is not None else "used" if r.used_at is not None
-             else "expired" if r.expires_at <= now else "open")
+    state = {"connected": "used", "replaced": "withdrawn", "waiting": "open"}.get(invite_state(r, now), invite_state(r, now))
     return {"id": r.id, "trust": r.trust, "trust_word": trust.WORDS.get(r.trust, r.trust), "for_label": r.for_label,
             "note": r.note, "created_at": r.created_at, "expires_at": r.expires_at, "used_at": r.used_at,
             "used_by": r.used_by, "withdrawn_at": r.withdrawn_at, "state": state}
@@ -206,7 +298,8 @@ def invite_for_token(org: str, token: str) -> dict | None:
 def withdraw_invite(org: str, invite_id: int) -> None:
     from rouh.models import LinkInvite
 
-    LinkInvite.objects.filter(org_id=org, id=invite_id, used_at__isnull=True).update(withdrawn_at=_now())
+    LinkInvite.objects.filter(org_id=org, id=invite_id, used_at__isnull=True, withdrawn_at__isnull=True).update(
+        withdrawn_at=_now())
 
 
 def parse_link(link: str) -> tuple[str, str]:
@@ -246,8 +339,16 @@ async def connect_address(org: str, address: str, *, trust_level: str = "known",
     address = normal_address(address)
     if not dialable(address):
         raise Problem("That is not a Rouh's public address.")
-    return await _say_hello(org, address, token="", trust_level=trust_level, silo=silo,
-                            contact_id=contact_id, via=via, me_mod=_me, asyncio=asyncio)
+    got = await _say_hello(org, address, token="", trust_level=trust_level, silo=silo,
+                           contact_id=contact_id, via=via, me_mod=_me, asyncio=asyncio)
+    if got.get("label"):
+        # Asking it replaces a link made for it and not used yet: one waiting invite to one Rouh.
+        from rouh.models import LinkInvite
+
+        await asyncio.to_thread(lambda: LinkInvite.objects.filter(
+            org_id=org, for_label=got["label"], used_at__isnull=True, withdrawn_at__isnull=True,
+            replaced_at__isnull=True).update(replaced_at=_now()))
+    return got
 
 
 def normal_address(text: str) -> str:
@@ -305,7 +406,7 @@ async def _say_hello(org, address, *, token, trust_level, silo, contact_id, via,
     except wire.Unreachable:
         raise Problem("That Rouh did not answer. It may be off; try again later.") from None
     state = "connected" if got.get("state") == "connected" else "waiting"
-    await asyncio.to_thread(lambda: LinkPeer.objects.filter(id=row.id).update(state=state, updated_at=_now()))
+    await asyncio.to_thread(lambda: LinkPeer.objects.filter(id=row.id).update(state=state, note="", updated_at=_now()))
     await asyncio.to_thread(log.write, org, "connect",
                             (f"Connected to {row.name} at {trust.WORDS[row.trust]}, by {via}." if state == "connected"
                              else f"Asked {row.name} to connect; waiting for its person."), peer=row.label)
@@ -345,7 +446,27 @@ def contact_line(org: str, contact_id: str) -> dict | None:
 
 @wire.handles("hello")
 def _hello(ctx, form) -> dict:
-    """Another Rouh asks to connect, with a connect link's secret or from a contact."""
+    """Another Rouh asks to connect, with a connect link's secret or from a contact. An attempt with a
+    link that fails, for whatever reason, leaves the link unused and is written on it, so its person
+    sees on Invites sent that it was tried and still works."""
+    try:
+        return _hello_once(ctx, form)
+    except Exception as exc:
+        token = str((form or {}).get("invite") or "") if isinstance(form, dict) else ""
+        if token:
+            try:
+                from rouh.models import LinkInvite
+
+                why = (str(exc).replace("Your Rouh's card", "its Rouh's card").replace("Your card", "its card")
+                       if isinstance(exc, limits.No) else f"something went wrong on this side ({type(exc).__name__})")
+                LinkInvite.objects.filter(org_id=ctx.org, token_hash=_hash(token), used_at__isnull=True).update(
+                    failed_at=_now(), failed_why=why[:300])
+            except Exception:  # noqa: BLE001 - noting the failure never hides it
+                log_.exception("could not note a failed connect attempt")
+        raise
+
+
+def _hello_once(ctx, form) -> dict:
     from rouh.models import LinkInvite, LinkPeer
 
     try:
@@ -363,13 +484,19 @@ def _hello(ctx, form) -> dict:
         existing = _noted_by_address(org, part)
     token = str(form.get("invite") or "")
     level, silo, via, state = "known", "", "contact", "asked"
+    inv = None
     if token:
         inv = LinkInvite.objects.filter(org_id=org, token_hash=_hash(token)).first()
-        if inv is None or inv.used_at is not None or inv.withdrawn_at is not None or inv.expires_at < now:
-            raise limits.No("That connect link is used, withdrawn or out of date. Ask for a new one.")
+        # A link is spent only by a connection that completed (Petar, 11 December 2026: "a failed
+        # attempt shouldn't be using up the link"): nothing above or below that refuses marks it, and
+        # the same Rouh bringing it again after its answer was lost connects again.
+        again = (inv is not None and inv.used_at is not None and inv.used_by == part["label"]
+                 and existing is not None and existing.state == "connected")
+        if inv is None or (inv.used_at is not None and not again) or inv.withdrawn_at is not None \
+                or inv.replaced_at is not None or (inv.expires_at is not None and inv.expires_at < now and not again):
+            raise limits.No("That connect link is used, withdrawn or out of date. Ask its person for a new one.")
         if inv.for_label and inv.for_label != part["label"]:
-            raise limits.No("That connect link is for another Rouh.")
-        LinkInvite.objects.filter(id=inv.id, used_at__isnull=True).update(used_at=now, used_by=part["label"])
+            raise limits.No("That connect link was made for another Rouh. Ask its person for one made for yours.")
         level, silo, via, state = inv.trust, inv.silo, "link", "connected"
     elif existing is not None and existing.state in ("waiting", "connected"):
         # Our person asked first (we said hello and are waiting), or this is a reconnect.
@@ -387,13 +514,21 @@ def _hello(ctx, form) -> dict:
         from . import identity
 
         note = identity.check(part)["said"][:600]
-    LinkPeer.objects.update_or_create(org_id=org, label=part["label"], defaults=dict(
-        name=f"{part['name']} ·{part['tag']}", address=dialable(part["address"]), card=part,
-        daily_key=part["daily_key"], link_key=part["link_key"],
-        trust=existing.trust if existing is not None and existing.state == "connected" else level,
-        silo=existing.silo if existing is not None and existing.silo else silo, state=state, via=via,
-        **({"note": note} if note else {}),
-        created_at=existing.created_at if existing is not None else now, updated_at=now, last_seen_at=now))
+    from django.db import transaction
+
+    with transaction.atomic():
+        LinkPeer.objects.update_or_create(org_id=org, label=part["label"], defaults=dict(
+            name=f"{part['name']} ·{part['tag']}", address=dialable(part["address"]), card=part,
+            daily_key=part["daily_key"], link_key=part["link_key"],
+            trust=existing.trust if existing is not None and existing.state == "connected" else level,
+            silo=existing.silo if existing is not None and existing.silo else silo, state=state, via=via,
+            **({"note": note} if note else {}),
+            created_at=existing.created_at if existing is not None else now, updated_at=now, last_seen_at=now))
+        if inv is not None and inv.used_at is None:
+            # Spent last, with the connection, in one step: whatever failed before left it unused.
+            spent = LinkInvite.objects.filter(id=inv.id, used_at__isnull=True).update(used_at=now, used_by=part["label"])
+            if not spent:
+                raise limits.No("That connect link was just used by another Rouh. Ask its person for a new one.")
     name = f"{part['name']} ·{part['tag']}"
     log.write(org, "hello", f"{name} connected, by a connect link, at {trust.WORDS[level]}." if state == "connected"
               else f"{name} asked to connect.", peer=part["label"])
@@ -454,8 +589,11 @@ def set_silo(org: str, label: str, silo: str) -> dict:
     row = peer_row(org, label)
     if row is None:
         raise Problem("No such connection.")
+    if silo and not trust.most_role(row.trust, silo, silo):
+        raise Problem(f"{trust.WORDS.get(row.trust, row.trust)} never reaches your {silo.capitalize()} silo. "
+                      "Change its level first, or choose another silo.")
     LinkPeer.objects.filter(id=row.id).update(silo=silo[:40], updated_at=_now())
-    log.write(org, "silo", f"{row.name} is on the {silo or 'no'} side now.", peer=label)
+    log.write(org, "silo", f"{row.name} is in your {silo or 'no'} silo now.", peer=label)
     from . import spaces
 
     spaces.connection_changed(org, label)

@@ -157,13 +157,21 @@ def settings(org: str) -> dict:
     row = LinkSelf.objects.filter(org_id=str(org)).first()
     got = dict(DEFAULTS)
     if row is not None and isinstance(row.settings, dict):
-        got.update({k: v for k, v in row.settings.items() if k in DEFAULTS})
+        got.update({k: v for k, v in row.settings.items() if k in DEFAULTS or _silo_calendar(k)})
     if held():
         for k in HELD:
             got[k] = False
     got["held"] = held()
     got["held_why"] = HELD_WHY if held() else ""
     return got
+
+
+def _silo_calendar(key: str) -> bool:
+    """`book_calendar_<silo key>`: where agreed meetings of one of the person's silos go. Work and
+    Personal are in `DEFAULTS`; any other silo the person made has one too (11 December 2026)."""
+    import re
+
+    return bool(re.fullmatch(r"book_calendar_[a-z][a-z0-9]{1,30}", str(key or "")))
 
 
 def set_settings(org: str, **changes) -> dict:
@@ -180,6 +188,8 @@ def set_settings(org: str, **changes) -> dict:
             raise ValueError(HELD_WHY)
         if k in DEFAULTS:
             kept[k] = type(DEFAULTS[k])(v)
+        elif _silo_calendar(k):
+            kept[k] = str(v or "")[:300]
     LinkSelf.objects.filter(org_id=str(org)).update(settings=kept, updated_at=_now())
     return settings(org)
 

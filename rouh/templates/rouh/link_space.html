@@ -65,10 +65,15 @@
         <div id="members" class="stack"></div>
         <div id="standinBox" class="stack" style="margin-top:12px"></div>
         <form id="inviteBox" class="stack" hidden style="margin-top:12px">
-          <label for="inviteWho">Ask a connected Rouh in</label><select id="inviteWho"></select>
+          <label for="inviteFind">Ask a Rouh in</label>
+          <div class="fd-box"><input id="inviteFind" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="inviteDrop" placeholder="Email, name or address">
+            <div id="inviteDrop" class="fd-drop" role="listbox" aria-label="The Rouh that matches" hidden></div></div>
+          <div id="invitePicked" class="fd-picked" hidden></div>
+          <p class="fd-said" id="inviteSaid">A connected Rouh's name, its address, or its person's email.</p>
+          <input id="inviteWho" type="hidden" value="">
           <label for="inviteRole">As</label>
           <select id="inviteRole"><option value="editor">Editor</option><option value="commenter">Commenter</option><option value="viewer">Viewer</option></select>
-          <button type="submit">Ask in</button>
+          <button type="submit" id="inviteGo" disabled>Ask in</button>
         </form>
       </section>
       <section class="box history">
@@ -97,6 +102,7 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <script defer src="{% asset "csrf.js" %}"></script>
 <script defer src="{% asset "link/inrouh.js" %}"></script>
+<script defer src="{% asset "link/finder.js" %}"></script>
 <script defer src="{% asset "link/cursors.js" %}"></script>
 <script defer src="{% asset "link/space.js" %}"></script>
 </body>

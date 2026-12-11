@@ -286,3 +286,20 @@ label.switch:hover input { border-color: var(--dim); }
 :root.in-rouh section.box { border-radius: 14px; }
 /* Live's head already says the space's name; the page keeps its kind and its live line under it. */
 :root.in-rouh .lead h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* A live space's invite box: one exact match drops down (finder.js). */
+.fd-box { position: relative; }
+.fd-drop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--panel-2, #171c24); border: 1px solid var(--line, #232a34);
+  border-radius: 9px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); padding: 4px; }
+.fd-match { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 2px 12px; align-items: center; text-align: left; padding: 8px;
+  border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 52px; }
+.fd-match .fd-av { grid-row: span 2; }
+.fd-match:hover, .fd-match:focus-visible { background: color-mix(in srgb, var(--accent, #5ec2ff) 14%, transparent); }
+.fd-picked { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 8px; border: 1px solid var(--accent, #5ec2ff); border-radius: 9px; }
+.fd-picked[hidden], .fd-drop[hidden] { display: none; }
+.fd-av { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line, #232a34); font-size: 12.5px; font-weight: 700; flex: none; }
+.fd-what { flex: 1; min-width: 0; display: grid; }
+.fd-name { font-weight: 600; overflow-wrap: anywhere; }
+.fd-sub { font-size: 12.5px; opacity: 0.75; overflow-wrap: anywhere; }
+.fd-x { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.fd-said { margin: 0; font-size: 13px; opacity: 0.8; }

@@ -107,8 +107,9 @@
     var invited = S.spaces.filter(function (s) { return s.state === 'invited'; });
     var live = S.spaces.filter(function (s) { return s.state === 'live'; });
     var waiting = asks.length + invited.length;
+    var sent = (S.invites || []).filter(function (i) { return i.state === 'waiting'; }).length;
     var lead = ', is in ' + plural(live.length, 'live space', 'live spaces') +
-      ' and connected to ' + plural(connected.length, 'Rouh', 'Rouhs');
+      ', connected to ' + plural(connected.length, 'Rouh', 'Rouhs') + ' and has ' + plural(sent, 'invite', 'invites') + ' waiting';
     if (waiting) lead += '; ' + waiting + ' need' + (waiting === 1 ? 's' : '') + ' you';
     // The Rouh's name kept on one line ("Dignified Cumulus ·y5q6").
     var leadEl = clear($('lead'));
@@ -120,10 +121,14 @@
     if (host().meta) host().meta(waiting ? waiting + ' waiting' : '');
     drawNeeds(asks, invited);
     // One primary press a view: what waits first, else Start, which is the page's own.
-    $('start').className = 'ctl' + (waiting ? '' : ' lv-go');
+    // The page's primary is in Needs you when something waits, else Make a connect link.
+    L.waiting = waiting;
+    $('start').className = 'ctl';
     drawSpaces();
     drawPeers();
+    drawForm();
     drawInvites();
+    fillSilo($('spaceSide'), $('spaceSide').value, '', true);
     drawOff();
     drawMeetCals();
     drawHandoffs();
@@ -158,16 +163,21 @@
     var first = true;
     asks.forEach(function (p) {
       var level = p.trust || 'known';
+      var said = el('p', { class: 'lv-says', text: levelSays(level) });
+      var silo = el('select', { 'aria-label': 'Silo for ' + p.name });
+      fillSilo(silo, p.silo || 'personal', level, false);
       box.appendChild(el('div', { class: 'lv-item' }, [
         el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(p.name) }),
         el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: p.name + (p.via === 'stranger' ? ', a Rouh you do not know,' : '') + ' asks to connect.' }),
           el('span', { class: 'lv-sub', text: p.address || 'reached by the mailbox' }),
           p.note ? el('span', { class: 'lv-sub', text: p.note }) : null]),
         el('div', { class: 'lv-acts' }, [
-          levelSelect(p, function (v) { level = v; }),
-          btn('Connect', first ? 'lv-go' : '', function () { peerAct(p.label, { act: 'yes', level: level }, 'Connected to ' + p.name + '.'); }),
+          levelSelect(p, function (v) { level = v; said.textContent = levelSays(v); fillSilo(silo, silo.value, v, false); }),
+          silo,
+          btn('Connect', first ? 'lv-go' : '', function () { peerAct(p.label, { act: 'yes', level: level, silo: silo.value }, 'Connected to ' + p.name + '.'); }),
           btn('No', 'lv-quiet', function () { peerAct(p.label, { act: 'cut' }, 'Said no.'); })
-        ])
+        ]),
+        el('div', { class: 'lv-more-box' }, [said])
       ]));
       first = false;
     });
@@ -222,10 +232,23 @@
     var stateWords = { connected: 'Connected', waiting: 'Waiting for its person', cut: 'Cut', blocked: 'Blocked', refused: 'Said no', noted: 'A contact’s Rouh, not connected yet' }[p.state] || p.state;
     var acts = el('div', { class: 'lv-acts' });
     if (p.state === 'connected') {
-      acts.appendChild(levelSelect(p, function (v) { peerAct(p.label, { act: 'trust', level: v }, p.name + ' is ' + v + ' now.'); }));
-      var side = el('select', { 'aria-label': 'Side for ' + p.name });
-      [['', 'Either side'], ['work', 'Work'], ['personal', 'Personal']].forEach(function (o) { side.appendChild(el('option', { value: o[0], text: o[1], selected: o[0] === (p.silo || '') })); });
-      side.addEventListener('change', function () { peerAct(p.label, { act: 'silo', silo: side.value }, 'Side changed.'); });
+      var said = el('p', { class: 'lv-says', hidden: true });
+      acts.appendChild(levelSelect(p, function (v) {
+        said.hidden = false; said.textContent = levelSays(v);
+        var body = { act: 'trust', level: v };
+        API.post('/api/link/peer/' + encodeURIComponent(p.label), body).then(function () {
+          // A level that never reaches the connection's silo moves it to one it does.
+          if (p.silo && !reaches(v, p.silo)) {
+            var to = silos().filter(function (x) { return reaches(v, x.key); })[0];
+            return API.post('/api/link/peer/' + encodeURIComponent(p.label), { act: 'silo', silo: to ? to.key : '' })
+              .then(function () { toast(p.name + ' is ' + levelWord(v) + ' now, in your ' + (to ? to.name : 'no') + ' silo: ' + levelWord(v) + ' never reaches ' + siloName(p.silo) + '.'); });
+          }
+          toast(p.name + ' is ' + levelWord(v) + ' now.');
+        }).then(load, fail);
+      }));
+      var side = el('select', { 'aria-label': 'Silo for ' + p.name });
+      fillSilo(side, p.silo || '', p.trust, !p.silo);
+      side.addEventListener('change', function () { peerAct(p.label, { act: 'silo', silo: side.value }, p.name + ' is in your ' + siloName(side.value) + ' silo now.'); });
       acts.appendChild(side);
       acts.appendChild(btn('Cut', 'lv-cut', function () { peerAct(p.label, { act: 'cut' }, 'Cut. It can no longer reach your Rouh.'); }));
     }
@@ -247,8 +270,9 @@
     row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(p.name) }));
     row.appendChild(el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: p.name }),
       el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + (on ? 'on' : 'off'), text: stateWords }),
-        (on ? ', ' + p.trust_word + (p.silo ? ', ' + p.silo : '') : '') + (p.since ? ', since ' + when(p.since) : '')])]));
+        (on ? ', ' + p.trust_word + ', ' + (p.silo ? siloName(p.silo) + ' silo' : 'no silo') : '') + (p.since ? ', since ' + when(p.since) : '')])]));
     row.appendChild(acts);
+    if (p.state === 'connected') row.appendChild(el('div', { class: 'lv-more-box' }, [said]));
     if (theirs.length) row.appendChild(grantsBox);
     box.appendChild(row);
   }
@@ -271,16 +295,181 @@
     if (L.showCut) old.forEach(function (p) { peerRow(p, oldBox); });
   }
 
+  // Invites sent (11 December 2026): every link made and every Rouh asked, with its link and QR
+  // code kept, the newest first; connected ones are in Your connections, ended ones behind a press.
+  var STATE_WORD = { waiting: ['wait', 'Waiting'], connected: ['on', 'Connected'], expired: ['off', 'Expired'], withdrawn: ['off', 'Withdrawn'], replaced: ['off', 'Replaced by a newer invite'] };
+  function day(at) { return at ? new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: new Date(at * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; }
+  function copy(text) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied.'); }, function () { toast('Select the link and copy it.'); });
+  }
+  function inviteRow(i) {
+    var st = STATE_WORD[i.state] || ['off', i.state], live = i.state === 'waiting', ask = i.kind === 'ask';
+    var who = i.for_label ? (i.for_name || i.for_label) : 'Anyone with the link';
+    var how = (ask ? 'You asked to connect, ' : 'Link you made, ') + day(i.created_at);
+    var facts = levelWord(i.trust) + ' · ' + (i.silo ? siloName(i.silo) + ' silo' : 'no silo') + ' · ' +
+      (ask ? 'until they answer' : i.expires_at ? 'good until ' + day(i.expires_at) : 'no expiry');
+    var row = el('div', { class: 'lv-item' + (live ? '' : ' lv-old') + (L.fresh === i.id ? ' lv-fresh' : ''), 'data-invite': String(i.id) });
+    row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: i.for_label ? initials(who) : '∞' }));
+    row.appendChild(el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: who }), el('span', { class: 'lv-sub', text: how }),
+      el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + st[0], text: st[1] }), ' · ' + facts]),
+      live && i.failed_at ? el('span', { class: 'lv-sub', text: 'Tried on ' + day(i.failed_at) + ' and it did not work (' + String(i.failed_why || '').replace(/\.$/, '') + '). It still works: a failed try never uses it up.' }) : null]));
+    if (!live) return row;
+    var acts = el('div', { class: 'lv-acts' }), more = el('div', { class: 'lv-more-box' });
+    if (!ask && i.link) {
+      acts.appendChild(btn('Copy link', '', function () { copy(i.link); }));
+      var open = L.qr === i.id;
+      acts.appendChild(btn(open ? 'Hide QR code' : 'QR code', '', function () { L.qr = open ? null : i.id; L.fresh = null; drawInvites(); }, { 'aria-expanded': open ? 'true' : 'false' }));
+      if (open) {
+        more.appendChild(el('div', { class: 'lv-linkbox', text: i.link }));
+        var q = el('div', { class: 'lv-qr', role: 'img', 'aria-label': 'The link as a QR code' });
+        q.innerHTML = i.qr || '';
+        more.appendChild(q);
+        more.appendChild(el('p', { class: 'lv-note', text: 'They scan this code with their phone’s camera. It opens the same link.' }));
+      }
+    } else if (!ask) {
+      acts.appendChild(el('span', { class: 'lv-sub', text: 'Made before Rouh kept links, so it cannot be shown again: withdraw it and make a new one if it was lost.' }));
+    }
+    acts.appendChild(btn('Withdraw', 'lv-quiet lv-cut', function () {
+      var done = function () { toast('Withdrawn. That invite no longer works.'); load(); };
+      if (ask) API.post('/api/link/peer/' + encodeURIComponent(i.for_label), { act: 'cut' }).then(done).catch(fail);
+      else API.post('/api/link/invite/withdraw', { id: i.id }).then(done).catch(fail);
+    }));
+    row.appendChild(acts);
+    if (more.childNodes.length) row.appendChild(more);
+    return row;
+  }
   function drawInvites() {
-    var box = clear($('invites'));
-    var open = (S.invites || []).filter(function (i) { return i.open; });
-    if (!open.length) return;
-    box.appendChild(el('h4', { text: 'Links not used yet' }));
-    box.appendChild(el('p', { class: 'lv-note', text: 'Rouh keeps no copy of a link to show again. Lost one? Withdraw it and make a new one.' }));
-    open.forEach(function (i) {
-      box.appendChild(el('div', { class: 'lv-row-f' }, [el('span', { class: 'lv-grow lv-sub', text: levelWord(i.trust) + (i.for_label ? ', for ' + i.for_label + ' only' : '') + ', good until ' + when(i.expires_at) }),
-        btn('Withdraw', 'small', function () { API.post('/api/link/invite/withdraw', { id: i.id }).then(function () { toast('Withdrawn. That link no longer works.'); load(); }).catch(fail); })]));
+    var box = clear($('invites')), old = clear($('sentEnded'));
+    var all = S.invites || [];
+    var live = all.filter(function (i) { return i.state === 'waiting'; });
+    var ended = all.filter(function (i) { return i.state !== 'waiting' && i.state !== 'connected'; });
+    $('sentCount').textContent = live.length + ' waiting';
+    if (!live.length) box.appendChild(el('div', { class: 'lv-empty' }, [el('strong', { text: 'No invite waiting' }),
+      el('p', { text: 'Make one with Invite a Rouh: it shows up here, with its link and QR code, until its Rouh connects.' })]));
+    live.forEach(function (i) { box.appendChild(inviteRow(i)); });
+    var t = $('sentToggle');
+    t.hidden = !ended.length;
+    t.textContent = (L.showSent ? 'Hide ended' : 'Show ended') + ' (' + ended.length + ')';
+    t.setAttribute('aria-expanded', L.showSent ? 'true' : 'false');
+    old.hidden = !(L.showSent && ended.length);
+    if (L.showSent) ended.forEach(function (i) { old.appendChild(inviteRow(i)); });
+  }
+
+  // Silos: the person's own (Settings, Silos). A connection, a link and a space are in one; a level
+  // that never reaches a silo cannot be put in it (`trust.most_role`).
+  function silos() { return (S && S.silos && S.silos.length) ? S.silos : [{ key: 'work', name: 'Work' }, { key: 'personal', name: 'Personal' }]; }
+  function siloName(k) { var x = silos().filter(function (s) { return s.key === k; })[0]; return x ? x.name : (k ? k : 'no'); }
+  function reaches(level, key) { return !((level === 'family' && key === 'work') || (level === 'colleague' && key === 'personal')); }
+  function fillSilo(sel, chosen, level, none) {
+    if (!sel || document.activeElement === sel) return sel ? sel.value : '';
+    clear(sel);
+    if (none) sel.appendChild(el('option', { value: '', text: 'No silo' }));
+    silos().forEach(function (x) {
+      var ok = reaches(level, x.key);
+      var o = el('option', { value: x.key, text: x.name + (ok ? '' : ' (not for ' + levelWord(level) + ')') });
+      o.disabled = !ok; sel.appendChild(o);
     });
+    if (chosen && !silos().some(function (x) { return x.key === chosen; }) && !none) chosen = '';
+    if (!none && (!chosen || !reaches(level, chosen))) {
+      var first = silos().filter(function (x) { return reaches(level, x.key) && x.key === 'personal'; })[0] || silos().filter(function (x) { return reaches(level, x.key); })[0];
+      chosen = first ? first.key : '';
+    }
+    sel.value = chosen;
+    return chosen;
+  }
+  function levelSays(id) {
+    var l = (S.levels || []).filter(function (x) { return x.id === id; })[0];
+    return l ? l.word + ': ' + l.says + ' ' + (l.reaches || '') + '.' : '';
+  }
+
+  // Invite a Rouh: one box that finds exactly one Rouh (an email, a name, an address), or nothing.
+  var F = { picked: null, asked: '', timer: 0 };
+  function lengthChosen() { var r = document.querySelector('input[name="lv-length"]:checked'); return r ? r.value : '1m'; }
+  function drawForm() {
+    var level = $('newTrust').value, was = $('newSide').value;
+    var silo = fillSilo($('newSide'), was || 'personal', level, false);
+    $('trustSays').textContent = levelSays(level);
+    $('siloSays').textContent = 'Its Rouh only ever sees live spaces in your ' + siloName(silo) + ' silo.' +
+      (was && was !== silo ? ' Moved from ' + siloName(was) + ': ' + levelWord(level) + ' never reaches it.' : '');
+    Array.prototype.forEach.call(document.querySelectorAll('#lv-levels tbody tr'), function (tr) { tr.className = tr.getAttribute('data-id') === level ? 'on' : ''; });
+    var len = lengthChosen(), p = F.picked;
+    $('until').hidden = len !== 'date';
+    var ask = !!(p && !p.connected);
+    $('length').closest('fieldset').hidden = ask;
+    $('lengthSays').textContent = len === 'never' ? 'No expiry. It still works once: the first Rouh to use it connects, then it stops.'
+      : len === 'date' ? 'Works once, until the end of the day you pick.'
+      : 'Works once, within ' + { '1m': '1 month', '3m': '3 months', '6m': '6 months', '1y': '1 year' }[len] + '.';
+    var make = $('makeLink');
+    make.textContent = p && p.connected ? shortName(p.name) + ' is connected already' : ask ? 'Ask ' + shortName(p.name) + ' to connect' : 'Make a connect link';
+    make.disabled = !!(p && p.connected);
+    $('makeFor').hidden = !ask;
+    var old = p && (S.invites || []).filter(function (i) { return i.state === 'waiting' && i.for_label === p.label; })[0];
+    $('forSaid').textContent = !p ? 'An email, a Rouh’s name such as amber-fern, or its address. Leave it empty for a link anyone can use once.'
+      : p.connected ? 'Change its level or silo under Your connections.'
+      : 'Its person says yes on their own Live page; it lasts until they answer.' + (old ? ' This replaces the invite you sent it on ' + day(old.created_at) + '.' : '');
+    // One primary press a view: the form's, unless something waits on the person.
+    make.className = 'ctl' + (make.disabled || L.waiting ? '' : ' lv-go');
+  }
+  function shortName(n) { return String(n || '').split(' ·')[0]; }
+  function matchRow(m, onpick) {
+    return el('button', { class: 'lv-match', type: 'button', role: 'option', 'aria-selected': 'true', onclick: onpick }, [
+      el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(m.name) }),
+      el('span', { class: 'lv-name', text: m.name + (m.person ? ', ' + m.person : '') }),
+      el('span', { class: 'lv-sub', text: String(m.address || '').replace(/^https?:\/\//, '') + (m.connected ? ' · connected already' : m.state === 'waiting' ? ' · asked, waiting' : ' · not connected yet') })]);
+  }
+  /* The finder: asked once the typing stops; a match only when what was typed is exactly an email,
+     a name or an address; nothing at all otherwise. Used here and by a live space's invite box. */
+  function finder(input, drop, onpick) {
+    var asked = '', timer = 0, got = null;
+    function shut() { clear(drop); drop.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+    function show(m) {
+      got = m; clear(drop);
+      if (!m) return shut();
+      drop.appendChild(matchRow(m, function () { shut(); onpick(m); }));
+      drop.hidden = false; input.setAttribute('aria-expanded', 'true');
+    }
+    input.addEventListener('input', function () {
+      var q = input.value.trim(); got = null; clearTimeout(timer);
+      if (q.length < 2) return shut();
+      timer = setTimeout(function () {
+        asked = q;
+        API.post('/api/link/lookup', { q: q }).then(function (r) { if (asked === input.value.trim()) show(r.match || null); }).catch(shut);
+      }, 300);
+    });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && got) { ev.preventDefault(); var m = got; shut(); onpick(m); }
+      else if (ev.key === 'ArrowDown' && got) { ev.preventDefault(); var b = drop.querySelector('button'); if (b) b.focus(); }
+      else if (ev.key === 'Escape' && !drop.hidden) { ev.stopPropagation(); shut(); }
+    });
+    return { shut: shut };
+  }
+  function pick(m) {
+    F.picked = m;
+    $('newFor').value = ''; $('newFor').hidden = true;
+    var c = clear($('forPicked')); c.hidden = false;
+    c.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(m.name) }));
+    c.appendChild(el('span', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: m.name + (m.person ? ', ' + m.person : '') }),
+      el('span', { class: 'lv-sub', text: String(m.address || '').replace(/^https?:\/\//, '') })]));
+    c.appendChild(el('button', { class: 'lv-x', type: 'button', 'aria-label': 'Clear ' + shortName(m.name), text: '×', onclick: function () { unpick(true); } }));
+    drawForm();
+    $('makeLink').focus();
+  }
+  function unpick(focus) {
+    F.picked = null; $('forPicked').hidden = true; clear($('forPicked'));
+    $('newFor').hidden = false; $('newFor').value = '';
+    drawForm();
+    if (focus) $('newFor').focus();
+  }
+  function drawLevels() {
+    var box = clear($('levels'));
+    var tb = el('tbody');
+    (S.levels || []).forEach(function (l) {
+      var tr = el('tr', { 'data-id': l.id }, [el('th', { scope: 'row', text: l.word }), el('td', { text: l.says }), el('td', { text: l.reaches || '' })]);
+      tb.appendChild(tr);
+    });
+    box.appendChild(el('table', {}, [el('caption', { class: 'lv-sr', text: 'The five trust levels side by side' }),
+      el('thead', {}, [el('tr', {}, [el('th', { scope: 'col', text: 'Level' }), el('th', { scope: 'col', text: 'What its Rouh may do' }), el('th', { scope: 'col', text: 'Silos' })])]), tb]));
+    drawForm();
   }
 
   function drawOff() {
@@ -294,9 +483,8 @@
     $('heldWhy').textContent = st.held ? st.held_why : 'You choose. Each stays off until you turn it on.';
   }
 
-  // Where an agreed meeting goes, one calendar per side (`meeting.book_calendar`).
+  // Where an agreed meeting goes, one calendar per silo (`meeting.book_calendar`).
   var CALS = null;
-  var SIDE_WORD = { work: 'Work', personal: 'Personal' };
   function loadCalendars() {
     return API.get('/api/link/calendars').then(function (got) { CALS = got; drawMeetCals(); })
       .catch(function () { CALS = { connected: true, calendars: [], fallback: {}, trouble: 'Your calendars could not be read.' }; drawMeetCals(); });
@@ -313,16 +501,26 @@
     $('meetCalSaid').textContent = !CALS.connected ? 'Connect Google in Anatomy to choose where agreed meetings go.'
       : CALS.trouble ? CALS.trouble
       : !list.length ? 'None of your calendars can be written to by Rouh.'
-      : 'Only calendars Rouh can add events to. A Personal meeting never goes in a Work calendar by itself.';
-    [['calWork', 'work'], ['calPersonal', 'personal']].forEach(function (pair) {
-      var sel = $(pair[0]), side = pair[1], chosen = st['book_calendar_' + side] || '';
-      if (document.activeElement === sel) return;
+      : 'Only calendars Rouh can add events to. A meeting of one silo never goes in another silo’s calendar by itself.';
+    var box = $('calSilos');
+    var have = Array.prototype.map.call(box.querySelectorAll('select'), function (x) { return x.getAttribute('data-silo'); }).join(',');
+    if (have !== silos().map(function (x) { return x.key; }).join(',')) {
+      clear(box);
+      silos().forEach(function (x) {
+        var sel = el('select', { id: 'lv-cal-' + x.key, 'data-silo': x.key });
+        sel.addEventListener('change', function () { chooseCal(x.key); });
+        box.appendChild(el('div', {}, [el('label', { for: 'lv-cal-' + x.key, text: 'Meetings agreed in your ' + x.name + ' silo go in' }), sel]));
+      });
+    }
+    silos().forEach(function (x) {
+      var sel = document.getElementById('lv-cal-' + x.key), side = x.key, chosen = st['book_calendar_' + side] || '';
+      if (!sel || document.activeElement === sel) return;
       clear(sel);
       var first = fb[side] ? 'Not chosen: ' + (calName(fb[side]) || fb[side])
         : side === 'work' ? 'Not chosen: the usual calendar' : 'Not chosen: not put in a calendar';
       sel.appendChild(el('option', { value: '', text: first }));
       list.forEach(function (c) {
-        var tag = c.side && SIDE_WORD[c.side] ? ' (' + SIDE_WORD[c.side] + ')' : '';
+        var tag = c.side ? ' (' + siloName(c.side) + ')' : '';
         sel.appendChild(el('option', { value: c.id, text: c.name + tag }));
       });
       if (chosen && !list.some(function (c) { return c.id === chosen; }))
@@ -332,12 +530,12 @@
     });
   }
   function chooseCal(side) {
-    var sel = $(side === 'work' ? 'calWork' : 'calPersonal'), body = {};
+    var sel = document.getElementById('lv-cal-' + side), body = {};
     body['book_calendar_' + side] = sel.value;
     API.post('/api/link/settings', body).then(function (st) {
       S.settings = st; sel.blur();
       var fb = (CALS && CALS.fallback || {})[side], into = sel.value ? calName(sel.value) || sel.value : fb ? calName(fb) || fb : side === 'work' ? 'the usual calendar' : '';
-      toast(into ? SIDE_WORD[side] + '-side meetings go in ' + into + ' now.' : SIDE_WORD[side] + '-side meetings are not put in a calendar until you choose one.');
+      toast(into ? 'Meetings of your ' + siloName(side) + ' silo go in ' + into + ' now.' : 'Meetings of your ' + siloName(side) + ' silo are not put in a calendar until you choose one.');
       drawMeetCals();
     }).catch(function (e) { fail(e); sel.blur(); drawMeetCals(); });
   }
@@ -398,22 +596,37 @@
     $('briefNone').hidden = !!sel.options.length;
   }
 
-  function makeLink() {
-    var body = { trust: $('newTrust').value, for_label: $('newFor').value.trim(), silo: $('newSide').value };
+  function makeLink(onlyFor) {
+    var p = F.picked, level = $('newTrust').value, silo = $('newSide').value;
+    var done = function (id, words) {
+      // Only Who is cleared: the next person is often invited the same way.
+      unpick(false); L.fresh = id; L.qr = typeof id === 'number' ? id : L.qr; toast(words);
+      load().then(function () { var r = document.querySelector('[data-invite="' + id + '"]'); if (r && r.scrollIntoView && window.innerWidth < 760) r.scrollIntoView({ block: 'nearest' }); });
+      $('newFor').focus({ preventScroll: true });
+    };
+    $('makeLink').disabled = true;
+    var after = function () { $('makeLink').disabled = false; drawForm(); };
+    if (p && !p.connected && !onlyFor) {
+      API.post('/api/link/connect', { address: p.address, trust: level, silo: silo }).then(function (got) {
+        done('ask:' + got.label, got.state === 'connected' ? 'Connected to ' + got.name + '.' : 'Asked ' + shortName(got.name) + ' to connect. It is in Invites sent until its person answers.');
+      }).catch(fail).then(after);
+      return;
+    }
+    var len = lengthChosen(), body = { trust: level, silo: silo };
+    if (len === 'never') body.never = true;
+    else if (len === 'date') {
+      var v = $('until').value;
+      if (!v) { toast('Pick the date it stops working first.'); $('until').focus(); after(); return; }
+      body.until = new Date(v + 'T23:59:59').getTime() / 1000;
+    } else body.length = len;
+    if (p) { body.for_label = p.label; body.for_name = p.name; }
     API.post('/api/link/invite', body).then(function (got) {
-      $('linkOut').hidden = false;
-      $('linkText').textContent = got.link;
-      var qr = clear($('linkQr'));
-      if (got.qr) { qr.innerHTML = got.qr; qr.hidden = false; } else qr.hidden = true;
-      $('copyLink').onclick = function () {
-        (navigator.clipboard ? navigator.clipboard.writeText(got.link) : Promise.reject()).then(function () { toast('Copied.'); }, function () { toast('Select the link and copy it.'); });
-      };
-      load();
-    }).catch(fail);
+      done(got.id, 'Link made. It is in Invites sent, with its QR code.');
+    }).catch(fail).then(after);
   }
 
   function connectAddress(address) {
-    API.post('/api/link/connect', { address: address, trust: 'known' }).then(function (p) {
+    API.post('/api/link/connect', { address: address, trust: 'known', silo: 'personal' }).then(function (p) {
       toast(p.state === 'connected' ? 'Connected to ' + p.name + '.' : 'Asked ' + p.name + '; waiting for its person.'); load();
     }).catch(fail);
   }
@@ -445,7 +658,24 @@
   function wire() {
     if (L.wired || !$('content')) return;
     L.wired = true;
-    $('makeLink').addEventListener('click', makeLink);
+    $('makeLink').addEventListener('click', function () { makeLink(false); });
+    $('makeFor').addEventListener('click', function () { makeLink(true); });
+    $('newTrust').addEventListener('change', drawForm);
+    $('newSide').addEventListener('change', drawForm);
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="lv-length"]'), function (r) {
+      r.addEventListener('change', function () { drawForm(); if (r.value === 'date') $('until').focus(); });
+    });
+    var d = new Date(); $('until').min = d.toISOString().slice(0, 10);
+    d.setFullYear(d.getFullYear() + 5); $('until').max = d.toISOString().slice(0, 10);
+    finder($('newFor'), $('forDrop'), pick);
+    $('compare').addEventListener('click', function () {
+      var box = $('levels'), open = box.hidden;
+      if (open) drawLevels();
+      box.hidden = !open;
+      this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      this.textContent = open ? 'Hide the comparison' : 'Compare the five levels';
+    });
+    $('sentToggle').addEventListener('click', function () { L.showSent = !L.showSent; drawInvites(); });
     $('endedToggle').addEventListener('click', function () { L.showEnded = !L.showEnded; drawSpaces(); });
     $('cutToggle').addEventListener('click', function () { L.showCut = !L.showCut; drawPeers(); });
     $('bring').addEventListener('submit', function (ev) {
@@ -456,8 +686,6 @@
         $('bringLink').value = ''; L.accept = ''; toast('Connected to ' + p.name + '.'); load();
       }).catch(fail).then(function () { $('bringGo').disabled = false; });
     });
-    $('calWork').addEventListener('change', function () { chooseCal('work'); });
-    $('calPersonal').addEventListener('change', function () { chooseCal('personal'); });
     $('mostMembers').addEventListener('change', function () {
       API.post('/api/link/settings', { most_members: +$('mostMembers').value }).then(function () { toast('Spaces hold at most ' + $('mostMembers').value + ' Rouhs now.'); load(); }).catch(fail);
     });

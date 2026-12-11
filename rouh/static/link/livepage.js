@@ -1186,13 +1186,20 @@
   // --- wiring -----------------------------------------------------------------------------------------
 
   function loadPeers() {
-    API.get('/api/link').then(function (st) {
-      var sel = clear($('inviteWho'));
-      var ok = (st.peers || []).filter(function (p) { return p.state === 'connected'; });
-      if (!ok.length) sel.appendChild(el('option', { value: '', text: 'No connected Rouh yet' }));
-      ok.forEach(function (p) { sel.appendChild(el('option', { value: p.label, text: p.name + ' (' + p.trust_word + ')' })); });
-    }).catch(function () {});
+    // The invite box finds one Rouh by its name, address or person's email (finder.js); only a
+    // connected one can be asked in.
+    if (loadPeers.done || !window.RouhFinder) return;
+    loadPeers.done = true;
+    window.RouhFinder({ input: $('inviteFind'), drop: $('inviteDrop'), picked: $('invitePicked'), onpick: function (m) {
+      var ok = !!(m && m.connected);
+      $('inviteWho').value = ok ? m.label : '';
+      $('inviteGo').disabled = !ok;
+      $('inviteSaid').textContent = !m ? 'A connected Rouh’s name, its address, or its person’s email.'
+        : ok ? 'It joins as at most what its trust level allows: Known and Stranger comment, Colleague and Family edit in their silo.'
+        : 'Not connected yet: invite it on Live first.';
+    } });
   }
+
 
   function openLog() {
     API.get(base + '/log').then(function (got) {

@@ -745,7 +745,8 @@ def invite(org: str, sid: str, label: str, role: str = "editor") -> dict:
     me = _me.me(org)
     wire.queue(org, peer, "space.invite", {
         "space_id": sid, "kind": row.kind, "title": row.title or "", "role": role, "holder": me.label,
-        "address": me.address, "holder_key": me.daily_public, "silo": row.silo or "",
+        "address": me.address, "holder_key": me.daily_public,
+        "silo": row.silo if row.silo in ("work", "personal") else "",  # a silo of one's own is a name only here
         "members": _member_view(_row(org, sid)), "standin": meta.get("standin", "")})
     log.write(org, "invite", f"Asked {peer.name} into “{row.title[:80]}” as {role}.", peer=label, space=sid)
     from . import groups
@@ -760,9 +761,13 @@ def _space_invite(ctx, form) -> dict:
 
     if form["holder"] != ctx.peer.label:
         raise limits.No("A space is offered only by the Rouh that holds it.")
-    cap = trust.most_role(ctx.peer.trust, form.get("silo") or "", ctx.peer.silo)
+    # A silo of the person's own making (not Work or Personal) is a name only that Rouh knows: here
+    # the space is in the silo this connection is in.
+    their = str(form.get("silo") or "")
+    their = their if their in ("work", "personal") else ""
+    cap = trust.most_role(ctx.peer.trust, their, ctx.peer.silo)
     if not cap:
-        raise limits.No("That space is on the other side here (Work and Personal stay apart).")
+        raise limits.No("That space is in another silo here (Work and Personal stay apart).")
     now = _now()
     row = _row(ctx.org, form["space_id"])
     if row is not None and row.mine:
@@ -773,7 +778,7 @@ def _space_invite(ctx, form) -> dict:
         LinkSpace.objects.create(org_id=ctx.org, space_id=form["space_id"], kind=form["kind"],
                                  title=str(form["title"])[:200], holder_label=ctx.peer.label,
                                  holder_address=ctx.peer.address, holder_key=ctx.peer.daily_key, mine=False,
-                                 silo=form.get("silo") or ctx.peer.silo or "", meta=meta, state="invited",
+                                 silo=their or ctx.peer.silo or "", meta=meta, state="invited",
                                  created_at=now, updated_at=now)
     else:
         LinkSpace.objects.filter(id=row.id).update(title=str(form["title"])[:200], meta=dict(row.meta or {}, **meta),

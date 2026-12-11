@@ -367,7 +367,7 @@ def prepare(root, *, source: str = "", html: str = "", card: str = "", title: st
                 "silo": silo}
     if len(made["text"]) > PAGE_MOST:
         raise _problem(TOO_BIG)
-    made["silo"] = made["silo"] if made["silo"] in ("work", "personal") else ""
+    made["silo"] = made["silo"] if re.fullmatch(r"[a-z][a-z0-9]{1,30}", str(made["silo"] or "")) else ""
     return made
 
 

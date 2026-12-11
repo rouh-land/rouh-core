@@ -1,18 +1,21 @@
 """Trust levels, and what each lets another Rouh do here. Checked in code, never by a model.
 
     stranger   may ask: introduce itself, hand over a brief or a quote in a fixed form, and in a
-               shared space only watch or comment. Off by a setting until rouh.land's terms cover
-               the relay and Rouhs talking (task 131, step 131-10).
+               shared space only watch or comment. Off by a setting until its owner turns it on.
     known      also free and busy times, meeting proposals, invitations to a space, hand-offs, and a
-               watch list shared with this Rouh's person (`watch.*`, `rouh/watch_link.py`).
-    colleague  also Work-side live spaces as an editor, and presence (and its person's live cursor;
-               a stranger's Rouh only sees the others' cursors, `cursors.py`).
-    family     also Personal-side live spaces as an editor, and presence.
+               watch list shared with this Rouh's person (`watch.*`, `rouh/watch_link.py`). In a
+               live space it comments, never edits (11 December 2026: `most_role` gave Known
+               editor on any silo, more than Colleague or Family, against what this said).
+    colleague  also edits live spaces and sees who is there (and its person's live cursor; a
+               stranger's Rouh only sees the others' cursors, `cursors.py`); never in the Personal silo.
+    family     the same, never in the Work silo.
     delegate   also decides for this Rouh's person inside a written grant (`grants.py`).
 
-The order matters: each level has everything the one before it has, except that colleague and
-family are each for one side only (`silo_ok`). A person lowers or cuts a connection in one press
-(`peers.set_trust`, `peers.cut`).
+A connection is in one of its person's silos (Settings, Silos), or in none, which may be asked into
+a space of any silo; a connection in one silo never sees a space of another (`silo_ok`). Rouh Link
+called the silo its "side" until 11 December 2026 (Petar: "I know I have silos but what is
+side?"); the keys were always the silos' own, `work` and `personal`. A person lowers or cuts a
+connection in one press (`peers.set_trust`, `peers.cut`).
 """
 from __future__ import annotations
 
@@ -24,12 +27,21 @@ WORDS = {
     "family": "Family",
     "delegate": "Delegate",
 }
+#: What its Rouh may do, in one plain line, as the page shows it under the level and side by side.
 SAYS = {
-    "stranger": "May introduce itself and hand over a brief; in a space only watches or comments.",
-    "known": "Also sees free and busy times, proposes meetings, invites you into a space.",
-    "colleague": "Also works with you live on Work-side spaces.",
-    "family": "Also works with you live on Personal-side spaces.",
-    "delegate": "Also decides for you inside a written grant you can withdraw at once.",
+    "stranger": "Only introduces itself and hands you a brief. In a live space it can only watch or comment.",
+    "known": "Also sees when you are free or busy, proposes meetings and asks you into live spaces, where it can comment.",
+    "colleague": "Also edits live spaces with you and sees who is there.",
+    "family": "Also edits live spaces with you and sees who is there.",
+    "delegate": "Also agrees things for you, only inside a written grant you can withdraw at once.",
+}
+#: Which silos it reaches, beyond the one the connection is in.
+REACHES = {
+    "stranger": "Any silo you give it",
+    "known": "Any silo you give it",
+    "colleague": "Never your Personal silo",
+    "family": "Never your Work silo",
+    "delegate": "Any silo you give it",
 }
 
 #: Message kinds each level may send here. A kind not listed for a level is refused before it is read.
@@ -66,14 +78,14 @@ def may_send(level: str, kind: str) -> bool:
 
 
 def most_role(level: str, space_silo: str, peer_silo: str) -> str:
-    """The most a Rouh at this level may be in a space of this side; "" for not at all."""
+    """The most a Rouh at this level may be in a space of this silo; "" for not at all. Editing comes
+    only with Colleague (never in the Personal silo), Family (never in the Work silo) or Delegate;
+    Stranger and Known comment."""
     level = valid(level)
     if not silo_ok(space_silo, peer_silo):
         return ""
-    if level == "stranger":
+    if level in ("stranger", "known"):
         return "commenter"
-    if level == "known":
-        return "editor"
     if level == "colleague" and space_silo == "personal":
         return ""
     if level == "family" and space_silo == "work":
@@ -82,7 +94,7 @@ def most_role(level: str, space_silo: str, peer_silo: str) -> str:
 
 
 def silo_ok(space_silo: str, peer_silo: str) -> bool:
-    """Work and Personal stay apart: a connection on one side never sees a space of the other."""
+    """Silos stay apart: a connection in one silo never sees a space of another."""
     if not space_silo or not peer_silo:
         return True
     return space_silo == peer_silo
