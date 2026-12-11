@@ -21,6 +21,14 @@ day:
   The proof lives on rouh.land, because other people's Rouhs look an address up there; the silo lives
   here; the page shows both, so ‹he› never visits rouh.land for it.
 
+**This Rouh never says an address is verified.** ‹owner›, 11 December 2026: "verification can't depend
+on the rouh code, because anyone can change their own code and make it so they gain access without
+verification." Only rouh.land sends the link, records the press, and signs who owns an address: the
+Rouh that shared something lets a person in only on rouh.land's signed note (`landshare.check`), never
+on anything this Rouh says of itself. What is kept here, the checkmark and the Verify button only
+show what rouh.land last said; changing them changes nobody's access (rouh-land
+`OtherEmailsTests.test_a_rouh_that_calls_its_own_address_verified_gets_no_access`).
+
 rouh.land is asked with this Rouh's signed requests (`birth._call`, ``api/emails``), only for a
 Connected Rouh in an account and only by an administrator of this Rouh, whose account it is. What it
 last said is kept (`UserSetting` "land_emails") so the list draws at once; the page asks afresh as it
@@ -174,6 +182,46 @@ def by_address(who) -> dict[str, dict]:
     return {e["email"]: e for e in kept(who)["emails"]}
 
 
+def current(who, most_age: float = 10) -> dict | None:
+    """`by_address`, asked of rouh.land again when what was kept is older than `most_age` seconds; None
+    when this person does not manage addresses here, or rouh.land has never answered (no state is
+    shown then, rather than one this Rouh made up)."""
+    if who is None or ready(who):
+        return None
+    got = kept(who)
+    if time.time() - got["at"] > most_age:
+        try:
+            fresh(who)
+            got = kept(who)
+        except Exception as exc:  # noqa: BLE001 - what was kept still stands
+            log.info("landemails: rouh.land could not be asked: %s", exc)
+    if not got["at"]:
+        return None
+    return {e["email"]: e for e in got["emails"]}
+
+
+def for_account(user_id: str, org_id: str) -> dict | None:
+    """`by_address` for an account by its ids (a contact card drawn with no request at hand), or None
+    when that account does not manage addresses for shares here."""
+    try:
+        who = _identity(user_id)
+    except Exception:  # noqa: BLE001 - the card still draws, without share states
+        return None
+    if who is None or str(who.org_id) != str(org_id) or ready(who):
+        return None
+    # A card drawn asks nothing: it shows what rouh.land last said, and the list asks again when it opens.
+    got = kept(who)
+    return {e["email"]: e for e in got["emails"]} if got["at"] else None
+
+
+def _identity(user_id: str):
+    from .models import User
+    from .tenancy import Tenancy
+
+    user = User.objects.filter(pk=int(str(user_id))).first() if str(user_id).isdigit() else None
+    return Tenancy._identity(user) if user is not None else None
+
+
 def view(who) -> dict:
     """What the page draws beside the addresses: whether it can be used and why not, and the limit."""
     why = ready(who)
@@ -182,5 +230,6 @@ def view(who) -> dict:
             "count": sum(1 for e in got["emails"] if not e["sign_in"])}
 
 
-__all__ = ["EXPIRED", "Refused", "SAID", "VERIFIED", "WAITING", "act", "by_address", "fresh", "kept", "ready",
+__all__ = ["EXPIRED", "Refused", "SAID", "VERIFIED", "WAITING", "act", "by_address", "current", "for_account", "fresh", "kept",
+           "ready",
            "view"]

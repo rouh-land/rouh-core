@@ -166,10 +166,10 @@ def rows(user_id: str, org_id: str, person, land: dict | None = None, mine: bool
     shown = []
     for key, row in out.items():
         sources = [s for s in (ICLOUD, ACCOUNT, LAND, ROUH) if s in row["sources"]]
-        if len(sources) > 1 and ROUH in sources:
-            sources.remove(ROUH)            # known to Rouh too is no news for an address on the card
         if len(sources) > 1 and LAND in sources:
             sources.remove(LAND)            # its share state says it is on rouh.land
+        if len(sources) > 1 and ROUH in sources:
+            sources.remove(ROUH)            # known to Rouh too is no news for an address on the card
         row["sources"] = sources
         row["source_said"] = " · ".join(SOURCE_WORDS[s] for s in sources)
         silo, why = silos.of_address(user_id, org_id, key)
@@ -216,6 +216,9 @@ def view(user_id: str, org_id: str, person, land: dict | None = None, mine: bool
 
     return {"person": str(getattr(person, "id", "") or ""), "rows": rows(user_id, org_id, person, land, mine),
             "silos": choices(user_id, org_id),
+            # Whether the person manages addresses for shares here: the rows then carry `land`, and the
+            # list offers Verify and an address to add (`rouh/landemails.py`).
+            "shares": land is not None,
             "me": mine or bool(person is not None and (getattr(person, "is_me", False)
                                                or my_card.is_my_card(user_id, org_id, person)))}
 

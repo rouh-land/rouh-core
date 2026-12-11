@@ -58,7 +58,7 @@ def _addresses_now(me, person_id: str) -> dict | None:
     if mine:
         from rouh import landemails
 
-        land = None if landemails.ready(me) else landemails.by_address(me)
+        land = landemails.current(me)
     return person_addresses.view(str(me.user_id), str(me.org_id), person, land, mine=mine)
 
 
@@ -112,3 +112,31 @@ async def address_silo(request: HttpRequest, person_id: str):
         return refuse(str(exc), 400)
     got = await asyncio.to_thread(_addresses_now, me, person_id)
     return answer({"ok": True, **(got or {})})
+
+
+@only("POST")
+async def address_land(request: HttpRequest, person_id: str):
+    """POST /api/people/<person id>/addresses/land {"do": "add"|"again"|"remove", "email", "silo"?}: one of
+    the person's own addresses put on their rouh.land account for shares (its link goes), its link sent
+    again, or taken off (`rouh/landemails.py`). Only on their own card. rouh.land alone says whether an
+    address is verified; this only asks it. Answers the list as it now reads, with `said`."""
+    from rouh import landemails
+
+    me = await asyncio.to_thread(who, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    if not _ID.match(person_id or ""):
+        return refuse("not found", 404)
+    now = await asyncio.to_thread(_addresses_now, me, person_id)
+    if now is None:
+        return refuse("That contact is not there.", 404)
+    if not now.get("me"):
+        return refuse("Only your own addresses can be set up for shares.", 403)
+    body = body_of(request)
+    try:
+        got = await asyncio.to_thread(landemails.act, me, str(body.get("do") or ""), body.get("email"),
+                                      str(body.get("silo") or "") or None)
+    except landemails.Refused as exc:
+        return refuse(str(exc), 400, **(await asyncio.to_thread(_addresses_now, me, person_id) or {}))
+    after = await asyncio.to_thread(_addresses_now, me, person_id)
+    return answer({"ok": True, "said": got.get("said") or "Done.", **(after or {})})

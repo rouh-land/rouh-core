@@ -1599,10 +1599,31 @@ def _with_addresses(block: dict, person) -> dict:
 
         uid, oid = person.account()
         if uid:
-            block["addresses"] = person_addresses.view(uid, oid, person)
+            # The person's own card shows which of their addresses receive shares, as rouh.land last
+            # said it, with the same actions as About You (`rouh/landemails.py`).
+            # His own is his picked card, the contact marked his, or Master's own person, the same test the
+            # list's own routes use (`rouh/web/people.py`, `_is_mine`).
+            mine = bool(block.get("me")) or _is_own(uid, oid, person)
+            land = None
+            if mine:
+                from . import landemails
+
+                land = landemails.for_account(uid, oid)
+            block["addresses"] = person_addresses.view(uid, oid, person, land, mine=mine)
     except Exception:  # noqa: BLE001 - the card's own rows still say the addresses
         log.exception("contacts: the addresses of %s could not be listed", person.id)
     return block
+
+
+def _is_own(user_id: str, org_id: str, person) -> bool:
+    from types import SimpleNamespace
+
+    from .web.people import _is_mine
+
+    try:
+        return _is_mine(SimpleNamespace(user_id=str(user_id), org_id=str(org_id)), person)
+    except Exception:  # noqa: BLE001 - not known to be theirs is not theirs
+        return False
 
 
 def _with_relationships(block: dict, person) -> dict:

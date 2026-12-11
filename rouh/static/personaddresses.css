@@ -69,3 +69,28 @@
   .pa-silo { justify-items: start; }
   .pa-why { text-align: left; }
 }
+/* Addresses for shares, on the person's own list only (rouh/landemails.py): a drawn checkmark beside
+   an address rouh.land verified; its state with its one action; and under the list an address to add,
+   with its silo. The sent line is said as a result, never as help text. */
+.pa-tick { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: var(--good); stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.pa-share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; font-size: 12.5px; }
+.pa-share .pa-box { white-space: normal; }
+.pa-share .pa-btn, .pa-add .pa-btn { min-height: 44px; }
+.pa-add-box:empty { display: none; }
+.pa-add { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.pa-add > .pa-btn { justify-self: start; }
+.pa-add .pa-hint { margin: 0; }
+.pa-add-form { display: grid; gap: 10px; min-width: 0; }
+.pa-add-label { font-size: 13px; font-weight: 600; color: var(--text); }
+.pa-add-input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 8px 10px;
+  border-radius: var(--radius-s, 8px); border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  font-size: 14px; font-family: inherit; }
+.pa-add-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pa-add-silos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pa-add-said { font-size: 12.5px; color: var(--dim); margin-right: 4px; }
+.pa-add-go { display: flex; flex-wrap: wrap; gap: 8px; }
+.pa-done { margin: 8px 0 0; font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text); }
+.pa-done::before { content: ""; display: inline-block; width: 5px; height: 10px; margin: 0 9px 2px 3px;
+  vertical-align: middle; border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pa-done[hidden] { display: none; }

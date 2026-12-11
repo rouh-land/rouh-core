@@ -4123,11 +4123,6 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 }
 .settings-note { margin: 0; font-size: 13px; color: var(--text); }
 .settings-note.bad, .settings-help.bad { color: var(--bad); }
-.settings-help.done { color: var(--text); font-weight: 600; }
-.settings-help.done::before {
-  content: ""; display: inline-block; width: 5px; height: 10px; margin: 0 9px 2px 3px; vertical-align: middle;
-  border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg);
-}
 /* What a service answered when it refused (an address, headers): broken anywhere, so it never widens the page. */
 .settings-help.evidence { margin: 0; overflow-wrap: anywhere; }
 .settings-say {
@@ -4510,23 +4505,6 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 }
 .me-card-row input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .me-card-row .ctl.small { flex: 0 0 auto; }
-/* Addresses people can share with you (`rouh/landemails.py`): each row's share state with its one
-   action, and under the list a form to add another address with its silo. */
-.pa-share { align-items: center; font-size: 12.5px; }
-.pa-share .pa-box { white-space: normal; margin-right: 4px; }
-.me-land { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; }
-.me-land h5 { margin: 0; }
-.me-land .settings-help, .me-land .settings-note { margin: 0; }
-.me-land-form { display: grid; gap: 10px; min-width: 0; }
-.me-land-form input {
-  width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 8px 10px;
-  border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--bg); color: var(--text);
-  font-size: 14px; font-family: inherit;
-}
-.me-land-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.me-land-silos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.me-land-silo-said { font-size: 12.5px; color: var(--dim); margin-right: 4px; }
-.me-land-form .ctl.small, .pa-share .ctl.small { min-height: 44px; }
 .calendar-list .cal-can.bad { color: var(--bad); }
 .me-card-own { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .me-card-own li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; font-size: 13px; color: var(--text); }

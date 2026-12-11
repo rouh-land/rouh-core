@@ -654,6 +654,7 @@ urlpatterns = [
     path("api/people/<str:person_id>/photo", people.photo),
     path("api/people/<str:person_id>/addresses", people.addresses),
     path("api/people/<str:person_id>/addresses/silo", people.address_silo),
+    path("api/people/<str:person_id>/addresses/land", people.address_land),
     # Relationships between contacts, on the contact card (rouh/relationships.py).
     path("api/people/<str:person_id>/relationships", relationships_web.relations),
     path("api/people/<str:person_id>/relationships/find", relationships_web.find),

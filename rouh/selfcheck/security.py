@@ -464,3 +464,68 @@ def recall_in_reach() -> None:
         TranscriptMessage.objects.filter(session_id__in=(a, b, fork)).delete()
         ChatFork.objects.filter(chat_id=fork).delete()
         Chat.objects.filter(id__in=(a, b, fork)).delete()
+
+
+# --- A person's addresses for shares -----------------------------------------------------------
+
+
+@check("security", "a Rouh that calls its own address verified is not let in to a share",
+       "a share opens only on rouh.land's signed word about who owns an address; a note a Rouh made "
+       "itself, or one with rouh.land's key id copied onto it, is refused and nobody is signed in")
+def shares_need_rouh_lands_word() -> None:
+    """Petar, 11 December 2026: "verification can't depend on the rouh code, because anyone can change
+    their own code and make it so they gain access without verification." A receiver's Rouh is open
+    source and its owner's to change, so it may keep its address as "verified" (`rouh/landemails.py`)
+    and may sign whatever it likes with its own key. The sharer's Rouh lets a person in only on a note
+    signed by rouh.land's pinned key, checked in the protected core (`genelab.verify`): here a note that
+    is right in every field (this Rouh, its host, the state this browser was given, not too old, the
+    very address shared with) but signed by the receiver's own key is refused both ways."""
+    import base64
+    import json
+    import secrets
+    import time
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from rouh import birth, genelab, landshare, relay
+
+    pinned = genelab.load_key(birth.defaults()[1])
+    own = Ed25519PrivateKey.generate()          # the receiver's Rouh's own key, which it fully controls
+    state = secrets.token_urlsafe(24)
+    host = (relay.hostnames() or ["still-heron.rouh.example"])[0]
+    payload = {"kind": landshare.KIND, "at": int(time.time()), "email": "me@personal.example",
+               "owner": "a1b2c3d4e5f60718", "rouh": "r0000000000000001", "host": host, "state": state,
+               "then": "/shared/abcDEF123", "until": int(time.time()) + 300, "verified": True}
+    body = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    signature = base64.b64encode(own.sign(body)).decode()
+
+    def note(key_id: str) -> str:
+        doc = {"payload": payload, "key_id": key_id, "signature": signature}
+        raw = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    import os
+
+    # Everything but the signature holds, so a refusal can only be for the signature: this Rouh, any
+    # address it answers on, the state this browser was given.
+    real_row, had = landshare._row, os.environ.get("ROUH_LANDSHARE_ADDRESS")
+    landshare._row = lambda org="": SimpleNamespace(registry_id="r0000000000000001")   # type: ignore[assignment]
+    os.environ["ROUH_LANDSHARE_ADDRESS"] = "1"
+    try:
+        for name, key_id in (("its own key", "own" + "0" * 13), ("rouh.land's key id copied on", pinned.id)):
+            request = SimpleNamespace(session={landshare.STATES: [{"state": state, "at": time.time(),
+                                                                   "then": "/shared/abcDEF123"}]})
+            try:
+                got = landshare.check(request, note(key_id), state)
+            except landshare.Refused as exc:
+                expect("did not hold" in str(exc),
+                       f"a note signed by the receiver's {name} was refused, but not for its signature: {exc}")
+                continue
+            expect(False, f"a note signed by the receiver's {name} was let in: {got}")
+    finally:
+        landshare._row = real_row   # type: ignore[assignment]
+        if had is None:
+            os.environ.pop("ROUH_LANDSHARE_ADDRESS", None)
+        else:
+            os.environ["ROUH_LANDSHARE_ADDRESS"] = had

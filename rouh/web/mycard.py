@@ -94,7 +94,7 @@ def _addresses(me) -> dict | None:
         found = my_card.card(me.user_id, me.org_id)
         person = (People().person(str(me.user_id), str(me.org_id), found["id"]) if found else None) \
             or People().person(str(me.user_id), str(me.org_id), "me")
-        land = None if landemails.ready(me) else landemails.by_address(me)
+        land = landemails.current(me)
         return person_addresses.view(str(me.user_id), str(me.org_id), person, land, mine=True) if person is not None else None
     except Exception:  # noqa: BLE001 - the rest of the card still draws
         logging.getLogger("rouh.mycard").exception("the person's addresses could not be listed")
