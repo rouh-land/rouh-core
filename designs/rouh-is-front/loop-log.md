@@ -10,3 +10,7 @@ Kept: the one field with .rouh.is built in, which cleans a pasted address to its
 Blockers: none. Verdict: ship.
 Asked to confirm: rouh.land's sign-in address (it is rouh.land's own link, /registry/birth/sign-in/) and the server's /?name= forward (proved live: https://rouh.is/?name=pepe.rouh.is answers 302 to https://pepe.rouh.is/).
 Polish left: the eyebrow above the sentence on Rouh, stars showing through the text, the header pill beside the card's at desk width, the glow on Open on a phone.
+
+## Tester trial, round 1 (try 1360, a newcomer on a phone): failed
+On this page: the hero spoke to owners first, "writes the skills it is missing into its own code" was unclear, rouh.land and rouh.is were told apart only below the fold, "your Mac or a small server" left Windows unanswered.
+Changed: the sentence on Rouh says "learns new skills when you ask it to"; the sentence under the h1 now starts "You get a Rouh free on rouh.land", so the two names are told apart above the fold; the panel says a Mac or a small Linux server you rent, not Windows yet. The rest of what the tester found was on rouh.land's own pages, outside this change.
