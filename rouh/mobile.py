@@ -6,7 +6,7 @@ alongside) that shows Rouh's own web interface and adds what a page cannot do - 
 approvals, voice, the share sheet. "build that. go." This is Rouh's half of milestones 1 and 2; the
 wire formats are the app's `PROTOCOL.md` (rouh-land/rouh-mobile), and every name below is from it.
 
-- **Pairing.** On the Devices page the person presses Add phone; `start_pairing` makes a secret of 32
+- **Pairing.** On the Devices page the person presses Add device; `start_pairing` makes a secret of 32
   random bytes that works once, for five minutes (`PAIR_S`), and the page shows it as a QR of
   ``rouh://pair?u=...&s=...&e=...&n=...``. The app sends its three public keys with a proof made by its
   device key (`pair`); the secret is spent then, whatever happens next. The phone waits until the person
@@ -368,13 +368,13 @@ def pair(body: dict) -> dict:
     now = time.time()
     rec = _get(PAIRING + h)
     if not isinstance(rec, dict):
-        raise Refused("That pairing code is not known here. Press Add phone again and scan the new code.", 404)
+        raise Refused("That pairing code is not known here. Press Add device again and scan the new code.", 404)
     if rec.get("used_at"):
-        raise Refused("That pairing code was already used. Press Add phone again for a new one.", 409)
+        raise Refused("That pairing code was already used. Press Add device again for a new one.", 409)
     rec["used_at"] = now
     _put(PAIRING + h, rec)
     if now > float(rec.get("expires_at") or 0):
-        raise Refused("That pairing code ran out after 5 minutes. Press Add phone again.", 410)
+        raise Refused("That pairing code ran out after 5 minutes. Press Add device again.", 410)
 
     platform = str(body.get("platform") or "")
     if platform not in PLATFORMS:
@@ -443,7 +443,7 @@ def confirm(user_id: str, org_id: str, device_id: str) -> dict:
     if rec.get("state") == PAIRED:
         return shown(rec, now)
     if rec.get("state") != WAITING:
-        raise Refused("That pairing ended. Press Add phone and scan again.", 410)
+        raise Refused("That pairing ended. Press Add device and pair again.", 410)
     rec["state"] = PAIRED
     rec["paired_at"] = now
     _save(rec)

@@ -3907,7 +3907,7 @@ with {% asset %}, which gives it its hashed address.
             <div id="dreameBody" class="hb-body" aria-busy="false"></div>
           </div>
           <div class="settings-section" data-section="devices" hidden>
-            {% comment %} Devices: the person's phones with Rouh Mobile (`rouh/mobile.py`,
+            {% comment %} Devices: the person's phones, Macs and browsers (`rouh/mobile.py`,
                  `rouh/web/mobile.py`, task 218): pair one by a QR that works once for 5
                  minutes, confirm it by its key print, rename, remove, its five permissions and
                  a test notification. A page of its own at /devices until 5 December 2026, when
@@ -3917,14 +3917,21 @@ with {% asset %}, which gives it its hashed address.
             <div class="dv" id="dvPage">
               <header class="dv-head">
                 <p class="dv-verdict" id="dvVerdict" aria-live="polite">Looking for your phones...</p>
-                <button type="button" class="dv-primary" id="dvAddPhone">Add phone or Mac</button>
+                <div class="dv-add" id="dvAdd">
+                  <button type="button" class="dv-primary" id="dvAddPhone" aria-describedby="dvAddKinds">Add device</button>
+                  <p class="dv-add-kinds" id="dvAddKinds">Mobile, desktop or browser extension</p>
+                </div>
               </header>
               <p class="dv-said-bad" id="dvLoadSaid" role="alert" hidden></p>
               <section class="dv-pairing" id="dvPairing" aria-labelledby="dvPairTitle" hidden></section>
               <section class="dv-empty" id="dvEmpty" hidden>
-                <h2>Rouh on your phone</h2>
-                <p>Rouh Mobile shows this Rouh on your phone, brings its notifications to the lock screen, and lets you approve with Face ID or your fingerprint. The phone holds its own key, and you can remove it here at any time.</p>
-                <p>Rouh Mobile is in testing and not in the App Store yet: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</p>
+                <h2>You can pair three kinds of device</h2>
+                <ul class="dv-kinds">
+                  <li><strong>Mobile:</strong> Rouh Mobile on an iPhone or Android phone brings Rouh's notifications to the lock screen and approves with Face ID or your fingerprint. It scans the code that Add device shows. It is in testing: ask the Rouh team for a TestFlight invite (iPhone) or the test build (Android).</li>
+                  <li><strong>Desktop:</strong> Rouh for Mac lets Rouh reach the folders and apps you allow, and approves with Touch ID. It opens the code with Open in Rouh for Mac. <a href="https://rouh.land/mac/" target="_blank" rel="noopener">Get Rouh for Mac</a></li>
+                  <li><strong>Browser extension:</strong> Rouh in Your Browser, the Chrome extension, lets Rouh read and act in the tabs you hand it. Install it first (<a href="https://chromewebstore.google.com/detail/mdnnbhklljckkblibednngkgcambhepi" target="_blank" rel="noopener">Chrome Web Store</a>), then press Add device, then Copy pairing code, and paste it into the extension's Pairing code box.</li>
+                </ul>
+                <p>Each device holds its own key, and you can remove it here at any time.</p>
               </section>
               <section class="dv-phones" id="dvPhones" aria-labelledby="dvPhonesTitle" hidden>
                 <h2 id="dvPhonesTitle">Your phones</h2>

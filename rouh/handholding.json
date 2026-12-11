@@ -1894,7 +1894,7 @@
       "Two ways to have Rouh on your phone: the Rouh Mobile app on an iPhone, or Rouh's own address in the phone's browser, which works on any phone."
      ],
      "how": [
-      "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy, Connections, Devices, then Add phone or Mac, and scan the code with the app. The topic Mobile and your devices has every step.",
+      "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy, Connections, Devices, then Add device, and scan the code with the app. The topic Mobile and your devices has every step.",
       "For the browser: open the menu, then Anatomy, then Your Rouh. Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
       "Press Show sign-in code and scan it with your phone's camera: it signs you in once, for ten minutes. Then use Share, Add to Home Screen, to keep it like an app.",
       "On the phone, the chat and the canvas take turns, and the orb at the bottom left, just above the box you type in opens the menu, as on a desk."
@@ -2052,7 +2052,7 @@
       "Pairing keeps your phone signed in to your Rouh, and makes it the only phone that can approve things as you. It uses a key made inside the phone's secure chip, which never leaves it."
      ],
      "how": [
-      "On your computer, open the menu, then Anatomy, then Connections, then Devices, and press Add phone or Mac. A code appears. It works once, for 5 minutes.",
+      "On your computer, open the menu, then Anatomy, then Connections, then Devices, and press Add device. A code appears. It works once, for 5 minutes.",
       "In Rouh on the phone, press Scan and point it at the code.",
       "The phone shows up on Devices with a key print, a short code. Check it is the same as the one on the phone, then press Confirm. Press Refuse for anything you did not just pair.",
       "On the phone, allow notifications. Back on Devices, press Send a test: it arrives within a few seconds. The next tip says what notifications bring.",
@@ -2260,7 +2260,7 @@
       "Rouh for Mac, in the menu bar, joins your Mac to your Rouh the way the phone app does. Rouh can then find, read and file documents in the folders you connect, and nowhere else."
      ],
      "how": [
-      "Pair it from Devices: press Add phone or Mac, then Open in Rouh for Mac (or Copy pairing code), and press Confirm when the key prints match.",
+      "Pair it from Devices: press Add device, then Open in Rouh for Mac (or Copy pairing code), and press Confirm when the key prints match.",
       "In Rouh for Mac, connect the folders Rouh may reach, such as Downloads and Documents. Listing and searching them is allowed from the start; reading a file asks each time.",
       "Every change, such as moving a file, waits for your approval with Touch ID, in the menu bar or a notification, and has Undo.",
       "Watch a folder, and Rouh suggests where each new download belongs within seconds.",
@@ -2282,7 +2282,7 @@
       "Rouh in Your Browser, a Chrome extension, lets Rouh work in your own Chrome, on sites where you are already signed in, without ever seeing your passwords. The Live browser is Rouh's own browser; this is yours."
      ],
      "how": [
-      "Pair it like a phone: on Devices press Add phone or Mac, press Copy pairing code, and paste it into the Pairing code box in the extension's side panel. Its card on Devices says Online while Chrome is open.",
+      "Pair it like a phone: on Devices press Add device, press Copy pairing code, and paste it into the Pairing code box in the extension's side panel. Its card on Devices says Online while Chrome is open.",
       "Rouh works only on the sites you allow, in a Rouh tab group of its own. The first time it needs a site, the extension asks you, and says why.",
       "Reading a site and doing things on it are allowed separately, site by site. Anything that sends, books or pays waits for your approval in the extension.",
       "On Devices, a site can be made read only or turned off in one press. Allowing more is done only in the extension's side panel.",

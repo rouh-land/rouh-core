@@ -137,8 +137,8 @@
     }
     if (pairing && pairing.expires_at > now() && inApp) return ["Pairing this phone with your Rouh. ", "The code works once, for 5 minutes."];
     if (pairing && pairing.expires_at > now()) return ["Scan the code below with Rouh Mobile, open it in Rouh for Mac, or copy it as the pairing code for Rouh in Your Browser. ", "It works once, for 5 minutes."];
-    if (pairing) return ["The code ran out before a phone used it. ", "Make a new one when your phone is ready."];
-    if (!phones.length) return ["No phone or Mac is paired yet. ", "Pairing Rouh in Your Browser? Press Add phone or Mac, then Copy pairing code: no phone is needed. A phone or Mac gets Rouh's notifications and approves with Face ID, Touch ID or your fingerprint."];
+    if (pairing) return ["The code ran out before a device used it. ", "Make a new one when your device is ready."];
+    if (!phones.length) return ["No device is paired yet. ", "Press Add device to start."];
     const off = phones.filter((p) => isPhone(p) && !p.push);
     if (off.length) {
       const p = off[0];
@@ -164,7 +164,7 @@
     const v = $("#dvVerdict");
     v.replaceChildren(loud, el("span", { class: "dv-quiet" }, quiet));
     // The pairing panel has its own actions while it is open: one primary button on the page.
-    $("#dvAddPhone").hidden = Boolean(waiting().length || pairing || renaming || tidy);
+    $("#dvAdd").hidden = Boolean(waiting().length || pairing || renaming || tidy);
     drawPairing();
     drawPhones();
     drawTravel();
@@ -203,18 +203,20 @@
     const qr = el("div", { class: gone ? "dv-qr dv-gone" : "dv-qr", role: "img", "aria-label": gone ? "The code ran out" : "Pairing code for Rouh Mobile" });
     if (!gone) qr.innerHTML = pairing.qr;
     box.replaceChildren(
-      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Scan this with Rouh Mobile" }),
+      el("h2", { id: "dvPairTitle", text: gone ? "This code ran out" : "Pair a device" }),
       el("div", { class: "dv-pair-body" }, qr,
         el("div", { class: "dv-pair-side" },
           gone
             ? el("p", { class: "dv-clock-words", text: "A code works once, for 5 minutes, so nobody can use one left on the screen." })
             : el("ol", { class: "dv-steps" },
-                el("li", { text: "Open Rouh Mobile on your phone." }),
+                el("li", { text: "On a phone, open Rouh Mobile." }),
                 el("li", { text: "Press Scan and point it at this code." }),
                 el("li", { text: "Confirm the phone here when it shows up." })),
           // A Mac cannot scan its own screen: Rouh for Mac takes the same code as a link.
           gone ? null : el("div", { class: "dv-mac" },
-            el("p", { class: "dv-clock-words", text: "Pairing this Mac or this browser? Open the code in Rouh for Mac, or copy the pairing code and paste it into the Pairing code box in Rouh in Your Browser:" }),
+            el("p", { class: "dv-clock-words" }, el("strong", { text: "On a Mac or in Chrome: " }),
+              "press Open in Rouh for Mac, or Copy pairing code and paste it into the Pairing code box of the Chrome extension, Rouh in Your Browser. No extension yet? ",
+              el("a", { href: "https://chromewebstore.google.com/detail/mdnnbhklljckkblibednngkgcambhepi", target: "_blank", rel: "noopener" }, "Install it"), ", then come back: the code lasts 5 minutes."),
             el("div", { class: "dv-pair-actions" },
               el("a", { class: "dv-secondary", id: "dvOpenMac", href: pairing.link }, "Open in Rouh for Mac"),
               el("button", { class: "dv-secondary", type: "button", id: "dvCopyLink", onclick: copyLink }, now() - copiedAt < 4 ? (copyFailed ? "Could not copy" : "Copied") : "Copy pairing code"))),
