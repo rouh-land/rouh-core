@@ -4698,6 +4698,7 @@ with {% asset %}, which gives it its hashed address.
                 <div class="lv-col">
                   <section class="lv-sec" aria-labelledby="lv-connectH">
                     <header><h3 id="lv-connectH">Connect</h3></header>
+                    <p class="lv-note">Make a connect link for someone with a Rouh: you get the link to send and a QR code their phone can scan.</p>
                     <div class="lv-row-f">
                       <div class="lv-grow"><label for="lv-newTrust">Trust it as</label>
                         <select id="lv-newTrust"><option value="known">Known</option><option value="colleague">Colleague</option><option value="family">Family</option><option value="delegate">Delegate</option></select></div>
@@ -4709,7 +4710,7 @@ with {% asset %}, which gives it its hashed address.
                       <button id="lv-makeLink" class="ctl" type="button">Make a connect link</button>
                     </div>
                     <div id="lv-linkOut" class="lv-form" hidden>
-                      <p class="lv-note">Send this to the person, or let them scan it. It works once, for 14 days.</p>
+                      <p class="lv-note">Send this link, or let them scan the code below. It works once, for 14 days, and is shown only now.</p>
                       <div id="lv-linkText" class="lv-linkbox"></div>
                       <div class="lv-row-f"><button id="lv-copyLink" class="ctl" type="button">Copy the link</button></div>
                       <div id="lv-linkQr" class="lv-qr" role="img" aria-label="The same link as a QR code"></div>
