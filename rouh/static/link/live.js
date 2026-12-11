@@ -276,6 +276,7 @@
     var open = (S.invites || []).filter(function (i) { return i.open; });
     if (!open.length) return;
     box.appendChild(el('h4', { text: 'Links not used yet' }));
+    box.appendChild(el('p', { class: 'lv-note', text: 'A link is shown only once, when it is made: Rouh keeps no copy it could show again. Lost one? Withdraw it and make a new one.' }));
     open.forEach(function (i) {
       box.appendChild(el('div', { class: 'lv-row-f' }, [el('span', { class: 'lv-grow lv-sub', text: levelWord(i.trust) + (i.for_label ? ', for ' + i.for_label + ' only' : '') + ', good until ' + when(i.expires_at) }),
         btn('Withdraw', 'small', function () { API.post('/api/link/invite/withdraw', { id: i.id }).then(function () { toast('Withdrawn. That link no longer works.'); load(); }).catch(fail); })]));
