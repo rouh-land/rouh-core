@@ -318,13 +318,13 @@ def letter(name: str, link: str, code: str) -> tuple[str, str]:
     if not link:
         return (f"Sign in to {name}",
                 f"Your code to sign in to {whom}: {code}\n\n"
-                "Type it on the sign-in page where you asked for it.\n\n"
+                "Type or paste it on the sign-in page where you asked for it.\n\n"
                 f"The code works once, for the next {LINK_MINUTES} minutes. If you did not ask to sign in, "
                 "ignore this email: nothing happens unless the code is typed.\n\n"
                 f"{name}\n")
     return (f"Sign in to {name}",
             f"Press the link below to sign in to {whom}.\n\n{link}\n\n"
-            f"Reading this on another device? Type this code on the sign-in page instead: {code}\n\n"
+            f"Reading this on another device? Type or paste this code on the sign-in page instead: {code}\n\n"
             f"The link and the code work once, for the next {LINK_MINUTES} minutes. If you did not ask "
             "to sign in, ignore this email: nothing happens unless the link is pressed or the code typed.\n\n"
             f"{name}\n")
@@ -406,6 +406,21 @@ def _limits(email: str, ipk: str, now: float) -> str:
 
 def new_code() -> str:
     return f"{secrets.randbelow(10**6):06d}"
+
+
+def code_in(text: str) -> str:
+    """The 6-digit code in what was typed or pasted, words and spaces around it allowed
+    ("Your code: 123 456."), or "" when there is none. The sign-in pages do the same in the browser
+    (`signin_base.html`); this is for a page with no script, and a box filled some other way."""
+    text = str(text or "")
+    found = re.search(r"(?<!\d)(\d{6})(?!\d)", text)
+    if found:
+        return found.group(1)
+    found = re.search(r"(?<!\d)(\d{3})[\s.\-\u00a0]+(\d{3})(?!\d)", text)
+    if found:
+        return found.group(1) + found.group(2)
+    digits = re.sub(r"\D", "", text)
+    return digits if len(digits) == 6 else ""
 
 
 def make(email: str, *, ip: str, browser: str = "", next_to: str = "", route_hint: str = "") -> dict:
@@ -512,7 +527,7 @@ def confirm(user, email: str, *, ip: str) -> dict:
 def by_code(email: str, code: str):
     """The account the newest letter to this address is for, if `code` is its code; else None.
     A wrong code counts against that letter, and `CODE_TRIES` of them kill it."""
-    email, code = normal(email), re.sub(r"\D", "", str(code or ""))
+    email, code = normal(email), code_in(code)
     M = _m()
     now = _now()
     link = (M.SignInLink.objects.select_related("user")

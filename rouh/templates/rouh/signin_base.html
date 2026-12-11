@@ -45,6 +45,14 @@
  input{padding:12px 14px;border-radius:10px;border:1px solid #232a33;background:#11151a;
         color:#e8ecf1;font-size:16px;width:100%}
  input:focus{outline:2px solid #4c8dff;outline-offset:1px}
+ /* Every box takes a paste: iPhone's Paste menu needs text selection and the callout left on. */
+ input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+ /* Paste code, under a one-time-code box (the script at the end): quiet, a full touch target. */
+ button.paste{background:none;border:0;color:#8fb8ff;font-weight:500;font-size:14px;padding:0;margin:0;
+        min-height:44px;justify-self:start;text-align:left}
+ button.paste:hover{background:none;text-decoration:underline}
+ button.paste:focus-visible{outline:2px solid #4c8dff;outline-offset:2px;border-radius:3px}
+ p.paste-help{margin-top:-4px}
  button,.button{display:block;text-align:center;padding:12px;border-radius:10px;border:0;
          background:#4c8dff;color:#04070c;font-weight:600;font-size:15px;cursor:pointer;
          margin-top:4px;text-decoration:none;font-family:inherit;line-height:1.15}
@@ -113,6 +121,71 @@
     var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
     if (sw) { sw.postMessage({ type: 'rouh-forget' }); }
   } catch (e) { /* a browser with none of these kept nothing */ }
+}());
+</script>
+<script>
+/* A code from a sign-in or confirmation email (every box with autocomplete="one-time-code").
+   Petar, 11 December 2026, on an iPhone: "On this page I wasn't able to paste. No menu appears".
+   So the box takes whatever is pasted into it and keeps the six digits, even with words or spaces
+   around them ("Your code: 123 456."), and a Paste code button under it reads the clipboard, which
+   on an iPhone is one press of the Paste bubble it shows. The server keeps only digits as well. */
+(function () {
+  function codeIn(text) {
+    text = String(text || '');
+    var m = /(^|\D)(\d{6})(?!\d)/.exec(text);
+    if (m) return m[2];
+    m = /(^|\D)(\d{3})[\s.\-\u00a0]+(\d{3})(?!\d)/.exec(text);
+    if (m) return m[2] + m[3];
+    var digits = text.replace(/\D/g, '');
+    return digits.length === 6 ? digits : '';
+  }
+  function fill(input, code) {
+    input.value = code;
+    input.removeAttribute('aria-invalid');
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[autocomplete="one-time-code"]'), function (input) {
+    input.addEventListener('paste', function (e) {
+      var code = codeIn(e.clipboardData && e.clipboardData.getData('text'));
+      if (!code) return;
+      e.preventDefault();
+      fill(input, code);
+    });
+    input.addEventListener('input', function () {
+      // Anything but digits and spaces came in another way (dictation, a keyboard's own paste):
+      // keep the code out of it.
+      if (/^[\d\s]*$/.test(input.value)) return;
+      var code = codeIn(input.value);
+      if (code) fill(input, code);
+    });
+    if (!(navigator.clipboard && navigator.clipboard.readText)) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'paste';
+    btn.textContent = 'Paste code';
+    var said = document.createElement('p');
+    said.className = 'paste-help';
+    said.setAttribute('role', 'status');
+    said.hidden = true;
+    input.insertAdjacentElement('afterend', btn);
+    btn.insertAdjacentElement('afterend', said);
+    btn.addEventListener('click', function () {
+      said.hidden = true;
+      navigator.clipboard.readText().then(function (text) {
+        var code = codeIn(text);
+        if (code) {
+          fill(input, code);
+          input.focus();
+        } else {
+          said.textContent = 'Nothing copied has a 6-digit code in it yet. Copy the code from the email, then press Paste code again.';
+          said.hidden = false;
+        }
+      }, function () {
+        said.textContent = 'To paste it yourself, press and hold the box, then press Paste.';
+        said.hidden = false;
+      });
+    });
+  });
 }());
 </script>
 {# Caps Lock is on, and Show the password, while their switches are on (`rouh/new_here.py`). #}

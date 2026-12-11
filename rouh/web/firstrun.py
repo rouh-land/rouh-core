@@ -839,7 +839,9 @@ def _check_code(user, typed: str) -> tuple[str, bool]:
     """The typed code: (what to say, whether it is born now)."""
     from rouh import birth
 
-    code = "".join(ch for ch in str(typed or "") if ch.isdigit())
+    from rouh import signin
+
+    code = signin.code_in(typed)
     if len(code) != 6:
         return "Type the 6 digits from the email.", False
     held = record(user)
