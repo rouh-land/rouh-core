@@ -1023,8 +1023,47 @@ function askBlock(b) {
   no.type = 'button';
   row.appendChild(yes);
   row.appendChild(no);
+  /* A third answer some asks carry: say yes to it as changed here (a guest's larger request,
+     rouh/guest_requests.py). The words go up with the yes, as `given`; the server reads only them. */
+  var edit = null, editBox = null;
+  if (b.edit) {
+    edit = el('button', 'ab-edit', b.edit);
+    edit.type = 'button';
+    row.appendChild(edit);
+    editBox = el('div', 'ab-editbox');
+    editBox.hidden = true;
+    var lab = el('label', 'ab-editlab', 'The request as it will run');
+    var area = document.createElement('textarea');
+    area.className = 'ab-editarea';
+    area.rows = 4;
+    area.value = String(b.words || '');
+    var areaId = 'ab-edit-' + Math.random().toString(36).slice(2, 8);
+    area.id = areaId;
+    lab.setAttribute('for', areaId);
+    var go = el('button', 'ab-yes', 'Approve as changed');
+    go.type = 'button';
+    editBox.appendChild(lab);
+    editBox.appendChild(area);
+    editBox.appendChild(go);
+    edit.addEventListener('click', function () {
+      editBox.hidden = !editBox.hidden;
+      edit.setAttribute('aria-expanded', editBox.hidden ? 'false' : 'true');
+      if (!editBox.hidden) area.focus();
+    });
+    go.addEventListener('click', function () {
+      var words = area.value.trim();
+      if (!words) { area.focus(); return; }
+      var card = node.closest('.card');
+      var number = card ? card.getAttribute('data-card') : null;
+      if (!number) return;
+      yes.disabled = no.disabled = edit.disabled = go.disabled = true;
+      go.textContent = 'Approving\u2026';
+      send({ type: 'card_ask', card: Number(number), choice: 'yes', given: { words: words } });
+    });
+  }
   if (b.hint) row.appendChild(el('span', 'ab-hint', b.hint));
   node.appendChild(row);
+  if (editBox) node.appendChild(editBox);
   var said = el('p', 'ab-said');
   said.hidden = true;
   said.setAttribute('role', 'status');
@@ -1046,11 +1085,12 @@ function askBlock(b) {
     send({ type: 'card_ask', card: Number(number), choice: choice });
   }
   yes.addEventListener('click', function () {
-    press('yes', yes, b.locate ? 'Finding you\u2026' : 'Saving\u2026');
+    press('yes', yes, b.locate ? 'Finding you\u2026' : (b.busy_yes || 'Saving\u2026'));
   });
-  no.addEventListener('click', function () { press('no', no, 'Not saving\u2026'); });
+  no.addEventListener('click', function () { press('no', no, b.busy_no || 'Not saving\u2026'); });
   node.__reset = function (open) {
     yes.disabled = no.disabled = !open;
+    if (edit) edit.disabled = !open;
     yes.classList.remove('is-busy');
     no.classList.remove('is-busy');
     yes.textContent = b.yes || 'Yes';

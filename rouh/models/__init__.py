@@ -22,6 +22,7 @@ from .builtforyou import BuiltMonth
 from .genelog import (GeneEval, GeneLogCommit, GeneLogEvent, GeneLogGene, GeneMark, GeneUseDaily,
                       PoolMembership)
 from .birth import RouhBirth, RouhNickname
+from .guestwork import GuestRequest
 from .link import LinkGrant, LinkInvite, LinkLog, LinkMessage, LinkOp, LinkPeer, LinkSelf, LinkSpace
 from .files import File, FileOwner, FileVersion
 from .signin import Passkey, SignInEmail, SignInLink
@@ -115,7 +116,7 @@ __all__ = [
     "ShippingOption", "ShippingSituation",
     "GoogleConnection", "GoogleOAuthState",
     "MailAlert", "MailAlertSeen", "ModelDefaults", "ModelDouble", "ModelOutcome", "ModelProviderKey", "ModelVote", "MorningBrief", "NavTap", "OfflineAction", "PageComment",
-    "PageCommentMessage", "PageDefinition", "PageGuest", "PageHighlight", "PageRead", "PageSourceCheck", "PageState", "PageSharedList",
+    "GuestRequest", "PageCommentMessage", "PageDefinition", "PageGuest", "PageHighlight", "PageRead", "PageSourceCheck", "PageState", "PageSharedList",
     "PageOption", "PagePlace", "PublicPage", "ShareEnd", "ReadMailbox", "GhostMark", "Reminder",
     "RequesterShare", "TelegramAccount", "Thought", "Box", "BoxHandover",
     "UserSetting", "WorkerNote",

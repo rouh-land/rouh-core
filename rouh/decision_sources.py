@@ -3942,11 +3942,92 @@ class ComputerUseSource(Source):
             return Applied(True, "Declined: nothing is pressed.")
         return Applied(False, "A yes here is not signed. Approve it on your phone or Mac with Face ID or Touch ID.")
 
+
+# --- a guest's larger change, waiting for the owner's approval ---------------------------------------------------
+
+
+class GuestRequestSource(Source):
+    """A larger change a person a page is shared with asked for, or a trusted contact's job, waiting for the owner's
+    approval of that very request (`rouh/guest_requests.py`). One line each; it closes by itself when it is
+    answered on its card, here or on Telegram, or when the person who asked cancels it."""
+
+    kind = "guest_request"
+    label = "Shared page"
+    tag = "Shared page"
+    #: `guest_requests.ask_owner` tells the phone at once, with the buttons, so the desk does not tell it again.
+    notifies = True
+    can_dismiss = True
+
+    def gate(self, who, ask):
+        from . import decision_gate as gate
+
+        return gate.let_through("A guest's request is stopped until ‹he› approves it: it would run on ‹his› own "
+                                "subscription, which only ‹he› may let it.")
+
+    def collect(self, who) -> list[Ask] | None:
+        from . import guest_requests as gr
+
+        out = []
+        for row in gr.waiting_for(who.user_id, who.org_id):
+            words = " ".join((row.words or "").split())
+            what = "a job" if row.kind == gr.KIND_CONTACT else "a larger change"
+            place = row.title or row.doc
+            out.append(Ask(
+                source_id=str(row.id), key=decisions.key_of("guest_request", row.id, row.said),
+                title=f"{row.who_name} asks for {what} on {place}",
+                question=f"\u201c{words[:900]}\u201d" + (f" (about: {row.quote[:200]})" if row.quote else ""),
+                why=(f"Bigger than a quick change: {row.why_large}." if row.why_large else
+                     "A trusted contact's job runs only once you approve it."),
+                then="Approved, it runs on your subscription and can change only that page: no other files, tools or web.",
+                link=gr._room_link(row), context=f"Shared page \u00b7 {place}", project="Shared pages",
+                batch=f"guest_request:{row.id}",
+                options=[{"id": "approve", "label": "Approve", "go": True,
+                          "detail": "Runs it now on your subscription, as your own work, in the box."},
+                         {"id": "decline", "label": "Decline", "detail": "Nothing is changed; they are told."}],
+                recommended="", allow_other=True, answer_type="choice", urgency="now",
+                risk="reversible", risk_note="The change is saved with Undo.",
+                asked_at=row.created_at,
+                yes_does=f"Runs {row.who_name}'s request on {place} on your subscription, in the box.",
+                wait_cost=f"{row.who_name}'s request waits until you answer.", blocks=True,
+                tags=["Guest"], kind="decision"))
+        return out
+
+    def settled(self, who, row) -> Settled | None:
+        from . import guest_requests as gr
+
+        got = gr._row(int(row.source_id)) if str(row.source_id).isdigit() else None
+        if got is None:
+            return Settled(decisions.WITHDRAWN, result="The request is gone.")
+        if got.status == gr.CANCELLED:
+            return Settled(decisions.WITHDRAWN, result="Cancelled by the person who asked.", by="itself")
+        if got.route == gr.ROUTE_OWNER:
+            return Settled(decisions.WITHDRAWN, said="Approve", channel=got.decided_by or "screen",
+                           result="Approved on its card.")
+        if got.status == gr.DECLINED:
+            return Settled(decisions.WITHDRAWN, said="Decline", channel=got.decided_by or "screen",
+                           result="Declined on its card.")
+        return Settled(decisions.WITHDRAWN, result="It no longer waits on you.", by="itself")
+
+    async def apply(self, who, row, channel: str) -> Applied:
+        from . import guest_requests as gr
+
+        answer = row.answer or {}
+        choice = answer.get("choice") or []
+        text = " ".join(str(answer.get("text") or "").split())
+        rid = int(row.source_id)
+        if "decline" in choice:
+            return Applied(True, await gr.decline(who, rid, channel=channel))
+        # Approve, or his own words: the request approved as he changed it.
+        return Applied(True, await gr.approve(who, rid, text if "approve" not in choice else "", channel=channel))
+
+    def dismiss(self, who, row) -> str:
+        return "Closed here. The request still waits on its card in the page's shared conversation."
+
 _SOURCES: dict[str, Source] = {s.kind: s for s in (
     TaskSource(), GoalSource(), ApprovalSource(), MailSource(), RunSource(), GateSource(), JobSource(),
     ConflictSource(), DreamSource(), NightlySource(), GeneSource(), MeetingSource(), ContactPicksSource(), AfterMeetingSource(),
     CaseFixSource(), DelegateSource(), OfflineSource(), PromiseSource(), ContributionSource(), PhoneSource(),
-    ComputerUseSource())}
+    ComputerUseSource(), GuestRequestSource())}
 
 
 def sources() -> dict[str, Source]:

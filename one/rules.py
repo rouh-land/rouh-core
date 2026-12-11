@@ -138,10 +138,15 @@ ALLOWED: dict[str, frozenset[str]] = {
     # "claude_live" is a chat answered by a live Claude Code session kept running between its messages
     # (one/claude_live.py, Petar, 3 December 2026: "every message shouldn't start a new process"): only
     # Rouh's own connection may, for the same reasons as claude_chat.
+    # "boxed_job" is a guest's big change to a page, made by Claude Code on a scratch copy of the page's
+    # folder in a box the kernel holds shut (one/boxed_job.py, 11 December 2026): only Rouh's own
+    # connection may. On the owner's connection it spends the owner's subscription, which it may only
+    # because the core sends it after the owner approved that exact request; on a guest's, it runs
+    # in that guest's own Claude Code folder, which only they signed in.
     "voice": frozenset({
         "hello", "ping", "runs", "run", "tree", "tail", "questions", "start", "stop", "say",
         "answer", "take", "give", "spaces", "codex_key", "archive", "calls", "claude_signin", "claude_ask", "claude_chat", "claude_account", "claude_live",
-        "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "proof",
+        "boxed_job", "codex_signin", "shell", "robot_bluetooth", "robot_volume", "run_logs", "disk_cleanup", "run_doors", "run_token_check", "door_attempts", "proof",
     }),
     "phone": frozenset({"hello", "ping", "answer"}),
     # A run's own processes, known by the kernel's process tree (one/peers.py), whatever token

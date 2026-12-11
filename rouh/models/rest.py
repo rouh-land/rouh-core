@@ -850,6 +850,10 @@ class PageGuest(models.Model):
     #: Who gave it, when it came through May decide for: "owner", or "rouh" keeping a promise;
     #: "" for a share made on the Share panel or by Rouh for whoever asked for the task.
     granted_by = models.TextField(blank=True, default="", db_default="")
+    #: Whether a change larger than a quick one, asked by this person, may run on the paid API by itself
+    #: (`rouh/guest_requests.py`), counted against their monthly cap. Off unless the owner turns it on: off, such a
+    #: request waits for the owner's approval, unless the person connected a Claude subscription of their own.
+    large_on_api = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "page_guests"

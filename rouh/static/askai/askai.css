@@ -699,3 +699,48 @@ html.askai-cm-on body.askai-open #askai-panel{ right:calc(var(--askai-w) + 14px)
 @media print{
   #askai-float, #askai-panel, #askai-chips, #askai-optbox, #askai-optpop, #askai-viewing{ display:none !important }
 }
+
+/* A reader's larger requests on the page, and their own Claude subscription (`rouh/guest_requests.py`,
+   `loadRequests` in askai.js). Each status has its shape and its words, and its colour only beside them. */
+#askai-reqs{ flex:none; margin:12px 16px 0; border:1px solid var(--askai-border); border-radius:8px;
+  background:var(--askai-panel); max-height:46vh; overflow:auto }
+#askai-reqs[hidden]{ display:none }
+#askai-reqs .rq-head{ display:flex; align-items:center; gap:8px; width:100%; min-height:44px; padding:8px 12px;
+  background:none; border:0; color:var(--askai-copy); font:inherit; font-size:13px; cursor:pointer; text-align:left }
+#askai-reqs .rq-head:focus-visible, #askai-reqs button:focus-visible, #askai-reqs input:focus-visible{
+  outline:2px solid var(--askai-primary); outline-offset:2px }
+#askai-reqs .rq-t{ font-weight:600 }
+#askai-reqs .rq-n{ color:var(--askai-subtle); font-size:12px; flex:1 }
+#askai-reqs .rq-car{ width:16px; height:16px; fill:none; stroke:var(--askai-subtle); stroke-width:2; flex:none }
+#askai-reqs .rq-list{ list-style:none; margin:0; padding:0 12px 4px }
+#askai-reqs .rq{ padding:10px 0; border-top:1px solid var(--askai-border); font-size:12.5px; line-height:1.5 }
+#askai-reqs .rq-st{ font-weight:600; color:var(--askai-copy) }
+#askai-reqs .rq-shape{ display:inline-block; width:1.2em }
+#askai-reqs .rq-waiting .rq-shape{ color:var(--askai-warning) }
+#askai-reqs .rq-running .rq-shape{ color:var(--askai-primary-hover) }
+#askai-reqs .rq-done .rq-shape{ color:var(--askai-success) }
+#askai-reqs .rq-failed .rq-shape, #askai-reqs .rq-declined .rq-shape{ color:var(--askai-error) }
+#askai-reqs .rq-route{ font-weight:400; color:var(--askai-subtle) }
+#askai-reqs .rq-w{ color:var(--askai-muted); overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3;
+  -webkit-box-orient:vertical; overflow:hidden }
+#askai-reqs .rq-said{ color:var(--askai-subtle); margin-top:4px; overflow-wrap:anywhere }
+#askai-reqs .rq-cancel, #askai-reqs .rq-btn{ margin-top:8px; min-height:44px; padding:0 14px; border-radius:6px;
+  background:var(--askai-panel-2); border:1px solid var(--askai-border-strong); color:var(--askai-copy);
+  font:inherit; font-size:12.5px; cursor:pointer }
+#askai-reqs .rq-primary{ background:var(--askai-primary); border-color:var(--askai-primary); color:#fff }
+#askai-reqs .rq-sub{ padding:10px 12px 12px; border-top:1px solid var(--askai-border-strong) }
+#askai-reqs .rq-note{ margin:0; font-size:12.5px; color:var(--askai-muted); line-height:1.5 }
+#askai-reqs .rq-note b{ color:var(--askai-copy) }
+#askai-reqs .rq-why{ color:var(--askai-subtle) }
+#askai-reqs .rq-screen{ white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--askai-mono); font-size:11px;
+  background:var(--askai-panel-2); border:1px solid var(--askai-border); border-radius:6px; padding:8px;
+  margin:8px 0; max-height:140px; overflow:auto; color:var(--askai-muted) }
+#askai-reqs .rq-screen a{ color:var(--askai-opt); font-family:var(--askai-sans); font-size:12.5px }
+#askai-reqs .rq-lab{ display:block; font-size:12px; color:var(--askai-subtle); margin-top:4px }
+#askai-reqs .rq-row{ display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+#askai-reqs .rq-row input{ flex:1 1 160px; min-height:44px; padding:0 10px; border-radius:6px;
+  background:var(--askai-surface); border:1px solid var(--askai-border-strong); color:var(--askai-copy);
+  font-family:var(--askai-mono); font-size:12px }
+#askai-reqs .rq-head:hover .rq-t, #askai-reqs .rq-cancel:hover, #askai-reqs .rq-btn:hover{ color:#fff }
+#askai-reqs .rq-cancel:hover, #askai-reqs .rq-btn:hover{ border-color:var(--askai-muted) }
+#askai-reqs .rq-primary:hover{ background:var(--askai-primary-hover) }

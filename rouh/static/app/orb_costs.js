@@ -109,6 +109,8 @@ function ouNext() {
   if (use && /^synapse/.test(use[1]) && !ouHas('source')) return 'source';
   var src = OU.filters.filter(function (f) { return f[0] === 'source'; })[0];
   if (src && src[1] !== '~not' && !ouHas('item')) return 'item';
+  // A guest picked: how their work ran, quick or larger and on whose bill (rouh/guest_requests.py).
+  if (ouHas('person') && !ouHas('route')) return 'route';
   for (var i = 0; i < OU_ORDER.length; i++) {
     // One day is not split by day.
     if (OU_ORDER[i] === 'day' && oneDay) continue;
@@ -1028,6 +1030,53 @@ function ouPaintSplit(body, u, paint) {
 /* What each person a page is shared with may spend in a month, on the split by person, for the owner to change
    (`rouh/guest_caps.py`). Petar, 23 November 2026: "Each guest gets a monthly cap with a conservative default the
    owner can change". */
+/* Where a guest's quick change ends (rouh/guest_limits.py, Petar, 11 December 2026): past any of these the
+   page's conversation does not make the change; it becomes a larger request, which runs on the guest's own
+   subscription, on the paid API if their share allows, or waits for the owner's approval. */
+function ouLimits(limits) {
+  var box = el('details', 'brown-toggle ou-limits');
+  box.appendChild(el('summary', null, 'Where a quick change ends'));
+  var body = el('div', 'brown-toggle-body');
+  body.appendChild(el('p', 'ou-note', 'A guest\u2019s change past any of these is not made in the conversation: it ' +
+    'becomes a larger request, run on their own Claude subscription, on the paid API if their share allows it, ' +
+    'or waiting for your approval.'));
+  var inputs = {};
+  limits.forEach(function (l) {
+    var f = el('div', 'ou-capline');
+    var id = 'ouLimit-' + l.key;
+    var lab = el('label', 'ou-caplabel', l.said);
+    lab.setAttribute('for', id);
+    var input = /** @type {HTMLInputElement} */ (el('input', 'ou-capin'));
+    input.type = 'number'; input.id = id; input.min = String(l.min); input.max = String(l.max);
+    input.step = l.key === 'request_usd' ? '0.05' : '1';
+    input.value = String(l.value);
+    input.setAttribute('inputmode', 'decimal');
+    f.appendChild(lab); f.appendChild(input);
+    f.appendChild(el('span', 'ou-capmonth', 'Default ' + l['default']));
+    body.appendChild(f);
+    inputs[l.key] = input;
+  });
+  var said = el('p', 'ou-capsaid');
+  said.setAttribute('role', 'status');
+  var save = el('button', 'ctl small', 'Save the limits');
+  save.type = 'button';
+  save.addEventListener('click', function () {
+    var sent = {};
+    Object.keys(inputs).forEach(function (k) { sent[k] = inputs[k].value; });
+    save.disabled = true;
+    fetch('/api/usage/guest-limits', { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (got) { said.textContent = got.ok ? 'Saved.' : (got.j && got.j.error) || 'They could not be saved.'; })
+      .catch(function () { said.textContent = 'Rouh could not be reached. Try again.'; })
+      .then(function () { save.disabled = false; });
+  });
+  body.appendChild(save);
+  body.appendChild(said);
+  box.appendChild(body);
+  return box;
+}
+
 function ouCaps(u, rows) {
   var box = el('div', 'ou-caps');
   box.appendChild(el('h3', 'ou-h', 'What guests may spend'));
@@ -1067,6 +1116,7 @@ function ouCaps(u, rows) {
     return f;
   }
   box.appendChild(line('Everybody, unless set below', u.caps['default'], false, ''));
+  if (u.caps.limits) box.appendChild(ouLimits(u.caps.limits));
   rows.forEach(function (r) {
     var c = u.caps.rows && u.caps.rows[r.key];
     if (!c) return;
@@ -1087,7 +1137,7 @@ function ouNextAfter(dim, value) {
   var n = ouNext();
   OU.filters = keep;
   return ({ provider: 'company', model: 'model', purpose: 'use', day: 'day', origin: 'chat, job or page', why: 'why no price',
-    source: 'memory source', item: 'item', person: 'person' })[n] || '';
+    source: 'memory source', item: 'item', person: 'person', route: 'route' })[n] || '';
 }
 
 /* ---- the calls ---------------------------------------------------------- */

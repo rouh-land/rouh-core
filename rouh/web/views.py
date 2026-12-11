@@ -213,7 +213,7 @@ async def usage_limit(request: HttpRequest):
 
 
 #: What the drill-down may be asked, beside the period: the choices made on the way down.
-_DRILL_ASKS = ("provider", "model", "purpose", "day", "hour", "origin", "why", "source", "item", "person")
+_DRILL_ASKS = ("provider", "model", "purpose", "day", "hour", "origin", "why", "source", "item", "person", "route")
 
 
 def _drill_args(request: HttpRequest) -> dict:
@@ -261,6 +261,24 @@ async def usage_guest_cap(request: HttpRequest):
             amount=float(got["amount"]) if got.get("amount") not in (None, "") else None)
     except (TypeError, ValueError) as exc:
         return refuse(str(exc) or "A cap is a number of dollars.", 400)
+    return answer(held, headers=NO_STORE)
+
+
+@only("POST")
+async def usage_guest_limits(request: HttpRequest):
+    """The owner changes where a guest's quick change ends and a larger request begins (`rouh/guest_limits.py`),
+    from the stats screen's split by person."""
+    from rouh import guest_limits
+
+    me = await sync_to_async(who)(request)
+    if me is None or not me.is_admin:
+        return refuse("Only the owner changes the limits on guests' changes.", 403)
+    got = body_of(request)
+    try:
+        held = await asyncio.to_thread(guest_limits.put, me.user_id, me.org_id,
+                                       {k: v for k, v in got.items() if k in guest_limits.DEFAULTS})
+    except ValueError as exc:
+        return refuse(str(exc), 400)
     return answer(held, headers=NO_STORE)
 
 

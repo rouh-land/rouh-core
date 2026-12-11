@@ -2943,3 +2943,40 @@ Four things stand in the way of that now.
   task it belonged to follow, and a feature request its death had marked
   failed is building again.
   Pressing twice starts one job.
+
+## A guest's quick changes and larger requests
+
+Petar, 11 December 2026 (task 182, step 182-30): "you choose whether a share is allowed to go on paid API for bigger requests. if yes, then it uses that. If not, tom's request waits for my approval. I need to approve each request of his ... if tom has a subscription tied to his rouh.land ... then his subscription is used for that."
+Anthropic's terms (code.claude.com, legal and compliance) set the rest: the owner's Claude subscription never runs a guest's work by itself, only once the owner approved that very request, which makes it the owner's own work; a guest's own subscription is used only through their own sign-in to the unmodified Claude Code.
+
+**Small or large is decided by code, never by the model** (`rouh/guest_limits.py`).
+A guest's own turn in the page's shared room may change the page with `edit_page`, held to the owner's limits, checked before anything is written:
+
+| Limit | Default | Range |
+|---|---|---|
+| Edits in one request (find and replace pairs) | 4 | 1 to 20 |
+| Characters in one edit (each text found or put in) | 1,500 | 100 to 20,000 |
+| Characters changed in all | 4,000 | 200 to 60,000 |
+| Misses before it is handed on | 2 | 0 to 5 |
+| Most a quick change may cost, estimated before it is sent | $0.25 | $0.01 to $5 |
+| Page sent around a selection | 8,000 characters | 1,000 to 60,000 |
+
+Before a guest's turn is sent, its tokens are counted (`rouh/tokencount.py`) and priced at the model's rates, with the prompt cache as it will be.
+A message about a selected passage or a picked part is sent that section of the page and its outline, not the whole page, and a plain copy edit on it goes to the Cheaper tier's model.
+Over the ceiling on the chat's model, the Cheaper model is tried; still over, nothing is sent and it becomes a larger request.
+Past any edit limit, the tool writes nothing and hands the request on (`senders.hand_on`), once per turn.
+The owner changes the limits on the stats screen, split by Person, under "Where a quick change ends" (`/api/usage/guest-limits`, `UserSetting` "guest_limits").
+
+**Where a larger request runs** (`rouh/guest_requests.py`, table `guest_requests`), the first open way, decided by code:
+
+1. The guest's own Claude subscription, when they connected one in the page's drawer (Your larger requests, Connect my Claude subscription): Claude Code's own sign-in in a Claude Code folder of theirs in the worker (`one/claude_chat.py` `Account`, folder `guest-<id>`). Rouh never sees or keeps the credential, and they disconnect it there.
+2. The paid API, when the owner ticked "Big changes on the paid API" on that person's row of the Share panel (`PageGuest.large_on_api`, off by default) and their monthly cap (`rouh/guest_caps.py`) has room; its cost is written under the guest and counts against that cap.
+3. Otherwise it waits for the owner: a proposal card in the room (Approve, Decline, Edit then approve), one line on Decisions (`GuestRequestSource`), and the owner's phone told at once (Telegram with the buttons when set up, else the paired Rouh phone, else the screen). Answered anywhere, or cancelled by the guest, the line closes by itself. Approved, it runs on the owner's subscription.
+
+Every route runs the same **boxed job** (`one/boxed_job.py`, the one program's `boxed_job`, only Rouh's own connection may send it): the unmodified Claude Code on a scratch copy of the page's folder, with only Read, Edit, Write, Glob and Grep, no MCP servers, no shell and no web, held by Landlock to that folder for reading and writing and to one TCP port, a filter that lets through only Anthropic, with a time limit of 15 minutes.
+Rouh's core then checks what came back: only `.html` pages directly in that folder, changed and not added or removed, else nothing is saved; each is saved under the guest's name with Undo, in the page's history, and said in the room.
+A page changed meanwhile gets the job's one changed stretch where it is found once, or nothing.
+
+A trusted contact's "use" level job is one of these too (`KIND_CONTACT`): it no longer starts on the owner's subscription by itself, but waits for the owner's approval and runs in the box, in the task folder the case names (or an empty folder whose words alone go back), and its result reaches the contact through the case as a finished job's does.
+
+The cost drill-down splits a guest's spending by **Route** (quick changes, larger on the paid API, on their own subscription, approved by the owner): a boxed job is one row of `llm_requests` with purpose `guest_job` and its route in `source`, priced only on the paid API, with what it would have cost at list prices in `usage`.

@@ -326,7 +326,7 @@ def _people_now(me, rel: str) -> list[dict]:
     from rouh import share_opens, share_remind, task_access
 
     people = [{k: p[k] for k in ("token", "email", "role", "joined", "mailed", "mail_error",
-                                 "via", "opened") if k in p}
+                                 "via", "opened", "large_on_api") if k in p}
               for p in share_opens.with_opens(me, _store().people(me, rel))]
     # And Remind them beside who has not opened it, while that gene is on (`rouh/share_remind.py`).
     people = share_remind.with_remind(me, people, rel)
@@ -528,6 +528,23 @@ async def uninvite(request: HttpRequest):
     return answer({"removed": gone, "people": await asyncio.to_thread(_people, me, rel),
                    "inherited": await asyncio.to_thread(_inherited, me, rel)},
                   headers=NO_STORE)
+
+
+@only("POST")
+async def large_on_api(request: HttpRequest):
+    """The owner's switch on one share: whether that person's larger changes may run on the paid API by themselves,
+    counted against their monthly cap (`rouh/guest_requests.py`). Off, they wait for the owner's approval."""
+    me = await sync_to_async(who)(request)
+    if me is None or me.org_id == GUEST_ORG:
+        return refuse("Sign in to Rouh first.", 401)
+    asked = body_of(request)
+    token = sharing.clean_token(str(asked.get("token") or ""))
+    rel = str(asked.get("rel") or "")
+    done = await asyncio.to_thread(_store().set_large_on_api, me, token, asked.get("on") is True)
+    if not done:
+        return refuse("That is not somebody this page is shared with.", 404)
+    return answer({"ok": True, "people": await asyncio.to_thread(_people, me, rel),
+                   "inherited": await asyncio.to_thread(_inherited, me, rel)}, headers=NO_STORE)
 
 
 # --- the invitation's link --------------------------------------------------------------------
@@ -802,6 +819,9 @@ class Reader:
     #: task's own share, to go back to.
     at: str = ""
     task: str = ""
+    #: The share their permission came from (`PageGuest.token`): its own settings, such as whether a larger change
+    #: may run on the paid API (`rouh/guest_requests.py`). "" for a visitor to a public link.
+    share_token: str = ""
 
 
 def _for_guest(request, token: str) -> Reader | None:
@@ -853,7 +873,7 @@ def _for_guest(request, token: str) -> Reader | None:
                   can_edit=can_edit, base=f"/shared/{share['token']}/",
                   most_a_day=0 if not getattr(request.user, "is_guest", False) else GUEST_A_DAY,
                   guest=True, owner_id=str(share["owner_id"]), org_id=str(share["org_id"]),
-                  comments=True, at=at if task else "", task=task)
+                  comments=True, at=at if task else "", task=task, share_token=str(share.get("token") or token))
 
 
 def _pages_to_edit(token: str):
@@ -1363,6 +1383,50 @@ async def reader_option(request: HttpRequest, kind: str, token: str):
                                      reader.rel, body_of(request), reader.can_edit)
 
 
+async def reader_requests(request: HttpRequest, kind: str, token: str):
+    """This reader's larger requests on this page, and whether a Claude subscription of their own is connected
+    (`rouh/guest_requests.py`). POST {"cancel": id} takes one back while it waits."""
+    reader = await _reader(request, kind, token)
+    if reader is None or not reader.can_edit:
+        return refuse("That page is not shared with you.", 404)
+    from rouh import guest_requests as gr
+
+    said = ""
+    if request.method == "POST":
+        asked = body_of(request)
+        try:
+            rid = int(asked.get("cancel") or 0)
+        except (TypeError, ValueError):
+            rid = 0
+        if not rid:
+            return refuse("Say which request to cancel.", 400)
+        said = await gr.cancel(reader.who, rid)
+    rows = await asyncio.to_thread(gr.for_guest, reader.who.user_id, reader.rel, reader.owner_id, reader.org_id)
+    return answer({"requests": rows, "said": said, "can_connect": bool(reader.guest),
+                   "routes": gr.ROUTE_WORDS}, headers=NO_STORE)
+
+
+async def reader_subscription(request: HttpRequest, kind: str, token: str):
+    """This guest's own Claude subscription, connected by Claude Code's own sign-in in a folder of their own in the
+    worker (`guest_requests.account`). Who it is for is the signed-in guest, never anything the page sends; what
+    they type goes to Claude Code's prompt and is never kept or logged."""
+    reader = await _reader(request, kind, token)
+    if reader is None or not reader.guest or not reader.can_edit:
+        return refuse("Only a person a page is shared with to change can connect a subscription.", 404)
+    from rouh import guest_requests as gr
+
+    if request.method == "GET":
+        return answer(await gr.account(reader.who.user_id, "status"), headers=NO_STORE)
+    if request.method != "POST":
+        return HttpResponse(status=405, headers={"Allow": "GET, POST"})
+    sent = body_of(request)
+    do = str(sent.get("do") or "")
+    if do not in ("start", "send", "cancel", "logout"):
+        return refuse("Say start, send, cancel or logout.", 400)
+    line = sent.get("line") if isinstance(sent.get("line"), str) else ""
+    return answer(await gr.account(reader.who.user_id, do, line), headers=NO_STORE)
+
+
 def routes(kind: str):
     """The views of one kind of reader, each with `kind` filled in."""
     def bind(view):
@@ -1373,7 +1437,8 @@ def routes(kind: str):
     return {name: bind(view) for name, view in (
         ("view", reader_view), ("page", reader_markup), ("ask", reader_ask),
         ("threads", reader_threads), ("thread", reader_thread), ("undo", reader_undo),
-        ("type", reader_type), ("option", reader_option))}
+        ("type", reader_type), ("option", reader_option), ("requests", reader_requests),
+        ("subscription", reader_subscription))}
 
 
 SHARED = routes("shared")

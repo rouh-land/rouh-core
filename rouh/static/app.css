@@ -3677,6 +3677,9 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .share-person .share-remind:hover, .share-person .share-remind:focus-visible { text-decoration: underline; }
 /* Until (rouh/share_ends.py): when a share is taken away by itself. */
 .share-person .share-until label { display: inline-flex; align-items: center; gap: 6px; }
+/* Larger changes on the paid API, one tick per person (rouh/guest_requests.py). */
+.share-person .share-large { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; font-size: 12px; }
+.share-person .share-large input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .share-person .share-until-pick { font: inherit; font-size: 12px; color: var(--text); background: transparent;
   border: 1px solid var(--line); border-radius: 6px; padding: 1px 4px; max-width: 100%; }
 .share-x {
@@ -7342,6 +7345,16 @@ a.ct-file-name:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .ab-yes { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
 .ab-yes:hover:not([disabled]) { filter: brightness(1.08); }
 .ab-no { background: transparent; color: var(--text); border: 1px solid var(--line); }
+/* Approve and edit, on an ask that carries it (a guest's larger request, rouh/guest_requests.py). */
+.ab-edit { font: inherit; font-size: 13.5px; min-height: 38px; padding: 8px 16px; border-radius: var(--radius-s); cursor: pointer;
+  background: transparent; color: var(--text); border: 1px dashed var(--line); }
+.ab-edit[disabled] { opacity: .5; cursor: default; }
+.ab-editbox { display: grid; gap: 8px; margin-top: 10px; }
+.ab-editbox[hidden] { display: none; }
+.ab-editlab { font-size: 12px; color: var(--dimmer); }
+.ab-editarea { font: inherit; font-size: 13px; color: var(--text); background: transparent; width: 100%;
+  border: 1px solid var(--line); border-radius: var(--radius-s); padding: 8px 10px; resize: vertical; min-height: 80px; }
+.ab-editbox .ab-yes { justify-self: start; }
 .ab-no:hover:not([disabled]) { background: var(--panel-2); border-color: var(--dimmer); }
 .ab-yes:focus-visible, .ab-no:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ab-yes[disabled], .ab-no[disabled] { cursor: default; opacity: 0.5; }

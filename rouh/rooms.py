@@ -436,7 +436,7 @@ async def answer(cfg, reader, asked: dict):
     `error` and `done`, the same shape Ask AI always sent, so the reader's page is unchanged but for the names over
     the messages. `reader` is `web.guests.Reader`: who they are and what their share lets them do, worked out from
     their share and never from anything the page sent."""
-    from . import askai, guest_caps, llmlog, modeldefaults, page_in_chat, senders
+    from . import askai, guest_caps, guest_limits, llmlog, modeldefaults, page_in_chat, senders
     from .config import is_openai, provider_of
     from .tenancy import speaking
 
@@ -483,13 +483,37 @@ async def answer(cfg, reader, asked: dict):
                                                   "answer here. Its owner can add one in Anatomy, Behaviour, Models."})
         yield _event({"type": "done", "threadId": thread_id(chat)})
         return
+    try:
+        source = await asyncio.to_thread(askai.read_source, page)
+    except (askai.EditRefused, OSError):
+        source = ""
     picked = ""
-    if reader.can_edit and isinstance(asked.get("picked"), dict):
-        try:
-            picked = askai.picked_element(await asyncio.to_thread(askai.read_source, page), asked.get("picked"))
-        except (askai.EditRefused, OSError):
-            picked = ""
+    if reader.can_edit and isinstance(asked.get("picked"), dict) and source:
+        picked = askai.picked_element(source, asked.get("picked"))
     content = said(grant, question, quote, picked)
+
+    # A quick change, held to the owner's limits by code (`rouh/guest_limits.py`): a message about a passage or a
+    # part is sent that section rather than the whole page, a plain copy edit goes to the Cheaper model, and the turn
+    # is priced before it is sent. Past the ceiling it is not sent at all: it becomes a larger request.
+    limits = await asyncio.to_thread(guest_limits.settings, reader.owner_id, reader.org_id)
+    section, section_at = "", -1
+    if (quote or picked) and len(source) > limits["section"]:
+        section, section_at = guest_limits.section_of(source, quote, picked, limits["section"])
+    grant = dataclasses.replace(grant, question=question, quote=quote, picked=picked, share_token=reader.share_token,
+                                limits=limits, section=section, section_at=section_at)
+    cheaper = await asyncio.to_thread(_cheaper_model, reader.org_id, cfg)
+    if cheaper and guest_limits.copy_edit(question, quote, picked):
+        model = cheaper
+    est = await asyncio.to_thread(_estimate, grant, chat, content, model, reader.owner)
+    if est.usd > limits["request_usd"] and cheaper and model != cheaper:
+        again = await asyncio.to_thread(_estimate, grant, chat, content, cheaper, reader.owner)
+        if again.usd <= limits["request_usd"] or not reader.can_edit:
+            model, est = cheaper, again
+    grant = dataclasses.replace(grant, estimate=est)
+    if est.usd > limits["request_usd"] and reader.can_edit:
+        async for event in _larger_at_once(grant, chat, content, est, limits):
+            yield event
+        return
 
     events: asyncio.Queue = asyncio.Queue()
     changed = 0
@@ -509,6 +533,8 @@ async def answer(cfg, reader, asked: dict):
                               "show": bool(m.get("show"))})
         elif kind_ == "error" and m.get("message"):
             await events.put({"type": "error", "message": str(m["message"])})
+
+    grant.tried["loop"] = asyncio.get_running_loop()
 
     async def run() -> None:
         from .runtime import Turns, brain
@@ -544,10 +570,74 @@ async def answer(cfg, reader, asked: dict):
         yield _event(got)
     await task
     await _tell_owner(chat, seen)
+    if grant.tried.get("large", 0) > 0:
+        yield _event({"type": "request", "id": grant.tried["large"]})
     after = await asyncio.to_thread(guest_caps.check, reader.owner_id, reader.org_id, reader.who)
     if after.warn:
         yield _event({"type": "text", "text": "\n\n_" + after.words + "_"})
     yield _event({"type": "done", "threadId": thread_id(chat), "changed": changed})
+
+
+def _cheaper_model(org_id: str, cfg) -> str:
+    """The Cheaper tier's model for the page's conversation, when it is Anthropic's, else ""."""
+    from . import modeldefaults
+    from .config import provider_of
+
+    try:
+        pair = modeldefaults.Now(org_id, cfg).tier_pair("askai", modeldefaults.CHEAPER)
+    except Exception:  # noqa: BLE001 - the chat's own model, then
+        log.exception("the Cheaper model for a page's conversation could not be read")
+        return ""
+    return pair.model if pair.model and provider_of(pair.model) == "anthropic" else ""
+
+
+def _estimate(grant, chat: str, content, model: str, owner: str):
+    """What this guest's turn will cost, counted before it is sent (`guest_limits.estimate`)."""
+    from . import guest_limits, senders
+    from .models import LLMRequest
+
+    system = senders.system_blocks(grant)[0]["text"]
+    messages = guest_messages(chat, content, owner)
+    cached = not grant.section and LLMRequest.objects.filter(
+        purpose="askai", subject__endswith=f"(shared room {chat})", started_at__gte=time.time() - 3300).exists()
+    return guest_limits.estimate(model, system, messages, cached=cached)
+
+
+async def _larger_at_once(grant, chat: str, content, est, limits):
+    """A message whose quick answer would cost more than the owner's ceiling: nothing is sent to a model. It is kept
+    in the room, made a larger request, and the guest is told where it went."""
+    from . import guest_requests
+    from .runtime import memory
+
+    seen = await asyncio.to_thread(_last_id, chat)
+    await asyncio.to_thread(memory.add_message, chat, "user", content)
+    why = (f"answering it here was estimated at ${est.usd:.2f}, over your ${limits['request_usd']:.2f} for a quick "
+           "change")
+    try:
+        made = await asyncio.to_thread(lambda: guest_requests.make(
+            owner_id=grant.owner_id, org_id=grant.org_id, doc=grant.doc, title=grant.title, room=chat, who=grant.who,
+            who_kind=grant.kind, share_token=grant.share_token, words=grant.question, quote=grant.quote,
+            section=senders_section(grant), why=why, estimate=est))
+    except ValueError as exc:
+        text = f"That is larger than a quick change here, and it cannot be handed on now: {exc}"
+        await asyncio.to_thread(memory.add_message, chat, "assistant", [{"type": "text", "text": text}])
+        yield _event({"type": "text", "text": text})
+        yield _event({"type": "done", "threadId": thread_id(chat)})
+        await _tell_owner(chat, seen)
+        return
+    view = await guest_requests.start(made["id"])
+    text = guest_requests.what_happens(view, grant.owner_name)
+    await asyncio.to_thread(memory.add_message, chat, "assistant", [{"type": "text", "text": text}])
+    await _tell_owner(chat, seen)
+    yield _event({"type": "text", "text": text})
+    yield _event({"type": "request", "id": made["id"]})
+    yield _event({"type": "done", "threadId": thread_id(chat)})
+
+
+def senders_section(grant) -> str:
+    from . import senders
+
+    return senders._section_words(grant)
 
 
 def thread_id(chat: str) -> int:

@@ -9131,9 +9131,43 @@ function sharePerson(p) {
   }
   // Until, while that gene is on (rouh/share_ends.py): the share is taken away by itself then.
   if ('ends' in p && !tick) main.appendChild(shareUntil(p));
+  // Larger changes on the paid API (rouh/guest_requests.py): off, theirs wait for your approval.
+  if ('large_on_api' in p && !tick && p.role !== 'view') main.appendChild(shareLargeOnApi(p));
   row.appendChild(main);
   row.appendChild(shareLevel(p, tick));
   return row;
+}
+
+/* Petar, 11 December 2026 (task 182): "you choose whether a share is allowed to go on paid API for bigger
+   requests. if yes, then it uses that. If not, tom's request waits for my approval." One tick per person, off
+   unless turned on; their own Claude subscription, when they connect one, comes before either. */
+function shareLargeOnApi(p) {
+  var line = el('label', 'share-row-sub share-large');
+  var tick = document.createElement('input');
+  tick.type = 'checkbox';
+  tick.checked = !!p.large_on_api;
+  line.appendChild(tick);
+  line.appendChild(document.createTextNode(' Big changes on the paid API'));
+  line.title = 'On: a change too big for a quick edit runs at once on the paid API, counted against ' +
+    p.email + "'s monthly cap. Off: it waits for your approval.";
+  tick.addEventListener('change', function () {
+    var rel = SHARE.rel, on = tick.checked;
+    tick.disabled = true;
+    sharePost('/api/share/large-on-api', { rel: rel, token: p.token, on: on }).then(function (got) {
+      if (SHARE.rel !== rel) return;
+      tick.disabled = false;
+      if (!got || got.error) {
+        tick.checked = !on;
+        shareInviteSay((got && got.error) || 'That could not be changed.', 'bad');
+        return;
+      }
+      if (SHARE.state) { SHARE.state.people = got.people || []; SHARE.state.inherited = got.inherited || []; }
+      shareDraw();
+      shareInviteSay(on ? p.email + "'s larger changes now run on the paid API, within their monthly cap."
+        : p.email + "'s larger changes now wait for your approval.", 'good');
+    });
+  });
+  return line;
 }
 
 /* Until: no end, or a day, a week, two weeks or a month from now. The end already set is the

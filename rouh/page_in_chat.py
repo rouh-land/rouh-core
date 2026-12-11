@@ -156,6 +156,16 @@ def edit(args: dict) -> tuple[str, dict | None]:
     edits = args.get("edits") if isinstance(args, dict) else None
     if not isinstance(edits, list) or not edits:
         return "edit_page needs edits: a list of {find, replace}." + senders.note_edit(False), None
+    if grant is not None:
+        # A guest's change is held to the owner's limits on a quick one, by this code and not by the model
+        # (`rouh/guest_limits.py`): past any of them nothing is written, and it becomes a larger request.
+        from . import guest_limits
+
+        if grant.tried.get("large"):
+            return senders.hand_on(""), None
+        over = guest_limits.check_edits(edits, grant.limits or guest_limits.DEFAULTS, grant.tried)
+        if over is not None:
+            return senders.hand_on(over.words), None
     who = tenancy.speaker()
     try:
         # A guest's change goes into the page owner's history, where every change to the page is
@@ -168,6 +178,10 @@ def edit(args: dict) -> tuple[str, dict | None]:
     except askai.Unavailable as exc:
         return f"The page cannot be changed: {exc}", None
     senders.note_edit(True)
+    if grant is not None:
+        from . import guest_limits
+
+        guest_limits.note_made(edits, grant.tried)
     got = got or {}
     summary = str(got.get("summary") or args.get("summary") or "changed")
     from . import askai_show

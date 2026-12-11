@@ -1969,6 +1969,11 @@ class ToolRegistry:
             self._reject_gene,
             brief="Reject a gene the person does not want, with their reason",
         )
+        # Approve, Approve and edit, or Decline on a guest's larger request in a page's shared room
+        # (`rouh/guest_requests.py`).
+        from . import guest_requests
+
+        guest_requests.register()
         # Share my location, pressed on the card the tool below draws: the
         # browser's own question, then the point it gave (`rouh/location.py`).
         asking.register("share_location", self._location_pressed, no=location.declined,
@@ -17251,6 +17256,11 @@ class ToolRegistry:
             limit = await asyncio.to_thread(silos.limit_now)
             brief += await asyncio.to_thread(silos.job_rule, turn.user_id, turn.org_id, limit,
                                              await asyncio.to_thread(_contact_name, turn))
+            if preset == "assistant_job" and getattr(turn, "trusted_id", 0) and not turn.dry:
+                # A trusted contact's job never starts on the owner's subscription by itself (Anthropic's
+                # terms: a subscription runs only for its holder). It waits for the owner's approval of this
+                # very job, and then runs in the box, in its task folder only (`rouh/guest_requests.py`).
+                return untrusted.ours(await self._contact_job(turn, brief, str(args.get("request") or brief)))
         elif turn is not None and not turn.from_owner:
             return untrusted.ours("No job is started from a turn about somebody else's "
                                   "email outside its case. Nothing was started.")
@@ -17324,6 +17334,39 @@ class ToolRegistry:
             await asyncio.to_thread(mail_flow.work_started, turn, str(got["id"]),
                                     str(got.get("title") or args.get("title") or ""))
         return starting.as_json(got)
+
+    async def _contact_job(self, turn, brief: str, asked: str) -> str:
+        """A trusted contact's job, as a larger request waiting for the owner (`guest_requests`, KIND_CONTACT)."""
+        from . import guest_requests, mail_cases, steps
+        from .tenancy import Identity
+
+        name = await asyncio.to_thread(_contact_name, turn) or "A trusted contact"
+        root = getattr(self.cfg, "assistant_repo", "") or ""
+        folder = ""
+        if len(turn.task_edits or ()) == 1:
+            folder = await asyncio.to_thread(steps.folder_of, root, turn.task_edits[0])
+        # Approved once already by the owner on the case's own page: every ask it starts was his own yes.
+        approved = bool(turn.authorized) and all(a.get("once") for a in turn.authorized if isinstance(a, dict))
+        ref = f"box-{turn.case_id}-{int(time.time())}"
+        try:
+            made = await asyncio.to_thread(lambda: guest_requests.make(
+                owner_id=turn.user_id, org_id=turn.org_id, doc=folder, title=f"case {turn.case_id}", room="",
+                who=Identity(user_id=f"contact:{turn.trusted_id}", org_id=turn.org_id, name=name),
+                who_kind="contact", words=asked[:8000], why="a trusted contact's job runs only once you approve it",
+                kind=guest_requests.KIND_CONTACT, case_id=str(turn.case_id), run_ref=ref))
+        except ValueError as exc:
+            return f"Nothing was started: {exc}"
+        await asyncio.to_thread(mail_cases.job_started, turn, ref)
+        if approved:
+            from .tenancy import Identity as _I
+
+            said = await guest_requests.approve(_I(user_id=turn.user_id, org_id=turn.org_id), made["id"],
+                                                channel="case")
+            return f"Started as a boxed job you approved on the case ({said}) Its result goes to them when done."
+        await guest_requests.ask_owner(made["id"])
+        return ("Not started yet: a trusted contact's job runs only once the owner approves it, so it is waiting "
+                f"for the owner as request {made['id']} (on Decisions and the owner's phone). Tell them it is "
+                "with the owner to approve; the result goes to them once it is done.")
 
     async def _boxes_for_job(self, asked, preset: str):
         """The boxes a job is to be handed (`boxes.for_job`), or the sentence saying why none are.

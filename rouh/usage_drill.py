@@ -53,7 +53,18 @@ DIMS = {"provider": "Company", "model": "Model", "purpose": "Use", "day": "Day",
         "source": "Memory source", "item": "Item",
         # Whose message the call answered: the owner, each person a page is shared with, each public link
         # (`rouh/rooms.py`, `rouh/guest_caps.py`; Petar's brief of 23 November 2026, point 6).
-        "person": "Person"}
+        "person": "Person",
+        # How a guest's work ran (`rouh/guest_requests.py`, Petar, 11 December 2026): a quick change in their own
+        # turn, or a larger one on the paid API, on their own subscription, or on the owner's once he approved it.
+        "route": "Route"}
+
+#: The route of a call, for the split by route: a boxed job's route is kept in `source`.
+ROUTE_SQL = r"""(CASE WHEN purpose = 'guest_job' THEN source WHEN purpose = 'askai' THEN 'quick'
+  ELSE '~other' END)"""
+ROUTE_NAMES = {"quick": "Quick changes and answers (paid API)", "api": "Larger requests on the paid API",
+               "guest_subscription": "Larger requests on their own Claude subscription (not billed to you)",
+               "owner_approved": "Larger requests you approved, on your subscription (not billed per use)",
+               "~other": "Everything else"}
 
 #: Which source fed a memory call (Petar, 23 November 2026, task 182, step 182-15: "can we split it by source
 #: so we can make that analysis at a later time?"), from the two columns `rouh/synapse/feeds.py` fills. A
@@ -486,6 +497,8 @@ def _expr(dim: str, zone_name: str) -> tuple[str, list]:
         return ITEM_SQL, []
     if dim == "person":
         return "user_id", []
+    if dim == "route":
+        return ROUTE_SQL, []
     raise Refused(f"a level is split by one of {', '.join(ORDER)}")
 
 
@@ -534,6 +547,8 @@ def _default_by(filters: dict, left: list[str]) -> str:
         return "source"
     if "item" in left and filters.get("source") not in (None, "~not"):
         return "item"
+    if "route" in left and "person" in filters:
+        return "route"
     return next((d for d in left if d in ORDER), left[0] if left else "")
 
 
@@ -610,7 +625,7 @@ def level(who, *, period: str = "days30", at: str | None = None, start: str | No
     else:
         span = period_of(period, at, start, end, zone)
     chosen = set(filters)
-    left = [d for d in ORDER + (("why",) if unpriced else ()) + ("source",)
+    left = [d for d in ORDER + (("why",) if unpriced else ()) + ("source", "route")
             + (("item",) if "source" in filters else ()) if d not in chosen
             and not (d == "day" and span["days"] == 1)]
     if by is None or by == "":
@@ -855,6 +870,8 @@ def _row_name(dim: str, key: str, known: dict) -> dict:
         return {"name": item_named(key, known), "link": ""}
     if dim == "person":
         return {"name": known.get(key) or ("Nobody named (Rouh's own work)" if not key else key), "link": ""}
+    if dim == "route":
+        return {"name": ROUTE_NAMES.get(key, key), "link": ""}
     return {"name": key, "link": ""}
 
 
@@ -897,7 +914,13 @@ def caps_for(who, keys) -> dict | None:
         rows[k] = {"cap": cap, "own": k in held["people"], "month": round(used, 4),
                    "cap_said": _money(cap), "month_said": _money(used),
                    "stopped": used >= cap, "near": cap > 0 and used >= cap * guest_caps.WARN_AT}
-    return {"default": held["default"], "default_said": _money(held["default"]), "rows": rows}
+    from . import guest_limits
+
+    limits = guest_limits.settings(who.user_id, who.org_id)
+    return {"default": held["default"], "default_said": _money(held["default"]), "rows": rows,
+            "limits": [{"key": k, "said": guest_limits.NAMES[k], "value": limits[k], "default": guest_limits.DEFAULTS[k],
+                        "min": guest_limits.RANGES[k][0], "max": guest_limits.RANGES[k][1]}
+                       for k in guest_limits.DEFAULTS]}
 
 
 #: How many of a level's rows the chart colours one by one; the rest are one grey "Other".

@@ -334,6 +334,9 @@ root.innerHTML =
       '<button data-act="close">\u2715</button>' +
     '</div>' +
     '<div class="quote" id="askai-quote"></div>' +
+    /* A reader's larger requests on this page and where each stands (`rouh/guest_requests.py`), drawn by
+       `loadRequests` once there is one. */
+    '<section id="askai-reqs" hidden aria-label="Your larger requests"></section>' +
     (CAN_EDIT ? '<div class="picked" id="askai-picked"><span class="w"></span>' +
       '<button type="button" title="Stop pointing at it" aria-label="Stop pointing at it">\u2715</button></div>' : '') +
     '<div id="askai-msgs"></div>' +
@@ -1410,6 +1413,10 @@ function ask() {
             patches.push(ev.patch || null);
             target = null;
           }
+          else if (ev.type === "request") {
+            /* The message became a larger request: show it, and where it went, at once. */
+            loadRequests(true);
+          }
           else if (ev.type === "error") {
             if (spinner) { spinner.remove(); spinner = null; }
             bubble("ai err").innerHTML = md("**Error:** " + ev.message);
@@ -1441,6 +1448,112 @@ function ask() {
     refreshHighlights();
   });
 }
+
+/* ---------------------------------------------------- larger requests ---- */
+/* Petar, 11 December 2026 (task 182): a guest's quick change is held to limits on the server, and anything
+   larger becomes a request of its own (`rouh/guest_requests.py`). It runs on their own Claude subscription if
+   they connected one, on the paid API if their share allows it, or waits for the owner's approval. This strip
+   is where the reader follows each of theirs, cancels one that waits, and connects their own subscription.
+   Only for a reader who is not the owner and may change the page; drawn once they have a request. */
+var REQS = !HOSTED && CAN_EDIT ? root.querySelector("#askai-reqs") : null;
+var reqsOpen = false, reqsTimer = 0, subWait = false;
+var REQ_SHAPE = { waiting: "○", running: "◐", done: "●", declined: "✕",
+                  cancelled: "–", failed: "!" };
+function loadRequests(show) {
+  if (!REQS) return;
+  if (show) reqsOpen = true;
+  fetch("/api/requests?" + Q).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (got) { if (got) drawRequests(got); }).catch(function () {});
+}
+function drawRequests(got) {
+  var rows = got.requests || [];
+  clearTimeout(reqsTimer);
+  if (!rows.length) { REQS.hidden = true; REQS.innerHTML = ""; return; }
+  REQS.hidden = false;
+  var waiting = rows.filter(function (r) { return r.status === "waiting"; }).length;
+  var running = rows.filter(function (r) { return r.status === "running"; }).length;
+  var count = waiting ? waiting + " waiting for approval" : running ? running + " being made" : rows.length + " in all";
+  var h = '<button type="button" class="rq-head" aria-expanded="' + (reqsOpen ? "true" : "false") + '">' +
+    '<span class="rq-t">Your larger requests</span><span class="rq-n">' + esc(count) + '</span>' +
+    '<svg class="rq-car" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (reqsOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg></button>';
+  if (reqsOpen) {
+    h += '<ul class="rq-list">';
+    rows.forEach(function (r) {
+      h += '<li class="rq rq-' + esc(r.status) + '"><div class="rq-st"><span class="rq-shape" aria-hidden="true">' +
+        (REQ_SHAPE[r.status] || "○") + '</span>' + esc(r.status_words) +
+        (r.route_words && r.status !== "waiting" ? '<span class="rq-route"> · ' + esc(r.route_words) + '</span>' : '') +
+        '</div><div class="rq-w">' + esc(r.words) + '</div>' +
+        (r.edited ? '<div class="rq-said">The page\u2019s owner changed the wording before approving it.</div>' : '') +
+        (r.said && r.status !== "waiting" ? '<div class="rq-said">' + esc(r.said) + '</div>' : '') +
+        (r.status === "waiting" ? '<button type="button" class="rq-cancel" data-id="' + r.id + '">Cancel request</button>' : '') +
+        '</li>';
+    });
+    h += '</ul>';
+    if (got.can_connect) h += '<div class="rq-sub" id="askai-sub"></div>';
+  }
+  REQS.innerHTML = h;
+  REQS.querySelector(".rq-head").addEventListener("click", function () { reqsOpen = !reqsOpen; drawRequests(got); });
+  Array.prototype.forEach.call(REQS.querySelectorAll(".rq-cancel"), function (b) {
+    b.addEventListener("click", function () {
+      b.disabled = true; b.textContent = "Cancelling…";
+      post("/api/requests", { cancel: Number(b.getAttribute("data-id")) }).then(function (res) {
+        if (res.j && res.j.requests) drawRequests(res.j); else loadRequests();
+      });
+    });
+  });
+  if (reqsOpen && got.can_connect) loadSubscription();
+  /* While one waits or is being made, look again now and then, so its end shows without a reload. */
+  if (waiting || running) reqsTimer = setTimeout(function () { loadRequests(); }, 15000);
+}
+function loadSubscription(after) {
+  var box = REQS && REQS.querySelector("#askai-sub");
+  if (!box) return;
+  (after || fetch("/api/subscription?" + Q).then(function (r) { return r.json(); }))
+    .then(function (s) { drawSubscription(box, s || {}); })
+    .catch(function () { box.innerHTML = '<p class="rq-note">Your subscription could not be checked now.</p>'; });
+}
+function linkify(text) {
+  return esc(text).replace(/https:\/\/[^\s<]+/g, function (u) {
+    return '<a href="' + u + '" target="_blank" rel="noopener">Open Claude’s sign-in page</a>';
+  });
+}
+function drawSubscription(box, s) {
+  var h;
+  if (s.connected) {
+    h = '<p class="rq-note"><b>Your Claude subscription is connected</b>' +
+      (s.subscriptionType ? " (" + esc(s.subscriptionType) + ")" : "") +
+      '. Your larger requests run on it at once, in a box that holds only this page.</p>' +
+      '<button type="button" class="rq-btn" data-do="logout">Disconnect</button>';
+  } else if (s.waiting) {
+    h = '<p class="rq-note">Sign in with Claude, then paste the code Claude shows you here.</p>' +
+      '<pre class="rq-screen">' + linkify(String(s.screen || "").slice(-1200)) + '</pre>' +
+      '<label class="rq-lab" for="askai-sub-code">Code from Claude</label>' +
+      '<div class="rq-row"><input id="askai-sub-code" autocomplete="off" spellcheck="false">' +
+      '<button type="button" class="rq-btn rq-primary" data-do="send">Connect</button>' +
+      '<button type="button" class="rq-btn" data-do="cancel">Stop</button></div>';
+  } else {
+    h = '<p class="rq-note">Connect your own Claude subscription and your larger requests run on it at once, ' +
+      'instead of waiting for the page’s owner. You sign in with Claude yourself; Rouh never sees your password.' +
+      (s.unavailable ? ' <span class="rq-why">Connecting is not possible at this moment; try again later.</span>'
+        : s.why ? ' <span class="rq-why">' + esc(s.why) + '</span>' : '') + '</p>' +
+      '<button type="button" class="rq-btn rq-primary" data-do="start">Connect my Claude subscription</button>';
+  }
+  box.innerHTML = h;
+  Array.prototype.forEach.call(box.querySelectorAll("[data-do]"), function (b) {
+    b.addEventListener("click", function () {
+      if (subWait) return;
+      var what = b.getAttribute("data-do"), body = { do: what };
+      if (what === "send") {
+        var code = box.querySelector("#askai-sub-code");
+        body.line = code ? code.value.trim() : "";
+        if (!body.line) { if (code) code.focus(); return; }
+      }
+      subWait = true; b.disabled = true; b.textContent = "One moment…";
+      loadSubscription(post("/api/subscription", body).then(function (res) { subWait = false; return res.j; }));
+    });
+  });
+}
+if (REQS) loadRequests();
 
 /* A change Ask AI made to the page, as a line of its own, with Undo on it. */
 function editLine(id, summary, undone, theirs) {

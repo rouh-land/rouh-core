@@ -956,6 +956,9 @@
    "what": "One conversation per shared page for its owner, the people it is shared with and Rouh, answered by Rouh's one turn loop with each message's turn built from its sender's grant (only their page, read or change as shared), each guest's spending capped by the month.",
    "files": [
     "rouh/senders.py",
+    "rouh/guest_requests.py",
+    "rouh/guest_limits.py",
+    "rouh/models/guestwork.py",
     "rouh/rooms.py",
     "rouh/guest_caps.py"
    ]
@@ -5536,6 +5539,7 @@
     "rouh/templates/rouh/free_off.html",
     "one/claude_chat.py",
     "one/claude_live.py",
+    "one/boxed_job.py",
     "bin/rouh-checkout",
     "rouh/claude_code_chats.py",
     "rouh/genes/manifests/free-chat.json",

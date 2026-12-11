@@ -75,8 +75,24 @@ class Grant:
     org_id: str = ""
     #: The owner's name, as the guest is told whose page it is.
     owner_name: str = ""
-    #: What this turn has tried so far: changes made and changes refused (`note_edit`).
+    #: What this turn has tried so far: changes made and refused (`note_edit`), the edits and characters it changed
+    #: (`guest_limits.note_made`), and the larger request it was handed on as, if it was (`hand_on`).
     tried: dict = field(default_factory=lambda: {"made": 0, "refused": 0})
+    #: What they asked, the passage they selected and the part of the page they pointed at: a larger request is
+    #: made of them word for word (`hand_on`).
+    question: str = ""
+    quote: str = ""
+    picked: str = ""
+    #: The share their permission came from (`PageGuest.token`), "" for a public link.
+    share_token: str = ""
+    #: The page's owner's limits on a quick change (`rouh/guest_limits.py`), read when the turn starts.
+    limits: dict = field(default_factory=dict)
+    #: The piece of the page's source this turn is sent instead of all of it, and where it starts, when the message
+    #: is about a selected passage or a picked part (`guest_limits.section_of`); "" for the whole page.
+    section: str = ""
+    section_at: int = -1
+    #: Why the turn's price estimate said it was larger than a quick change, before anything was sent; and its size.
+    estimate: object = None
 
     @property
     def guest(self) -> bool:
@@ -142,15 +158,62 @@ def refused(name: str) -> str:
 def note_edit(made: bool) -> str:
     """Count one change tried in this guest's turn, and what to add to the model's answer, or "".
 
-    After `EDIT_TRIES` refused changes the turn is told to stop trying and say what it could not do, so one request
-    never costs round after round of the whole conversation (Petar's cost brief, point 5)."""
+    After the owner's limit of misses (`guest_limits`, "retries", 2 by default: three tries in all) the request is
+    handed on as a larger one (`hand_on`), so one request never costs round after round of the whole conversation
+    (Petar's cost brief, point 5, and 11 December 2026)."""
     got = guest()
     if got is None:
         return ""
     got.tried["made" if made else "refused"] += 1
-    if not made and got.tried["refused"] >= EDIT_TRIES:
-        return (f" That is {got.tried['refused']} changes that could not be made in this answer: stop trying, "
-                "say in a sentence what could not be changed and why, and suggest asking for it in smaller parts.")
+    tries = int((got.limits or {}).get("retries", EDIT_TRIES - 1)) + 1
+    if not made and got.tried["refused"] >= tries:
+        return " " + hand_on(f"it could not be made in {got.tried['refused']} tries")
+    return ""
+
+
+def hand_on(why: str) -> str:
+    """This guest's request is larger than a quick change: make it a larger request (`rouh/guest_requests.py`), once
+    per turn, decide where it runs, and say what the model is to tell them. Called from the edit tool's thread."""
+    import asyncio
+
+    got = guest()
+    if got is None:
+        return ""
+    if got.tried.get("large"):
+        return (f"It was already handed on as larger request {got.tried['large']}: change nothing else here, and "
+                "tell them what happens to it, as said before.")
+    from . import guest_requests
+
+    try:
+        made = guest_requests.make(
+            owner_id=got.owner_id, org_id=got.org_id, doc=got.doc, title=got.title, room=got.room, who=got.who,
+            who_kind=got.kind, share_token=got.share_token, words=got.question or "(asked in the conversation)",
+            quote=got.quote, section=_section_words(got), why=why, estimate=got.estimate)
+    except ValueError as exc:
+        got.tried["large"] = -1
+        return f"It is larger than a quick change ({why}), so it was not made, and it cannot be handed on: {exc} Say so."
+    got.tried["large"] = made["id"]
+    loop = got.tried.get("loop")
+    view = made
+    if loop is not None:
+        try:
+            view = asyncio.run_coroutine_threadsafe(guest_requests.start(made["id"]), loop).result(timeout=90)
+        except Exception:  # noqa: BLE001 - it still waits for the owner, which is where it starts
+            log.exception("the larger request %s could not be started", made["id"])
+    return (f"STOP: this is larger than a quick change here ({why}), so it was not made in this conversation and "
+            f"nothing on the page was changed by it. It is now larger request {made['id']}. "
+            + guest_requests.what_happens(view, got.owner_name)
+            + " Tell them exactly that, in one or two sentences, in your own words. Do not try to make it in parts, "
+              "and do not call edit_page again in this answer.")
+
+
+def _section_words(got: Grant) -> str:
+    if got.picked:
+        from . import reading
+
+        return "the part they pointed at: " + " ".join(reading.html_text(got.picked).split())[:200]
+    if got.quote:
+        return "around the passage they selected"
     return ""
 
 
@@ -212,8 +275,21 @@ def page_material(grant: Grant) -> tuple[str, list[str]]:
     except (askai.EditRefused, OSError):
         source = ""
     parts = [f'The page: "{grant.title or grant.doc}" ({grant.doc}).']
-    words = reading.html_text(source) if source else ""
-    if source and len(source) <= SOURCE_WHOLE:
+    words = reading.html_text(source) if source and not grant.section else ""
+    if source and grant.section:
+        # A message about one passage or one part is sent that part, not the whole page (`rouh/guest_limits.py`):
+        # its outline, so it knows where it is, and the source round the passage, exactly, for edit_page.
+        from . import guest_limits
+
+        outline = guest_limits.outline_of(source)
+        if outline:
+            parts.append("The page's headings, in order (the page is longer than what is shown here):\n"
+                         "<page_outline>\n" + untrusted.wrap(outline, untrusted.PAGE_SOURCE) + "\n</page_outline>")
+        parts.append(f"The part of the page's HTML source this message is about, exactly as it is on disk now "
+                     f"(characters {grant.section_at:,} to {grant.section_at + len(grant.section):,} of "
+                     f"{len(source):,}), for edit_page; read other parts with read_page_source if you need them:\n"
+                     "<page_source>\n" + grant.section + "\n</page_source>")
+    elif source and len(source) <= SOURCE_WHOLE:
         parts.append("Its HTML source, exactly as it is on disk now"
                      + (", for edit_page" if grant.can_edit else "") + ":\n<page_source>\n" + source
                      + "\n</page_source>")

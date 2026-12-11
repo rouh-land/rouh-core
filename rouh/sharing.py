@@ -746,6 +746,7 @@ def _person(row) -> dict:
         "via": getattr(row, "via", "") or "",
         "pending": getattr(row, "pending", "") or "",
         "granted_by": getattr(row, "granted_by", "") or "",
+        "large_on_api": bool(getattr(row, "large_on_api", False)),
         "created_at": row.created_at,
         "owner_id": row.user_id,
         "org_id": row.org_id,
@@ -876,6 +877,18 @@ class Guests:
             done, _ = PageGuest.objects.filter(token=token, user_id=who.user_id,
                                                org_id=who.org_id).delete()
         return bool(done)
+
+    def set_large_on_api(self, who, token: str, on: bool) -> bool:
+        """Whether this person's larger changes may run on the paid API by themselves (`rouh/guest_requests.py`).
+        The owner's own share only."""
+        from .models import PageGuest
+
+        token = clean_token(token)
+        if not token:
+            return False
+        with self._lock:
+            return bool(PageGuest.objects.filter(token=token, user_id=who.user_id, org_id=who.org_id)
+                        .update(large_on_api=bool(on)))
 
     def mailed(self, token: str, error: str = "") -> None:
         """Write down that the letter went, or why it did not."""

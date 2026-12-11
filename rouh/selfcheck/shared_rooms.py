@@ -200,10 +200,35 @@ def page_boxed() -> None:
 
 
 @check("shared_rooms", "one request stops trying changes after a few failed ones",
-       "after a few changes that could not be made, a guest's turn is told to stop and say what could not be done")
+       "after a few changes that could not be made, a guest's turn stops and the request is handed on as a larger "
+       "one (`rouh/guest_requests.py`), never tried again and again")
 def edit_tries() -> None:
     from rouh import senders
 
+    from rouh.models import GuestRequest
+
     with senders.sending(_grant()):
         said = [senders.note_edit(False) for _ in range(senders.EDIT_TRIES)]
-    expect(not any(said[:-1]) and "stop trying" in said[-1], f"the turn was not told to stop: {said!r}")
+    expect(not any(said[:-1]) and "STOP" in said[-1] and "larger request" in said[-1],
+           f"the turn was not told to stop and hand it on: {said!r}")
+    expect(GuestRequest.objects.filter(owner_id="1", org_id="org-owner", who_id="901", status="waiting").exists(),
+           "the request was not handed on to wait for the owner")
+    GuestRequest.objects.filter(owner_id="1", org_id="org-owner", who_id="901").delete()
+
+
+@check("shared_rooms", "a guest's quick change is held to the owner's limits in code",
+       "edits past the limits on a quick change are refused by the code before anything is written, whatever the "
+       "model was talked into (`rouh/guest_limits.py`)")
+def quick_limits() -> None:
+    from rouh import guest_limits as gl
+
+    limits = dict(gl.DEFAULTS)
+    expect(gl.check_edits([{"find": "a", "replace": "b"}], limits, {}) is None, "a one-word change was refused")
+    expect(gl.check_edits([{"find": "a", "replace": "b"}] * (limits["edits"] + 1), limits, {}) is not None,
+           "more edits than the limit were let through")
+    expect(gl.check_edits([{"find": "a", "replace": "b" * (limits["span"] + 1)}], limits, {}) is not None,
+           "an edit longer than the limit was let through")
+    tried: dict = {}
+    gl.note_made([{"find": "x" * (limits["diff"] - 10), "replace": "y"}], tried)
+    expect(gl.check_edits([{"find": "a" * 20, "replace": "b"}], {**limits, "span": limits["diff"]}, tried)
+           is not None, "the total changed in one request was not counted across its edits")

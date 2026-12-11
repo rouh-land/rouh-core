@@ -279,6 +279,7 @@ urlpatterns = [
     path("api/usage/daily", views.usage_by_day),
     path("api/usage/level", views.usage_level),
     path("api/usage/guest-cap", views.usage_guest_cap),
+    path("api/usage/guest-limits", views.usage_guest_limits),
     path("api/usage/limit", views.usage_limit),
     path("api/usage/calls", views.usage_calls),
     path("api/usage/call", views.usage_call),
@@ -556,6 +557,7 @@ urlpatterns = [
     path("api/share/ends", guests.ends),
     path("api/share/meetings", guests.meetings),
     path("api/share/uninvite", guests.uninvite),
+    path("api/share/large-on-api", guests.large_on_api),
     path(sharing.ROUTE.lstrip("/") + "<str:token>", views.public_page),
 
     # --- a page read by somebody who is not its owner (`rouh/web/guests.py`) ----------
@@ -571,6 +573,7 @@ urlpatterns = [
     path(sharing.ROUTE.lstrip("/") + "<str:token>/undo", guests.LINK["undo"]),
     path(sharing.ROUTE.lstrip("/") + "<str:token>/type", guests.LINK["type"]),
     path(sharing.ROUTE.lstrip("/") + "<str:token>/option", guests.LINK["option"]),
+    path(sharing.ROUTE.lstrip("/") + "<str:token>/requests", guests.LINK["requests"]),
     # A shared testing run's screenshots (`rouh/trialshare.py`).
     path(sharing.ROUTE.lstrip("/") + "<str:token>/shot/<int:step>", guests.link_trial_shot),
     path("join/<str:token>", guests.join),
@@ -596,6 +599,8 @@ urlpatterns = [
     # And the passages explained on it, for the same people again.
     path("shared/<str:token>/definitions", definitions.for_shared),
     path("shared/<str:token>/option", guests.SHARED["option"]),
+    path("shared/<str:token>/requests", guests.SHARED["requests"]),
+    path("shared/<str:token>/subscription", guests.SHARED["subscription"]),
     # The page's shared list, and a name's checks, for a person it is shared with
     # (`rouh/web/sharedlist.py`). Not under `/p/`: a link's visitor has no list.
     # A shared watch list, for the person it is shared with (`rouh/web/watchlist.py`, step 202-03).

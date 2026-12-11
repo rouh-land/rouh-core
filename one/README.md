@@ -173,6 +173,16 @@ Runs reach GitHub with the server's own key on the person's account, `~assistant
 On the server on 14 September a run's first tool call twice never reached the program through PreToolUse, and the cause was not found, so the rules do not rest on that one hook.
 Claude Code's PermissionRequest hook, sent just before it would ask on its own screen, is decided the same way; each run's own settings refuse pushing, sudo, ssh and key files with no hook at all; and a call that finishes without the program having decided it is written down as `hook.missed`.
 
+## A boxed job: a guest's big change, held in by the kernel
+
+`boxed_job` (`boxed_job.py`, 11 December 2026) is how a guest's large request to change a shared page is made: the unmodified Claude Code, in print mode, on a scratch copy of that page's folder, which Rouh's core sends as `files` and gets back as only what changed.
+Only Rouh's own connection may send it.
+It runs on the guest's own Claude Code folder (`guest`), on the worker's own sign-in (`owner`, which the core sends only after the owner approved that exact request, and which reaches the box as a copy without its refresh token), or on the installation's key through the key proxy (`api`).
+The box is Landlock's, not an instruction: the job reads and runs only beneath the system folders, Claude Code's own install and its scratch folder, writes only in its scratch folder, and may open TCP only to a filter the program runs on 127.0.0.1, which lets through Anthropic's API (and the key proxy's `/anthropic` on `api`) and answers 403 to everything else.
+Claude Code has only Read, Edit, Write, Glob and Grep, and no MCP server.
+A kernel whose Landlock cannot close the network refuses the job with `no-box`; it is never run unboxed.
+The scratch folder, credential copies included, is removed when the job ends.
+
 ## Nothing a run starts outlives it
 
 A run starts things to prove its work: a copy of Rouh on a free port, a stand-in for a model, a browser with eight Chromium processes behind it, a world in a temporary folder.

@@ -122,6 +122,9 @@
     // shared with (`rouh/web/sharedlist.py`; task 149, step 149-04).
     if (path === '/api/list') return 'list';
     if (path === '/api/checks') return 'checks';
+    // A reader's larger requests on the page, and their own Claude subscription (`rouh/guest_requests.py`).
+    if (path === '/api/requests') return 'requests';
+    if (path === '/api/subscription') return 'subscription';
     var one = THREAD.exec(path);
     return one ? 'threads/' + one[1] : '';
   }

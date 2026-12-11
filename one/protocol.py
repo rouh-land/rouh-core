@@ -57,7 +57,7 @@ QUEUE_LIMIT = 20_000
 #: the connection's next message is not held up behind them. A browser's
 #: messages arrive one after another, and the first read of a long transcript
 #: would otherwise hold up the keys typed into a run's terminal on the same page.
-IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "claude_chat", "claude_account", "claude_live"})
+IN_ITS_OWN_TIME = frozenset({"transcript", "calls", "run_logs", "disk_cleanup", "proof", "claude_ask", "claude_chat", "claude_account", "claude_live", "boxed_job"})
 
 CONSOLE = {"id": "console", "name": "the server's own terminal", "surface": "terminal"}
 
@@ -617,6 +617,24 @@ class Client:
         return await claude_ask.ask(system=str(m.get("system") or ""), messages=m.get("messages"),
                                     model=str(m.get("model") or ""), effort=str(m.get("effort") or ""),
                                     timeout=float(m.get("timeout") or 300), claude=self.p.settings.claude)
+
+    async def _do_boxed_job(self, m):
+        """A guest's big change to a page, by Claude Code in a box the kernel holds shut, on a scratch copy
+        of the page's folder (one/boxed_job.py).
+
+        ``job`` (an id naming its scratch folder; the message's own ``id`` when it is not given), ``connection`` (guest, owner or api), ``user`` (the
+        guest's Rouh user, for ``guest``), ``files`` ({path: text}), ``prompt``, ``system``, ``model``,
+        ``effort`` and ``timeout``. Answers ``ok``, ``error``, ``said``, ``files`` ({path: text, or None
+        when removed}), ``refused``, ``model``, ``usage``, ``list_usd``, ``seconds`` and ``box``.
+        """
+        from . import boxed_job
+
+        return await boxed_job.run(self.p.settings, job_id=str(m.get("job") or m.get("id") or ""),
+                                   connection=str(m.get("connection") or ""), user=str(m.get("user") or ""),
+                                   files=m.get("files"), prompt=str(m.get("prompt") or ""),
+                                   system=str(m.get("system") or ""), model=str(m.get("model") or ""),
+                                   effort=str(m.get("effort") or ""),
+                                   timeout=float(m.get("timeout") or boxed_job.DEFAULT_SECONDS))
 
     async def _do_claude_chat(self, m):
         """One turn of a free chat, on a Claude Code session of its own (one/claude_chat.py, Petar,
