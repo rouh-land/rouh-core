@@ -35,10 +35,16 @@ class LinkPeer(models.Model):
     card = models.JSONField(default=dict, blank=True)
     daily_key = models.TextField(blank=True, default="")
     link_key = models.TextField(blank=True, default="")
-    #: stranger, known, colleague, family or delegate (`rouh/link/trust.py`).
+    #: The nearest of the five old names for what it may do (stranger, known, colleague, family or
+    #: delegate), told to the other Rouh; what is checked is `can` (`rouh/link/trust.py`).
     trust = models.TextField(default="known")
-    #: work or personal: the side of this Rouh it belongs to (`rouh/silos.py`).
+    #: The one silo it is in, when it is in exactly one (`rouh/silos.py`); `silos` holds them all.
     silo = models.TextField(blank=True, default="")
+    #: What it may do here, the abilities the person ticked (`trust.ABILITIES`); [] for a row the
+    #: level alone says (`trust.can_of`). Petar, 11 December 2026.
+    can = models.JSONField(default=list, blank=True)
+    #: The person's silos it reaches (`trust.reaches`); [] for a row its level and `silo` say.
+    silos = models.JSONField(default=list, blank=True)
     #: asked, connected, cut or blocked.
     state = models.TextField(default="connected")
     #: link, qr, contact, email, a2a: how it came.
@@ -63,6 +69,14 @@ class LinkInvite(models.Model):
     token_hash = models.TextField()
     trust = models.TextField(default="known")
     silo = models.TextField(blank=True, default="")
+    #: What the Rouh that connects with it may do, and in which silos (as on `LinkPeer`).
+    can = models.JSONField(default=list, blank=True)
+    silos = models.JSONField(default=list, blank=True)
+    #: The address it was emailed to from the person's own mail, when it was ("" for a link only),
+    #: when, and why it could not be when sending failed.
+    sent_to = models.TextField(blank=True, default="")
+    sent_at = models.FloatField(null=True, blank=True)
+    send_failed = models.TextField(blank=True, default="")
     #: The label it is meant for, when made for one Rouh (a contact's, or a family member's): only it may use it.
     for_label = models.TextField(blank=True, default="")
     note = models.TextField(blank=True, default="")

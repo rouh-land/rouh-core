@@ -161,20 +161,49 @@ a.lv-name:hover { text-decoration: underline; }
 .lv-chip .lv-x { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--dim); font-size: 20px; cursor: pointer; }
 .lv-row-f.lv-top { align-items: start; }
 .lv-says { margin: 4px 0 0; font-size: 13px; color: var(--text); text-wrap: pretty; }
-.lv-textbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; padding: 0 2px; min-height: 36px; cursor: pointer; justify-self: start; }
-.lv-levels { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 8px; }
-.lv-levels table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.lv-levels th, .lv-levels td { text-align: left; vertical-align: top; padding: 8px 6px; border-top: 1px solid var(--line-soft); }
-.lv-levels thead th { border-top: 0; color: var(--dim); font-weight: 500; }
-.lv-levels tbody th { font-weight: 650; white-space: nowrap; }
-.lv-levels tr.on th, .lv-levels tr.on td { color: var(--accent); }
-@media (max-width: 560px) {
-  .lv-levels thead { display: none; }
-  .lv-levels tbody tr { display: grid; padding: 8px 0; border-top: 1px solid var(--line-soft); }
-  .lv-levels tbody tr:first-child { border-top: 0; }
-  .lv-levels th, .lv-levels td { border: 0; padding: 2px 4px; }
-  .lv-levels td:last-child { color: var(--dim); }
+/* Who may do what (11 December 2026): two columns, what it may do | which silos (`accessPicker`). */
+/* Its room is kept before Live's data arrives, so the form below it does not jump down. */
+#lv-access:empty { min-height: 560px; }
+@container (min-width: 520px) { #lv-access:empty { min-height: 330px; } }
+.lv-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 12px; }
+@container (min-width: 520px) { .lv-access { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.lv-sec, .lv-more-box, .lv-bringAccess { container-type: inline-size; }
+.lv-access fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 2px; align-content: start; }
+.lv-access legend { font-size: 13px; font-weight: 650; color: var(--text); padding: 0; margin: 0 0 6px; }
+.lv-access .lv-tick { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 4px; border-radius: 7px;
+  cursor: pointer; min-height: 44px; margin: 0; color: var(--text); font-size: 14px; }
+.lv-access .lv-tick:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.lv-access .lv-tick input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.lv-access .lv-t { font-weight: 600; overflow-wrap: anywhere; }
+.lv-access .lv-h { grid-column: 2; font-size: 12.5px; color: var(--dim); text-wrap: pretty; }
+.lv-access .lv-tick.lv-locked { cursor: default; }
+.lv-access .lv-tick.lv-locked .lv-t::after { content: " (always)"; font-weight: 400; color: var(--dim); }
+.lv-access .lv-silos { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+@container (min-width: 520px) { .lv-access .lv-silos { border-top: 0; padding-top: 0; border-left: 1px solid var(--line-soft); padding-left: 12px; } }
+/* A narrow card (Live beside the chat, a phone): the silos are one row of ticks under the abilities,
+   so every hint keeps its own line and Invite stays near. */
+@container (max-width: 519.98px) {
+  .lv-access .lv-silos { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
+  .lv-access .lv-silos legend { width: 100%; }
+  .lv-access .lv-silos .lv-note { width: 100%; margin: 0; }
+  .lv-access .lv-h { font-size: 12px; }
 }
+.lv-sum { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.lv-toggle span { line-height: 24px; }
+.lv-mail { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.lv-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container (min-width: 520px) { .lv-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.lv-toggle { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 !important; color: var(--text) !important; font-size: 14px !important; cursor: pointer; }
+.lv-toggle input { appearance: none; width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; margin: 0; flex: none; cursor: pointer; transition: background .15s; }
+.lv-toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.lv-toggle input:checked { background: var(--accent); }
+.lv-toggle input:checked::after { transform: translateX(18px); background: var(--accent-ink, #04121c); }
+.lv-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .lv-toggle input, .lv-toggle input::after { transition: none; } }
+.lv-result { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg-2); min-width: 0; }
+.lv-result strong { font-size: 14px; }
+.lv-bringAccess summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--dim); }
+.lv-bringAccess[open] summary { margin-bottom: 8px; }
 .lv-for { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
 .lv-for legend { font-size: 12.5px; color: var(--dim); padding: 0; margin-bottom: 4px; }
 .lv-seg { display: flex; flex-wrap: wrap; gap: 6px; }

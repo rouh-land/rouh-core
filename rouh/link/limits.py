@@ -1,12 +1,12 @@
 """The limits, checked by a program outside the AI, before anything another Rouh sent is acted on.
 
 Safety rule 3 of the concept (task 123's design of a signer that checks limits in code): whatever a
-model may say, what another Rouh may do here is decided here, by its connection's trust level, its
-side (Work or Personal), the owner's switches, the space's roles and claims, and how fast it is
+model may say, what another Rouh may do here is decided here, by its connection's abilities, its
+silos, the owner's switches, the space's roles and claims, and how fast it is
 asking. A model is never asked whether something is allowed.
 
 - `gate(org, peer_row, kind)`: may this Rouh send this kind of message at all. A blocked or cut
-  connection, a kind its level does not allow, strangers while the owner's switch is off, or too
+  connection, a kind none of its abilities allows, strangers while the owner's switch is off, or too
   many messages a minute are each refused here, before the message is read.
 - `may_change(...)`: may this actor make this change in this space (`room.py` asks, for every op).
 - `rate`: per sender, a minute's allowance by level.
@@ -67,11 +67,16 @@ def gate(org: str, peer, kind: str) -> str:
             raise No("This connection was cut.")
         if peer.state not in ("connected", "cut") and kind not in ("hello", "ping", "bye", "cut"):
             raise No("This connection is not made yet: its person has not said yes.")
-        level = trust.valid(peer.trust)
-        if level == "stranger" and not settings["strangers"] and kind not in ("hello", "ping", "bye", "cut"):
+        can = trust.can_of(peer)
+        level = trust.level_of(can, trust.silos_of(peer))
+        # A Rouh nobody invited, that introduced itself while strangers were on, is held to that switch;
+        # a connection its person made with few abilities is not.
+        if peer.via == "stranger" and level == "stranger" and not settings["strangers"] \
+                and kind not in ("hello", "ping", "bye", "cut"):
             raise No("Strangers are switched off on this Rouh.")
-    if not trust.may_send(level, kind):
-        raise No(f"A {trust.WORDS[level]} Rouh may not send {kind} here.")
+    if not trust.may_send(can if peer is not None else level, kind):
+        raise No(f"{peer.name if peer is not None else 'A Rouh this one does not know'} may not send {kind} here: "
+                 "its person did not give it that.")
     if kind == "room.cursor":
         rate(org, (peer.label if peer is not None else "?") + "#cursor", level, table=CURSOR_PER_MINUTE)
     else:

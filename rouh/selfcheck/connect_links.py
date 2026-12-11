@@ -4,8 +4,9 @@ Petar: "a failed attempt shouldn't be using up the link". A single-use connect l
 a connection that completed: a card that does not pass the check, a link made for another Rouh, or an
 error half way leaves it unused, with the failure written on it for its person to see.
 
-And Known is at most a commenter in a live space: editing comes with Colleague (never in the Personal
-silo), Family (never in the Work silo) or Delegate (`trust.most_role`).
+And what a connection may do is its abilities and silos, ticked by the person (11 December 2026, in
+place of five named levels): editing only with Edit, only in a silo it was given; a row made before
+keeps exactly what its level gave it (`trust.most_role`, `trust.can_of`).
 
 Every name here is made up. Nothing reaches a service.
 """
@@ -77,16 +78,31 @@ def failed_attempt_keeps_link() -> None:
         expect(inv().used_at is None, "a link made for another Rouh was used up by the wrong one")
 
 
-@check("connect_links", "Known comments and never edits in a live space",
-       "editing needs Colleague (not in Personal), Family (not in Work) or Delegate")
-def known_never_edits() -> None:
+@check("connect_links", "A connection edits only with Edit, only in a silo it was given",
+       "abilities and silos are what the code checks; an older row keeps what its level gave")
+def abilities_and_silos() -> None:
     from rouh.link import trust
 
-    expect(trust.most_role("known", "work", "work") == "commenter", "Known may edit a Work space")
-    expect(trust.most_role("known", "personal", "") == "commenter", "Known may edit a Personal space")
-    expect(trust.most_role("stranger", "", "") == "commenter", "a Stranger may edit")
-    expect(trust.most_role("colleague", "work", "work") == "editor", "a Colleague cannot edit at Work")
-    expect(trust.most_role("colleague", "personal", "personal") == "", "a Colleague reaches Personal")
-    expect(trust.most_role("family", "personal", "personal") == "editor", "Family cannot edit in Personal")
-    expect(trust.most_role("family", "work", "work") == "", "Family reaches Work")
-    expect(trust.most_role("family", "work", "personal") == "", "silos do not stay apart")
+    def row(**kw):
+        return SimpleNamespace(**{"trust": "known", "silo": "", "can": [], "silos": [], **kw})
+
+    expect(trust.closed(["decide"]) == list(trust.ABILITIES), "Decide for you does not bring what it needs")
+    expect(trust.closed([]) == ["watch"], "a connection may not even watch")
+    known = row(can=["watch", "comment", "status", "propose"], silos=["work"])
+    expect(trust.most_role(known, "work") == "commenter", "Comment without Edit may edit")
+    expect(trust.most_role(known, "personal") == "", "a connection reaches a silo it was not given")
+    expect(trust.most_role(known, "") == "commenter", "a space in no silo is closed to a connection")
+    editor = row(can=["edit"], silos=["work", "personal"])
+    expect(trust.most_role(editor, "personal") == "editor", "Edit in a given silo cannot edit")
+    expect(trust.most_role(row(can=["watch"], silos=["work"]), "work") == "viewer", "Watch alone may comment")
+    expect(not trust.may_send(trust.can_of(known), "grant.decide"), "a Rouh without Decide may decide")
+    expect(trust.may_send(["decide"], "grant.decide"), "Decide for you may not decide")
+    expect(not trust.may_send(["comment"], "meeting.ask"), "a Rouh without free or busy may ask for it")
+    expect(not trust.may_send(["status"], "space.invite"), "a Rouh without Propose may ask you into a space")
+    # Rows made before the abilities keep what their level gave them.
+    expect(trust.most_role(row(trust="known"), "work") == "commenter", "an old Known row may edit")
+    expect(trust.most_role(row(trust="colleague"), "personal") == "", "an old Colleague row reaches Personal")
+    expect(trust.most_role(row(trust="family", silo="personal"), "personal") == "editor", "an old Family row cannot edit")
+    expect(trust.most_role(row(trust="family"), "work") == "", "an old Family row reaches Work")
+    expect(trust.most_role(row(trust="stranger"), "") == "commenter", "an old Stranger row may edit")
+    expect(trust.level_of(["edit"], ["personal"]) == "family", "the level told to an older Rouh is wrong")

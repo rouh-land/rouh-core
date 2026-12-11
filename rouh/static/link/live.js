@@ -128,7 +128,7 @@
     drawPeers();
     drawForm();
     drawInvites();
-    fillSilo($('spaceSide'), $('spaceSide').value, '', true);
+    fillSilo($('spaceSide'), $('spaceSide').value);
     drawOff();
     drawMeetCals();
     drawHandoffs();
@@ -141,17 +141,64 @@
     }
   }
 
-  function levelWord(id) {
-    var l = (S.levels || []).filter(function (x) { return x.id === id; })[0];
-    return l ? l.word : String(id || '');
+  /* Who may do what (Petar, 11 December 2026: "two columns ... 1. what this person is allowed to do
+     (watch, comment, status, proposes, edit, decide etc) 2. which silos (multiselect)"). One picker,
+     used wherever access is chosen: Invite, an ask to connect, a connection, a link brought here.
+     Ticking an ability ticks what it needs; unticking one unticks what needs it (`trust.NEEDS`). */
+  function abilities() { return (S && S.abilities) || []; }
+  function ability(id) { return abilities().filter(function (a) { return a.id === id; })[0] || { id: id, word: id, needs: [] }; }
+  function closed(can) {
+    var got = { watch: true }, todo = (can || []).slice();
+    while (todo.length) { var c = todo.pop(); if (!got[c]) { got[c] = true; todo = todo.concat(ability(c).needs || []); } }
+    return abilities().map(function (a) { return a.id; }).filter(function (k) { return got[k]; });
   }
-
-  function levelSelect(p, onchange) {
-    var sel = el('select', { 'aria-label': 'Trust level for ' + p.name });
-    S.levels.forEach(function (l) { sel.appendChild(el('option', { value: l.id, text: l.word, selected: l.id === p.trust })); });
-    sel.addEventListener('change', function () { onchange(sel.value); });
-    return sel;
+  function needsIt(c, gone) {
+    var seen = {}, todo = (ability(c).needs || []).slice();
+    while (todo.length) { var n = todo.pop(); if (n === gone) return true; if (!seen[n]) { seen[n] = true; todo = todo.concat(ability(n).needs || []); } }
+    return false;
   }
+  function canSaid(can, silosOf, any) {
+    var words = closed(can).map(function (c) { return ability(c).word; }).join(', ');
+    return words + ', in ' + (any ? 'any silo' : (silosOf || []).length ? silosOf.map(siloName).join(' and ') : 'no silo');
+  }
+  var KNOWN = ['watch', 'comment', 'status', 'propose'];
+  function accessPicker(can, given, name, onchange) {
+    var st = { can: closed(can), silos: (given || []).slice() }, boxes = {};
+    var left = el('fieldset', {}, [el('legend', { text: 'What it may do' })]);
+    var right = el('fieldset', { class: 'lv-silos' }, [el('legend', { text: 'Which silos' })]);
+    abilities().forEach(function (a) {
+      var i = el('input', { type: 'checkbox', name: name + '-can', value: a.id, disabled: a.id === 'watch' });
+      boxes[a.id] = i;
+      i.addEventListener('change', function () {
+        var was = st.can;
+        st.can = i.checked ? closed(st.can.concat([a.id])) : st.can.filter(function (c) { return c !== a.id && !needsIt(c, a.id); });
+        // Say what moved with it, so a tick that changes by itself is never a surprise.
+        var moved = (i.checked ? st.can.filter(function (c) { return was.indexOf(c) < 0 && c !== a.id; })
+          : was.filter(function (c) { return st.can.indexOf(c) < 0 && c !== a.id; })).map(function (c) { return ability(c).word; });
+        if (moved.length) toast(i.checked ? a.word + ' needs ' + moved.join(' and ') + ', so ' + (moved.length > 1 ? 'they are' : 'it is') + ' ticked too.'
+          : moved.join(' and ') + (moved.length > 1 ? ' need ' : ' needs ') + a.word + ', so ' + (moved.length > 1 ? 'they are' : 'it is') + ' off too.');
+        sync(); if (onchange) onchange();
+      });
+      var need = (a.needs || []).filter(function (n) { return n !== 'watch'; }).map(function (n) { return ability(n).word; });
+      left.appendChild(el('label', { class: 'lv-tick' + (a.id === 'watch' ? ' lv-locked' : '') }, [i, el('span', { class: 'lv-t', text: a.word }),
+        el('span', { class: 'lv-h', text: a.says + (need.length ? ' Needs ' + need.join(' and ') + '.' : '') })]));
+    });
+    silos().forEach(function (x) {
+      var i = el('input', { type: 'checkbox', name: name + '-silo', value: x.key });
+      i.checked = st.silos.indexOf(x.key) >= 0;
+      i.addEventListener('change', function () {
+        st.silos = silos().map(function (y) { return y.key; }).filter(function (k) { return k === x.key ? i.checked : st.silos.indexOf(k) >= 0; });
+        if (onchange) onchange();
+      });
+      right.appendChild(el('label', { class: 'lv-tick' }, [i, el('span', { class: 'lv-t', text: x.name })]));
+    });
+    right.appendChild(el('p', { class: 'lv-note', text: 'It only ever sees live spaces in these silos.' }));
+    function sync() { abilities().forEach(function (a) { boxes[a.id].checked = st.can.indexOf(a.id) >= 0; }); }
+    sync();
+    return { el: el('div', { class: 'lv-access' }, [left, right]), value: function () { return { can: st.can.slice(), silos: st.silos.slice() }; } };
+  }
+  // What a row may do now: its own abilities and silos; a row made before in no silo reaches any.
+  function peerSilos(p) { return p.any_silo ? silos().map(function (x) { return x.key; }) : (p.silos || []); }
 
   function peerAct(label, body, said) {
     return API.post('/api/link/peer/' + encodeURIComponent(label), body).then(function () { if (said) toast(said); return load(); }).catch(fail);
@@ -162,22 +209,22 @@
     $('needsBox').hidden = !(asks.length || invited.length);
     var first = true;
     asks.forEach(function (p) {
-      var level = p.trust || 'known';
-      var said = el('p', { class: 'lv-says', text: levelSays(level) });
-      var silo = el('select', { 'aria-label': 'Silo for ' + p.name });
-      fillSilo(silo, p.silo || 'personal', level, false);
+      L.askPick = L.askPick || {};
+      var pk = L.askPick[p.label] = L.askPick[p.label] || accessPicker(p.can || KNOWN, p.silos && p.silos.length ? p.silos : ['personal'], 'ask-' + p.label);
       box.appendChild(el('div', { class: 'lv-item' }, [
         el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(p.name) }),
         el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: p.name + (p.via === 'stranger' ? ', a Rouh you do not know,' : '') + ' asks to connect.' }),
           el('span', { class: 'lv-sub', text: p.address || 'reached by the mailbox' }),
           p.note ? el('span', { class: 'lv-sub', text: p.note }) : null]),
+        el('div', { class: 'lv-more-box' }, [pk.el]),
         el('div', { class: 'lv-acts' }, [
-          levelSelect(p, function (v) { level = v; said.textContent = levelSays(v); fillSilo(silo, silo.value, v, false); }),
-          silo,
-          btn('Connect', first ? 'lv-go' : '', function () { peerAct(p.label, { act: 'yes', level: level, silo: silo.value }, 'Connected to ' + p.name + '.'); }),
+          btn('Connect', first ? 'lv-go' : '', function () {
+            var v = pk.value();
+            if (!v.silos.length) { toast('Choose at least one silo it may see.'); return; }
+            peerAct(p.label, { act: 'yes', can: v.can, silos: v.silos }, 'Connected to ' + p.name + '.');
+          }),
           btn('No', 'lv-quiet', function () { peerAct(p.label, { act: 'cut' }, 'Said no.'); })
-        ]),
-        el('div', { class: 'lv-more-box' }, [said])
+        ])
       ]));
       first = false;
     });
@@ -231,25 +278,24 @@
   function peerRow(p, box) {
     var stateWords = { connected: 'Connected', waiting: 'Waiting for its person', cut: 'Cut', blocked: 'Blocked', refused: 'Said no', noted: 'A contact’s Rouh, not connected yet' }[p.state] || p.state;
     var acts = el('div', { class: 'lv-acts' });
+    var edit = null;
     if (p.state === 'connected') {
-      var said = el('p', { class: 'lv-says', hidden: true });
-      acts.appendChild(levelSelect(p, function (v) {
-        said.hidden = false; said.textContent = levelSays(v);
-        var body = { act: 'trust', level: v };
-        API.post('/api/link/peer/' + encodeURIComponent(p.label), body).then(function () {
-          // A level that never reaches the connection's silo moves it to one it does.
-          if (p.silo && !reaches(v, p.silo)) {
-            var to = silos().filter(function (x) { return reaches(v, x.key); })[0];
-            return API.post('/api/link/peer/' + encodeURIComponent(p.label), { act: 'silo', silo: to ? to.key : '' })
-              .then(function () { toast(p.name + ' is ' + levelWord(v) + ' now, in your ' + (to ? to.name : 'no') + ' silo: ' + levelWord(v) + ' never reaches ' + siloName(p.silo) + '.'); });
-          }
-          toast(p.name + ' is ' + levelWord(v) + ' now.');
-        }).then(load, fail);
-      }));
-      var side = el('select', { 'aria-label': 'Silo for ' + p.name });
-      fillSilo(side, p.silo || '', p.trust, !p.silo);
-      side.addEventListener('change', function () { peerAct(p.label, { act: 'silo', silo: side.value }, p.name + ' is in your ' + siloName(side.value) + ' silo now.'); });
-      acts.appendChild(side);
+      var open = L.editing === p.label;
+      acts.appendChild(btn(open ? 'Close' : 'Change what it may do', '', function () {
+        L.editing = open ? null : p.label; L.editPick = open ? null : accessPicker(p.can, peerSilos(p), 'peer-' + p.label); drawPeers();
+      }, { 'aria-expanded': open ? 'true' : 'false' }));
+      if (open && L.editPick) {
+        var pk = L.editPick;
+        edit = el('div', { class: 'lv-more-box' }, [pk.el, el('div', { class: 'lv-acts', style: 'grid-column:auto;margin:0' }, [
+          btn('Save', 'lv-go', function () {
+            var v = pk.value();
+            if (!v.silos.length) { toast('Choose at least one silo it may see.'); return; }
+            API.post('/api/link/peer/' + encodeURIComponent(p.label), { act: 'access', can: v.can, silos: v.silos }).then(function (got) {
+              L.editing = null; L.editPick = null; toast(p.name + ' may now: ' + canSaid(got.can, got.silos, got.any_silo) + '.'); return load();
+            }).catch(fail);
+          }),
+          btn('Cancel', 'lv-quiet', function () { L.editing = null; L.editPick = null; drawPeers(); })])]);
+      }
       acts.appendChild(btn('Cut', 'lv-cut', function () { peerAct(p.label, { act: 'cut' }, 'Cut. It can no longer reach your Rouh.'); }));
     }
     if (p.state === 'noted') acts.appendChild(btn('Connect', '', function () { connectAddress(p.address); }));
@@ -257,7 +303,7 @@
     else acts.appendChild(btn('Block', 'lv-quiet lv-cut', function () { peerAct(p.label, { act: 'block' }, 'Blocked.'); }));
     acts.appendChild(btn('The log', 'lv-quiet', function () { openLog(p); }));
     var row = el('div', { class: 'lv-item' + (OLD_PEER[p.state] ? ' lv-old' : '') });
-    if (p.state === 'connected' && p.trust === 'delegate') acts.appendChild(btn('Write a grant', 'lv-quiet', function () { grantForm(p, row); }));
+    if (p.state === 'connected' && (p.can || []).indexOf('decide') >= 0) acts.appendChild(btn('Write a grant', 'lv-quiet', function () { grantForm(p, row); }));
     var theirs = (S.grants || []).filter(function (g) { return g.peer === p.label && g.active; });
     var grantsBox = el('div', { class: 'lv-acts', style: 'display:grid;gap:6px' });
     theirs.forEach(function (g) {
@@ -270,9 +316,10 @@
     row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(p.name) }));
     row.appendChild(el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: p.name }),
       el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + (on ? 'on' : 'off'), text: stateWords }),
-        (on ? ', ' + p.trust_word + ', ' + (p.silo ? siloName(p.silo) + ' silo' : 'no silo') : '') + (p.since ? ', since ' + when(p.since) : '')])]));
+        (p.since ? ', since ' + when(p.since) : '')]),
+      on ? el('span', { class: 'lv-sum', text: canSaid(p.can, p.silos, p.any_silo) }) : null]));
     row.appendChild(acts);
-    if (p.state === 'connected') row.appendChild(el('div', { class: 'lv-more-box' }, [said]));
+    if (edit) row.appendChild(edit);
     if (theirs.length) row.appendChild(grantsBox);
     box.appendChild(row);
   }
@@ -305,13 +352,16 @@
   function inviteRow(i) {
     var st = STATE_WORD[i.state] || ['off', i.state], live = i.state === 'waiting', ask = i.kind === 'ask';
     var who = i.for_label ? (i.for_name || i.for_label) : 'Anyone with the link';
-    var how = (ask ? 'You asked to connect, ' : 'Link you made, ') + day(i.created_at);
-    var facts = levelWord(i.trust) + ' · ' + (i.silo ? siloName(i.silo) + ' silo' : 'no silo') + ' · ' +
-      (ask ? 'until they answer' : i.expires_at ? 'good until ' + day(i.expires_at) : 'no expiry');
+    if (!i.for_label && i.sent_to) who = i.sent_to;
+    var how = (ask ? 'You asked its Rouh to connect' : i.sent_to && !i.send_failed ? (i.for_label ? 'Emailed to ' + i.sent_to : 'Emailed')
+      : i.send_failed ? 'Not emailed, link only' : 'Link only, for you to send') + ', ' + day(i.created_at);
+    var facts = ask ? 'until they answer' : i.expires_at ? 'good until ' + day(i.expires_at) : 'no expiry';
     var row = el('div', { class: 'lv-item' + (live ? '' : ' lv-old') + (L.fresh === i.id ? ' lv-fresh' : ''), 'data-invite': String(i.id) });
-    row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: i.for_label ? initials(who) : '∞' }));
+    row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: i.for_label ? initials(who) : i.sent_to ? i.sent_to[0].toUpperCase() : '∞' }));
     row.appendChild(el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: who }), el('span', { class: 'lv-sub', text: how }),
-      el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + st[0], text: st[1] }), ' · ' + facts]),
+      el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + st[0], text: st[1] }), ', ' + facts]),
+      el('span', { class: 'lv-sum', text: canSaid(i.can, i.silos, i.any_silo) }),
+      live && i.send_failed ? el('span', { class: 'lv-sub', text: 'It could not be emailed: ' + i.send_failed + ' Copy the link and send it yourself.' }) : null,
       live && i.failed_at ? el('span', { class: 'lv-sub', text: 'Tried on ' + day(i.failed_at) + ' and it did not work (' + String(i.failed_why || '').replace(/\.$/, '') + '). It still works: a failed try never uses it up.' }) : null]));
     if (!live) return row;
     var acts = el('div', { class: 'lv-acts' }), more = el('div', { class: 'lv-more-box' });
@@ -345,7 +395,7 @@
     var ended = all.filter(function (i) { return i.state !== 'waiting' && i.state !== 'connected'; });
     $('sentCount').textContent = live.length + ' waiting';
     if (!live.length) box.appendChild(el('div', { class: 'lv-empty' }, [el('strong', { text: 'No invite waiting' }),
-      el('p', { text: 'Make one with Invite a Rouh: it shows up here, with its link and QR code, until its Rouh connects.' })]));
+      el('p', { text: 'Invite someone above: it shows up here, with its link and QR code, until their Rouh connects.' })]));
     live.forEach(function (i) { box.appendChild(inviteRow(i)); });
     var t = $('sentToggle');
     t.hidden = !ended.length;
@@ -355,58 +405,60 @@
     if (L.showSent) ended.forEach(function (i) { old.appendChild(inviteRow(i)); });
   }
 
-  // Silos: the person's own (Settings, Silos). A connection, a link and a space are in one; a level
-  // that never reaches a silo cannot be put in it (`trust.most_role`).
+  // Silos: the person's own (Settings, Silos). A space is in one; a connection or a link reaches the
+  // silos ticked for it (`trust.reaches`).
   function silos() { return (S && S.silos && S.silos.length) ? S.silos : [{ key: 'work', name: 'Work' }, { key: 'personal', name: 'Personal' }]; }
   function siloName(k) { var x = silos().filter(function (s) { return s.key === k; })[0]; return x ? x.name : (k ? k : 'no'); }
-  function reaches(level, key) { return !((level === 'family' && key === 'work') || (level === 'colleague' && key === 'personal')); }
-  function fillSilo(sel, chosen, level, none) {
+  // A space's silo: one of the person's own, or none.
+  function fillSilo(sel, chosen) {
     if (!sel || document.activeElement === sel) return sel ? sel.value : '';
     clear(sel);
-    if (none) sel.appendChild(el('option', { value: '', text: 'No silo' }));
-    silos().forEach(function (x) {
-      var ok = reaches(level, x.key);
-      var o = el('option', { value: x.key, text: x.name + (ok ? '' : ' (not for ' + levelWord(level) + ')') });
-      o.disabled = !ok; sel.appendChild(o);
-    });
-    if (chosen && !silos().some(function (x) { return x.key === chosen; }) && !none) chosen = '';
-    if (!none && (!chosen || !reaches(level, chosen))) {
-      var first = silos().filter(function (x) { return reaches(level, x.key) && x.key === 'personal'; })[0] || silos().filter(function (x) { return reaches(level, x.key); })[0];
-      chosen = first ? first.key : '';
-    }
-    sel.value = chosen;
-    return chosen;
-  }
-  function levelSays(id) {
-    var l = (S.levels || []).filter(function (x) { return x.id === id; })[0];
-    return l ? l.word + ': ' + l.says + ' ' + (l.reaches || '') + '.' : '';
+    sel.appendChild(el('option', { value: '', text: 'No silo' }));
+    silos().forEach(function (x) { sel.appendChild(el('option', { value: x.key, text: x.name })); });
+    sel.value = silos().some(function (x) { return x.key === chosen; }) ? chosen : '';
+    return sel.value;
   }
 
   // Invite a Rouh: one box that finds exactly one Rouh (an email, a name, an address), or nothing.
   var F = { picked: null, asked: '', timer: 0 };
   function lengthChosen() { var r = document.querySelector('input[name="lv-length"]:checked'); return r ? r.value : '1m'; }
+  var EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
+  function typedEmail() {
+    var t = $('newFor').hidden ? '' : $('newFor').value.trim();
+    return F.picked ? (F.email || '') : (EMAIL.test(t) ? t : '');
+  }
   function drawForm() {
-    var level = $('newTrust').value, was = $('newSide').value;
-    var silo = fillSilo($('newSide'), was || 'personal', level, false);
-    $('trustSays').textContent = levelSays(level);
-    $('siloSays').textContent = 'Its Rouh only ever sees live spaces in your ' + siloName(silo) + ' silo.' +
-      (was && was !== silo ? ' Moved from ' + siloName(was) + ': ' + levelWord(level) + ' never reaches it.' : '');
-    Array.prototype.forEach.call(document.querySelectorAll('#lv-levels tbody tr'), function (tr) { tr.className = tr.getAttribute('data-id') === level ? 'on' : ''; });
+    if (!L.pick && S && S.abilities) {
+      L.pick = accessPicker(KNOWN, ['personal'], 'new');
+      clear($('access')).appendChild(L.pick.el);
+      L.bringPick = accessPicker(KNOWN, ['personal'], 'bring', function () { $('bringSays').textContent = canSaid(L.bringPick.value().can, L.bringPick.value().silos); });
+      clear($('bringPicker')).appendChild(L.bringPick.el);
+      $('bringSays').textContent = canSaid(KNOWN, ['personal']);
+    }
     var len = lengthChosen(), p = F.picked;
     $('until').hidden = len !== 'date';
-    var ask = !!(p && !p.connected);
-    $('length').closest('fieldset').hidden = ask;
     $('lengthSays').textContent = len === 'never' ? 'No expiry. It still works once: the first Rouh to use it connects, then it stops.'
       : len === 'date' ? 'Works once, until the end of the day you pick.'
-      : 'Works once, within ' + { '1m': '1 month', '3m': '3 months', '6m': '6 months', '1y': '1 year' }[len] + '.';
+      : 'The link works once, within ' + { '1m': '1 month', '3m': '3 months', '6m': '6 months', '1y': '1 year' }[len] + '. What it lets their Rouh do lasts until you change it or cut it.';
+    var on = $('byMail').checked, mail = typedEmail();
+    $('mailBox').hidden = !on || !!mail;
+    var M = (S && S.mail) || {};
+    if (M.why && !L.mailOffSaid) { L.mailOffSaid = true; $('byMail').checked = false; on = false; }
+    $('byMail').disabled = !!M.why;
+    $('mailSays').textContent = M.why ? 'Email is off: ' + M.why + ' Invite gives you the link, with Copy and its QR code, to send them yourself.'
+      : !on ? 'You get the link, with Copy and its QR code, and send it to them yourself.'
+      : M.why ? 'It cannot be emailed now: ' + M.why + ' Invite gives you the link to send yourself.'
+      : 'It goes from ' + (M.from || 'your own email') + (mail ? ' to ' + mail : '') + ', with the link, what it lets their Rouh do, and how to open it.';
+    if (M.why) $('mailBox').hidden = true;
     var make = $('makeLink');
-    make.textContent = p && p.connected ? shortName(p.name) + ' is connected already' : ask ? 'Ask ' + shortName(p.name) + ' to connect' : 'Make a connect link';
+    make.textContent = p && p.connected ? shortName(p.name) + ' is connected already' : 'Invite';
     make.disabled = !!(p && p.connected);
-    $('makeFor').hidden = !ask;
+    $('makeFor').hidden = !(p && !p.connected);
     var old = p && (S.invites || []).filter(function (i) { return i.state === 'waiting' && i.for_label === p.label; })[0];
-    $('forSaid').textContent = !p ? 'An email, a Rouh’s name such as amber-fern, or its address. Leave it empty for a link anyone can use once.'
-      : p.connected ? 'Change its level or silo under Your connections.'
-      : 'Its person says yes on their own Live page; it lasts until they answer.' + (old ? ' This replaces the invite you sent it on ' + day(old.created_at) + '.' : '');
+    $('forSaid').hidden = false;
+    $('forSaid').textContent = !p ? 'Left empty, it makes a link anyone can use once.'
+      : p.connected ? 'Change what it may do under Your connections.'
+      : 'The link works only for ' + shortName(p.name) + '’s Rouh.' + (old ? ' It replaces the invite you sent it on ' + day(old.created_at) + '.' : '');
     // One primary press a view: the form's, unless something waits on the person.
     make.className = 'ctl' + (make.disabled || L.waiting ? '' : ' lv-go');
   }
@@ -444,7 +496,8 @@
     return { shut: shut };
   }
   function pick(m) {
-    F.picked = m;
+    var typed = $('newFor').value.trim();
+    F.picked = m; F.email = EMAIL.test(typed) ? typed : '';
     $('newFor').value = ''; $('newFor').hidden = true;
     var c = clear($('forPicked')); c.hidden = false;
     c.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(m.name) }));
@@ -455,23 +508,11 @@
     $('makeLink').focus();
   }
   function unpick(focus) {
-    F.picked = null; $('forPicked').hidden = true; clear($('forPicked'));
+    F.picked = null; F.email = ''; $('forPicked').hidden = true; clear($('forPicked'));
     $('newFor').hidden = false; $('newFor').value = '';
     drawForm();
     if (focus) $('newFor').focus();
   }
-  function drawLevels() {
-    var box = clear($('levels'));
-    var tb = el('tbody');
-    (S.levels || []).forEach(function (l) {
-      var tr = el('tr', { 'data-id': l.id }, [el('th', { scope: 'row', text: l.word }), el('td', { text: l.says }), el('td', { text: l.reaches || '' })]);
-      tb.appendChild(tr);
-    });
-    box.appendChild(el('table', {}, [el('caption', { class: 'lv-sr', text: 'The five trust levels side by side' }),
-      el('thead', {}, [el('tr', {}, [el('th', { scope: 'col', text: 'Level' }), el('th', { scope: 'col', text: 'What its Rouh may do' }), el('th', { scope: 'col', text: 'Silos' })])]), tb]));
-    drawForm();
-  }
-
   function drawOff() {
     var st = S.settings || {};
     $('strangers').checked = !!st.strangers;
@@ -596,37 +637,63 @@
     $('briefNone').hidden = !!sel.options.length;
   }
 
-  function makeLink(onlyFor) {
-    var p = F.picked, level = $('newTrust').value, silo = $('newSide').value;
+  function shownResult(got, emailed) {
+    var r = clear($('result')); r.hidden = false;
+    if (emailed && got.emailed) r.appendChild(el('strong', { text: 'Emailed to ' + got.emailed + ', from your own email.' }));
+    else {
+      r.appendChild(el('strong', { text: got.email_failed ? 'Made, but not emailed: ' + got.email_failed + ' Send the link yourself.' : 'Link made. Send it to them yourself.' }));
+      if (got.link) {
+        r.appendChild(el('div', { class: 'lv-linkbox', text: got.link }));
+        var q = el('div', { class: 'lv-qr', role: 'img', 'aria-label': 'The link as a QR code', hidden: true });
+        q.innerHTML = got.qr || '';
+        var qb = btn('QR code', '', function () { q.hidden = !q.hidden; qb.textContent = q.hidden ? 'QR code' : 'Hide QR code'; qb.setAttribute('aria-expanded', q.hidden ? 'false' : 'true'); }, { 'aria-expanded': 'false' });
+        r.appendChild(el('div', { class: 'lv-acts', style: 'grid-column:auto;margin:0' }, [btn('Copy link', '', function () { copy(got.link); }), got.qr ? qb : null]));
+        r.appendChild(q);
+      }
+    }
+    r.appendChild(el('span', { class: 'lv-sub', text: 'It is in Invites sent. Invite the next person above.' }));
+  }
+  function makeLink(direct) {
+    var p = F.picked, v = L.pick ? L.pick.value() : { can: KNOWN, silos: ['personal'] };
+    if (!v.silos.length) { toast('Choose at least one silo it may see.'); return; }
     var done = function (id, words) {
       // Only Who is cleared: the next person is often invited the same way.
-      unpick(false); L.fresh = id; L.qr = typeof id === 'number' ? id : L.qr; toast(words);
+      unpick(false); $('mailTo').value = ''; L.fresh = id; toast(words);
       load().then(function () { var r = document.querySelector('[data-invite="' + id + '"]'); if (r && r.scrollIntoView && window.innerWidth < 760) r.scrollIntoView({ block: 'nearest' }); });
       $('newFor').focus({ preventScroll: true });
     };
-    $('makeLink').disabled = true;
-    var after = function () { $('makeLink').disabled = false; drawForm(); };
-    if (p && !p.connected && !onlyFor) {
-      API.post('/api/link/connect', { address: p.address, trust: level, silo: silo }).then(function (got) {
-        done('ask:' + got.label, got.state === 'connected' ? 'Connected to ' + got.name + '.' : 'Asked ' + shortName(got.name) + ' to connect. It is in Invites sent until its person answers.');
-      }).catch(fail).then(after);
+    if (p && !p.connected && direct) {
+      $('makeLink').disabled = true;
+      API.post('/api/link/connect', { address: p.address, can: v.can, silos: v.silos }).then(function (got) {
+        $('result').hidden = true;
+        done('ask:' + got.label, got.state === 'connected' ? 'Connected to ' + got.name + '.' : 'Asked ' + shortName(got.name) + '’s Rouh to connect. It is in Invites sent until its person answers.');
+      }).catch(fail).then(function () { $('makeLink').disabled = false; drawForm(); });
       return;
     }
-    var len = lengthChosen(), body = { trust: level, silo: silo };
+    var on = $('byMail').checked, mail = typedEmail() || $('mailTo').value.trim();
+    if (on && S.mail && S.mail.why && !EMAIL.test(mail)) on = false;
+    if (on && !EMAIL.test(mail)) { toast(mail ? '“' + mail + '” is not an email address.' : 'Give their email, or turn Send invite by email off.'); $('mailTo').hidden = false; $('mailBox').hidden = false; $('mailTo').focus(); return; }
+    var len = lengthChosen(), body = { can: v.can, silos: v.silos };
     if (len === 'never') body.never = true;
     else if (len === 'date') {
-      var v = $('until').value;
-      if (!v) { toast('Pick the date it stops working first.'); $('until').focus(); after(); return; }
-      body.until = new Date(v + 'T23:59:59').getTime() / 1000;
+      var d = $('until').value;
+      if (!d) { toast('Pick the date it stops working first.'); $('until').focus(); return; }
+      body.until = new Date(d + 'T23:59:59').getTime() / 1000;
     } else body.length = len;
     if (p) { body.for_label = p.label; body.for_name = p.name; }
+    if (on) body.email = mail;
+    // Mail cannot go from this Rouh: an address typed in Who still names the invite, marked not emailed.
+    else if (S.mail && S.mail.why && EMAIL.test(typedEmail())) body.email = typedEmail();
+    $('makeLink').disabled = true;
     API.post('/api/link/invite', body).then(function (got) {
-      done(got.id, 'Link made. It is in Invites sent, with its QR code.');
-    }).catch(fail).then(after);
+      if ((!on || got.email_failed) && got.link && navigator.clipboard) navigator.clipboard.writeText(got.link).then(function () { got.copied = true; var c = $('result').querySelector('strong'); if (c) c.textContent += ' The link is copied.'; }, function () {});
+      shownResult(got, on);
+      done(got.id, on ? (got.emailed ? 'Invite emailed to ' + got.emailed + '.' : 'Invite made, but not emailed.') : 'Link made. It is in Invites sent.');
+    }).catch(fail).then(function () { $('makeLink').disabled = false; drawForm(); });
   }
 
   function connectAddress(address) {
-    API.post('/api/link/connect', { address: address, trust: 'known', silo: 'personal' }).then(function (p) {
+    API.post('/api/link/connect', { address: address, can: KNOWN, silos: ['personal'] }).then(function (p) {
       toast(p.state === 'connected' ? 'Connected to ' + p.name + '.' : 'Asked ' + p.name + '; waiting for its person.'); load();
     }).catch(fail);
   }
@@ -660,21 +727,14 @@
     L.wired = true;
     $('makeLink').addEventListener('click', function () { makeLink(false); });
     $('makeFor').addEventListener('click', function () { makeLink(true); });
-    $('newTrust').addEventListener('change', drawForm);
-    $('newSide').addEventListener('change', drawForm);
+    $('byMail').addEventListener('change', drawForm);
+    $('newFor').addEventListener('input', drawForm);
     Array.prototype.forEach.call(document.querySelectorAll('input[name="lv-length"]'), function (r) {
       r.addEventListener('change', function () { drawForm(); if (r.value === 'date') $('until').focus(); });
     });
     var d = new Date(); $('until').min = d.toISOString().slice(0, 10);
     d.setFullYear(d.getFullYear() + 5); $('until').max = d.toISOString().slice(0, 10);
     finder($('newFor'), $('forDrop'), pick);
-    $('compare').addEventListener('click', function () {
-      var box = $('levels'), open = box.hidden;
-      if (open) drawLevels();
-      box.hidden = !open;
-      this.setAttribute('aria-expanded', open ? 'true' : 'false');
-      this.textContent = open ? 'Hide the comparison' : 'Compare the five levels';
-    });
     $('sentToggle').addEventListener('click', function () { L.showSent = !L.showSent; drawInvites(); });
     $('endedToggle').addEventListener('click', function () { L.showEnded = !L.showEnded; drawSpaces(); });
     $('cutToggle').addEventListener('click', function () { L.showCut = !L.showCut; drawPeers(); });
@@ -682,7 +742,9 @@
       ev.preventDefault();
       var link = $('bringLink').value.trim(); if (!link) return;
       $('bringGo').disabled = true;
-      API.post('/api/link/accept', { link: link, trust: $('bringTrust').value }).then(function (p) {
+      var v = L.bringPick ? L.bringPick.value() : { can: KNOWN, silos: ['personal'] };
+      if (!v.silos.length) { toast('Choose at least one silo their Rouh may see.'); return; }
+      API.post('/api/link/accept', { link: link, can: v.can, silos: v.silos }).then(function (p) {
         $('bringLink').value = ''; L.accept = ''; toast('Connected to ' + p.name + '.'); load();
       }).catch(fail).then(function () { $('bringGo').disabled = false; });
     });

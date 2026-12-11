@@ -728,9 +728,10 @@ def invite(org: str, sid: str, label: str, role: str = "editor") -> dict:
     peer = peers.peer_row(org, label)
     if peer is None or peer.state != "connected":
         raise peers.Problem("Connect to that Rouh first.")
-    cap = trust.most_role(peer.trust, row.silo, peer.silo)
+    cap = trust.most_role(peer, row.silo)
     if not cap:
-        raise peers.Problem(f"{peer.name} is on the other side (Work and Personal stay apart), so it cannot be in this space.")
+        raise peers.Problem(f"{peer.name} was not given this space's silo, so it cannot be in this space. "
+                            "Give it that silo under Your connections first.")
     role = trust.role_at_most(role, cap)
     members = members_of(row)
     most = _me.settings(org)["most_members"]
@@ -765,9 +766,9 @@ def _space_invite(ctx, form) -> dict:
     # the space is in the silo this connection is in.
     their = str(form.get("silo") or "")
     their = their if their in ("work", "personal") else ""
-    cap = trust.most_role(ctx.peer.trust, their, ctx.peer.silo)
+    cap = trust.most_role(ctx.peer, their)
     if not cap:
-        raise limits.No("That space is in another silo here (Work and Personal stay apart).")
+        raise limits.No("That space is in a silo this Rouh's person did not give you.")
     now = _now()
     row = _row(ctx.org, form["space_id"])
     if row is not None and row.mine:
@@ -830,9 +831,9 @@ def _space_join(ctx, form) -> dict:
     me = [m for m in members if m["label"] == ctx.peer.label]
     if not me:
         raise limits.No("You were not asked into that space.")
-    cap = trust.most_role(ctx.peer.trust, row.silo, ctx.peer.silo)
+    cap = trust.most_role(ctx.peer, row.silo)
     if not cap:
-        raise limits.No("That space is on the other side.")
+        raise limits.No("That space is in a silo its person did not give you.")
     for m in members:
         if m["label"] == ctx.peer.label:
             m["state"] = "joined"
@@ -937,7 +938,7 @@ def connection_changed(org: str, label: str) -> None:
             for m in members:
                 if m["label"] != label or m.get("state") not in ("joined", "invited"):
                     continue
-                cap = "" if peer is None or peer.state != "connected" else trust.most_role(peer.trust, row.silo, peer.silo)
+                cap = "" if peer is None or peer.state != "connected" else trust.most_role(peer, row.silo)
                 new = trust.role_at_most(m.get("role", "viewer"), cap) if cap else ""
                 if not new:
                     m["state"] = "removed"

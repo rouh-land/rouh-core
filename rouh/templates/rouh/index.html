@@ -4698,27 +4698,20 @@ with {% asset %}, which gives it its hashed address.
                 <div class="lv-col">
                   <section class="lv-sec" aria-labelledby="lv-connectH">
                     <header><h3 id="lv-connectH">Invite a Rouh</h3></header>
-                    <p class="lv-note">Each invite lets one Rouh connect to yours. Choose how far you trust it; you can change that later.</p>
                     <div class="lv-finder">
-                      <label for="lv-newFor">Who is it for? (optional)</label>
+                      <label for="lv-newFor">Who is it for?</label>
                       <div class="lv-fbox">
                         <input id="lv-newFor" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
-                               aria-expanded="false" aria-controls="lv-forDrop" placeholder="Email, name or address">
+                               aria-expanded="false" aria-controls="lv-forDrop" placeholder="Email or Rouh name">
                         <div id="lv-forDrop" class="lv-drop" role="listbox" aria-label="The Rouh that matches" hidden></div>
                       </div>
                       <div id="lv-forPicked" class="lv-chip" hidden></div>
                       <p class="lv-note" id="lv-forSaid"></p>
                     </div>
-                    <div class="lv-row-f lv-top">
-                      <div class="lv-grow"><label for="lv-newTrust">Trust it as</label>
-                        <select id="lv-newTrust"><option value="known">Known</option><option value="colleague">Colleague</option><option value="family">Family</option><option value="delegate">Delegate</option></select>
-                        <p class="lv-says" id="lv-trustSays"></p>
-                        <button id="lv-compare" class="lv-textbtn" type="button" aria-expanded="false" aria-controls="lv-levels">Compare the five levels</button></div>
-                      <div class="lv-grow"><label for="lv-newSide">Silo</label>
-                        <select id="lv-newSide"></select>
-                        <p class="lv-says" id="lv-siloSays"></p></div>
-                    </div>
-                    <div id="lv-levels" class="lv-levels" hidden></div>
+                    {% comment %} Petar, 11 December 2026: "two columns ... what this person is allowed to do ...
+                         which silos (multiselect)" in place of the five levels (`accessPicker` in live.js). {% endcomment %}
+                    <div id="lv-access"></div>
+                    <div class="lv-pair">
                     <fieldset class="lv-for">
                       <legend>Good for</legend>
                       <div class="lv-seg" id="lv-length">
@@ -4733,10 +4726,18 @@ with {% asset %}, which gives it its hashed address.
                       <input id="lv-until" type="date" hidden>
                       <p class="lv-says" id="lv-lengthSays"></p>
                     </fieldset>
-                    <div class="lv-acts">
-                      <button id="lv-makeLink" class="ctl" type="button">Make a connect link</button>
-                      <button id="lv-makeFor" class="ctl lv-quiet" type="button" hidden>Make a link only it can use</button>
+                    <div class="lv-mail">
+                      <label class="lv-toggle"><input id="lv-byMail" type="checkbox" checked><span>Send invite by email</span></label>
+                      <div id="lv-mailBox"><label for="lv-mailTo">Their email</label>
+                        <input id="lv-mailTo" type="email" autocomplete="off" placeholder="name@example.com"></div>
+                      <p class="lv-says" id="lv-mailSays"></p>
                     </div>
+                    </div>
+                    <div class="lv-acts">
+                      <button id="lv-makeLink" class="ctl" type="button">Invite</button>
+                      <button id="lv-makeFor" class="ctl lv-quiet" type="button" hidden>Ask its Rouh directly</button>
+                    </div>
+                    <div id="lv-result" class="lv-result" role="status" hidden></div>
                   </section>
                   <section class="lv-sec" aria-labelledby="lv-sentH">
                     <header><h3 id="lv-sentH">Invites sent</h3><span class="lv-sub" id="lv-sentCount"></span></header>
@@ -4761,9 +4762,9 @@ with {% asset %}, which gives it its hashed address.
                     <form id="lv-bring" class="lv-form">
                       <div><label for="lv-bringLink">Their connect link</label>
                         <input id="lv-bringLink" type="url" placeholder="https://their-rouh.rouh.is/link/join/..."></div>
-                      <div class="lv-row-f"><div class="lv-grow"><label for="lv-bringTrust">Trust it as</label>
-                        <select id="lv-bringTrust"><option value="known">Known</option><option value="colleague">Colleague</option><option value="family">Family</option></select></div>
-                        <button id="lv-bringGo" class="ctl" type="submit">Connect</button></div>
+                      <details class="lv-bringAccess"><summary>What their Rouh may do here: <span id="lv-bringSays"></span></summary>
+                        <div id="lv-bringPicker"></div></details>
+                      <div class="lv-row-f"><button id="lv-bringGo" class="ctl" type="submit">Connect</button></div>
                     </form>
                   </section>
                   <section class="lv-sec" aria-labelledby="lv-contactH">

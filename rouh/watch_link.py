@@ -25,7 +25,7 @@ because there is only one side.
   email (the open network) is not used: it only ever gives a stranger's request to connect.
 - *Trusted by the connection.* Every message is Rouh Link's envelope: locked to the other Rouh, signed
   by this one's daily key, checked on the way in by signature, by the connection's trust level
-  (`watch.*` are Known and up, `trust.py`) and by its fixed form (`forms.py`), before anything here
+  (`watch.*` come with its Propose ability, `trust.py`) and by its fixed form (`forms.py`), before anything here
   reads it. The share there names the connection it was given to (`PageGuest.via` is
   ``rouh:<label>``), so a call is answered only for the share given to the Rouh that makes it.
 - *Never read by a model.* What the other Rouh sends is data: the keeper reads a call against a fixed
@@ -123,11 +123,11 @@ def _contact_ids(user_id: str, org_id: str, email: str) -> list[str]:
 
 
 def usable(peer) -> bool:
-    """A connection a list may go to: connected, Known or more, and not on the Work side."""
+    """A connection a list may go to: connected, may propose, and given the Personal silo."""
     from rouh.link import trust
 
-    return bool(peer is not None and peer.state == "connected" and trust.rank(peer.trust) >= trust.rank("known")
-                and trust.silo_ok("personal", peer.silo or "") and peer.label)
+    return bool(peer is not None and peer.state == "connected" and "propose" in trust.can_of(peer)
+                and trust.reaches(peer, "personal") and peer.label)
 
 
 def rouh_for(who, email: str):
@@ -157,7 +157,7 @@ def rouh_by_contact(who, contact_ids) -> dict:
 
 
 def connected(org: str) -> int:
-    """How many Rouhs a list could go to straight from here: connected, Known or more, not Work-side."""
+    """How many Rouhs a list could go to straight from here: connected, may propose, given the Personal silo."""
     from rouh.models import LinkPeer
 
     return sum(1 for p in LinkPeer.objects.filter(org_id=str(org), state="connected") if usable(p))
@@ -375,8 +375,8 @@ def _offered(ctx, form: dict) -> dict:
     from rouh.link import trust
     from rouh.models import WatchAway
 
-    if not trust.silo_ok("personal", ctx.peer.silo or ""):
-        return {"ok": False, "error": "This connection is on the Work side; a watch list is Personal."}
+    if not trust.reaches(ctx.peer, "personal"):
+        return {"ok": False, "error": "This connection was not given the Personal silo; a watch list is Personal."}
     now = _now()
     row, made = WatchAway.objects.get_or_create(org_id=str(ctx.org), peer_label=ctx.peer.label, token=form["token"],
                                                 defaults={"created_at": now, "updated_at": now})

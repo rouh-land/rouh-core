@@ -81,8 +81,8 @@ def give(org: str, label: str, *, what: str = "meetings", given_limits: dict | N
     peer = peers.peer_row(org, label)
     if peer is None or peer.state != "connected":
         raise peers.Problem("Connect to that Rouh first.")
-    if peer.trust != "delegate":
-        raise peers.Problem(f"Trust {peer.name} as Delegate first; a grant is only for a delegate.")
+    if "decide" not in trust.can_of(peer):
+        raise peers.Problem(f"Tick Decide for you on {peer.name} first; a grant is only for a Rouh that may decide for you.")
     if what not in WHAT:
         raise peers.Problem("A grant is for meetings, for now.")
     me = _me.me(org)
@@ -183,8 +183,8 @@ async def _decide(ctx, form) -> dict:
         org_id=ctx.org, grant_id=form["grant_id"], direction="out", peer_label=ctx.peer.label).first())
     if row is None or not active(row):
         raise limits.No("There is no grant in force for that.")
-    if trust.valid(ctx.peer.trust) != "delegate":
-        raise limits.No("That Rouh is no longer trusted as a delegate.")
+    if "decide" not in trust.can_of(ctx.peer):
+        raise limits.No("That Rouh may no longer decide for its person.")
     sid = form["space_id"]
     live = await spaces.get(ctx.org, sid)
     prop = live.doc["proposals"].get(form["proposal"])

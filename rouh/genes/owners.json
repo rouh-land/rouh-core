@@ -3580,6 +3580,8 @@
     "rouh/link/finder.py",
     "rouh/selfcheck/connect_links.py",
     "designs/live-invites/**",
+    "designs/live-access/**",
+    "rouh/link/invite_mail.py",
     "rouh/link/doc.py",
     "rouh/link/htmldoc.py",
     "rouh/link/cursors.py",

@@ -320,8 +320,9 @@ async def _state(me) -> dict:
 
     org = str(me.org_id)
     born = await sync_to_async(_me.born)(org)
-    out = {"born": born, "levels": [{"id": k, "word": trust.WORDS[k], "says": trust.SAYS[k], "reaches": trust.REACHES[k]}
-                                    for k in trust.LEVELS],
+    out = {"born": born, "abilities": [{"id": k, "word": trust.ABILITY[k][0], "says": trust.ABILITY[k][1],
+                                        "needs": list(trust.NEEDS.get(k, ()))} for k in trust.ABILITIES],
+           "from_level": {k: list(v) for k, v in trust.FROM_LEVEL.items()},
            "silos": await sync_to_async(_silos_of)(me)}
     if not born:
         return out
@@ -336,6 +337,10 @@ async def _state(me) -> dict:
         "grants": await sync_to_async(_grants.listing)(org),
         "handoffs": await sync_to_async(_handoff.listing)(org),
     })
+    from rouh.link import invite_mail
+
+    mail = await invite_mail.ready(me, who_.address)
+    out["mail"] = {"from": mail.get("from", ""), "why": mail.get("why", "")}
     return out
 
 
@@ -344,17 +349,35 @@ async def api_state(request):
     return await _guard(request, lambda me, b: _state(me))
 
 
+def _access_in(b: dict) -> dict:
+    """What the person ticked, from a request: ``can`` and ``silos`` lists; or an older caller's
+    ``trust`` and ``silo``."""
+    if isinstance(b.get("can"), list):
+        return {"can": [str(x) for x in b["can"]][:12], "silos": [str(x) for x in (b.get("silos") or [])][:20]}
+    return {"trust_level": str(b.get("trust") or "known"), "silo": str(b.get("silo") or "")}
+
+
 @only("POST")
 async def api_invite(request):
-    from rouh.link import peers
+    """Invite: a connect link, and with ``email`` the link emailed from the person's own mail
+    (`rouh/link/invite_mail.py`). The link is made first and kept whatever the email does."""
+    from rouh.link import invite_mail, peers
 
     async def go(me, b):
         until = b.get("until")
-        return await sync_to_async(peers.invite)(str(me.org_id), trust_level=str(b.get("trust") or "known"),
-                                                 silo=str(b.get("silo") or ""), for_label=str(b.get("for_label") or ""),
-                                                 for_name=str(b.get("for_name") or ""), note=str(b.get("note") or ""),
-                                                 length=str(b.get("length") or "1m"), never=bool(b.get("never")),
-                                                 until=float(until) if until else None)
+        email = str(b.get("email") or "").strip()
+        if email:
+            try:
+                invite_mail.address(email)
+            except invite_mail.NotSent:
+                raise peers.Problem(f"“{email[:80]}” is not one email address. Check it, or turn Send invite by email off.") from None
+        got = await sync_to_async(peers.invite)(str(me.org_id), **_access_in(b), for_label=str(b.get("for_label") or ""),
+                                                for_name=str(b.get("for_name") or ""), note=str(b.get("note") or ""),
+                                                length=str(b.get("length") or "1m"), never=bool(b.get("never")),
+                                                until=float(until) if until else None)
+        if email:
+            got.update(await peers.email_invite(me, got["id"], email))
+        return got
     return await _guard(request, go)
 
 
@@ -383,8 +406,8 @@ async def api_accept(request):
     from rouh.link import peers
 
     async def go(me, b):
-        return await peers.accept(str(me.org_id), str(b.get("link") or ""), trust_level=str(b.get("trust") or "known"),
-                                  silo=str(b.get("silo") or ""), contact_id=str(b.get("contact_id") or ""))
+        return await peers.accept(str(me.org_id), str(b.get("link") or ""), **_access_in(b),
+                                  contact_id=str(b.get("contact_id") or ""))
     return await _guard(request, go)
 
 
@@ -393,23 +416,23 @@ async def api_connect(request):
     from rouh.link import peers
 
     async def go(me, b):
-        return await peers.connect_address(str(me.org_id), str(b.get("address") or ""),
-                                           trust_level=str(b.get("trust") or "known"), silo=str(b.get("silo") or ""),
+        return await peers.connect_address(str(me.org_id), str(b.get("address") or ""), **_access_in(b),
                                            contact_id=str(b.get("contact_id") or ""))
     return await _guard(request, go)
 
 
 @only("POST")
 async def api_peer(request, label: str):
-    """One press on a connection: trust, side, cut, block, unblock, say yes to a request."""
+    """One press on a connection: what it may do and where, cut, block, unblock, say yes to a request."""
     from rouh.link import peers
 
     async def go(me, b):
         org, act = str(me.org_id), str(b.get("act") or "")
+        if act == "access":
+            a = _access_in(b)
+            return await sync_to_async(peers.set_access)(org, label, a.get("can"), a.get("silos"))
         if act == "trust":
             return await sync_to_async(peers.set_trust)(org, label, str(b.get("level") or "known"))
-        if act == "silo":
-            return await sync_to_async(peers.set_silo)(org, label, str(b.get("silo") or ""))
         if act == "cut":
             return await sync_to_async(peers.cut)(org, label)
         if act == "block":
@@ -417,8 +440,9 @@ async def api_peer(request, label: str):
         if act == "unblock":
             return await sync_to_async(peers.unblock)(org, label)
         if act == "yes":
-            return await sync_to_async(peers.accept_request)(org, label, str(b.get("level") or "known"),
-                                                             str(b.get("silo") or ""))
+            a = _access_in(b)
+            return await sync_to_async(peers.accept_request)(org, label, a.get("trust_level") or str(b.get("level") or "known"),
+                                                             a.get("silo") or "", can=a.get("can"), silos=a.get("silos"))
         if act == "contact":
             return await sync_to_async(peers.link_contact)(org, label, str(b.get("contact_id") or ""))
         raise peers.Problem("What should happen to that connection?")

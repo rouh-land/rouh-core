@@ -1033,7 +1033,7 @@
       $('inviteWho').value = ok ? m.label : '';
       $('inviteGo').disabled = !ok;
       $('inviteSaid').textContent = !m ? 'A connected Rouh’s name, its address, or its person’s email.'
-        : ok ? 'It joins as at most what its trust level allows: Known and Stranger comment, Colleague and Family edit in their silo.'
+        : ok ? 'It joins as at most what you let its Rouh do on Live: Edit to edit, Comment to comment, and only in a silo you gave it.'
         : 'Not connected yet: invite it on Live first.';
     } });
   }

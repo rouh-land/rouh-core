@@ -1,7 +1,8 @@
 """Connecting two Rouhs, and how far each trusts the other.
 
-Three ways in, each ending in a connection with a trust level on each side, chosen by that side's
-person:
+Three ways in, each ending in a connection on each side with what the other Rouh may do there and in
+which of that person's silos (`trust.py`: abilities and silos, the person's own choice; five named
+levels until 11 December 2026):
 
 1. **A link or a QR code.** One person makes a connect link (`invite`): ``<address>/link/join/<secret>``,
    good once, for a month unless the person picks another length, a date or no expiry, optionally for
@@ -14,7 +15,7 @@ person:
    that person's contact too, and otherwise asks its person (a request on the Live page).
 3. **A stranger's Rouh** (phase 4), only while the owner's strangers switch is on.
 
-Lowering a level or cutting a connection is one press (`set_trust`, `cut`), takes effect at once
+Changing what a connection may do or where, or cutting it, is one press (`set_access`, `cut`), takes effect at once
 here (every message is checked against the row as it is now), and the other side is told.
 """
 from __future__ import annotations
@@ -106,9 +107,17 @@ def peer_row(org: str, label: str):
     return LinkPeer.objects.filter(org_id=org, label=label).first()
 
 
+def _access_shown(row) -> dict:
+    """What a row may do and where, as the page shows it: its abilities, and its silos ([] with
+    ``any_silo`` for a row made before, in no silo, which reaches every silo its level reached)."""
+    silos = trust.silos_of(row)
+    return {"can": trust.can_of(row), "silos": silos or [], "any_silo": silos is None,
+            "legacy_level": "" if silos is not None else trust.valid(row.trust)}
+
+
 def shown(row) -> dict:
     return {"label": row.label, "name": row.name, "address": row.address, "trust": row.trust,
-            "trust_word": trust.WORDS.get(row.trust, row.trust), "silo": row.silo, "state": row.state,
+            "trust_word": trust.WORDS.get(row.trust, row.trust), "silo": row.silo, **_access_shown(row), "state": row.state,
             "via": row.via, "contact_id": row.contact_id, "note": row.note,
             "since": row.created_at, "last_seen": row.last_seen_at}
 
@@ -146,7 +155,16 @@ def expiry(*, length: str = "", until: float | None = None, never: bool = False,
     return now + LENGTHS.get(length or "1m", INVITE_DAYS) * 86400
 
 
-def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: str = "", for_name: str = "",
+def chosen_access(can=None, silos=None, *, trust_level: str = "", silo: str = "") -> dict:
+    """The row fields for what the person ticked (`trust.access`). Abilities ticked with no silo are
+    refused: a connection in no silo could only ever be in a space in no silo."""
+    if can is not None and not [s for s in (silos or []) if str(s or "").strip()]:
+        raise Problem("Choose at least one silo it may see.")
+    return trust.access(can, silos, level=trust_level, silo=silo)
+
+
+def invite(org: str, *, trust_level: str = "known", silo: str = "", can: list | None = None,
+           silos: list | None = None, for_label: str = "", for_name: str = "",
            note: str = "", days: int | None = None, length: str = "", until: float | None = None,
            never: bool = False) -> dict:
     """A new connect link. The secret is in the link; its hash finds it, and it is kept sealed so its
@@ -160,9 +178,7 @@ def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: s
     me = _me.me(org)
     if not me.address:
         raise Problem("This Rouh has no address other Rouhs can reach yet (Anatomy, Your Rouh, Your Rouh’s URL).")
-    level = trust.valid(trust_level)
-    if not trust.most_role(level, silo, silo) and silo:
-        raise Problem(f"{trust.WORDS[level]} never reaches your {silo.capitalize()} silo. Choose another silo or level.")
+    got = chosen_access(can, silos, trust_level=trust_level, silo=silo)
     token = secrets.token_urlsafe(24)
     now = _now()
     ends = now + days * 86400 if days else expiry(length=length, until=until, never=never, now=now)
@@ -175,11 +191,11 @@ def invite(org: str, *, trust_level: str = "known", silo: str = "", for_label: s
 
         LinkPeer.objects.filter(org_id=org, label=for_label, state="waiting").update(
             state="cut", note="Replaced by a connect link made for it.", updated_at=now)
-    row = LinkInvite.objects.create(org_id=org, token_hash=_hash(token), trust=trust.valid(trust_level),
-                                    silo=silo[:40], for_label=for_label, for_name=for_name[:120], note=note[:200],
+    row = LinkInvite.objects.create(org_id=org, token_hash=_hash(token), trust=got["trust"], silo=got["silo"],
+                                    can=got["can"], silos=got["silos"], for_label=for_label, for_name=for_name[:120], note=note[:200],
                                     created_at=now, expires_at=ends, token_sealed=box().seal(token))
     link = f"{join_base(me.address)}/link/join/{token}"
-    words = f"Made a connect link at {trust.WORDS[row.trust]}"
+    words = f"Made a connect link: its Rouh may {trust.says(row.can, row.silos)}"
     words += f", for {for_name or for_label} only" if for_label else ""
     words += (f", good until {time.strftime('%d %B %Y', time.gmtime(ends))}" if ends else ", with no expiry")
     log.write(org, "invite", words + ".", peer=for_label)
@@ -218,7 +234,8 @@ def invite_row(r, address: str = "", *, now: float | None = None, with_qr: bool 
     state = invite_state(r, now)
     link = invite_link(r, address) if state == "waiting" else ""
     return {"id": r.id, "kind": "link", "trust": r.trust, "trust_word": trust.WORDS.get(r.trust, r.trust),
-            "silo": r.silo, "for_label": r.for_label, "for_name": r.for_name or r.for_label, "note": r.note,
+            "silo": r.silo, **_access_shown(r), "sent_to": r.sent_to, "sent_at": r.sent_at,
+            "send_failed": r.send_failed, "for_label": r.for_label, "for_name": r.for_name or r.for_label, "note": r.note,
             "created_at": r.created_at, "expires_at": r.expires_at, "used_at": r.used_at, "used_by": r.used_by,
             "withdrawn_at": r.withdrawn_at, "replaced_at": r.replaced_at, "state": state,
             "failed_at": r.failed_at if state == "waiting" else None, "failed_why": r.failed_why if state == "waiting" else "",
@@ -271,7 +288,8 @@ def invites(org: str) -> list[dict]:
            LinkInvite.objects.filter(org_id=org).order_by("-created_at")[:80]]
     for p in LinkPeer.objects.filter(org_id=org, state="waiting"):
         out.append({"id": f"ask:{p.label}", "kind": "ask", "trust": p.trust,
-                    "trust_word": trust.WORDS.get(p.trust, p.trust), "silo": p.silo, "for_label": p.label,
+                    "trust_word": trust.WORDS.get(p.trust, p.trust), "silo": p.silo, **_access_shown(p),
+                    "sent_to": "", "for_label": p.label,
                     "for_name": p.name, "created_at": p.updated_at or p.created_at, "expires_at": None,
                     "state": "waiting", "open": True, "kept": False, "link": "", "qr": "", "address": p.address})
     out.sort(key=lambda i: -(i.get("created_at") or 0))
@@ -295,6 +313,49 @@ def invite_for_token(org: str, token: str) -> dict | None:
             "used_by": r.used_by, "withdrawn_at": r.withdrawn_at, "state": state}
 
 
+async def email_invite(who, invite_id: int, to: str) -> dict:
+    """Email a connect link just made from the person's own mail (`invite_mail.py`), and write on it
+    where it went, or why it could not go: {"emailed": address} or {"email_failed": why}."""
+    import asyncio
+
+    from rouh.models import LinkInvite
+
+    from . import invite_mail
+
+    org = str(who.org_id)
+    row = await asyncio.to_thread(lambda: LinkInvite.objects.filter(org_id=org, id=invite_id).first())
+    if row is None:
+        raise Problem("That invite is gone.")
+    link = await asyncio.to_thread(invite_link, row)
+    names = await asyncio.to_thread(_silo_names, who, row.silos)
+    try:
+        if not link:
+            raise invite_mail.NotSent("Its link could not be read back to send it.")
+        went = await invite_mail.send(who, to, link=link, can_said=trust.says(row.can, names),
+                                      expires_at=row.expires_at, for_name=row.for_name or "")
+    except invite_mail.NotSent as exc:
+        why = str(exc)
+        await asyncio.to_thread(lambda: LinkInvite.objects.filter(id=row.id).update(
+            send_failed=why[:300], sent_to=str(to)[:254]))
+        await asyncio.to_thread(log.write, org, "invite", f"Could not email the connect link to {to}: {why}")
+        return {"email_failed": why, "sent_to": "", "send_failed": why}
+    now = _now()
+    await asyncio.to_thread(lambda: LinkInvite.objects.filter(id=row.id).update(sent_to=went, sent_at=now, send_failed=""))
+    await asyncio.to_thread(log.write, org, "invite", f"Emailed the connect link to {went}, from your own mail.")
+    return {"emailed": went, "sent_to": went, "sent_at": now, "send_failed": ""}
+
+
+def _silo_names(who, keys) -> list[str]:
+    """The person's own names for these silo keys (Settings, Silos), in their order."""
+    try:
+        from rouh import silos as _silos
+
+        mine = {x.key: x.name for x in _silos.of(who.user_id, who.org_id)}
+    except Exception:  # noqa: BLE001 - the keys, written as words
+        mine = {}
+    return [mine.get(k) or str(k).capitalize() for k in (keys or [])]
+
+
 def withdraw_invite(org: str, invite_id: int) -> None:
     from rouh.models import LinkInvite
 
@@ -316,7 +377,8 @@ def parse_link(link: str) -> tuple[str, str]:
     return f"{parts.scheme}://{parts.netloc}", token
 
 
-async def accept(org: str, link: str, *, trust_level: str = "known", silo: str = "", contact_id: str = "") -> dict:
+async def accept(org: str, link: str, *, trust_level: str = "known", silo: str = "", can: list | None = None,
+                 silos: list | None = None, contact_id: str = "") -> dict:
     """Bring another Rouh's connect link here: connect to it."""
     import asyncio
 
@@ -325,11 +387,13 @@ async def accept(org: str, link: str, *, trust_level: str = "known", silo: str =
     address, token = parse_link(link)
     if not dialable(address):
         raise Problem("That link does not point at a Rouh's public address.")
-    return await _say_hello(org, address, token=token, trust_level=trust_level, silo=silo,
+    got = chosen_access(can, silos, trust_level=trust_level, silo=silo)
+    return await _say_hello(org, address, token=token, got=got,
                             contact_id=contact_id, via="link", me_mod=_me, asyncio=asyncio)
 
 
 async def connect_address(org: str, address: str, *, trust_level: str = "known", silo: str = "",
+                          can: list | None = None, silos: list | None = None,
                           contact_id: str = "", via: str = "contact") -> dict:
     """Ask the Rouh at this address to connect, with no link: from a contact's "their Rouh" line."""
     import asyncio
@@ -339,7 +403,7 @@ async def connect_address(org: str, address: str, *, trust_level: str = "known",
     address = normal_address(address)
     if not dialable(address):
         raise Problem("That is not a Rouh's public address.")
-    got = await _say_hello(org, address, token="", trust_level=trust_level, silo=silo,
+    got = await _say_hello(org, address, token="", got=chosen_access(can, silos, trust_level=trust_level, silo=silo),
                            contact_id=contact_id, via=via, me_mod=_me, asyncio=asyncio)
     if got.get("label"):
         # Asking it replaces a link made for it and not used yet: one waiting invite to one Rouh.
@@ -369,7 +433,7 @@ def normal_address(text: str) -> str:
     return f"{p.scheme}://{p.netloc}"
 
 
-async def _say_hello(org, address, *, token, trust_level, silo, contact_id, via, me_mod, asyncio) -> dict:
+async def _say_hello(org, address, *, token, got, contact_id, via, me_mod, asyncio) -> dict:
     from rouh.models import LinkPeer
 
     me = await asyncio.to_thread(me_mod.me, org)
@@ -389,8 +453,8 @@ async def _say_hello(org, address, *, token, trust_level, silo, contact_id, via,
     def keep():
         LinkPeer.objects.update_or_create(org_id=org, label=part["label"], defaults=dict(
             name=f"{part['name']} ·{part['tag']}", address=dialable(part["address"] or address), card=part,
-            daily_key=part["daily_key"], link_key=part["link_key"], trust=trust.valid(trust_level),
-            silo=silo, state="waiting" if not token else "connected", via=via,
+            daily_key=part["daily_key"], link_key=part["link_key"], trust=got["trust"], silo=got["silo"],
+            can=got["can"], silos=got["silos"], state="waiting" if not token else "connected", via=via,
             contact_id=contact_id or (existing.contact_id if existing else ""),
             created_at=existing.created_at if existing else now, updated_at=now))
         return peer_row(org, part["label"])
@@ -398,17 +462,17 @@ async def _say_hello(org, address, *, token, trust_level, silo, contact_id, via,
     row = await asyncio.to_thread(keep)
     my_card = await asyncio.to_thread(_card.build, org)
     try:
-        got = await wire.ask(org, row, "hello", {"invite": token, "card": my_card,
-                                                 "trust_offered": row.trust})
+        said = await wire.ask(org, row, "hello", {"invite": token, "card": my_card,
+                                                  "trust_offered": row.trust})
     except wire.Refusal as exc:
         await asyncio.to_thread(lambda: LinkPeer.objects.filter(id=row.id).update(state="refused", note=str(exc.said)[:200]))
         raise Problem(f"{row.name} said no: {exc.said}") from None
     except wire.Unreachable:
         raise Problem("That Rouh did not answer. It may be off; try again later.") from None
-    state = "connected" if got.get("state") == "connected" else "waiting"
+    state = "connected" if said.get("state") == "connected" else "waiting"
     await asyncio.to_thread(lambda: LinkPeer.objects.filter(id=row.id).update(state=state, note="", updated_at=_now()))
     await asyncio.to_thread(log.write, org, "connect",
-                            (f"Connected to {row.name} at {trust.WORDS[row.trust]}, by {via}." if state == "connected"
+                            (f"Connected to {row.name}, by {via}: it may {trust.says(trust.can_of(row), row.silos)}." if state == "connected"
                              else f"Asked {row.name} to connect; waiting for its person."), peer=row.label)
     return shown(await asyncio.to_thread(peer_row, org, row.label))
 
@@ -484,6 +548,7 @@ def _hello_once(ctx, form) -> dict:
         existing = _noted_by_address(org, part)
     token = str(form.get("invite") or "")
     level, silo, via, state = "known", "", "contact", "asked"
+    can, silos = None, None
     inv = None
     if token:
         inv = LinkInvite.objects.filter(org_id=org, token_hash=_hash(token)).first()
@@ -498,9 +563,11 @@ def _hello_once(ctx, form) -> dict:
         if inv.for_label and inv.for_label != part["label"]:
             raise limits.No("That connect link was made for another Rouh. Ask its person for one made for yours.")
         level, silo, via, state = inv.trust, inv.silo, "link", "connected"
+        can, silos = trust.can_of(inv), trust.silos_of(inv) or []
     elif existing is not None and existing.state in ("waiting", "connected"):
         # Our person asked first (we said hello and are waiting), or this is a reconnect.
         level, silo, via, state = existing.trust, existing.silo, existing.via, "connected"
+        can, silos = list(existing.can or []), list(existing.silos or [])
     elif existing is not None and existing.state == "noted":
         level, via, state = "known", "contact", "connected"
     else:
@@ -516,12 +583,19 @@ def _hello_once(ctx, form) -> dict:
         note = identity.check(part)["said"][:600]
     from django.db import transaction
 
+    keep_theirs = existing is not None and existing.state == "connected"
+    if keep_theirs:
+        # Connected already: what it may do stays what the person chose for it.
+        access = {"trust": existing.trust, "can": list(existing.can or []), "silos": list(existing.silos or []),
+                  "silo": existing.silo}
+    else:
+        access = {"trust": level, "can": list(can or []), "silos": list(silos or []),
+                  "silo": existing.silo if existing is not None and existing.silo and not silos else silo}
     with transaction.atomic():
         LinkPeer.objects.update_or_create(org_id=org, label=part["label"], defaults=dict(
             name=f"{part['name']} ·{part['tag']}", address=dialable(part["address"]), card=part,
             daily_key=part["daily_key"], link_key=part["link_key"],
-            trust=existing.trust if existing is not None and existing.state == "connected" else level,
-            silo=existing.silo if existing is not None and existing.silo else silo, state=state, via=via,
+            trust=access["trust"], silo=access["silo"], can=access["can"], silos=access["silos"], state=state, via=via,
             **({"note": note} if note else {}),
             created_at=existing.created_at if existing is not None else now, updated_at=now, last_seen_at=now))
         if inv is not None and inv.used_at is None:
@@ -530,7 +604,8 @@ def _hello_once(ctx, form) -> dict:
             if not spent:
                 raise limits.No("That connect link was just used by another Rouh. Ask its person for a new one.")
     name = f"{part['name']} ·{part['tag']}"
-    log.write(org, "hello", f"{name} connected, by a connect link, at {trust.WORDS[level]}." if state == "connected"
+    log.write(org, "hello", f"{name} connected, by a connect link: it may {trust.says(can or trust.FROM_LEVEL[trust.valid(level)])}."
+              if state == "connected"
               else f"{name} asked to connect.", peer=part["label"])
     _tell_owner(org, f"{name} " + ("is connected now." if state == "connected" else "asks to connect."))
     return {"state": state}
@@ -550,54 +625,50 @@ def _noted_by_address(org: str, part: dict):
     return None
 
 
-def accept_request(org: str, label: str, trust_level: str = "known", silo: str = "") -> dict:
+def accept_request(org: str, label: str, trust_level: str = "known", silo: str = "", *, can: list | None = None,
+                   silos: list | None = None) -> dict:
     """The person says yes to a Rouh that asked to connect: connected, and the other side told."""
     from rouh.models import LinkPeer
 
     row = peer_row(org, label)
     if row is None or row.state not in ("asked", "waiting"):
         raise Problem("There is no request from that Rouh.")
-    LinkPeer.objects.filter(id=row.id).update(state="connected", trust=trust.valid(trust_level),
-                                              silo=silo or row.silo, updated_at=_now())
+    got = chosen_access(can, silos, trust_level=trust_level, silo=silo or row.silo)
+    LinkPeer.objects.filter(id=row.id).update(state="connected", updated_at=_now(), **got)
     row = peer_row(org, label)
     wire.queue(org, row, "hello", {"invite": "", "card": _card.build(org), "trust_offered": row.trust})
-    log.write(org, "connect", f"Said yes to {row.name}, at {trust.WORDS[row.trust]}.", peer=label)
+    log.write(org, "connect", f"Said yes to {row.name}: it may {trust.says(row.can, row.silos)}.", peer=label)
     return shown(row)
 
 
+def set_access(org: str, label: str, can: list | None, silos: list | None, *, by: str = "the person") -> dict:
+    """What a connection may do here, and in which silos: changed at once, every space it is in held to
+    it again, and the other Rouh told the nearest level (`trust.level_of`)."""
+    from rouh.models import LinkPeer
+
+    row = peer_row(org, label)
+    if row is None:
+        raise Problem("No such connection.")
+    got = chosen_access(can, silos)
+    was = trust.says(trust.can_of(row), trust.silos_of(row))
+    LinkPeer.objects.filter(id=row.id).update(updated_at=_now(), **got)
+    log.write(org, "trust", f"{by.capitalize()} changed what {row.name} may do: {trust.says(got['can'], got['silos'])}"
+              f" (was {was}).", peer=label)
+    if row.state == "connected" and got["trust"] != row.trust:
+        wire.queue(org, row, "trust.told", {"level": got["trust"]})
+    from . import spaces
+
+    spaces.connection_changed(org, label)
+    return shown(peer_row(org, label))
+
+
 def set_trust(org: str, label: str, level: str, *, by: str = "the person") -> dict:
-    from rouh.models import LinkPeer
-
+    """One of the five old levels, as an older caller names it: its abilities, in the silos it has."""
     row = peer_row(org, label)
     if row is None:
         raise Problem("No such connection.")
-    level = trust.valid(level)
-    LinkPeer.objects.filter(id=row.id).update(trust=level, updated_at=_now())
-    log.write(org, "trust", f"{by.capitalize()} set {row.name} to {trust.WORDS[level]}"
-              f" (was {trust.WORDS.get(row.trust, row.trust)}).", peer=label)
-    if row.state == "connected":
-        wire.queue(org, row, "trust.told", {"level": level})
-    from . import spaces
-
-    spaces.connection_changed(org, label)
-    return shown(peer_row(org, label))
-
-
-def set_silo(org: str, label: str, silo: str) -> dict:
-    from rouh.models import LinkPeer
-
-    row = peer_row(org, label)
-    if row is None:
-        raise Problem("No such connection.")
-    if silo and not trust.most_role(row.trust, silo, silo):
-        raise Problem(f"{trust.WORDS.get(row.trust, row.trust)} never reaches your {silo.capitalize()} silo. "
-                      "Change its level first, or choose another silo.")
-    LinkPeer.objects.filter(id=row.id).update(silo=silo[:40], updated_at=_now())
-    log.write(org, "silo", f"{row.name} is in your {silo or 'no'} silo now.", peer=label)
-    from . import spaces
-
-    spaces.connection_changed(org, label)
-    return shown(peer_row(org, label))
+    return set_access(org, label, list(trust.FROM_LEVEL[trust.valid(level)]),
+                      trust.silos_of(row) or [k for k in ("work", "personal")], by=by)
 
 
 def cut(org: str, label: str, *, block: bool = False) -> dict:
