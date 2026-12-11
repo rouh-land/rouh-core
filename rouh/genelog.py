@@ -1571,7 +1571,7 @@ def page(who, gene_id) -> dict | None:
         g = (m.MutationsGene.objects.filter(org_id=org, key=root.mutations_key).order_by("-version").first())
         if g is not None:
             muts = {"id": g.id, "state": g.state, "name": g.name}
-    return {
+    page = {
         "gene": {**node_view(n, who), "contract": n.contract, "uses": n.uses,
                  "pool_origin": n.pool_origin, "removal": n.removal, "draft": n.draft},
         "root": node_view(root, who),
@@ -1587,6 +1587,12 @@ def page(who, gene_id) -> dict | None:
         "usage": geneuse.of_gene(who, root),
         "removable": _removal_options(root),
     }
+    if _switch_off(root):
+        # Kept, with its switch off (a build-Rouh-faster gene off here): it says Turned off.
+        for v in [page["gene"], page["root"], *page["family"]]:
+            if v["id"] == root.id:
+                v["status_name"] = STATUSES["off"]
+    return page
 
 
 # --- taking a gene out, as its contract says --------------------------------------------------------
@@ -1604,8 +1610,19 @@ def _removal_options(root) -> dict:
         return {"off": False, "out": False, "mutations": True,
                 "said": "A gene from the nightly run is turned off or taken out in Mutations, "
                         "where its card is."}
-    return {"off": bool(root.switch) and root.status != "off", "on": bool(root.switch) and root.status == "off",
+    off_now = root.status == "off" or _switch_off(root)
+    return {"off": bool(root.switch) and not off_now, "on": bool(root.switch) and off_now,
             "out": True, "said": root.contract.get("remove") or ""}
+
+
+def _switch_off(root) -> bool:
+    """Whether a kept gene's own switch is off all the same: a build-Rouh-faster gene on any Rouh but
+    the Creator Rouh is off until its owner turns it on (`switches.creator_only`), whatever its status."""
+    if not root.switch or root.status != "kept":
+        return False
+    from . import switches
+
+    return not switches.on(root.switch, root.org_id)
 
 
 def turn(who, gene_id, on_: bool) -> dict:

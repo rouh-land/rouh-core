@@ -27,6 +27,15 @@ Settings, Services; Services is now what is paid for (`rouh/services.py`) and ha
 Any switch is also turned with
 ``python manage.py feature_switch <name> on|off``.
 
+**The Creator Rouh's own.** Petar, 11 December 2026, of the build-Rouh-faster genes and their
+"says so, with Fix it" notices: "whatever I like should stay only for me and my creator Rouh, not
+for the Rouh instances of other people." So the switches of those genes (`GENES` in every
+`rouh/build_*.py`, `creator_only`) are off wherever nobody wrote them, on every Rouh but the
+Creator Rouh (the preset Creator Rouh, `lean.preset`), a fresh install included: the first read
+there writes the switch off, with its title, so its owner finds it under Other switches and can
+turn it on. A switch already written is never changed, on any Rouh, so the Creator Rouh's stay as
+Petar left them. While the preset cannot be told yet, such a switch reads off and nothing is written.
+
 **Whose.** A feature is the install's, so a switch is keyed by `org_id`, and every query
 here names it (`AGENTS.md`, "Whose data is it"). A call that names no organisation means
 the one the speaker belongs to, else the install's own (`tenancy.org_now`).
@@ -99,13 +108,69 @@ def on(name: str, org_id: str | None = None) -> bool:
         log.exception("the switch %s could not be read; treating it as on", key[1])
         return True
     value = True if state is None else bool(state)
+    if state is None and key[1] in creator_only():
+        value = _creator_default(key[0], key[1])
     with _lock:
         _seen[key] = (now, value)
     return value
 
 
+#: What a switch of the Creator Rouh's own says it was made by, on any other Rouh.
+CREATOR_ONLY_BY = "off by itself: only the Creator Rouh has this on"
+_creator_only: dict[str, str] = {}
+
+
+def creator_only() -> dict[str, str]:
+    """Every build-Rouh-faster gene's switch, with its title: the `GENES` of each `rouh/build_*.py`.
+    Read once a process; a new `build_*.py` with `GENES` joins by itself."""
+    if _creator_only:
+        return _creator_only
+    import importlib
+    import pkgutil
+
+    from . import __path__ as here
+
+    got: dict[str, str] = {}
+    for found in pkgutil.iter_modules(here):
+        if not found.name.startswith("build_"):
+            continue
+        try:
+            genes = getattr(importlib.import_module(f"{__package__}.{found.name}"), "GENES", None) or {}
+        except Exception:  # noqa: BLE001 - one module that will not load hides only its own
+            log.exception("the switches of %s could not be read", found.name)
+            continue
+        for name, about in genes.items():
+            title = about[0] if isinstance(about, (tuple, list)) and about else str(about or "")
+            got[str(name)] = str(title)
+    with _lock:
+        if not _creator_only:
+            _creator_only.update(got)
+    return _creator_only
+
+
+def _creator_default(org: str, name: str) -> bool:
+    """A creator-only switch nobody wrote: on the Creator Rouh as before, else off, written off on a
+    Rouh that is surely not the Creator Rouh. Never raises."""
+    try:
+        from . import lean
+
+        preset = lean.preset(org)
+    except Exception:  # noqa: BLE001 - cannot be told: off, nothing written
+        log.exception("whether %s is the Creator Rouh could not be told; %s reads off", org, name)
+        return False
+    if preset == "creator":
+        return True
+    if preset is None:
+        return False
+    try:
+        register(name, creator_only().get(name, ""), org_id=org, on=False, why=CREATOR_ONLY_BY)
+    except Exception:  # noqa: BLE001 - it still reads off
+        log.exception("the switch %s could not be written off", name)
+    return False
+
+
 def register(name: str, title: str = "", *, org_id: str | None = None,
-             night_id: int | None = None, on: bool = True) -> dict:
+             night_id: int | None = None, on: bool = True, why: str = "") -> dict:
     """Make the switch if it is not there, on unless `on` is False; give it a title. Never turns
     an existing one on or off. The nightly run makes its genes' switches off: a gene it builds
     is a candidate until Petar keeps it in Mutations (`rouh/evolution.py`)."""
@@ -113,7 +178,7 @@ def register(name: str, title: str = "", *, org_id: str | None = None,
     title = " ".join(str(title or "").split())[:160]
     row, made = _model().objects.get_or_create(
         org_id=org, name=key, defaults={"title": title, "on": bool(on), "night_id": night_id,
-                                        "changed_by": "registered" if on else "registered off, a candidate",
+                                        "changed_by": why or ("registered" if on else "registered off, a candidate"),
                                         "updated_at": time.time()})
     if made:
         with _lock:
