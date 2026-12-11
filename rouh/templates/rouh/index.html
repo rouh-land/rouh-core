@@ -4658,6 +4658,9 @@ with {% asset %}, which gives it its hashed address.
           <h3 id="liveTitle">Live</h3>
           <div id="liveMeta" class="run-meta" aria-live="polite"></div>
         </div>
+        <div class="lv-head-acts" id="lv-headActs">
+          <button id="lv-inviteOpen" class="ctl lv-go" type="button" aria-haspopup="dialog" aria-controls="lv-sheet">Invite</button>
+        </div>
         <a id="liveBack" class="ctl small" href="/live" hidden>Back to Live</a>
         <button id="liveClose" class="layer-x" type="button"
                 title="Close (Esc)" aria-label="Close Live">&times;</button>
@@ -4670,131 +4673,82 @@ with {% asset %}, which gives it its hashed address.
               <p id="lv-leadMore"></p>
             </div>
             <div id="lv-content" class="lv-in" hidden>
-              <section class="lv-sec lv-needs" id="lv-needsBox" hidden>
-                <header><h3>Needs you</h3></header>
+              <section class="lv-sec lv-needs" id="lv-needsBox" aria-labelledby="lv-needsH" hidden>
+                <header><h3 id="lv-needsH"><span class="lv-dot" aria-hidden="true"></span>Needs you</h3></header>
                 <div id="lv-needs" class="lv-list"></div>
               </section>
-              <div class="lv-grid">
-                <div class="lv-col">
-                  <section class="lv-sec" aria-labelledby="lv-spacesH">
-                    <header><h3 id="lv-spacesH">Live spaces</h3></header>
-                    <form id="lv-newSpace" class="lv-form">
-                      <div>
-                        <label for="lv-spaceTitle">Start a live space</label>
-                        <input id="lv-spaceTitle" type="text" maxlength="200" placeholder="What it is about">
-                      </div>
-                      <div class="lv-start-row">
-                        <label class="lv-sr" for="lv-spaceKind">Kind</label>
-                        <select id="lv-spaceKind"><option value="task">Task page</option><option value="doc">Document or draft</option>
-                          <option value="page">Page or explainer</option><option value="trip">Trip</option><option value="research">Research</option>
-                          <option value="calendar">Calendar proposal</option><option value="list">List</option>
-                          <option value="html">Live page</option></select>
-                        <label class="lv-sr" for="lv-spaceSide">Silo</label>
-                        <select id="lv-spaceSide"><option value="">No silo</option><option value="work">Work</option><option value="personal">Personal</option></select>
-                        <button id="lv-start" class="ctl lv-go" type="submit">Start</button>
-                      </div>
-                      <div id="lv-pageFrom" class="lv-form" hidden>
-                        <div class="lv-radios" role="radiogroup" aria-label="Start the live page from">
-                          <label><input type="radio" name="lv-pageFrom" value="blank" checked>Blank page</label>
-                          <label><input type="radio" name="lv-pageFrom" value="paste">Paste HTML</label>
-                        </div>
-                        <label class="lv-sr" for="lv-pageHtml">The page's HTML</label>
-                        <textarea id="lv-pageHtml" rows="6" maxlength="2000000" placeholder="Paste the whole page, from &lt;!doctype html&gt; to &lt;/html&gt;" hidden></textarea>
-                      </div>
-                    </form>
-                    <div id="lv-spaces" class="lv-list"></div>
-                    <button id="lv-endedToggle" class="ctl small lv-more" type="button" aria-controls="lv-ended" aria-expanded="false" hidden>Show ended</button>
-                    <div id="lv-ended" class="lv-list" hidden></div>
-                  </section>
-                </div>
-                <div class="lv-col">
-                  <section class="lv-sec" aria-labelledby="lv-connectH">
-                    <header><h3 id="lv-connectH">Invite a Rouh</h3></header>
-                    <div class="lv-finder">
-                      <label for="lv-newFor">Who is it for?</label>
-                      <div class="lv-fbox">
-                        <input id="lv-newFor" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
-                               aria-expanded="false" aria-controls="lv-forDrop" placeholder="Email or Rouh name">
-                        <div id="lv-forDrop" class="lv-drop" role="listbox" aria-label="The Rouh that matches" hidden></div>
-                      </div>
-                      <div id="lv-forPicked" class="lv-chip" hidden></div>
-                      <p class="lv-note" id="lv-forSaid"></p>
+              <section class="lv-sec" id="lv-spacesBox" aria-labelledby="lv-spacesH">
+                <header><h3 id="lv-spacesH">Live spaces</h3><span class="lv-count" id="lv-spacesCount"></span></header>
+                <form id="lv-newSpace" class="lv-start">
+                  <div class="lv-start-what">
+                    <label class="lv-sr" for="lv-spaceTitle">Start a live space: what it is about</label>
+                    <input id="lv-spaceTitle" type="text" maxlength="200" placeholder="Start a live space: what is it about?">
+                  </div>
+                  <label class="lv-sr" for="lv-spaceKind">Kind</label>
+                  <select id="lv-spaceKind"><option value="task">Task page</option><option value="doc">Document or draft</option>
+                    <option value="page">Page or explainer</option><option value="trip">Trip</option><option value="research">Research</option>
+                    <option value="calendar">Calendar proposal</option><option value="list">List</option>
+                    <option value="html">Live page</option></select>
+                  <label class="lv-sr" for="lv-spaceSide">Silo</label>
+                  <select id="lv-spaceSide"><option value="">No silo</option><option value="work">Work</option><option value="personal">Personal</option></select>
+                  <button id="lv-start" class="ctl" type="submit">Start</button>
+                  <div id="lv-pageFrom" class="lv-pagefrom" hidden>
+                    <div class="lv-radios" role="radiogroup" aria-label="Start the live page from">
+                      <label><input type="radio" name="lv-pageFrom" value="blank" checked>Blank page</label>
+                      <label><input type="radio" name="lv-pageFrom" value="paste">Paste HTML</label>
                     </div>
-                    {% comment %} Petar, 11 December 2026: "two columns ... what this person is allowed to do ...
-                         which silos (multiselect)" in place of the five levels (`accessPicker` in live.js). {% endcomment %}
-                    <div id="lv-access"></div>
-                    <div class="lv-pair">
-                    <fieldset class="lv-for">
-                      <legend>Good for</legend>
-                      <div class="lv-seg" id="lv-length">
-                        <label><input type="radio" name="lv-length" value="1m" checked><span>1 month</span></label>
-                        <label><input type="radio" name="lv-length" value="3m"><span>3 months</span></label>
-                        <label><input type="radio" name="lv-length" value="6m"><span>6 months</span></label>
-                        <label><input type="radio" name="lv-length" value="1y"><span>1 year</span></label>
-                        <label><input type="radio" name="lv-length" value="date"><span>A date…</span></label>
-                        <label><input type="radio" name="lv-length" value="never"><span>No expiry</span></label>
-                      </div>
-                      <label class="lv-sr" for="lv-until">Good until</label>
-                      <input id="lv-until" type="date" hidden>
-                      <p class="lv-says" id="lv-lengthSays"></p>
-                    </fieldset>
-                    <div class="lv-mail">
-                      <label class="lv-toggle"><input id="lv-byMail" type="checkbox" checked><span>Send invite by email</span></label>
-                      <div id="lv-mailBox"><label for="lv-mailTo">Their email</label>
-                        <input id="lv-mailTo" type="email" autocomplete="off" placeholder="name@example.com"></div>
-                      <p class="lv-says" id="lv-mailSays"></p>
-                    </div>
-                    </div>
-                    <div class="lv-acts">
-                      <button id="lv-makeLink" class="ctl" type="button">Invite</button>
-                      <button id="lv-makeFor" class="ctl lv-quiet" type="button" hidden>Ask its Rouh directly</button>
-                    </div>
-                    <div id="lv-result" class="lv-result" role="status" hidden></div>
-                  </section>
-                  <section class="lv-sec" aria-labelledby="lv-sentH">
-                    <header><h3 id="lv-sentH">Invites sent</h3><span class="lv-sub" id="lv-sentCount"></span></header>
-                    <p class="lv-note">Withdrawing only cancels an invite nobody has used yet. A new invite to the same Rouh replaces the older one.</p>
-                    <div id="lv-invites" class="lv-list"></div>
-                    <button id="lv-sentToggle" class="ctl small lv-more" type="button" aria-controls="lv-sentEnded" aria-expanded="false" hidden>Show ended</button>
-                    <div id="lv-sentEnded" class="lv-list" hidden></div>
-                  </section>
-                  <section class="lv-sec" aria-labelledby="lv-peersH">
-                    <header><h3 id="lv-peersH">Your connections</h3></header>
-                    <div id="lv-peers" class="lv-list"></div>
-                    <button id="lv-cutToggle" class="ctl small lv-more" type="button" aria-controls="lv-cut" aria-expanded="false" hidden>Show cut</button>
-                    <div id="lv-cut" class="lv-list" hidden></div>
-                  </section>
-                </div>
+                    <label class="lv-sr" for="lv-pageHtml">The page's HTML</label>
+                    <textarea id="lv-pageHtml" rows="6" maxlength="2000000" placeholder="Paste the whole page, from &lt;!doctype html&gt; to &lt;/html&gt;" hidden></textarea>
+                  </div>
+                </form>
+                <div id="lv-spaces" class="lv-list"></div>
+                <button id="lv-endedToggle" class="ctl small lv-more" type="button" aria-controls="lv-ended" aria-expanded="false" hidden>Show ended</button>
+                <div id="lv-ended" class="lv-list" hidden></div>
+              </section>
+              <div class="lv-people">
+                <section class="lv-sec" id="lv-peersBox" aria-labelledby="lv-peersH">
+                  <header><h3 id="lv-peersH">Your connections</h3><span class="lv-count" id="lv-peersCount"></span></header>
+                  <div id="lv-peers" class="lv-list"></div>
+                  <button id="lv-cutToggle" class="ctl small lv-more" type="button" aria-controls="lv-cut" aria-expanded="false" hidden>Show cut</button>
+                  <div id="lv-cut" class="lv-list" hidden></div>
+                </section>
+                <section class="lv-sec" id="lv-sentBox" aria-labelledby="lv-sentH">
+                  <header><h3 id="lv-sentH">Invites sent</h3><span class="lv-count" id="lv-sentCount"></span></header>
+                  <div id="lv-invites" class="lv-list"></div>
+                  <p class="lv-note">Withdraw cancels an invite nobody has used. A new invite to the same Rouh replaces the older one.</p>
+                  <button id="lv-sentToggle" class="ctl small lv-more" type="button" aria-controls="lv-sentEnded" aria-expanded="false" hidden>Show ended</button>
+                  <div id="lv-sentEnded" class="lv-list" hidden></div>
+                </section>
               </div>
-              <div class="lv-later">
-                <h3>Less often</h3>
-                <div class="lv-later-grid">
-                  <section class="lv-sec" id="lv-bringBox" aria-labelledby="lv-bringH">
-                    <header><h3 id="lv-bringH">Bring a link someone sent you</h3></header>
-                    <form id="lv-bring" class="lv-form">
-                      <div><label for="lv-bringLink">Their connect link</label>
-                        <input id="lv-bringLink" type="url" placeholder="https://their-rouh.rouh.is/link/join/..."></div>
-                      <details class="lv-bringAccess"><summary>What their Rouh may do here: <span id="lv-bringSays"></span></summary>
-                        <div id="lv-bringPicker"></div></details>
-                      <div class="lv-row-f"><button id="lv-bringGo" class="ctl" type="submit">Connect</button></div>
-                    </form>
-                  </section>
-                  <section class="lv-sec" aria-labelledby="lv-contactH">
-                    <header><h3 id="lv-contactH">A contact’s Rouh</h3></header>
-                    <form id="lv-fromContact" class="lv-form">
-                      <div><label for="lv-contactAddress">Their Rouh’s address, from their contact</label>
-                        <input id="lv-contactAddress" type="text" placeholder="amber-fern-k2x9.rouh.is"></div>
-                      <div><button class="ctl" type="submit">Ask to connect</button></div>
-                    </form>
-                    <form id="lv-findEmail" class="lv-form" hidden>
-                      <div><label for="lv-findWho">Or find their Rouh by their email, through rouh.land</label>
-                        <input id="lv-findWho" type="email" placeholder="name@example.com"></div>
-                      <div class="lv-row-f"><button class="ctl" type="submit">Find</button><span id="lv-findSaid" class="lv-sub"></span></div>
-                    </form>
-                  </section>
-                  <section class="lv-sec" aria-labelledby="lv-handoffH">
-                    <header><h3 id="lv-handoffH">Hand-offs</h3></header>
-                    <p class="lv-note">Briefs, quotes and proposals of money between Rouhs, in fixed forms, for you to read. No Rouh pays, signs or books by itself.</p>
+              <section class="lv-later" aria-labelledby="lv-laterH">
+                <h3 id="lv-laterH">Less often</h3>
+                <details class="lv-fold" id="lv-bringBox">
+                  <summary><span class="lv-ft">Bring a link someone sent you</span><span class="lv-fs">Connect with their connect link</span></summary>
+                  <form id="lv-bring" class="lv-form">
+                    <div><label for="lv-bringLink">Their connect link</label>
+                      <input id="lv-bringLink" type="url" placeholder="https://their-rouh.rouh.is/link/join/..."></div>
+                    <p class="lv-note">What their Rouh may do here: <span id="lv-bringSays"></span></p>
+                    <div id="lv-bringPicker"></div>
+                    <div class="lv-row-f"><button id="lv-bringGo" class="ctl" type="submit">Connect</button></div>
+                  </form>
+                </details>
+                <details class="lv-fold">
+                  <summary><span class="lv-ft">A contact’s Rouh</span><span class="lv-fs">Ask a Rouh to connect by its address</span></summary>
+                  <form id="lv-fromContact" class="lv-form">
+                    <div><label for="lv-contactAddress">Their Rouh’s address, from their contact</label>
+                      <input id="lv-contactAddress" type="text" placeholder="amber-fern-k2x9.rouh.is"></div>
+                    <div><button class="ctl" type="submit">Ask to connect</button></div>
+                  </form>
+                  <form id="lv-findEmail" class="lv-form" hidden>
+                    <div><label for="lv-findWho">Or find their Rouh by their email, through rouh.land</label>
+                      <input id="lv-findWho" type="email" placeholder="name@example.com"></div>
+                    <div class="lv-row-f"><button class="ctl" type="submit">Find</button><span id="lv-findSaid" class="lv-sub"></span></div>
+                  </form>
+                </details>
+                <details class="lv-fold" id="lv-handoffBox">
+                  <summary><span class="lv-ft">Hand-offs</span><span class="lv-fs" id="lv-handoffSays">Briefs, quotes and money proposals between Rouhs</span></summary>
+                  <div class="lv-form">
+                    <p class="lv-note">In fixed forms, for you to read. No Rouh pays, signs or books by itself.</p>
                     <div id="lv-handoffs" class="lv-form"></div>
                     <p id="lv-briefNone" class="lv-note" hidden>Connect a Rouh to hand it a brief.</p>
                     <form id="lv-briefForm" class="lv-form">
@@ -4804,36 +4758,79 @@ with {% asset %}, which gives it its hashed address.
                         <select id="lv-briefBudget"><option value="ask">Budget: ask me</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select>
                         <button class="ctl" type="submit">Hand over</button></div>
                     </form>
-                  </section>
-                  <section class="lv-sec" id="lv-meetCalBox" aria-labelledby="lv-meetH" hidden>
-                    <header><h3 id="lv-meetH">Agreed meetings</h3></header>
-                    <form id="lv-meetCals" class="lv-form">
-                      <p class="lv-note" id="lv-meetCalSaid">Reading your calendars…</p>
-                      <div id="lv-calSilos" class="lv-form"></div>
-                    </form>
-                  </section>
-                  <section class="lv-sec" aria-labelledby="lv-offH">
-                    <header><h3 id="lv-offH">Who else may reach your Rouh</h3></header>
+                  </div>
+                </details>
+                <details class="lv-fold" id="lv-meetCalBox" hidden>
+                  <summary><span class="lv-ft">Agreed meetings</span><span class="lv-fs">Which calendar each silo’s meetings go in</span></summary>
+                  <form id="lv-meetCals" class="lv-form">
+                    <p class="lv-note" id="lv-meetCalSaid">Reading your calendars…</p>
+                    <div id="lv-calSilos" class="lv-form"></div>
+                  </form>
+                </details>
+                <details class="lv-fold">
+                  <summary><span class="lv-ft">Who else may reach your Rouh</span><span class="lv-fs" id="lv-offSays">Strangers, other agents, being found</span></summary>
+                  <div class="lv-form">
                     <p class="lv-note" id="lv-heldWhy"></p>
                     <label class="lv-switch"><input id="lv-strangers" type="checkbox"><span>Rouhs you do not know may introduce themselves and hand over a brief</span></label>
                     <label class="lv-switch"><input id="lv-openNet" type="checkbox"><span>Other makers’ agents may reach your Rouh</span></label>
                     <label class="lv-switch"><input id="lv-findable" type="checkbox"><span>People can find your Rouh by your email, through rouh.land</span></label>
-                    <div class="lv-row-f"><label for="lv-mostMembers" style="margin:0;align-self:center">A live space holds at most</label>
+                    <div class="lv-row-f"><label for="lv-mostMembers" class="lv-inline">A live space holds at most</label>
                       <select id="lv-mostMembers"><option value="5">5 Rouhs</option><option value="10">10 Rouhs</option><option value="25">25 Rouhs</option><option value="50">50 Rouhs</option></select></div>
                     <p class="lv-note">What the relay, the mailbox and being found keep, and who answers for what: <a href="https://rouh.land/terms/link/" target="_blank" rel="noopener">Rouh Link and Relay Terms</a>.</p>
-                  </section>
-                </div>
-              </div>
+                  </div>
+                </details>
+              </section>
             </div>
           </div>
         </div>
         <div id="lv-scrim" class="lv-scrim" hidden></div>
-        <aside id="lv-logDrawer" class="lv-drawer" hidden aria-label="The log">
-          <div class="lv-row-f"><h3 class="lv-grow" id="lv-logTitle" style="margin:0">The log</h3><button id="lv-logClose" class="ctl" type="button">Close</button></div>
+        <aside id="lv-sheet" class="lv-drawer lv-sheet" role="dialog" aria-modal="true" aria-labelledby="lv-sheetH" hidden>
+          <div class="lv-sheet-head"><h3 id="lv-sheetH">Invite a Rouh</h3><button id="lv-sheetClose" class="ctl" type="button">Close</button></div>
+          <div class="lv-finder">
+            <label for="lv-newFor">Who is it for?</label>
+            <div class="lv-fbox">
+              <input id="lv-newFor" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+                     aria-expanded="false" aria-controls="lv-forDrop" placeholder="Their email, or their Rouh’s name">
+              <div id="lv-forDrop" class="lv-drop" role="listbox" aria-label="The Rouh that matches" hidden></div>
+            </div>
+            <div id="lv-forPicked" class="lv-chip" hidden></div>
+            <p class="lv-note" id="lv-forSaid"></p>
+          </div>
+          <div id="lv-access"></div>
+          <fieldset class="lv-for">
+            <legend>Link good for</legend>
+            <div class="lv-seg" id="lv-length">
+              <label><input type="radio" name="lv-length" value="1m" checked><span>1 month</span></label>
+              <label><input type="radio" name="lv-length" value="3m"><span>3 months</span></label>
+              <label><input type="radio" name="lv-length" value="6m"><span>6 months</span></label>
+              <label><input type="radio" name="lv-length" value="1y"><span>1 year</span></label>
+              <label><input type="radio" name="lv-length" value="date"><span>A date…</span></label>
+              <label><input type="radio" name="lv-length" value="never"><span>No expiry</span></label>
+            </div>
+            <label class="lv-sr" for="lv-until">Good until</label>
+            <input id="lv-until" type="date" hidden>
+            <p class="lv-says" id="lv-lengthSays"></p>
+          </fieldset>
+          <div id="lv-result" class="lv-result" role="status" hidden></div>
+          <div class="lv-sheet-foot" id="lv-sheetFoot">
+            <div class="lv-mail">
+            <label class="lv-toggle"><input id="lv-byMail" type="checkbox" checked><span>Send invite by email</span></label>
+            <div id="lv-mailBox"><label for="lv-mailTo">Their email</label>
+              <input id="lv-mailTo" type="email" autocomplete="off" placeholder="name@example.com"></div>
+            <p class="lv-says" id="lv-mailSays"></p>
+          </div>
+            <div class="lv-foot-acts">
+              <button id="lv-makeLink" class="ctl lv-go" type="button">Invite</button>
+              <button id="lv-makeFor" class="ctl lv-quiet" type="button" hidden>Ask its Rouh directly</button>
+            </div>
+          </div>
+        </aside>
+        <aside id="lv-logDrawer" class="lv-drawer" role="dialog" aria-modal="true" aria-labelledby="lv-logTitle" hidden>
+          <div class="lv-sheet-head"><h3 id="lv-logTitle">The log</h3><button id="lv-logClose" class="ctl" type="button">Close</button></div>
           <p class="lv-note">Every message and change, signed. Theirs is read from their Rouh and checked against its key.</p>
-          <h4 style="margin:0">Your Rouh’s</h4>
+          <h4>Your Rouh’s</h4>
           <ul id="lv-logMine" class="lv-log"></ul>
-          <h4 style="margin:0">Theirs</h4>
+          <h4>Theirs</h4>
           <ul id="lv-logTheirs" class="lv-log"></ul>
         </aside>
         <div id="lv-toast" class="lv-toast" role="status" hidden></div>

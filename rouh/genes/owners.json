@@ -3581,6 +3581,7 @@
     "rouh/selfcheck/connect_links.py",
     "designs/live-invites/**",
     "designs/live-access/**",
+    "designs/live-hub/**",
     "rouh/link/invite_mail.py",
     "rouh/link/doc.py",
     "rouh/link/htmldoc.py",

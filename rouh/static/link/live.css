@@ -1,50 +1,63 @@
 /* Live (Rouh Link's hub, task 189; called Connections until 22 November 2026): a layer on the
-   canvas in Rouh's own frame, drawn by `link/live.js` (`liveOpen` in app/runs.js). The live spaces
-   come first, then connecting, then what is changed less often. A live space opens in the same
-   layer, its own page embedded under the layer's head (`lv-frame`). Rouh's own tokens only. */
+   canvas in Rouh's own frame, drawn by `link/live.js` (`liveOpen` in app/runs.js). Redesigned
+   12 December 2026 (step 189-13, `designs/live-hub/`): a short headline, Needs you, the live
+   spaces, then the people (connections and invites sent), then the settings folded away; Invite is
+   a sheet opened from the head, one press from anywhere. A live space opens in the same layer, its
+   own page embedded under the layer's head (`lv-frame`). Rouh's own tokens only. */
 
 .lv-view:focus { outline: none; }
-.lv-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
-.lv-body { flex: 1 1 auto; min-width: 0; overflow: auto; scrollbar-width: thin; padding: 2px 2px 64px;
-  container-type: inline-size; }
-.lv-in { max-width: 1120px; display: grid; gap: 16px; }
-.lv-head-acts { display: flex; gap: 8px; align-items: center; }
+/* Not positioned: the sheets, the scrim and the toast cover the whole layer, its head too. */
+.lv-wrap { flex: 1 1 0; min-height: 0; display: flex; }
+/* The scrollbar's room is always kept, so the page does not shift sideways as Live fills in. */
+.lv-body { flex: 1 1 auto; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+  scrollbar-width: thin; padding: 2px 2px 64px; container-type: inline-size; }
+.lv-in { max-width: 1120px; display: grid; gap: 16px; min-width: 0; }
+.lv-head-acts { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.lv-head-acts[hidden] { display: none; }
 .lv-view .run-meta { color: var(--dim); }
-.lv-view .run-head > .ctl { width: auto; min-height: 28px; height: 28px; }
+.lv-view .run-head > .ctl, .lv-head-acts .ctl { width: auto; min-height: 36px; height: 36px; padding: 0 16px; }
 
-/* The headline sentence and the address under it. */
+/* The headline: one short sentence, its counts links to their sections. */
 .lv-lede { display: grid; gap: 4px; }
-.lv-lede h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 650; color: var(--text); text-wrap: balance; }
-.lv-lede .lv-keep { overflow-wrap: anywhere; }
+.lv-lede h2 { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 650; color: var(--text); text-wrap: balance; }
+.lv-lede h2 a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.lv-lede h2 a:hover { text-decoration-color: var(--accent); }
 .lv-lede p { margin: 0; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
-
-/* Two columns once the layer is wide enough: the spaces, and connecting. */
-.lv-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-.lv-col { display: grid; gap: 16px; min-width: 0; }
-@container (min-width: 640px) {
-  .lv-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-}
+.lv-keep { white-space: nowrap; }
 
 .lv-sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
-  display: grid; gap: 12px; min-width: 0; }
-.lv-sec > header { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.lv-sec h3 { margin: 0; font-size: 15px; font-weight: 650; color: var(--text); }
-.lv-sec h4 { margin: 4px 0 0; font-size: 13px; font-weight: 650; color: var(--dim); }
+  display: grid; gap: 12px; min-width: 0; align-content: start; container-type: inline-size; scroll-margin-top: 8px; }
+.lv-sec > header { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.lv-sec h3 { margin: 0; font-size: 15px; font-weight: 650; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.lv-count { font-size: 12.5px; color: var(--dim); }
 .lv-note { margin: 0; font-size: 13px; color: var(--dim); text-wrap: pretty; }
-.lv-needs { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
-.lv-needs h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px;
-  background: var(--warn); vertical-align: 1px; }
+.lv-needs { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.lv-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--warn); flex: none; }
 
-/* What is changed less often, under a quiet heading, two to a row where there is room. */
-.lv-later { display: grid; gap: 12px; margin-top: 8px; }
-.lv-later > h3 { margin: 0; font-size: 13px; font-weight: 650; color: var(--dim); }
-.lv-later-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@container (min-width: 640px) {
-  .lv-later-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-}
+/* The people: connections and invites sent, side by side where there is room. */
+.lv-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 760px) { .lv-people { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* Settings and less often: closed rows that open in place. */
+.lv-later { display: grid; gap: 0; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.lv-later > h3 { margin: 0; padding: 14px 16px 6px; font-size: 15px; font-weight: 650; color: var(--text); }
+.lv-fold { border-top: 1px solid var(--line-soft); }
+.lv-later > h3 + .lv-fold { border-top: 0; }
+.lv-fold > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px;
+  align-items: center; min-height: 56px; padding: 8px 16px; border-radius: var(--radius-s); }
+.lv-fold > summary::-webkit-details-marker { display: none; }
+.lv-fold > summary::after { content: ""; grid-row: 1 / span 2; grid-column: 2; width: 8px; height: 8px; border-right: 2px solid var(--dim);
+  border-bottom: 2px solid var(--dim); transform: rotate(45deg); margin: 0 4px 4px 0; transition: transform .15s; }
+.lv-fold[open] > summary::after { transform: rotate(225deg); margin: 4px 4px 0 0; }
+.lv-fold > summary:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.lv-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lv-ft { font-size: 14.5px; font-weight: 600; color: var(--text); }
+.lv-fs { grid-column: 1; font-size: 12.5px; color: var(--dim); }
+.lv-fold > :not(summary) { padding: 4px 16px 16px; }
 
 /* Fields and buttons: Rouh's controls, at least 44 px to press. */
 .lv-view label { display: block; font-size: 12.5px; color: var(--dim); margin: 0 0 4px; }
+.lv-view label.lv-inline { margin: 0; align-self: center; }
 .lv-view input[type="text"], .lv-view input[type="url"], .lv-view input[type="email"], .lv-view input[type="date"], .lv-view select, .lv-view textarea {
   width: 100%; min-height: 44px; padding: 9px 12px; border-radius: var(--radius-s); border: 1px solid var(--line);
   background: var(--bg-2); color: var(--text); font: inherit; font-size: 14px; color-scheme: dark;
@@ -56,34 +69,32 @@
 .lv-view .ctl.small { min-height: 36px; }
 .lv-view .lv-go.ctl { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
 .lv-view .lv-go.ctl:hover { filter: brightness(1.08); }
-.lv-view .lv-cut.ctl { color: var(--bad); }
+.lv-view .lv-cut.ctl { color: var(--text); }
 .lv-view .lv-quiet.ctl { background: transparent; }
 .lv-view a { color: var(--accent); }
+.lv-view a.ctl { color: var(--text); }
 .lv-row-f { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-.lv-row-f > .lv-grow { flex: 1 1 180px; min-width: 0; }
 .lv-row-f > select { width: auto; flex: 0 1 auto; }
-/* Start a live space: the kind, the side and Start on one line; on a narrow column the kind takes a
-   line of its own and the side sits beside Start. */
-.lv-start-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; }
-.lv-start-row select { width: 100%; }
-@container (max-width: 520px) {
-  .lv-start-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .lv-start-row > select:first-of-type { grid-column: 1 / -1; }
-}
-@container (min-width: 640px) {
-  .lv-start-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .lv-start-row > select:first-of-type { grid-column: 1 / -1; }
-}
-.lv-sub .lv-keep { white-space: nowrap; }
 .lv-form { display: grid; gap: 10px; }
 .lv-radios { display: flex; gap: 16px; flex-wrap: wrap; }
 .lv-radios label { display: flex; gap: 8px; align-items: center; min-height: 44px; margin: 0; font-size: 14px; color: var(--text); cursor: pointer; }
 .lv-radios input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .lv-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* One row: a space, a connection, a request. Rouhs are rounded squares, spaces circles. */
+/* Start a live space: one line, what it is about first; the kind, the silo and Start beside it
+   where there is room, under it where not. */
+.lv-start { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: end; }
+.lv-start select { width: auto; max-width: 180px; }
+.lv-pagefrom { grid-column: 1 / -1; display: grid; gap: 8px; }
+@container (max-width: 620px) {
+  .lv-start { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .lv-start-what { grid-column: 1 / -1; }
+  .lv-start select { width: 100%; max-width: none; }
+}
+
+/* One row: a space, a connection, an invite. Rouhs are rounded squares, spaces circles. */
 .lv-list { display: grid; }
-.lv-item { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 10px 0;
+.lv-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0;
   border-top: 1px solid var(--line-soft); }
 .lv-item:first-child { border-top: 0; padding-top: 2px; }
 .lv-av { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--panel-2);
@@ -91,21 +102,40 @@
 .lv-av.rouh { border-radius: 9px; }
 .lv-what { min-width: 0; display: grid; gap: 2px; }
 .lv-name { font-size: 14.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
-a.lv-name:hover { text-decoration: underline; }
+a.lv-name { color: var(--text); }
+a.lv-name:hover { color: var(--accent); text-decoration: underline; }
 .lv-sub { font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
-.lv-acts { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.lv-sum { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.lv-acts { grid-column: 2 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lv-acts .ctl { min-height: 36px; }
 .lv-acts select { width: auto; min-width: 130px; }
+/* A space's Open sits at the row's end, on the same line. */
+.lv-item > .lv-end { grid-column: 3; grid-row: 1; }
 .lv-item.lv-old .lv-name { color: var(--dim); font-weight: 500; }
-/* State is a word with a shape: a filled dot is live, a hollow ring is over. */
+/* State is a word with a shape: a filled dot is on, a hollow ring is over, a half dot waits. */
 .lv-state { display: inline-flex; align-items: center; gap: 6px; }
 .lv-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .lv-state.on::before { background: var(--good); }
 .lv-state.off::before { border: 1.5px solid var(--dim); }
+.lv-state.wait::before { background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); border: 1.5px solid var(--warn); width: 5px; height: 5px; }
 .lv-more { justify-self: start; }
+.lv-tag { display: inline-block; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; color: var(--dim); line-height: 18px; }
 
-.lv-empty { display: grid; gap: 8px; justify-items: start; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius-s); }
+.lv-empty { display: grid; gap: 6px; justify-items: start; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius-s); }
 .lv-empty strong { font-size: 14px; color: var(--text); }
 .lv-empty p { margin: 0; font-size: 13px; color: var(--dim); }
+
+/* More on a connection row: Block, The log, Write a grant, behind one press. */
+.lv-menu { position: relative; }
+.lv-menu > summary { list-style: none; }
+.lv-menu > summary::-webkit-details-marker { display: none; }
+/* Opened, More takes a line of its own under the row's buttons, in the page's flow, so it never lies over
+   another row's buttons (round 2: "three numbered buttons sit on that same spot"). */
+.lv-menu[open] { flex-basis: 100%; }
+.lv-menu-list { position: static; margin-top: 6px; display: grid; padding: 4px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow); }
+.lv-menu-list .ctl { justify-content: flex-start; border: 0; background: transparent; min-height: 44px; }
+.lv-menu-list .ctl:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
 .lv-linkbox { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; padding: 10px; background: var(--bg-2);
   border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--text); }
@@ -114,21 +144,31 @@ a.lv-name:hover { text-decoration: underline; }
 .lv-grant { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line);
   border-radius: var(--radius-s); background: var(--panel-2); }
 .lv-grant p { flex: 1 1 220px; margin: 0; font-size: 13px; color: var(--text); }
-.lv-switch { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 0 !important; font-size: 14px !important;
+.lv-view .lv-switch { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 0 !important; font-size: 14px !important;
   color: var(--text) !important; cursor: pointer; }
 .lv-switch input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
 .lv-switch input:disabled + span { color: var(--dim); }
 
-/* The log of one connection, a drawer over the layer. */
-.lv-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); z-index: 4; }
-.lv-drawer { position: absolute; inset: 0 0 0 auto; width: min(520px, 100%); background: var(--panel); border-left: 1px solid var(--line);
-  z-index: 5; padding: 16px; overflow: auto; display: grid; gap: 12px; align-content: start; }
+/* The Invite sheet and the log: a sheet over the layer, from the right; the whole layer on a phone. */
+.lv-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); z-index: 4; }
+.lv-drawer { position: absolute; inset: 0 0 0 auto; z-index: 5; width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius) 0 0 var(--radius); z-index: 5; padding: 16px; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; gap: 14px; align-content: start; container-type: inline-size; box-shadow: var(--shadow); }
+.lv-drawer h4 { margin: 4px 0 0; font-size: 13px; font-weight: 650; color: var(--dim); }
+.lv-sheet-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; position: sticky; top: -16px;
+  margin: -16px -16px 0; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line-soft); z-index: 1; }
+.lv-sheet-head h3 { margin: 0; font-size: 16px; font-weight: 650; color: var(--text); }
+.lv-sheet-foot { display: grid; gap: 8px; position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px 14px;
+  background: var(--panel); border-top: 1px solid var(--line-soft); box-shadow: 0 -18px 22px -8px rgba(0, 0, 0, .7); }
+.lv-foot-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.lv-foot-acts .ctl { flex: 0 0 auto; padding: 0 22px; }
+.lv-sheet-foot .lv-says { margin: 0; color: var(--dim); }
 .lv-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .lv-log li { font-size: 13px; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; color: var(--text); }
 .lv-log .lv-when { color: var(--dim); font-variant-numeric: tabular-nums; }
 .lv-log .lv-broken { color: var(--bad); }
 
-.lv-toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 6; max-width: calc(100% - 32px);
+.lv-toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px);
   background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 16px;
   font-size: 13.5px; color: var(--text); box-shadow: var(--shadow); }
 
@@ -136,17 +176,27 @@ a.lv-name:hover { text-decoration: underline; }
 .lv-frame { flex: 1 1 0; min-height: 0; width: 100%; border: 0; border-radius: var(--radius-s); background: var(--bg); }
 
 @media (max-width: 720px) {
-  /* Room under the last box for the orb, which floats over the bottom corner on a phone. */
+  /* Room at the end for Rouh's floating orb, so it never sits on the last row. */
   .lv-body { padding-bottom: 120px; }
+  /* Room under the last box for the orb and the menu button, which float over the bottom corner. */
+  .lv-body { padding-bottom: 140px; }
   .lv-sec { padding: 14px; }
   .lv-lede h2 { font-size: 17px; }
+  /* On a phone the sheet is the whole screen, over Rouh's own head and buttons too. */
+  .lv-drawer { position: fixed; inset: 0; z-index: 1000; border-radius: 0; border: 0; width: 100%; padding-top: 16px; }
+  .lv-scrim { position: fixed; z-index: 999; }
+  .lv-toast { position: fixed; z-index: 1001; bottom: 96px; }
+  /* Rouh's own floating buttons (the orb, the chat's toggle) would sit over the sheet's Close and
+     Invite: while a sheet is up on a phone they step aside, and come back when it closes. */
+  body.lv-sheet-up #orbLayer, body.lv-sheet-up #orbLayer *, body.lv-sheet-up #canvasToggle,
+  body.lv-sheet-up #orbCost, body.lv-sheet-up #costToldBox, body.lv-sheet-up #orbPlugSays { visibility: hidden !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lv-view * { transition: none !important; animation: none !important; }
 }
 .lv-wrap[hidden], .lv-frame[hidden], .lv-view [hidden] { display: none !important; }
 
-/* Invite a Rouh (11 December 2026): the finder, the levels explained, the silo and how long it works. */
+/* Invite: the finder, who may do what, how long the link works, and the email switch. */
 .lv-finder { position: relative; display: grid; gap: 4px; }
 .lv-fbox { position: relative; }
 .lv-drop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--panel-2); border: 1px solid var(--line);
@@ -159,15 +209,10 @@ a.lv-name:hover { text-decoration: underline; }
   border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 8%, var(--bg-2)); }
 .lv-chip .lv-what { flex: 1; min-width: 0; display: grid; }
 .lv-chip .lv-x { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--dim); font-size: 20px; cursor: pointer; }
-.lv-row-f.lv-top { align-items: start; }
 .lv-says { margin: 4px 0 0; font-size: 13px; color: var(--text); text-wrap: pretty; }
 /* Who may do what (11 December 2026): two columns, what it may do | which silos (`accessPicker`). */
-/* Its room is kept before Live's data arrives, so the form below it does not jump down. */
-#lv-access:empty { min-height: 560px; }
-@container (min-width: 520px) { #lv-access:empty { min-height: 330px; } }
 .lv-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 12px; }
-@container (min-width: 520px) { .lv-access { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
-.lv-sec, .lv-more-box, .lv-bringAccess { container-type: inline-size; }
+@container (min-width: 480px) { .lv-access { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 .lv-access fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 2px; align-content: start; }
 .lv-access legend { font-size: 13px; font-weight: 650; color: var(--text); padding: 0; margin: 0 0 6px; }
 .lv-access .lv-tick { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 4px; border-radius: 7px;
@@ -179,43 +224,49 @@ a.lv-name:hover { text-decoration: underline; }
 .lv-access .lv-tick.lv-locked { cursor: default; }
 .lv-access .lv-tick.lv-locked .lv-t::after { content: " (always)"; font-weight: 400; color: var(--dim); }
 .lv-access .lv-silos { border-top: 1px solid var(--line-soft); padding-top: 10px; }
-@container (min-width: 520px) { .lv-access .lv-silos { border-top: 0; padding-top: 0; border-left: 1px solid var(--line-soft); padding-left: 12px; } }
-/* A narrow card (Live beside the chat, a phone): the silos are one row of ticks under the abilities,
-   so every hint keeps its own line and Invite stays near. */
-@container (max-width: 519.98px) {
+@container (min-width: 480px) { .lv-access .lv-silos { border-top: 0; padding-top: 0; border-left: 1px solid var(--line-soft); padding-left: 12px; } }
+@container (max-width: 479.98px) {
   .lv-access .lv-silos { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
   .lv-access .lv-silos legend { width: 100%; }
   .lv-access .lv-silos .lv-note { width: 100%; margin: 0; }
-  .lv-access .lv-h { font-size: 12px; }
 }
-.lv-sum { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+/* The access a waiting ask or a connection would get, in one line, with Change opening the columns. */
+.lv-item .lv-more-box { grid-column: 2 / -1; display: grid; gap: 8px; margin-top: 4px; container-type: inline-size; }
 .lv-toggle span { line-height: 24px; }
 .lv-mail { display: grid; gap: 6px; align-content: start; min-width: 0; }
-.lv-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-@container (min-width: 520px) { .lv-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.lv-toggle { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 !important; color: var(--text) !important; font-size: 14px !important; cursor: pointer; }
+.lv-view .lv-toggle { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 !important; color: var(--text) !important; font-size: 14px !important; cursor: pointer; }
 .lv-toggle input { appearance: none; width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; margin: 0; flex: none; cursor: pointer; transition: background .15s; }
 .lv-toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform .15s; }
 .lv-toggle input:checked { background: var(--accent); }
 .lv-toggle input:checked::after { transform: translateX(18px); background: var(--accent-ink, #04121c); }
+.lv-toggle input:disabled { opacity: .5; cursor: default; }
 .lv-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .lv-toggle input, .lv-toggle input::after { transition: none; } }
 .lv-result { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg-2); min-width: 0; }
 .lv-result strong { font-size: 14px; }
-.lv-bringAccess summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--dim); }
-.lv-bringAccess[open] summary { margin-bottom: 8px; }
 .lv-for { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
-.lv-for legend { font-size: 12.5px; color: var(--dim); padding: 0; margin-bottom: 4px; }
+.lv-for legend { font-size: 13px; font-weight: 650; color: var(--text); padding: 0; margin-bottom: 6px; }
 .lv-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .lv-seg label { margin: 0; position: relative; }
 .lv-seg input { position: absolute; opacity: 0; pointer-events: none; }
 .lv-seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
   color: var(--text); font-size: 13.5px; cursor: pointer; }
-.lv-seg input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+.lv-seg input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); color: var(--text); font-weight: 650; }
 .lv-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lv-state.wait::before { background: var(--warn); }
-.lv-item .lv-more-box { grid-column: 2; display: grid; gap: 8px; margin-top: 6px; }
 .lv-item.lv-fresh { animation: lv-fresh 1.4s ease-out; }
 @keyframes lv-fresh { from { background: color-mix(in srgb, var(--accent) 16%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .lv-item.lv-fresh { animation: none; } }
-.lv-sec > .lv-acts { grid-column: auto; margin-top: 0; }
+
+/* After Invite: the form is put away and only the result shows, so nothing above it looks still live. */
+.lv-sheet.lv-done > .lv-finder, .lv-sheet.lv-done > #lv-access, .lv-sheet.lv-done > .lv-for { display: none; }
+.lv-linkfield { font-family: var(--mono); font-size: 12px !important; }
+/* A section the headline led to says so, for a moment. */
+.lv-sec.lv-landed { animation: lv-landed 1.6s ease-out; }
+@keyframes lv-landed { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .lv-sec.lv-landed { animation: none; outline: 2px solid var(--accent); } }
+
+.lv-menu-list .lv-apart { border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; padding-top: 4px; }
+.lv-menu:not([open]) > .lv-menu-list { display: none; }
+.lv-menu[open] > summary { width: fit-content; }
+
+/* More is a button like its neighbours, not a faded one (final critic: it read as disabled). */
+.lv-view .lv-menu > summary.ctl { color: var(--text); }

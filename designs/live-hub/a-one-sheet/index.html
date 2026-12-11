@@ -1,0 +1,1523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live</title>
+<style>
+/* Prototype of Live (step 189-13): made-up people and data only. Rouh's own tokens; Rouh itself is
+   dark only, the light set is here so the page reads in both. */
+:root { color-scheme: dark;
+  --bg: #0a0c10; --bg-2: #0e1116; --panel: #12161c; --panel-2: #171c24; --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #8d9aac; --dimmer: #64707f; --accent: #5ec2ff; --accent-ink: #04121c;
+  --good: #57d9a3; --warn: #f2b45e; --bad: #ff7a70; --void: #000;
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.35); --radius: 14px; --radius-s: 9px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+@media (prefers-color-scheme: light) { :root { color-scheme: light;
+  --bg: #f6f7f9; --bg-2: #ffffff; --panel: #ffffff; --panel-2: #f1f3f6; --line: #d5dbe3; --line-soft: #e6eaef;
+  --text: #121821; --dim: #556273; --dimmer: #6b7686; --accent: #0b6fb3; --accent-ink: #ffffff;
+  --good: #137a52; --warn: #9a5b00; --bad: #c0362c; --void: #eef1f4; --shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 30px rgba(0,0,0,.12); } }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+.frame { display: grid; grid-template-columns: 1fr; height: 100vh; gap: 12px; padding: 12px; }
+@media (min-width: 1100px) { .frame { grid-template-columns: minmax(360px, 560px) minmax(0, 1fr); } }
+.chat { display: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px; color: var(--dim); }
+@media (min-width: 1100px) { .chat { display: block; } }
+.canvas { position: relative; min-width: 0; min-height: 0; }
+.canvas-layer { position: absolute; inset: 0; background: var(--void); display: flex; flex-direction: column; min-height: 0; }
+.settings-view { overflow: hidden; padding: 12px; gap: 10px; }
+.run-head { display: flex; align-items: flex-start; gap: 8px; }
+.run-heading { flex: 1 1 auto; min-width: 0; }
+.run-heading h3 { font-size: 16px; line-height: 1.3; margin: 0; }
+.run-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 4px; font-size: 12px; color: var(--dimmer); }
+.layer-x { appearance: none; cursor: pointer; flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  font-size: 18px; line-height: 1; color: var(--dim); background: var(--panel-2); border: 1px solid var(--line); }
+.ctl { appearance: none; cursor: pointer; display: flex; align-items: center; gap: 9px; background: var(--panel-2); border: 1px solid var(--line);
+  color: var(--text); padding: 9px 12px; border-radius: var(--radius-s); font-size: 13px; text-align: left; width: 100%; font-family: inherit; text-decoration: none; }
+.ctl:hover { border-color: var(--dim); }
+.ctl:disabled { opacity: .5; cursor: default; }
+.ctl.small { width: auto; padding: 4px 10px; font-size: 12px; color: var(--dim); background: transparent; }
+.ctl.small:hover { color: var(--text); }
+/* live.css */
+/* Live (Rouh Link's hub, task 189; called Connections until 22 November 2026): a layer on the
+   canvas in Rouh's own frame, drawn by `link/live.js` (`liveOpen` in app/runs.js). Redesigned
+   12 December 2026 (step 189-13, `designs/live-hub/`): a short headline, Needs you, the live
+   spaces, then the people (connections and invites sent), then the settings folded away; Invite is
+   a sheet opened from the head, one press from anywhere. A live space opens in the same layer, its
+   own page embedded under the layer's head (`lv-frame`). Rouh's own tokens only. */
+
+.lv-view:focus { outline: none; }
+/* Not positioned: the sheets, the scrim and the toast cover the whole layer, its head too. */
+.lv-wrap { flex: 1 1 0; min-height: 0; display: flex; }
+/* The scrollbar's room is always kept, so the page does not shift sideways as Live fills in. */
+.lv-body { flex: 1 1 auto; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable;
+  scrollbar-width: thin; padding: 2px 2px 64px; container-type: inline-size; }
+.lv-in { max-width: 1120px; display: grid; gap: 16px; min-width: 0; }
+.lv-head-acts { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.lv-head-acts[hidden] { display: none; }
+.lv-view .run-meta { color: var(--dim); }
+.lv-view .run-head > .ctl, .lv-head-acts .ctl { width: auto; min-height: 36px; height: 36px; padding: 0 16px; }
+
+/* The headline: one short sentence, its counts links to their sections. */
+.lv-lede { display: grid; gap: 4px; }
+.lv-lede h2 { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 650; color: var(--text); text-wrap: balance; }
+.lv-lede h2 a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.lv-lede h2 a:hover { text-decoration-color: var(--accent); }
+.lv-lede p { margin: 0; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+.lv-keep { white-space: nowrap; }
+
+.lv-sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
+  display: grid; gap: 12px; min-width: 0; align-content: start; container-type: inline-size; scroll-margin-top: 8px; }
+.lv-sec > header { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.lv-sec h3 { margin: 0; font-size: 15px; font-weight: 650; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.lv-count { font-size: 12.5px; color: var(--dim); }
+.lv-note { margin: 0; font-size: 13px; color: var(--dim); text-wrap: pretty; }
+.lv-needs { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+.lv-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--warn); flex: none; }
+
+/* The people: connections and invites sent, side by side where there is room. */
+.lv-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 760px) { .lv-people { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* Settings and less often: closed rows that open in place. */
+.lv-later { display: grid; gap: 0; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.lv-later > h3 { margin: 0; padding: 14px 16px 6px; font-size: 15px; font-weight: 650; color: var(--text); }
+.lv-fold { border-top: 1px solid var(--line-soft); }
+.lv-later > h3 + .lv-fold { border-top: 0; }
+.lv-fold > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px;
+  align-items: center; min-height: 56px; padding: 8px 16px; border-radius: var(--radius-s); }
+.lv-fold > summary::-webkit-details-marker { display: none; }
+.lv-fold > summary::after { content: ""; grid-row: 1 / span 2; grid-column: 2; width: 8px; height: 8px; border-right: 2px solid var(--dim);
+  border-bottom: 2px solid var(--dim); transform: rotate(45deg); margin: 0 4px 4px 0; transition: transform .15s; }
+.lv-fold[open] > summary::after { transform: rotate(225deg); margin: 4px 4px 0 0; }
+.lv-fold > summary:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.lv-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lv-ft { font-size: 14.5px; font-weight: 600; color: var(--text); }
+.lv-fs { grid-column: 1; font-size: 12.5px; color: var(--dim); }
+.lv-fold > :not(summary) { padding: 4px 16px 16px; }
+
+/* Fields and buttons: Rouh's controls, at least 44 px to press. */
+.lv-view label { display: block; font-size: 12.5px; color: var(--dim); margin: 0 0 4px; }
+.lv-view label.lv-inline { margin: 0; align-self: center; }
+.lv-view input[type="text"], .lv-view input[type="url"], .lv-view input[type="email"], .lv-view input[type="date"], .lv-view select, .lv-view textarea {
+  width: 100%; min-height: 44px; padding: 9px 12px; border-radius: var(--radius-s); border: 1px solid var(--line);
+  background: var(--bg-2); color: var(--text); font: inherit; font-size: 14px; color-scheme: dark;
+}
+.lv-view textarea { resize: vertical; line-height: 1.5; }
+.lv-view input:focus-visible, .lv-view select:focus-visible, .lv-view textarea:focus-visible,
+.lv-view .ctl:focus-visible, .lv-view a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lv-view .ctl { width: auto; min-height: 44px; justify-content: center; white-space: nowrap; font-size: 13.5px; }
+.lv-view .ctl.small { min-height: 36px; }
+.lv-view .lv-go.ctl { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.lv-view .lv-go.ctl:hover { filter: brightness(1.08); }
+.lv-view .lv-cut.ctl { color: var(--text); }
+.lv-view .lv-quiet.ctl { background: transparent; }
+.lv-view a { color: var(--accent); }
+.lv-view a.ctl { color: var(--text); }
+.lv-row-f { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.lv-row-f > select { width: auto; flex: 0 1 auto; }
+.lv-form { display: grid; gap: 10px; }
+.lv-radios { display: flex; gap: 16px; flex-wrap: wrap; }
+.lv-radios label { display: flex; gap: 8px; align-items: center; min-height: 44px; margin: 0; font-size: 14px; color: var(--text); cursor: pointer; }
+.lv-radios input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.lv-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Start a live space: one line, what it is about first; the kind, the silo and Start beside it
+   where there is room, under it where not. */
+.lv-start { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: end; }
+.lv-start select { width: auto; max-width: 180px; }
+.lv-pagefrom { grid-column: 1 / -1; display: grid; gap: 8px; }
+@container (max-width: 620px) {
+  .lv-start { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .lv-start-what { grid-column: 1 / -1; }
+  .lv-start select { width: 100%; max-width: none; }
+}
+
+/* One row: a space, a connection, an invite. Rouhs are rounded squares, spaces circles. */
+.lv-list { display: grid; }
+.lv-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0;
+  border-top: 1px solid var(--line-soft); }
+.lv-item:first-child { border-top: 0; padding-top: 2px; }
+.lv-av { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--panel-2);
+  border: 1px solid var(--line); color: var(--text); font-size: 12.5px; font-weight: 700; }
+.lv-av.rouh { border-radius: 9px; }
+.lv-what { min-width: 0; display: grid; gap: 2px; }
+.lv-name { font-size: 14.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
+a.lv-name { color: var(--text); }
+a.lv-name:hover { color: var(--accent); text-decoration: underline; }
+.lv-sub { font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
+.lv-sum { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.lv-acts { grid-column: 2 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lv-acts .ctl { min-height: 36px; }
+.lv-acts select { width: auto; min-width: 130px; }
+/* A space's Open sits at the row's end, on the same line. */
+.lv-item > .lv-end { grid-column: 3; grid-row: 1; }
+.lv-item.lv-old .lv-name { color: var(--dim); font-weight: 500; }
+/* State is a word with a shape: a filled dot is on, a hollow ring is over, a half dot waits. */
+.lv-state { display: inline-flex; align-items: center; gap: 6px; }
+.lv-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.lv-state.on::before { background: var(--good); }
+.lv-state.off::before { border: 1.5px solid var(--dim); }
+.lv-state.wait::before { background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); border: 1.5px solid var(--warn); width: 5px; height: 5px; }
+.lv-more { justify-self: start; }
+.lv-tag { display: inline-block; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; color: var(--dim); line-height: 18px; }
+
+.lv-empty { display: grid; gap: 6px; justify-items: start; padding: 14px; border: 1px dashed var(--line); border-radius: var(--radius-s); }
+.lv-empty strong { font-size: 14px; color: var(--text); }
+.lv-empty p { margin: 0; font-size: 13px; color: var(--dim); }
+
+/* More on a connection row: Block, The log, Write a grant, behind one press. */
+.lv-menu { position: relative; }
+.lv-menu > summary { list-style: none; }
+.lv-menu > summary::-webkit-details-marker { display: none; }
+/* Opened, More takes a line of its own under the row's buttons, in the page's flow, so it never lies over
+   another row's buttons (round 2: "three numbered buttons sit on that same spot"). */
+.lv-menu[open] { flex-basis: 100%; }
+.lv-menu-list { position: static; margin-top: 6px; display: grid; padding: 4px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow); }
+.lv-menu-list .ctl { justify-content: flex-start; border: 0; background: transparent; min-height: 44px; }
+.lv-menu-list .ctl:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+.lv-linkbox { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; padding: 10px; background: var(--bg-2);
+  border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--text); }
+.lv-qr { background: #fff; padding: 4px; border-radius: var(--radius-s); width: 200px; max-width: 100%; box-sizing: border-box; }
+.lv-qr svg { width: 100%; height: auto; display: block; }
+.lv-grant { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: var(--radius-s); background: var(--panel-2); }
+.lv-grant p { flex: 1 1 220px; margin: 0; font-size: 13px; color: var(--text); }
+.lv-view .lv-switch { display: flex; gap: 10px; align-items: center; min-height: 44px; margin: 0 !important; font-size: 14px !important;
+  color: var(--text) !important; cursor: pointer; }
+.lv-switch input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.lv-switch input:disabled + span { color: var(--dim); }
+
+/* The Invite sheet and the log: a sheet over the layer, from the right; the whole layer on a phone. */
+.lv-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); z-index: 4; }
+.lv-drawer { position: absolute; inset: 0 0 0 auto; z-index: 5; width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius) 0 0 var(--radius); z-index: 5; padding: 16px; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; gap: 14px; align-content: start; container-type: inline-size; box-shadow: var(--shadow); }
+.lv-drawer h4 { margin: 4px 0 0; font-size: 13px; font-weight: 650; color: var(--dim); }
+.lv-sheet-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; position: sticky; top: -16px;
+  margin: -16px -16px 0; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line-soft); z-index: 1; }
+.lv-sheet-head h3 { margin: 0; font-size: 16px; font-weight: 650; color: var(--text); }
+.lv-sheet-foot { display: grid; gap: 8px; position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px 14px;
+  background: var(--panel); border-top: 1px solid var(--line-soft); box-shadow: 0 -18px 22px -8px rgba(0, 0, 0, .7); }
+.lv-foot-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.lv-foot-acts .ctl { flex: 0 0 auto; padding: 0 22px; }
+.lv-sheet-foot .lv-says { margin: 0; color: var(--dim); }
+.lv-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.lv-log li { font-size: 13px; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; color: var(--text); }
+.lv-log .lv-when { color: var(--dim); font-variant-numeric: tabular-nums; }
+.lv-log .lv-broken { color: var(--bad); }
+
+.lv-toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 16px;
+  font-size: 13.5px; color: var(--text); box-shadow: var(--shadow); }
+
+/* A live space, its own page embedded under the layer's head, as wide as the canvas. */
+.lv-frame { flex: 1 1 0; min-height: 0; width: 100%; border: 0; border-radius: var(--radius-s); background: var(--bg); }
+
+@media (max-width: 720px) {
+  /* Room at the end for Rouh's floating orb, so it never sits on the last row. */
+  .lv-body { padding-bottom: 120px; }
+  /* Room under the last box for the orb and the menu button, which float over the bottom corner. */
+  .lv-body { padding-bottom: 140px; }
+  .lv-sec { padding: 14px; }
+  .lv-lede h2 { font-size: 17px; }
+  /* On a phone the sheet is the whole screen, over Rouh's own head and buttons too. */
+  .lv-drawer { position: fixed; inset: 0; z-index: 1000; border-radius: 0; border: 0; width: 100%; padding-top: 16px; }
+  .lv-scrim { position: fixed; z-index: 999; }
+  .lv-toast { position: fixed; z-index: 1001; bottom: 96px; }
+  /* Rouh's own floating buttons (the orb, the chat's toggle) would sit over the sheet's Close and
+     Invite: while a sheet is up on a phone they step aside, and come back when it closes. */
+  body.lv-sheet-up #orbLayer, body.lv-sheet-up #orbLayer *, body.lv-sheet-up #canvasToggle,
+  body.lv-sheet-up #orbCost, body.lv-sheet-up #costToldBox, body.lv-sheet-up #orbPlugSays { visibility: hidden !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-view * { transition: none !important; animation: none !important; }
+}
+.lv-wrap[hidden], .lv-frame[hidden], .lv-view [hidden] { display: none !important; }
+
+/* Invite: the finder, who may do what, how long the link works, and the email switch. */
+.lv-finder { position: relative; display: grid; gap: 4px; }
+.lv-fbox { position: relative; }
+.lv-drop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--radius-s); box-shadow: var(--shadow); padding: 4px; }
+.lv-match { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 2px 12px; align-items: center; text-align: left; padding: 8px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; cursor: pointer; min-height: 52px; }
+.lv-match .lv-av { grid-row: span 2; }
+.lv-match:hover, .lv-match:focus-visible, .lv-match[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.lv-chip { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 8px; border: 1px solid var(--accent);
+  border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 8%, var(--bg-2)); }
+.lv-chip .lv-what { flex: 1; min-width: 0; display: grid; }
+.lv-chip .lv-x { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--dim); font-size: 20px; cursor: pointer; }
+.lv-says { margin: 4px 0 0; font-size: 13px; color: var(--text); text-wrap: pretty; }
+/* Who may do what (11 December 2026): two columns, what it may do | which silos (`accessPicker`). */
+.lv-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 12px; }
+@container (min-width: 480px) { .lv-access { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.lv-access fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 2px; align-content: start; }
+.lv-access legend { font-size: 13px; font-weight: 650; color: var(--text); padding: 0; margin: 0 0 6px; }
+.lv-access .lv-tick { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 4px; border-radius: 7px;
+  cursor: pointer; min-height: 44px; margin: 0; color: var(--text); font-size: 14px; }
+.lv-access .lv-tick:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.lv-access .lv-tick input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.lv-access .lv-t { font-weight: 600; overflow-wrap: anywhere; }
+.lv-access .lv-h { grid-column: 2; font-size: 12.5px; color: var(--dim); text-wrap: pretty; }
+.lv-access .lv-tick.lv-locked { cursor: default; }
+.lv-access .lv-tick.lv-locked .lv-t::after { content: " (always)"; font-weight: 400; color: var(--dim); }
+.lv-access .lv-silos { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+@container (min-width: 480px) { .lv-access .lv-silos { border-top: 0; padding-top: 0; border-left: 1px solid var(--line-soft); padding-left: 12px; } }
+@container (max-width: 479.98px) {
+  .lv-access .lv-silos { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
+  .lv-access .lv-silos legend { width: 100%; }
+  .lv-access .lv-silos .lv-note { width: 100%; margin: 0; }
+}
+/* The access a waiting ask or a connection would get, in one line, with Change opening the columns. */
+.lv-item .lv-more-box { grid-column: 2 / -1; display: grid; gap: 8px; margin-top: 4px; container-type: inline-size; }
+.lv-toggle span { line-height: 24px; }
+.lv-mail { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.lv-view .lv-toggle { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 !important; color: var(--text) !important; font-size: 14px !important; cursor: pointer; }
+.lv-toggle input { appearance: none; width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; margin: 0; flex: none; cursor: pointer; transition: background .15s; }
+.lv-toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.lv-toggle input:checked { background: var(--accent); }
+.lv-toggle input:checked::after { transform: translateX(18px); background: var(--accent-ink, #04121c); }
+.lv-toggle input:disabled { opacity: .5; cursor: default; }
+.lv-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lv-result { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg-2); min-width: 0; }
+.lv-result strong { font-size: 14px; }
+.lv-for { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
+.lv-for legend { font-size: 13px; font-weight: 650; color: var(--text); padding: 0; margin-bottom: 6px; }
+.lv-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.lv-seg label { margin: 0; position: relative; }
+.lv-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.lv-seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--text); font-size: 13.5px; cursor: pointer; }
+.lv-seg input:checked + span { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); color: var(--text); font-weight: 650; }
+.lv-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lv-item.lv-fresh { animation: lv-fresh 1.4s ease-out; }
+@keyframes lv-fresh { from { background: color-mix(in srgb, var(--accent) 16%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lv-item.lv-fresh { animation: none; } }
+
+/* After Invite: the form is put away and only the result shows, so nothing above it looks still live. */
+.lv-sheet.lv-done > .lv-finder, .lv-sheet.lv-done > #lv-access, .lv-sheet.lv-done > .lv-for { display: none; }
+.lv-linkfield { font-family: var(--mono); font-size: 12px !important; }
+/* A section the headline led to says so, for a moment. */
+.lv-sec.lv-landed { animation: lv-landed 1.6s ease-out; }
+@keyframes lv-landed { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .lv-sec.lv-landed { animation: none; outline: 2px solid var(--accent); } }
+
+.lv-menu-list .lv-apart { border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; padding-top: 4px; }
+.lv-menu:not([open]) > .lv-menu-list { display: none; }
+.lv-menu[open] > summary { width: fit-content; }
+
+/* More is a button like its neighbours, not a faded one (final critic: it read as disabled). */
+.lv-view .lv-menu > summary.ctl { color: var(--text); }
+</style></head><body><div class="frame"><aside class="chat" aria-label="Chat (stand-in)">The chat sits here, beside Live.</aside><div class="canvas"><article id="liveView" class="canvas-layer settings-view lv-view" aria-label="Live">
+      <div class="run-head">
+        <div class="run-heading">
+          <h3 id="liveTitle">Live</h3>
+          <div id="liveMeta" class="run-meta" aria-live="polite"></div>
+        </div>
+        <div class="lv-head-acts" id="lv-headActs">
+          <button id="lv-inviteOpen" class="ctl lv-go" type="button" aria-haspopup="dialog" aria-controls="lv-sheet">Invite</button>
+        </div>
+        <a id="liveBack" class="ctl small" href="/live" hidden>Back to Live</a>
+        <button id="liveClose" class="layer-x" type="button"
+                title="Close (Esc)" aria-label="Close Live">&times;</button>
+      </div>
+      <div class="lv-wrap" id="liveHub">
+        <div class="lv-body">
+          <div class="lv-in">
+            <div class="lv-lede">
+              <h2 id="lv-lead">Asking your Rouh…</h2>
+              <p id="lv-leadMore"></p>
+            </div>
+            <div id="lv-content" class="lv-in" hidden>
+              <section class="lv-sec lv-needs" id="lv-needsBox" aria-labelledby="lv-needsH" hidden>
+                <header><h3 id="lv-needsH"><span class="lv-dot" aria-hidden="true"></span>Needs you</h3></header>
+                <div id="lv-needs" class="lv-list"></div>
+              </section>
+              <section class="lv-sec" id="lv-spacesBox" aria-labelledby="lv-spacesH">
+                <header><h3 id="lv-spacesH">Live spaces</h3><span class="lv-count" id="lv-spacesCount"></span></header>
+                <form id="lv-newSpace" class="lv-start">
+                  <div class="lv-start-what">
+                    <label class="lv-sr" for="lv-spaceTitle">Start a live space: what it is about</label>
+                    <input id="lv-spaceTitle" type="text" maxlength="200" placeholder="Start a live space: what is it about?">
+                  </div>
+                  <label class="lv-sr" for="lv-spaceKind">Kind</label>
+                  <select id="lv-spaceKind"><option value="task">Task page</option><option value="doc">Document or draft</option>
+                    <option value="page">Page or explainer</option><option value="trip">Trip</option><option value="research">Research</option>
+                    <option value="calendar">Calendar proposal</option><option value="list">List</option>
+                    <option value="html">Live page</option></select>
+                  <label class="lv-sr" for="lv-spaceSide">Silo</label>
+                  <select id="lv-spaceSide"><option value="">No silo</option><option value="work">Work</option><option value="personal">Personal</option></select>
+                  <button id="lv-start" class="ctl" type="submit">Start</button>
+                  <div id="lv-pageFrom" class="lv-pagefrom" hidden>
+                    <div class="lv-radios" role="radiogroup" aria-label="Start the live page from">
+                      <label><input type="radio" name="lv-pageFrom" value="blank" checked>Blank page</label>
+                      <label><input type="radio" name="lv-pageFrom" value="paste">Paste HTML</label>
+                    </div>
+                    <label class="lv-sr" for="lv-pageHtml">The page's HTML</label>
+                    <textarea id="lv-pageHtml" rows="6" maxlength="2000000" placeholder="Paste the whole page, from &lt;!doctype html&gt; to &lt;/html&gt;" hidden></textarea>
+                  </div>
+                </form>
+                <div id="lv-spaces" class="lv-list"></div>
+                <button id="lv-endedToggle" class="ctl small lv-more" type="button" aria-controls="lv-ended" aria-expanded="false" hidden>Show ended</button>
+                <div id="lv-ended" class="lv-list" hidden></div>
+              </section>
+              <div class="lv-people">
+                <section class="lv-sec" id="lv-peersBox" aria-labelledby="lv-peersH">
+                  <header><h3 id="lv-peersH">Your connections</h3><span class="lv-count" id="lv-peersCount"></span></header>
+                  <div id="lv-peers" class="lv-list"></div>
+                  <button id="lv-cutToggle" class="ctl small lv-more" type="button" aria-controls="lv-cut" aria-expanded="false" hidden>Show cut</button>
+                  <div id="lv-cut" class="lv-list" hidden></div>
+                </section>
+                <section class="lv-sec" id="lv-sentBox" aria-labelledby="lv-sentH">
+                  <header><h3 id="lv-sentH">Invites sent</h3><span class="lv-count" id="lv-sentCount"></span></header>
+                  <div id="lv-invites" class="lv-list"></div>
+                  <p class="lv-note">Withdraw cancels an invite nobody has used. A new invite to the same Rouh replaces the older one.</p>
+                  <button id="lv-sentToggle" class="ctl small lv-more" type="button" aria-controls="lv-sentEnded" aria-expanded="false" hidden>Show ended</button>
+                  <div id="lv-sentEnded" class="lv-list" hidden></div>
+                </section>
+              </div>
+              <section class="lv-later" aria-labelledby="lv-laterH">
+                <h3 id="lv-laterH">Less often</h3>
+                <details class="lv-fold" id="lv-bringBox">
+                  <summary><span class="lv-ft">Bring a link someone sent you</span><span class="lv-fs">Connect with their connect link</span></summary>
+                  <form id="lv-bring" class="lv-form">
+                    <div><label for="lv-bringLink">Their connect link</label>
+                      <input id="lv-bringLink" type="url" placeholder="https://their-rouh.rouh.is/link/join/..."></div>
+                    <p class="lv-note">What their Rouh may do here: <span id="lv-bringSays"></span></p>
+                    <div id="lv-bringPicker"></div>
+                    <div class="lv-row-f"><button id="lv-bringGo" class="ctl" type="submit">Connect</button></div>
+                  </form>
+                </details>
+                <details class="lv-fold">
+                  <summary><span class="lv-ft">A contact’s Rouh</span><span class="lv-fs">Ask a Rouh to connect by its address</span></summary>
+                  <form id="lv-fromContact" class="lv-form">
+                    <div><label for="lv-contactAddress">Their Rouh’s address, from their contact</label>
+                      <input id="lv-contactAddress" type="text" placeholder="amber-fern-k2x9.rouh.is"></div>
+                    <div><button class="ctl" type="submit">Ask to connect</button></div>
+                  </form>
+                  <form id="lv-findEmail" class="lv-form" hidden>
+                    <div><label for="lv-findWho">Or find their Rouh by their email, through rouh.land</label>
+                      <input id="lv-findWho" type="email" placeholder="name@example.com"></div>
+                    <div class="lv-row-f"><button class="ctl" type="submit">Find</button><span id="lv-findSaid" class="lv-sub"></span></div>
+                  </form>
+                </details>
+                <details class="lv-fold" id="lv-handoffBox">
+                  <summary><span class="lv-ft">Hand-offs</span><span class="lv-fs" id="lv-handoffSays">Briefs, quotes and money proposals between Rouhs</span></summary>
+                  <div class="lv-form">
+                    <p class="lv-note">In fixed forms, for you to read. No Rouh pays, signs or books by itself.</p>
+                    <div id="lv-handoffs" class="lv-form"></div>
+                    <p id="lv-briefNone" class="lv-note" hidden>Connect a Rouh to hand it a brief.</p>
+                    <form id="lv-briefForm" class="lv-form">
+                      <div><label for="lv-briefTo">Hand a brief to</label><select id="lv-briefTo"></select></div>
+                      <div><label for="lv-briefNeed">What is needed</label><textarea id="lv-briefNeed" rows="3" maxlength="1200"></textarea></div>
+                      <div class="lv-row-f"><label class="lv-sr" for="lv-briefBudget">Budget</label>
+                        <select id="lv-briefBudget"><option value="ask">Budget: ask me</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select>
+                        <button class="ctl" type="submit">Hand over</button></div>
+                    </form>
+                  </div>
+                </details>
+                <details class="lv-fold" id="lv-meetCalBox" hidden>
+                  <summary><span class="lv-ft">Agreed meetings</span><span class="lv-fs">Which calendar each silo’s meetings go in</span></summary>
+                  <form id="lv-meetCals" class="lv-form">
+                    <p class="lv-note" id="lv-meetCalSaid">Reading your calendars…</p>
+                    <div id="lv-calSilos" class="lv-form"></div>
+                  </form>
+                </details>
+                <details class="lv-fold">
+                  <summary><span class="lv-ft">Who else may reach your Rouh</span><span class="lv-fs" id="lv-offSays">Strangers, other agents, being found</span></summary>
+                  <div class="lv-form">
+                    <p class="lv-note" id="lv-heldWhy"></p>
+                    <label class="lv-switch"><input id="lv-strangers" type="checkbox"><span>Rouhs you do not know may introduce themselves and hand over a brief</span></label>
+                    <label class="lv-switch"><input id="lv-openNet" type="checkbox"><span>Other makers’ agents may reach your Rouh</span></label>
+                    <label class="lv-switch"><input id="lv-findable" type="checkbox"><span>People can find your Rouh by your email, through rouh.land</span></label>
+                    <div class="lv-row-f"><label for="lv-mostMembers" class="lv-inline">A live space holds at most</label>
+                      <select id="lv-mostMembers"><option value="5">5 Rouhs</option><option value="10">10 Rouhs</option><option value="25">25 Rouhs</option><option value="50">50 Rouhs</option></select></div>
+                    <p class="lv-note">What the relay, the mailbox and being found keep, and who answers for what: <a href="https://rouh.land/terms/link/" target="_blank" rel="noopener">Rouh Link and Relay Terms</a>.</p>
+                  </div>
+                </details>
+              </section>
+            </div>
+          </div>
+        </div>
+        <div id="lv-scrim" class="lv-scrim" hidden></div>
+        <aside id="lv-sheet" class="lv-drawer lv-sheet" role="dialog" aria-modal="true" aria-labelledby="lv-sheetH" hidden>
+          <div class="lv-sheet-head"><h3 id="lv-sheetH">Invite a Rouh</h3><button id="lv-sheetClose" class="ctl" type="button">Close</button></div>
+          <div class="lv-finder">
+            <label for="lv-newFor">Who is it for?</label>
+            <div class="lv-fbox">
+              <input id="lv-newFor" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"
+                     aria-expanded="false" aria-controls="lv-forDrop" placeholder="Their email, or their Rouh’s name">
+              <div id="lv-forDrop" class="lv-drop" role="listbox" aria-label="The Rouh that matches" hidden></div>
+            </div>
+            <div id="lv-forPicked" class="lv-chip" hidden></div>
+            <p class="lv-note" id="lv-forSaid"></p>
+          </div>
+          <div id="lv-access"></div>
+          <fieldset class="lv-for">
+            <legend>Link good for</legend>
+            <div class="lv-seg" id="lv-length">
+              <label><input type="radio" name="lv-length" value="1m" checked><span>1 month</span></label>
+              <label><input type="radio" name="lv-length" value="3m"><span>3 months</span></label>
+              <label><input type="radio" name="lv-length" value="6m"><span>6 months</span></label>
+              <label><input type="radio" name="lv-length" value="1y"><span>1 year</span></label>
+              <label><input type="radio" name="lv-length" value="date"><span>A date…</span></label>
+              <label><input type="radio" name="lv-length" value="never"><span>No expiry</span></label>
+            </div>
+            <label class="lv-sr" for="lv-until">Good until</label>
+            <input id="lv-until" type="date" hidden>
+            <p class="lv-says" id="lv-lengthSays"></p>
+          </fieldset>
+          <div id="lv-result" class="lv-result" role="status" hidden></div>
+          <div class="lv-sheet-foot" id="lv-sheetFoot">
+            <div class="lv-mail">
+            <label class="lv-toggle"><input id="lv-byMail" type="checkbox" checked><span>Send invite by email</span></label>
+            <div id="lv-mailBox"><label for="lv-mailTo">Their email</label>
+              <input id="lv-mailTo" type="email" autocomplete="off" placeholder="name@example.com"></div>
+            <p class="lv-says" id="lv-mailSays"></p>
+          </div>
+            <div class="lv-foot-acts">
+              <button id="lv-makeLink" class="ctl lv-go" type="button">Invite</button>
+              <button id="lv-makeFor" class="ctl lv-quiet" type="button" hidden>Ask its Rouh directly</button>
+            </div>
+          </div>
+        </aside>
+        <aside id="lv-logDrawer" class="lv-drawer" role="dialog" aria-modal="true" aria-labelledby="lv-logTitle" hidden>
+          <div class="lv-sheet-head"><h3 id="lv-logTitle">The log</h3><button id="lv-logClose" class="ctl" type="button">Close</button></div>
+          <p class="lv-note">Every message and change, signed. Theirs is read from their Rouh and checked against its key.</p>
+          <h4>Your Rouh’s</h4>
+          <ul id="lv-logMine" class="lv-log"></ul>
+          <h4>Theirs</h4>
+          <ul id="lv-logTheirs" class="lv-log"></ul>
+        </aside>
+        <div id="lv-toast" class="lv-toast" role="status" hidden></div>
+      </div>
+      <iframe id="liveFrame" class="lv-frame" title="The live space" hidden></iframe>
+</article></div></div><script>
+(function () {
+  var now = Date.now() / 1000, D = 86400;
+  var QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/><path fill="#111" d="M4 4h7v7H4zM18 4h7v7h-7zM4 18h7v7H4zM13 4h2v2h-2zM13 8h3v3h-3zM18 14h3v2h-3zM14 14h2v6h-2zM22 18h3v3h-3zM18 22h3v3h-3z"/></svg>';
+  var AB = [['watch','Watch','Watches live spaces you ask it into, and hands you a brief.',[]],['comment','Comment','Comments in your live spaces.',[]],
+    ['status','See free or busy','Sees when you are free or busy, never what or with whom.',[]],['propose','Propose','Asks you into its live spaces. You say yes to each.',['status']],
+    ['edit','Edit','Edits live spaces with you.',['comment','status']],['decide','Decide for you','Agrees meetings inside a grant you can withdraw. Never money.',['edit','propose']]];
+  var empty = /[?&]empty/.test(location.search);
+  var S = { born: true, abilities: AB.map(function (a) { return { id: a[0], word: a[1], says: a[2], needs: a[3] }; }),
+    silos: [{ key: 'work', name: 'Work' }, { key: 'personal', name: 'Personal' }],
+    me: { name: 'Quiet Willow ·4fk2', label: 'quiet-willow', address: 'https://quiet-willow.rouh.is' },
+    settings: { strangers: false, open_network: false, findable_by_email: false, most_members: 5, held: false },
+    mail: { from: 'assistant@example.com', why: '' }, grants: [], handoffs: [],
+    peers: empty ? [] : [
+      { label: 'lucid-moss', name: 'Lucid Moss ·a3c8', address: 'https://lucid-moss.rouh.is', state: 'asked', can: ['watch','comment'], silos: ['personal'], note: 'Sam Rivera, from the climbing club', since: now - 3600 },
+      { label: 'amber-fern', name: 'Amber Fern ·k2x9', address: 'https://amber-fern.rouh.is', state: 'connected', can: ['watch','comment','status','propose','edit'], silos: ['personal'], since: now - 20 * D },
+      { label: 'tidy-orca', name: 'Tidy Orca ·p7q1', address: 'https://tidy-orca.rouh.is', state: 'connected', can: ['watch','comment','status'], silos: ['work'], since: now - 9 * D },
+      { label: 'brisk-heron', name: 'Brisk Heron ·z0d4', address: 'https://brisk-heron.rouh.is', state: 'cut', can: ['watch'], silos: ['work'], since: now - 40 * D }],
+    spaces: empty ? [] : [
+      { space_id: 's1', title: 'Lisbon trip, March', kind_word: 'Trip', mine: true, holder: 'quiet-willow', state: 'live', silo: 'personal', members: [{}, {}] },
+      { space_id: 's3', title: 'Kitchen renovation quotes', kind_word: 'Research', mine: true, holder: 'quiet-willow', state: 'live', silo: 'personal', members: [{}] },
+      { space_id: 's2', title: 'Q1 hiring plan', kind_word: 'Document or draft', mine: false, holder: 'tidy-orca', state: 'live', silo: 'work', members: [{}, {}] },
+      { space_id: 's4', title: 'Birthday dinner for Ana', kind_word: 'Live task page', mine: false, holder: 'amber-fern', state: 'invited', silo: 'personal', members: [{}, {}] },
+      { space_id: 's5', title: 'Old offsite agenda', kind_word: 'Document or draft', mine: true, holder: 'quiet-willow', state: 'ended', silo: 'work', members: [{}, {}] }],
+    invites: empty ? [] : [
+      { id: 2, kind: 'link', state: 'waiting', can: ['watch','comment','status','propose','edit'], silos: ['work'], sent_to: '', created_at: now - 600, expires_at: now + 92 * D, link: 'https://quiet-willow.rouh.is/link/join/Xb2kQ9', qr: QR },
+      { id: 1, kind: 'link', state: 'waiting', can: ['watch','comment'], silos: ['personal'], sent_to: 'jo.park@example.com', created_at: now - 2 * D, expires_at: now + 29 * D, link: 'https://quiet-willow.rouh.is/link/join/Pq7zM1', qr: QR },
+      { id: 0, kind: 'link', state: 'withdrawn', can: ['watch'], silos: ['work', 'personal'], created_at: now - 5 * D, expires_at: now + 26 * D }] };
+  var next = 10;
+  function ok(x) { return new Promise(function (r) { setTimeout(function () { r(JSON.parse(JSON.stringify(x))); }, 60); }); }
+  window.LINK_API = {
+    get: function (path) {
+      if (path === '/api/link/calendars') return ok({ connected: true, calendars: [{ id: 'c1', name: 'Family' }, { id: 'c2', name: 'Work' }], fallback: {} });
+      if (/\/log$/.test(path)) return ok({ mine: [{ at: now - 3600, plain: 'Connected, may watch and comment in Personal.' }], theirs: [] });
+      return ok(S);
+    },
+    post: function (path, b) {
+      if (path === '/api/link/lookup') return ok({ match: /amber|fern/i.test(b.q) ? { name: 'Amber Fern ·k2x9', label: 'amber-fern', person: 'Ana Fernandes', address: 'https://amber-fern.rouh.is', connected: true } : null });
+      if (path === '/api/link/invite') { var i = { id: next++, kind: 'link', state: 'waiting', can: b.can, silos: b.silos, sent_to: b.email || '', created_at: Date.now() / 1000, expires_at: Date.now() / 1000 + 31 * D, link: 'https://quiet-willow.rouh.is/link/join/New' + next, qr: QR };
+        S.invites.unshift(i); return ok(Object.assign({ emailed: b.email || '' }, i)); }
+      if (path === '/api/link/invite/withdraw') { S.invites.forEach(function (i) { if (i.id === b.id) i.state = 'withdrawn'; }); return ok({ ok: true }); }
+      var sp = /\/api\/link\/spaces\/(.+)\/act$/.exec(path);
+      if (sp && b.act === 'leave') { S.spaces.forEach(function (s) { if (s.space_id === decodeURIComponent(sp[1])) s.state = 'left'; }); return ok({ ok: true }); }
+      var m = /\/api\/link\/peer\/(.+)$/.exec(path);
+      if (m) { var p = S.peers.filter(function (x) { return x.label === decodeURIComponent(m[1]); })[0];
+        if (b.act === 'yes') { p.state = 'connected'; p.can = b.can; p.silos = b.silos; }
+        if (b.act === 'cut') p.state = 'cut'; if (b.act === 'block') p.state = 'blocked'; if (b.act === 'unblock') p.state = 'cut';
+        if (b.act === 'access') { p.can = b.can; p.silos = b.silos; }
+        return ok(p); }
+      if (path === '/api/link/settings') { Object.assign(S.settings, b); return ok(S.settings); }
+      if (path === '/api/link/spaces') { return ok({ url: '#space' }); }
+      return ok({});
+    }
+  };
+  window.RouhLiveHost = { go: function (h) { window.RouhLiveHost.went = h; }, meta: function (w) { document.getElementById('liveMeta').textContent = w; } };
+})();
+/* Live (task 189, Rouh Link; called Connections and a page of its own until 22 November 2026, when
+   Petar asked: "can we rename Connections to Live ?! ... when I click it - it goes to a page without
+   navigation etc. can we make it a page that fits in the same framework everything else does?").
+
+   A layer on the canvas in Rouh's own frame (`liveOpen` in app/runs.js, at /live, and at /link for
+   every link already sent). Redesigned 12 December 2026 (step 189-13, `designs/live-hub/`): a short
+   headline whose counts lead to their sections; Needs you; the live spaces, with Start on one line;
+   the people (Your connections beside Invites sent); then Settings and less often, folded rows (a
+   link someone sent, a contact's Rouh, hand-offs, agreed meetings, who else may reach this Rouh).
+   Invite is a sheet opened from the layer's head, so it is one press from anywhere on the page.
+   Ended spaces, cut connections and ended invites wait behind Show ended and Show cut. A live space
+   opens in the same layer: its own page, embedded (`/link/space/<id>?in=rouh`), under the layer's
+   head with Back to Live.
+
+   Every press is one call to this Rouh (/api/link...), and the page is drawn again from its answer.
+   The layer, its address and its row in the navigation are app/runs.js's, handed over through
+   `window.RouhLiveHost`. */
+(function () {
+  'use strict';
+
+  var API = window.LINK_API || {
+    get: function (path) { return fetch(path, { credentials: 'same-origin', cache: 'no-store' }).then(answer); },
+    post: function (path, body) {
+      return fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json',
+        'X-CSRFToken': csrf() }, body: JSON.stringify(body || {}) }).then(answer);
+    }
+  };
+  function csrf() {
+    var found = /(?:^|;\s*)rouh_csrftoken=([^;]+)/.exec(document.cookie || '');
+    return found ? decodeURIComponent(found[1]) : '';
+  }
+  function answer(r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) { var e = new Error(j.error || ('Rouh answered ' + r.status)); e.status = r.status; throw e; }
+      return j;
+    });
+  }
+  function host() { return window.RouhLiveHost || {}; }
+  function go(href) {
+    if (host().go) host().go(href); else location.href = href;
+  }
+
+  var S = null;
+  var L = { open: false, wired: false, timer: 0, accept: '', showEnded: false, showCut: false, sub: '' };
+  var $ = function (id) { return document.getElementById('lv-' + id); };
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'class') e.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (kids || []).forEach(function (k) { if (k != null) e.appendChild(typeof k === 'string' ? document.createTextNode(k) : k); });
+    return e;
+  }
+  function btn(text, cls, onclick, attrs) {
+    var a = { class: 'ctl' + (cls ? ' ' + cls : ''), type: 'button', text: text, onclick: onclick };
+    Object.keys(attrs || {}).forEach(function (k) { a[k] = attrs[k]; });
+    return el('button', a);
+  }
+  function clear(n) { while (n && n.firstChild) n.removeChild(n.firstChild); return n; }
+  function toast(words) {
+    var t = $('toast'); if (!t) return;
+    t.textContent = words; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  function fail(e) { toast(e && e.message ? e.message : 'That did not work.'); }
+  function initials(name) {
+    var n = String(name || '?').replace(/·.*/, '').trim().split(/\s+/);
+    return ((n[0] || '?')[0] + ((n[1] || '')[0] || '')).toUpperCase();
+  }
+  function when(at) {
+    if (!at) return '';
+    return new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  // A count in the headline, a link to its section.
+  function jump(id, words) {
+    return el('a', { href: '#lv-' + id, text: words, onclick: function (ev) {
+      ev.preventDefault(); var t = $(id); if (!t) return;
+      t.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      var f = t.querySelector('a, button, input'); if (f) f.focus({ preventScroll: true });
+      t.classList.remove('lv-landed'); void t.offsetWidth; t.classList.add('lv-landed');
+    } });
+  }
+  // A space's address in Rouh: /link/space/<id>, the one every link already sent uses.
+  function spaceHref(id) { return '/link/space/' + encodeURIComponent(id); }
+  // A link pressed plainly goes there inside Rouh; Cmd or Ctrl still opens a tab of its own.
+  function inRouh(a) {
+    a.addEventListener('click', function (ev) {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
+      ev.preventDefault(); go(a.getAttribute('href'));
+    });
+    return a;
+  }
+
+  var OLD_PEER = { cut: true, refused: true, blocked: true };
+
+  // quiet: the 20-second look. It redraws only when something changed, so a button is never swapped
+  // for a new one under a finger (round 2: Connect "did nothing" when the page redrew as it was tapped).
+  function load(quiet) {
+    return API.get('/api/link').then(function (st) {
+      var seen = JSON.stringify(st);
+      if (quiet && seen === L.seen) return;
+      L.seen = seen; S = st; draw();
+    }).catch(function (e) {
+      $('lead').textContent = 'Your Rouh could not be asked just now.';
+      $('leadMore').textContent = e && e.message ? e.message : '';
+    });
+  }
+
+  function draw() {
+    if (!S) return;
+    if (!S.born) {
+      $('lead').textContent = 'Your Rouh is not born yet, so it has no name to work with other Rouhs.';
+      $('leadMore').textContent = 'Its birth gives it a name and a key: Anatomy, Your Rouh, Connect to rouh.land.';
+      $('content').hidden = true;
+      if (host().meta) host().meta('');
+      return;
+    }
+    $('content').hidden = false;
+    var connected = S.peers.filter(function (p) { return p.state === 'connected'; });
+    var asks = S.peers.filter(function (p) { return p.state === 'asked'; });
+    var invited = S.spaces.filter(function (s) { return s.state === 'invited'; });
+    var live = S.spaces.filter(function (s) { return s.state === 'live'; });
+    var waiting = asks.length + invited.length;
+    var sent = (S.invites || []).filter(function (i) { return i.state === 'waiting'; }).length;
+    // One short sentence, each count a way to its own section (step 189-13).
+    var leadEl = clear($('lead'));
+    var parts = (waiting ? [jump('needsBox', plural(waiting, 'thing needs', 'things need') + ' you')] : []).concat([
+      jump('spacesBox', plural(live.length, 'live space', 'live spaces')),
+      jump('peersBox', plural(connected.length, 'Rouh', 'Rouhs') + ' connected'),
+      jump('sentBox', plural(sent, 'invite', 'invites') + ' not used yet')]);
+    parts.forEach(function (a, n) {
+      if (n) leadEl.appendChild(document.createTextNode(n === parts.length - 1 ? ' and ' : ', '));
+      leadEl.appendChild(a);
+    });
+    leadEl.appendChild(document.createTextNode('.'));
+    // The Rouh's name kept on one line ("Dignified Cumulus ·y5q6").
+    var more = clear($('leadMore'));
+    more.appendChild(document.createTextNode('Your Rouh is '));
+    more.appendChild(el('span', { class: 'lv-keep', text: String(S.me.name).replace(/ ·/, '\u00a0·') }));
+    more.appendChild(document.createTextNode(S.me.address ? '. Other Rouhs reach it at ' + S.me.address.replace(/^https?:\/\//, '') + '.'
+      : '. It has no address other Rouhs can reach yet: Anatomy, Your Rouh, Your Rouh’s URL.'));
+    // The headline says it; nothing repeats it under the title.
+    if (host().meta) host().meta('');
+    drawNeeds(asks, invited);
+    // One primary press a view: Needs you's first answer when something waits, else Invite.
+    L.waiting = waiting;
+    $('inviteOpen').className = 'ctl' + (waiting ? '' : ' lv-go');
+    drawSpaces();
+    drawPeers();
+    drawForm();
+    drawInvites();
+    // The kind and silo last started with, so a usual space is typed and started (step 189-13).
+    if (!draw.kept) { draw.kept = true; try { var k = JSON.parse(localStorage.getItem('lv-start') || '{}');
+      if (k.kind && $('spaceKind').querySelector('option[value="' + k.kind + '"]')) $('spaceKind').value = k.kind; $('spaceKind').dispatchEvent(new Event('change'));
+      fillSilo($('spaceSide'), k.silo || 'personal'); } catch (e) { fillSilo($('spaceSide'), 'personal'); } }
+    else fillSilo($('spaceSide'), $('spaceSide').value);
+    drawOff();
+    drawMeetCals();
+    drawHandoffs();
+    if (L.accept && !draw.accepted) {
+      draw.accepted = true;
+      $('bringLink').value = L.accept;
+      var box = $('bringBox');
+      if (box) box.open = true;
+      if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+      $('bringLink').focus({ preventScroll: true });
+    }
+  }
+
+  /* Who may do what (Petar, 11 December 2026: "two columns ... 1. what this person is allowed to do
+     (watch, comment, status, proposes, edit, decide etc) 2. which silos (multiselect)"). One picker,
+     used wherever access is chosen: Invite, an ask to connect, a connection, a link brought here.
+     Ticking an ability ticks what it needs; unticking one unticks what needs it (`trust.NEEDS`). */
+  function abilities() { return (S && S.abilities) || []; }
+  function ability(id) { return abilities().filter(function (a) { return a.id === id; })[0] || { id: id, word: id, needs: [] }; }
+  function closed(can) {
+    var got = { watch: true }, todo = (can || []).slice();
+    while (todo.length) { var c = todo.pop(); if (!got[c]) { got[c] = true; todo = todo.concat(ability(c).needs || []); } }
+    return abilities().map(function (a) { return a.id; }).filter(function (k) { return got[k]; });
+  }
+  function needsIt(c, gone) {
+    var seen = {}, todo = (ability(c).needs || []).slice();
+    while (todo.length) { var n = todo.pop(); if (n === gone) return true; if (!seen[n]) { seen[n] = true; todo = todo.concat(ability(n).needs || []); } }
+    return false;
+  }
+  function canSaid(can, silosOf, any) {
+    var words = closed(can).map(function (c) { return ability(c).word; }).join(', ');
+    return words + ', in ' + (any ? 'any silo' : (silosOf || []).length ? silosOf.map(siloName).join(' and ') : 'no silo');
+  }
+  // What each ability it would get means, in the person's words, where they decide (round 1:
+  // "I turned Sam down without knowing what I was refusing").
+  function canMeans(can) {
+    return closed(can).map(function (c) { var a = ability(c); return a.word + ': ' + (a.says || '').replace(/\.$/, '').toLowerCase(); }).join('. ') + '.';
+  }
+  // What a new invite starts with: Watch only, which is always given; the person ticks more (12 December
+  // 2026: the testers found Comment, See free or busy and Propose ticked before they chose too much).
+  var KNOWN = ['watch'];
+  function accessPicker(can, given, name, onchange) {
+    var st = { can: closed(can), silos: (given || []).slice() }, boxes = {};
+    var left = el('fieldset', {}, [el('legend', { text: 'What it may do' })]);
+    var right = el('fieldset', { class: 'lv-silos' }, [el('legend', { text: 'Which silos' })]);
+    abilities().forEach(function (a) {
+      var i = el('input', { type: 'checkbox', name: name + '-can', value: a.id, disabled: a.id === 'watch' });
+      boxes[a.id] = i;
+      i.addEventListener('change', function () {
+        var was = st.can;
+        st.can = i.checked ? closed(st.can.concat([a.id])) : st.can.filter(function (c) { return c !== a.id && !needsIt(c, a.id); });
+        // Say what moved with it, so a tick that changes by itself is never a surprise.
+        var moved = (i.checked ? st.can.filter(function (c) { return was.indexOf(c) < 0 && c !== a.id; })
+          : was.filter(function (c) { return st.can.indexOf(c) < 0 && c !== a.id; })).map(function (c) { return ability(c).word; });
+        if (moved.length) toast(i.checked ? a.word + ' needs ' + moved.join(' and ') + ', so ' + (moved.length > 1 ? 'they are' : 'it is') + ' ticked too.'
+          : moved.join(' and ') + (moved.length > 1 ? ' need ' : ' needs ') + a.word + ', so ' + (moved.length > 1 ? 'they are' : 'it is') + ' off too.');
+        sync(); if (onchange) onchange();
+      });
+      var need = (a.needs || []).filter(function (n) { return n !== 'watch'; }).map(function (n) { return ability(n).word; });
+      left.appendChild(el('label', { class: 'lv-tick' + (a.id === 'watch' ? ' lv-locked' : '') }, [i, el('span', { class: 'lv-t', text: a.word }),
+        el('span', { class: 'lv-h', text: a.says + (need.length ? ' Needs ' + need.join(' and ') + '.' : '') })]));
+    });
+    silos().forEach(function (x) {
+      var i = el('input', { type: 'checkbox', name: name + '-silo', value: x.key });
+      i.checked = st.silos.indexOf(x.key) >= 0;
+      i.addEventListener('change', function () {
+        st.silos = silos().map(function (y) { return y.key; }).filter(function (k) { return k === x.key ? i.checked : st.silos.indexOf(k) >= 0; });
+        if (onchange) onchange();
+      });
+      right.appendChild(el('label', { class: 'lv-tick' }, [i, el('span', { class: 'lv-t', text: x.name })]));
+    });
+    right.appendChild(el('p', { class: 'lv-note', text: 'Silos are the parts of your life Rouh keeps apart, like Work and Personal. It only ever sees live spaces in the ones ticked.' }));
+    function sync() { abilities().forEach(function (a) { boxes[a.id].checked = st.can.indexOf(a.id) >= 0; }); }
+    sync();
+    return { el: el('div', { class: 'lv-access' }, [left, right]), value: function () { return { can: st.can.slice(), silos: st.silos.slice() }; } };
+  }
+  // What a row may do now: its own abilities and silos; a row made before in no silo reaches any.
+  function peerSilos(p) { return p.any_silo ? silos().map(function (x) { return x.key; }) : (p.silos || []); }
+
+  function peerAct(label, body, said) {
+    return API.post('/api/link/peer/' + encodeURIComponent(label), body).then(function () { if (said) toast(said); return load(); }).catch(fail);
+  }
+
+  function drawNeeds(asks, invited) {
+    var box = clear($('needs'));
+    $('needsBox').hidden = !(asks.length || invited.length);
+    var first = true;
+    asks.forEach(function (p) {
+      L.askPick = L.askPick || {};
+      var pk = L.askPick[p.label] = L.askPick[p.label] || accessPicker(p.can && p.can.length ? p.can : KNOWN, p.silos && p.silos.length ? p.silos : ['personal'], 'ask-' + p.label,
+        function () { var s2 = document.getElementById('lv-askSays-' + p.label); if (s2) s2.textContent = 'It would get: ' + canSaid(pk.value().can, pk.value().silos) + '.';
+          var m2 = document.getElementById('lv-askMeans-' + p.label); if (m2) m2.textContent = canMeans(pk.value().can); });
+      var openPk = !!(L.askOpen && L.askOpen[p.label]);
+      var v0 = pk.value();
+      box.appendChild(el('div', { class: 'lv-item' }, [
+        el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(p.name) }),
+        el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: p.name + (p.via === 'stranger' ? ', a Rouh you do not know,' : '') + ' asks to connect.' }),
+          el('span', { class: 'lv-sub', text: (p.note ? p.note + ' · ' : '') + (p.address ? p.address.replace(/^https?:\/\//, '') : 'reached by the mailbox') }),
+          el('span', { class: 'lv-sum', id: 'lv-askSays-' + p.label, text: 'It would get: ' + canSaid(v0.can, v0.silos) + '.' }),
+          openPk ? null : el('span', { class: 'lv-sub', id: 'lv-askMeans-' + p.label, text: canMeans(v0.can) })]),
+        openPk ? el('div', { class: 'lv-more-box' }, [pk.el]) : null,
+        el('div', { class: 'lv-acts' }, [
+          btn('Connect', first ? 'lv-go' : '', function () {
+            var v = pk.value();
+            if (!v.silos.length) { toast('Choose at least one silo it may see.'); return; }
+            peerAct(p.label, { act: 'yes', can: v.can, silos: v.silos }, 'Connected to ' + p.name + '.');
+          }),
+          btn(openPk ? 'Done choosing' : 'See or change what it gets', 'lv-quiet', function () {
+            L.askOpen = L.askOpen || {}; L.askOpen[p.label] = !openPk; drawNeeds(S.peers.filter(function (x) { return x.state === 'asked'; }),
+              S.spaces.filter(function (x) { return x.state === 'invited'; }));
+            // Opened, the two columns are brought into view, the first tick in reach (round 1: "Change gave me nothing").
+            if (!openPk) { var b2 = pk.el; if (b2.scrollIntoView) b2.scrollIntoView({ block: 'nearest' }); var f = b2.querySelector('input:not([disabled])'); if (f) f.focus({ preventScroll: true }); }
+          }, { 'aria-expanded': openPk ? 'true' : 'false' }),
+          btn('Say no', 'lv-quiet', function () { peerAct(p.label, { act: 'cut' }, 'Said no to ' + shortName(p.name) + '. It is not connected; it can ask again later.'); })
+        ])
+      ]));
+      first = false;
+    });
+    invited.forEach(function (s) {
+      var open = inRouh(el('a', { class: 'ctl' + (first ? ' lv-go' : ''), href: spaceHref(s.space_id), text: 'Open' }));
+      box.appendChild(el('div', { class: 'lv-item' }, [
+        el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(holderName(s.holder)) }),
+        el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: 'You are asked into ' + (/^live /i.test(s.kind_word) ? 'a ' : 'a live ') + s.kind_word.toLowerCase() + ': “' + s.title + '”.' }),
+          el('span', { class: 'lv-sub', text: 'Held by ' + holderName(s.holder) + '’s Rouh' })]),
+        el('div', { class: 'lv-acts' }, [open,
+          // Not going in is one press too (round 1: "I can't say no without going in first").
+          btn('Say no', 'lv-quiet', function () {
+            API.post('/api/link/spaces/' + encodeURIComponent(s.space_id) + '/act', { act: 'leave' })
+              .then(function () { toast('Said no to “' + s.title + '”. ' + holderName(s.holder) + '’s Rouh is told.'); return load(); }).catch(fail);
+          })])
+      ]));
+      first = false;
+    });
+  }
+
+  function holderName(label) {
+    var p = (S.peers || []).filter(function (x) { return x.label === label; })[0];
+    return p ? p.name.split(' ·')[0] : label;
+  }
+
+  function spaceRow(s) {
+    var old = s.state === 'ended';
+    return el('div', { class: 'lv-item' + (old ? ' lv-old' : '') }, [
+      el('span', { class: 'lv-av', 'aria-hidden': 'true', text: initials(s.title || s.kind_word) }),
+      el('div', { class: 'lv-what' }, [inRouh(el('a', { class: 'lv-name', href: spaceHref(s.space_id), text: s.title || 'Untitled' })),
+        el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + (old ? 'off' : 'on'), text: old ? 'Ended' : 'Live' }),
+          ', ' + s.kind_word.toLowerCase() + ', ' + (s.mine ? 'held by your Rouh' : 'held by ' + holderName(s.holder) + '’s Rouh') + ', ',
+          el('span', { class: 'lv-keep', text: plural(s.members.length, 'Rouh', 'Rouhs') + ' in it' }),
+          s.silo ? ', ' : '', s.silo ? el('span', { class: 'lv-keep', text: siloName(s.silo) }) : null])]),
+      old ? null : inRouh(el('a', { class: 'ctl small lv-end', href: spaceHref(s.space_id), text: 'Open', 'aria-label': 'Open ' + (s.title || 'the space') }))
+    ]);
+  }
+
+  function drawSpaces() {
+    var box = clear($('spaces'));
+    var live = S.spaces.filter(function (s) { return s.state === 'live'; });
+    var ended = S.spaces.filter(function (s) { return s.state === 'ended'; });
+    if (!live.length) {
+      box.appendChild(el('div', { class: 'lv-empty' }, [el('strong', { text: ended.length ? 'No live space open now' : 'No live space yet' }),
+        el('p', { text: 'Say what it is about above and press Start, then ask a connected Rouh in.' })]));
+    }
+    live.forEach(function (s) { box.appendChild(spaceRow(s)); });
+    $('spacesCount').textContent = live.length ? plural(live.length, 'live', 'live') : '';
+    var more = $('endedToggle');
+    more.hidden = !ended.length;
+    more.textContent = (L.showEnded ? 'Hide ended' : 'Show ended') + ' (' + ended.length + ')';
+    more.setAttribute('aria-expanded', L.showEnded ? 'true' : 'false');
+    var old = clear($('ended'));
+    old.hidden = !(L.showEnded && ended.length);
+    if (L.showEnded) ended.forEach(function (s) { old.appendChild(spaceRow(s)); });
+  }
+
+  function peerRow(p, box) {
+    var stateWords = { connected: 'Connected', waiting: 'Waiting for its person', cut: 'Cut', blocked: 'Blocked', refused: 'Said no', noted: 'A contact’s Rouh, not connected yet' }[p.state] || p.state;
+    var acts = el('div', { class: 'lv-acts' });
+    var edit = null;
+    if (p.state === 'connected') {
+      var open = L.editing === p.label;
+      acts.appendChild(btn(open ? 'Close' : 'Change', '', function () {
+        L.editing = open ? null : p.label; L.editPick = open ? null : accessPicker(p.can, peerSilos(p), 'peer-' + p.label); drawPeers();
+      }, { 'aria-expanded': open ? 'true' : 'false', 'aria-label': (open ? 'Close' : 'Change what ' + shortName(p.name) + ' may do') }));
+      if (open && L.editPick) {
+        var pk = L.editPick;
+        edit = el('div', { class: 'lv-more-box' }, [pk.el, el('div', { class: 'lv-acts', style: 'grid-column:auto;margin:0' }, [
+          btn('Save', 'lv-go', function () {
+            var v = pk.value();
+            if (!v.silos.length) { toast('Choose at least one silo it may see.'); return; }
+            API.post('/api/link/peer/' + encodeURIComponent(p.label), { act: 'access', can: v.can, silos: v.silos }).then(function (got) {
+              L.editing = null; L.editPick = null; toast(p.name + ' may now: ' + canSaid(got.can, got.silos, got.any_silo) + '.'); return load();
+            }).catch(fail);
+          }),
+          btn('Cancel', 'lv-quiet', function () { L.editing = null; L.editPick = null; drawPeers(); })])]);
+      }
+      acts.appendChild(btn('Cut', 'lv-cut', function () { peerAct(p.label, { act: 'cut' }, 'Cut. It can no longer reach your Rouh; it may ask to connect again.'); },
+        { title: 'Disconnect it. It may ask again; Block, under More, stops that too.' }));
+    }
+    if (p.state === 'noted') acts.appendChild(btn('Connect', '', function () { connectAddress(p.address); }));
+    var row = el('div', { class: 'lv-item' + (OLD_PEER[p.state] ? ' lv-old' : '') });
+    // The rarer presses, behind More: Block or Unblock, The log, Write a grant.
+    var list = el('div', { class: 'lv-menu-list' });
+    var menu = el('details', { class: 'lv-menu' }, [el('summary', { class: 'ctl small lv-quiet', 'aria-label': 'More for ' + shortName(p.name), text: 'More' }), list]);
+    function item(words, cls, run) { list.appendChild(btn(words, cls, function () { menu.open = false; run(); })); }
+    item('The log', '', function () { openLog(p); });
+    if (p.state === 'connected' && (p.can || []).indexOf('decide') >= 0) item('Write a grant', '', function () { grantForm(p, row); });
+    // Block is set apart and names whom it blocks: it is the one that lasts.
+    if (p.state === 'blocked') item('Unblock ' + shortName(p.name), 'lv-apart', function () { peerAct(p.label, { act: 'unblock' }, 'Unblocked.'); });
+    else item('Block ' + shortName(p.name) + ': it can never ask again', 'lv-cut lv-apart', function () { peerAct(p.label, { act: 'block' }, 'Blocked. It can no longer reach your Rouh or ask again.'); });
+    acts.appendChild(menu);
+    var theirs = (S.grants || []).filter(function (g) { return g.peer === p.label && g.active; });
+    var grantsBox = el('div', { class: 'lv-acts', style: 'display:grid;gap:6px' });
+    theirs.forEach(function (g) {
+      grantsBox.appendChild(el('div', { class: 'lv-grant' }, [
+        el('p', {}, [el('strong', { text: g.direction === 'out' ? 'Your grant: ' : 'Their grant to your Rouh: ' }), g.words]),
+        g.direction === 'out' ? btn('Withdraw', 'lv-cut', function () {
+          API.post('/api/link/grant', { act: 'withdraw', grant_id: g.grant_id }).then(function () { toast('Withdrawn. Nothing more is decided under it.'); load(); }).catch(fail); }) : null]));
+    });
+    var on = p.state === 'connected';
+    row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(p.name) }));
+    row.appendChild(el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: p.name }),
+      el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + (on ? 'on' : 'off'), text: stateWords }),
+        (p.since ? ', since ' + when(p.since) : '')]),
+      on ? el('span', { class: 'lv-sum', text: canSaid(p.can, p.silos, p.any_silo) }) : null]));
+    row.appendChild(acts);
+    if (edit) row.appendChild(edit);
+    if (theirs.length) row.appendChild(grantsBox);
+    box.appendChild(row);
+  }
+
+  function drawPeers() {
+    var box = clear($('peers'));
+    var current = S.peers.filter(function (p) { return p.state !== 'asked' && !OLD_PEER[p.state]; });
+    var old = S.peers.filter(function (p) { return OLD_PEER[p.state]; });
+    if (!current.length) {
+      box.appendChild(el('div', { class: 'lv-empty' }, [el('strong', { text: old.length ? 'No Rouh connected now' : 'No Rouh connected yet' }),
+        el('p', { text: 'Invite someone with a Rouh (Invite, at the top), or bring a link they sent you (under Less often).' })]));
+    }
+    $('peersCount').textContent = current.filter(function (p) { return p.state === 'connected'; }).length + ' connected';
+    current.forEach(function (p) { peerRow(p, box); });
+    var more = $('cutToggle');
+    more.hidden = !old.length;
+    more.textContent = (L.showCut ? 'Hide cut' : 'Show cut') + ' (' + old.length + ')';
+    more.setAttribute('aria-expanded', L.showCut ? 'true' : 'false');
+    var oldBox = clear($('cut'));
+    oldBox.hidden = !(L.showCut && old.length);
+    if (L.showCut) old.forEach(function (p) { peerRow(p, oldBox); });
+  }
+
+  // Invites sent (11 December 2026): every link made and every Rouh asked, with its link and QR
+  // code kept, the newest first; connected ones are in Your connections, ended ones behind a press.
+  var STATE_WORD = { waiting: ['wait', 'Waiting'], connected: ['on', 'Connected'], expired: ['off', 'Expired'], withdrawn: ['off', 'Withdrawn'], replaced: ['off', 'Replaced by a newer invite'] };
+  function day(at) { return at ? new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: new Date(at * 1000).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : ''; }
+  // Copy: the clipboard when the browser lets the page write it; else the link is put in a field beside
+  // the button, selected, for the phone's own Copy (round 1: "I can't even copy it").
+  function copy(text, from) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied. Paste it in a message to them.'); }, function () {
+      var row = from && from.closest ? from.closest('.lv-acts') : null;
+      if (!row) { toast('Copy the link from the box above.'); return; }
+      var f = row.nextElementSibling && row.nextElementSibling.classList && row.nextElementSibling.classList.contains('lv-linkfield') ? row.nextElementSibling : null;
+      if (!f) { f = el('input', { class: 'lv-linkfield', type: 'text', readonly: true, 'aria-label': 'The link, selected to copy' }); row.parentNode.insertBefore(f, row.nextSibling); }
+      f.value = text; f.focus(); f.select(); try { f.setSelectionRange(0, text.length); } catch (e) { /* some fields cannot */ }
+      toast('The link is selected: copy it with your device’s Copy.');
+    });
+  }
+  function inviteRow(i) {
+    var st = STATE_WORD[i.state] || ['off', i.state], live = i.state === 'waiting', ask = i.kind === 'ask';
+    var who = i.for_label ? (i.for_name || i.for_label) : 'Anyone with the link';
+    if (!i.for_label && i.sent_to) who = i.sent_to;
+    var how = (ask ? 'You asked its Rouh to connect' : i.sent_to && !i.send_failed ? (i.for_label ? 'Emailed to ' + i.sent_to : 'Emailed')
+      : i.send_failed ? 'Not emailed, link only' : 'Link only, for you to send') + ', ' + day(i.created_at);
+    var facts = ask ? 'until they answer' : i.expires_at ? 'good until ' + day(i.expires_at) : 'no expiry';
+    var row = el('div', { class: 'lv-item' + (live ? '' : ' lv-old') + (L.fresh === i.id ? ' lv-fresh' : ''), 'data-invite': String(i.id) });
+    row.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: i.for_label ? initials(who) : i.sent_to ? i.sent_to[0].toUpperCase() : '∞' }));
+    row.appendChild(el('div', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: who }), el('span', { class: 'lv-sub', text: how }),
+      el('span', { class: 'lv-sub' }, [el('span', { class: 'lv-state ' + st[0], text: st[1] }), ', ' + facts]),
+      el('span', { class: 'lv-sum', text: canSaid(i.can, i.silos, i.any_silo) }),
+      live && i.send_failed ? el('span', { class: 'lv-sub', text: 'It could not be emailed: ' + i.send_failed + ' Copy the link and send it yourself.' }) : null,
+      live && i.failed_at ? el('span', { class: 'lv-sub', text: 'Tried on ' + day(i.failed_at) + ' and it did not work (' + String(i.failed_why || '').replace(/\.$/, '') + '). It still works: a failed try never uses it up.' }) : null]));
+    if (!live) return row;
+    var acts = el('div', { class: 'lv-acts' }), more = el('div', { class: 'lv-more-box' });
+    if (!ask && i.link) {
+      acts.appendChild(btn('Copy link', '', function (ev) { copy(i.link, ev.currentTarget); }));
+      var open = L.qr === i.id;
+      acts.appendChild(btn(open ? 'Hide QR code' : 'QR code', '', function () { L.qr = open ? null : i.id; L.fresh = null; drawInvites(); }, { 'aria-expanded': open ? 'true' : 'false' }));
+      if (open) {
+        more.appendChild(el('div', { class: 'lv-linkbox', text: i.link }));
+        var q = el('div', { class: 'lv-qr', role: 'img', 'aria-label': 'The link as a QR code' });
+        q.innerHTML = i.qr || '';
+        more.appendChild(q);
+        more.appendChild(el('p', { class: 'lv-note', text: 'They scan this code with their phone’s camera. It opens the same link.' }));
+      }
+    } else if (!ask) {
+      acts.appendChild(el('span', { class: 'lv-sub', text: 'Made before Rouh kept links, so it cannot be shown again: withdraw it and make a new one if it was lost.' }));
+    }
+    acts.appendChild(btn('Withdraw', 'lv-quiet lv-cut', function () {
+      var done = function () { toast('Withdrawn. That invite no longer works.'); load(); };
+      if (ask) API.post('/api/link/peer/' + encodeURIComponent(i.for_label), { act: 'cut' }).then(done).catch(fail);
+      else API.post('/api/link/invite/withdraw', { id: i.id }).then(done).catch(fail);
+    }));
+    row.appendChild(acts);
+    if (more.childNodes.length) row.appendChild(more);
+    return row;
+  }
+  function drawInvites() {
+    var box = clear($('invites')), old = clear($('sentEnded'));
+    var all = S.invites || [];
+    var live = all.filter(function (i) { return i.state === 'waiting'; });
+    var ended = all.filter(function (i) { return i.state !== 'waiting' && i.state !== 'connected'; });
+    $('sentCount').textContent = live.length + ' waiting';
+    if (!live.length) box.appendChild(el('div', { class: 'lv-empty' }, [el('strong', { text: 'No invite waiting' }),
+      el('p', { text: 'Press Invite at the top: it shows up here, with its link and QR code, until their Rouh connects.' })]));
+    live.forEach(function (i) { box.appendChild(inviteRow(i)); });
+    var t = $('sentToggle');
+    t.hidden = !ended.length;
+    t.textContent = (L.showSent ? 'Hide ended' : 'Show ended') + ' (' + ended.length + ')';
+    t.setAttribute('aria-expanded', L.showSent ? 'true' : 'false');
+    old.hidden = !(L.showSent && ended.length);
+    if (L.showSent) ended.forEach(function (i) { old.appendChild(inviteRow(i)); });
+  }
+
+  // Silos: the person's own (Settings, Silos). A space is in one; a connection or a link reaches the
+  // silos ticked for it (`trust.reaches`).
+  function silos() { return (S && S.silos && S.silos.length) ? S.silos : [{ key: 'work', name: 'Work' }, { key: 'personal', name: 'Personal' }]; }
+  function siloName(k) { var x = silos().filter(function (s) { return s.key === k; })[0]; return x ? x.name : (k ? k : 'no'); }
+  // A space's silo: one of the person's own, or none.
+  function fillSilo(sel, chosen) {
+    if (!sel || document.activeElement === sel) return sel ? sel.value : '';
+    clear(sel);
+    sel.appendChild(el('option', { value: '', text: 'No silo' }));
+    silos().forEach(function (x) { sel.appendChild(el('option', { value: x.key, text: x.name })); });
+    sel.value = silos().some(function (x) { return x.key === chosen; }) ? chosen : '';
+    return sel.value;
+  }
+
+  // Invite a Rouh: one box that finds exactly one Rouh (an email, a name, an address), or nothing.
+  var F = { picked: null, asked: '', timer: 0 };
+  function lengthChosen() { var r = document.querySelector('input[name="lv-length"]:checked'); return r ? r.value : '1m'; }
+  var EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
+  function typedEmail() {
+    var t = $('newFor').hidden ? '' : $('newFor').value.trim();
+    return F.picked ? (F.email || '') : (EMAIL.test(t) ? t : '');
+  }
+  function drawForm() {
+    if (!L.pick && S && S.abilities) {
+      L.pick = accessPicker(KNOWN, ['personal'], 'new');
+      clear($('access')).appendChild(L.pick.el);
+      L.bringPick = accessPicker(KNOWN, ['personal'], 'bring', function () { $('bringSays').textContent = canSaid(L.bringPick.value().can, L.bringPick.value().silos); });
+      clear($('bringPicker')).appendChild(L.bringPick.el);
+      $('bringSays').textContent = canSaid(KNOWN, ['personal']);
+    }
+    var len = lengthChosen(), p = F.picked;
+    $('until').hidden = len !== 'date';
+    $('lengthSays').textContent = len === 'never' ? 'No expiry. It still works once: the first Rouh to use it connects, then it stops.'
+      : len === 'date' ? 'Works once, until the end of the day you pick.'
+      : 'The link works once, within ' + { '1m': '1 month', '3m': '3 months', '6m': '6 months', '1y': '1 year' }[len] + '. What it lets their Rouh do lasts until you change it or cut it.';
+    var on = $('byMail').checked, mail = typedEmail();
+    // One place for the email: Who, unless a Rouh was picked there, when its person's email goes here.
+    $('mailBox').hidden = !on || !!mail || !p;
+    var M = (S && S.mail) || {};
+    if (M.why && !L.mailOffSaid) { L.mailOffSaid = true; $('byMail').checked = false; on = false; }
+    $('byMail').disabled = !!M.why;
+    $('mailSays').textContent = M.why ? 'This Rouh cannot send email yet, so you get the link to send yourself.'
+      : !on ? 'You get the link to send to them yourself.'
+      : M.why ? 'It cannot be emailed now: ' + M.why + ' Invite gives you the link to send yourself.'
+      : 'It goes from ' + (M.from || 'your own email') + (mail ? ' to ' + mail : '') + ', with the link, what it lets their Rouh do, and how to open it.';
+    if (M.why) { $('mailBox').hidden = true; $('mailSays').title = M.why; }
+    $('newFor').placeholder = M.why ? 'Their Rouh’s name, or leave it empty' : 'Their email, or their Rouh’s name';
+    var make = $('makeLink');
+    make.textContent = p && p.connected ? shortName(p.name) + ' is connected already' : 'Invite';
+    make.disabled = !!(p && p.connected);
+    $('makeFor').hidden = !(p && !p.connected);
+    var old = p && (S.invites || []).filter(function (i) { return i.state === 'waiting' && i.for_label === p.label; })[0];
+    $('forSaid').hidden = false;
+    $('forSaid').textContent = !p ? ($('byMail').checked && !(S.mail && S.mail.why) ? 'Type their email and the invite goes there. With Send invite by email off, you get a link anyone can use once.'
+        : 'Left empty, it makes a link: whoever opens it first gets what you tick below.')
+      : p.connected ? 'Change what it may do under Your connections.'
+      : 'The link works only for ' + shortName(p.name) + '’s Rouh.' + (old ? ' It replaces the invite you sent it on ' + day(old.created_at) + '.' : '');
+    // The sheet is its own view, and Invite its one primary.
+    make.className = 'ctl' + (make.disabled ? '' : ' lv-go');
+  }
+  function shortName(n) { return String(n || '').split(' ·')[0]; }
+  function matchRow(m, onpick) {
+    return el('button', { class: 'lv-match', type: 'button', role: 'option', 'aria-selected': 'true', onclick: onpick }, [
+      el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(m.name) }),
+      el('span', { class: 'lv-name', text: m.name + (m.person ? ', ' + m.person : '') }),
+      el('span', { class: 'lv-sub', text: String(m.address || '').replace(/^https?:\/\//, '') + (m.connected ? ' · connected already' : m.state === 'waiting' ? ' · asked, waiting' : ' · not connected yet') })]);
+  }
+  /* The finder: asked once the typing stops; a match only when what was typed is exactly an email,
+     a name or an address; nothing at all otherwise. Used here and by a live space's invite box. */
+  function finder(input, drop, onpick) {
+    var asked = '', timer = 0, got = null;
+    function shut() { clear(drop); drop.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+    function show(m) {
+      got = m; clear(drop);
+      if (!m) return shut();
+      drop.appendChild(matchRow(m, function () { shut(); onpick(m); }));
+      drop.hidden = false; input.setAttribute('aria-expanded', 'true');
+    }
+    input.addEventListener('input', function () {
+      var q = input.value.trim(); got = null; clearTimeout(timer);
+      if (q.length < 2) return shut();
+      timer = setTimeout(function () {
+        asked = q;
+        API.post('/api/link/lookup', { q: q }).then(function (r) { if (asked === input.value.trim()) show(r.match || null); }).catch(shut);
+      }, 300);
+    });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && got) { ev.preventDefault(); var m = got; shut(); onpick(m); }
+      else if (ev.key === 'ArrowDown' && got) { ev.preventDefault(); var b = drop.querySelector('button'); if (b) b.focus(); }
+      else if (ev.key === 'Escape' && !drop.hidden) { ev.stopPropagation(); shut(); }
+    });
+    return { shut: shut };
+  }
+  function pick(m) {
+    var typed = $('newFor').value.trim();
+    F.picked = m; F.email = EMAIL.test(typed) ? typed : '';
+    $('newFor').value = ''; $('newFor').hidden = true;
+    var c = clear($('forPicked')); c.hidden = false;
+    c.appendChild(el('span', { class: 'lv-av rouh', 'aria-hidden': 'true', text: initials(m.name) }));
+    c.appendChild(el('span', { class: 'lv-what' }, [el('span', { class: 'lv-name', text: m.name + (m.person ? ', ' + m.person : '') }),
+      el('span', { class: 'lv-sub', text: String(m.address || '').replace(/^https?:\/\//, '') })]));
+    c.appendChild(el('button', { class: 'lv-x', type: 'button', 'aria-label': 'Clear ' + shortName(m.name), text: '×', onclick: function () { unpick(true); } }));
+    drawForm();
+    $('makeLink').focus();
+  }
+  function unpick(focus) {
+    F.picked = null; F.email = ''; $('forPicked').hidden = true; clear($('forPicked'));
+    $('newFor').hidden = false; $('newFor').value = '';
+    drawForm();
+    if (focus) $('newFor').focus();
+  }
+  function drawOff() {
+    var st = S.settings || {};
+    $('strangers').checked = !!st.strangers;
+    $('openNet').checked = !!st.open_network;
+    $('findable').checked = !!st.findable_by_email;
+    ['strangers', 'openNet', 'findable'].forEach(function (id) { $(id).disabled = !!st.held; });
+    $('mostMembers').value = String(st.most_members || 5);
+    $('findEmail').hidden = !st.open_network;
+    $('heldWhy').textContent = st.held ? st.held_why : 'You choose. Each stays off until you turn it on.';
+    var on = [st.strangers && 'strangers', st.open_network && 'other agents', st.findable_by_email && 'found by email'].filter(Boolean);
+    $('offSays').textContent = st.held ? 'Held off on this installation' : on.length ? 'On: ' + on.join(', ') : 'All off: only Rouhs you connect';
+  }
+
+  // Where an agreed meeting goes, one calendar per silo (`meeting.book_calendar`).
+  var CALS = null;
+  function loadCalendars() {
+    return API.get('/api/link/calendars').then(function (got) { CALS = got; drawMeetCals(); })
+      .catch(function () { CALS = { connected: true, calendars: [], fallback: {}, trouble: 'Your calendars could not be read.' }; drawMeetCals(); });
+  }
+  function calName(id) {
+    var c = ((CALS && CALS.calendars) || []).filter(function (x) { return x.id === id; })[0];
+    return c ? c.name : '';
+  }
+  function drawMeetCals() {
+    if (!CALS || !S || !S.born) return;
+    if (CALS.admin === false) { $('meetCalBox').hidden = true; return; }
+    $('meetCalBox').hidden = false;
+    var st = S.settings || {}, list = CALS.calendars || [], fb = CALS.fallback || {};
+    $('meetCalSaid').textContent = !CALS.connected ? 'Connect Google in Anatomy to choose where agreed meetings go.'
+      : CALS.trouble ? CALS.trouble
+      : !list.length ? 'None of your calendars can be written to by Rouh.'
+      : 'Only calendars Rouh can add events to. A meeting of one silo never goes in another silo’s calendar by itself.';
+    var box = $('calSilos');
+    var have = Array.prototype.map.call(box.querySelectorAll('select'), function (x) { return x.getAttribute('data-silo'); }).join(',');
+    if (have !== silos().map(function (x) { return x.key; }).join(',')) {
+      clear(box);
+      silos().forEach(function (x) {
+        var sel = el('select', { id: 'lv-cal-' + x.key, 'data-silo': x.key });
+        sel.addEventListener('change', function () { chooseCal(x.key); });
+        box.appendChild(el('div', {}, [el('label', { for: 'lv-cal-' + x.key, text: 'Meetings agreed in your ' + x.name + ' silo go in' }), sel]));
+      });
+    }
+    silos().forEach(function (x) {
+      var sel = document.getElementById('lv-cal-' + x.key), side = x.key, chosen = st['book_calendar_' + side] || '';
+      if (!sel || document.activeElement === sel) return;
+      clear(sel);
+      var first = fb[side] ? 'Not chosen: ' + (calName(fb[side]) || fb[side])
+        : side === 'work' ? 'Not chosen: the usual calendar' : 'Not chosen: not put in a calendar';
+      sel.appendChild(el('option', { value: '', text: first }));
+      list.forEach(function (c) {
+        var tag = c.side ? ' (' + siloName(c.side) + ')' : '';
+        sel.appendChild(el('option', { value: c.id, text: c.name + tag }));
+      });
+      if (chosen && !list.some(function (c) { return c.id === chosen; }))
+        sel.appendChild(el('option', { value: chosen, text: 'Can no longer be written to: ' + chosen }));
+      sel.value = chosen;
+      sel.disabled = !CALS.connected || !list.length;
+    });
+  }
+  function chooseCal(side) {
+    var sel = document.getElementById('lv-cal-' + side), body = {};
+    body['book_calendar_' + side] = sel.value;
+    API.post('/api/link/settings', body).then(function (st) {
+      S.settings = st; sel.blur();
+      var fb = (CALS && CALS.fallback || {})[side], into = sel.value ? calName(sel.value) || sel.value : fb ? calName(fb) || fb : side === 'work' ? 'the usual calendar' : '';
+      toast(into ? 'Meetings of your ' + siloName(side) + ' silo go in ' + into + ' now.' : 'Meetings of your ' + siloName(side) + ' silo are not put in a calendar until you choose one.');
+      drawMeetCals();
+    }).catch(function (e) { fail(e); sel.blur(); drawMeetCals(); });
+  }
+
+  // A written grant to a delegate: what it may decide for you, with its limits, shown to both people.
+  function grantForm(p, row) {
+    var mins = el('select', { 'aria-label': 'Longest meeting' });
+    [30, 60, 90, 120].forEach(function (m) { mins.appendChild(el('option', { value: m, text: 'Up to ' + m + ' minutes', selected: m === 60 })); });
+    var week = el('select', { 'aria-label': 'Most a week' });
+    [1, 3, 5, 10].forEach(function (m) { week.appendChild(el('option', { value: m, text: 'At most ' + m + ' a week', selected: m === 5 })); });
+    var f = el('form', { class: 'lv-form lv-acts lv-grant', onsubmit: function (ev) {
+      ev.preventDefault();
+      API.post('/api/link/grant', { label: p.label, what: 'meetings', limits: { most_minutes: +mins.value, most_a_week: +week.value,
+        days: [0, 1, 2, 3, 4], from_hour: 9, to_hour: 18 } }).then(function (g) { toast('Written and shown to ' + p.name + ': ' + g.words); f.remove(); load(); }).catch(fail);
+    } }, [el('p', { text: p.name.split(' ·')[0] + '’s Rouh may agree meetings for you, weekdays 9:00 to 18:00:' }),
+      el('div', { class: 'lv-row-f' }, [mins, week]), el('p', { class: 'lv-note', text: 'Never money. Withdraw it here at any time.' }),
+      el('div', { class: 'lv-row-f' }, [el('button', { class: 'ctl', type: 'submit', text: 'Write the grant' }),
+        btn('Cancel', 'lv-quiet', function () { f.remove(); })])]);
+    row.appendChild(f);
+  }
+
+  function peerName(label) {
+    var p = (S.peers || []).filter(function (x) { return x.label === label; })[0];
+    return p ? p.name : label;
+  }
+
+  function drawHandoffs() {
+    var box = clear($('handoffs'));
+    var list = S.handoffs || [];
+    if (!list.length) box.appendChild(el('p', { class: 'lv-note', text: 'Nothing handed over yet.' }));
+    list.forEach(function (h) {
+      var f = h.form || {}, row = el('div', { class: 'lv-grant' });
+      if (h.kind === 'handoff.brief') {
+        row.appendChild(el('p', {}, [el('strong', { text: 'A brief from ' + peerName(h.peer) + ': ' }), String(f.need || ''),
+          ' (budget: ' + (f.budget_band || 'ask') + (f.by_when ? ', by ' + f.by_when : '') + ')']));
+        if (h.state === 'new') {
+          var amount = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Amount', placeholder: 'Amount', style: 'width:110px' });
+          var cur = el('select', { 'aria-label': 'Currency', style: 'width:auto' });
+          ['EUR', 'BGN', 'USD', 'GBP'].forEach(function (c) { cur.appendChild(el('option', { value: c, text: c })); });
+          row.appendChild(el('form', { class: 'lv-row-f', onsubmit: function (ev) { ev.preventDefault();
+            API.post('/api/link/handoff', { act: 'quote', brief_id: h.id.split(':')[1], amount: parseFloat(amount.value) || 0, currency: cur.value })
+              .then(function () { toast('Quote sent. A person decides on it there.'); load(); }).catch(fail); } },
+            [amount, cur, el('button', { class: 'ctl', type: 'submit', text: 'Send a quote' })]));
+        } else row.appendChild(el('span', { class: 'lv-sub', text: h.said || h.state }));
+      } else if (h.kind === 'handoff.quote') {
+        row.appendChild(el('p', {}, [el('strong', { text: 'A quote from ' + peerName(h.peer) + ': ' }), f.amount + ' ' + f.currency + (f.words ? ', ' + f.words : '')]));
+      } else if (h.kind === 'a2a.note') {
+        row.appendChild(el('p', {}, [el('strong', { text: 'A note from an agent outside (' + (f.from_agent || 'unnamed') + '): ' }), String(f.text || '')]));
+      } else if (h.kind === 'money.proposal') {
+        row.appendChild(el('p', {}, [el('strong', { text: peerName(h.peer) + ' proposes ' + f.amount + ' ' + f.currency + ': ' }), String(f.for || '')]));
+        row.appendChild(el('a', { href: '/link/money/' + encodeURIComponent(h.id), text: h.state === 'agreed' ? 'You agreed' : 'Read it' }));
+      }
+      box.appendChild(row);
+    });
+    var fresh = list.filter(function (h) { return h.state === 'new'; }).length;
+    $('handoffSays').textContent = fresh ? plural(fresh, 'new hand-off', 'new hand-offs') + ' to read'
+      : list.length ? plural(list.length, 'hand-off', 'hand-offs') + ', none new' : 'Briefs, quotes and money proposals between Rouhs';
+    if (fresh && !L.handoffOpened) { L.handoffOpened = true; $('handoffBox').open = true; }
+    var sel = clear($('briefTo'));
+    (S.peers || []).filter(function (p) { return p.state === 'connected'; }).forEach(function (p) { sel.appendChild(el('option', { value: p.label, text: p.name })); });
+    $('briefForm').hidden = !sel.options.length;
+    $('briefNone').hidden = !!sel.options.length;
+  }
+
+  function shownResult(got, emailed) {
+    var r = clear($('result')); r.hidden = false;
+    $('sheet').classList.add('lv-done');
+    var forWho = got.for_name || got.emailed || got.sent_to || '';
+    r.appendChild(el('span', { class: 'lv-sub', text: (forWho ? 'For ' + forWho : 'For whoever opens it first') + '. It may: ' + canSaid(got.can, got.silos, got.any_silo) + '.' }));
+    if (emailed && got.emailed) r.appendChild(el('strong', { text: 'Emailed to ' + got.emailed + ', from your own email.' }));
+    else {
+      r.appendChild(el('strong', { text: got.email_failed ? 'Made, but not emailed: ' + got.email_failed + ' Send the link yourself.' : 'Link made. Send it to them yourself.' }));
+      if (got.link) {
+        r.appendChild(el('div', { class: 'lv-linkbox', text: got.link }));
+        var q = el('div', { class: 'lv-qr', role: 'img', 'aria-label': 'The link as a QR code', hidden: true });
+        q.innerHTML = got.qr || '';
+        var qb = btn('QR code', '', function () { q.hidden = !q.hidden; qb.textContent = q.hidden ? 'QR code' : 'Hide QR code'; qb.setAttribute('aria-expanded', q.hidden ? 'false' : 'true'); }, { 'aria-expanded': 'false' });
+        r.appendChild(el('div', { class: 'lv-acts', style: 'grid-column:auto;margin:0' }, [btn('Copy link', 'lv-go', function (ev) { copy(got.link, ev.currentTarget); }), got.qr ? qb : null]));
+        r.appendChild(q);
+      }
+    }
+    r.appendChild(el('span', { class: 'lv-sub', text: 'It is in Invites sent, on the page behind this.' }));
+    // Done now; a second Invite would only make a second link.
+    var sent = emailed && got.emailed;
+    r.appendChild(el('div', { class: 'lv-acts', style: 'grid-column:auto;margin:0' }, [btn('Done', sent ? 'lv-go' : '', closeSheet),
+      btn('Invite someone else', 'lv-quiet', function () { r.hidden = true; $('sheet').classList.remove('lv-done'); $('sheetFoot').hidden = false; $('newFor').focus(); })]));
+    $('sheetFoot').hidden = true;
+  }
+  function makeLink(direct) {
+    var p = F.picked, v = L.pick ? L.pick.value() : { can: KNOWN, silos: ['personal'] };
+    if (!v.silos.length) { toast('Choose at least one silo it may see.'); return; }
+    var done = function (id, words) {
+      // Only Who is cleared: the next person is often invited the same way.
+      unpick(false); $('mailTo').value = ''; L.fresh = id;
+      // In the sheet the result says it, in view; a toast would only cover Invite.
+      var r = $('result');
+      if (r && !r.hidden && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); else toast(words);
+      load();
+    };
+    if (p && !p.connected && direct) {
+      $('makeLink').disabled = true;
+      API.post('/api/link/connect', { address: p.address, can: v.can, silos: v.silos }).then(function (got) {
+        $('result').hidden = true;
+        done('ask:' + got.label, got.state === 'connected' ? 'Connected to ' + got.name + '.' : 'Asked ' + shortName(got.name) + '’s Rouh to connect. It is in Invites sent until its person answers.');
+      }).catch(fail).then(function () { $('makeLink').disabled = false; drawForm(); });
+      return;
+    }
+    var on = $('byMail').checked, mail = typedEmail() || $('mailTo').value.trim();
+    if (on && S.mail && S.mail.why && !EMAIL.test(mail)) on = false;
+    if (on && !EMAIL.test(mail)) {
+      var typed = $('newFor').hidden ? $('mailTo').value.trim() : $('newFor').value.trim();
+      toast(typed ? '“' + typed + '” is not an email address.' : 'Type their email in Who is it for, or turn Send invite by email off.');
+      if (p) { $('mailBox').hidden = false; $('mailTo').focus(); } else $('newFor').focus();
+      return;
+    }
+    var len = lengthChosen(), body = { can: v.can, silos: v.silos };
+    if (len === 'never') body.never = true;
+    else if (len === 'date') {
+      var d = $('until').value;
+      if (!d) { toast('Pick the date it stops working first.'); $('until').focus(); return; }
+      body.until = new Date(d + 'T23:59:59').getTime() / 1000;
+    } else body.length = len;
+    if (p) { body.for_label = p.label; body.for_name = p.name; }
+    if (on) body.email = mail;
+    // Mail cannot go from this Rouh: an address typed in Who still names the invite, marked not emailed.
+    else if (S.mail && S.mail.why && EMAIL.test(typedEmail())) body.email = typedEmail();
+    $('makeLink').disabled = true;
+    API.post('/api/link/invite', body).then(function (got) {
+      if ((!on || got.email_failed) && got.link && navigator.clipboard) navigator.clipboard.writeText(got.link).then(function () { got.copied = true; var c = $('result').querySelector('strong'); if (c) c.textContent += ' The link is copied.'; }, function () {});
+      got.can = got.can || body.can; got.silos = got.silos || body.silos;
+      got.for_name = got.for_name || body.for_name || body.email || '';
+      shownResult(got, on);
+      done(got.id, on ? (got.emailed ? 'Invite emailed to ' + got.emailed + '.' : 'Invite made, but not emailed.') : 'Link made. It is in Invites sent.');
+    }).catch(fail).then(function () { $('makeLink').disabled = false; drawForm(); });
+  }
+
+  function connectAddress(address) {
+    API.post('/api/link/connect', { address: address, can: KNOWN, silos: ['personal'] }).then(function (p) {
+      toast(p.state === 'connected' ? 'Connected to ' + p.name + '.' : 'Asked ' + p.name + '; waiting for its person.'); load();
+    }).catch(fail);
+  }
+
+  /* The Invite sheet and the log: one at a time over the layer, Escape or the scrim closes it, and
+     focus goes back to what opened it. */
+  var opener = null;
+  function sheetOpen() { return (!$('sheet').hidden) || (!$('logDrawer').hidden); }
+  function openSheet() {
+    opener = document.activeElement;
+    $('logDrawer').hidden = true;
+    $('sheet').hidden = false; $('scrim').hidden = false;
+    $('toast').hidden = true;
+    document.body.classList.add('lv-sheet-up');
+    $('result').hidden = true; $('sheetFoot').hidden = false; $('sheet').classList.remove('lv-done');
+    drawForm();
+    $('newFor').hidden ? $('makeLink').focus() : $('newFor').focus();
+  }
+  function closeSheet() {
+    var was = sheetOpen();
+    $('sheet').hidden = true; $('logDrawer').hidden = true; $('scrim').hidden = true;
+    document.body.classList.remove('lv-sheet-up');
+    if (was && opener && opener.focus && document.contains(opener)) opener.focus({ preventScroll: true });
+    opener = null;
+  }
+  function openLog(p) {
+    opener = document.activeElement;
+    $('logTitle').textContent = 'The log with ' + p.name;
+    $('sheet').hidden = true;
+    $('logDrawer').hidden = false; $('scrim').hidden = false;
+    document.body.classList.add('lv-sheet-up');
+    clear($('logMine')).appendChild(el('li', { text: 'Reading…' }));
+    clear($('logTheirs'));
+    API.get('/api/link/peer/' + encodeURIComponent(p.label) + '/log').then(function (got) {
+      fill($('logMine'), got.mine, false);
+      fill($('logTheirs'), got.theirs, true);
+      if (got.theirs_said) $('logTheirs').appendChild(el('li', { text: got.theirs_said }));
+    }).catch(fail);
+    $('logClose').focus();
+  }
+  function fill(ul, entries, theirs) {
+    clear(ul);
+    (entries || []).slice().reverse().forEach(function (e) {
+      var d = new Date(e.at * 1000);
+      ul.appendChild(el('li', {}, [el('span', { class: 'lv-when', text: d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }),
+        el('span', { class: theirs && e.holds === false ? 'lv-broken' : '', text: e.plain + (theirs && e.holds === false ? ' (its signature does not hold)' : '') })]));
+    });
+    if (!(entries || []).length) ul.appendChild(el('li', { text: 'Nothing yet.' }));
+  }
+  function logOpen() { return !!$('sheet') && sheetOpen(); }
+  function closeLog() { closeSheet(); }
+
+  function wire() {
+    if (L.wired || !$('content')) return;
+    L.wired = true;
+    $('inviteOpen').addEventListener('click', openSheet);
+    $('sheetClose').addEventListener('click', closeSheet);
+    $('makeLink').addEventListener('click', function () { makeLink(false); });
+    $('makeFor').addEventListener('click', function () { makeLink(true); });
+    $('byMail').addEventListener('change', drawForm);
+    $('newFor').addEventListener('input', drawForm);
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="lv-length"]'), function (r) {
+      r.addEventListener('change', function () { drawForm(); if (r.value === 'date') $('until').focus(); });
+    });
+    var d = new Date(); $('until').min = d.toISOString().slice(0, 10);
+    d.setFullYear(d.getFullYear() + 5); $('until').max = d.toISOString().slice(0, 10);
+    finder($('newFor'), $('forDrop'), pick);
+    $('sentToggle').addEventListener('click', function () { L.showSent = !L.showSent; drawInvites(); });
+    $('endedToggle').addEventListener('click', function () { L.showEnded = !L.showEnded; drawSpaces(); });
+    $('cutToggle').addEventListener('click', function () { L.showCut = !L.showCut; drawPeers(); });
+    $('bring').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var link = $('bringLink').value.trim(); if (!link) return;
+      $('bringGo').disabled = true;
+      var v = L.bringPick ? L.bringPick.value() : { can: KNOWN, silos: ['personal'] };
+      if (!v.silos.length) { toast('Choose at least one silo their Rouh may see.'); return; }
+      API.post('/api/link/accept', { link: link, can: v.can, silos: v.silos }).then(function (p) {
+        $('bringLink').value = ''; L.accept = ''; toast('Connected to ' + p.name + '.'); load();
+      }).catch(fail).then(function () { $('bringGo').disabled = false; });
+    });
+    $('mostMembers').addEventListener('change', function () {
+      API.post('/api/link/settings', { most_members: +$('mostMembers').value }).then(function () { toast('Spaces hold at most ' + $('mostMembers').value + ' Rouhs now.'); load(); }).catch(fail);
+    });
+    $('findEmail').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var e = $('findWho').value.trim(); if (!e) return;
+      $('findSaid').textContent = 'Asking rouh.land…';
+      API.post('/api/link/find', { email: e }).then(function (got) {
+        if (!got.found) { $('findSaid').textContent = 'No Rouh that chose to be found by that email.'; return; }
+        $('findSaid').textContent = 'Found ' + got.address.replace(/^https:\/\//, '') + '.';
+        $('contactAddress').value = got.address; $('contactAddress').focus();
+      }).catch(function (e2) { $('findSaid').textContent = e2.message; });
+    });
+    $('briefForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var need = $('briefNeed').value.trim(); if (!need) return;
+      API.post('/api/link/handoff', { act: 'brief', label: $('briefTo').value, need: need, budget_band: $('briefBudget').value })
+        .then(function () { $('briefNeed').value = ''; toast('Brief handed over, in its fixed form.'); load(); }).catch(fail);
+    });
+    $('fromContact').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var a = $('contactAddress').value.trim(); if (a) connectAddress(a);
+    });
+    /* A Live page (kind `html`, `rouh/link/pagein.py`) starts blank or from HTML pasted here; its
+       title may be left empty, and is then the pasted page's own, or "A new page". */
+    function pasting() { var p = document.querySelector('input[name="lv-pageFrom"]:checked'); return !!p && p.value === 'paste'; }
+    function showPageFrom() {
+      var lp = $('spaceKind').value === 'html';
+      $('pageFrom').hidden = !lp;
+      $('pageHtml').hidden = !(lp && pasting());
+      $('spaceTitle').placeholder = lp ? 'Start a live page: what is it about? (or leave it to the page)' : 'Start a live space: what is it about?';
+    }
+    $('spaceKind').addEventListener('change', showPageFrom);
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="lv-pageFrom"]'), function (r) {
+      r.addEventListener('change', function () { showPageFrom(); if (pasting()) $('pageHtml').focus(); });
+    });
+    $('newSpace').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var t = $('spaceTitle').value.trim();
+      var kind = $('spaceKind').value;
+      var body = { title: t, kind: kind, silo: $('spaceSide').value };
+      if (kind === 'html') {
+        if (pasting()) {
+          body.html = $('pageHtml').value;
+          if (!body.html.trim()) { toast('Paste the page’s HTML first, or pick Blank page.'); $('pageHtml').focus(); return; }
+        }
+      } else if (!t) { toast('Say what it is about first.'); $('spaceTitle').focus(); return; }
+      $('start').disabled = true;
+      try { localStorage.setItem('lv-start', JSON.stringify({ kind: kind, silo: body.silo })); } catch (e) { /* not kept: fine */ }
+      API.post('/api/link/spaces', body).then(function (got) { $('spaceTitle').value = ''; go(got.url); })
+        .catch(fail).then(function () { $('start').disabled = false; });
+    });
+    ['strangers', 'openNet', 'findable'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        var body = {}; body[{ strangers: 'strangers', openNet: 'open_network', findable: 'findable_by_email' }[id]] = $(id).checked;
+        API.post('/api/link/settings', body).then(function () { load(); }).catch(function (e) { fail(e); load(); });
+      });
+    });
+    $('logClose').addEventListener('click', closeLog);
+    $('scrim').addEventListener('click', closeLog);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && L.open && logOpen() && !(document.activeElement === $('newFor') && !$('forDrop').hidden)) { ev.stopPropagation(); closeLog(); }
+      if (ev.key === 'Tab' && L.open && logOpen()) {
+        var box = !$('sheet').hidden ? $('sheet') : $('logDrawer');
+        var f = Array.prototype.filter.call(box.querySelectorAll('button, input, select, textarea, a[href]'), function (x) { return !x.disabled && x.offsetParent !== null; });
+        if (!f.length) return;
+        if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+        else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+      }
+    }, true);
+  }
+
+  window.RouhLive = {
+    /* The layer is up: the hub, or `accept` a link brought by /link/accept?link=. */
+    shown: function (accept) {
+      wire();
+      if ($('headActs')) $('headActs').hidden = false;
+      if (accept) { L.accept = String(accept); draw.accepted = false; }
+      var first = !L.open;
+      L.open = true;
+      load().then(function () { if (first || !CALS) loadCalendars(); });
+      clearInterval(L.timer);
+      L.timer = setInterval(function () { if (L.open && !document.hidden) load(true); }, 20000);
+    },
+    hidden: function () {
+      L.open = false;
+      if ($('headActs')) $('headActs').hidden = true;
+      clearInterval(L.timer);
+      if (logOpen()) closeLog();
+    },
+    /* Escape closes the log first, when it is open; the host asks before closing the layer. */
+    closing: function () { if (logOpen()) { closeLog(); return false; } return true; }
+  };
+})();
+window.RouhLive.shown("");</script></body></html>
