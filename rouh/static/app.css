@@ -14254,4 +14254,8 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .gentle-cost-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .gentle-cost-acts .ctl { min-height: 36px; }
 @media (max-width: 600px) { .gentle-cost-acts .ctl { min-height: 44px; } }
+.gentle-print-said { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 8px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-s, 10px); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.45; }
+.gentle-print-said p { margin: 0; flex: 1 1 220px; }
+@media (max-width: 600px) { .gentle-print-said .ctl { min-height: 44px; } }
 .gentle-print-frame { position: fixed; width: 0; height: 0; border: 0; left: -10px; top: -10px; visibility: hidden; }

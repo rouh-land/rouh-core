@@ -4218,7 +4218,7 @@ if (gentleOn('cost_told') && !costToldSeen()) {
       var said = String(cost.innerText || '').trim().replace(/ today$/, '');
       p.textContent = '';
       p.append(el('b', null, 'This is what Rouh has cost today: ' + said + '.'),
-        document.createTextNode(' It counts answers paid by use through your own AI keys; a Claude or ChatGPT plan is not in it. '
+        document.createTextNode(' It counts answers paid one by one to an AI company, on the account you or whoever set up Rouh connected; a monthly Claude or ChatGPT plan is not in it. '
           + 'Press it to see more, and to set a daily limit.'));
       box.hidden = false;
       place();
@@ -4275,8 +4275,41 @@ function printAnswer(turn) {
   var gone = function () { window.setTimeout(function () { frame.remove(); }, 500); };
   win.addEventListener('afterprint', gone);
   window.setTimeout(function () { if (frame.isConnected) frame.remove(); }, 120000);
-  win.focus();
-  win.print();
+  var html = '<!doctype html>' + doc.documentElement.outerHTML;
+  var fileName = function () { return (name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Rouh') + ', answer of ' + day + '.html'; };
+  var save = function () {
+    var a = /** @type {HTMLAnchorElement} */ (el('a'));
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.download = fileName();
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  };
+  // Said right under the answer, as the answer to the press: a notice could wait while the person is pressing.
+  var row = turn.querySelector(':scope > .turn-acts');
+  var said = $('printAnswerSaid');
+  if (said) said.remove();
+  said = el('div', 'gentle-print-said');
+  said.id = 'printAnswerSaid';
+  said.setAttribute('role', 'status');
+  var saveBtn = el('button', 'ctl small', 'Save as a file');
+  saveBtn.type = 'button';
+  saveBtn.addEventListener('click', function () {
+    save();
+    if (!said) return;
+    said.textContent = '';
+    said.append(el('p', null, 'Saved as "' + fileName() + '" in your downloads. Open it from there and print it.'));
+  });
+  said.append(el('p', null, 'Opening Print for this answer: choose a printer, or Save as PDF. '
+    + 'If no print window opens, this browser cannot print from a page; save it as a file and print that.'), saveBtn);
+  if (row && row.parentNode) row.parentNode.insertBefore(said, row.nextSibling);
+  var sayGone = said;
+  window.setTimeout(function () { sayGone.remove(); }, 30000);
+  window.setTimeout(function () {
+    if (!frame.isConnected) return;
+    win.focus();
+    win.print();
+  }, 350);
 }
 
 if (gentleOn('print_answer')) {
