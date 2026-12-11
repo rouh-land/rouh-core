@@ -6,6 +6,58 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.7.3 - 10 December 2026
+
+Commit `51df05873f22`.
+
+- Updates: a run of plain released changes comes in as one undo point, not one restart each
+- Relay outage notes: the 22:29 'could not be reached' was her three photos over the one program's old 8 MB socket line
+- Attachments: a file past what a message carries says so, with the numbers; One drops take 512 MB a file
+- Relay outage notes: the 22:29 'offline' was not her line; the watchdog's frps restart for one reconnecting Rouh is fixed; 0.5.15 builds on an Intel Mac
+- Attachments: 80 MB of files in one message, 10 MB a picture, on chat and on One
+- Updates: no "stuck" alarm for a change only queued, and Rouh unsticks itself
+- One: the control socket reads a message up to 64 MB, not 8 MB
+- Your Rouh's URL: no Turn off on the card; one emergency "Close my Rouh to the internet" at the foot
+
+## Rouh 1.7.2 - 10 December 2026
+
+Commit `490b1dc97b83`.
+
+- Relay: a sign-in code never takes an address offline, held by a self-check; the outage write-up says why
+- Rouh in Your Browser: open works in the tab the person handed Rouh, not a new tab
+
+## Rouh 1.7.1 - 10 December 2026
+
+Commit `8f0e4aaf59d3`.
+
+- Relay: an address is never switched off silently; Turn off asks first, and says who, when and how back
+- Relay outage notes: the Mac part is 0.5.14, waiting on the GitHub Actions budget; Stop's confirmation fix is 0.5.15
+- Relay: watched from outside every minute, healed by itself, and never "connected" when the address does not open
+- Relay: keep checking the address links are sent on, and tell the owner when it stops answering
+- Mail: a sender check that did not pass names the domain each DKIM signature was for
+- Mail: handling the owner's own email again goes through even when a case was opened for it
+- Mail case page: an own-email case says first, in bold, that nothing waits on the owner
+- Mail: the owner's own mail is theirs when Google vouches for it, even without DMARC
+- Rouh: reject_gene, a chat tool that rejects a gene with the owner's reason
+
+## Rouh 1.7.0 - 10 December 2026
+
+Commit `b6060bedae65`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
+
+- Genes: a gene taken out because the owner rejected it is rejected in Mutations, reason and all
+- Claude Code's sign-in in the containers lasts a year: setup-token, not auth login
+- Rouh: a workspace page open on the canvas shows its new files by itself
+- Computer use: sending a message starts with no Touch ID on every Mac; the person turns it on in Devices
+- Rouh: take out "A long message of yours folded" (long_mine), rejected by the owner
+- Computer use: the send approval reaches the Mac and the phone, an unanswered one is never Done, and Touch ID is a switch for each kind of step
+- Rouh: Bigger box stays hidden until the box is at its largest
+- Rouh: Bigger box says its name and sits on the box's top right edge
+- Rouh: dictation holds its words until Stop, the line is Cancel and Stop while dictating, Bigger box in the box's corner
+- Chat box: no +; Attach is a paperclip and Make a picture its own button at every width
+- Chat: stays at its end while what is in it is drawn again; no jump up, no stray Latest
+- Computer use: a bare x and y from the model are a point in the screenshot, never a guessed screen point
+- And 20 smaller changes
+
 ## Rouh 1.6.7 - 9 December 2026
 
 Commit `0a42da191a8e`.
