@@ -32,6 +32,9 @@ Use `nightly_idea` to `list`, `read`, `pick`, `add` and `drop` them.
 How many genes to build tonight, and of which kinds, is ‹owner›'s setting in Evolution, Tuning; Rouh puts it in this brief under "What Parameters asks for tonight", with any mutation requests.
 It is a target to finish, not a ceiling on the ideas you try.
 
+- **No new notifications.** ‹Owner›, 11 December 2026, after fifteen "says so, with Fix it" pop-ups reached ‹him› switched on: "I suddenly ended up having too many notifications all the time and I don't like that. I am fighting to get less notifications, not more. so I am very resistant to those fixes and suggestions."
+  A standing rule for this run and every group of genes it builds, the build-Rouh-faster ones included: never build a gene that shows a notification or pop-up by itself (a banner, a toast, a badge, a dot, a message, a decision, a line in the brief), never turn one on, and never add a new kind of notification to ‹his› Rouh without ‹his› explicit yes in ‹his› own words, which a night never has.
+  Tools ‹he› opens ‹himself›, and quiet additions to a run's brief, are still fine. Tuning's "shows up by itself" is moved to You ask for it and Invisible in the brief, and a gene registered as `shows_up` stays off until ‹he› presses Keep.
 - Pick the idea with the highest estimate of questions or manual steps saved a week, of a kind still short. On a tie, one that does the step for ‹owner› goes before one that only shows something.
 - A second way to do what Rouh already does, differing in a detail a person cannot see on the screen, is a duplicate too (‹owner›, 7 December 2026, rejecting "A new chat from this answer": "already have forking and don't want duplicate of another feature with minimal difference that is not even understandable for users"). Forking is the one way to branch a chat, with its Included content switches for what goes with it.
 - Never fold, cut or shorten a message in a chat on its own, behind Show all or anything like it: every message keeps its whole length on the screen (‹owner›, 10 December 2026, rejecting "A long message of yours folded": "A long message gives you a sense of where you are in the chat. You keep a mental image of what is where when you scroll it ... You oftentimes remember the size of the messages you sent, and that helps you orient whether you're in the right chat and in the right space of the right chat ... I'd like the original length of the message just to stay on screen"). Folding that the person asks for themselves, such as First lines only, stays theirs to turn on.
@@ -44,7 +47,7 @@ It is a target to finish, not a ceiling on the ideas you try.
 
 Build it in the checkout this run is in, exactly as the repository's `AGENTS.md` says.
 
-- Register its switch with `nightly_switch`, and check `switches.on("<name>")` wherever the gene starts doing anything.
+- Register its switch with `nightly_switch` before you land anything (a switch nobody registered can read on), and check `switches.on("<name>")` wherever the gene starts doing anything.
 - Declare how it says it was used (GENES.md, "How a gene says it was used") and report each use with `evolution.used(...)`.
 - Every call to a model goes through the LLM service and has its own use on the Models page, as `AGENTS.md` says. Prefer a gene that needs no model at all.
 - Prove it in a test world with the stand-in model (`./e2e.sh serve talking`), in a real browser over Playwright MCP, at a desk's width and a phone's, with the switch on and then off. Never use real keys, and never drive ‹owner›'s own live account.

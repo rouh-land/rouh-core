@@ -63,7 +63,8 @@ run is given first. The Report in the morning brief says what the night did, fro
 reminder row's line (`said`).
 
 **A new Rouh's first nights** (task 197, step 197-12, 1 December 2026). While Tuning is still the
-proposal's, nights 1 and 2 build one gene that shows up by itself, from what the owner said or did, and
+proposal's, nights 1 and 2 build one gene the owner opens themselves (one that shows up by itself until 11
+December 2026, `evolution.QUIET_RULE`), from what the owner said or did, and
 write its card for the owner (`first_nights`, `first_nights_brief`), not ten genes nobody asked for.
 The morning after each of a person's first seven nights that built something, the main screen says
 what each gene does, why it was built and where to find it, with Keep it and Turn it off, once
@@ -393,7 +394,7 @@ def first_run(who) -> dict | None:
 #: first night of an Rouh nobody has used yet spent the owner's key on genes they never meet, and its
 #: morning said only "built all 10 genes; they are New in Mutations".
 FIRST_TARGET_NIGHTS = 2
-FIRST_TARGET = {"shows_up": 1}
+FIRST_TARGET = {"ask_for": 1}
 #: A person's first nights end with a morning that says what each built, why and how to undo it,
 #: once, on the main screen (`morning`, `app/nightly_first.js`); after these it is Mutations' to say.
 MORNING_NIGHTS = 7
@@ -403,7 +404,8 @@ MORNING_SEEN = "nightly_morning_seen"
 
 def first_nights(params: dict, number: int) -> dict:
     """What a night asks for: Tuning's own numbers, except on a new Rouh's first two nights while Tuning
-    is still the proposal's, when it is one gene that shows up by itself."""
+    is still the proposal's, when it is one gene the owner opens themselves (never one that shows up by
+    itself since 11 December 2026, `evolution.QUIET_RULE`)."""
     if number <= FIRST_TARGET_NIGHTS and (params or {}).get("default"):
         kinds, _ = _kinds()
         return {**{k: int(FIRST_TARGET.get(k, 0)) for k in kinds}, "total": sum(FIRST_TARGET.values()),
@@ -416,8 +418,9 @@ def first_nights_brief(number: int) -> str:
     return "\n".join([
         "", f"## A new Rouh: night {number} of its first {FIRST_TARGET_NIGHTS}", "",
         "‹Owner› has had this Rouh only a short while and has never changed Tuning, so tonight builds "
-        "**one gene that shows up by itself**, in a place ‹he› already looks (the brief, the chat, a "
-        "page ‹he› opens), so the first thing ‹he› meets tomorrow is Rouh having built something for ‹him›. "
+        "**one gene ‹he› opens ‹himself›** (kind `ask_for`), in a place ‹he› already uses (a page, a menu, "
+        "a button), so the first thing ‹he› meets tomorrow is Rouh having built something for ‹him›. Never a "
+        "notification or a pop-up, nor anything that shows up by itself (the rule No new notifications, above). "
         "This replaces Tuning's numbers above for tonight.",
         "",
         "- Pick it from what ‹he› said or did in Rouh in these first days (the silo rule below says what "
@@ -998,7 +1001,8 @@ async def start(who, *, trying: bool = False) -> str:
 
     try:
         # Parameters, read now, at the night's own start: what a change in Evolution waits for.
-        params = first_nights(await asyncio.to_thread(evolution.parameters, who), row.number)
+        params = evolution.without_pop_ups(
+            first_nights(await asyncio.to_thread(evolution.parameters, who), row.number))
         tonight = await asyncio.to_thread(evolution.nightly_brief, who, row.number, params)
         if params.get("first_nights"):
             tonight += first_nights_brief(row.number)
