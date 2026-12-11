@@ -289,7 +289,7 @@ Finish it now:
 
 If the change will not come right, or a check cannot finish, leave the work uncommitted and say so plainly: what is wrong, and what you would need. Then stop. That is a proper answer, and it is the only reason to stop with anything uncommitted.
 
-Your last message is what the person sees about this whole run: write it in the shape you were given for it (Needs you, always first, saying nothing when nothing waits on the person; Result; How; Didn't go to plan, only when something did not), saying what you checked and what it said, and anything you left undone, in about 120 words.
+Your last message is what the person sees about this whole run: write it in the shape you were given for it (Needs you, always first, saying nothing when nothing waits on the person; Result; How; Didn't go to plan, only when something did not, each item starting with ✅ when it was resolved or ⚠️ when it still needs the person), saying what you checked and what it said, and anything you left undone, in about 120 words.
 """
 
 FIX_THE_CHECKS = """Your work is committed, but landing it on `{target}` was refused by a check every change passes before it goes live, so none of it is live yet:

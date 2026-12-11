@@ -68,4 +68,4 @@ Build it in the checkout this run is in, exactly as the repository's `AGENTS.md`
 ## 7. Finish
 
 Before your last message, call `nightly_progress`: if the target is not met and no blocker is named, you are not finished, so go back to step 3.
-Your last message is short and in the report's order: **Needs you:** what waits on the person, or `nothing.`; **Result:** what was built and whether it is live; **How:** one thing to try, and the services and money of step 5, if any; **Didn't go to plan:** only what was skipped or went wrong, with why. It stays on the night's run in Rouh, which the Nightly run page links to.
+Your last message is short and in the report's order: **Needs you:** what waits on the person, or `nothing.`; **Result:** what was built and whether it is live; **How:** one thing to try, and the services and money of step 5, if any; **Didn't go to plan:** only what was skipped or went wrong, with why, each item on its own line starting with `✅` when it was resolved (nothing for the person to do) or `⚠️` when it is still open and needs their attention, never neither. It stays on the night's run in Rouh, which the Nightly run page links to.

@@ -53,6 +53,13 @@ attention." So Needs you is always the first part, and says "nothing" when nothi
 him; the overview of the notice carries it with the Result under it (`assistant_job.overview_from`).
 The link to the run's page is written once, by Rouh (`assistant_job.kept_text`), and a job is
 told not to write its own.
+
+**Resolved or open, at a glance.** Petar, 11 December 2026: "when I see "Didn't go to plan:" I
+never know if it was resolved. can you use a ✅ or a ☑️ for when it was resolved or not, so I know
+if it needs my attention." So every item under Didn't go to plan starts with ✅ when it was
+resolved and nothing is left for him, or ⚠️ when it is still open and needs him (`RESOLVED`,
+`OPEN`). ⚠️ rather than ☑️, because ☑️ beside ✅ reads as the same thing. A run that did not end
+done says why under it as open (`footer`).
 """
 from __future__ import annotations
 
@@ -73,6 +80,10 @@ ASKED_MOST = 600
 #: How many files are named before the rest are counted.
 FILES_NAMED = 4
 
+#: The marks every item under Didn't go to plan starts with: resolved, nothing for the person to
+#: do, or still open and waiting on their attention (Petar, 11 December 2026).
+RESOLVED, OPEN = "✅", "⚠️"
+
 #: How every job is told to write its last message, which is the report a person reads when it
 #: is done (Petar, 4 December 2026). One text for every kind of job: Rouh's workspace jobs, its
 #: server jobs and every run of the one program, whose briefs all use it.
@@ -81,7 +92,7 @@ REPORT_SHAPE = """Your last message is the report the person reads when this is 
 **Needs you:** always first, in one line: what waits on the person, with where they answer it (the Decision or Action, or the page). When nothing waits on them, write exactly `**Needs you:** nothing.`, so they can see at a glance that nothing does.
 **Result:** one or two sentences: whether the goal was met, and whether it is live or ready to use now, said in words. If the request was a question, this is the answer.
 **How:** three to five short bullets: what it does now and how you got there, with what you checked folded in briefly, so a wrong turn can be seen without reading every step.
-**Didn't go to plan:** only when something went wrong, or was skipped, or could not be done, read, checked or tested: each with why, and what it means. Leave this part out when there is nothing.
+**Didn't go to plan:** only when something went wrong, or was skipped, or could not be done, read, checked or tested: each with why, and what it means. Put each item on its own line, starting with its mark: `✅` when it was resolved (fixed or worked around, nothing for the person to do), or `⚠️` when it is still open and needs the person's attention. Every item carries one of the two, so an open one stands out at a glance; an item marked `⚠️` is also named under Needs you. Leave this part out when there is nothing.
 
 Leave out what the person does not need to read: the files you changed, commit ids, undo points, branch names, and their own request said back to them. Rouh keeps those on the run. Where other instructions ask you to name something in your last message, such as a check and what it said, a design tier, a trial that was skipped or a copy you changed, say it in a few words under How, or under Didn't go to plan when it did not happen. A line you are told to put first or last, such as PAGE, a Sources list or LIVE BROWSER NEEDED, stays where it is told to go. Do not write a link to the run's page: Rouh adds it under your report."""
 
@@ -339,7 +350,8 @@ def footer(run_id: str, *, ended: str, why: str = "", page: str = "", sha: str =
         why = " ".join(str(why or "").split())
         if why and ended != DONE:
             blocks.append({"block": "text", "label": "Didn't go to plan",
-                           "text": why[:1].upper() + why[1:] + ("" if why.endswith(".") else ".")})
+                           "text": OPEN + " " + why[:1].upper() + why[1:]
+                                   + ("" if why.endswith(".") else ".")})
         places = destinations(run_id, chat=runs.report_chat(run_id) if run_id else "",
                               page=page, files=list(touched or ()) or list(files or ()))
         if places:
