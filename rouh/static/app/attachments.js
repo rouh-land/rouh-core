@@ -2054,7 +2054,10 @@ document.addEventListener('visibilitychange', function () {
 // start. Not on a phone: there the text box is one pane of three, and
 // putting the caret in it on load is the page deciding for them.
 connect();
-if (!narrow()) $('input').focus();
+// The caret alone does not open the box out of its idle line (`composerShape`): that would draw it open and,
+// on a page that takes the focus as it opens (Live), fold it again a moment later - the screen moving with
+// nothing pressed. The first press or key the person makes is what opens it.
+if (!narrow()) { $('input').dataset.loadFocus = '1'; $('input').focus(); }
 
 window.addEventListener('beforeunload', function () {
   S.wantOpen = false;

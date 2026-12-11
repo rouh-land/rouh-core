@@ -2380,7 +2380,9 @@ function showStop() {
    the words is never pulled away from under the pointer; a press anywhere else, or the focus leaving it, lets
    it close again. Focusing a button on the idle line does not open it, so that button stays where it was
    pressed. `has-text` swaps the wave for Send once there is something to send. */
-var SHAPE = { kept: false };
+// The page is served with the box idle (index.html), the shape it nearly always opens in, so it does not
+// fold up under the reader as the page's code arrives; `painted` makes the first pass say the hint anyway.
+var SHAPE = { kept: false, painted: false };
 
 function composerShape() {
   var box = $('composerBox'), input = /** @type {HTMLTextAreaElement | null} */ ($('input'));
@@ -2388,11 +2390,12 @@ function composerShape() {
   var form = $('composer');
   var typed = !!input.value.trim() || !!(shared.attached && shared.attached.length);
   var shown = function (/** @type {string} */ id) { var n = $(id); return !!n && !n.hidden; };
-  var busy = typed || document.activeElement === input || SHAPE.kept
+  var busy = typed || (document.activeElement === input && !input.dataset.loadFocus) || SHAPE.kept
     || shown('attachRow') || shown('pictureBar') || shown('dictationNote') || shown('pageAbout') || shown('readingPop')
     || shown('modelPop') || shown('voicePop');
   box.classList.toggle('has-text', typed);
-  if (box.classList.contains('idle') === !busy) return;
+  if (box.classList.contains('idle') === !busy && SHAPE.painted) return;
+  SHAPE.painted = true;
   box.classList.toggle('idle', !busy);
   if (busy) delete input.dataset.idle; else input.dataset.idle = '1';
   keysHintPaint();
@@ -2414,7 +2417,12 @@ function composerShape() {
       composerShape();
     }, 0);
   });
+  // The person's own first press or key, anywhere, ends the caret the page put there by itself.
+  var awake = function () { delete input.dataset.loadFocus; };
+  document.addEventListener('keydown', function () { if (input.dataset.loadFocus) { awake(); setTimeout(composerShape, 0); } }, true);
+  input.addEventListener('blur', awake);
   document.addEventListener('pointerdown', function (e) {
+    awake();
     var t = /** @type {Node} */ (e.target);
     var box = $('composerBox');
     SHAPE.kept = form.contains(t) && !!box && !box.classList.contains('idle');

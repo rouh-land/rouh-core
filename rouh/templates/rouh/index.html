@@ -94,6 +94,18 @@ with {% asset %}, which gives it its hashed address.
   if (words.indexOf(first) >= 0 || /[?&]open=/.test(location.search)) {
     document.documentElement.className += ' booting';
   }
+  // The conversation's width, as this browser last left it, before the first
+  // paint: put back only once the page's code had run, it moved the
+  // conversation and the canvas sideways as the screen drew (`chatWidth` in
+  // app/controls.js writes the same tracks, and clamps them to the window).
+  try {
+    var w = Number(localStorage.getItem('rouh.chat.width.v1')) || 0;
+    if (w >= 300 && window.innerWidth >= 900) {
+      var root = document.documentElement.style;
+      root.setProperty('--chat-track', 'minmax(0px, calc(' + Math.round(w) + 'px + var(--fork-w) + var(--gutter)))');
+      root.setProperty('--canvas-track', 'minmax(calc(320px + 2 * var(--gutter)), 2fr)');
+    }
+  } catch (e) { /* the stylesheet's share stands */ }
 }());
 </script>
 {% comment %} What can wait until the conversation is on the screen (23 October 2026).
@@ -275,7 +287,7 @@ with {% asset %}, which gives it its hashed address.
 </div>
 {% endif %}
 
-<main class="app" id="app" data-orb="corner">
+<main class="app" id="app" data-orb="corner" data-sb="shut">
 
   {% comment %} 1. The sidebar: where you are, and everywhere else you could be.
 
@@ -1289,7 +1301,7 @@ with {% asset %}, which gives it its hashed address.
         <div class="cot-body" id="toldBody"><div class="cot-in" id="toldIn"></div></div>
         <div class="cot-foot" id="toldFoot"></div>
       </div>
-      <div class="composer-box" id="composerBox">
+      <div class="composer-box idle" id="composerBox">
         {% comment %} The picture settings, while the box is asking for a picture rather
              than a reply (the picture button below). Built from what the
              server says each model can draw (`rouh/imaging.py`), so a second
@@ -1326,7 +1338,7 @@ with {% asset %}, which gives it its hashed address.
              On a phone's own keyboard Return is a new line and the arrow
              sends; with a keyboard attached it has a desk's keys:
              `composerKey` in app/chats.js. {% endcomment %}
-        <textarea id="input" class="composer-input" rows="1" placeholder="" aria-label="Message to Rouh"
+        <textarea id="input" class="composer-input" rows="1" placeholder="" data-idle="1" aria-label="Message to Rouh"
                   aria-describedby="composerKeys"
                   enterkeyhint="enter" autocomplete="off" spellcheck="true"></textarea>
 
