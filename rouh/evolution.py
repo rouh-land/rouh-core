@@ -101,9 +101,9 @@ KINDS: tuple[str, ...] = ("invisible", "shows_up", "ask_for", "changes_work")
 KIND_NAMES = {"invisible": "Invisible", "shows_up": "Shows up by itself",
               "ask_for": "You ask for it", "changes_work": "Changes how you work"}
 KIND_SAID = {"invisible": "Works in the background; you notice only that things are better.",
-             "shows_up": ("Appears by itself, in a place you already look. The nightly run builds none "
-                          "of these since you asked for fewer notifications: their number goes to "
-                          "You ask for it and Invisible."),
+             "shows_up": ("Pops up by itself, like a notice. Rouh builds none of these at night any "
+                          "more: you asked for fewer notifications on 11 December. Any you set here are "
+                          "built as \u201cYou ask for it\u201d or \u201cInvisible\u201d instead."),
              "ask_for": "Does nothing until you say or press something.",
              "changes_work": "Changes how you handle something, often with other people."}
 #: Parameters' limits: genes a night, and the proposal's starting night (page 11's typical night).
