@@ -6,6 +6,47 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.10.0 - 11 December 2026
+
+Commit `813fd92633c0`. Changes the database: a Rouh saves a copy of it first.
+
+- Sign-in: pasting the emailed code works on an iPhone, with a Paste code button
+- Live: Invite a Rouh and Invites sent - expiry you set, links kept, one exact-match finder, silos, plain trust levels
+- Live: Connect says up front that a QR code is made, and that a link is shown only once
+- Live: a line under the connect link's QR says what it is for, and unused links say why they cannot be shown again
+- Rouh Link: a Rouh rouh.land named passes the card check, and the connect link's QR scans
+- Rouh.is front page: one line tells rouh.land and rouh.is apart, and says the relay cannot read what it passes on (tester trial 1361)
+- Rouh.is front page: newcomers told above the fold where a Rouh comes from, in plainer words (tester trial 1360)
+- Rouh.is: the bare domain is a front page beside the relay, and never one person's Rouh
+
+## Rouh 1.9.0 - 11 December 2026
+
+Commit `69ff9582298e`. Changes the database: a Rouh saves a copy of it first.
+
+- Rouh: a guest's bigger change runs on their subscription, on the paid API if their share allows, or waits for the owner
+- First run polish: the starting spending limit waits under the bell; a refused code is the last word
+- Addresses for shares on your own contact card too, and only rouh.land says one is verified
+- Addresses for shares: what the first tester tripped on
+- Anatomy, You: your addresses for shares, several on one rouh.land account, each in a silo
+- Devices: the button says Add device, and the page names the three kinds it pairs
+- Reports: every Didn't go to plan item says if it was resolved (✅) or still needs the person (⚠️)
+- Changelog: Rouh 1.7.3 [skip ci]
+
+## Rouh 1.8.0 - 11 December 2026
+
+Commit `d7cb36dc2a49`. Changes the database: a Rouh saves a copy of it first.
+
+- Night 69: Print says so under the answer, with Save as a file; the cost told in plain words
+- Night 69: four genes for building Rouh faster, four for a first-time user
+- Rouh in Your Browser: a page reaches the model as its controls first, and older panels get plain text
+- Mail: the owner's email that lands in Spam, or is moved into the inbox later, is read and carried out
+- SECURITY.md: report flaws to abuse@rouh.is, the relay's domain since it moved off rouh.page
+- Connections: Google Gemini beside Claude Code and Codex, and Google in the chats key box
+- Side panel chats carry Rouh's clock, so each browser step lands in its turn
+- Relay: the move notice names both new addresses, and the one-Rouh box says it takes a name
+- Relay: rouh.is is the relay's domain, and every Rouh on rouh.page moves itself over
+- Base 1.0.26: psycopg 3.3.9 -> 3.3.10; psycopg-binary 3.3.9 -> 3.3.10; psycopg-pool 3.3.3 -> 3.3.4; 9 Debian security updates
+
 ## Rouh 1.7.3 - 10 December 2026
 
 Commit `51df05873f22`.
