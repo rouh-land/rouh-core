@@ -8,6 +8,9 @@
     POST /api/permissions/undo   {id}: one row of What Rouh did put back, where its service allows
     POST /api/permissions/browser {name, on}: one of the three protections of Rouh in Your Browser
                                  (`rouh/browser_protections.py`), the owner's own press, no second step
+    POST /api/permissions/host   {on}: Your runs may use this Mac (`rouh/mac_host.py`), the owner's own
+                                 press, taken by Rouh for Mac at its next look; only where Rouh for
+                                 Mac looks after this Rouh
     POST /api/permissions/intro  {act}: the owner's answer to the window a new Rouh shows once
                                  (`rouh/mode_intro.py`): "kept", "closed", or "restricted", which
                                  is the same press as the switch, through the same `OwnerPress.of`
@@ -151,6 +154,37 @@ async def browser(request: HttpRequest):
         return refuse(str(exc), 400)
     except Exception:  # noqa: BLE001 - said plainly, and the log has why
         log.exception("a browser protection could not be switched")
+        return refuse("That could not be saved. Try again.", 500)
+    return answer({"ok": True, **await asyncio.to_thread(_page, me)}, headers=NO_STORE)
+
+
+@only("POST")
+@their_clock
+async def host(request: HttpRequest):
+    """Your runs may use this Mac, on or off: Petar, 11 December 2026, "a toggle somewhere ... we should be
+    able to do it post-factum". The same switch as Rouh for Mac's Settings; the owner's own press only."""
+    from rouh import mac_host, unrestricted
+
+    me = await asyncio.to_thread(_signed_in, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    body = body_of(request)
+
+    def press():
+        made = unrestricted.OwnerPress.of(request, me)
+        return mac_host.press(made, bool(body.get("on")))
+
+    try:
+        await asyncio.to_thread(press)
+        from rouh import run_access
+
+        await run_access.now()
+    except unrestricted.NotAPress as exc:
+        return refuse(str(exc).replace("change its mode", "switch this"), 403)
+    except ValueError as exc:
+        return refuse(str(exc), 400)
+    except Exception:  # noqa: BLE001 - said plainly, and the log has why
+        log.exception("the Mac's switch could not be pressed")
         return refuse("That could not be saved. Try again.", 500)
     return answer({"ok": True, **await asyncio.to_thread(_page, me)}, headers=NO_STORE)
 

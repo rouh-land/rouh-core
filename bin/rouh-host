@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""rouh-host: a run's way onto the Mac its Rouh runs on, through Rouh for Mac's door.
+
+Petar, 11 December 2026 (task 191): the Mac's twin of a Linux Rouh's `ssh rouh-host`. Not ssh and not
+Remote Login, which would open the Mac to its network: Rouh for Mac itself (rouh-mac's HostDoor) listens
+on the Mac's own loopback, which Rouh's Linux machine reaches as 192.168.5.2, and this client reaches it
+only through the key proxy, which lets through the owner's own live runs while Permissions is
+Unrestricted, and nobody else (the "host" item of standing_access.json, `rouh/run_access.py`). The door's
+address and secret are in ``~/.config/rouh-host/door.json``, which Rouh for Mac writes into the worker
+while its switch "Your runs may use this Mac" is on and takes out when it is off.
+
+    rouh-host status                       whether the door answers, and as whom it runs
+    rouh-host run [--timeout S] -- CMD...  CMD in zsh on the Mac as the owner's own user; its output, and
+                                           its exit as this command's
+    rouh-host run --detach -- CMD...       the same as a job, for long work: prints "job ID started"
+    rouh-host job ID [--wait]              a job's output, and its exit once it ended
+    rouh-host run --admin --why "..." -- CMD
+                                           as an administrator: the Mac asks the owner for their
+                                           password there and then, with the reason; nothing is stored
+    rouh-host restart-rouh [SERVICE]       Rouh's containers restarted, as Rouh for Mac's Restart does
+                                           (this run's worker goes with them; the run is carried on)
+    rouh-host catch-up [check|run|stuck|fresh|undo POINT COPY]
+                                           bin/rouh-catch-up-mac on the Mac, as a job
+
+Standard library only.
+"""
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import sys
+import time
+from urllib.parse import urlsplit
+
+DOOR = os.path.join(os.path.expanduser("~"), ".config", "rouh-host", "door.json")
+OFF = ("This Rouh's door onto its Mac is not open here. On a Mac, the owner turns it on with \"Your runs may "
+       "use this Mac\" in Rouh for Mac's Settings, or on Rouh's Permissions page. A Linux Rouh's machine is "
+       "reached with ssh rouh-host instead.")
+
+
+def say(text: str) -> None:
+    print(f"rouh-host: {text}", file=sys.stderr)
+
+
+def door() -> dict:
+    try:
+        with open(DOOR, encoding="utf-8") as fh:
+            got = json.load(fh)
+        if got.get("address") and got.get("port") and got.get("token"):
+            return got
+    except (OSError, ValueError):
+        pass
+    say(OFF)
+    raise SystemExit(3)
+
+
+def ask(method: str, path: str, body: dict | None = None, wait: float = 150.0) -> dict:
+    d = door()
+    proxy = urlsplit(os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or "http://keyproxy:8080")
+    conn = http.client.HTTPConnection(proxy.hostname or "keyproxy", proxy.port or 8080, timeout=wait)
+    conn.set_tunnel(str(d["address"]), int(d["port"]))
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {"Authorization": f"Bearer {d['token']}", "Content-Type": "application/json"}
+    try:
+        conn.request(method, path, body=data, headers=headers)
+        r = conn.getresponse()
+        raw = r.read()
+    except OSError as exc:
+        text = str(exc)
+        if "Tunnel connection failed" in text:
+            say(f"the key proxy refused the Mac ({text}). It lets through only the owner's own runs, only while "
+                "Permissions is Unrestricted, and only while Rouh for Mac is open with the switch on. In a run's "
+                "first seconds, wait ten seconds and try again.")
+        else:
+            say(f"the Mac's door did not answer ({text}). Rouh for Mac must be open, with the switch on.")
+        raise SystemExit(2)
+    finally:
+        conn.close()
+    try:
+        got = json.loads(raw or b"{}")
+    except ValueError:
+        got = {"error": raw.decode("utf-8", "replace")[:300]}
+    if r.status != 200:
+        say(got.get("error") or f"the door answered {r.status}")
+        raise SystemExit(2)
+    return got
+
+
+def show(got: dict) -> int:
+    out = got.get("output") or ""
+    if out:
+        sys.stdout.write(out if out.endswith("\n") else out + "\n")
+    if got.get("declined"):
+        say("the owner did not give the administrator's password, so nothing ran as an administrator.")
+    if got.get("timed_out"):
+        say("stopped at its time limit.")
+    return int(got.get("exit") if got.get("exit") is not None else 1)
+
+
+def job_line(got: dict) -> int:
+    print(f"job {got['job']} started: {got.get('what') or ''}")
+    print(f"Read it with: rouh-host job {got['job']} --wait")
+    return 0
+
+
+def cmd_job(args: list[str]) -> int:
+    if not args:
+        say("say which job: rouh-host job ID [--wait]")
+        return 64
+    ident, wait = args[0], "--wait" in args[1:]
+    while True:
+        got = ask("GET", f"/v1/jobs/{ident}")
+        if got.get("done") or not wait:
+            break
+        time.sleep(2)
+    if not got.get("done"):
+        sys.stdout.write(got.get("output") or "")
+        print(f"(still going: {got.get('what') or ''})")
+        return 0
+    return show(got)
+
+
+def cmd_run(args: list[str]) -> int:
+    detach = admin = False
+    why, timeout = "", None
+    rest = list(args)
+    while rest and rest[0] != "--":
+        a = rest.pop(0)
+        if a == "--detach":
+            detach = True
+        elif a == "--admin":
+            admin = True
+        elif a == "--why" and rest:
+            why = rest.pop(0)
+        elif a == "--timeout" and rest:
+            timeout = float(rest.pop(0))
+        else:
+            rest.insert(0, a)
+            break
+    if rest and rest[0] == "--":
+        rest.pop(0)
+    command = " ".join(rest).strip()
+    if not command:
+        say("say the command: rouh-host run -- COMMAND")
+        return 64
+    if admin and not why:
+        say("--admin needs --why, in plain words: the owner reads it before giving their password.")
+        return 64
+    body = {"command": command, "detach": detach, "admin": admin, "why": why}
+    if timeout:
+        body["timeout"] = timeout
+    wait = 330.0 if admin else (timeout or 120) + 30
+    got = ask("POST", "/v1/run", body, wait=max(60.0, wait if not detach else 60.0))
+    return job_line(got) if detach or got.get("job") else show(got)
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__.split("\n\n", 2)[2].split("\nStandard library only.")[0])
+        return 0
+    what, args = argv[0], argv[1:]
+    if what == "status":
+        got = ask("GET", "/v1/hello", wait=20)
+        print(f"The Mac's door answers: commands run as {got.get('user')} (home {got.get('home')}), "
+              f"Rouh for Mac {got.get('app') or '?'}. It can: {', '.join(got.get('can') or [])}.")
+        return 0
+    if what == "run":
+        return cmd_run(args)
+    if what == "job":
+        return cmd_job(args)
+    if what == "restart-rouh":
+        body = {"service": args[0]} if args else {}
+        return job_line(ask("POST", "/v1/restart", body, wait=30))
+    if what == "catch-up":
+        mode = args[0] if args else "check"
+        return job_line(ask("POST", "/v1/catch-up", {"mode": mode, "args": args[1:3]}, wait=30))
+    say(f"no such command: {what}. rouh-host --help lists them.")
+    return 64
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

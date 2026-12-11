@@ -3871,6 +3871,8 @@
     "rouh/static/permissionspage.*",
     "rouh/migrations/0266_permission_mode.py",
     "rouh/run_access.py",
+    "rouh/mac_host.py",
+    "bin/rouh-host",
     "one/hardware.py",
     "bin/rouh-gpu",
     "rouh/migrations/0267_permission_mode_seal.py",

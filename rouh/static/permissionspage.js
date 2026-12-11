@@ -21,7 +21,8 @@
      the hours). said: what the last press did. fail: the page could not be read. undoing: the row
      being undone. tick: the timer that keeps "left" true while the page is open. */
   var S = { open: false, data: null, seq: 0, busy: false, pressing: '', said: '',
-            bad: '', fail: '', undoing: 0, undoSaid: {}, most: 100, tick: 0, guarding: '', guardSaid: null };
+            bad: '', fail: '', undoing: 0, undoSaid: {}, most: 100, tick: 0, guarding: '', guardSaid: null,
+            hosting: false, hostSaid: null, hostPoll: 0 };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -458,7 +459,8 @@
         both.appendChild(cell);
       });
       li.appendChild(both);
-      if (!x.ready && x.why) li.appendChild(el('p', 'pm-open-why', x.why));
+      if (x.switch) li.appendChild(hostSwitch(x.switch, d));
+      if (!x.ready && x.why && !(x.switch && x.switch.said === x.why)) li.appendChild(el('p', 'pm-open-why', x.why));
       if (!x.ready && x.fix && x.fix.href) {
         var a = el('a', 'pm-open-fix', x.fix.label || 'Set it up');
         a.href = x.fix.href;
@@ -468,6 +470,67 @@
     });
     sec.appendChild(ul);
     return sec;
+  }
+
+  /* Your runs may use this Mac (`rouh/mac_host.py`): on a Rouh that Rouh for Mac looks after, the host
+     item carries the same switch as Rouh for Mac's Settings. Petar, 11 December 2026: "a toggle
+     somewhere ... we should be able to do it post-factum". His press is written for the Mac, which takes
+     it at its next look; until then the switch shows what was asked, and the line under it says so. */
+  function hostSwitch(sw, d) {
+    var box = el('div', 'pm-host' + (sw.on ? ' on' : ''));
+    var row = el('div', 'pm-guard-top');
+    var name = el('span', 'pm-guard-name', sw.name);
+    name.id = 'pmHostName';
+    row.appendChild(name);
+    var ctl = el('div', 'pm-guard-ctl');
+    var b = el('button', 'pm-switch-btn' + (sw.on ? ' on' : ''));
+    b.type = 'button';
+    b.id = 'pmHost';
+    b.setAttribute('role', 'switch');
+    b.setAttribute('aria-checked', sw.on ? 'true' : 'false');
+    b.setAttribute('aria-labelledby', 'pmHostName');
+    b.setAttribute('aria-describedby', 'pmHostSaid');
+    b.disabled = !d.can_change || S.hosting;
+    b.appendChild(el('span', 'pm-switch-knob'));
+    b.addEventListener('click', function () { hostPress(!sw.on); });
+    ctl.appendChild(b);
+    ctl.appendChild(el('span', 'pm-guard-state', S.hosting ? 'Saving' : sw.pending ? 'Waiting' : sw.on ? 'On' : 'Off'));
+    row.appendChild(ctl);
+    box.appendChild(row);
+    var said = el('p', 'pm-host-said' + (sw.open ? ' yes' : ''));
+    said.id = 'pmHostSaid';
+    said.appendChild(icon(sw.open ? CHECK : sw.on ? WAIT : SHUT));
+    said.appendChild(document.createTextNode(sw.said));
+    box.appendChild(said);
+    box.appendChild(el('p', 'pm-guard-off', sw.network));
+    if (sw.last_used) box.appendChild(el('p', 'pm-open-why', 'Last used ' + when(sw.last_used.at) + ': ' + sw.last_used.what));
+    box.appendChild(el('p', 'pm-open-why', sw.means));
+    if (!d.can_change) box.appendChild(el('p', 'pm-open-why', 'Only the owner of this Rouh can switch this.'));
+    if (S.hostSaid) box.appendChild(el('p', 'pm-say ' + (S.hostSaid.ok ? 'good' : 'bad'), S.hostSaid.text));
+    return box;
+  }
+
+  /* While a press waits for the Mac, the page reads itself again every 10 seconds, so it shows the Mac
+     taking it (or saying why not) without a reload. */
+  function hostWatch() {
+    clearTimeout(S.hostPoll);
+    var waiting = ((S.data && S.data.access) || []).some(function (x) { return x.switch && x.switch.pending; });
+    if (!waiting || !S.open) return;
+    S.hostPoll = setTimeout(function () { if (S.open) load(); }, 10000);
+  }
+
+  function hostPress(on) {
+    if (S.hosting || !(S.data && S.data.can_change)) return;
+    S.hosting = true; S.hostSaid = null;
+    draw();
+    call('POST', '/api/permissions/host', { on: on }).then(function (got) {
+      S.hosting = false;
+      S.hostSaid = got && got.ok ? null
+        : { ok: false, text: (got && got.body && got.body.error) || 'That could not be saved.' };
+      draw();
+      var back = document.getElementById('pmHost');
+      if (back) back.focus({ preventScroll: true });
+    });
   }
 
   function flips(d) {
@@ -529,6 +592,7 @@
     page.appendChild((d.access || []).length ? opens(d) : grants(d));
     page.appendChild(flips(d));
     body.appendChild(page);
+    hostWatch();
   }
 
   window.RouhPermissions = {
@@ -538,7 +602,7 @@
       clearInterval(S.tick);
       S.tick = setInterval(tick, 20000);
     },
-    hidden: function () { S.open = false; clearInterval(S.tick); S.tick = 0; },
+    hidden: function () { S.open = false; clearInterval(S.tick); S.tick = 0; clearTimeout(S.hostPoll); },
     route: ROUTE
   };
 

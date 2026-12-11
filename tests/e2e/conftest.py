@@ -593,8 +593,10 @@ def rouh_app(tmp_path_factory) -> App:
         ROUH_KEYS_DIR=str(folder / "keys"),
         # And the key proxy at an address that answers nothing: in the containers' worker the real
         # one is reachable as keyproxy:8080, and a world that read its tripwires showed the
-        # machine's own "Rouh switched back to Restricted" on every screen (night 56).
-        ROUH_KEYPROXY_URL="http://127.0.0.1:1/no-keyproxy",
+        # machine's own "Rouh switched back to Restricted" on every screen (night 56). A check of yours
+        # may name a stand-in in E2E_KEYPROXY_URL that answers /trips with nothing tripped, so Permissions
+        # shows what a Rouh whose key proxy hands access per run shows.
+        ROUH_KEYPROXY_URL=os.environ.get("E2E_KEYPROXY_URL") or "http://127.0.0.1:1/no-keyproxy",
         # rouh.land's birth service, when a check of yours runs one of its own (a checkout of
         # rouh-land on this machine) and names it in E2E_BIRTH_URL with its public key's file in
         # E2E_BIRTH_KEY_FILE; else the default, which a world with no birth never asks.
@@ -1435,7 +1437,7 @@ def codex_signin_world(tmp_path_factory) -> CodexSignInWorld:
         # The sign-in pages, as the core's image turns them on, and a keys folder of its own.
         ROUH_CLAUDE_SIGNIN="1",
         ROUH_KEYS_DIR=str(keys),
-        ROUH_KEYPROXY_URL="http://127.0.0.1:1/no-keyproxy",
+        ROUH_KEYPROXY_URL=os.environ.get("E2E_KEYPROXY_URL") or "http://127.0.0.1:1/no-keyproxy",
         ONE_SYSTEMCTL="/bin/true",
         ONE_HEALTH_URL="",
         PYTHONUNBUFFERED="1",

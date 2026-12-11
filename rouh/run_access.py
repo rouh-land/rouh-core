@@ -134,6 +134,10 @@ def items(who) -> list[dict]:
         if isinstance(e, dict) and float(e.get("until") or 0) > time.time():
             logins[str(e.get("name"))] = float(e["until"])
     proxy = proxy_state()
+    from . import mac_host
+
+    mac = mac_host.state()
+    mac_switch = mac_host.for_page(mac) if mac is not None else None
     out = []
     for key in ITEMS:
         # Where each is set up, so a new Rouh says how to make it ready, never "run rouh-open":
@@ -148,9 +152,15 @@ def items(who) -> list[dict]:
         elif key == "github" and not have["github"]:
             ready, why = False, "Give a GitHub token once, on Keys, under GitHub for your runs."
             fix = {"label": "Add it on Keys", "href": "/anatomy/connections/keys#github_runs"}
+        elif key == "host" and mac is not None:
+            # Rouh for Mac's door (`rouh/mac_host.py`): ready while its switch is on, the app open and
+            # its door reached; the switch itself is drawn with the item.
+            ready = bool(mac_switch and mac_switch.get("open"))
+            why = "" if ready else (mac_switch or {}).get("said", "")
         elif key == "host" and key not in have["servers"]:
             ready, why = False, ("This machine's own login is put in by Rouh's setup on a Linux server "
-                                 "when you choose it (rouh access host on, on that server). A Mac does not use it.")
+                                 "when you choose it (rouh access host on, on that server). On a Mac, "
+                                 "Rouh for Mac has a switch for it in its Settings, from its next update.")
         elif key in ("rouh-land", "relay", "host") and key not in have["servers"]:
             ready, why = False, f"{NAMES[key]}'s standing login is not installed yet."
         until = None
@@ -162,10 +172,16 @@ def items(who) -> list[dict]:
             server = have["servers"].get(key) or {}
             until = logins.get(str(server.get("name") or key))
         restricted, free = SAID[key]
+        name = NAMES[key]
         if key == "github" and have["github"] and have["github"] != "yes":
             free = f"GitHub as {have['github']}, from your standing token, added on the way out; no run sees it."
-        out.append({"key": key, "name": NAMES[key], "restricted": restricted, "unrestricted": free,
-                    "ready": ready, "why": why, "until": until, "applies": applies, "fix": fix})
+        if key == "host" and mac is not None:
+            name, restricted, free = mac_host.NAME, mac_host.RESTRICTED, mac_host.UNRESTRICTED
+        one = {"key": key, "name": name, "restricted": restricted, "unrestricted": free,
+               "ready": ready, "why": why, "until": until, "applies": applies, "fix": fix}
+        if key == "host" and mac_switch is not None:
+            one["switch"] = mac_switch
+        out.append(one)
     out.append(_gpu_item())
     return out
 
@@ -321,6 +337,23 @@ async def reach_text(run: str) -> str:
                      "them. `rouh-github status` may say no grant is open: the switch's access is per run and "
                      "works anyway.")
     host = servers.get("host")
+    mac = host if host and host.get("kind") == "mac" else None
+    if mac:
+        host = None
+        from . import mac_host
+
+        st = mac_host.state()
+        if st and st.get("fresh") and st.get("on"):
+            lines.append("- **The Mac Rouh runs on**, through Rouh for Mac's door (no ssh): `rouh-host run -- <command>` "
+                         "runs a command there in zsh as the owner's own user, not an administrator, and gives its "
+                         "output and exit; `rouh-host run --detach -- ...` for long work, then `rouh-host job <id> --wait`. "
+                         "`rouh-host restart-rouh` restarts Rouh's containers (this run's worker with them; the run is "
+                         "carried on), and `rouh-host catch-up stuck` runs the catch-up for an update that cannot "
+                         "move (`check` first says what it would do). A step that needs an administrator: "
+                         "`rouh-host run --admin --why \"<why, in plain words>\" -- <command>` makes the Mac ask the "
+                         "owner for their password there and then; never ask them for it yourself, and say in your "
+                         "report that you asked. `rouh-host status` says whether the door answers: it is open only "
+                         "while Rouh for Mac is open.")
     if host:
         lines.append(f"- **The machine Rouh runs on**: `ssh {_alias(host)}` logs in as the owner's admin "
                      "account, and `sudo -n` works there with no password: root on the machine. Docker and "
@@ -579,6 +612,10 @@ async def sync_once() -> dict:
     said = {"runs": 0, "free": 0, "trips": 0}
     try:
         _remember_handled()
+        # A Mac whose Rouh for Mac is not open keeps no door entry for the key proxy (`rouh/mac_host.py`).
+        from . import mac_host
+
+        mac_host.tidy()
         client = OneClient()
         doors = []
         attempts = []

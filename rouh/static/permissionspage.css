@@ -136,3 +136,8 @@
 .pm-switch-btn:disabled { opacity: .5; cursor: default; }
 .pm-switch-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .pm-switch-btn, .pm-switch-knob { transition: none; } }
+/* Your runs may use this Mac: the switch inside the host item (rouh/mac_host.py). */
+.pm-host { display: grid; gap: 6px; margin-top: 2px; padding-top: 8px; border-top: 1px dashed var(--line-soft); min-width: 0; }
+.pm-host-said { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+.pm-host-said svg { width: 16px; height: 16px; flex: none; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pm-host-said.yes { color: var(--text); }
