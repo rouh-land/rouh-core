@@ -181,14 +181,20 @@ def step_you(api: Api, kind: str) -> dict:
 
 def step_email(api: Api, doc: dict) -> dict:
     heading("Check your email")
+    # What was sent is said once, and again only after a resend or a change has said its own
+    # notice; after a refused code the refusal is the last word before "Code: ", never a
+    # repeated "rouh.land sent a code" right under it (176-33, 11 December 2026).
+    first = True
     while True:
         to, minutes = doc.get("email_to") or doc.get("email"), doc.get("email_minutes") or 15
-        if doc.get("email_problem") and not doc.get("email_sent"):
-            say(f"{WARN} {doc['email_problem']}")
-        else:
-            say(f"rouh.land sent a 6-digit code to {to}. Type it here. It works for {minutes} minutes.")
-        say(f"{DIM}Or: r to resend the code, c to change the email"
-            + (f", i to set it up as Independent instead.{RESET}" if independent_open(doc) else f".{RESET}"))
+        if first:
+            if doc.get("email_problem") and not doc.get("email_sent"):
+                say(f"{WARN} {doc['email_problem']}")
+            else:
+                say(f"rouh.land sent a 6-digit code to {to}. Type it here. It works for {minutes} minutes.")
+            say(f"{DIM}Or: r to resend the code, c to change the email"
+                + (f", i to set it up as Independent instead.{RESET}" if independent_open(doc) else f".{RESET}"))
+        first = False
         got = ask("Code: ").strip().lower().replace(" ", "")
         if got in ("r", "resend"):
             status, doc = api.call("email", {"do": "resend"})
@@ -204,13 +210,19 @@ def step_email(api: Api, doc: dict) -> dict:
                 return doc
             continue
         if not got.isdigit() or len(got) != 6:
-            say(f"{WARN} The code is the 6 digits in the email.")
+            say(f"{WARN} The code is the 6 digits in the email.", f"{DIM}{_choices(doc)}{RESET}")
             continue
         status, doc = api.call("email", {"do": "check", "code": got}, timeout=120)
         if status == 200:
             say(f"{OK} Your email is confirmed, and your rouh.land account is made.")
             return doc
-        say(f"{WARN} {_problem(doc)}")
+        say(f"{WARN} {_problem(doc)}", f"{DIM}{_choices(doc)}{RESET}")
+
+
+def _choices(doc: dict) -> str:
+    """The other ways on, said again in short under a refusal."""
+    return "Or: r to resend the code, c to change the email" + (
+        ", i to set it up as Independent instead." if independent_open(doc) else ".")
 
 
 def step_born(api: Api, doc: dict) -> dict:

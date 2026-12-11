@@ -411,7 +411,8 @@ def _settings_closed(org_id: str) -> dict:
     return settings(org_id)
 
 
-async def _notify(key: str, title: str, body: str, *, alarm: bool = False) -> None:
+async def _notify(key: str, title: str, body: str, *, alarm: bool = False,
+                  quiet: bool = False) -> None:
     if key in _said:
         return
     _said.add(key)
@@ -420,7 +421,7 @@ async def _notify(key: str, title: str, body: str, *, alarm: bool = False) -> No
     try:
         await notices.notify(title=title, body=body, kind="alarm" if alarm else "rouh", key=key,
                              link="/?costs=1", link_label="What the models cost",
-                             phone_text=body if alarm else "", at_once=alarm)
+                             phone_text=body if alarm else "", at_once=alarm, quiet=quiet)
     except Exception:  # noqa: BLE001 - the log has it either way
         log.exception("a spending-limit notice could not be said")
 
@@ -447,7 +448,10 @@ async def _tell(org_id: str, st: dict) -> None:
         else:
             body = (f"Rouh keeps a spending limit on what it pays per use: {_money(start['daily'])} a day and "
                     f"{_money(start['monthly'])} a month. Change it on What the models cost.")
-        await _notify(f"spending-limit:start:{org}", "Your spending limit", body)
+        # Under the bell, not dropped in: it is told on a new Rouh's first turn, when the owner is
+        # on the Guide, and on a phone it lay over the Guide's heading (176-33, 11 December 2026).
+        # It asks nothing, and the Guide's "What it costs to use Rouh" teaches the same limit.
+        await _notify(f"spending-limit:start:{org}", "Your spending limit", body, quiet=True)
     if st["state"] == "ok":
         return
     period = st["date"] if st["which"] == "day" else st["date"][:7]

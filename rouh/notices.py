@@ -370,11 +370,13 @@ def _links(links) -> list[dict]:
 def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "",
          links=(), kind: str = "", key: str = "", phone_text: str = "",
          decision_id: int | None = None, deployed: str = "", details: str = "",
-         now: float | None = None) -> dict | None:
+         now: float | None = None, quiet: bool = False) -> dict | None:
     """Write one notice. None when its key was said before.
 
     `body` is what it says in short, and `details` everything under that, when there is more:
-    a finished job's result is one notice, its overview first and its details below it."""
+    a finished job's result is one notice, its overview first and its details below it.
+    `quiet` writes it already put away: unread and counted under the bell, but it never drops
+    in over the page, for a notice that only tells and asks nothing."""
     details = str(details or "").strip()
     if details and details == str(body or "").strip():
         details = ""
@@ -393,7 +395,8 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
                 details=details[:DETAILS],
                 link=link[:2000], link_label=(link_label or label_for(link))[:80],
                 links=_links(links),
-                decision_id=decision_id, deployed=str(deployed or "")[:40], state=NEW,
+                decision_id=decision_id, deployed=str(deployed or "")[:40],
+                state=LATER if quiet else NEW,
                 phone_text=str(phone_text or "").strip(), phone=DUE if phone_text or decision_id
                 else "", created_at=now or time.time())
     except IntegrityError:
@@ -1145,7 +1148,7 @@ def _same(a, b) -> bool:
 async def notify(*, title: str, body: str = "", link: str = "", link_label: str = "",
                  links=(), kind: str = "", key: str = "", phone_text: str = "",
                  decision_id: int | None = None, deployed: str = "", who=None,
-                 at_once: bool = False, details: str = "") -> dict | None:
+                 at_once: bool = False, details: str = "", quiet: bool = False) -> dict | None:
     """Say one notice: on the screen now, on the phone later if it is left there.
 
     `who` is the install's owner when it is not given. `phone_text` is what the phone is sent
@@ -1155,6 +1158,7 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     live, so a page from before that deploy offers its Reload on this notice. `links` is every
     place it leads, each a button of its own (`_links`); `link` stays the one a swipe goes to.
     `at_once` sends the phone copy now rather than after `GRACE`, for what cannot wait.
+    `quiet` puts it under the bell without dropping it in over the page (`post`).
     """
     who = who if who is not None else await _owner()
     if who is None:
@@ -1163,7 +1167,7 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     try:
         said = await asyncio.to_thread(
             post, who, title=title, body=body, link=link, link_label=link_label, links=links,
-            kind=kind, details=details,
+            kind=kind, details=details, quiet=quiet,
             key=key, phone_text=phone_text, decision_id=decision_id, deployed=deployed)
     except Exception:
         log.exception("a notice could not be written; its phone copy goes now")
