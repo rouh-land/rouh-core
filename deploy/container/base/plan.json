@@ -1,102 +1,50 @@
 {
- "level": "1.0.26",
+ "level": "1.0.27",
  "line": "1.0",
- "from_level": "1.0.25",
+ "from_level": "1.0.26",
  "changed": true,
- "changes": [
-  {
-   "what": "psycopg",
-   "from": "3.3.9",
-   "to": "3.3.10"
-  },
-  {
-   "what": "psycopg-binary",
-   "from": "3.3.9",
-   "to": "3.3.10"
-  },
-  {
-   "what": "psycopg-pool",
-   "from": "3.3.3",
-   "to": "3.3.4"
-  }
- ],
+ "changes": [],
  "security": [
   {
-   "package": "dbus",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
+   "package": "chromium",
+   "from": "156.0.8078.129-1~deb13u1",
+   "to": "156.0.8078.149-1~deb13u1",
    "arches": [
     "amd64",
     "arm64"
    ]
   },
   {
-   "package": "dbus-bin",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
+   "package": "chromium-common",
+   "from": "156.0.8078.129-1~deb13u1",
+   "to": "156.0.8078.149-1~deb13u1",
    "arches": [
     "amd64",
     "arm64"
    ]
   },
   {
-   "package": "dbus-daemon",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
+   "package": "libheif-plugin-dav1d",
+   "from": "1.23.6-2~deb13u1",
+   "to": "1.23.7-2~deb13u1",
    "arches": [
     "amd64",
     "arm64"
    ]
   },
   {
-   "package": "dbus-session-bus-common",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
+   "package": "libheif-plugin-libde265",
+   "from": "1.23.6-2~deb13u1",
+   "to": "1.23.7-2~deb13u1",
    "arches": [
     "amd64",
     "arm64"
    ]
   },
   {
-   "package": "dbus-system-bus-common",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
-   "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "dbus-user-session",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
-   "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "libc-bin",
-   "from": "2.41-12+deb13u5",
-   "to": "2.41-12+deb13u6",
-   "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "libc6",
-   "from": "2.41-12+deb13u5",
-   "to": "2.41-12+deb13u6",
-   "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "libdbus-1-3",
-   "from": "1.16.2-2",
-   "to": "1.16.6-0+deb13u1",
+   "package": "libheif1",
+   "from": "1.23.6-2~deb13u1",
+   "to": "1.23.7-2~deb13u1",
    "arches": [
     "amd64",
     "arm64"
@@ -119,13 +67,13 @@
   {
    "what": "@openai/codex",
    "from": "0.163.0",
-   "to": "0.176.0",
+   "to": "0.177.1",
    "kind": "minor"
   },
   {
    "what": "@playwright/mcp",
    "from": "0.0.83",
-   "to": "0.0.86",
+   "to": "0.0.87",
    "kind": "minor"
   },
   {
@@ -215,7 +163,7 @@
   {
    "what": "idna",
    "from": "3.20",
-   "to": "3.21",
+   "to": "3.22",
    "kind": "minor"
   },
   {
@@ -233,7 +181,7 @@
   {
    "what": "openai",
    "from": "3.19.2",
-   "to": "3.66.0",
+   "to": "3.67.0",
    "kind": "minor"
   },
   {
@@ -351,5 +299,5 @@
    "kind": "minor"
   }
  ],
- "looked_at": "2026-12-10T22:40:45Z"
+ "looked_at": "2026-12-11T22:40:33Z"
 }
