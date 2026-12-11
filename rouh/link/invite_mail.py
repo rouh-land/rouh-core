@@ -64,6 +64,11 @@ async def ready(who, link: str) -> dict:
     Live says it before Invite is pressed, and `send` asks it again."""
     from asgiref.sync import sync_to_async
 
+    return await sync_to_async(ready_now)(who, link)
+
+
+def ready_now(who, link: str) -> dict:
+    """`ready`, on a thread already: Live's whole reading runs on one (`web/link._state_now`)."""
     from rouh import outside_links, runtime
 
     probe = link if "://" in (link or "") else "https://" + (link or "")
@@ -71,7 +76,7 @@ async def ready(who, link: str) -> dict:
         return {"why": "This Rouh has no outside address yet, so a link would not open for them."}
     if runtime.google_store is None or runtime.google_auth is None:
         return {"why": "Google is not set up on this Rouh, so it cannot send mail for you."}
-    held = await sync_to_async(runtime.google_store.connection)(who.user_id, who.org_id)
+    held = runtime.google_store.connection(who.user_id, who.org_id)
     if held is None or not held.google_email:
         return {"why": "No Google account is connected to send it from (Settings, Connections)."}
     if held.scopes and SEND_SCOPE not in held.scopes:

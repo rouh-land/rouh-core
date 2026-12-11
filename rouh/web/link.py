@@ -312,34 +312,50 @@ def _silos_of(me) -> list[dict]:
 
 
 async def _state(me) -> dict:
+    """Everything Live draws (`GET /api/link`), read on one thread in one go (`_state_now`)."""
+    return await sync_to_async(_state_now)(me)
+
+
+def _state_now(me) -> dict:
+    """Live's whole reading, on one thread.
+
+    11 December 2026: Live's `GET /api/link` took 13.9 s behind a busy chat turn, 10.1 s of it before
+    its first query and 870 ms of Python after. It handed its work to a thread nine times, one after
+    another, and each hand-off waited for Python's one lock behind the turn; it read this Rouh's birth
+    twice and its link row twice, opened two sealed keys it never shows, and drew a QR code for every
+    waiting invite on every reading (`peers.qr_svg`, now drawn once per link). Now it is one hand-off,
+    each row read once, and nothing sealed opened but the invites' own links."""
+    from rouh import birth
     from rouh.link import card as _card
-    from rouh.link import me as _me
     from rouh.link import grants as _grants
     from rouh.link import handoff as _handoff
+    from rouh.link import invite_mail
+    from rouh.link import me as _me
     from rouh.link import peers, spaces, trust
 
     org = str(me.org_id)
-    born = await sync_to_async(_me.born)(org)
-    out = {"born": born, "abilities": [{"id": k, "word": trust.ABILITY[k][0], "says": trust.ABILITY[k][1],
-                                        "needs": list(trust.NEEDS.get(k, ()))} for k in trust.ABILITIES],
+    row = birth.current(org)
+    out = {"born": row is not None,
+           "abilities": [{"id": k, "word": trust.ABILITY[k][0], "says": trust.ABILITY[k][1],
+                          "needs": list(trust.NEEDS.get(k, ()))} for k in trust.ABILITIES],
            "from_level": {k: list(v) for k, v in trust.FROM_LEVEL.items()},
-           "silos": await sync_to_async(_silos_of)(me)}
-    if not born:
+           "silos": _silos_of(me)}
+    if row is None:
         return out
-    who_ = await sync_to_async(_me.me)(org)
+    # As `me.me` shows it, without its keys: the name, the relay label and the address.
+    tagged = f"{row.name} ·{row.tag}" if row.tag else row.name
+    address = _me.own_address()
     out.update({
-        "me": {"name": who_.tagged, "label": who_.label, "address": who_.address,
-               "card": who_.address + _card.WELL_KNOWN if who_.address else ""},
-        "settings": await sync_to_async(_me.settings)(org),
-        "peers": await sync_to_async(peers.listing)(org),
-        "invites": await sync_to_async(peers.invites)(org),
-        "spaces": await sync_to_async(spaces.listing)(org),
-        "grants": await sync_to_async(_grants.listing)(org),
-        "handoffs": await sync_to_async(_handoff.listing)(org),
+        "me": {"name": tagged, "label": _me.own_label(row.name, row.tag), "address": address,
+               "card": address + _card.WELL_KNOWN if address else ""},
+        "settings": _me.settings(org),
+        "peers": peers.listing(org),
+        "invites": peers.invites(org),
+        "spaces": spaces.listing(org),
+        "grants": _grants.listing(org),
+        "handoffs": _handoff.listing(org),
     })
-    from rouh.link import invite_mail
-
-    mail = await invite_mail.ready(me, who_.address)
+    mail = invite_mail.ready_now(me, address)
     out["mail"] = {"from": mail.get("from", ""), "why": mail.get("why", "")}
     return out
 

@@ -20,6 +20,7 @@ here (every message is checked against the row as it is now), and the other side
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import logging
 import secrets
@@ -215,8 +216,9 @@ def invite_state(r, now: float | None = None) -> str:
     return "waiting"
 
 
-def invite_link(r, address: str = "") -> str:
-    """The link of a kept invite, or "" for one made before links were kept."""
+def invite_link(r, address: str = "", *, base: str = "") -> str:
+    """The link of a kept invite, or "" for one made before links were kept. ``base`` is `join_base`
+    already worked out, for a list of invites (`invites`)."""
     if not r.token_sealed:
         return ""
     from rouh.encryption import box
@@ -227,12 +229,12 @@ def invite_link(r, address: str = "") -> str:
         token = box().open_(r.token_sealed)
     except Exception:  # noqa: BLE001 - a seal that cannot be opened is a link that cannot be shown
         return ""
-    return f"{join_base(address or _me.own_address())}/link/join/{token}"
+    return f"{base or join_base(address or _me.own_address())}/link/join/{token}"
 
 
-def invite_row(r, address: str = "", *, now: float | None = None, with_qr: bool = False) -> dict:
+def invite_row(r, address: str = "", *, now: float | None = None, with_qr: bool = False, base: str = "") -> dict:
     state = invite_state(r, now)
-    link = invite_link(r, address) if state == "waiting" else ""
+    link = invite_link(r, address, base=base) if state == "waiting" else ""
     return {"id": r.id, "kind": "link", "trust": r.trust, "trust_word": trust.WORDS.get(r.trust, r.trust),
             "silo": r.silo, **_access_shown(r), "sent_to": r.sent_to, "sent_at": r.sent_at,
             "send_failed": r.send_failed, "for_label": r.for_label, "for_name": r.for_name or r.for_label, "note": r.note,
@@ -258,6 +260,15 @@ def join_base(fallback: str = "") -> str:
 
 
 def qr_svg(link: str) -> str:
+    """The QR code of a link, as SVG. Drawn once per link and kept (`_qr_drawn`): Live reads every
+    waiting invite with its code each time it opens and every 20 seconds after, and each code was
+    7 ms of Python idle, ten times that behind a busy chat turn (11 December 2026, `GET /api/link`
+    13.9 s on Live)."""
+    return _qr_drawn(str(link or ""))
+
+
+@functools.lru_cache(maxsize=256)
+def _qr_drawn(link: str) -> str:
     try:
         import io
 
@@ -284,7 +295,8 @@ def invites(org: str) -> list[dict]:
 
     now = _now()
     address = _me.own_address()
-    out = [invite_row(r, address, now=now, with_qr=True) for r in
+    base = join_base(address)
+    out = [invite_row(r, address, now=now, with_qr=True, base=base) for r in
            LinkInvite.objects.filter(org_id=org).order_by("-created_at")[:80]]
     for p in LinkPeer.objects.filter(org_id=org, state="waiting"):
         out.append({"id": f"ask:{p.label}", "kind": "ask", "trust": p.trust,
