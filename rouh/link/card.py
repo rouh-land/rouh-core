@@ -154,9 +154,78 @@ def _chain_holds(part: dict) -> bool:
     return key == daily
 
 
+#: What rouh.land said it named each birth key, kept for a while: {birth_key: (at, payload)}.
+_GRANTED: dict = {}
+GRANTED_FOR = 6 * 3600
+
+
+def _born_v2(part: dict) -> bool:
+    """A birth that names nothing (version 2): rouh.land gave it its name at registration."""
+    body = (part.get("birth") or {}).get("statement") if isinstance(part.get("birth"), dict) else None
+    return isinstance(body, dict) and int(body.get("v") or 1) == 2 and not body.get("name")
+
+
+def granted(birth_key: str) -> dict:
+    """rouh.land's signed answer for the name it gave a birth key (``api/name``), held to its pinned
+    key: {"name", "tag", "state", ...}, or {} when rouh.land knows no such key. Raises Unsure when it
+    cannot be asked or its answer does not hold."""
+    import time
+
+    import httpx
+
+    from rouh import birth, genelab
+
+    kept = _GRANTED.get(birth_key)
+    if kept and time.time() - kept[0] < GRANTED_FOR:
+        return kept[1]
+    url, key_pem = birth.defaults()
+    url = url if url.endswith("/") else url + "/"
+    try:
+        r = httpx.get(url + "api/name", params={"key": birth_key}, timeout=10, follow_redirects=False)
+        payload = genelab.verify(r.json(), genelab.load_key(key_pem), birth.KIND)
+    except Exception as exc:  # noqa: BLE001 - said as not checked, never as checked
+        raise Unsure(type(exc).__name__) from None
+    if r.status_code == 404 or payload.get("error"):
+        return {}
+    if payload.get("birth_key") != birth_key:
+        raise Unsure("another key")
+    _GRANTED[birth_key] = (time.time(), payload)
+    return payload
+
+
+def _granted_holds(part: dict) -> None:
+    """A card whose tag is not the one its birth key gives holds only if its birth names nothing and
+    rouh.land, asked by its birth key, says it gave it exactly this name and tag."""
+    from rouh import names
+
+    who = f"{part['name']} ·{part['tag']}"
+    if not _born_v2(part):
+        raise Bad(f"its name, {who}, is not the one its birth key gives, so it may not be the Rouh it says "
+                  "it is. Nothing was connected")
+    try:
+        said = granted(part["birth_key"])
+    except Unsure:
+        raise Bad(f"rouh.land could not be asked just now whether it gave this Rouh its name, {who}. "
+                  "Nothing was connected and the link still works: try again in a few minutes") from None
+    if not said:
+        raise Bad(f"rouh.land does not know this Rouh's birth key, so its name, {who}, cannot be checked. "
+                  "Nothing was connected. Its person can open Settings, Your Rouh, and connect it to rouh.land "
+                  "again, then try the link") from None
+    if not names.same_name(said.get("name"), part["name"]) or str(said.get("tag") or "") != part["tag"]:
+        raise Bad(f"rouh.land gave this Rouh's birth key another name, {said.get('name')} ·{said.get('tag')}, "
+                  f"not {who}, so it may not be the Rouh it says it is. Nothing was connected")
+    if said.get("state") not in (None, "", "alive"):
+        raise Bad("rouh.land says this Rouh's birth key is no longer alive. Nothing was connected")
+
+
+class Unsure(Exception):
+    """rouh.land could not be asked, or its answer did not hold."""
+
+
 def check(card: dict, *, label: str = "") -> dict:
     """The Rouh part of a card that holds: signed by its daily key, its name the one its birth key
-    gives, its keys chained from birth. Bad otherwise."""
+    gives (or, for a Rouh rouh.land named at its birth, the one rouh.land says it gave that key:
+    `granted`), its keys chained from birth. Bad otherwise, in words a person can read."""
     from rouh import names
 
     if not isinstance(card, dict):
@@ -168,8 +237,7 @@ def check(card: dict, *, label: str = "") -> dict:
     if label and part["label"] != label:
         raise Bad("the card is another Rouh's")
     try:
-        if names.tag_of(part["birth_key"]) != part["tag"]:
-            raise Bad("the card's name is not the one its birth key gives")
+        from_key = names.tag_of(part["birth_key"])
     except names.NameProblem:
         raise Bad("the card's birth key is not a key") from None
     if not _chain_holds(part):
@@ -184,9 +252,11 @@ def check(card: dict, *, label: str = "") -> dict:
         try:
             Ed25519PublicKey.from_public_bytes(base64.b64decode(part["daily_key"])).verify(
                 _unb64u(s.get("signature", "")), f"{s.get('protected', '')}.{payload}".encode())
-            return part
         except (InvalidSignature, ValueError, TypeError, AttributeError):
             continue
+        if from_key != part["tag"]:
+            _granted_holds(part)  # only for a signed card: rouh.land is asked about nothing else
+        return part
     raise Bad("the card's signature does not hold")
 
 
@@ -198,4 +268,7 @@ async def fetch(address: str, *, label: str = "") -> tuple[dict, dict]:
     if not address:
         raise wire.Unreachable("not a Rouh's public address")
     card = await wire.get_json(address.rstrip("/") + WELL_KNOWN)
-    return card, check(card, label=label)
+    import asyncio
+
+    # Off the event loop: a Rouh rouh.land named is checked by asking rouh.land (`granted`).
+    return card, await asyncio.to_thread(check, card, label=label)

@@ -3,7 +3,8 @@
 A stranger's Rouh proves who it is with what it already carries, each checked here:
 
 1. its card is signed by its daily key, and that key follows from its birth key (`card.check`);
-2. its name and tag are the ones its birth key gives (`card.check`, `names.tag_of`);
+2. its name and tag are the ones its birth key gives, or, for a Rouh rouh.land named at its birth,
+   the ones rouh.land signs it gave that key (`card.check`, `card.granted`);
 3. its keys are not on rouh.land's public list of dead keys (stolen or retired keys), which
    rouh.land signs and every Rouh can read (``/registry/birth/api/revoked``): the "still valid?"
    list of task 123's design;
@@ -51,12 +52,24 @@ def _dead_list() -> tuple[set, bool]:
     return _CACHE["dead"], _CACHE["ok"]
 
 
+def _name_point(part: dict) -> str:
+    from rouh import names
+
+    who = f"{part.get('name')} ·{part.get('tag')}"
+    try:
+        if names.tag_of(part.get("birth_key")) == part.get("tag"):
+            return f"its name, {who}, is the one its birth key gives"
+    except names.NameProblem:
+        pass
+    return f"its name, {who}, is the one rouh.land gave it"
+
+
 def check(part: dict) -> dict:
     """What can be said of a Rouh from its checked card part: {"ok", "said", "points": [...]}."""
     from rouh import relay
 
     points = ["its card is signed, and its keys follow from its birth key",
-              f"its name, {part.get('name')} ·{part.get('tag')}, is the one its birth key gives"]
+              _name_point(part)]
     dead, read = _dead_list()
     bad = [k for k in (part.get("daily_key"), part.get("birth_key")) if k and key_id(k) in dead]
     if bad:

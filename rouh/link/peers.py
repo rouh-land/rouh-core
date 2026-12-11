@@ -164,7 +164,12 @@ def qr_svg(link: str) -> str:
         import segno
 
         out = io.BytesIO()
-        segno.make(link, error="m").save(out, kind="svg", scale=4, border=2, dark="#111", light="#fff")
+        # A viewBox and no fixed size (omitsize), so the code scales whole into its box: with a fixed
+        # 164 px and no viewBox, the page's narrower box cut off its right and bottom edges and no
+        # phone could read it (task 189, 11 December 2026). A quiet zone of 4 modules, the
+        # standard's minimum, inside the SVG.
+        segno.make(link, error="m").save(out, kind="svg", scale=1, border=4, omitsize=True, dark="#111",
+                                         light="#fff", xmldecl=False, svgns=True, nl=False)
         return out.getvalue().decode()
     except Exception:  # noqa: BLE001 - the link alone still works
         return ""
@@ -270,7 +275,7 @@ async def _say_hello(org, address, *, token, trust_level, silo, contact_id, via,
     try:
         theirs, part = await _card.fetch(address)
     except _card.Bad as exc:
-        raise Problem(f"That Rouh's card does not hold: {exc}.") from None
+        raise Problem(f"That Rouh's card did not pass the check: {exc}.") from None
     except wire.Unreachable:
         raise Problem("That Rouh did not answer. It may be off; try again later.") from None
     if part["label"] == me.label:
@@ -346,7 +351,7 @@ def _hello(ctx, form) -> dict:
     try:
         part = _card.check(form["card"], label=ctx.head["from"])
     except _card.Bad as exc:
-        raise limits.No(f"Your card does not hold: {exc}.") from None
+        raise limits.No(f"Your Rouh's card did not pass the check: {exc}.") from None
     if part["daily_key"] != ctx.head["from_key"]:
         raise limits.No("Your card names another key than the one that signed this.")
     now = _now()
