@@ -3995,3 +3995,320 @@ if (cosyOn('big_box')) {
     draw();
   }());
 }
+
+/* ---------- night 69: rouh/first_gentle.py ---------- */
+
+/** @type {{on: string[]}} */
+var GENTLE = (function () {
+  try {
+    var node = document.getElementById('rouhFirstGentle');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function gentleOn(name) { return GENTLE.on.indexOf(name) >= 0; }
+
+/** The fetch the page had before press_busy wrapped it, so its own reports never make a button busy. */
+var gentleFetch = window.fetch.bind(window);
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function gentleUsed(name, event, detail) {
+  gentleFetch('/api/first-gentle', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A small line icon, the size of those under an answer. @param {string} d */
+function gentleIcon(d) {
+  var ns = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  d.split('|').forEach(function (p) {
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', p);
+    svg.appendChild(path);
+  });
+  return svg;
+}
+
+/** A button for the row under an answer, the same as its own. @param {string} kind @param {string} said @param {string} tip @param {string} d */
+function gentleAct(kind, said, tip, d) {
+  var b = el('button', 'act act-' + kind);
+  b.type = 'button';
+  b.title = said;
+  b.setAttribute('aria-label', said);
+  b.dataset.first = 'act-' + kind;
+  b.dataset.firstName = said;
+  b.dataset.firstTip = tip;
+  b.appendChild(gentleIcon(d));
+  return b;
+}
+
+/** An answer's words, as they read. @param {Element} turn */
+function gentleWords(turn) {
+  var body = /** @type {HTMLElement | null} */ (turn.querySelector(':scope > .turn-body'));
+  if (!body) return '';
+  // A list keeps its numbers and its dashes, which the screen draws and its words do not carry.
+  var copy = /** @type {HTMLElement} */ (body.cloneNode(true));
+  copy.querySelectorAll('button, input, [hidden]').forEach(function (n) { n.remove(); });
+  copy.querySelectorAll('ol').forEach(function (ol) {
+    var start = Number(ol.getAttribute('start')) || 1;
+    Array.prototype.forEach.call(ol.children, function (/** @type {Element} */ li, /** @type {number} */ i) {
+      if (li.tagName === 'LI') li.insertBefore(document.createTextNode((start + i) + '. '), li.firstChild);
+    });
+  });
+  copy.querySelectorAll('ul > li').forEach(function (li) { li.insertBefore(document.createTextNode('- '), li.firstChild); });
+  copy.style.cssText = 'position:fixed;left:-10000px;top:0;width:600px;list-style:none;';
+  copy.querySelectorAll('ol, ul').forEach(function (n) { /** @type {HTMLElement} */ (n).style.listStyle = 'none'; });
+  document.body.appendChild(copy);
+  var words = String(copy.innerText || '');
+  copy.remove();
+  return words.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** The chat on screen, by its name. */
+function gentleChatName() {
+  var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
+  return chat ? threadName(chat) : 'Rouh';
+}
+
+/** Every answer's row gets these buttons, as answers are drawn. @param {(turn: Element, row: Element) => void} add */
+function gentleRows(add) {
+  var tr = $('transcript');
+  if (!tr) return;
+  var host = tr;
+  var all = function () {
+    host.querySelectorAll('.turn:not(.user):not(.partial):not(.typing) > .turn-acts').forEach(function (row) {
+      if (row.parentElement) add(row.parentElement, row);
+    });
+  };
+  var later = 0;
+  new MutationObserver(function () { window.clearTimeout(later); later = window.setTimeout(all, 250); })
+    .observe(host, { childList: true, subtree: true });
+  all();
+}
+
+/* press_busy */
+
+/** A request asked this soon after a press is the press's. */
+var BUSY_ASKED = 400;
+/** Busy shows only once the answer has kept the button waiting this long. */
+var BUSY_AFTER = 500;
+/** And never longer than this: a request that streams on is not a press waiting. */
+var BUSY_MOST = 20000;
+
+/** @type {{btn: HTMLElement | null, at: number, said: number}} */
+var PRESSED = { btn: null, at: 0, said: 0 };
+
+/** The button waits on this request until it is answered. @param {HTMLElement} b @param {Promise<any>} p */
+function busyHold(b, p) {
+  var n = /** @type {any} */ (b);
+  n.__gentleN = (n.__gentleN || 0) + 1;
+  var on = false;
+  var show = window.setTimeout(function () {
+    if (!n.__gentleN || !b.isConnected) return;
+    on = true;
+    if (getComputedStyle(b).position === 'static') b.classList.add('gentle-busy-at');
+    b.classList.add('gentle-busy');
+    b.setAttribute('aria-busy', 'true');
+    // Counted once a minute at most: a person waiting, not every request.
+    if (Date.now() - PRESSED.said > 60000) {
+      PRESSED.said = Date.now();
+      gentleUsed('press_busy', 'waited', String(b.getAttribute('aria-label') || b.innerText || b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60));
+    }
+  }, BUSY_AFTER);
+  var done = false;
+  var end = function () {
+    if (done) return;
+    done = true;
+    window.clearTimeout(show);
+    n.__gentleN = Math.max(0, (n.__gentleN || 1) - 1);
+    if (!n.__gentleN && on) {
+      b.classList.remove('gentle-busy', 'gentle-busy-at');
+      b.removeAttribute('aria-busy');
+    }
+  };
+  window.setTimeout(end, BUSY_MOST);
+  p.then(end, end);
+}
+
+if (gentleOn('press_busy')) {
+  (function () {
+    document.addEventListener('click', function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      var b = t ? /** @type {HTMLElement | null} */ (t.closest('button, [role="button"], input[type="submit"]')) : null;
+      PRESSED.btn = b;
+      PRESSED.at = Date.now();
+    }, true);
+    var before = window.fetch;
+    window.fetch = function (input, init) {
+      var p = before.apply(window, /** @type {any} */ (arguments));
+      var b = PRESSED.btn;
+      if (b && b.isConnected && Date.now() - PRESSED.at < BUSY_ASKED && !(/** @type {any} */ (b)).disabled) {
+        try { busyHold(b, p); } catch (err) { /* the request goes on all the same */ }
+      }
+      return p;
+    };
+  }());
+}
+
+/* cost_told */
+
+/** Where this browser keeps that the line was understood; the server keeps it for every device (`rouh/seen_once.py`). */
+var COST_KEY = 'rouh.costTold';
+
+function costToldSeen() {
+  if (window.rouhSeenOnce && window.rouhSeenOnce.has('cost_told')) return true;
+  try { return localStorage.getItem(COST_KEY) === '1'; } catch (err) { return false; }
+}
+function costToldKeep() {
+  try { localStorage.setItem(COST_KEY, '1'); } catch (err) { /* kept on the server all the same */ }
+  if (window.rouhSeenOnce) window.rouhSeenOnce.tell();
+}
+
+if (gentleOn('cost_told') && !costToldSeen()) {
+  (function () {
+    var pill = $('orbCost');
+    if (!pill) return;
+    var cost = pill;
+    var box = el('div', 'gentle-cost');
+    box.id = 'costToldBox';
+    box.setAttribute('role', 'status');
+    box.hidden = true;
+    var p = el('p', 'gentle-cost-say');
+    var acts = el('div', 'gentle-cost-acts');
+    var see = el('button', 'ctl small', 'See what it is made of');
+    see.type = 'button';
+    see.id = 'costToldSee';
+    var ok = el('button', 'ctl small primary', 'Got it');
+    ok.type = 'button';
+    ok.id = 'costToldOk';
+    acts.append(see, ok);
+    box.append(p, acts);
+    document.body.appendChild(box);
+    var done = false;
+    var finish = function () { done = true; costToldKeep(); box.hidden = true; };
+    ok.addEventListener('click', function () { gentleUsed('cost_told', 'understood', cost.innerText); finish(); });
+    see.addEventListener('click', function () { gentleUsed('cost_told', 'opened', cost.innerText); finish(); cost.click(); });
+    var place = function () {
+      var r = cost.getBoundingClientRect();
+      var w = Math.min(320, window.innerWidth - 32);
+      box.style.width = w + 'px';
+      var left = Math.max(16, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - 16 - w));
+      box.style.left = Math.round(left) + 'px';
+      var h = box.offsetHeight;
+      var top = r.top - h - 10 >= 8 ? r.top - h - 10 : r.bottom + 10;
+      box.style.top = Math.round(Math.min(top, window.innerHeight - h - 8)) + 'px';
+    };
+    var draw = function () {
+      if (done) return;
+      if (costToldSeen()) { done = true; box.hidden = true; return; }
+      var shown = !cost.hidden && cost.getClientRects().length > 0;
+      if (!shown) { box.hidden = true; return; }
+      var said = String(cost.innerText || '').trim().replace(/ today$/, '');
+      p.textContent = '';
+      p.append(el('b', null, 'This is what Rouh has cost today: ' + said + '.'),
+        document.createTextNode(' It counts answers paid by use through your own AI keys; a Claude or ChatGPT plan is not in it. '
+          + 'Press it to see more, and to set a daily limit.'));
+      box.hidden = false;
+      place();
+    };
+    new MutationObserver(draw).observe(cost, { attributes: true, attributeFilter: ['hidden', 'style'], childList: true, subtree: true });
+    window.addEventListener('resize', draw);
+    window.setTimeout(draw, 1500);
+  }());
+}
+
+/* print_answer */
+
+/** An answer this long, in letters, is one worth printing. */
+var PRINT_LONG = 200;
+
+/** Only this answer, laid out for paper, through the browser's own Print. @param {Element} turn */
+function printAnswer(turn) {
+  var body = turn.querySelector(':scope > .turn-body');
+  if (!body) return;
+  var copy = /** @type {HTMLElement} */ (body.cloneNode(true));
+  copy.querySelectorAll('button, .turn-acts, script, style, [hidden], dialog, input, textarea, select').forEach(function (n) { n.remove(); });
+  var name = gentleChatName();
+  var at = Number(turn.getAttribute('data-at')) || Date.now() / 1000;
+  var day = new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  var old = $('printAnswerFrame');
+  if (old) old.remove();
+  var frame = /** @type {HTMLIFrameElement} */ (el('iframe', 'gentle-print-frame'));
+  frame.id = 'printAnswerFrame';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  document.body.appendChild(frame);
+  var doc = frame.contentDocument;
+  var win = frame.contentWindow;
+  if (!doc || !win) return;
+  doc.open();
+  doc.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>'
+    + 'body{font:12pt/1.5 Georgia,"Times New Roman",serif;color:#000;margin:18mm 16mm;}'
+    + 'h1{font:600 15pt/1.3 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;margin:0 0 2pt;}'
+    + '.meta{font:10pt/1.4 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#444;margin:0 0 14pt;padding-bottom:8pt;border-bottom:1px solid #999;}'
+    + 'table{border-collapse:collapse;width:100%;margin:8pt 0;}th,td{border:1px solid #888;padding:3pt 5pt;text-align:left;vertical-align:top;}'
+    + 'pre,code{font:10pt/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;}a{color:#000;}img{max-width:100%;}'
+    + 'h1,h2,h3,h4{break-after:avoid;}tr,li,img{break-inside:avoid;}'
+    + '</style></head><body></body></html>');
+  doc.close();
+  doc.title = name;
+  var h = doc.createElement('h1');
+  h.textContent = name;
+  var meta = doc.createElement('p');
+  meta.className = 'meta';
+  meta.textContent = 'Rouh\'s answer, ' + day;
+  var main = doc.createElement('main');
+  main.innerHTML = copy.innerHTML;
+  doc.body.append(h, meta, main);
+  var gone = function () { window.setTimeout(function () { frame.remove(); }, 500); };
+  win.addEventListener('afterprint', gone);
+  window.setTimeout(function () { if (frame.isConnected) frame.remove(); }, 120000);
+  win.focus();
+  win.print();
+}
+
+if (gentleOn('print_answer')) {
+  gentleRows(function (turn, row) {
+    if (row.querySelector('.act-print') || turn.classList.contains('notice')) return;
+    if (gentleWords(turn).length < PRINT_LONG) return;
+    var b = gentleAct('print', 'Print this answer', 'Puts only this answer on paper, with the chat\'s name and the day.',
+      'M7 9V3h10v6|M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2|M7 14h10v7H7z');
+    b.addEventListener('click', function () {
+      gentleUsed('print_answer', 'printed', gentleWords(turn).length + ' letters');
+      printAnswer(turn);
+    });
+    var say = row.querySelector(':scope > .act-say');
+    row.insertBefore(b, say ? say.nextSibling : null);
+  });
+}
+
+/* answer_share */
+
+if (gentleOn('answer_share') && typeof navigator.share === 'function') {
+  gentleRows(function (turn, row) {
+    if (row.querySelector('.act-share') || turn.classList.contains('notice')) return;
+    var b = gentleAct('share', 'Send this answer on', 'Hands this answer to your device\'s own Share: a message, a mail or your notes.',
+      'M12 3v12|M7.5 7.5L12 3l4.5 4.5|M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7');
+    b.addEventListener('click', function () {
+      var words = gentleWords(turn);
+      if (!words) return;
+      navigator.share({ title: gentleChatName(), text: words }).then(function () {
+        gentleUsed('answer_share', 'shared', words.length + ' letters');
+      }, function () { /* put away without sending: nothing to say */ });
+    });
+    var copy = row.querySelector(':scope > .act-copy');
+    row.insertBefore(b, copy ? copy.nextSibling : null);
+  });
+}

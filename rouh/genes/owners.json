@@ -6599,6 +6599,160 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "n69-brief-problems": {
+   "name": "What testers tripped on here, in a run's brief",
+   "what": "A run started on Rouh's code from a screen is told the testers' open problems on that screen, worst first, with how the owner decided any should be fixed.",
+   "switch": "brief_problems",
+   "signals": {
+    "events": {
+     "started": "You started a run on Rouh's code and its brief was told what testers tripped on that screen"
+    }
+   },
+   "files": [
+    "rouh/build_sharp.py",
+    "rouh/web/build_sharp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n69-big-pictures": {
+   "name": "A picture far bigger than it is shown says so, with Fix it",
+   "what": "A picture sent at four times the pixels it is drawn with or more is named once a day, with what it weighs, and Fix it starts a run to send it at its size.",
+   "switch": "big_pictures",
+   "signals": {
+    "events": {
+     "fixed": "You pressed Fix it on the notice that a picture is far bigger than it is shown"
+    }
+   },
+   "files": [
+    "rouh/build_sharp.py",
+    "rouh/web/build_sharp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n69-heading-check": {
+   "name": "Check the headings, in Start a run",
+   "what": "Check the headings shows the screen behind as its outline of headings, with a level skipped, a heading with no words, or no first heading, and Put it in the brief.",
+   "switch": "heading_check",
+   "signals": {
+    "events": {
+     "checked": "You pressed Check the headings in Start a run"
+    }
+   },
+   "files": [
+    "rouh/build_sharp.py",
+    "rouh/web/build_sharp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n69-caret-changes": {
+   "name": "Type ^ to name a recent change, in Start a run",
+   "what": "A ^ typed in a run's brief lists the latest changes of Rouh's code; the one picked is written with its id, subject, day and the files it changed.",
+   "switch": "caret_changes",
+   "signals": {
+    "events": {
+     "named": "You picked a recent change of Rouh's after typing ^ in a run's brief"
+    }
+   },
+   "files": [
+    "rouh/build_sharp.py",
+    "rouh/web/build_sharp.py",
+    "rouh/static/app/build_more.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n69-press-busy": {
+   "name": "A pressed button shows it is working",
+   "what": "A button pressed that waits on the server for more than half a second shows a small turning ring until the answer comes.",
+   "switch": "press_busy",
+   "signals": {
+    "events": {
+     "waited": "You pressed a button and it showed it was working while its answer came"
+    }
+   },
+   "files": [
+    "rouh/first_gentle.py",
+    "rouh/web/first_gentle.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n69-cost-told": {
+   "name": "What the cost beside Rouh means, said the first time",
+   "what": "The first time the day's cost shows beside the orb, one line says what it is, with See what it is made of and Got it, put away on every device.",
+   "switch": "cost_told",
+   "signals": {
+    "events": {
+     "opened": "You pressed See what it is made of on the line about the cost beside the orb",
+     "understood": "You pressed Got it on the line about the cost beside the orb"
+    }
+   },
+   "files": [
+    "rouh/first_gentle.py",
+    "rouh/web/first_gentle.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/seen_once.js"
+   ]
+  },
+  "n69-print-answer": {
+   "name": "Print this answer",
+   "what": "Under a long answer, Print lays out only that answer, with the chat's name and the day, for paper.",
+   "switch": "print_answer",
+   "signals": {
+    "events": {
+     "printed": "You pressed Print under an answer"
+    }
+   },
+   "files": [
+    "rouh/first_gentle.py",
+    "rouh/web/first_gentle.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n69-answer-share": {
+   "name": "Send an answer on with your phone's Share",
+   "what": "Under an answer, where the device has a share sheet, Share hands its words to the phone's own Share.",
+   "switch": "answer_share",
+   "signals": {
+    "events": {
+     "shared": "You sent an answer on with your device's Share"
+    }
+   },
+   "files": [
+    "rouh/first_gentle.py",
+    "rouh/web/first_gentle.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

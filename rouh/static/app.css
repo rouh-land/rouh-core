@@ -14232,3 +14232,26 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .cosy-big-hint { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--dim); }
 .cosy-big-send { flex: none; width: auto; min-height: 44px; padding: 0 22px; font-size: 14px; }
 #bigBoxSmaller { min-height: 36px; }
+
+/* night 69: rouh/build_sharp.py and rouh/first_gentle.py */
+.sharp-caret-subject { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sharp-outline { list-style: none; padding-left: 0; }
+.sharp-caret-sha { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* A pressed button waiting on its answer: a small turning ring in its corner, never over its words. */
+.gentle-busy-at { position: relative; }
+.gentle-busy { cursor: progress; }
+.gentle-busy::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; box-sizing: border-box;
+  border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; pointer-events: none;
+  animation: gentle-turn 0.8s linear infinite; z-index: 2; }
+@keyframes gentle-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gentle-busy::after { animation: none; border-right-color: var(--accent); opacity: 0.6; } }
+/* What the cost beside the orb is, said once beside it. */
+.gentle-cost { position: fixed; z-index: 60; box-sizing: border-box; padding: 12px 14px; display: grid; gap: 10px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-s, 10px);
+  box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; }
+.gentle-cost[hidden] { display: none; }
+.gentle-cost-say { margin: 0; }
+.gentle-cost-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.gentle-cost-acts .ctl { min-height: 36px; }
+@media (max-width: 600px) { .gentle-cost-acts .ctl { min-height: 44px; } }
+.gentle-print-frame { position: fixed; width: 0; height: 0; border: 0; left: -10px; top: -10px; visibility: hidden; }

@@ -1367,6 +1367,28 @@ def _first_cosy(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _build_sharp(request: HttpRequest) -> dict:
+    """Which of night 69's four genes for building Rouh faster are on here (`rouh/build_sharp.py`)."""
+    from rouh import build_sharp
+
+    try:
+        return build_sharp.for_page(who(request))
+    except Exception:
+        log.warning("build_sharp: not read for the page", exc_info=True)
+        return {"on": []}
+
+
+def _first_gentle(request: HttpRequest) -> dict:
+    """Which of night 69's four genes for somebody new are on here (`rouh/first_gentle.py`)."""
+    from rouh import first_gentle
+
+    try:
+        return first_gentle.for_page(who(request))
+    except Exception:
+        log.warning("first_gentle: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _newcomer(request: HttpRequest) -> dict:
     """Which of night 51's four genes for a newcomer are on here, and what they need (`rouh/newcomer.py`)."""
     from rouh import newcomer
@@ -1536,6 +1558,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_SNUG": _first_snug(request),
         "BUILD_CRISP": _build_crisp(request),
         "FIRST_COSY": _first_cosy(request),
+        "BUILD_SHARP": _build_sharp(request),
+        "FIRST_GENTLE": _first_gentle(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

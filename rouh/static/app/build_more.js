@@ -4929,3 +4929,431 @@ if (crispOn('bang_genes') && CRISP.code && !FRAMED) {
       .observe(dlg, { attributes: true, attributeFilter: ['open'] });
   }());
 }
+
+/* ---------- night 69: rouh/build_sharp.py ---------- */
+
+/** @type {{on: string[], code: string}} */
+var SHARP = (function () {
+  try {
+    var node = document.getElementById('rouhBuildSharp');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], code: String(got.code || '') };
+  } catch (err) { return { on: [], code: '' }; }
+}());
+
+/** @param {string} name */
+function sharpOn(name) { return SHARP.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} detail */
+function sharpUsed(name, event, detail) {
+  realFetch('/api/build-sharp', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** A row of Start a run under the brief, shown only while the run is on Rouh's code. @param {string} id */
+function sharpRow(id) {
+  var box = $('oneStartBrief');
+  var dlg = $('oneStartDialog');
+  if (!box || !dlg) return null;
+  var row = el('div', 'brief-where brisk-row');
+  row.id = id;
+  row.hidden = true;
+  var at = box.closest('.field, label') || box;
+  if (!at.parentNode) return null;
+  var after = $('pointAtRow') && $('pointAtRow').parentNode === at.parentNode ? $('pointAtRow') : at;
+  at.parentNode.insertBefore(row, /** @type {Element} */ (after).nextSibling);
+  var draw = function () { row.hidden = spaceNow() !== SHARP.code; };
+  new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) { draw(); window.setTimeout(draw, 400); } })
+    .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  var pick = $('oneStartSpace');
+  if (pick) pick.addEventListener('change', draw);
+  return row;
+}
+
+/** Start a run on Rouh's code with this brief written. @param {string} brief */
+function sharpStart(brief) {
+  oneStartOpen({ brief: brief, space: SHARP.code, agent: 'claude' });
+  window.setTimeout(function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+  }, 60);
+}
+
+/* brief_problems */
+
+/** The testers' open problems on the screen behind, read as Start a run opens.
+ * @type {{path: string, list: {number: number, what: string, how_bad: string, count: number, decided: string, fix: string}[] | null}} */
+var TRIPPED = { path: '', list: null };
+
+var TRIPPED_BAD = { blocked: 'stopped the tester', confused: 'confused the tester', annoyed: 'annoyed the tester', minor: 'minor' };
+
+/** The problems, as a brief is told them; "" when there are none. */
+function trippedWords() {
+  var list = TRIPPED.list;
+  if (!list || !list.length || TRIPPED.path !== location.pathname) return '';
+  return ['What testers tripped on here: the trials found ' + (list.length === 1 ? 'this problem' : 'these problems') + ' on '
+    + screenName() + ' (' + location.pathname + '), still open, worst and most seen first (rouh-trial problem <n> has each whole):']
+    .concat(list.map(function (p) {
+      var bad = /** @type {Record<string, string>} */ (TRIPPED_BAD)[p.how_bad] || p.how_bad;
+      var what = p.what + (/[.!?"')]$/.test(p.what) ? '' : '.');
+      return '- Problem ' + p.number + ', ' + bad + ', seen ' + p.count + (p.count === 1 ? ' time' : ' times') + ': ' + what
+        + (p.decided ? ' The owner decided: "' + p.decided + '"' : p.fix ? ' The tester suggested: ' + p.fix : '');
+    })).concat(['Fix those this change touches on the way, the owner\'s way where they decided, and say which.']).join('\n');
+}
+
+if (sharpOn('brief_problems') && SHARP.code && !FRAMED) {
+  (function () {
+    var form = $('oneStartForm');
+    var dlg = $('oneStartDialog');
+    if (!form || !dlg) return;
+    var ask = function () {
+      var path = location.pathname;
+      if (TRIPPED.path === path && TRIPPED.list) return;
+      TRIPPED.path = path;
+      TRIPPED.list = null;
+      realFetch('/api/build-sharp/problems?path=' + encodeURIComponent(path), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : { problems: [] }; })
+        .then(function (got) { if (TRIPPED.path === path) TRIPPED.list = Array.isArray(got.problems) ? got.problems : []; })
+        .catch(function () { TRIPPED.list = []; });
+    };
+    new MutationObserver(function () { if ((/** @type {HTMLDialogElement} */ (dlg)).open) ask(); })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    document.addEventListener('submit', function (e) {
+      if (e.target !== form || spaceNow() !== SHARP.code) return;
+      var words = trippedWords();
+      var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+      if (!words || !box || !box.value.trim() || box.value.indexOf('What testers tripped on here: ') >= 0) return;
+      box.value = box.value.replace(/\s+$/, '') + '\n\n' + words;
+      sharpUsed('brief_problems', 'started', location.pathname + ' ' + (TRIPPED.list || []).length + ' problems');
+    }, true);
+  }());
+}
+
+/* big_pictures */
+
+/** A picture sent at this many times the pixels it is drawn with, or more, is far bigger than it is shown. */
+var BIGPIC_TIMES = 4;
+/** And only past this many pixels of its own: a small icon twice its size costs nothing. */
+var BIGPIC_PIXELS = 1000000;
+
+/** What a picture weighed as it came, from the browser's timings; 0 when it is not known. @param {string} src */
+function bigPicBytes(src) {
+  try {
+    var got = /** @type {PerformanceResourceTiming[]} */ (performance.getEntriesByName(src));
+    var e = got[got.length - 1];
+    return e ? (e.encodedBodySize || e.transferSize || 0) : 0;
+  } catch (err) { return 0; }
+}
+
+/** A size in words. @param {number} b */
+function bigPicSize(b) {
+  if (!b) return '';
+  return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+}
+
+/** The pictures on the screen far bigger than they are shown, the heaviest first.
+ * @returns {{node: HTMLImageElement, src: string, own: string, drawn: string, times: number, bytes: number}[]} */
+function bigPicFind() {
+  var dpr = window.devicePixelRatio || 1;
+  /** @type {{node: HTMLImageElement, src: string, own: string, drawn: string, times: number, bytes: number}[]} */
+  var out = [];
+  var seen = /** @type {Record<string, boolean>} */ ({});
+  Array.prototype.forEach.call(document.images, function (/** @type {HTMLImageElement} */ img) {
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight || !shownNow(img)) return;
+    var r = img.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) return;
+    var own = img.naturalWidth * img.naturalHeight;
+    var drawn = r.width * r.height * dpr * dpr;
+    if (own < BIGPIC_PIXELS || own < drawn * BIGPIC_TIMES) return;
+    var src = img.currentSrc || img.src || '';
+    if (seen[src]) return;
+    seen[src] = true;
+    out.push({ node: img, src: src, own: img.naturalWidth + ' by ' + img.naturalHeight,
+      drawn: Math.round(r.width) + ' by ' + Math.round(r.height), times: Math.round(own / drawn), bytes: bigPicBytes(src) });
+  });
+  out.sort(function (a, b) { return b.bytes - a.bytes || b.times - a.times; });
+  return out;
+}
+
+/** Where a picture came from, short. @param {string} src */
+function bigPicWhere(src) {
+  if (/^data:/.test(src)) return 'a picture written into the page (data:)';
+  try { var u = new URL(src, location.href); return u.origin === location.origin ? u.pathname : u.host + u.pathname; } catch (err) { return src.slice(0, 120); }
+}
+
+/** Said at most once a day for a screen. @param {ReturnType<typeof bigPicFind>} found */
+function bigPicSay(found) {
+  var path = location.pathname;
+  var key = 'rouh.bigPictures';
+  var day = new Date().toDateString();
+  try {
+    var kept = JSON.parse(localStorage.getItem(key) || '{}');
+    if (kept[path] === day) return;
+    kept[path] = day;
+    localStorage.setItem(key, JSON.stringify(kept));
+  } catch (err) { /* said in this page only */ }
+  var weight = found.reduce(function (n, f) { return n + f.bytes; }, 0);
+  var brief = [
+    'Pictures on a screen of Rouh\'s are sent far bigger than they are shown: ' + screenName() + ' (' + path + '), in a window '
+      + window.innerWidth + ' by ' + window.innerHeight + ' at ' + (window.devicePixelRatio || 1) + ' device pixels to a pixel, draws '
+      + found.length + (found.length === 1 ? ' picture' : ' pictures') + ' with a quarter of its own pixels or fewer'
+      + (weight ? ', ' + bigPicSize(weight) + ' in all' : '') + '. Every one is fetched, decoded and held whole, which is slow on a phone and on a slow line.',
+    '',
+    'The pictures, heaviest first:'
+  ].concat(found.slice(0, 6).map(function (f) {
+    return '- ' + bigPicWhere(f.src) + ': ' + f.own + ' pixels drawn at ' + f.drawn + ' (' + f.times + ' times the pixels)'
+      + (f.bytes ? ', ' + bigPicSize(f.bytes) : '') + '; ' + partSaid(f.node).replace(/, \d+ by \d+ at -?\d+,-?\d+$/, '');
+  })).concat([
+    '',
+    'Send each at about the size it is drawn (a smaller copy made where it is kept, or srcset for the few sizes it is shown at), check it at 390 and 1440, and land it.'
+  ]).join('\n');
+  notify(found.length === 1 ? 'A picture here is far bigger than it is shown.' : found.length + ' pictures here are far bigger than they are shown.', {
+    tone: 'warning', kind: 'big_pictures',
+    body: 'This screen fetches ' + (weight ? bigPicSize(weight) + ' of pictures' : 'pictures') + ' it draws far smaller, which is slow on a phone. '
+      + 'Fix it starts a run to send them at their size.',
+    action: {
+      label: 'Fix it',
+      run: function () { sharpUsed('big_pictures', 'fixed', path + ' ' + found.length + ' pictures'); sharpStart(brief); }
+    },
+    for: 15000
+  });
+}
+
+if (sharpOn('big_pictures') && SHARP.code && !FRAMED) {
+  (function () {
+    var look = function () {
+      if (document.hidden) return;
+      var found = bigPicFind();
+      if (found.length) bigPicSay(found);
+    };
+    window.setTimeout(look, 6000);
+    window.setInterval(look, 20000);
+  }());
+}
+
+/* heading_check */
+
+/** The screen behind Start a run as its outline of headings, with what is wrong with it.
+ * @returns {{rows: {level: number, words: string, where: string}[], wrong: string[]}} */
+function headingLook() {
+  var dlg = $('oneStartDialog');
+  /** @type {{level: number, words: string, where: string}[]} */
+  var rows = [];
+  /** @type {string[]} */
+  var wrong = [];
+  document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]').forEach(function (n) {
+    if ((dlg && dlg.contains(n)) || !shownNow(n)) return;
+    var level = /^H[1-6]$/.test(n.tagName) ? Number(n.tagName.slice(1)) : Number(n.getAttribute('aria-level')) || 2;
+    var words = String(/** @type {HTMLElement} */ (n).innerText || n.textContent || '').replace(/\s+/g, ' ').trim()
+      || n.getAttribute('aria-label') || '';
+    rows.push({ level: level, words: words.slice(0, 90), where: typeWhere(partSaid(n)) });
+  });
+  var ones = rows.filter(function (r) { return r.level === 1; }).length;
+  if (rows.length && !ones) wrong.push('No first heading (h1): nothing says what the screen is.');
+  if (ones > 1) wrong.push(ones + ' first headings (h1), where a screen has one.');
+  var last = 0;
+  rows.forEach(function (r) {
+    if (!r.words) wrong.push('A heading with no words, at level ' + r.level + ': ' + r.where);
+    if (last && r.level > last + 1) wrong.push('From level ' + last + ' straight to ' + r.level + ', a level skipped, at "' + (r.words || r.where) + '"');
+    last = r.level;
+  });
+  return { rows: rows, wrong: wrong.slice(0, 12) };
+}
+
+if (sharpOn('heading_check') && SHARP.code && !FRAMED) {
+  (function () {
+    var row = sharpRow('headingCheckRow');
+    if (!row) return;
+    row.appendChild(el('p', 'brief-where-say', 'See the headings of the screen behind as an outline, with a level skipped or a heading with no words.'));
+    var go = el('button', 'ctl small', 'Check the headings');
+    go.type = 'button';
+    go.id = 'headingCheckBtn';
+    row.appendChild(go);
+    var out = el('div', 'brisk-check');
+    out.id = 'headingCheckOut';
+    out.setAttribute('role', 'status');
+    out.hidden = true;
+    row.appendChild(out);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) { out.hidden = true; out.textContent = ''; } })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    go.addEventListener('click', function () {
+      var got = headingLook();
+      var where = screenName() + ' (' + location.pathname + ')';
+      out.textContent = '';
+      out.hidden = false;
+      sharpUsed('heading_check', 'checked', location.pathname + ' ' + got.rows.length + ' headings, ' + got.wrong.length + ' wrong');
+      if (!got.rows.length) {
+        var none = 'There are no headings on ' + where + ': a screen reader cannot jump through it, and nothing says what its parts are.';
+        out.appendChild(el('p', 'brisk-check-say', none));
+        var put0 = el('button', 'ctl small', 'Put it in the brief');
+        put0.type = 'button';
+        put0.addEventListener('click', function () {
+          briskAdd(none + '\n\nGive it one first heading that says what it is and a heading for each part, check it at 390 and 1440, and land it.');
+          out.hidden = true;
+        });
+        out.appendChild(put0);
+        return;
+      }
+      var head = got.wrong.length
+        ? where + ' has ' + got.rows.length + (got.rows.length === 1 ? ' heading' : ' headings') + ', and ' + got.wrong.length + (got.wrong.length === 1 ? ' thing is' : ' things are') + ' wrong with them.'
+        : where + ' has ' + got.rows.length + (got.rows.length === 1 ? ' heading' : ' headings') + ', in order, with nothing wrong.';
+      /** @type {string[]} */
+      var lines = [head];
+      out.appendChild(el('p', 'brisk-check-say', head));
+      if (got.wrong.length) {
+        var ul = el('ul', 'brisk-check-list');
+        got.wrong.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+        out.appendChild(ul);
+        lines.push('');
+        got.wrong.forEach(function (t) { lines.push('- ' + t); });
+      }
+      out.appendChild(el('p', 'brisk-check-say neat-req-head', 'The outline:'));
+      var ol = el('ul', 'brisk-check-list sharp-outline');
+      lines.push('', 'The outline:');
+      got.rows.slice(0, 30).forEach(function (r) {
+        var li = el('li', null, 'h' + r.level + ' ' + (r.words || '(no words)'));
+        li.style.paddingLeft = ((r.level - 1) * 12) + 'px';
+        ol.appendChild(li);
+        lines.push(new Array(r.level).join('  ') + '- h' + r.level + ' ' + (r.words || '(no words)'));
+      });
+      if (got.rows.length > 30) { ol.appendChild(el('li', null, (got.rows.length - 30) + ' more')); lines.push('- ' + (got.rows.length - 30) + ' more'); }
+      out.appendChild(ol);
+      var put = el('button', 'ctl small', 'Put it in the brief');
+      put.type = 'button';
+      put.addEventListener('click', function () {
+        briskAdd('The headings of ' + where + ':\n\n' + lines.join('\n')
+          + '\n\nGive the screen one first heading, and a heading for each of its parts in order, with no level skipped; check it at 390 and 1440, and land it.');
+        out.hidden = true;
+      });
+      out.appendChild(put);
+    });
+  }());
+}
+
+/* caret_changes */
+
+/** @type {{list: {sha: string, day: string, subject: string, files: string[], more: number}[] | null, asking: boolean, box: HTMLElement | null, shown: {sha: string, day: string, subject: string, files: string[], more: number}[], at: number, from: number}} */
+var CARET = { list: null, asking: false, box: null, shown: [], at: 0, from: -1 };
+
+/** The changes that fit the words after the ^, at most 8, newest first. @param {string} q */
+function caretMatch(q) {
+  var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return (CARET.list || []).filter(function (c) {
+    var hay = (c.sha + ' ' + c.subject + ' ' + c.files.join(' ')).toLowerCase();
+    return words.every(function (w) { return hay.indexOf(w) >= 0; });
+  }).slice(0, 8);
+}
+
+function caretClose() {
+  if (CARET.box) CARET.box.hidden = true;
+  CARET.from = -1;
+  var b = $('oneStartBrief');
+  if (b) b.removeAttribute('aria-activedescendant');
+}
+
+/** @param {HTMLTextAreaElement} box @param {{sha: string, day: string, subject: string, files: string[], more: number}} c */
+function caretPick(box, c) {
+  var v = box.value, caret = box.selectionStart || 0;
+  var before = v.slice(0, CARET.from), after = v.slice(caret);
+  var said = 'the change ' + c.sha + ' ("' + c.subject + '", ' + c.day + ')';
+  box.value = before + said + (/^\s/.test(after) ? '' : ' ') + after;
+  var at = before.length + said.length + 1;
+  if (c.files.length && box.value.indexOf('Change ' + c.sha + ' touched') < 0) {
+    box.value = box.value.replace(/\s+$/, '') + '\n\nChange ' + c.sha + ' touched ' + c.files.join(', ')
+      + (c.more ? ' and ' + c.more + ' more' : '') + ' (git show ' + c.sha + ').';
+  }
+  box.setSelectionRange(at, at);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  caretClose();
+  box.focus();
+  sharpUsed('caret_changes', 'named', c.sha);
+}
+
+/** @param {HTMLTextAreaElement} box */
+function caretDraw(box) {
+  var list = CARET.box;
+  if (!list) return;
+  var before = box.value.slice(0, box.selectionStart || 0);
+  var m = /(^|\s)\^([\w'.\/-]*(?: [\w'.\/-]+){0,3})$/.exec(before);
+  if (!m || spaceNow() !== SHARP.code) { caretClose(); return; }
+  CARET.from = before.length - m[2].length - 1;
+  if (!CARET.list) {
+    list.textContent = '';
+    list.appendChild(el('div', 'slash-none', 'Reading Rouh\'s latest changes…'));
+    list.hidden = false;
+    if (!CARET.asking) {
+      CARET.asking = true;
+      realFetch('/api/build-sharp/changes', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : { changes: [] }; })
+        .then(function (got) { CARET.list = Array.isArray(got.changes) ? got.changes : []; })
+        .catch(function () { CARET.list = []; })
+        .then(function () { CARET.asking = false; if (CARET.from >= 0) caretDraw(box); });
+    }
+    return;
+  }
+  CARET.shown = caretMatch(m[2]);
+  CARET.at = 0;
+  list.textContent = '';
+  if (!CARET.shown.length) {
+    if (/\s$/.test(m[2]) || m[2].split(' ').length > 1) { caretClose(); return; }
+    list.appendChild(el('div', 'slash-none', m[2] ? 'No recent change of Rouh\'s has "' + m[2] + '" in it.' : 'No changes to name.'));
+  }
+  CARET.shown.forEach(function (c, i) {
+    var item = el('div', 'slash-item neat-at-item' + (i === 0 ? ' on' : ''), '');
+    item.id = 'sharpCaret' + i;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    item.append(el('span', 'sharp-caret-subject', c.subject), el('span', 'slash-says sharp-caret-sha', c.sha));
+    item.title = c.subject + ' (' + c.sha + ', ' + c.day + ')';
+    item.addEventListener('mousedown', function (e) { e.preventDefault(); caretPick(box, c); });
+    list.appendChild(item);
+  });
+  list.hidden = false;
+  if (CARET.shown.length) box.setAttribute('aria-activedescendant', 'sharpCaret0');
+}
+
+/** @param {number} step */
+function caretMove(step) {
+  var list = CARET.box;
+  if (!list || !CARET.shown.length) return;
+  CARET.at = (CARET.at + step + CARET.shown.length) % CARET.shown.length;
+  list.querySelectorAll('.neat-at-item').forEach(function (n, i) {
+    n.classList.toggle('on', i === CARET.at);
+    n.setAttribute('aria-selected', i === CARET.at ? 'true' : 'false');
+  });
+  var on = list.querySelector('.neat-at-item.on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
+  var b = $('oneStartBrief');
+  if (b) b.setAttribute('aria-activedescendant', 'sharpCaret' + CARET.at);
+}
+
+if (sharpOn('caret_changes') && SHARP.code && !FRAMED) {
+  (function () {
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
+    if (!box || !box.parentNode) return;
+    var brief = box;
+    var list = el('div', 'neat-at-list');
+    list.id = 'sharpCaretList';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Rouh\'s latest changes');
+    list.hidden = true;
+    brief.parentNode.insertBefore(list, brief.nextSibling);
+    CARET.box = list;
+    brief.addEventListener('input', function () { caretDraw(brief); });
+    brief.addEventListener('click', function () { caretDraw(brief); });
+    brief.addEventListener('blur', function () { window.setTimeout(caretClose, 150); });
+    brief.addEventListener('keydown', function (e) {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); caretMove(e.key === 'ArrowDown' ? 1 : -1); return; }
+      if ((e.key === 'Enter' || e.key === 'Tab') && CARET.shown.length && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault(); e.stopPropagation(); caretPick(brief, CARET.shown[CARET.at]); return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); caretClose(); }
+    }, true);
+    var dlg = $('oneStartDialog');
+    if (dlg) new MutationObserver(function () { if (!(/** @type {HTMLDialogElement} */ (dlg)).open) caretClose(); })
+      .observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  }());
+}

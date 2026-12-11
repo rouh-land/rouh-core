@@ -30,6 +30,8 @@
   var ONCE = {
     // The side chat's line, "This is a side chat of ...", Got it (app/new_here.js, fork_told).
     fork_told: { key: 'rouh.forkTold', read: function (v) { return v === '1'; }, put: '1' },
+    // What the cost beside the orb is, said the first time it shows, Got it (app/new_here.js, cost_told).
+    cost_told: { key: 'rouh.costTold', read: function (v) { return v === '1'; }, put: '1' },
     // The Guide's line about sliding the orb aside, Got it (handholdingpage.js).
     guide_orb_note: { key: 'rouh.guide.orbnote.v1', read: function (v) { return !!v; }, put: '1' },
     // Put Rouh on the home screen, offered once on a phone (app/easy_start.js, home_screen).
