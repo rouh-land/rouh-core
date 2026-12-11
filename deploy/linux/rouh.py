@@ -479,6 +479,11 @@ def cmd_domain(a) -> int:
         host = host.split("//", 1)[1].split("/", 1)[0]
     if not HOSTNAME.match(host) or host.endswith((".rouh.is", ".rouh.page", ".local", ".localhost")):
         raise Stop(f"{host or 'That'} is not a domain name Rouh can get a certificate for. Give it as rouh.example.com.")
+    if host in ("rouh.is", "www.rouh.is", "rouh.page", "www.rouh.page"):
+        # The relay's own bare domain is its front page, never one person's Rouh (11 December 2026: the bare
+        # rouh.is had been the owner's own Rouh; it is the page that says where the Rouhs live now).
+        raise Stop(f"{host} is the relay's own front page, not an address for one Rouh. Your Rouh's address there "
+                   "is its own name, such as yourname.rouh.is; or give a domain of your own, as rouh.example.com.")
     st = code_status()
     if not st.get("owner"):
         raise Stop("A domain is turned on only once Rouh has its owner, so nobody can reach an unclaimed Rouh. First: rouh setup")

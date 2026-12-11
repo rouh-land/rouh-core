@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>rouh.is - where the Rouhs live</title>
+<meta name="description" content="Rouh is a personal assistant that runs on your own computer or server. rouh.is is where you reach yours, at your-name.rouh.is. Get a free Rouh on rouh.land.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml;base64,{{MARK_B64}}" type="image/svg+xml">
+<style>
+@font-face { font-family: "Bricolage"; src: url("data:font/woff2;base64,{{FONT_B64}}") format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --border: #d9deeb;
+  --ink: #121a33; --ink-soft: #3a4361; --ink-mute: #5d6684;
+  --link: #a8520a;
+  --display: "Bricolage", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r: 18px; --r-s: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0a1028; --surface: #111a3a; --border: #26315e; --ink: #eef1fb; --ink-soft: #c1c8e0; --ink-mute: #949dbb; --link: #ffc670; }
+}
+/* The night band keeps its dusk in both themes, as rouh.land's do. */
+.night {
+  --ink: #f2f4ff; --ink-soft: #c9d0ec; --ink-mute: #a3acd0;
+  --accent: #ffb547; --accent-ink: #1b1203; --link: #ffc670;
+  --field: rgb(255 255 255 / .08); --line: rgb(201 208 236 / .28); --bad: #ffb4a8;
+  color: var(--ink);
+  background: linear-gradient(180deg, #050a1f 0%, #0b1640 46%, #222b68 78%, #3a3577 100%);
+  position: relative; isolation: isolate; overflow: hidden;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; }
+.horizon { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 90px; z-index: -1; display: block; }
+.horizon .ridge { fill: #1b2460; }
+.horizon .ground { fill: var(--bg); }
+@media (prefers-reduced-motion: no-preference) {
+  .scene .tw { animation: tw 6s ease-in-out infinite; }
+  @keyframes tw { 50% { opacity: .15; } }
+}
+
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font: 700 23px/1 var(--display); letter-spacing: -.01em; min-height: 44px; }
+.brand svg { width: 40px; height: 40px; margin: -4px -2px -4px -6px; }
+.top .to-land { color: var(--ink); text-decoration: none; padding: 0 18px; border: 1.5px solid var(--accent); border-radius: 999px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+.top .to-land:hover { background: rgb(255 181 71 / .14); }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: 56px; align-items: center; padding: 48px 0 150px; }
+.eyebrow { font: 600 15px/1.4 var(--sans); color: var(--ink-mute); margin: 0 0 18px; }
+.what { font-size: clamp(18px, 1.8vw, 21px); line-height: 1.5; color: var(--ink-soft); max-width: 32em; margin: 0 0 22px; text-wrap: pretty; }
+.what b { color: var(--ink); font-weight: 650; }
+h1 { font-family: var(--display); font-optical-sizing: auto; font-size: clamp(40px, 5.4vw, 66px); line-height: 1.02; letter-spacing: -.025em; font-weight: 720; margin: 0 0 18px; text-wrap: balance; max-width: 11em; }
+.lede { font-size: 18px; line-height: 1.55; color: var(--ink-soft); max-width: 32em; margin: 0 0 28px; text-wrap: pretty; }
+.addr { font-weight: 650; color: var(--ink); white-space: nowrap; }
+
+.go { max-width: 34em; }
+.go label { display: block; font-weight: 650; margin: 0 0 8px; }
+.go .row { display: flex; gap: 10px; flex-wrap: wrap; }
+.go .field { flex: 1 1 16em; min-width: 0; display: flex; align-items: center; min-height: 56px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--field); padding: 0 20px; transition: border-color .15s ease; }
+.go .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgb(255 181 71 / .18); }
+.go input { flex: 1 1 auto; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--ink); font: 600 18px/1 var(--sans); padding: 0; outline: none; }
+.go input::placeholder { color: var(--ink-mute); font-weight: 500; }
+.go .suffix { flex: none; color: var(--ink-mute); font-size: 18px; font-weight: 600; padding-left: 2px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 28px; border-radius: 999px; text-decoration: none; font: 650 18px/1 var(--sans); border: 1.5px solid var(--line); color: var(--ink); background: transparent; cursor: pointer; transition: transform .15s ease, filter .15s ease, background-color .15s ease; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(1px); }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 6px rgb(255 181 71 / .12), 0 8px 30px rgb(255 160 60 / .25); }
+.btn.quiet { border-color: var(--accent); }
+.btn.quiet:hover { background: rgb(255 181 71 / .14); }
+.go .err { display: none; align-items: flex-start; gap: 8px; margin: 10px 0 0; color: var(--bad); font-weight: 600; font-size: 16px; }
+.go .err svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.go.wrong .err { display: flex; }
+.go.wrong .field { border-color: var(--bad); }
+.go .forgot { margin: 14px 0 0; font-size: 16px; color: var(--ink-soft); }
+
+.new { background: rgb(255 255 255 / .06); border: 1px solid var(--line); border-radius: var(--r); padding: 28px; backdrop-filter: blur(2px); }
+.new h2 { font-family: var(--display); font-size: 28px; line-height: 1.1; letter-spacing: -.015em; font-weight: 700; margin: 0 0 10px; }
+.new p { margin: 0 0 22px; color: var(--ink-soft); font-size: 17px; text-wrap: pretty; }
+.new .fine { margin: 14px 0 0; font-size: 15px; color: var(--ink-soft); }
+
+footer { padding: 28px 0 40px; color: var(--ink-mute); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; }
+footer p { margin: 0; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 20px 0 120px; }
+  .new { padding: 22px; }
+}
+@media (max-width: 480px) {
+  .wrap { padding: 0 16px; }
+  .go .row .btn { flex: 1 1 100%; }
+  .go .field { padding: 0 16px; }
+  .go input, .go .suffix { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="night">
+  <svg class="scene" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><radialGradient id="dusk" cx=".5" cy="1" r=".75"><stop offset="0" stop-color="#e08a5c" stop-opacity=".38"/><stop offset=".4" stop-color="#8a5aa0" stop-opacity=".2"/><stop offset="1" stop-color="#3a3f8f" stop-opacity="0"/></radialGradient></defs>
+    <rect x="0" y="300" width="1440" height="460" fill="url(#dusk)"/>
+    <g>{{STARS}}</g>
+  </svg>
+  <svg class="horizon" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="ridge" d="M0 60 C180 30 300 20 470 44 C640 68 760 22 930 30 C1110 38 1250 70 1440 46 V110 H0Z"/><path class="ground" d="M0 92 C240 78 480 70 720 80 C960 90 1200 84 1440 76 V110 H0Z"/></svg>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="/" aria-label="rouh.is, home">{{MARK}}<span>rouh.is</span></a>
+      <a class="to-land" href="https://rouh.land/start/">Get a free Rouh</a>
+    </header>
+    <main class="hero" id="main">
+      <div>
+        <p class="eyebrow">rouh.is, where the Rouhs live</p>
+        <p class="what"><b>Rouh is a personal assistant for your mail, calendar and tasks</b> that runs on your own computer or server, and writes the skills it is missing into its own code.</p>
+        <h1>Reach your Rouh from anywhere.</h1>
+        <p class="lede">Every Rouh has its own address here, <span class="addr">your-name.rouh.is</span>, so you can open yours from your phone or any browser, wherever it runs.</p>
+        <form class="go" id="go" action="/" method="get" novalidate>
+          <label for="name">Go to your Rouh</label>
+          <div class="row">
+            <div class="field">
+              <input id="name" name="name" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="your name" aria-describedby="name-err">
+              <span class="suffix" aria-hidden="true">.rouh.is</span>
+            </div>
+            <button class="btn primary" type="submit">Open<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <p class="err" id="name-err" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span></span></p>
+          <p class="forgot">Forgot your name? <a href="https://rouh.land/registry/birth/sign-in/">Sign in on rouh.land</a> to see your Rouh's address.</p>
+        </form>
+      </div>
+      <aside class="new" aria-labelledby="h-new">
+        <h2 id="h-new">New here?</h2>
+        <p>Anyone can have a Rouh, free. Get yours on rouh.land: it runs on your Mac or on a small server, and gets its own name here.</p>
+        <a class="btn quiet" href="https://rouh.land/start/">Get a free Rouh<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <p class="fine">Or <a href="https://rouh.land/">read what Rouh does</a> first.</p>
+      </aside>
+    </main>
+  </div>
+</div>
+<footer>
+  <div class="wrap">
+    <p>Report abuse of an address on rouh.is: <a href="mailto:abuse@rouh.is">abuse@rouh.is</a>. Security problems: <a href="mailto:security@rouh.is">security@rouh.is</a>.</p>
+    <p><a href="https://rouh.land/terms/link/">Rouh Link and Relay Terms</a> · Run by <a href="https://rouh.land/">rouh.land</a>.</p>
+  </div>
+</footer>
+<script>
+(function () {
+  var form = document.getElementById("go"), input = document.getElementById("name");
+  var say = form.querySelector(".err span");
+  var LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  function nameOf(typed) {
+    var s = String(typed || "").trim().toLowerCase();
+    s = s.replace(/^[a-z]+:\/\//, "").split(/[\/?#]/)[0];
+    s = s.replace(/\.$/, "").replace(/\.rouh\.(is|page)$/, "");
+    return s;
+  }
+  function wrong(words) { form.classList.add("wrong"); say.textContent = words; input.setAttribute("aria-invalid", "true"); input.focus(); }
+  input.addEventListener("input", function () { form.classList.remove("wrong"); input.removeAttribute("aria-invalid"); });
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = nameOf(input.value);
+    if (!name) return wrong("Type the name of your Rouh first.");
+    if (!LABEL.test(name)) return wrong("A Rouh's name has only letters, numbers and dashes, with no spaces.");
+    window.location.href = "https://" + name + ".rouh.is/";
+  });
+}());
+</script>
+</body>
+</html>

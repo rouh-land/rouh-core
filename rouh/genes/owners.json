@@ -1414,6 +1414,7 @@
     "rouh/selfcheck/relay_switch.py",
     "rouh/management/commands/relay_watch.py",
     "docs/relay-outage-2026-12-10.md",
+    "designs/rouh-is-front/**",
     "rouh/acme.py",
     "rouh/web/relay.py",
     "rouh/static/phonepage.*",
