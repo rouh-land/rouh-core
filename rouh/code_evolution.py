@@ -64,7 +64,23 @@ SECURITY_PATHS = ("guard/", "rouh/auth", "rouh/tenancy", "rouh/encryption", "rou
 EXACT_COPIES = 1
 #: The files of the update step itself. The protected core brings exactly these to the newest
 #: release when a Rouh's own copies are released versions it never changed and lack EXACT_COPIES.
+#: So they run over a Rouh's code from any earlier release, weeks of changes behind them: anything
+#: they use from the rest of Rouh's code that an earlier release did not have yet is looked up with
+#: a fallback (`_newer`), never imported plainly. On 11 December 2026 a Rouh 538 changes behind
+#: stopped on its very first one with "ImportError: cannot import name 'checks_refuse' from
+#: 'rouh.codechanges'": the step was the newest, codechanges.py still the 22 November one.
 UPDATE_STEP = ("rouh/code_evolution.py", "rouh/github_org.py")
+
+
+def _newer(module: str, name: str):
+    """`name` from `rouh.<module>`, or None when this Rouh's code is from before it was added
+    (see UPDATE_STEP): the update step runs over code from any earlier release."""
+    import importlib
+
+    try:
+        return getattr(importlib.import_module("rouh." + module), name)
+    except (ImportError, AttributeError):
+        return None
 #: A file with a line longer than this, or larger than OPAQUE_SIZE, or binary, is copied whole and
 #: never read as text: a vendored library, a minified file, a picture, a font.
 OPAQUE_LINE = 2000
@@ -1058,11 +1074,15 @@ def _propose(doc: dict, row: dict, rel: dict, by: str, work: Path, plan: dict, c
     # read only git, before the protected core runs the rest. The design check is the one left out,
     # with this reason: an adapted master change carries master's own screen, designed and checked
     # where master landed it, and this Rouh has no design record of its own to give for it.
-    from .codechanges import checks_refuse
-
+    # A Rouh whose code is from before 28 November 2026 has no such checks yet (UPDATE_STEP): the
+    # protected core's own checks still run, and the change that brings these is walked like any other.
+    checks_refuse = _newer("codechanges", "checks_refuse")
     base_now = u._git("rev-parse", "HEAD", cwd=u.code_dir()).stdout.strip()
     refused = checks_refuse(base_now, commit, skip=("design",),
-                            why_skipped="a master change's screen was designed and checked where master landed it")
+                            why_skipped="a master change's screen was designed and checked where master landed it") \
+        if checks_refuse else ""
+    if not checks_refuse:
+        u.log.info("update: this Rouh's code has no build checks yet; the protected core's checks hold %s", commit[:12])
     if refused:
         u._change(pending=None)
         raise CoreRefused(u._plain_refusal(refused))
