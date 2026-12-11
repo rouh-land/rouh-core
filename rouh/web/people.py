@@ -51,7 +51,25 @@ def _addresses_now(me, person_id: str) -> dict | None:
     person = People().person(str(me.user_id), str(me.org_id), person_id)
     if person is None:
         return None
-    return person_addresses.view(str(me.user_id), str(me.org_id), person)
+    # The person's own (their picked card, or the profile Rouh keeps for them when none is picked):
+    # their whole list, with which addresses receive shares (`rouh/landemails.py`), as Anatomy, You draws it.
+    mine = _is_mine(me, person)
+    land = None
+    if mine:
+        from rouh import landemails
+
+        land = None if landemails.ready(me) else landemails.by_address(me)
+    return person_addresses.view(str(me.user_id), str(me.org_id), person, land, mine=mine)
+
+
+def _is_mine(me, person) -> bool:
+    from rouh import my_card
+    from rouh.people import People
+
+    if getattr(person, "is_me", False) or my_card.is_my_card(str(me.user_id), str(me.org_id), person):
+        return True
+    own = People().person(str(me.user_id), str(me.org_id), "me")
+    return own is not None and str(own.id or "") == str(person.id or "")
 
 
 @only("GET")

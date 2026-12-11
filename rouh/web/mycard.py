@@ -6,6 +6,8 @@
     GET  /api/settings/my-card/search?q=     iCloud contacts a few words find
     POST /api/settings/my-card/emails        change the picked card's emails in iCloud:
                                              {"add": [{"address", "label"}], "remove": [...]}
+    GET/POST /api/settings/my-card/land      the addresses people can share with: proven on
+                                             rouh.land, each in a silo here (`rouh/landemails.py`)
 
 The choice and what it means are `rouh/my_card.py`; this file is only the
 route. The emails are written to the real iCloud card the same way
@@ -63,13 +65,28 @@ def _state_now(desk, me) -> dict:
         # (`rouh/person_addresses.py`): label, where it comes from, silo, and whether it is a
         # connected mailbox.
         "addresses": _addresses(me),
+        # Which of them receive shares, proven on rouh.land (`rouh/landemails.py`, 11 December 2026).
+        "land": _land(me),
     }
+
+
+def _land(me) -> dict:
+    from rouh import landemails
+
+    try:
+        return landemails.view(me)
+    except Exception:  # noqa: BLE001 - the rest of the card still draws
+        import logging
+
+        logging.getLogger("rouh.mycard").exception("the addresses for shares could not be read")
+        return {"on": False, "why": "Your addresses for shares could not be read just now.", "most": 10,
+                "asked_at": 0, "count": 0}
 
 
 def _addresses(me) -> dict | None:
     import logging
 
-    from rouh import person_addresses
+    from rouh import landemails, person_addresses
     from rouh.people import People
 
     try:
@@ -77,7 +94,8 @@ def _addresses(me) -> dict | None:
         found = my_card.card(me.user_id, me.org_id)
         person = (People().person(str(me.user_id), str(me.org_id), found["id"]) if found else None) \
             or People().person(str(me.user_id), str(me.org_id), "me")
-        return person_addresses.view(str(me.user_id), str(me.org_id), person) if person is not None else None
+        land = None if landemails.ready(me) else landemails.by_address(me)
+        return person_addresses.view(str(me.user_id), str(me.org_id), person, land, mine=True) if person is not None else None
     except Exception:  # noqa: BLE001 - the rest of the card still draws
         logging.getLogger("rouh.mycard").exception("the person's addresses could not be listed")
         return None
@@ -177,3 +195,34 @@ async def emails(request: HttpRequest):
     if said.card is None:
         return refuse(text or "Nothing was changed.", 400, **(await _state(desk, me)))
     return answer({"ok": True, "said": text, **(await _state(desk, me))})
+
+
+@only("GET", "POST")
+async def land_emails(request: HttpRequest):
+    """Your addresses for shares (`rouh/landemails.py`), on rouh.land, managed from Anatomy, You.
+
+        GET  /api/settings/my-card/land     ask rouh.land how they stand now; the whole card's state
+        POST /api/settings/my-card/land     {"do": "add"|"again"|"remove", "email", "silo"?}
+
+    Answers the whole card's state, as the other routes here do, with `said`."""
+    from rouh import landemails
+
+    me = await sync_to_async(who)(request)
+    if me is None:
+        return refuse("sign in", 401)
+    desk = _desk()
+    if request.method == "GET":
+        try:
+            await sync_to_async(landemails.fresh)(me)
+        except landemails.Refused as exc:
+            return answer({"ok": True, "land_problem": str(exc), **(await _state(desk, me))})
+        return answer({"ok": True, **(await _state(desk, me))})
+    if meter.too_many("land-emails:" + me.user_id):
+        return refuse(TOO_MANY, 429)
+    body = body_of(request)
+    try:
+        got = await sync_to_async(landemails.act)(me, str(body.get("do") or ""), body.get("email"),
+                                                  str(body.get("silo") or "") or None)
+    except landemails.Refused as exc:
+        return refuse(str(exc), 400, **(await _state(desk, me)))
+    return answer({"ok": True, "said": got.get("said") or "Done.", **(await _state(desk, me))})

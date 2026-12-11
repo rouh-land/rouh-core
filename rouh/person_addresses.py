@@ -34,8 +34,9 @@ import urllib.parse
 log = logging.getLogger("rouh.person_addresses")
 
 #: Where each row comes from, as the row says it.
-ICLOUD, ACCOUNT, ROUH = "icloud", "account", "rouh"
-SOURCE_WORDS = {ICLOUD: "iCloud card", ACCOUNT: "your Rouh account", ROUH: "known only to Rouh"}
+ICLOUD, ACCOUNT, ROUH, LAND = "icloud", "account", "rouh", "land"
+SOURCE_WORDS = {ICLOUD: "iCloud card", ACCOUNT: "your Rouh account", ROUH: "known only to Rouh",
+                LAND: "your rouh.land account"}
 
 #: A mailbox's state, for the person's own addresses only.
 CONNECTED, RECONNECT, NOT_CONNECTED, ROUHS = "connected", "reconnect", "not_connected", "rouh"
@@ -115,13 +116,20 @@ def _identity_emails(person) -> list[str]:
         return []
 
 
-def rows(user_id: str, org_id: str, person) -> list[dict]:
-    """Every address of the person (`people.Person`), the card's first in the card's order."""
+def rows(user_id: str, org_id: str, person, land: dict | None = None, mine: bool = False) -> list[dict]:
+    """Every address of the person (`people.Person`), the card's first in the card's order.
+
+    `land`, for the person's own list when they manage their rouh.land account here
+    (`landemails.by_address`): address -> {state, sign_in}. Each of their rows then says whether it
+    receives shares (`land`: verified, waiting, expired, or "" for not on rouh.land), and an address
+    on rouh.land that is nowhere else is listed too (11 December 2026, `rouh/landemails.py`)."""
     from . import my_card, silos
 
     if person is None:
         return []
-    me = bool(getattr(person, "is_me", False)) or my_card.is_my_card(user_id, org_id, person)
+    # `mine`: the caller knows these are the person's own (their profile, Anatomy, You), even when no
+    # card is picked and the person found is not marked as them; else the account's address went missing.
+    me = mine or bool(getattr(person, "is_me", False)) or my_card.is_my_card(user_id, org_id, person)
     out: dict[str, dict] = {}
 
     def add(address, source: str, label: str = "") -> None:
@@ -148,15 +156,20 @@ def rows(user_id: str, org_id: str, person) -> list[dict]:
     tied = _identity_emails(person)
     for address in list(person.emails or []) + list(person.own_emails or []) + tied:
         add(address, ROUH)
+    held_land = (land or {}) if me else {}
+    for address in held_land:
+        add(address, LAND)
 
     boxes = _mailboxes(user_id, org_id) if me else {}
     chips = {s.key: s.chip() for s in silos.of(user_id, org_id)}
     rules = silos.rule_map(user_id, org_id)
     shown = []
     for key, row in out.items():
-        sources = [s for s in (ICLOUD, ACCOUNT, ROUH) if s in row["sources"]]
+        sources = [s for s in (ICLOUD, ACCOUNT, LAND, ROUH) if s in row["sources"]]
         if len(sources) > 1 and ROUH in sources:
             sources.remove(ROUH)            # known to Rouh too is no news for an address on the card
+        if len(sources) > 1 and LAND in sources:
+            sources.remove(LAND)            # its share state says it is on rouh.land
         row["sources"] = sources
         row["source_said"] = " · ".join(SOURCE_WORDS[s] for s in sources)
         silo, why = silos.of_address(user_id, org_id, key)
@@ -165,6 +178,13 @@ def rows(user_id: str, org_id: str, person) -> list[dict]:
         if row["silo_by"] == "domain":
             row["silo_why"] = f"from the rule on {why.removeprefix('the domain ')}"
         row["unlink"] = not me and ICLOUD not in sources and key in tied
+        if me and land is not None:
+            from . import landemails
+
+            held = held_land.get(key) or {}
+            row["land"] = held.get("state", "") if held else ""
+            row["land_said"] = landemails.SAID.get(row["land"], "")
+            row["sign_in"] = bool(held.get("sign_in"))
         if me:
             if my_card.never_mine(key):
                 row["mailbox"] = ROUHS
@@ -190,13 +210,13 @@ def choices(user_id: str, org_id: str) -> list[dict]:
     return [s.chip() for s in silos.of(user_id, org_id)]
 
 
-def view(user_id: str, org_id: str, person) -> dict:
+def view(user_id: str, org_id: str, person, land: dict | None = None, mine: bool = False) -> dict:
     """What the component draws: the rows, the silos to choose from, and whose they are."""
     from . import my_card
 
-    return {"person": str(getattr(person, "id", "") or ""), "rows": rows(user_id, org_id, person),
+    return {"person": str(getattr(person, "id", "") or ""), "rows": rows(user_id, org_id, person, land, mine),
             "silos": choices(user_id, org_id),
-            "me": bool(person is not None and (getattr(person, "is_me", False)
+            "me": mine or bool(person is not None and (getattr(person, "is_me", False)
                                                or my_card.is_my_card(user_id, org_id, person)))}
 
 

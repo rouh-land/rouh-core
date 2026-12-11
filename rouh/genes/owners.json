@@ -1636,6 +1636,7 @@
   "rouh-land-account": {
    "files": [
     "rouh/landaccount.py",
+    "rouh/landemails.py",
     "rouh/web/landaccount.py",
     "rouh/static/landaccountpage.*"
    ]

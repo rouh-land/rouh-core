@@ -11636,7 +11636,8 @@ function madeLoad() {
  * and the card says so in red until one is.
  */
 
-var ME = { data: null, picking: false, busy: false, editing: '', timer: 0, asked: '' };
+var ME = { data: null, picking: false, busy: false, editing: '', timer: 0, asked: '', landAt: 0,
+  landSilo: '', landTyped: '' };
 
 function meEl(tag, cls, text) {
   var el = document.createElement(tag);
@@ -11660,11 +11661,148 @@ function meLoad() {
       if (!r.ok) throw new Error('my card ' + r.status);
       return r.json();
     })
-    .then(function (data) { if (data && !ME.busy) { ME.data = data; meDraw(); } })
+    .then(function (data) {
+      if (data && !ME.busy) { ME.data = data; meDraw(); }
+      // How the addresses for shares stand on rouh.land now, asked as the page opens (at most once a minute).
+      if (data && data.land && data.land.on && Date.now() - ME.landAt > 60000) { ME.landAt = Date.now(); meLandFresh(); }
+    })
     .catch(function () {
       $('meCardNone').textContent = 'Your contact card could not be read from the server. Try again in a moment.';
       $('meCardNone').hidden = false;
     });
+}
+
+function meLandFresh() {
+  fetch('/api/settings/my-card/land', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      if (!data || ME.busy) return;
+      if (data.apple) { ME.data = data; meDraw(); }
+      if (data.land_problem) meSaid(data.land_problem, true);
+    })
+    .catch(function () { /* drawn with what was kept */ });
+}
+
+/* Your addresses for shares (rouh/landemails.py, 11 December 2026): add one, send its
+   link again, or stop it receiving shares. The proof is on rouh.land; the silo is here. */
+function meLand(body, doing) {
+  if (ME.busy) return;
+  ME.busy = true;
+  meSaid(doing, false);
+  meButtons(false);
+  mePost('/api/settings/my-card/land', body).then(function (answer) {
+    ME.busy = false;
+    meButtons(true);
+    if (answer.out.apple) ME.data = answer.out;
+    if (answer.ok && body.do === 'add') { ME.landTyped = ''; ME.landSilo = ''; }
+    meDraw();
+    meSaid(answer.ok ? (answer.out.said || 'Done.') : (answer.out.error || 'Nothing was changed.'), !answer.ok);
+  }).catch(function () {
+    ME.busy = false;
+    meButtons(true);
+    meDraw();
+    meSaid('rouh.land could not be asked just now. Nothing was changed. Try again in a moment.', true);
+  });
+}
+
+var ME_LAND_CLASS = { verified: 'is-good', waiting: 'is-quiet', expired: 'is-bad', '': 'is-quiet' };
+
+function meLandRow(row, li) {
+  if (!('land' in row)) return;
+  var line = meEl('div', 'pa-acts pa-share', null);
+  var state = row.land || '';
+  var words = row.land_said || '';
+  if (state === 'verified' && row.sign_in) words += ' · signs you in';
+  line.appendChild(meEl('span', 'pa-box ' + (ME_LAND_CLASS[state] || 'is-quiet'), words));
+  function act(text, label, body, doing) {
+    var b = meEl('button', 'ctl small', text);
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', function () { meLand(body, doing); });
+    line.appendChild(b);
+  }
+  var a = row.address;
+  if (state === 'waiting' || state === 'expired') {
+    act('Send the link again', 'Send the link for ' + a + ' again', { do: 'again', email: a },
+      'Asking rouh.land to send the link to ' + a + ' again...');
+  } else if (!state) {
+    act('Confirm for shares', 'Confirm ' + a + ' so people can share with it', { do: 'add', email: a },
+      'Asking rouh.land to email ' + a + ' a link...');
+  }
+  if (state && !row.sign_in) {
+    act(state === 'verified' ? 'Stop shares' : 'Cancel', 'Stop ' + a + ' receiving shares',
+      { do: 'remove', email: a }, 'Taking ' + a + ' off your rouh.land account...');
+  }
+  li.appendChild(line);
+}
+
+function meLandAdd(box, data, land) {
+  var part = meEl('div', 'me-land', null);
+  part.setAttribute('id', 'meLandPart');
+  var head = meEl('h5', '', 'Addresses people can share with you');
+  head.id = 'meLandHead';
+  part.appendChild(head);
+  if (!land || !land.on) {
+    part.appendChild(meEl('p', 'settings-note', (land && land.why) || 'Your addresses for shares could not be read.'));
+    box.appendChild(part);
+    return;
+  }
+  part.appendChild(meEl('p', 'settings-help', 'Give people whichever of your addresses fits. Each one you confirm '
+    + 'reaches you here, and what is shared to it lands in its silo. rouh.land only checks the address is yours; '
+    + 'nothing reads its mail.'));
+  var form = /** @type {HTMLFormElement} */ (meEl('form', 'setting-form me-land-form', null));
+  form.setAttribute('autocomplete', 'off');
+  form.setAttribute('aria-labelledby', 'meLandHead');
+  var field = meEl('div', 'field', null);
+  var label = meEl('label', '', 'Another address of yours');
+  label.setAttribute('for', 'meLandAdd');
+  var input = /** @type {HTMLInputElement} */ (meEl('input', '', null));
+  input.id = 'meLandAdd';
+  input.type = 'email';
+  input.value = ME.landTyped || '';
+  input.spellcheck = false;
+  input.placeholder = 'name@example.com';
+  input.setAttribute('autocapitalize', 'off');
+  input.setAttribute('inputmode', 'email');
+  input.addEventListener('input', function () { ME.landTyped = input.value; });
+  field.appendChild(label);
+  field.appendChild(input);
+  form.appendChild(field);
+  var silos = (data && data.silos) || [];
+  if (silos.length) {
+    var group = meEl('div', 'pa-choices me-land-silos', null);
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Its silo');
+    group.appendChild(meEl('span', 'me-land-silo-said', 'Its silo'));
+    silos.forEach(function (c) {
+      var b = meEl('button', 'silo-toggle', null);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', ME.landSilo === c.key ? 'true' : 'false');
+      b.setAttribute('aria-label', c.name);
+      var chip = meEl('span', 'silo-chip', null);
+      if (/^#[0-9a-f]{6}$/i.test(c.colour || '')) chip.style.setProperty('--silo', c.colour);
+      chip.appendChild(meEl('span', 'silo-dot', null));
+      chip.appendChild(meEl('span', 'silo-name', c.name));
+      b.appendChild(chip);
+      b.addEventListener('click', function () { ME.landSilo = c.key; ME.landTyped = input.value; meDraw(); });
+      group.appendChild(b);
+    });
+    form.appendChild(group);
+  }
+  var go = meEl('div', 'setting-actions', null);
+  var send = meEl('button', 'ctl small primary', 'Send the link');
+  send.type = 'submit';
+  go.appendChild(send);
+  form.appendChild(go);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var a = input.value.trim();
+    if (!a || a.indexOf('@') < 1) { meSaid('Type the whole address, such as you@example.com.', true); input.focus(); return; }
+    if (silos.length && !ME.landSilo) { meSaid('Pick its silo: what is shared to ' + a + ' lands there.', true); return; }
+    meLand({ do: 'add', email: a, silo: ME.landSilo }, 'Asking rouh.land to email ' + a + ' a link...');
+  });
+  part.appendChild(form);
+  box.appendChild(part);
 }
 
 function meDraw() {
@@ -11728,6 +11866,7 @@ function meDrawAddresses(d, chosen, ready) {
   var list = window.RouhAddresses.list({
     data: data, title: 'Your email addresses', editable: !!data.person,
     extra: function (row, li) {
+      meLandRow(row, li);
       var one = onCard[String(row.address || '').toLowerCase()];
       if (!one) return;
       if (one.never) li.appendChild(meEl('p', 'pa-acts cal-can bad', 'Rouh\'s own address: never counted as yours.'));
@@ -11779,6 +11918,7 @@ function meDrawAddresses(d, chosen, ready) {
     }
   });
   box.appendChild(list);
+  meLandAdd(box, data, d.land);
 }
 
 function mePost(url, body) {
@@ -11794,6 +11934,7 @@ function mePost(url, body) {
 function meButtons(on) {
   /** @type {NodeListOf<HTMLButtonElement>} */
   var buttons = document.querySelectorAll('#meCardChosenPart button, #meCardAddresses button, #meCardAddForm button');
+  // The addresses for shares are drawn inside #meCardAddresses, so they are held with the rest.
   for (var i = 0; i < buttons.length; i++) buttons[i].disabled = !on;
 }
 

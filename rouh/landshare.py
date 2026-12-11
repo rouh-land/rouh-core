@@ -24,7 +24,8 @@ rouh.land who they are instead:
 3. **On rouh.land** they create an account themselves if they have none (the Terms and the Privacy
    Notice, a box to tick, and their email confirmed by a link; a passkey after, optional), or sign
    in with the one-email sign-in, whose link never makes an account, and press Continue. rouh.land answers
-   with a note of their email signed by its own key, the one this Rouh already pins for its birth
+   with a note of their email signed by its own key (the very address the share names when it is one of
+   their confirmed addresses, since 11 December 2026: one rouh.land account holds several, `rouh/landemails.py`), the one this Rouh already pins for its birth
    answers (`birth.defaults`), kind ``rouh-identity`` (rouh-land `birth/vouch.py`).
 4. **Back at `/shared/in/back`** this Rouh holds the note to everything (`check`): rouh.land's
    signature, the kind, that it is for this Rouh, on one of its own relay names, with the state this

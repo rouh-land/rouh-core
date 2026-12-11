@@ -163,7 +163,9 @@
         none.addEventListener('click', function () { setSilo(row, ''); });
         group.appendChild(none);
       }
-      group.appendChild(el('p', 'pa-hint', 'Mail from or to this address goes in the silo picked here.'));
+      group.appendChild(el('p', 'pa-hint', data && data.me
+        ? 'Mail to or from this address, and what people share with it, goes in the silo picked here.'
+        : 'Mail from or to this address goes in the silo picked here.'));
       return group;
     }
 

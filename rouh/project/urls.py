@@ -662,6 +662,7 @@ urlpatterns = [
     path("api/settings/my-card", mycard.settings_my_card),
     path("api/settings/my-card/search", mycard.search),
     path("api/settings/my-card/emails", mycard.emails),
+    path("api/settings/my-card/land", mycard.land_emails),
     # Discord, Signal and WhatsApp (`rouh/web/chat_apps.py`, task 98 gap G24).
     path("api/chat-apps/signal/register", chat_apps_web.signal_register),
     path("api/chat-apps/signal/verify", chat_apps_web.signal_verify),
