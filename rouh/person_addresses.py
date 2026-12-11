@@ -36,7 +36,7 @@ log = logging.getLogger("rouh.person_addresses")
 #: Where each row comes from, as the row says it.
 ICLOUD, ACCOUNT, ROUH, LAND = "icloud", "account", "rouh", "land"
 SOURCE_WORDS = {ICLOUD: "iCloud card", ACCOUNT: "your Rouh account", ROUH: "known only to Rouh",
-                LAND: "your rouh.land account"}
+                LAND: "added for shares"}
 
 #: A mailbox's state, for the person's own addresses only.
 CONNECTED, RECONNECT, NOT_CONNECTED, ROUHS = "connected", "reconnect", "not_connected", "rouh"

@@ -11646,11 +11646,13 @@ function meEl(tag, cls, text) {
   return el;
 }
 
-function meSaid(text, bad) {
+function meSaid(text, bad, done) {
   var p = $('meCardSaid');
   p.textContent = text || '';
   p.hidden = !text;
   p.classList.toggle('bad', !!bad);
+  // A step done that the person was working towards (a link sent) is said as a result, not as help.
+  p.classList.toggle('done', !!done && !bad);
 }
 
 function meLoad() {
@@ -11696,7 +11698,8 @@ function meLand(body, doing) {
     if (answer.out.apple) ME.data = answer.out;
     if (answer.ok && body.do === 'add') { ME.landTyped = ''; ME.landSilo = ''; }
     meDraw();
-    meSaid(answer.ok ? (answer.out.said || 'Done.') : (answer.out.error || 'Nothing was changed.'), !answer.ok);
+    meSaid(answer.ok ? (answer.out.said || 'Done.') : (answer.out.error || 'Nothing was changed.'), !answer.ok, true);
+    if (answer.ok) { var said = $('meCardSaid'); if (said.scrollIntoView) said.scrollIntoView({ block: 'nearest' }); }
   }).catch(function () {
     ME.busy = false;
     meButtons(true);
@@ -11747,9 +11750,8 @@ function meLandAdd(box, data, land) {
     box.appendChild(part);
     return;
   }
-  part.appendChild(meEl('p', 'settings-help', 'Give people whichever of your addresses fits. Each one you confirm '
-    + 'reaches you here, and what is shared to it lands in its silo. rouh.land only checks the address is yours; '
-    + 'nothing reads its mail.'));
+  part.appendChild(meEl('p', 'settings-help', 'Each address you confirm reaches you here, and what is shared to it '
+    + 'lands in its silo (Work, Personal). rouh.land only checks the address is yours; nothing reads its mail.'));
   var form = /** @type {HTMLFormElement} */ (meEl('form', 'setting-form me-land-form', null));
   form.setAttribute('autocomplete', 'off');
   form.setAttribute('aria-labelledby', 'meLandHead');

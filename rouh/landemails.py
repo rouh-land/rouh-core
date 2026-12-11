@@ -40,8 +40,8 @@ KEPT = "land_emails"
 VERIFIED, WAITING, EXPIRED = "verified", "waiting", "expired"
 STATES = (VERIFIED, WAITING, EXPIRED)
 #: How the page says each.
-SAID = {VERIFIED: "Receives shares", WAITING: "Waiting for you to press the link",
-        EXPIRED: "The link ran out", "": "Not set up for shares"}
+SAID = {VERIFIED: "Receives shares", WAITING: "Receives shares once you press the link emailed to it",
+        EXPIRED: "The link ran out: send it again to receive shares", "": "Not set up for shares"}
 
 
 class Refused(ValueError):

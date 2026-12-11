@@ -4123,6 +4123,11 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 }
 .settings-note { margin: 0; font-size: 13px; color: var(--text); }
 .settings-note.bad, .settings-help.bad { color: var(--bad); }
+.settings-help.done { color: var(--text); font-weight: 600; }
+.settings-help.done::before {
+  content: ""; display: inline-block; width: 5px; height: 10px; margin: 0 9px 2px 3px; vertical-align: middle;
+  border: solid var(--good); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
 /* What a service answered when it refused (an address, headers): broken anywhere, so it never widens the page. */
 .settings-help.evidence { margin: 0; overflow-wrap: anywhere; }
 .settings-say {
