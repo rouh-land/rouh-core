@@ -834,6 +834,11 @@ def exact_database(said: str) -> dict:
 NOT_EXPANDED = "cannot use the migrated copy"
 
 
+#: A default given as a callable that makes an empty value, and the constant the column keeps
+#: instead (`expand_migration`): 0287_watch_again_tags adds JSONFields with default=list.
+EMPTY_DEFAULTS = {"list": "[]", "dict": "{}"}
+
+
 def expand_migration(text: str) -> str | None:
     """A released migration fitted so the code still running can use the database it makes, with
     Django's own view of the schema left exactly the release's; None when there is nothing to fit.
@@ -866,17 +871,24 @@ def expand_migration(text: str) -> str | None:
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "AddField"):
             continue
         field = next((k.value for k in node.keywords if k.arg == "field"), None)
+        if field is None and len(node.args) >= 3:
+            field = node.args[2]  # AddField("model", "name", models.X(...)), as 0310_link_invite_kept has it
         if not isinstance(field, ast.Call):
             continue
         given = {k.arg: k.value for k in field.keywords}
         default = given.get("default")
-        if not isinstance(default, ast.Constant) or default.value is None or "db_default" in given \
-                or (isinstance(given.get("null"), ast.Constant) and given["null"].value is True):
+        if isinstance(default, ast.Constant) and default.value is not None:
+            kept = repr(default.value)
+        elif isinstance(default, ast.Name) and default.id in EMPTY_DEFAULTS:
+            kept = EMPTY_DEFAULTS[default.id]  # a JSONField's default=list or dict: '[]' or '{}' on the column
+        else:
+            continue
+        if "db_default" in given or (isinstance(given.get("null"), ast.Constant) and given["null"].value is True):
             continue
         whole = text[at(node):at(node, True)]
         before = text[at(field):at(default)]
         cut = before.rfind("default")
-        fitted_field = text[at(field):at(field) + cut] + "db_default=" + repr(default.value) + ", " \
+        fitted_field = text[at(field):at(field) + cut] + "db_default=" + kept + ", " \
             + text[at(field) + cut:at(field, True)]
         database = text[at(node):at(field)] + fitted_field + text[at(field, True):at(node, True)]
         edits.append((at(node), at(node, True), "migrations.SeparateDatabaseAndState(\n"
