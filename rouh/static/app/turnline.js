@@ -25,14 +25,18 @@
 
    Open or closed is remembered per reply on this device. A reply from before turns were
    recorded draws what it kept, its decision and its memory, in the same line. The line is off
-   until it is turned on on this device in Settings under Models; the label in place of the dots stays. */
+   until the person turns it on in Anatomy, Meta, This build: one switch of their account, kept by
+   Rouh (`rouh/reply_timeline.py`, Petar, 12 December 2026: "optional, turn on/off from the anatomy
+   somewhere, default off and on for me"). Until then it was a switch of each device under Models.
+   The label in place of the dots stays. */
 import { el } from 'app/helpers.js';
 import { kindOf } from 'app/orb.js';
 import { shared } from 'app/shared.js';
 
-/** Whether the line is drawn on this device: off until it is turned on (Petar, 28 November 2026:
-    "make this OFF by default"). A device that turned it on keeps it, stored as 'on'. */
-var KEY = 'rouh.trace.v1';
+/** This browser's copy of the account's switch, so a page drawn before Rouh answers already
+    shows or hides the line as last known; Rouh's answer (`traceLoad`) is what counts. */
+var KEY = 'rouh.trace.v2';
+var ROUTE = '/api/settings/reply-timeline';
 /** The replies left open on this device, by turn (or exchange), newest last. */
 var OPEN_KEY = 'rouh.tline.open.v1';
 var OPEN_MOST = 300;
@@ -41,9 +45,39 @@ function traceOn() {
   try { return localStorage.getItem(KEY) === 'on'; } catch (e) { return false; }
 }
 
-function traceSet(on) {
+function traceKeep(on) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* this tab only */ }
   traceShowAll();
+}
+
+/** The switch as Rouh keeps it for this account, read once as the page starts. */
+function traceLoad() {
+  if (typeof fetch !== 'function') return Promise.resolve();
+  return fetch(ROUTE, { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) { if (data) traceKeep(data.on === true); })
+    .catch(function () { /* as last known on this device */ });
+}
+
+/** Turned on or off by the person: shown at once, kept by Rouh, put back if it could not be. */
+function traceSet(on) {
+  traceKeep(on);
+  var said = document.getElementById('traceSaid');
+  if (said) said.textContent = 'Saving...';
+  return fetch(ROUTE, {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ on: on }),
+  }).then(function (r) {
+    if (!r.ok) throw new Error('reply-timeline ' + r.status);
+    return r.json();
+  }).then(function (data) {
+    traceKeep(data.on === true);
+    if (said) said.textContent = data.on ? 'Saved. Each reply now starts with its line.' : 'Saved. Replies show no line.';
+  }).catch(function () {
+    traceKeep(!on);
+    if (said) said.textContent = 'That could not be saved. Try again in a moment.';
+  });
 }
 
 /** Every line on the page shown or hidden, as the switch says. */
@@ -52,6 +86,8 @@ function traceShowAll() {
   document.documentElement.classList.toggle('trace-off', !on);
   var sw = document.getElementById('traceSwitch');
   if (sw) sw.setAttribute('aria-checked', String(on));
+  var state = document.getElementById('traceState');
+  if (state) state.textContent = on ? 'On' : 'Off';
 }
 
 function openKeys() {
@@ -1214,4 +1250,4 @@ function tick(box) {
   }, 200);
 }
 
-export { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove, traceOn, traceSet, traceShowAll };
+export { lineFor, onRecall, onRedo, recallDraw, routeDraw, traceDraw, traceMove, traceLoad, traceOn, traceSet, traceShowAll };

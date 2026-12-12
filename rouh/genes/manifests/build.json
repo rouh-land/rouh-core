@@ -1,7 +1,7 @@
 {
   "id": "build",
-  "name": "This build",
-  "title": "This build: which conversation this is, and which version and commit of Rouh answers it, with the day it was committed",
+  "name": "This build and debugging",
+  "title": "Debugging: show the time, cost and memory look-ups at the top of each reply; and which version of Rouh answers this conversation",
   "aliases": [
     "version",
     "build",
@@ -10,7 +10,12 @@
     "session id",
     "chat id",
     "which version",
-    "revision"
+    "revision",
+    "debug",
+    "debugging",
+    "timing",
+    "timeline",
+    "reply timeline"
   ],
   "group": "machine",
   "route": "/anatomy/meta/build",

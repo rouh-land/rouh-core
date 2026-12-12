@@ -1221,6 +1221,8 @@ button { font: inherit; color: inherit; }
 .ou-rcost { color: var(--text); font-weight: 600; }
 .ou-callsbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 26px; }
 .ou-callsbar .ou-hint { margin: 0; }
+.ou-replyline { margin-top: 12px; }
+.ou-replyline a { color: var(--accent); }
 /* The calls: one button each, a table on a desk and a card on a phone. */
 .ou-call {
   appearance: none; width: 100%; cursor: pointer; text-align: left; font: inherit; color: inherit; margin: 0;
@@ -6262,6 +6264,12 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    everything in Details. The same component at every width (V1). */
 .transcript { container-type: inline-size; }
 .trace-off .tline { display: none; }
+/* Anatomy, Meta, This build and debugging: what the reply line looks like, beside its switch. */
+.trace-sample {
+  margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere;
+}
+#traceSaid:empty { display: none; }
 /* The orb's twig colours (ORB_PAL in app/orb.js), and its own for model requests and for Synapse. */
 :root {
   --tl-model: #5ea8ff; --tl-synapse: var(--mem-mid);

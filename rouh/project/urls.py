@@ -61,6 +61,7 @@ from rouh.web import notifications as notifications_web
 from rouh.web import synapse as synapse_web
 from rouh.web import actions as actions_web
 from rouh.web import handholding as handholding_web
+from rouh.web import reply_timeline as reply_timeline_web
 from rouh.web import (apple, assets, auth, boxes, brief, changes as changes_web, clock, cloudflare, comments, control,
                       decisions, defaults,
                       definitions,
@@ -637,6 +638,7 @@ urlpatterns = [
     path("api/models/vote", defaults.models_vote),
     path("api/settings/signatures", signatures.settings_signatures),
     path("api/settings/made-by", signatures.settings_made_by),
+    path("api/settings/reply-timeline", reply_timeline_web.settings_reply_timeline),
     path("api/settings/google", google.settings_google),
     path("api/settings/google/client", google.save_client),
     path("api/settings/google/client/remove", google.remove_client),

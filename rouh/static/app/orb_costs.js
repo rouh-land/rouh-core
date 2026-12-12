@@ -516,6 +516,16 @@ function ouPaintLevel(u) {
   all.appendChild(see);
   all.appendChild(el('span', 'ou-hint', 'Each call with its tokens, cost and what started it.'));
   body.appendChild(all);
+  // Where the person comes looking for one reply's time and cost: the switch that shows them on
+  // every reply (Anatomy, Meta, This build and debugging, `rouh/reply_timeline.py`).
+  var each = el('p', 'ou-hint ou-replyline');
+  each.appendChild(document.createTextNode('To see the time and cost of every reply in the chat, '));
+  var to = /** @type {HTMLAnchorElement} */ (el('a', '', 'turn on the line on each reply'));
+  to.href = '/anatomy/meta/build';
+  to.addEventListener('click', ouLeave);
+  each.appendChild(to);
+  each.appendChild(document.createTextNode('.'));
+  body.appendChild(each);
 }
 
 /* ---- the side column: what the numbers leave out ---------------------------

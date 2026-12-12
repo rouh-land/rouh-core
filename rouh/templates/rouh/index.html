@@ -3702,19 +3702,6 @@ with {% asset %}, which gives it its hashed address.
             </section>
               </div>
             </details>
-            {% comment %} The line at the top of each reply and its timeline (app/turnline.js): on
-                 this device, off until it is turned on here (Petar, 28 November 2026: "make this OFF by
-                 default"; it was on by default from 23 October). The label in place of the dots stays. {% endcomment %}
-            <section class="setting-card" aria-labelledby="traceHead">
-              <div class="models-head">
-                <h4 id="traceHead">Timeline in each reply</h4>
-                <button id="traceSwitch" class="gt-switch models-auto" type="button" role="switch"
-                        aria-checked="false" aria-labelledby="traceHead">
-                  <span class="gt-switch-track" aria-hidden="true"><span class="gt-switch-knob"></span></span>
-                  <span class="gt-switch-label">On this device</span>
-                </button>
-              </div>
-            </section>
           </div>
 
           <div class="settings-section" data-section="voice" hidden>
@@ -4122,6 +4109,25 @@ with {% asset %}, which gives it its hashed address.
                 <div><dt>Version</dt><dd class="mono"><span id="verNum">{{VERSION}}</span> <span id="verRev">{{REVISION}}</span></dd></div>
                 <div><dt>Committed</dt><dd class="mono" id="verWhen" title="{{BUILD_DETAIL}}">{{BUILD_DETAIL}}</dd></div>
               </dl>
+            </section>
+            {% comment %} Debugging: the timing and memory line at the top of each reply and its
+                 timeline (app/turnline.js). One switch of the account, kept by Rouh
+                 (`rouh/reply_timeline.py`), off until it is turned on here (Petar, 12 December 2026:
+                 "optional, turn on/off from the anatomy somewhere, default off"). Under Models, and
+                 per device, from 28 November until then. {% endcomment %}
+            <section class="setting-card" aria-labelledby="traceHead">
+              <div class="models-head">
+                <h4 id="traceHead">Time, cost and memory on each reply</h4>
+                <button id="traceSwitch" class="gt-switch models-auto" type="button" role="switch"
+                        aria-checked="false" aria-labelledby="traceHead" aria-describedby="traceWhat">
+                  <span class="gt-switch-track" aria-hidden="true"><span class="gt-switch-knob"></span></span>
+                  <span class="gt-switch-label" id="traceState">Off</span>
+                </button>
+              </div>
+              <p class="settings-help" id="traceWhat">For debugging. On, every reply starts with one grey line like this, and pressing it opens each step's timing:</p>
+              <p class="trace-sample" aria-hidden="true">2.4 s &middot; 12k in / 300 out tokens &middot; $0.03 this reply</p>
+              <p class="settings-help">It shows how long the reply took, what it cost, which model answered and what Rouh looked up in its memory. Only you see it, on every device you sign in on.</p>
+              <p class="settings-help" id="traceSaid" role="status" aria-live="polite"></p>
             </section>
           </div>
 

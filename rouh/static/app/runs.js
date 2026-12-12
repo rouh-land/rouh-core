@@ -23,7 +23,7 @@ import { detachAsk } from 'app/search.js';
 import { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrIsTasksOwn, addrOf, addrOfFolder, addrPlaceLink, addrRead,
   addrTouch } from 'app/address.js';
 import { tryThis } from 'app/welcome.js';
-import { traceOn, traceSet, traceShowAll } from 'app/turnline.js';
+import { traceLoad, traceOn, traceSet, traceShowAll } from 'app/turnline.js';
 import { accountMenu, canvasAwayIfBare, canvasIsWanted, chatIsWanted, chatOnScreen, chatPutAway, growInput, input, narrow,
   ownName, screenHeight, setPane, sidebarDone, tasksHold, tasksTakeChat } from 'app/controls.js';
 import { dragHasFiles, drawTurnFiles } from 'app/attachments.js';
@@ -11428,9 +11428,10 @@ $('shareCompareDay').addEventListener('change', function () {
   modelsSave({ which: 'compare', per_day: Number(/** @type {HTMLSelectElement} */ ($('shareCompareDay')).value) });
 });
 
-/* The line at the top of each reply, on this device (app/turnline.js). */
+/* The timing and memory line at the top of each reply, the account's own switch (app/turnline.js). */
 $('traceSwitch').addEventListener('click', function () { traceSet(!traceOn()); });
 traceShowAll();
+traceLoad();
 
 $('modelsBar').addEventListener('input', function () {
   $('modelsBarVal').textContent = /** @type {HTMLInputElement} */ ($('modelsBar')).value + '%';
