@@ -1273,7 +1273,17 @@ def brief(row: dict, work: Path) -> dict:
             # Taken by git before this job, byte for byte or as the change's own lines: never edit these.
             "already_in_place": {"copied_exactly_from_the_release": row.get("in_place_exact", []),
                                  "merged_by_git": row.get("in_place_merged", []),
-                                 "copied_whole_never_shown_as_text": sorted(whole)},
+                                 "copied_whole_never_shown_as_text": sorted(whole),
+                                 # Ilina's Rouh, 12 December 2026: three adapting jobs for 1a83d796 read
+                                 # "already in place" as already in the code before, marked its security
+                                 # part not applicable, and every proof failed on the code before it.
+                                 "what_this_means": (
+                                     "These files are part of this change, put in place for you; they are not in "
+                                     "this Rouh's code before the change, which is where the protected core runs "
+                                     "your proof first. A hole this change closes through them is closed by this "
+                                     "change: the proof must show it open before (vulnerable true, exit 1) and "
+                                     "closed after. Set not_applicable only when the code before this change is "
+                                     "already safe, and then the same checks must pass before and after.")},
             "files_to_adapt": row.get("to_adapt", row["files"])}
 
 
