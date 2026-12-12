@@ -383,6 +383,7 @@ urlpatterns = [
     path("api/task-docs/attach", meeting_attach_web.attach),
     # Evolution: Parameters and Mutations (`rouh/web/evolution.py`, `rouh/evolution.py`).
     path("api/evolution/parameters", evolution_web.parameters),
+    path("api/evolution/night-preview", evolution_web.night_preview),
     path("api/evolution/mutations", evolution_web.mutations),
     # Every change to Rouh's code, Mutations' first view (`rouh/web/everychange.py`).
     path("api/evolution/changes", everychange_web.listing),

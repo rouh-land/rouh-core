@@ -101,54 +101,12 @@ KINDS: tuple[str, ...] = ("invisible", "shows_up", "ask_for", "changes_work")
 KIND_NAMES = {"invisible": "Invisible", "shows_up": "Shows up by itself",
               "ask_for": "You ask for it", "changes_work": "Changes how you work"}
 KIND_SAID = {"invisible": "Works in the background; you notice only that things are better.",
-             "shows_up": ("Pops up by itself, like a notice. Rouh builds none of these at night any "
-                          "more: you asked for fewer notifications on 11 December. Any you set here are "
-                          "built as \u201cYou ask for it\u201d or \u201cInvisible\u201d instead."),
+             "shows_up": "Appears in a place you already look: the brief, a decision, a chat.",
              "ask_for": "Does nothing until you say or press something.",
              "changes_work": "Changes how you handle something, often with other people."}
 #: Parameters' limits: genes a night, and the proposal's starting night (page 11's typical night).
 MOST = 20
-DEFAULTS = {"total": 10, "invisible": 5, "shows_up": 0, "ask_for": 4, "changes_work": 1}
-#: No new notifications (Petar, 11 December 2026, of the fifteen "says so, with Fix it" pop-ups the
-#: nights had built and switched on: "I suddenly ended up having too many notifications all the time
-#: and I don't like that. I am fighting to get less notifications, not more. so I am very resistant
-#: to those fixes and suggestions"). The standing rule, for the nightly feature run (task 94) and every
-#: group of genes it builds, the build-Rouh-faster ones included: it never builds a gene that shows a
-#: notification or pop-up by itself (`without_pop_ups` moves Tuning's "shows up by itself" to the
-#: kinds that never show anything unasked), a gene that shows anything by itself is registered off
-#: and stays off until his own Keep (`register`, `QUIET_KINDS`), and no new kind of notification is
-#: added to his Rouh without his explicit yes. Tools he opens himself, and quiet additions to a run's
-#: brief, are still fine.
-QUIET_RULE = (
-    "**No new notifications.** ‹Owner›, 11 December 2026: \"I suddenly ended up having too many "
-    "notifications all the time and I don't like that. I am fighting to get less notifications, not "
-    "more.\" So, as a standing rule for this run and every group of genes it builds (the "
-    "build-Rouh-faster ones included): never build a gene that shows a notification, a pop-up, a "
-    "banner, a toast, a badge, a red dot, a message, a decision or a line in the brief by itself. Never "
-    "turn one on, and never add a new kind of notification to ‹his› Rouh: that needs ‹his› explicit yes, "
-    "in ‹his› own words, and a night never has it. What is still fine: tools ‹he› opens ‹himself› (a menu "
-    "item, a button, a page, a command; kind `ask_for`), quiet additions to a run's brief and other work "
-    "that shows nothing (kind `invisible`), and changes to how ‹he› works that wait for ‹his› press. A gene "
-    "that shows anything by itself is registered with kind `shows_up`, never as another kind, and Rouh "
-    "then keeps it off until ‹he› presses Keep in Mutations.")
-#: The kinds that show something to the person unasked: registered off, never on before his Keep.
-QUIET_KINDS = ("shows_up",)
-#: Where the moved "shows up by itself" go, in turn: the kinds that show nothing unasked.
-QUIET_TO = ("ask_for", "invisible")
-
-
-def without_pop_ups(p: dict) -> dict:
-    """What a night is asked to build, with no gene that shows up by itself: Tuning's number of those
-    goes, one at a time, to You ask for it and Invisible, so the night's total stays his. `moved`
-    says how many moved."""
-    p = dict(p or {})
-    moved = max(0, int(p.get("shows_up") or 0))
-    p["shows_up"] = 0
-    for i in range(moved):
-        k = QUIET_TO[i % len(QUIET_TO)]
-        p[k] = int(p.get(k) or 0) + 1
-    p["moved"] = int(p.get("moved") or 0) + moved
-    return p
+DEFAULTS = {"total": 10, "invisible": 4, "shows_up": 3, "ask_for": 2, "changes_work": 1}
 #: Offers at the moment.
 OFFERS_A_DAY = 3
 TRIES = 2
@@ -187,7 +145,7 @@ UNUSED = ("off_disuse",)
 OFF = FAILED + ("replaced",)
 STATES = REVIEW + IN_ROUH + OFF
 STATE_NAMES = {
-    "candidate": "Off until you keep it", "review_on": "On trial", "later": "On trial",
+    "candidate": "On trial", "review_on": "On trial", "later": "On trial",
     "mutation": "On trial", "booked": "On trial", "trial": "On trial",
     "kept": "Passed", "off": "Turned off", "off_disuse": "Not used in its trial", "rejected": "Rejected",
     "removing": "Rejected, its code being taken out",
@@ -485,6 +443,82 @@ def guide_block(who, task: str) -> str:
             "<guidance>\n" + text + "\n</guidance>\n")
 
 
+# --- The nightly run's instructions ----------------------------------------------------------------
+#
+# Petar, 12 December 2026: "I don't think you should be controlling the nightly run like that - I don't
+# know what you have set and I can't modify it. all instructions for nightly run should be in the prompt
+# box that we have, don't you think? or a system prompt box?" So what the night follows is shown on
+# Tuning, whole, beside the guiding prompt, and is his to change there. Until he changes it, it is the
+# standard: the task's run.md where the installation keeps one (`nightly_feature.task_folder`), else the
+# built-in `rouh/nightly_feature_run.md`. Once saved, his text is given whole to every night in their
+# place (`nightly_feature.brief_for`). The rest of the night's brief (the tools, Tuning's numbers, his
+# answers, ideas) is shown read-only beside it (`nightly_feature.preview`).
+
+NIGHT_MOST = 60000
+
+
+def night_standard() -> tuple[str, str]:
+    """(the standard instructions, where they are read from, in words)."""
+    from . import nightly_feature
+    from .config import config
+
+    folder = nightly_feature.task_folder()
+    if folder:
+        path = Path(config.assistant_repo or "") / folder / "run.md"
+        try:
+            return path.read_text(encoding="utf-8"), f"the task's run.md ({folder})"
+        except OSError:
+            log.exception("the task's run.md could not be read; showing the built-in instructions")
+    return nightly_feature.built_in(), "Rouh's built-in instructions"
+
+
+def night(who) -> dict:
+    """The nightly run's instructions: {"text", "start", "from", "updated_at", "by"}. `start` is true
+    while they are still the standard ones, never saved by anybody."""
+    row = _models().EvolutionSetting.objects.filter(**_whose(who)).first() if who is not None else None
+    if row is None or row.night is None:
+        text, src = night_standard()
+        return {"text": text, "start": True, "from": src, "updated_at": None, "by": ""}
+    return {"text": row.night, "start": False, "from": "yours, saved in Tuning", "updated_at": row.night_at,
+            "by": row.night_by}
+
+
+def night_own(who) -> str:
+    """The person's own instructions for the night, "" while the standard ones apply."""
+    try:
+        got = night(who)
+    except Exception:  # noqa: BLE001 - the night still follows the standard ones
+        log.exception("the nightly run's instructions could not be read")
+        return ""
+    return "" if got["start"] else str(got["text"] or "")
+
+
+def put_night(who, text, *, by: str = "") -> dict:
+    """Keep new instructions for the nightly run, saved at once. None puts the standard ones back."""
+    if text is not None and not isinstance(text, str):
+        raise Refused("The nightly run's instructions are text.")
+    if text is not None:
+        text = text.replace("\r\n", "\n").strip()
+        if not text:
+            raise Refused("Empty instructions would leave the night with nothing to follow; "
+                          "Back to the standard puts the standard ones back.")
+        if len(text) > NIGHT_MOST:
+            raise Refused(f"The instructions are {len(text):,} characters; they can be at most {NIGHT_MOST:,}.")
+        if text == night_standard()[0].strip():
+            text = None  # the same words as the standard: keep following the standard
+    m = _models()
+    fields = {"night": text, "night_at": _now(), "night_by": _cut(by, 120)}
+    row = m.EvolutionSetting.objects.filter(**_whose(who)).first()
+    if row is None:
+        m.EvolutionSetting.objects.create(**_whose(who), **{k: DEFAULTS[k] for k in DEFAULTS},
+                                          updated_at=_now(), by="", history=[], **fields)
+    else:
+        m.EvolutionSetting.objects.filter(id=row.id, **_whose(who)).update(**fields)
+    log.info("nightly run's instructions for %s/%s: %s", who.org_id, who.user_id,
+             "the standard" if text is None else f"{len(text)} characters")
+    return night(who)
+
+
 def schedule(who) -> dict:
     """When the next night reads Parameters: the nightly run's row on Clockwork, as it stands."""
     from . import clock, nightly_feature, reminders
@@ -513,11 +547,8 @@ def nightly_brief(who, night_number: int | None = None, asks: dict | None = None
     """The part of the night's brief that says what to build: Parameters (or `asks`, what the night
     asks instead, `nightly_feature.first_nights`), and the mutation requests to build whatever
     Parameters says. Marks those requests as taken by this night."""
-    p = without_pop_ups(asks or parameters(who))
-    lines = ["", "## What Tuning asks for tonight (Evolution, Tuning)", "", QUIET_RULE, ""]
-    if p.get("moved"):
-        lines += [f"Tuning asks for {p['moved']} that show up by itself; by the rule above they are "
-                  "moved to You ask for it and Invisible, and the numbers below already say so.", ""]
+    p = asks or parameters(who)
+    lines = ["", "## What Tuning asks for tonight (Evolution, Tuning)", ""]
     if p["total"] == 0:
         lines += ["‹Owner› has set 0 genes a night: **building is paused**. Build no new genes tonight. "
                   "Still do run.md section 1 (‹his› edits, comments and answers) and build every "
@@ -538,9 +569,8 @@ def nightly_brief(who, night_number: int | None = None, asks: dict | None = None
                   "with `nightly_short`."]
     lines += ["", "Register every gene with `nightly_gene` (run.md section 8): its card, its "
               "original gene, what its mutated version for us did in the test world, and its "
-              "switch. Rouh switches it on at once and starts its trial (but a gene of kind "
-              "`shows_up` stays off until ‹owner› keeps it), runs the mutation "
-              "check, and lists it in Mutations. Do not ask "
+              "switch. Rouh switches it on at once and starts its trial, runs the mutation "
+              "check, and lists it On trial in Mutations. Do not ask "
               "`nightly_decision` for a night that registered genes: every gene is on by "
               "default and its trial decides by itself. The night's caps are unchanged however many "
               "genes it builds: at most 100 dollars and two sign-ups in all."]
@@ -1267,20 +1297,12 @@ def register(who, night, args: dict, *, own=None) -> str:
         fields["builds_on"] = fields["builds_on"] or f"{parent.name}, version {parent.version}"
         fields["changed"] = fields["changed"] or f"Built from your words: “{mutation.words}”"
     version = parent.version + 1 if parent is not None else 1
-    # It shows something by itself: off until his own Keep, never on by default (QUIET_RULE). A
-    # version of a gene he already has on keeps it on; anything else waits, off, as a candidate.
-    quiet = False
-    if switch and kind in QUIET_KINDS:
-        quiet = not switches.register(switch, name, org_id=str(who.org_id), on=False,
-                                      why=f"{by.lower()}: off until you keep it")["on"]
     existing = m.MutationsGene.objects.filter(**_whose(who), key=key, version=version).first()
     if existing is not None and (existing.night != night_number
                                  or (own is not None and existing.mutation_id != own.id)):
         raise Refused(f"Version {version} of {key!r} is already built"
                       + (f", by night {existing.night}" if existing.night else "") + "; name another.")
     if existing is not None:
-        if quiet and existing.state == "trial":
-            fields = {**fields, "state": "candidate", "trial_started_at": None}
         m.MutationsGene.objects.filter(id=existing.id).update(**fields)
         g = m.MutationsGene.objects.get(id=existing.id)
         said = "changed"
@@ -1288,8 +1310,8 @@ def register(who, night, args: dict, *, own=None) -> str:
         now = _now()
         g = m.MutationsGene.objects.create(
             **_whose(who), key=key, version=version, parent_id=parent.id if parent else None,
-            mutation_id=mutation.id if mutation else None, state="candidate" if quiet else "trial",
-            trial_started_at=None if quiet else now, made_at=now, **fields)
+            mutation_id=mutation.id if mutation else None, state="trial", trial_started_at=now,
+            made_at=now, **fields)
         t = _next_trial(g)
         m.MutationsGene.objects.filter(id=g.id).update(trial=t)
         g.trial = t
@@ -1299,13 +1321,8 @@ def register(who, night, args: dict, *, own=None) -> str:
                detail=f"Built by {by[0].lower() + by[1:]}" + (f" as version {version}, from mutation "
                                                               f"request {mutation.id}" if mutation else "")
                + f". Mutation check: {check['said']}")
-        if quiet:
-            record(g, "verdict", by="rouh", at=now,
-                   detail="It shows something by itself, so it is off until you keep it, and no trial "
-                          "runs before your Keep (you asked for fewer notifications, 11 December 2026).")
-        else:
-            record(g, "trial_started", by="rouh", at=now,
-                   detail=f"On by default: its trial of {t['days']} days started, {_needed_words(t)} pass it.")
+        record(g, "trial_started", by="rouh", at=now,
+               detail=f"On by default: its trial of {t['days']} days started, {_needed_words(t)} pass it.")
         _replace_parent(who, g)
         said = "registered"
     if switch and g.state == "trial":
@@ -1319,19 +1336,15 @@ def register(who, night, args: dict, *, own=None) -> str:
                    data={"mutation": mutation.id, "gene": g.id},
                    detail=f"Version {version} was built from your words: “{mutation.words}”.")
         _tell(who, title=f"Your mutation of {name} is built",
-              body=f"{by} built version {version} from your words. "
-                   + ("It shows something by itself, so it is off until you keep it, in place "
-                      if g.state == "candidate" else "It is on, on trial, in place ")
-                   + "of the version before.",
+              body=f"{by} built version {version} from your words. It is on, on trial, in place "
+                   "of the version before.",
               link=f"/evolution/mutations/gene/{g.id}", key=f"gene-mutation-built-{mutation.id}")
     _poke(who)
     _logged(who, g)
     flag = " It is FLAGGED: " + check["said"] if check["status"] == "mutated" else ""
-    off = g.state == "candidate"
-    return (f"Gene {g.id} “{name}” ({KIND_NAMES[kind]}) is {said} in Mutations, "
-            + ("off until ‹owner› keeps it, because it shows up by itself" if off else "on trial")
-            + f"{', version ' + str(version) if version > 1 else ''}"
-            + (f"; its switch {switch} is {'off' if off else 'on'}." if switch else ".")
+    return (f"Gene {g.id} “{name}” ({KIND_NAMES[kind]}) is {said} in Mutations, on trial"
+            f"{', version ' + str(version) if version > 1 else ''}"
+            + (f"; its switch {switch} is on." if switch else ".")
             + f" Mutation check: {check['status']}.{flag}")
 
 
@@ -1682,9 +1695,6 @@ def answer(who, gene_id, what: str, *, at: float | None = None,
     by = "person"
     if g.state in ("removed", "removing", "replaced"):
         raise Refused(f"{name} is {STATE_NAMES[g.state].lower()}, so there is nothing to change.")
-    if what == "turn_on" and g.state == "candidate":
-        # Off until he keeps it (QUIET_RULE): his own Turn it on is that Keep.
-        what = "keep"
 
     def switch(on: bool, why: str) -> None:
         if g.switch:
@@ -1744,8 +1754,6 @@ def answer(who, gene_id, what: str, *, at: float | None = None,
         # goes on as it is, and it moves to On trial. Nothing about its trial changes.
         if g.state != "trial" and g.state not in REVIEW:
             raise Refused(f"{name} is not on trial; Restart trial starts one.")
-        if g.state == "candidate":
-            raise Refused(f"{name} is off until you keep it; Keep turns it on.")
         m.MutationsGene.objects.filter(id=g.id, **_whose(who)).update(
             answered_at=now, updated_at=now, reviewed_at=now, reviewed_as="kept_in_trial")
         record(g, "kept_in_trial", by=by, detail="Kept in trial: its trial goes on as it is.",

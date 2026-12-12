@@ -44,6 +44,11 @@ class EvolutionSetting(models.Model):
     guide = models.TextField(null=True, blank=True)
     guide_at = models.FloatField(null=True, blank=True)
     guide_by = models.TextField(blank=True, default="")
+    #: The nightly run's instructions (Petar, 12 December 2026), in the person's words, given whole
+    #: to every night. Null is never set, which reads as the standard ones (`evolution.night`).
+    night = models.TextField(null=True, blank=True)
+    night_at = models.FloatField(null=True, blank=True)
+    night_by = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "evolution_settings"

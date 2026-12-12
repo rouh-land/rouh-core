@@ -385,6 +385,7 @@
     ui.when = el('p', 'evo-when' + (j.schedule && j.schedule.paused ? ' paused' : ''), j.schedule ? j.schedule.line : '');
     wrap.appendChild(ui.when);
     drawGuide(wrap, j);
+    drawNight(wrap, j);
     var form = el('div', 'evo-params');
     ui.total = slider('Genes a night', d.total, most,
       '0 pauses the night’s building. Moving this spreads the total over the kinds in the proportions you last set.',
@@ -517,6 +518,125 @@
         said.hidden = false;
         refresh();
       });
+    });
+    refresh();
+    wrap.appendChild(box);
+  }
+
+  /* The nightly run's instructions (`evolution.night`, Petar, 12 December 2026: "all instructions for
+     nightly run should be in the prompt box that we have"): what every night follows, shown whole and
+     his to change. Until he saves his own they are the standard ones; Back to the standard puts those
+     back. Below, read only, is everything else the next night is told (`nightly_feature.preview`). */
+  function drawNight(wrap, j) {
+    if (!j.night) { return; }
+    var box = el('fieldset', 'evo-params evo-drafts evo-guide evo-night');
+    var leg = el('legend', 'evo-slide-name');
+    var lab = el('label', null, 'Nightly run instructions');
+    lab.htmlFor = 'evoNight';
+    leg.appendChild(lab);
+    box.appendChild(leg);
+    var hint = el('p', 'evo-hint', 'What the nightly run follows every night, word for word. ' +
+      'Change any line, or add a rule at the end, and save: the next night follows your words. The rest of what a night is told is below.');
+    hint.id = 'evoNightHint';
+    box.appendChild(hint);
+    var ta = el('textarea', 'evo-guide-text evo-night-text');
+    ta.id = 'evoNight';
+    ta.rows = 14;
+    ta.maxLength = j.night_most || 60000;
+    ta.spellcheck = false;
+    ta.setAttribute('aria-describedby', 'evoNightHint');
+    ta.value = j.night.text || '';
+    // Save and its state sit above the box, beside the heading, so a long text never hides them.
+    var top = el('div', 'evo-night-top');
+    box.appendChild(top);
+    box.appendChild(ta);
+    // The box grows with its text, so the page scrolls and never a small window inside it.
+    function fit() { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+    requestAnimationFrame(fit);
+    ta.addEventListener('focus', fit);
+    window.addEventListener('resize', function () { if (ta.isConnected) { fit(); } });
+    var said = el('p', 'evo-said');
+    said.setAttribute('role', 'status');
+    said.hidden = true;
+    var acts = el('div', 'evo-acts');
+    var save = button('ctl small primary', 'Save instructions');
+    var undo = button('ctl small', 'Undo changes');
+    var back = button('ctl small', 'Back to the standard');
+    var state = el('span', 'evo-state');
+    acts.appendChild(save);
+    acts.appendChild(undo);
+    acts.appendChild(back);
+    acts.appendChild(state);
+    top.appendChild(acts);
+    top.appendChild(said);
+    var more = el('details', 'evo-night-more');
+    var sum = el('summary', null, 'Show everything else tonight’s run is told');
+    more.appendChild(sum);
+    more.appendChild(el('p', 'evo-hint', 'Read only: Rouh puts this together from your settings on this page and your answers in Mutations.'));
+    var rest = el('pre', 'evo-night-rest');
+    rest.tabIndex = 0;
+    rest.setAttribute('aria-label', 'Everything else tonight’s run is told, read only');
+    rest.textContent = 'Reading it…';
+    more.appendChild(rest);
+    var read = false;
+    more.addEventListener('toggle', function () {
+      if (!more.open || read) { return; }
+      read = true;
+      call('/night-preview').then(function (b) {
+        if (!b) { return; }
+        rest.textContent = b.text || 'Nothing else: the night is told only the instructions above.';
+      }, function (err) {
+        read = false;
+        rest.textContent = 'It could not be read just now: ' + String((err && err.message) || err) + ' Close and open this to try again.';
+      });
+    });
+    box.appendChild(more);
+    var busy = false, sure = false;
+    function saved() { return (R.params.night && R.params.night.text) || ''; }
+    function lines(t) { return t.trim() ? t.trim().split('\n').length : 0; }
+    function refresh() {
+      var changed = ta.value.trim() !== saved().trim();
+      var n = R.params.night || {};
+      save.textContent = busy ? 'Saving…' : sure ? 'Save anyway' : 'Save instructions';
+      save.disabled = busy || !changed || !ta.value.trim();
+      undo.disabled = busy || !changed;
+      back.hidden = !!n.start;
+      back.disabled = busy;
+      var gone = lines(saved()) - lines(ta.value);
+      state.textContent = sure ? 'This removes ' + gone + ' of ' + lines(saved()) + ' lines. Save anyway, or Undo changes to get them back.'
+        : changed ? 'Not saved yet: the night follows what is saved.'
+        : n.start ? 'The standard instructions (' + (n.from || 'Rouh’s') + '): you have not changed them.'
+        : 'Yours' + (n.by ? ', saved by ' + n.by : '') + '.';
+    }
+    function put(value, done) {
+      busy = true; refresh();
+      call('/parameters', { night: value }).then(function (got) {
+        busy = false;
+        if (!got) { refresh(); return; }
+        R.params.night = got.night;
+        ta.value = got.night.text || '';
+        fit();
+        said.textContent = done(got.night);
+        said.hidden = false;
+        refresh();
+      }, function (err) {
+        busy = false;
+        said.textContent = String((err && err.message) || err);
+        said.hidden = false;
+        refresh();
+      });
+    }
+    ta.addEventListener('input', function () { said.hidden = true; sure = false; fit(); refresh(); });
+    undo.addEventListener('click', function () { ta.value = saved(); said.hidden = true; sure = false; fit(); refresh(); ta.focus(); });
+    save.addEventListener('click', function () {
+      // A save that takes out most of the instructions is said first, and saved on a second press.
+      var before = lines(saved());
+      if (!sure && before >= 10 && lines(ta.value) < before / 2) { sure = true; refresh(); return; }
+      sure = false;
+      put(ta.value, function (n) { return n.start ? 'Saved: they are the standard ones again.' : 'Saved. The next night follows these.'; });
+    });
+    back.addEventListener('click', function () {
+      put(null, function () { return 'The standard instructions are back. The next night follows them.'; });
     });
     refresh();
     wrap.appendChild(box);

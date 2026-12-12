@@ -31,8 +31,7 @@ Any switch is also turned with
 "says so, with Fix it" notices: "whatever I like should stay only for me and my creator Rouh, not
 for the Rouh instances of other people." So the switches of those genes (`GENES` in every
 `rouh/build_*.py`, `creator_only`) are off wherever nobody wrote them, on every Rouh but the
-Creator Rouh (the preset Creator Rouh, `lean.preset`), a fresh install included; since 11 December
-2026 (`evolution.QUIET_RULE`) an unwritten one reads off on the Creator Rouh too, without being written: the first read
+Creator Rouh (the preset Creator Rouh, `lean.preset`), a fresh install included: the first read
 there writes the switch off, with its title, so its owner finds it under Other switches and can
 turn it on. A switch already written is never changed, on any Rouh, so the Creator Rouh's stay as
 Petar left them. While the preset cannot be told yet, such a switch reads off and nothing is written.
@@ -160,10 +159,7 @@ def _creator_default(org: str, name: str) -> bool:
         log.exception("whether %s is the Creator Rouh could not be told; %s reads off", org, name)
         return False
     if preset == "creator":
-        # Off on the Creator Rouh too since 11 December 2026: a gene that shows something by itself
-        # is never on before the owner's own Keep (`evolution.QUIET_RULE`). Every one there is
-        # written already, so this changes none of them; it holds a new one off until registered.
-        return False
+        return True
     if preset is None:
         return False
     try:

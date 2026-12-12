@@ -63,8 +63,7 @@ run is given first. The Report in the morning brief says what the night did, fro
 reminder row's line (`said`).
 
 **A new Rouh's first nights** (task 197, step 197-12, 1 December 2026). While Tuning is still the
-proposal's, nights 1 and 2 build one gene the owner opens themselves (one that shows up by itself until 11
-December 2026, `evolution.QUIET_RULE`), from what the owner said or did, and
+proposal's, nights 1 and 2 build one gene that shows up by itself, from what the owner said or did, and
 write its card for the owner (`first_nights`, `first_nights_brief`), not ten genes nobody asked for.
 The morning after each of a person's first seven nights that built something, the main screen says
 what each gene does, why it was built and where to find it, with Keep it and Turn it off, once
@@ -394,7 +393,7 @@ def first_run(who) -> dict | None:
 #: first night of an Rouh nobody has used yet spent the owner's key on genes they never meet, and its
 #: morning said only "built all 10 genes; they are New in Mutations".
 FIRST_TARGET_NIGHTS = 2
-FIRST_TARGET = {"ask_for": 1}
+FIRST_TARGET = {"shows_up": 1}
 #: A person's first nights end with a morning that says what each built, why and how to undo it,
 #: once, on the main screen (`morning`, `app/nightly_first.js`); after these it is Mutations' to say.
 MORNING_NIGHTS = 7
@@ -404,8 +403,7 @@ MORNING_SEEN = "nightly_morning_seen"
 
 def first_nights(params: dict, number: int) -> dict:
     """What a night asks for: Tuning's own numbers, except on a new Rouh's first two nights while Tuning
-    is still the proposal's, when it is one gene the owner opens themselves (never one that shows up by
-    itself since 11 December 2026, `evolution.QUIET_RULE`)."""
+    is still the proposal's, when it is one gene that shows up by itself."""
     if number <= FIRST_TARGET_NIGHTS and (params or {}).get("default"):
         kinds, _ = _kinds()
         return {**{k: int(FIRST_TARGET.get(k, 0)) for k in kinds}, "total": sum(FIRST_TARGET.values()),
@@ -418,9 +416,8 @@ def first_nights_brief(number: int) -> str:
     return "\n".join([
         "", f"## A new Rouh: night {number} of its first {FIRST_TARGET_NIGHTS}", "",
         "‹Owner› has had this Rouh only a short while and has never changed Tuning, so tonight builds "
-        "**one gene ‹he› opens ‹himself›** (kind `ask_for`), in a place ‹he› already uses (a page, a menu, "
-        "a button), so the first thing ‹he› meets tomorrow is Rouh having built something for ‹him›. Never a "
-        "notification or a pop-up, nor anything that shows up by itself (the rule No new notifications, above). "
+        "**one gene that shows up by itself**, in a place ‹he› already looks (the brief, the chat, a "
+        "page ‹he› opens), so the first thing ‹he› meets tomorrow is Rouh having built something for ‹him›. "
         "This replaces Tuning's numbers above for tonight.",
         "",
         "- Pick it from what ‹he› said or did in Rouh in these first days (the silo rule below says what "
@@ -811,13 +808,14 @@ def short(who, row, args: dict) -> str:
 
 
 def brief_for(row, folder: str, earlier: list, rule: str = "", tonight: str = "", ideas: str = "",
-              pool: str = "") -> str:
+              pool: str = "", own: str = "", own_said: bool = True) -> str:
     """What the night's run is told: its instructions (the task's run.md where the installation keeps its
     own, else the built-in ones, given whole), the tools, the owner's answers since, and what
     Evolution's Parameters ask of tonight with the mutation requests to build (`tonight`,
     `evolution.nightly_brief`), and the Incubator's ideas tonight may pick (`ideas`,
     `nightly_ideas.brief_block`), and the Gene Pool's genes it may install (`pool`,
-    `genepool.night_brief`)."""
+    `genepool.night_brief`). `own` is the owner's own instructions from Evolution, Tuning
+    (`evolution.night_own`), given whole in place of the standard ones when they saved any."""
     lines = [
         f"You are night {row.number} of the nightly Rouh feature run.",
         "",
@@ -825,7 +823,13 @@ def brief_for(row, folder: str, earlier: list, rule: str = "", tonight: str = ""
         *([f"Read `{workspace_repo.for_code_run(folder)}/run.md` and follow it exactly. ‹owner› has authorised "
            "everything in it, including signing up for services and paying for them without "
            f"asking, up to {NIGHT_CAP:.0f} dollars and at most {MOST_SERVICES} services this night.", ""]
-          if folder else [
+          if folder and not own else [
+           "Follow the instructions below exactly. They are "
+           + ("‹owner›'s own, from Evolution, Tuning." if own_said else "the ones Evolution, Tuning shows.")
+           + (f" The task's folder `{workspace_repo.for_code_run(folder)}` holds services.md, ledger.md "
+              "and the other files they name; where they say run.md, they mean these instructions."
+              if folder else ""),
+           "", own.strip(), ""] if own else [
            "Follow the instructions below exactly. ‹owner› has authorised everything in them, including "
            "signing up for services and paying for them without asking, up to "
            f"{NIGHT_CAP:.0f} dollars and at most {MOST_SERVICES} services this night.", "",
@@ -852,8 +856,8 @@ def brief_for(row, folder: str, earlier: list, rule: str = "", tonight: str = ""
         "- `nightly_pay` has Rouh fill the vault's card into the checkout open in your browser "
         "and press the button you name. It says if there is no card: then the service is "
         "written down as waiting for a card, and a sign-up that needs no card goes ahead anyway.",
-        "- `nightly_switch` registers a gene's on/off switch, off: a gene the night builds stays "
-        "off until ‹owner› keeps it in Mutations. Build each gene behind its own: "
+        "- `nightly_switch` registers a gene's on/off switch, off until the gene is registered "
+        "with `nightly_gene`, which switches it on. Build each gene behind its own: "
         "`from rouh import switches` and `if not switches.on(\"<name>\"): ...` wherever it "
         "starts doing anything (`rouh/switches.py`). Turn it on only in the test world, to prove it.",
         "- `nightly_gene` registers each gene you built in Mutations (Evolution): its "
@@ -909,6 +913,35 @@ def brief_for(row, folder: str, earlier: list, rule: str = "", tonight: str = ""
                   "suggested edit of criteria.md that ‹he› makes ‹himself›, as run.md says."]
     # An unattended run on Rouh itself sees only the silos runs see (`silos.run_rule`, worked out before).
     return "\n".join(lines) + pool + tonight + rule
+
+
+def preview(who) -> str:
+    """Everything the next night would be told beside its instructions, read now and changing nothing
+    (no mutation request is taken, no night row made), for Evolution, Tuning to show: the tools,
+    Tuning's numbers, the owner's answers, the ideas, the Gene Pool and what it may see."""
+    from types import SimpleNamespace
+
+    from . import evolution, silos
+
+    folder = task_folder()
+    last = (_models().NightlyFeatureNight.objects.filter(**_whose(who)).order_by("-number")
+            .values_list("number", flat=True).first()) or 0
+    row = SimpleNamespace(number=last + 1)
+    params = first_nights(evolution.parameters(who), row.number)
+    tonight = evolution.nightly_brief(who, None, params)
+    if params.get("first_nights"):
+        tonight += first_nights_brief(row.number)
+    try:
+        ideas = nightly_ideas.brief_block(who)
+    except Exception:  # noqa: BLE001 - shown without the list, as the night would be
+        log.exception("the Incubator's ideas could not be read for the preview")
+        ideas = ""
+    rule = silos.run_rule(str(who.user_id), str(who.org_id))
+    # The instructions themselves are shown in their own box, so this says only where they go.
+    text = brief_for(row, folder, answers_to_carry(who), rule, tonight, ideas, _pool_for(who),
+                     own="[The instructions in the box above go here, whole.]",
+                     own_said=bool(evolution.night_own(who)))
+    return owner.say(text, who)
 
 
 def _ideas_for(who, folder: str) -> str:
@@ -1001,9 +1034,9 @@ async def start(who, *, trying: bool = False) -> str:
 
     try:
         # Parameters, read now, at the night's own start: what a change in Evolution waits for.
-        params = evolution.without_pop_ups(
-            first_nights(await asyncio.to_thread(evolution.parameters, who), row.number))
+        params = first_nights(await asyncio.to_thread(evolution.parameters, who), row.number)
         tonight = await asyncio.to_thread(evolution.nightly_brief, who, row.number, params)
+        own = await asyncio.to_thread(evolution.night_own, who)
         if params.get("first_nights"):
             tonight += first_nights_brief(row.number)
         # What it asks is the night's target from now on, whatever Parameters says later.
@@ -1014,10 +1047,11 @@ async def start(who, *, trying: bool = False) -> str:
     except Exception:  # noqa: BLE001 - the night still runs as run.md says
         log.exception("the night's Parameters could not be read; it follows run.md alone")
         tonight = ""
+        own = await asyncio.to_thread(evolution.night_own, who)
     try:
         agent = await asyncio.to_thread(engine, who)
         got = await hooks.start(
-            brief=owner.say(brief_for(row, folder, earlier, rule, tonight, ideas, pool), who), title=f"{TITLE}, night {row.number}",
+            brief=owner.say(brief_for(row, folder, earlier, rule, tonight, ideas, pool, own), who), title=f"{TITLE}, night {row.number}",
             # What the night makes is the nightly run's, not his (`rouh/task_origin.py`).
             made_by="process:nightly-feature-run",
             preset="improve_myself", agent=agent, use=USE, org_id=str(who.org_id),

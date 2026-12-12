@@ -443,6 +443,22 @@ a.evo-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .evo-guide-text::placeholder { color: var(--dim); }
 .evo-guide-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .evo-guide .evo-acts .ctl.small { min-height: 44px; }
+.evo-night-text { min-height: 280px; overflow: hidden; resize: none; font-size: 15px; line-height: 1.55; caret-color: var(--accent); }
+.evo-night-text::selection { background: var(--accent); color: var(--bg, #fff); }
+.evo-night .evo-acts { flex-wrap: wrap; }
+.evo-night-top { margin-bottom: 10px; }
+.evo-night-top .evo-said { margin: 6px 0 0; }
+.evo-night-more { margin-top: 12px; }
+.evo-night-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); }
+.evo-night-more summary::-webkit-details-marker { display: none; }
+.evo-night-more summary::before { content: ''; width: 7px; height: 7px; margin: 0 10px 0 2px; flex: none;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.evo-night-more[open] summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .evo-night-more summary::before { transition: none; } }
+.evo-night-more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.evo-night-rest { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; padding: 10px 12px;
+  border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--dim); }
+.evo-night-rest:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- Every change (`rouh/everychange.py`): where Mutations opens ----
    One row per change: where it came from, Live or not as a shape and a word, when, the way back to
