@@ -707,18 +707,109 @@ def exact_database(said: str) -> dict:
                                          "new database and switch to it."}}
 
 
+#: The protected core's refusal of a migration the code still running cannot use (expand and contract).
+NOT_EXPANDED = "cannot use the migrated copy"
+
+
+def expand_migration(text: str) -> str | None:
+    """A released migration fitted so the code still running can use the database it makes, with
+    Django's own view of the schema left exactly the release's; None when there is nothing to fit.
+
+    Django adds a column with a default and then drops that default from the database, so code from
+    before the column, still running while the new undo point is checked and until it starts, cannot
+    insert a row any more: "null value in column ... violates not-null constraint". The protected core
+    rehearses exactly that (its "expand and contract" check), and on Ilina's Rouh, 12 December 2026,
+    it refused 5039cb52's `kind` of trial_requests for that reason, as it would every released
+    migration written the same way. Each such AddField, of a constant default and no db_default, is
+    made a SeparateDatabaseAndState: Django's state gets the release's own AddField, untouched, so the
+    models and migrations agree as on shared main, and the database gets the same field with the
+    default kept on the column as well, which the old code's inserts then take."""
+    import ast
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    lines = text.splitlines(keepends=True)
+    starts = [0]
+    for line in lines:
+        starts.append(starts[-1] + len(line))
+
+    def at(node, end=False):
+        return starts[(node.end_lineno if end else node.lineno) - 1] + (node.end_col_offset if end else node.col_offset)
+
+    edits = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "AddField"):
+            continue
+        field = next((k.value for k in node.keywords if k.arg == "field"), None)
+        if not isinstance(field, ast.Call):
+            continue
+        given = {k.arg: k.value for k in field.keywords}
+        default = given.get("default")
+        if not isinstance(default, ast.Constant) or default.value is None or "db_default" in given \
+                or (isinstance(given.get("null"), ast.Constant) and given["null"].value is True):
+            continue
+        whole = text[at(node):at(node, True)]
+        before = text[at(field):at(default)]
+        cut = before.rfind("default")
+        fitted_field = text[at(field):at(field) + cut] + "db_default=" + repr(default.value) + ", " \
+            + text[at(field) + cut:at(field, True)]
+        database = text[at(node):at(field)] + fitted_field + text[at(field, True):at(node, True)]
+        edits.append((at(node), at(node, True), "migrations.SeparateDatabaseAndState(\n"
+                      "            state_operations=[" + whole + "],\n"
+                      "            database_operations=[" + database + "])"))
+    if not edits:
+        return None
+    for start, end, said in sorted(edits, reverse=True):
+        text = text[:start] + said + text[end:]
+    try:
+        compile(text, "migration", "exec")
+    except SyntaxError:
+        return None
+    return text
+
+
+def fitted_migrations() -> dict:
+    """{path: the released blob} of every migration this Rouh took fitted by `expand_migration`."""
+    out: dict = {}
+    for row in ledger().get("changes", []):
+        if row.get("status") in TAKEN:
+            out.update(row.get("fitted") or {})
+    return out
+
+
+def fit_expand(row: dict, work: Path, copied: dict) -> dict:
+    """The change's exactly copied migrations fitted by `expand_migration` in work; {path: released
+    blob} of each one fitted, {} when none needed it."""
+    out = {}
+    for f, blob in copied.items():
+        if not blob or "/migrations/" not in f or not f.endswith(".py") or test_file(f):
+            continue
+        fitted = expand_migration((work / f).read_text())
+        if fitted is not None:
+            (work / f).write_text(fitted)
+            u._git("add", "--", f, cwd=work, check=True)
+            out[f] = blob
+    return out
+
+
 def own_schema(row: dict, work: Path) -> bool:
     """Whether this Rouh's migrations differ from shared main's where the change starts: one of its
     own, or one changed. Then a database change must be fitted to this Rouh's schema by the adapting
     job; otherwise its migrations are shared main's own and are copied exactly."""
-    def migrations(repo: Path, rev: str) -> set:
+    fitted = fitted_migrations()
+
+    def migrations(repo: Path, rev: str, own: bool) -> set:
         out = set()
         for line in u._git("ls-tree", "-r", rev, cwd=repo).stdout.splitlines():
             meta, _, path = line.partition("\t")
             if "/migrations/" in path and not test_file(path):
-                out.add((path, meta.split()[2]))
+                # A released migration this Rouh only fitted to run beside the code before it
+                # (`expand_migration`) is still the release's for the schema's lineage.
+                out.add((path, fitted.get(path, meta.split()[2]) if own else meta.split()[2]))
         return out
-    return migrations(work, "HEAD") != migrations(master_repo(), row["parent"])
+    return migrations(work, "HEAD", True) != migrations(master_repo(), row["parent"], False)
 
 
 _RELEASED: dict = {}
@@ -1315,7 +1406,9 @@ def batch(doc: dict, i: int, rel: dict, by: str, work: Path, start: str) -> bool
     unit: list[dict] = []
     merged = False
     for r in rows[i:i + BATCH_MOST]:
-        if r.get("status") in TAKEN or was_put_back(r):
+        if r.get("status") in TAKEN or was_put_back(r) or (r.get("database") and unit):
+            # A database change only ever leads a group: when its migration is refused (the code still
+            # running cannot use it, say), it alone is taken again, and the rest group without it.
             break
         if r["files"]:
             sort = sort_files(r, work)
@@ -1437,16 +1530,32 @@ def advance(rel: dict, by: str, work: Path) -> None:
             save(doc)
         feedback = ""
         refused_exact = ""
-        for attempt in range(3 if needs_model else 1):
+        for attempt in range(3 if needs_model else 2 if exact_db else 1):
+            if exact_db and attempt and NOT_EXPANDED not in feedback:
+                break
             u._step(("adapting" if sort["clash"] else "checking" if needs_model else "copying") + ": " + row["purpose"])
             u._git("reset", "--hard", start, cwd=work, check=True)
             u._git("clean", "-fdq", cwd=work, check=True)
+            row.pop("fitted", None)
             try:
                 copied = copy_exact(row, work, sort["exact"])
                 for f, data in sort["merged"].items():
                     (work / f).write_bytes(data)
                     u._git("add", "--", f, cwd=work, check=True)
                 said = _taken_said(row, copied, sort)
+                if exact_db and attempt:
+                    # Its exact copy was refused because the code still running could not use the
+                    # migrated database: the same migration, fitted to keep its defaults on the columns.
+                    fitted = fit_expand(row, work, copied)
+                    if not fitted:
+                        break
+                    for f in fitted:
+                        copied.pop(f, None)
+                    row["fitted"] = fitted
+                    save(doc)
+                    said += (" " + ", ".join(sorted(fitted)) + " fitted to keep each new column's default on the"
+                             " database as well, so the code still running can use it; Django's schema is the"
+                             " release's own.")
                 if needs_model:
                     model_pick()
                     view = {**row, "files": sort["clash"], "all_files": row["files"], "to_adapt": sort["clash"],
@@ -1467,7 +1576,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
                     plan["older"] = sorted(sort["older"])
                 if any(f in u.LIBRARIES for f in row["files"]):
                     u._libraries(work)
-                _propose(doc, row, rel, by, work, plan, not needs_model and exact_only,
+                _propose(doc, row, rel, by, work, plan, not needs_model and exact_only and not row.get("fitted"),
                          taken={"exact": copied, "merged": list(sort["merged"])})
                 # A restart may interrupt here. The durable continuation precedes the proposal.
                 return
@@ -1476,7 +1585,9 @@ def advance(rel: dict, by: str, work: Path) -> None:
                 if isinstance(exc, CoreRefused) and not needs_model:
                     refused_exact = feedback
                 if exact_db:
-                    # The next walk gives it to the adapting job, with this refusal to read.
+                    # Fitted to run beside the code still running (the next attempt) when that is what
+                    # was refused; else the next walk gives it to the adapting job, with this refusal.
+                    row.pop("fitted", None)
                     row["exact_db_refused"] = start
                     feedback = "Copied exactly, its migration did not pass the protected rehearsal: " + feedback
                 if feedback == "needs a frontier model":
@@ -1486,7 +1597,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
                 if attempt == 0:
                     row["tries"] = int(row.get("tries") or 0) + 1
                 _waiting(doc, row, feedback)
-                if "frontier model" in feedback or not needs_model:
+                if "frontier model" in feedback or (not needs_model and not exact_db):
                     break
             except Exception as exc:  # noqa: BLE001 - said on the row, and the walk stops at it
                 # The model's own words, never the class alone: "BadRequestError" said nothing of why
@@ -1497,7 +1608,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
                 break
         u._git("reset", "--hard", start, cwd=work, check=True)
         u._git("clean", "-fdq", cwd=work, check=True)
-        if refused_exact and join(doc, i, rel, by, work, start, refused_exact):
+        if refused_exact and NOT_EXPANDED not in refused_exact and join(doc, i, rel, by, work, start, refused_exact):
             return
         save(doc)
         stopped = row
