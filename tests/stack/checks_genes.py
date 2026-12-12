@@ -2414,6 +2414,17 @@ who = Identity(user_id=str(u.pk), org_id=str(u.org_id), email=u.email or '')
 """ + body
 
 
+def _build_py(body: str) -> str:
+    """`_owner_py` with every build-Rouh-faster gene's switch on, as the Creator Rouh has them: since
+    73960203 (11 December 2026) they read off on every other Rouh, a fresh one included, until its
+    owner turns one on, and these checks are of what each does when it is on."""
+    return _owner_py("""
+from rouh import switches as _switches
+for _name in _switches.creator_only():
+    _switches.set_on(_name, True, by="the stack test", org_id=str(who.org_id))
+""" + body)
+
+
 @check("gene.away-replies")
 def away_replies(s: Stack) -> None:
     """A meeting with a guest whose automatic reply says they are away is held, with the reply's words."""
@@ -3526,9 +3537,13 @@ def rouh_link(s: Stack) -> None:
     """Rouh Link (task 189): Connections opens and its API answers; the card's address answers JSON to
     anyone; another Rouh's inbox takes no plain words, only an envelope, and says so in JSON."""
     page(s, "/link", "Connections")
-    got = api(s, "/api/link", "born", "levels")
-    expect([l["id"] for l in got["levels"]] == ["stranger", "known", "colleague", "family", "delegate"],
-           f"the trust levels are not the five: {got['levels']}")
+    # Abilities in two columns since 446ea250 (11 December 2026), in place of the five trust levels,
+    # each of which still reads as its abilities for older Rouhs.
+    got = api(s, "/api/link", "born", "abilities", "from_level")
+    expect([a["id"] for a in got["abilities"]] == ["watch", "comment", "status", "propose", "edit", "decide"],
+           f"the abilities are not the six: {got['abilities']}")
+    expect(sorted(got["from_level"]) == ["colleague", "delegate", "family", "known", "stranger"],
+           f"the five trust levels do not each read as abilities: {got['from_level']}")
     code, body, _ = s.get("/.well-known/agent-card.json", cookie=False)
     expect(code in (200, 404) and body.lstrip().startswith("{"), f"the Rouh card's address answered {code}: {body[:200]}")
     if got["born"]:
@@ -4034,7 +4049,7 @@ print(json.dumps({"page": sorted(page["on"]), "steps": sorted(page["steps"]), "t
 @check("gene.build-proof")
 def build_proof(s: Stack) -> None:
     """A run of Rouh's code is told the workspace copy the worker reaches; the page is told which are on."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_proof, workspace_repo
 page = build_proof.for_page(who)
 note = workspace_repo.code_run_note()
@@ -4106,7 +4121,7 @@ print(json.dumps({"refused": lic["verdict"], "allowed": ok["spdx"], "pipe": bad[
 @check("gene.build-faster")
 def build_faster(s: Stack) -> None:
     """A run of Rouh's code is told its test world needs no setting up; the page is told which are on."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_faster, workspace_repo
 page = build_faster.for_page(who)
 note = workspace_repo.code_run_note()
@@ -4137,7 +4152,7 @@ print(json.dumps({"page": sorted(page["on"]), "sizes": [z["id"] for z in page["s
 @check("gene.build-flow")
 def build_flow(s: Stack) -> None:
     """An error the core logged reaches a run of Rouh's code, secrets out; a brief saved for later is handed over once."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 import logging
 from rouh import build_flow
 build_flow.listen()
@@ -4184,7 +4199,7 @@ print(json.dumps({"page": sorted(page["on"]), "slash": [x["id"] for x in page["s
 def build_more(s: Stack) -> None:
     """The page is told which are on; a screen's failure is kept with a key taken out and handed to a
     run of Rouh's code only; a use is counted while a wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_more
 page = build_more.for_page(who)
 kept = build_more.report(who, "request", "POST /api/x was answered 500: sk-abcdefghijklmnop", "/api/x", "/models")
@@ -4225,7 +4240,7 @@ print(json.dumps({"page": sorted(page["on"]), "signin": sorted(new_here.for_sign
 def build_quick(s: Stack) -> None:
     """The page is told which are on and the screens' names; a drop is kept and handed to a run of
     Rouh's code only; the Models screen's owner is its gene; a use is counted while a wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_quick
 page = build_quick.for_page(who)
 kept = build_quick.drop(who, 1006, 4.2, "/models", "")
@@ -4268,7 +4283,7 @@ def build_swift(s: Stack) -> None:
     """The page is told which are on; a brief that says where the person was is given that screen's
     files, in a run of Rouh's code only; a screen's changes are read from the code's history; a use
     is counted while a wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_swift
 page = build_swift.for_page(who)
 brief = "Fix the save.\\n\\nWhere I was: Models (/anatomy/behaviour/models), in a window 390 by 844."
@@ -4310,7 +4325,7 @@ print(json.dumps({"page": sorted(page["on"]), "words": len(page["words"]) > 5,
 def build_keen(s: Stack) -> None:
     """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
     wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_keen
 page = build_keen.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
@@ -4341,7 +4356,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_brisk(s: Stack) -> None:
     """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
     wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_brisk
 page = build_brisk.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
@@ -4372,7 +4387,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_nimble(s: Stack) -> None:
     """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
     wrong one is refused; a brief about a screen gets a section only for a run on Rouh's code."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_nimble
 page = build_nimble.for_page(who)
 brief = "Where I was: Models (/anatomy/behaviour/models), a window 1440 by 900."
@@ -4405,7 +4420,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_deft(s: Stack) -> None:
     """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
     wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_deft
 page = build_deft.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
@@ -4436,7 +4451,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_sure(s: Stack) -> None:
     """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
     wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_sure
 page = build_sure.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
@@ -4467,7 +4482,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_tidy(s: Stack) -> None:
     """The page is told which are on and the workspace of Rouh's own code; a use is counted while a
     wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_tidy
 page = build_tidy.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "code": page["code"],
@@ -4500,7 +4515,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_fine(s: Stack) -> None:
     """The page is told which are on, the workspace of Rouh's own code and what is switched off; a use is
     counted while a wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_fine
 page = build_fine.for_page(who)
 print(json.dumps({"page": sorted(page["on"]), "code": page["code"], "off": isinstance(page.get("off"), list),
@@ -4531,7 +4546,7 @@ print(json.dumps({"page": sorted(page["on"]),
 def build_neat(s: Stack) -> None:
     """The page is told which are on, the workspace of Rouh's own code and the commit it was drawn from; the
     files of Rouh's code are listed for @; a use is counted while a wrong one is refused."""
-    out = core_py(s, _owner_py("""
+    out = core_py(s, _build_py("""
 from rouh import build_neat
 page = build_neat.for_page(who, "abc1234")
 files = build_neat.files(who) or []
