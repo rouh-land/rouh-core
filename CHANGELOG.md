@@ -6,6 +6,47 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.12.1 - 12 December 2026
+
+Commit `77cd21d465bd`.
+
+- Updates: a released migration the running code cannot use is fitted to keep its defaults
+
+## Rouh 1.12.0 - 12 December 2026
+
+Commit `4e4d3d46da07`. Changes the database: a Rouh saves a copy of it first.
+
+- Evolution: undo the hidden no-notifications rule, and show the nightly run's instructions on Tuning for the owner to change
+
+## Rouh 1.11.0 - 12 December 2026
+
+Commit `97a223a038c0`. Changes the database: a Rouh saves a copy of it first.
+
+- Stack test: the build genes' checks turn their switches on, and Rouh Link reads abilities
+- Updates: a Rouh far behind takes what git can take without a model, in groups
+- Night 70: eight genes for somebody's first hours with Rouh
+- Evolution: the Tuning line for Shows up by itself says plainly why it is 0 and since when (tester trial 1380)
+- Evolution: no new notifications - a gene that shows up by itself is never built or turned on without the owner's Keep
+- Live: the page redesigned from its journeys, then two rounds of UX team fixes
+- Base 1.0.27: 5 Debian security updates
+- Live: the screen holds still as it draws (layout shift 0.32 -> about 0.01)
+- Live: GET /api/link answers in one hand-off, with each QR code drawn once, not 13.9 s behind a busy turn
+- Switches: the build-Rouh-faster genes are off on every Rouh but the Creator Rouh
+- Live: who may do what in two columns, abilities and silos, and Invite emails the invite by default
+
+## Rouh 1.10.2 - 11 December 2026
+
+Commit `4f807d5c5a5d`.
+
+- Permissions: This Mac, a switch that lets the owner's own runs use the Mac through Rouh for Mac
+- Changelog: Rouh 1.10.0 [skip ci]
+
+## Rouh 1.10.1 - 11 December 2026
+
+Commit `9e3b90183eaa`.
+
+- Updates: the update step runs over a Rouh far behind it, without code only later changes bring
+
 ## Rouh 1.10.0 - 11 December 2026
 
 Commit `813fd92633c0`. Changes the database: a Rouh saves a copy of it first.
