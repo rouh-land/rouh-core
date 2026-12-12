@@ -905,12 +905,32 @@ def expand_migration(text: str) -> str | None:
     return text
 
 
+_RELEASED: dict = {}
+
+
 def fitted_migrations() -> dict:
-    """{path: the released blob} of every migration this Rouh took fitted by `expand_migration`."""
+    """{path: the released blob} of every migration this Rouh took fitted (`expand_migration`,
+    `keep_migration`) or adapted from a released change of the same name.
+
+    An adapted one counts too: on Ilina's Rouh, 12 December 2026, the adapting job took b0f268de by
+    writing 0297_trial_outside_screens its own way, and from then on every later database change was
+    read as meeting a schema of this Rouh's own (`own_schema`) and sent to the adapting job, though its
+    migrations were shared main's next ones. The protected core still rehearses each of them on a copy
+    of the database and checks that the models and migrations agree."""
     out: dict = {}
     for row in ledger().get("changes", []):
-        if row.get("status") in TAKEN:
-            out.update(row.get("fitted") or {})
+        if row.get("status") not in TAKEN:
+            continue
+        if row.get("status") == "adapted" and row.get("database"):
+            for f in row.get("files", []):
+                if migration_file(f) and f.endswith(".py"):
+                    key = (row["master"], f)
+                    if key not in _RELEASED:
+                        r = u._git("rev-parse", "--verify", "-q", f"{row['master']}:{f}", cwd=master_repo())
+                        _RELEASED[key] = r.stdout.strip() if r.returncode == 0 else ""
+                    if _RELEASED[key]:
+                        out[f] = _RELEASED[key]
+        out.update(row.get("fitted") or {})
     return out
 
 
