@@ -929,6 +929,67 @@ def fit_expand(row: dict, work: Path, copied: dict) -> dict:
     return out
 
 
+#: The protected core's refusal of a migration that changes rows already there, table by table.
+CHANGED_ROWS = re.compile(r"([\w.]+): the migration lost or changed existing memory")
+
+
+def keep_migration(text: str, tables: list[str], number: str) -> tuple[str, dict] | None:
+    """A released migration fitted to keep a copy of each table it changes the rows of, as they were,
+    before it runs: `<table>_before_<number>`, made by its first operation and dropped by its reverse;
+    the text and {table: its copy} for the plan's destinations, or None when it cannot be fitted.
+
+    The protected core takes a migration only when every row of every table is still somewhere
+    afterwards ("Never discard existing data: preserve an old representation in an archive column or
+    table when transforming it"), so a released data migration that rewrites values is refused on a
+    Rouh that has such rows: 0297_trial_outside_screens rewrote trial_problems.screen on Ilina's Rouh,
+    12 December 2026. The copy is that archive, named in the plan as where the old rows went; Django's
+    schema is unchanged (a RunSQL), and the table itself goes on as the release has it."""
+    import ast
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    ops = next((n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.List)
+                and any(isinstance(t, ast.Name) and t.id == "operations" for t in n.targets)), None)
+    if ops is None:
+        return None
+    keep, sql = {}, []
+    for table in tables:
+        schema, _, name = table.rpartition(".")
+        copy = f"{name}_before_{number}"[:63]
+        if not re.fullmatch(r"\w+", name) or (schema and not re.fullmatch(r"\w+", schema)):
+            return None
+        where = f'"{schema}".' if schema else ""
+        keep[table] = (schema + "." if schema else "") + copy
+        sql.append("            migrations.RunSQL(%r, %r),\n" % (
+            f'CREATE TABLE {where}"{copy}" AS TABLE {where}"{name}"', f'DROP TABLE IF EXISTS {where}"{copy}"'))
+    lines = text.splitlines(keepends=True)
+    at = sum(len(x) for x in lines[:ops.lineno - 1]) + ops.col_offset + 1
+    fitted = text[:at] + "\n" + "".join(sql) + text[at:]
+    try:
+        compile(fitted, "migration", "exec")
+    except SyntaxError:
+        return None
+    return fitted, keep
+
+
+def fit_keep(row: dict, work: Path, copied: dict, tables: list[str]) -> tuple[dict, dict]:
+    """The change's first exactly copied migration fitted by `keep_migration` in work: {path: released
+    blob} and {table: its copy} for the plan, or ({}, {}) when it cannot be."""
+    for f in sorted(copied):
+        name = Path(f).name
+        if not copied[f] or "/migrations/" not in f or not f.endswith(".py") or test_file(f) or not name[:4].isdigit():
+            continue
+        out = keep_migration((work / f).read_text(), tables, name[:4])
+        if out is None:
+            return {}, {}
+        (work / f).write_text(out[0])
+        u._git("add", "--", f, cwd=work, check=True)
+        return {f: copied[f]}, out[1]
+    return {}, {}
+
+
 def own_schema(row: dict, work: Path) -> bool:
     """Whether this Rouh's migrations differ from shared main's where the change starts: one of its
     own, or one changed. Then a database change must be fitted to this Rouh's schema by the adapting
@@ -1730,8 +1791,12 @@ def advance(rel: dict, by: str, work: Path) -> None:
             save(doc)
         feedback = ""
         refused_exact = ""
-        for attempt in range(3 if needs_model else 2 if exact_db else 1):
-            if exact_db and attempt and NOT_EXPANDED not in feedback:
+        fits: set = set()  # What the protected core refused of the exact copy, each fitted on the next try.
+        changed: list = []
+        for attempt in range(3):
+            # The adapting job has three tries; an exact copy one, and one more for each kind of refusal
+            # it can be fitted for (`fits`); anything else one.
+            if attempt and not needs_model and not (exact_db and attempt == len(fits)):
                 break
             u._step(("adapting" if sort["clash"] else "checking" if needs_model else "copying") + ": " + row["purpose"])
             u._git("reset", "--hard", start, cwd=work, check=True)
@@ -1743,19 +1808,28 @@ def advance(rel: dict, by: str, work: Path) -> None:
                     (work / f).write_bytes(data)
                     u._git("add", "--", f, cwd=work, check=True)
                 said = _taken_said(row, copied, sort)
+                kept: dict = {}
                 if exact_db and attempt:
-                    # Its exact copy was refused because the code still running could not use the
-                    # migrated database: the same migration, fitted to keep its defaults on the columns.
-                    fitted = fit_expand(row, work, copied)
-                    if not fitted:
+                    # Its exact copy was refused: the same migration, fitted for what was refused.
+                    fitted: dict = {}
+                    if NOT_EXPANDED in fits:
+                        # The code still running could not use the migrated database: each new column
+                        # keeps its default on the database too.
+                        fitted.update(fit_expand(row, work, copied))
+                        said += (" Its migration fitted to keep each new column's default on the database as"
+                                 " well, so the code still running can use it; Django's schema is the release's.")
+                    if "changed" in fits:
+                        # It changes rows already there: a copy of each such table is kept first.
+                        got, kept = fit_keep(row, work, copied, changed)
+                        fitted.update({f: b for f, b in got.items() if f not in fitted})
+                        said += (" Its migration fitted to keep " + ", ".join(sorted(kept.values()))
+                                 + ", a copy of the rows it changes as they were." if kept else "")
+                    if not fitted or ("changed" in fits and not kept):
                         break
                     for f in fitted:
                         copied.pop(f, None)
                     row["fitted"] = fitted
                     save(doc)
-                    said += (" " + ", ".join(sorted(fitted)) + " fitted to keep each new column's default on the"
-                             " database as well, so the code still running can use it; Django's schema is the"
-                             " release's own.")
                 if needs_model:
                     model_pick()
                     view = {**row, "files": sort["clash"], "all_files": row["files"], "to_adapt": sort["clash"],
@@ -1766,6 +1840,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
                     plan["reason"] = (said + " " if copied or sort["merged"] else "") + str(plan.get("reason") or "")
                 elif exact_db:
                     plan = exact_database(said)
+                    plan["database_plan"]["tables"].update(kept)
                 else:
                     plan = {"reason": said}
                 if not needs_model and sort["merged"]:
@@ -1785,8 +1860,14 @@ def advance(rel: dict, by: str, work: Path) -> None:
                 if isinstance(exc, CoreRefused) and not needs_model:
                     refused_exact = feedback
                 if exact_db:
-                    # Fitted to run beside the code still running (the next attempt) when that is what
-                    # was refused; else the next walk gives it to the adapting job, with this refusal.
+                    # Fitted on the next attempt for what was refused, when a fit is known for it (the
+                    # code still running cannot use the database; rows changed); else the next walk
+                    # gives it to the adapting job, with this refusal.
+                    if NOT_EXPANDED in feedback:
+                        fits.add(NOT_EXPANDED)
+                    if CHANGED_ROWS.search(feedback):
+                        fits.add("changed")
+                        changed = sorted(set(changed) | set(CHANGED_ROWS.findall(feedback)))
                     row.pop("fitted", None)
                     row["exact_db_refused"] = start
                     feedback = "Copied exactly, its migration did not pass the protected rehearsal: " + feedback
@@ -1808,7 +1889,8 @@ def advance(rel: dict, by: str, work: Path) -> None:
                 break
         u._git("reset", "--hard", start, cwd=work, check=True)
         u._git("clean", "-fdq", cwd=work, check=True)
-        if refused_exact and NOT_EXPANDED not in refused_exact and join(doc, i, rel, by, work, start, refused_exact):
+        if refused_exact and NOT_EXPANDED not in refused_exact and not CHANGED_ROWS.search(refused_exact) \
+                and join(doc, i, rel, by, work, start, refused_exact):
             return
         save(doc)
         stopped = row
