@@ -609,12 +609,21 @@ function putOpen(what) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crPut'));
   if (!box) return;
   if (!what) { toast('Open a chat, a run or a task first, then put it in.'); return; }
+  // A task from its own page comes by its folder: its id, when the page has the task, says which
+  // slot holds it already.
+  if (what.kind === 'task' && !what.ref && what.folder) {
+    var known = taskAtFolder(what.folder);
+    if (known) what.ref = String(known.id);
+  }
   PUT.what = what;
   PUT.back = /** @type {HTMLElement|null} */ (document.activeElement);
   var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : 'This run');
   $('crPutWhat').textContent = title;
   var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
-  $('crPutNote').textContent = holder ? 'It is in ' + (holder.word || holder.emoji) + ' now; putting it here moves it.' : '';
+  // Said by the slot's emoji and name, since a slot without a word is only its emoji: "It is
+  // already in the slot 📌 12 The rail. A new slot here takes it out of that one."
+  $('crPutNote').textContent = holder ? 'It is already in the slot ' + holder.emoji + ' '
+    + (holder.word || slotNow(holder).title) + '. A new slot here takes it out of that one.' : '';
   $('crPutNote').hidden = !holder;
   var emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji'));
   emoji.value = leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : '💬');
