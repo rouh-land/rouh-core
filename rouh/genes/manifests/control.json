@@ -1,14 +1,17 @@
 {
   "id": "control",
-  "name": "Control room",
-  "title": "What you pinned: what each is, where you left off and what is next",
+  "name": "History",
+  "title": "Every slot of your Control room, in it now and taken out, and the old map until 12 January 2027",
   "aliases": [
+    "history",
     "control room",
-    "pinned",
+    "slots",
+    "done",
+    "dropped",
+    "taken out",
+    "old map",
     "in flight",
-    "deep work",
-    "where i left off",
-    "topics"
+    "where i left off"
   ],
   "group": "work",
   "route": "/control",
@@ -28,13 +31,15 @@
     "permissions": [],
     "accounts": [],
     "tables": [
+      "control_slot",
+      "control_item",
       "task",
       "app_state"
     ],
     "jobs": [
       "the Control Room's nightly naming, on Clockwork (control_room_names)"
     ],
-    "remove": "Delete rouh/controlroom.py, rouh/web/control.py, controlroom.js/.css, its server job in rouh/runtime.py and this manifest."
+    "remove": "Delete rouh/controlslots.py, rouh/models/controlroom.py (with a migration dropping control_slot and control_item), rouh/static/app/controlslots.js and controlslots.css, the Control room section in index.html, rouh/controlroom.py, rouh/web/control.py, controlroom.js/.css, its server job in rouh/runtime.py and this manifest."
   },
   "uses": {
     "jobs": [

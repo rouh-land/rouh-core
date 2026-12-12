@@ -67,3 +67,34 @@ async def control_others(request: HttpRequest):
     on = body_of(request).get("on") is True
     now = await asyncio.to_thread(task_origin.show, me.user_id, me.org_id, on)
     return answer({"ok": True, "show_others": now}, headers=NO_STORE)
+
+
+async def control_slots(request: HttpRequest):
+    """The Control room's slots (`rouh/controlslots.py`).
+
+    GET says them, with History. POST {"do": ...} changes one thing, tells every open tab of the
+    same person, and answers what it did with the slots as they are now.
+    """
+    from rouh import controlslots
+
+    me = await asyncio.to_thread(who, request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    if request.method == "POST":
+        body = body_of(request)
+        if not isinstance(body, dict):
+            return refuse("Send a JSON object.", 400)
+        try:
+            did = await asyncio.to_thread(controlslots.act, me, body)
+        except Exception:
+            log.exception("the control room could not be changed")
+            return answer({"ok": False, "why": "Rouh could not change the Control room just now."},
+                          status=500, headers=NO_STORE)
+        if did.get("ok"):
+            await controlslots.broadcast(me)
+        said = await asyncio.to_thread(controlslots.state, me)
+        return answer({**did, **said}, status=200 if did.get("ok") else 400, headers=NO_STORE)
+    if request.method not in ("GET", "HEAD"):
+        return refuse("GET or POST.", 405)
+    said = await asyncio.to_thread(controlslots.state, me)
+    return answer({"ok": True, **said}, headers=NO_STORE)

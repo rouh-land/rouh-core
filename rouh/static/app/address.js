@@ -843,7 +843,7 @@ function addrName() {
   if (webViewing()) return 'Live browser';
   if (remindersViewing()) return 'Clockwork';
   if (goalsViewing()) return 'Goals';
-  if (controlViewing()) return 'Control room';
+  if (controlViewing()) return 'History';
   if (synapseViewing()) return SYNAPSE.ds && SYNAPSE.name ? SYNAPSE.name + ' - Synapse' : 'Synapse';
   if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations - Metabolism'
     : RUNSVIEW.kind === 'chats' ? 'Chats - Metabolism' : 'Metabolism';

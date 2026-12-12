@@ -149,6 +149,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "menu.css" %}">
 <link rel="stylesheet" href="{% asset "app.css" %}">
 <link rel="stylesheet" href="{% asset "controlroom.css" %}">
+<link rel="stylesheet" href="{% asset "controlslots.css" %}">
 <link rel="stylesheet" href="{% asset "synapse.css" %}">
 <link rel="stylesheet" href="{% asset "personlinks.css" %}">
 <link rel="stylesheet" href="{% asset "personaddresses.css" %}">
@@ -524,6 +525,32 @@ with {% asset %}, which gives it its hashed address.
            not a task's is in Search, which lists the latest of them before
            anything is typed (`findRecent`). A task's chat is on its task's
            page, which the task browser opens. {% endcomment %}
+      {% comment %} The Control room (`rouh/controlslots.py`, app/controlslots.js), at the very top
+           of the column, above the navigation. The owner, 12 December 2026 (task 62, step 62-31):
+           the work he keeps going right now, as slots like vertical browser tab groups, each an
+           emoji, a colour, at most a word, a state and a count, and nothing in it he did not put
+           there. History, at /control, lists every slot, in it now and taken out. {% endcomment %}
+      <section class="crr" id="crRoom" aria-labelledby="crRoomTitle">
+        <div class="crr-head">
+          <h2 class="crr-title" id="crRoomTitle">Control room</h2>
+          <span class="crr-sum" id="crRoomSum" aria-live="polite"></span>
+          <button id="crRoomAdd" class="crr-add" type="button"
+                  aria-label="Put what is open here in the Control room (Option D)"
+                  title="Put what is open here in the Control room (Option D)">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none"
+                 stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <p class="crr-empty" id="crRoomEmpty" hidden>Nothing here yet. Open a chat or a run and press +, or Option D.</p>
+        <ol class="crr-slots" id="crRoomSlots" aria-label="Slots"></ol>
+        <button class="crr-more" id="crRoomMore" type="button" hidden></button>
+        <a class="crr-history" id="crRoomHistory" href="/control" data-inapp>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4M12 8v4l3 2"/></svg>
+          <span>History</span><span class="crr-history-count" id="crRoomHistoryCount"></span>
+        </a>
+      </section>
+      {{ CONTROL_SLOTS|json_script:"rouhControlSlots" }}
       <div class="sb-nav" id="sbNav">
         {% comment %} The five groups, as a rail of boxes down the left, and beside it
              the links of the one picked. Petar, 12 October 2026: "What should
@@ -818,6 +845,9 @@ with {% asset %}, which gives it its hashed address.
        when the sidebar is docked, because then there is nothing to close by
        pressing past it. {% endcomment %}
   <div class="sb-scrim" id="sbScrim" hidden></div>
+  {% comment %} The Control room folded: the column shut on a desk leaves its slots' tiles alone,
+       down the left edge, like vertical browser tab groups (app/controlslots.js). {% endcomment %}
+  <nav class="crr-strip" id="crRoomStrip" aria-label="Control room" hidden></nav>
 
   {# 2. The conversation, and everything you need to hold one. #}
   <section class="col-chat" id="chatCol" aria-label="Conversation">
@@ -1135,6 +1165,12 @@ with {% asset %}, which gives it its hashed address.
                it answers (`rouh/chat_refs.py`). {% endcomment %}
           <button id="copyChatLinkBtn" class="menu-item" type="button" role="menuitem"
                   data-icon="link" data-stay>Copy link</button>
+          {% comment %} The Control room from the chat itself: put this chat in, or see the
+               slots, which on a phone sit in the menu behind the orb (`app/controlslots.js`). {% endcomment %}
+          <button id="chatRoomPutBtn" class="menu-item" type="button" role="menuitem"
+                  data-icon="pin">Put in Control room</button>
+          <button id="chatRoomSeeBtn" class="menu-item" type="button" role="menuitem"
+                  data-icon="list">See the Control room</button>
           {% comment %} A chat belongs to a project or to a task, or to nothing, which
                is the default and is not a state to be tidied up. {% endcomment %}
           <button id="ownChatBtn" class="menu-item" type="button" role="menuitem"
@@ -5115,10 +5151,10 @@ with {% asset %}, which gives it its hashed address.
     </article>
 
     <article id="controlView" class="canvas-layer settings-view clock-view cr-view" hidden
-             tabindex="-1" aria-label="Control room">
+             tabindex="-1" aria-label="History">
       <div class="run-head">
         <div class="run-heading">
-          <h3>Control room</h3>
+          <h3 id="crTitle">History</h3>
           <div id="crMeta" class="run-meta" aria-live="polite"></div>
         </div>
         {% comment %} What waits on the person's answer, counted, and the way to the
@@ -5126,7 +5162,7 @@ with {% asset %}, which gives it its hashed address.
         <a id="crDecisions" class="ctl small cr-decisions" href="/decisions" data-inapp hidden
            title="Everything waiting on your answer"></a>
         <button id="crClose" class="layer-x" type="button"
-                title="Close (Esc)" aria-label="Close the control room and go back to the canvas">&times;</button>
+                title="Close (Esc)" aria-label="Close History and go back to the canvas">&times;</button>
       </div>
       <div class="cr-wrap">
         <div id="crBody" class="cr-body" aria-busy="false"></div>
@@ -5985,6 +6021,50 @@ with {% asset %}, which gives it its hashed address.
 {% comment %} What to do with one thing in Clockwork or one goal: the one three-dot menu
      (`menu.js`), moved to whichever row asked for it and filled for it. {% endcomment %}
 <div class="menu row-menu" id="clockMenu" role="menu" aria-label="What to do with this" hidden></div>
+{% comment %} The Control room's own: a slot's menu, the box that puts a chat or run in, the box
+     that changes a slot, and the line that says what was done, with Undo (app/controlslots.js). {% endcomment %}
+<div class="menu row-menu crr-menu" id="crMenu" role="menu" aria-label="What to do with this slot" hidden></div>
+<dialog class="crr-box" id="crPut" aria-labelledby="crPutTitle">
+  <form id="crPutForm" method="dialog">
+    <h2 class="crr-box-title" id="crPutTitle">Put in Control room</h2>
+    <p class="crr-box-what" id="crPutWhat"></p>
+    <p class="crr-box-note" id="crPutNote" hidden></p>
+    <div class="crr-box-row">
+      <label class="crr-field crr-field-emoji"><span>Emoji</span>
+        <input id="crPutEmoji" type="text" maxlength="16" autocomplete="off"></label>
+      <label class="crr-field crr-field-word"><span>Word <em>(optional, 12 letters)</em></span>
+        <input id="crPutWord" type="text" maxlength="12" autocomplete="off"></label>
+    </div>
+    <fieldset class="crr-colours"><legend>Colour</legend><div id="crPutColours" class="crr-swatches"></div></fieldset>
+    <div class="crr-into-wrap" id="crPutIntoWrap" hidden>
+      <p class="crr-into-head">Or add it to a slot</p>
+      <div class="crr-into-list" id="crPutInto"></div>
+    </div>
+    <p class="crr-box-error" id="crPutError" role="alert"></p>
+    <div class="crr-box-foot">
+      <button class="ctl" type="button" id="crPutCancel">Cancel</button>
+      <button class="ctl primary" type="submit" id="crPutGo">Put in Control room</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="crr-box" id="crEdit" aria-labelledby="crEditTitle">
+  <form id="crEditForm" method="dialog">
+    <h2 class="crr-box-title" id="crEditTitle">Emoji, colour and word</h2>
+    <div class="crr-box-row">
+      <label class="crr-field crr-field-emoji"><span>Emoji</span>
+        <input id="crEditEmoji" type="text" maxlength="16" autocomplete="off"></label>
+      <label class="crr-field crr-field-word"><span>Word <em>(optional, 12 letters)</em></span>
+        <input id="crEditWord" type="text" maxlength="12" autocomplete="off"></label>
+    </div>
+    <fieldset class="crr-colours"><legend>Colour</legend><div id="crEditColours" class="crr-swatches"></div></fieldset>
+    <p class="crr-box-error" id="crEditError" role="alert"></p>
+    <div class="crr-box-foot">
+      <button class="ctl" type="button" id="crEditCancel">Cancel</button>
+      <button class="ctl primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+<div class="crr-toast" id="crToast" role="status" aria-live="polite" hidden></div>
 <div class="menu row-menu" id="rowMenu" role="menu" aria-label="What to do with this" hidden>
   {% comment %} What it owns and where it belongs. On a task's row, which is where the
        owner's name was written until 22 September 2026, and on no other. {% endcomment %}
@@ -5995,6 +6075,9 @@ with {% asset %}, which gives it its hashed address.
        have an extra option". {% endcomment %}
   <button class="menu-item" type="button" role="menuitem" data-do="cards" id="rowMenuCards"
           data-icon="cards" hidden>Cards</button>
+  {# Into the Control room, on a run's row and a chat's (app/controlslots.js). #}
+  <button class="menu-item" type="button" role="menuitem" data-do="room" id="rowMenuRoom"
+          data-icon="pin" hidden>Put in Control room</button>
   <button class="menu-item" type="button" role="menuitem" data-do="pin" id="rowMenuPin"
           data-icon="pin">Pin</button>
   <button class="menu-item" type="button" role="menuitem" data-do="rename"

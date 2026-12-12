@@ -1008,6 +1008,14 @@ def _run_desk(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _control_slots(request: HttpRequest) -> dict:
+    """The Control room's slots and History, drawn with the page and never read at its start."""
+    from rouh import controlslots
+
+    me = who(request)
+    return controlslots.page_state(me) if me is not None else {"slots": [], "history": []}
+
+
 def _first_steps(request: HttpRequest) -> dict:
     """Which of night 52's four genes for a first-time user are on here (`rouh/first_steps.py`)."""
     from rouh import first_steps
@@ -1540,6 +1548,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "SEEN_ONCE": _seen_once(request),
         # A run's twin, not started twice, Copy report, Ctrl+Enter starts (`rouh/run_desk.py`).
         "RUN_DESK": _run_desk(request),
+        # The Control room's slots, with History, so the left column draws them with the page (`rouh/controlslots.py`).
+        "CONTROL_SLOTS": _control_slots(request),
         # Search reads a question, Ask Rouh instead, a setting found, type anywhere (`rouh/first_steps.py`).
         "FIRST_STEPS": _first_steps(request),
         # A brief's page paths and pictures, a run filed under its task, a run on this page (`rouh/run_brief.py`).

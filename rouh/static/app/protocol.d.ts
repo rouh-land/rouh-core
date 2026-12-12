@@ -16,6 +16,13 @@
  */
 
 /** Every message the server sends, by type, with its fields (PROTOCOL.md, "Server to client"). */
+/** One slot of the Control room, or of History once taken out (`rouh/controlslots.py`). */
+export interface ControlSlot {
+  id: number; position: number; emoji: string; colour: string; word: string;
+  created_at: number; touched_at: number; taken_out_at: number; how: string;
+  items: { id: number; kind: 'chat' | 'run'; ref: string; title: string; position: number; opened_at: number; }[];
+}
+
 export interface ServerMessages {
   ready: { /** The chat's newest row, which the page is up to (`catchUp`). */ last_id?: number | null; session_id: any; voice: any; ears: any; state: any; running: any; tools: any; transcript: any; active_chat: any; answering: any; conflicts: any; one_deploying: any; assets: string;
     /** The line over the box when Claude Code answers the chat (`claude_code_chats.status_of`). */ claude_code?: ClaudeCodeLine;
@@ -141,6 +148,9 @@ export interface ServerMessages {
   /** Demo mode for this account, turned on or off on any device, or what is approved changed (`rouh/demo.py`). */
   demo: { on: boolean; preview?: boolean; since?: number; device?: string; dots?: boolean;
     shown?: { numbers: string[]; chats: string[]; settings: string[]; cards: string[]; }; changed?: number; };
+  /** The Control room's slots changed on any tab or device: every slot in the room, top first, and
+   *  History, newest first (`rouh/controlslots.py`, app/controlslots.js). */
+  control_slots: { slots: ControlSlot[]; history: ControlSlot[]; colours?: string[]; };
   /* Sent by the server, and not in PROTOCOL.md's table until 5 October 2026. */
   /** The default models were changed in Settings: ask for them again (`modeldefaults`). */
   model_defaults: {};

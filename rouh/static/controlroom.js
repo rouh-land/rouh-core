@@ -44,7 +44,7 @@
   var VIEWS = [['mosaic', 'Mosaic'], ['front', 'Front page']];
 
   var R = {
-    open: false, data: null, at: 0, busy: false, error: '', seq: 0,
+    open: false, map: false, data: null, at: 0, busy: false, error: '', seq: 0,
     side: 'all', view: 'mosaic', help: false, opened: ''
   };
 
@@ -187,9 +187,30 @@
 
   /* ------------------------------------------------------------ drawing */
 
+  /* History, since 12 December 2026: the owner's "Control room should be what you call desk.
+     Another word is needed for the full history of active projects and past projects". The
+     Control room is now the slots at the top of the left column (app/controlslots.js); this page,
+     at the same address, lists every slot, in it now and taken out, and the old map of clusters
+     is one press inside it until 12 January 2027. The map is read only when that press asks. */
+  function drawHistory() {
+    var body = $('crBody'), title = $('crTitle'), m = $('crMeta'), room = window.RouhRoom;
+    if (!body) return;
+    if (title) title.textContent = 'History';
+    if (m) m.textContent = '';
+    body.setAttribute('aria-busy', 'false');
+    if (!room || !room.drawHistory) { body.textContent = ''; body.appendChild(el('p', 'cr-note', 'History is not here yet.')); return; }
+    room.drawHistory(body, function () {
+      R.map = true;
+      if (title) title.textContent = 'History: the old map';
+      draw();
+      load();
+    });
+  }
+
   function draw() {
     var body = $('crBody');
     if (!body) return;
+    if (!R.map) { drawHistory(); return; }
     busy();
     meta();
     var keep = body.scrollTop;
@@ -297,7 +318,7 @@
       + (d.model_name || 'Opus 5.5') + ' names the subjects and writes each card\u2019s Where it stands, after '
       + 'the room opens and each night, never while you wait.'],
     ['Task changes', 'The tasks and steps on a card that were done, stopped or set waiting on you since you '
-      + 'last opened the Control Room.'],
+      + 'last opened the old map.'],
     ['Size', 'From you alone: your messages in it, what waits on your answer, how often you came back this '
       + 'week, how soon its next date is, and your tone. What Rouh is running never makes a card bigger.'],
     ['Pins', 'Something pinned in a cluster lifts it a little (' + Math.round((d.pin_boost || 0) * 100)
@@ -823,7 +844,7 @@
     var stories = list.filter(function (c) { return !quiet(c); });
     if (!stories.length) stories = list.slice(0, 1);
     var mast = el('div', 'cr-mast');
-    mast.appendChild(el('b', null, 'The Control Room'));
+    mast.appendChild(el('b', null, 'The old map'));
     var waiting = stories.reduce(function (s, c) { return s + (c.waiting || []).length; }, 0);
     mast.appendChild(el('span', null, today() + ' · ' + plural(stories.length, 'card')
       + (waiting ? ', ' + waiting + ' waiting on you' : '')));
@@ -899,7 +920,7 @@
     split.appendChild(left);
     var since = blk(changesTitle(), sinceItems(c));
     if (since) {
-      since.title = 'Since you last opened the Control Room';
+      since.title = 'Since you last opened the old map';
       var right = el('aside', 'cr-dsince');
       right.setAttribute('aria-label', 'Task changes');
       right.appendChild(since);
@@ -948,9 +969,9 @@
     if (R.open) return;
     R.open = true;
     R.opened = '';
+    R.map = false;
     readPrefs();
     draw();
-    load();
   }
 
   function hiddenNow() {
@@ -982,6 +1003,8 @@
 
   window.RouhControl = {
     shown: shownNow,
-    hidden: hiddenNow
+    hidden: hiddenNow,
+    // The slots changed on some tab or device: History follows while it shows.
+    roomChanged: function () { if (R.open && !R.map) drawHistory(); }
   };
 })();

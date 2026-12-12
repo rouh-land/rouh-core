@@ -1728,6 +1728,8 @@ var runsLanded = false;
 //: socket comes up after the page does - and a landing on a list nothing
 //: has reached yet would mark the empty set seen and count itself done.
 var RUNS_KNOWN = false;
+//: Whether a list of runs has reached this tab yet, for the Control room's "ended" (app/controlslots.js).
+function runsKnown() { return RUNS_KNOWN; }
 
 //: Whether this run is one to go and look at: it stopped and nobody has
 //: opened it since, or it was one of those when this visit began.
@@ -1911,6 +1913,6 @@ if (showArchivedBox) {
   });
 }
 
-export { ago, applyTaskList, byStart, forgetTasks, jobClose, jobOpens, JOBVIEW, jobViewing,
+export { ago, applyTaskList, byStart, forgetTasks, jobClose, jobOpens, JOBVIEW, jobViewing, runsKnown, runStopped, runWantsLook,
   markSeen, openTask, railPaint, renderTasks, runsShowing, SHOW_ARCHIVED, since, taskCard,
   taskRecs, upsertTask, webClose, webFrame, webOpen, webState, webViewing, webWatch };

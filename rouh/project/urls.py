@@ -303,6 +303,8 @@ urlpatterns = [
     # The Control Room: the work in flight, read only (`rouh/controlroom.py`).
     path("api/control", control.control_room),
     path("api/control/others", control.control_others),
+    # The Control room's slots at the top of the left column (`rouh/controlslots.py`).
+    path("api/control/slots", control.control_slots),
     # Synapse's lab: the new memory, its datasets and its debugger (`rouh/synapse/`).
     re_path(r"^api/synapse/?(?P<rest>.*)$", synapse_web.api),
     # The meeting library says a meeting changed: signed, and open to it alone (`rouh/synapse/meetings.py`).

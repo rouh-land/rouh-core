@@ -4168,6 +4168,8 @@ function rowMenuShow(on, spec, dots) {
   RouhMenu.label($('rowMenuPin'), spec.pinned ? 'Un-pin' : 'Pin');
   RouhMenu.icon($('rowMenuPin'), spec.pinned ? 'unpin' : 'pin');
   $('rowMenuUnder').hidden = !spec.under;
+  // A run or a chat can be put in the Control room (app/controlslots.js); a task or project cannot yet.
+  $('rowMenuRoom').hidden = spec.kind !== 'run' && spec.kind !== 'chat';
   // Every card it drew, side by side on the canvas: a chat's, and only a
   // chat's (`drawnOpen`).
   $('rowMenuCards').hidden = spec.kind !== 'chat';
@@ -4489,6 +4491,10 @@ function rowMenuAct(what) {
     // Where the sidebar covers the canvas or floats over it, asking to see
     // the cards is also being done with the navigation, or they open under it.
     sidebarDone();
+    return;
+  }
+  if (what === 'room') {
+    window.dispatchEvent(new CustomEvent('rouh:room-put', { detail: { kind: spec.kind, id: spec.id, title: spec.title || spec.label || '' } }));
     return;
   }
   if (what === 'pin') {
@@ -6451,7 +6457,7 @@ function canvasLost(at, got) {
   if (away) {
     box.appendChild(el('h2', null, 'Not available offline'));
     box.appendChild(el('p', 'lost-why', 'This page is not in this device’s copy. The copy keeps every task the '
-      + 'Control Room ranks above quiet, and every pinned one, whole; this one opens again once you are back online.'));
+      + 'old map ranks above quiet, and every pinned one, whole; this one opens again once you are back online.'));
   }
   if (!away) box.appendChild(el('h2', null, status === 404
     ? 'That page is not here any more'

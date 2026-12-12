@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Control room</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --sb-bg: #06080c; --panel: #12161c; --panel-2: #171c24; --panel-3: #1d2430;
+  --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #9aa6b6; --dimmer: #7b8696;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94,194,255,.14);
+  --turn: #f2b45e; --turn-ink: #1a1204; --work: #57d9a3; --quiet: #7b8696;
+  --cat-blue: #72a6f7; --cat-amber: #e2b04d; --cat-teal: #4cc4b0; --cat-rose: #f07ea2;
+  --cat-violet: #ab8ff3; --cat-green: #7ec86c; --cat-slate: #a3adbb; --cat-brown: #b08968;
+  --tile-mix: 26%;
+  --radius: 14px; --radius-s: 9px;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f6f7f9; --sb-bg: #eceef2; --panel: #ffffff; --panel-2: #f1f3f6; --panel-3: #e6e9ee;
+    --line: #d9dee5; --line-soft: #e5e8ed;
+    --text: #141a22; --dim: #4c5767; --dimmer: #5d6878;
+    --accent: #0a6fb0; --accent-ink: #ffffff; --accent-soft: rgba(10,111,176,.12);
+    --turn: #9a5b00; --turn-ink: #ffffff; --work: #12805a; --quiet: #6b7584;
+    --cat-blue: #2f6fd6; --cat-amber: #a8740a; --cat-teal: #13857a; --cat-rose: #c23a6b;
+    --cat-violet: #7653d6; --cat-green: #3f8a2c; --cat-slate: #5d6878; --cat-brown: #8a5a36;
+    --tile-mix: 18%;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.em { font-family: var(--emoji); font-style: normal; line-height: 1; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- mockup strip (not part of the design) ---------- */
+.mock { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px;
+  background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+.mock b { color: var(--text); font-weight: 650; }
+.mock .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mock button { min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+.mock button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+
+/* ---------- app frame ---------- */
+.app { display: grid; grid-template-columns: 272px minmax(0, 1fr); height: calc(100vh - var(--mock-h, 49px)); min-height: 560px; }
+.app.folded { grid-template-columns: 64px minmax(0, 1fr); }
+.rail { background: var(--sb-bg); border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.rail-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 8px; }
+.logo { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--accent) 0 30%, transparent 31%), var(--panel-3); flex: 0 0 auto; }
+.rail-head .name { font-weight: 700; flex: 1; }
+.icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--dim); }
+.icon-btn:hover { background: var(--panel-2); color: var(--text); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* Desk */
+.desk { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
+.desk-head { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 0 4px; padding: 4px 12px 6px 16px; }
+.desk-head .desk-sum { grid-column: 1 / -1; grid-row: 2; }
+.desk-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.desk-sum { font-size: 12.5px; color: var(--dim); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desk-sum strong { color: var(--turn); font-weight: 650; }
+.desk-head .icon-btn { width: 32px; height: 32px; }
+.desk-scroll { overflow-y: auto; min-height: 0; padding: 0 8px 6px; position: relative;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+.desk-scroll.no-more { -webkit-mask-image: none; mask-image: none; }
+.slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.slot { position: relative; border-radius: 11px; }
+.slot.dragging { opacity: .4; }
+.slot.drop-above::before { content: ""; position: absolute; left: 8px; right: 8px; top: -2px; height: 2px; background: var(--accent); border-radius: 2px; }
+.slot-btn { width: 100%; display: grid; grid-template-columns: 34px minmax(0,1fr) auto auto; align-items: center; gap: 10px;
+  min-height: 44px; padding: 3px 40px 3px 6px; border: 0; border-radius: 11px; background: transparent; text-align: left; }
+.slot-btn:hover { background: var(--panel-2); }
+.slot.open > .slot-btn { background: var(--panel-3); }
+.app.away .slot.open > .slot-btn { background: transparent; }
+.app.away .slot-items { display: none; }
+.tile { --c: var(--cat-slate); width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; position: relative;
+  background: color-mix(in srgb, var(--c) var(--tile-mix), var(--panel)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent); }
+.tile .em { font-size: 18px; }
+.slot-word { min-width: 0; display: flex; flex-direction: column; }
+.slot-word .w { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot-word .w.none { font-weight: 600; }
+.slot-word .sub { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot-word .sub.turn { color: var(--turn); }
+.count { min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 700; display: grid; place-items: center;
+  background: var(--panel-3); color: var(--text); border: 1px solid var(--line); }
+.mark { width: 14px; height: 14px; display: grid; place-items: center; }
+.mark i { display: block; border-radius: 50%; }
+.mark.turn i { width: 10px; height: 10px; background: var(--turn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--turn) 25%, transparent); }
+.mark.work i { width: 12px; height: 12px; border: 2px solid color-mix(in srgb, var(--work) 30%, transparent); border-top-color: var(--work); border-right-color: var(--work); animation: spin 1.1s linear infinite; }
+.mark.quiet i { width: 9px; height: 9px; border: 1.5px solid var(--quiet); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.slot-more { position: absolute; right: 4px; top: 2px; width: 36px; height: 40px; border-radius: 9px; border: 0; background: transparent; color: var(--dim);
+  display: grid; place-items: center; opacity: 0; }
+.slot:hover .slot-more, .slot.open .slot-more, .slot-more:focus-visible, .slot-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .slot-more { opacity: 1; } }
+.slot-more:hover { background: var(--panel-2); color: var(--text); }
+.slot-more svg { width: 18px; height: 18px; }
+.app.dense .slot-word .sub { display: none; }
+@media (pointer: fine) { .app.dense.folded .slots { gap: 6px; } .app.dense .slot-btn { min-height: 38px; padding-top: 2px; padding-bottom: 2px; } .app.dense .tile { width: 30px; height: 30px; } .app.dense .tile .em { font-size: 16px; } .app.dense.folded .tile { width: 34px; height: 34px; } .app.dense.folded .slots { gap: 0; } }
+.more-below { display: flex; justify-content: center; padding: 4px 8px 2px; flex: 0 0 auto; }
+.more-below button { min-height: 32px; padding: 2px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 12.5px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.more-below b { color: var(--turn); }
+.app.folded .more-below { padding: 4px 4px 2px; }
+.app.folded .more-below button { padding: 3px 4px; font-size: 12px; border-radius: 10px; display: grid; justify-items: center; gap: 1px; line-height: 1.2; min-width: 48px; }
+.more-below .mark { display: inline-grid; vertical-align: -2px; margin-right: 3px; }
+.slot-items { list-style: none; margin: 2px 0 6px 0; padding: 0 0 0 50px; display: flex; flex-direction: column; gap: 1px; }
+.slot-items button { width: 100%; display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 8px; align-items: center; min-height: 36px;
+  padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; color: var(--dim); font-size: 13px; }
+.slot-items button:hover { background: var(--panel-2); color: var(--text); }
+.slot-items button[aria-current="true"] { color: var(--text); background: var(--panel-2); }
+.slot-items .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot .reorder { display: none; position: absolute; right: 4px; top: 4px; gap: 2px; }
+.app.editing .slot .reorder { display: flex; }
+.app.editing .slot-more { display: none; }
+.reorder button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); display: grid; place-items: center; }
+.reorder svg { width: 16px; height: 16px; }
+.app.editing .slot-btn { padding-right: 84px; }
+
+.desk-empty { margin: 4px 8px 10px; padding: 14px; border: 1.5px dashed var(--line); border-radius: 12px; color: var(--dim); font-size: 13px; }
+.desk-empty p { margin: 0 0 8px; color: var(--text); font-weight: 600; }
+.desk-empty ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+kbd { font-family: var(--mono); font-size: 11.5px; padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel-2); color: var(--text); }
+
+.desk-foot { padding: 0 8px; flex: 0 0 auto; }
+.app.folded .desk-foot .t, .app.folded .desk-foot .n { display: none; }
+.app.folded .desk-foot .nav-row { justify-content: center; padding: 4px; }
+.rail-sep { height: 1px; background: var(--line-soft); margin: 6px 12px; flex: 0 0 auto; }
+.rail-rest { overflow-y: auto; min-height: 150px; flex: 1 1 0; padding: 0 8px 12px; }
+.nav-h { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); padding: 10px 8px 4px; display: flex; justify-content: space-between; align-items: center; }
+.nav-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); text-align: left; text-decoration: none; font-size: 13.5px; }
+.nav-h .new-chat { width: 36px; height: 36px; margin: -6px -4px -6px 0; }
+.app.folded .nav-h { display: flex !important; justify-content: center; padding: 6px 0; }
+.app.folded .nav-h > span { display: none; }
+.fold-sum { display: none; }
+.app.folded .fold-sum { display: grid; justify-items: center; gap: 2px; font-size: 12px; font-weight: 700; color: var(--turn); }
+.nav-row:hover { background: var(--panel-2); color: var(--text); }
+.nav-row[aria-current="page"] { background: var(--panel-3); color: var(--text); }
+.nav-row .n { margin-left: auto; font-size: 12px; color: var(--dim); }
+.nav-row svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.nav-row .em { font-size: 15px; width: 22px; flex: 0 0 22px; text-align: center; }
+.nav-row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* folded rail: tiles only */
+.app.folded .rail-head .name, .app.folded .desk-sum, .app.folded .desk-title, .app.folded .slot-word, .app.folded .slot-btn > .count,
+.app.folded .slot-btn > .mark, .app.folded .slot-more, .app.folded .slot-items, .app.folded .rail-rest .t, .app.folded .rail-rest .n,
+.app.folded .nav-h, .app.folded .desk-empty, .app.folded #editBtn { display: none; }
+.app.folded .rail-head { flex-direction: column; padding: 12px 0 6px; }
+.app.folded .desk-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 6px; }
+.app.folded .desk-scroll { padding: 0 6px 6px; }
+.app.folded .slot-btn { grid-template-columns: 1fr; padding: 4px; justify-items: center; }
+.app.folded .slot.open > .slot-btn { background: transparent; }
+.app.folded .slot.open .tile { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent), 0 0 0 2px var(--sb-bg), 0 0 0 4px var(--text); }
+.app.folded .tile { width: 40px; height: 40px; }
+.app.folded .tile .em { font-size: 20px; }
+.tile .corner { display: none; position: absolute; right: -4px; top: -4px; }
+.tile .badge { display: none; position: absolute; right: -6px; bottom: -5px; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px;
+  font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; background: var(--text); color: var(--bg); }
+.app.folded .tile .corner { display: grid; background: var(--sb-bg); border-radius: 50%; width: 16px; height: 16px; }
+.app.folded .tile .badge { display: block; }
+.app.folded .rail-rest .nav-row { justify-content: center; padding: 4px; }
+.app.folded .empty-mini { display: grid; }
+.empty-mini { display: none; place-items: center; height: 40px; margin: 0 12px; border: 1.5px dashed var(--line); border-radius: 10px; color: var(--dim); font-size: 12px; }
+
+/* ---------- main ---------- */
+main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.view { display: none; flex-direction: column; min-height: 0; flex: 1; }
+.view.on { display: flex; }
+.w-head { padding: 14px 24px 0; border-bottom: 1px solid var(--line-soft); }
+.w-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.w-top .tile { width: 40px; height: 40px; }
+.w-top .tile .em { font-size: 21px; }
+.w-name { min-width: 0; flex: 1; }
+.w-name h1 { margin: 0; font-size: 18px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-state { margin: 2px 0 0; font-size: 13.5px; color: var(--dim); }
+.w-state .mark { display: inline-grid; vertical-align: -2px; margin-right: 6px; }
+.w-state .go { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; min-height: 0; }
+.w-state.turn { color: var(--text); }
+.w-state .lbl { font-weight: 650; }
+.w-state.turn .lbl { color: var(--turn); }
+.w-state.work .lbl { color: var(--work); }
+.btn { min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { background: transparent; border-color: transparent; color: var(--dim); }
+.btn.quiet:hover { color: var(--text); background: var(--panel-2); }
+.btn svg { width: 16px; height: 16px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+.tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; max-width: 240px; padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0;
+  background: transparent; color: var(--dim); font-size: 13px; }
+.tabs button .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs button[aria-selected="true"] { background: var(--panel); border-color: var(--line-soft); color: var(--text); margin-bottom: -1px; }
+.tabs button:hover { color: var(--text); }
+.tabs .mark { flex: 0 0 auto; }
+.w-head.single { padding-bottom: 14px; }
+.nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 24px 0; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13.5px; }
+.nudge p { margin: 0; flex: 1 1 260px; }
+.nudge .btn { min-height: 36px; padding: 6px 12px; }
+.chat { flex: 1; overflow-y: auto; padding: 20px 24px; min-height: 0; }
+.msgs { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.msg { max-width: 88%; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line-soft); }
+.msg.me { align-self: flex-end; background: var(--panel-3); border-color: var(--line); }
+.msg .who { font-size: 12px; color: var(--dim); margin-bottom: 2px; font-weight: 600; }
+.msg.ask { border-color: color-mix(in srgb, var(--turn) 55%, var(--line)); }
+.msg.ask .who { color: var(--turn); }
+.msg .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.msg .acts .btn { min-height: 36px; padding: 6px 12px; }
+.running { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 13px; }
+.composer { padding: 12px 24px 16px; }
+.composer form { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.composer input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 0; outline: none; }
+.composer .send { width: 40px; height: 40px; border-radius: 10px; border: 0; background: var(--panel-3); color: var(--text); display: grid; place-items: center; }
+.composer .send svg { width: 18px; height: 18px; }
+
+/* history */
+.page { flex: 1; overflow-y: auto; padding: 24px; min-height: 0; }
+.page-in { max-width: 880px; margin: 0 auto; }
+.page h1 { margin: 0 0 4px; font-size: 22px; }
+.lede { margin: 0 0 18px; color: var(--dim); }
+.hist-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.hist-tools label { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 42px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.hist-tools input { border: 0; background: transparent; outline: none; flex: 1; min-width: 0; padding: 8px 0; }
+.hist-tools svg { width: 16px; height: 16px; color: var(--dim); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { min-height: 40px; padding: 0 14px; border: 0; background: var(--panel); color: var(--dim); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--panel-3); color: var(--text); font-weight: 600; }
+.hist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
+.hist li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; }
+.hist li + li { border-top: 1px solid var(--line-soft); }
+.hist .what { min-width: 0; }
+.hist .what b { display: block; font-weight: 600; }
+.hist .what span { display: block; color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist .end { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.how { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+.how svg { width: 14px; height: 14px; }
+.how.done svg { color: var(--work); }
+.hist .btn { min-height: 36px; padding: 6px 12px; }
+.hist-foot { margin-top: 18px; padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel-2); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; color: var(--dim); font-size: 13.5px; }
+.hist-foot p { margin: 0; flex: 1 1 320px; }
+.hist-empty { padding: 28px; text-align: center; color: var(--dim); }
+
+/* browser */
+.bw { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel-2); margin-bottom: 18px; }
+.bw-cap { display: flex; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.bw-cap b { color: var(--text); }
+.bw-strip { overflow-x: auto; padding: 8px 8px 0; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.bw-tabs { display: flex; align-items: flex-end; gap: 2px; min-width: max-content; }
+.bw-grp { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 22px; padding: 0 8px; margin: 0 2px 8px 6px; border-radius: 7px; font-size: 13px; font-weight: 700; color: #0b0d10; }
+.bw-tab { display: flex; align-items: center; gap: 7px; width: 128px; height: 34px; padding: 0 10px; border-radius: 9px 9px 0 0; background: var(--panel); border: 1px solid var(--line-soft); border-bottom: 0; font-size: 12.5px; }
+.bw-tab.dim { background: transparent; border-color: transparent; color: var(--dim); }
+.bw-tab .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav { width: 16px; height: 16px; position: relative; flex: 0 0 auto; display: grid; place-items: center; }
+.fav .em { font-size: 14px; }
+.fav .d { position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel); }
+.fav .d.turn { background: var(--turn); }
+.fav .d.work { background: var(--panel); border: 2px solid var(--work); }
+.fav.rouh .logo { width: 16px; height: 16px; }
+.bw-under { height: 8px; background: var(--panel); border-top: 1px solid var(--line-soft); }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.rule { padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.rule h3 { margin: 0 0 6px; font-size: 14px; }
+.rule p { margin: 0; color: var(--dim); font-size: 13.5px; }
+.rule code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+
+/* popover and menus */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.28); }
+.scrim[hidden] { display: none; }
+.pop { position: fixed; z-index: 50; width: 344px; max-width: calc(100vw - 24px); padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 18px 48px rgba(0,0,0,.45); }
+.pop[hidden] { display: none; }
+.pop h2 { margin: 0 0 10px; font-size: 15px; }
+.pop .row { display: grid; gap: 6px; margin-bottom: 12px; }
+.pop .lab { font-size: 12px; font-weight: 700; color: var(--dim); letter-spacing: .04em; text-transform: uppercase; }
+.emojis { display: flex; flex-wrap: wrap; gap: 4px; }
+.emojis button { width: 40px; height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); font-size: 19px; }
+.emojis button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.swatches button { width: 40px; height: 40px; border-radius: 50%; border: 2px solid transparent; background: var(--panel-2); display: grid; place-items: center; }
+.swatches button i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); display: block; }
+.swatches button[aria-pressed="true"] { border-color: var(--text); }
+.pop input[type=text] { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); }
+.pop .hint { font-size: 12px; color: var(--dim); }
+.pop .acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.addto { display: flex; flex-wrap: wrap; gap: 4px; }
+.addto button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px 4px 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); font-size: 13px; }
+.addto .tile { width: 30px; height: 30px; }
+.addto .tile .em { font-size: 15px; }
+.menu { position: fixed; z-index: 50; min-width: 220px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 18px 48px rgba(0,0,0,.45); }
+.menu[hidden] { display: none; }
+.menu button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--panel-2); }
+.menu svg { width: 16px; height: 16px; color: var(--dim); }
+.menu hr { border: 0; border-top: 1px solid var(--line-soft); margin: 4px 0; }
+.menu .k { margin-left: auto; font-size: 12px; color: var(--dim); }
+.menu .cap { padding: 6px 10px 4px; font-size: 12px; color: var(--dim); }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px;
+  padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 12px 30px rgba(0,0,0,.35); max-width: calc(100vw - 24px); }
+.toast[hidden] { display: none; }
+.toast button { min-height: 36px; padding: 4px 12px; border-radius: 8px; border: 0; background: transparent; color: var(--bg); font-weight: 700; text-decoration: underline; }
+.toast span { min-width: 0; }
+
+/* ---------- phone ---------- */
+.back { display: none; }
+.page .back { margin-left: -14px; }
+@media (max-width: 760px) {
+  .scrim { background: rgba(0,0,0,.45); }
+  .mock { padding: 8px 12px; gap: 6px 10px; }
+  .app, .app.folded { grid-template-columns: minmax(0, 1fr); height: auto; min-height: calc(100vh - var(--mock-h, 49px)); }
+  .rail { border-right: 0; }
+  #foldBtn { display: none; }
+  .desk { max-height: none; }
+  .desk-scroll { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .slot-btn { min-height: 56px; }
+  .slot-items { display: none; }
+  .rail-rest { overflow: visible; }
+  main { display: none; }
+  .app.phone-open .rail { display: none; }
+  .app.phone-open main { display: flex; min-height: calc(100vh - var(--mock-h, 49px)); }
+  .back { display: grid; }
+  .w-head { padding: 10px 12px 0; }
+  .w-top { gap: 8px; }
+  .w-top .btn .bl { display: none; }
+  .nudge { margin: 10px 12px 0; }
+  .chat { padding: 16px 12px; }
+  .composer { padding: 8px 12px 12px; }
+  .page { padding: 16px 12px; }
+  .hist li { grid-template-columns: 34px minmax(0,1fr); }
+  .hist .end { grid-column: 1 / -1; justify-content: flex-start; }
+  .pop { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-height: calc(100vh - 40px); overflow-y: auto; }
+  .menu { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; }
+  .app.folded .rail-head .name, .app.folded .desk-sum, .app.folded .desk-title, .app.folded .slot-word, .app.folded .slot-btn > .count,
+  .app.folded .slot-btn > .mark, .app.folded .slot-more, .app.folded .rail-rest .t, .app.folded .rail-rest .n, .app.folded .nav-h, .app.folded .desk-empty, .app.folded #editBtn { display: revert; }
+}
+</style>
+</head>
+<body>
+<div class="mock" id="mock" role="region" aria-label="Mockup controls, not part of the design">
+  <span><b>Mockup</b> of the Control room (step 62-31). Try: right-click a slot or a chat not in the Control room, <kbd>Opt 1</kbd>-<kbd>Opt 9</kbd>, drag a slot.</span>
+  <span class="grp" role="group" aria-label="Show">
+    <button type="button" data-mock="desk" aria-pressed="true">Control room</button>
+    <button type="button" data-mock="history" aria-pressed="false">History</button>
+    <button type="button" data-mock="browser" aria-pressed="false">Browser tabs</button>
+  </span>
+  <span class="grp" role="group" aria-label="Control room size">
+    <button type="button" data-size="9" aria-pressed="true">Today, 9</button>
+    <button type="button" data-size="18" aria-pressed="false">Stretch, 18</button>
+    <button type="button" data-size="0" aria-pressed="false">Empty</button>
+  </span>
+</div>
+
+<div class="app" id="app">
+  <nav class="rail" id="rail" aria-label="Rouh">
+    <div class="rail-head">
+      <span class="logo" aria-hidden="true"></span>
+      <span class="name">Rouh</span>
+      <button class="icon-btn" id="foldBtn" type="button" aria-label="Fold the column to the Control room tiles (⌘B)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+    </div>
+
+    <section class="desk" aria-labelledby="deskTitle">
+      <div class="desk-head">
+        <h2 class="desk-title" id="deskTitle" style="margin:0">Control room</h2>
+        <span class="desk-sum" id="deskSum"></span>
+        <span class="fold-sum" id="foldSum"></span>
+        <button class="icon-btn" id="editBtn" type="button" aria-pressed="false" aria-label="Reorder the Control room">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l4-3 4 3M8 18l4 3 4-3M12 3v18"/></svg>
+        </button>
+        <button class="icon-btn" id="addBtn" type="button" aria-label="Put the open chat in the Control room (Opt D)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <div class="desk-scroll" id="deskScroll">
+        <ol class="slots" id="slots"></ol>
+        <div class="desk-empty" id="deskEmpty" hidden>
+          <p>Your Control room is empty.</p>
+          Put the work you are keeping going here. Nothing lands here by itself.
+          <ul>
+            <li>Right-click any chat or task: <b>Put in Control room</b></li>
+            <li><kbd>Opt D</kbd> on the open chat</li>
+            <li>Say "put this in the Control room"</li>
+          </ul>
+        </div>
+        <div class="empty-mini" id="emptyMini" aria-hidden="true">empty</div>
+      </div>
+      <div class="more-below" id="moreBelow" hidden></div>
+      <div class="desk-foot"><a class="nav-row" href="#history" id="histLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4M12 8v4l3 2"/></svg><span class="t">History</span><span class="n" id="histCountNav"></span></a></div>
+    </section>
+
+    <div class="rail-sep" aria-hidden="true"></div>
+    <div class="rail-rest">
+      <div class="nav-h"><span>Now</span></div>
+      <a class="nav-row" href="#decisions" data-plain><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M9 12l2 2 4-4"/></svg><span class="t">Decisions</span><span class="n">6</span></a>
+      <a class="nav-row" href="#yourpart" data-plain><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg><span class="t">Your part</span><span class="n">1</span></a>
+      <div class="nav-h"><span>Task list, today <span id="scratchN"></span></span><button class="icon-btn new-chat" id="newChat" type="button" aria-label="New chat (stays in the task list)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.5-4.5L16 5l3 3L8.5 18.5z"/><path d="M14 7l3 3"/></svg></button></div>
+      <div id="scratch"></div>
+    </div>
+  </nav>
+
+  <main id="main">
+    <section class="view on" id="vWork" aria-live="polite">
+      <header class="w-head" id="wHead">
+        <div class="w-top">
+          <button class="icon-btn back" id="backBtn" type="button" aria-label="Back to the Control room">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <span class="tile" id="wTile"><span class="em" id="wEmoji"></span></span>
+          <div class="w-name">
+            <h1 id="wTitle"></h1>
+            <p class="w-state" id="wState"></p>
+          </div>
+          <span id="wAction"></span>
+        </div>
+        <div class="tabs" id="wTabs" role="tablist" aria-label="Chats and tasks in this slot"></div>
+      </header>
+      <div class="nudge" id="wNudge" hidden></div>
+      <div class="chat" id="chat"><div class="msgs" id="msgs"></div></div>
+      <div class="composer"><form onsubmit="return false"><label class="sr" for="say">Message</label><input id="say" type="text" placeholder="Type to Rouh"><button class="send" type="button" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form></div>
+    </section>
+
+    <section class="view" id="vHistory">
+      <div class="page"><div class="page-in">
+        <button class="btn quiet back" type="button" data-back>Back to the Control room</button>
+        <h1 id="histHead"></h1>
+        <p class="lede">What you took out of the Control room, newest first. This is the Control room's new job: nothing here is chosen by Rouh.</p>
+        <div class="hist-tools">
+          <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg><span class="sr">Search History</span><input id="histQ" type="text" placeholder="Search words, emoji or chats"></label>
+          <span class="seg" role="group" aria-label="Show">
+            <button type="button" data-hf="all" aria-pressed="true">All</button>
+            <button type="button" data-hf="done" aria-pressed="false">Done</button>
+            <button type="button" data-hf="dropped" aria-pressed="false">Dropped</button>
+          </span>
+        </div>
+        <ul class="hist" id="hist"></ul>
+        <div class="hist-foot">
+          <p>The map of clusters Rouh drew (the Control room until now) stays one link away until 12 January 2027, then goes if it is not opened.</p>
+          <a class="btn quiet" href="#map" data-plain>Map of everything</a>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="view" id="vBrowser">
+      <div class="page"><div class="page-in">
+        <button class="btn quiet back" type="button" data-back>Back to the Control room</button>
+        <h1>Your own browser tabs say which Rouh tab needs you</h1>
+        <p class="lede">The quick win, before the Control room is built: each Rouh tab draws its slot's emoji as its icon, with the state dot, and its title starts with the unread count and the word.</p>
+        <div class="bw">
+          <div class="bw-cap"><b>Today</b><span>every Rouh tab looks the same</span></div>
+          <div class="bw-strip"><div class="bw-tabs" id="bwBefore"></div></div><div class="bw-under"></div>
+        </div>
+        <div class="bw">
+          <div class="bw-cap"><b>With the quick win</b><span>state at a glance, in your own tab groups</span></div>
+          <div class="bw-strip"><div class="bw-tabs" id="bwAfter"></div></div><div class="bw-under"></div>
+        </div>
+        <div class="rules">
+          <div class="rule"><h3>Icon</h3><p>The slot's emoji, drawn as the tab's icon, with an amber dot when it is your turn and a green ring while Rouh works. A chat not in the Control room shows its own chat emoji, no dot.</p></div>
+          <div class="rule"><h3>Title</h3><p><code>(2) Update</code>: unread first, then the word, so a narrow tab still shows what matters. No word: the chat's title.</p></div>
+          <div class="rule"><h3>One tab, one slot</h3><p>A tab opened from a slot keeps that slot, so your tab groups and the Control room agree without you doing anything twice.</p></div>
+        </div>
+      </div></div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle" hidden>
+  <h2 id="popTitle">Put in Control room</h2>
+  <div class="row"><span class="lab" id="eLab">Emoji</span><div class="emojis" id="pEmojis" role="group" aria-labelledby="eLab"></div></div>
+  <div class="row"><span class="lab" id="cLab">Colour</span><div class="swatches" id="pColours" role="group" aria-labelledby="cLab"></div></div>
+  <div class="row"><label class="lab" for="pWord">Word, if you want one</label><input id="pWord" type="text" maxlength="12" autocomplete="off"><span class="hint">Up to 12 letters. Rouh suggested it; clear it for emoji only.</span></div>
+  <div class="acts"><button class="btn quiet" type="button" id="pCancel">Cancel</button><button class="btn primary" type="button" id="pOk">Put in Control room <kbd>Enter</kbd></button></div>
+  <div class="row" id="pAddRow" style="margin:12px 0 0"><span class="lab" id="aLab">Or add to a slot</span><div class="addto" id="pAdd" role="group" aria-labelledby="aLab"></div></div>
+</div>
+<div class="menu" id="menu" role="menu" aria-label="Slot" hidden></div>
+<div class="toast" id="toast" role="status" hidden><span id="toastT"></span><button type="button" id="toastUndo">Undo</button></div>
+
+<script>
+// ---------- all data in one place; every count is computed from it ----------
+// Slot colours leave out amber and green: those two mean your turn and working.
+const COLOURS = ['blue','teal','rose','violet','brown','slate'];
+const DATA = {
+  items: {
+    desk:  { e:'🗂️', t:'Parallel work', kind:'chat', st:'work', unread:0, msgs:[['me','I want to replicate the browser feel within the app.'],['r','Building the Control room mockup now, in step 62-31. About 40 minutes.']]},
+    upd1:  { e:'🔧', t:'Rouh Update Failures', kind:'chat', st:'turn', unread:2, ask:'Retry the update now, or tonight at 03:00?', acts:['Now','Tonight'], msgs:[['me','Why did the update fail twice?'],['r','The protected core timed out while the database copy was checked. A retry usually passes.']]},
+    upd2:  { e:'🔧', t:'Rouh update failure', kind:'chat', st:'quiet', unread:0, msgs:[['me','Update failed again.'],['r','Same cause as in the other chat; I am following it there.']]},
+    mor1:  { e:'🎁', t:'Presents from Lisbon', kind:'chat', st:'quiet', unread:0, msgs:[['me','Ideas for presents from Lisbon?'],['r','Argan oil from a cooperative, a small tagine, and a wool blanket from the souk.']]},
+    mor2:  { e:'🗣️', t:'Languages of Lisbon', kind:'chat', st:'quiet', unread:0, msgs:[['me','Do they speak French there?'],['r','Darija and French in the cities; English in most riads.']]},
+    mor3:  { e:'🔌', t:'Lisbon power plugs', kind:'chat', st:'turn', unread:1, ask:'Two adapters found. Which one should I order?', acts:['The 2-pack','The one with USB-C'], msgs:[['me','What plugs do they use?'],['r','Type C and E, 220 V, the same as at home. Your laptop charger needs nothing.']]},
+    mor4:  { e:'📱', t:'Revolut eSIM in Lisbon', kind:'chat', st:'quiet', unread:0, msgs:[['me','Does the Revolut eSIM work there?'],['r','Yes, 10 GB for 8 days is the plan that fits the trip.']]},
+    live1: { e:'🎥', t:'Live page redesign', kind:'chat', st:'work', unread:1, msgs:[['me','Make the Live page calmer.'],['r','A job is building the new layout; first screenshots in about 10 minutes.']]},
+    live2: { e:'🛠️', t:'Timing Debug Panel Toggle', kind:'chat', st:'work', unread:0, msgs:[['me','Add a toggle for the timing panel.'],['r','Adding it to the Live page job, so both land together.']]},
+    hetz:  { e:'🖥️', t:'Old host cancellation tracking', kind:'chat', st:'turn', unread:1, ask:'Old host replied. Confirm the cancellation for 31 December?', acts:['Confirm','Not yet'], msgs:[['me','Track the Old host cancellation.'],['r','Sent on 9 December; waiting for their reply.']]},
+    rev:   { e:'🔍', t:'Rouh competitive review', kind:'chat', st:'work', unread:0, msgs:[['me','Where would Rouh flop?'],['r','Research job running: nine fixes so far, ranked.']]},
+    astra: { e:'🤖', t:'GPT-6 Astra Access', kind:'chat', st:'quiet', unread:0, msgs:[['me','Do we have Astra access yet?'],['r','Not yet; OpenAI said within the week.']]},
+    vid:   { e:'📚', t:'233 Video research and rule updates', kind:'task', st:'quiet', unread:0, ended:true, msgs:[['r','Task 233 was marked done by its job yesterday at 18:40.']]},
+    ui:    { e:'🔔', t:'Rouh UI suggestions', kind:'chat', st:'turn', unread:3, ask:'Three suggestions wait for your yes or no.', acts:['Show them'], msgs:[['me','Collect UI suggestions from the week.'],['r','Twelve found; three need your call.']]},
+    // stretch examples
+    x1: { e:'💰', t:'Pricing for 2027', kind:'task', st:'turn', unread:1, ask:'Pick the price page draft A or B.', acts:['A','B'], msgs:[['r','Two drafts are ready.']]},
+    x2: { e:'🏦', t:'Bank presentation', kind:'task', st:'work', unread:0, msgs:[['r','Slides being rebuilt with the new numbers.']]},
+    x3: { e:'⚖️', t:'Open-sourcing legal', kind:'task', st:'quiet', unread:0, msgs:[['r','Waiting on the foundation research.']]},
+    x4: { e:'📰', t:'Launch and press', kind:'chat', st:'quiet', unread:0, msgs:[['r','Three outlets listed.']]},
+    x5: { e:'🧠', t:'Synapse memory', kind:'chat', st:'work', unread:0, msgs:[['r','Nightly merge running.']]},
+    x6: { e:'📞', t:'Phone calls in English', kind:'task', st:'quiet', unread:0, msgs:[['r','Design ready.']]},
+    x7: { e:'🧾', t:'Receipts for December', kind:'chat', st:'turn', unread:4, ask:'Four receipts have no project.', acts:['Sort them'], msgs:[['r','Four receipts need a project.']]},
+    x8: { e:'💡', t:'Lights scenes', kind:'chat', st:'quiet', unread:0, msgs:[['r','Scenes saved.']]},
+    x9: { e:'✈️', t:'Flights to Lisbon', kind:'chat', st:'work', unread:0, msgs:[['r','Checking prices for 27 December.']]},
+    // scratch
+    s1: { e:'🎨', t:'Image editing tools', kind:'chat', st:'quiet', unread:0, msgs:[['me','Best quick image editor on Mac?'],['r','Preview for crops, Pixelmator for the rest.']]},
+    s2: { e:'🤖', t:'Prompt Engineers as AI Whisperers', kind:'chat', st:'quiet', unread:0, msgs:[['me','Is prompt engineering a real job?'],['r','Less every year; it is becoming part of every job.']]},
+    s3: { e:'🖥️', t:'Rouh host access', kind:'chat', st:'quiet', unread:0, msgs:[['me','Can you reach the host?'],['r','Yes, through rouh-host.']]},
+  },
+  scratch: ['s1','s2','s3'],
+  today: [
+    { id:'a', e:'🗂️', c:'violet', w:'Tabs', items:['desk'] },
+    { id:'b', e:'🔧', c:'brown', w:'Update', items:['upd1','upd2'] },
+    { id:'c', e:'🧳', c:'rose', w:'Lisbon', items:['mor1','mor2','mor3','mor4'] },
+    { id:'d', e:'🎥', c:'blue', w:'Live', items:['live1','live2'] },
+    { id:'e', e:'🖥️', c:'slate', w:'Old host', items:['hetz'] },
+    { id:'f', e:'🔍', c:'teal', w:'Review', items:['rev'] },
+    { id:'g', e:'🤖', c:'blue', w:'Astra', items:['astra'], quietDays:4 },
+    { id:'h', e:'📚', c:'slate', w:'Videos', items:['vid'] },
+    { id:'i', e:'🔔', c:'rose', w:'', items:['ui'] },
+  ],
+  stretch: [
+    { id:'x1', e:'💰', c:'teal', w:'Pricing', items:['x1'] }, { id:'x2', e:'🏦', c:'blue', w:'Bank', items:['x2'] },
+    { id:'x3', e:'⚖️', c:'violet', w:'Legal', items:['x3'] }, { id:'x4', e:'📰', c:'slate', w:'Press', items:['x4'] },
+    { id:'x5', e:'🧠', c:'rose', w:'Synapse', items:['x5'] }, { id:'x6', e:'📞', c:'teal', w:'Calls', items:['x6'] },
+    { id:'x7', e:'🧾', c:'brown', w:'Receipts', items:['x7'] }, { id:'x8', e:'💡', c:'rose', w:'Lights', items:['x8'] },
+    { id:'x9', e:'✈️', c:'blue', w:'Flights', items:['x9'] },
+  ],
+  history: [
+    { e:'🛍️', c:'teal', w:'Shopify', items:['Shopify Catalog Shopping'], how:'done', when:'10 Dec' },
+    { e:'🔐', c:'slate', w:'Privacy', items:['Privacy tip in the Guide','PRIVACY.md'], how:'done', when:'9 Dec' },
+    { e:'🖥️', c:'blue', w:'Mozart', items:['Mozart processor model'], how:'dropped', when:'6 Dec' },
+    { e:'🔧', c:'brown', w:'Ana', items:['Ana’s Rouh Update'], how:'done', when:'9 Dec' },
+    { e:'🏗️', c:'teal', w:'Hosting', items:['A hosted Rouh that scales'], how:'dropped', when:'4 Dec' },
+    { e:'📌', c:'slate', w:'Were pinned', items:['BigBongo website architecture review','Deploy service restart issue'], how:'pinned', when:'12 Dec' },
+  ],
+};
+const EMOJI_PICKS = ['🔧','🧳','🎥','🖥️','🔍','🤖','💰','🏦','📚','🔔','⚖️','🧠'];
+
+// ---------- state ----------
+const S = { slots: [], open: null, sel: {}, scroll: {}, size: 9, hf: 'all', view: 'desk', lastOff: null, histExtra: [] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+function setSize(n) {
+  S.size = n;
+  S.slots = n === 0 ? [] : clone(n === 18 ? DATA.today.concat(DATA.stretch) : DATA.today);
+  S.open = S.slots[1] ? S.slots[1].id : null; // open on Update
+  if (n === 0) S.openScratch = 's1'; else S.openScratch = null;
+  render();
+}
+function slotState(s) {
+  const its = s.items.map(i => DATA.items[i]);
+  if (its.some(i => i.st === 'turn')) return 'turn';
+  if (its.some(i => i.st === 'work')) return 'work';
+  return 'quiet';
+}
+const selOf = s => S.sel[s.id] || s.items.find(i => DATA.items[i].st === 'turn') || s.items[0];
+const slotUnread = s => s.items.reduce((a, i) => a + DATA.items[i].unread, 0);
+const LABEL = { turn: 'your turn', work: 'working', quiet: 'quiet' };
+const mark = st => `<span class="mark ${st}" aria-hidden="true"><i></i></span>`;
+const tile = (e, c, extra = '') => `<span class="tile" style="--c:var(--cat-${c})"><span class="em">${e}</span>${extra}</span>`;
+function slotSub(s) {
+  const st = slotState(s), its = s.items.map(i => DATA.items[i]);
+  if (its.some(i => i.ended)) return ['ended', 'task marked done'];
+  if (s.quietDays) return ['', `quiet ${s.quietDays} days`];
+  if (st === 'turn') { const n = its.filter(i => i.st === 'turn').length; return ['turn', s.items.length > 1 ? `${n} of ${s.items.length} need you` : 'your turn']; }
+  if (st === 'work') return ['', 'Rouh working'];
+  return ['', s.items.length > 1 ? `${s.items.length} chats` : 'quiet'];
+}
+
+// ---------- render ----------
+function render() {
+  const app = $('app');
+  const turn = S.slots.filter(s => slotState(s) === 'turn').length;
+  const work = S.slots.filter(s => slotState(s) === 'work').length;
+  $('deskSum').innerHTML = S.slots.length ? (turn ? `<strong>${turn} your turn</strong> · ${work} working` : `${work} working`) : '';
+  $('foldSum').innerHTML = turn ? `${mark('turn')}<span>${turn}</span>` : '';
+  $('foldSum').setAttribute('aria-label', turn + ' your turn');
+  $('deskEmpty').hidden = S.slots.length > 0;
+  $('emptyMini').style.display = S.slots.length ? 'none' : '';
+  $('editBtn').hidden = S.slots.length < 2;
+  const ol = $('slots');
+  ol.innerHTML = S.slots.map((s, idx) => {
+    const st = slotState(s), un = slotUnread(s), [subCls, sub] = slotSub(s), open = s.id === S.open && !S.openScratch;
+    const items = open && s.items.length > 1 ? `<ul class="slot-items">${s.items.map(i => { const it = DATA.items[i]; return `<li><button type="button" data-item="${i}" aria-current="${selOf(s) === i}"><span class="em">${it.e}</span><span class="t">${esc(it.t)}</span>${mark(it.st)}</button></li>`; }).join('')}</ul>` : '';
+    const name = s.w ? esc(s.w) : esc(shortTitle(DATA.items[s.items[0]].t));
+    return `<li class="slot${open ? ' open' : ''}" data-slot="${s.id}" draggable="true">
+      <button type="button" class="slot-btn" aria-current="${open}" aria-label="${name}, ${LABEL[st]}${un ? ', ' + un + ' new' : ''}${idx < 9 ? ', Option ' + (idx + 1) : ''}">
+        ${tile(s.e, s.c, `<span class="corner">${mark(st)}</span>${un ? `<span class="badge">${un}</span>` : ''}`)}
+        <span class="slot-word"><span class="w${s.w ? '' : ' none'}" title="${esc(DATA.items[s.items[0]].t)}">${name}</span><span class="sub ${subCls}">${sub}</span></span>
+        ${mark(st)}${un ? `<span class="count">${un}</span>` : '<span></span>'}
+      </button>
+      <button type="button" class="slot-more" aria-label="${name}: menu" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      <span class="reorder"><button type="button" data-mv="-1" aria-label="Move ${name} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg></button><button type="button" data-mv="1" aria-label="Move ${name} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></span>
+      ${items}
+    </li>`;
+  }).join('');
+  app.classList.toggle('dense', S.slots.length > 12);
+  requestAnimationFrame(moreBelow);
+  // scratch
+  const onDesk = new Set(S.slots.flatMap(s => s.items));
+  const scr = DATA.scratch.filter(i => !onDesk.has(i));
+  $('scratchN').textContent = scr.length;
+  $('scratch').innerHTML = scr.map(i => { const it = DATA.items[i]; return `<button type="button" class="nav-row" data-scratch="${i}" aria-current="${S.openScratch === i ? 'page' : 'false'}"><span class="em">${it.e}</span><span class="t">${esc(it.t)}</span></button>`; }).join('');
+  const hc = DATA.history.length + S.histExtra.length;
+  $('histCountNav').textContent = hc;
+  renderMain(); renderHistory(); renderBrowser();
+}
+
+function currentItem() {
+  if (S.openScratch) return S.openScratch;
+  const s = S.slots.find(x => x.id === S.open);
+  return s ? selOf(s) : null;
+}
+function renderMain() {
+  const s = S.slots.find(x => x.id === S.open), id = currentItem();
+  const nudge = $('wNudge'); nudge.hidden = true;
+  if (!id) { $('wTitle').textContent = 'Nothing open'; $('wState').textContent = ''; $('msgs').innerHTML = ''; $('wTabs').innerHTML = ''; $('wAction').innerHTML = ''; return; }
+  const it = DATA.items[id];
+  const scratch = !!S.openScratch;
+  const st = scratch ? null : slotState(s);
+  $('wTile').style.setProperty('--c', scratch ? 'var(--cat-slate)' : `var(--cat-${s.c})`);
+  $('wEmoji').textContent = scratch ? it.e : s.e;
+  $('wTitle').textContent = scratch ? it.t : (s.w || it.t);
+  const ws = $('wState');
+  if (scratch) { ws.className = 'w-state'; ws.innerHTML = 'Not in the Control room, so it never shows there.'; }
+  else if (it.st === 'turn') { ws.className = 'w-state turn'; ws.innerHTML = `${mark('turn')}<span class="lbl">Your turn:</span> <span>${esc(it.ask)}</span>`; }
+  else if (it.st === 'work') { ws.className = 'w-state work'; ws.innerHTML = `${mark('work')}<span class="lbl">Rouh is working</span> <span>on ${esc(it.t)}</span>`; }
+  else if (st === 'turn') { const w = s.items.find(i => DATA.items[i].st === 'turn'); ws.className = 'w-state'; ws.innerHTML = `${mark('turn')}Your turn in <button type="button" class="go" data-item="${w}">${esc(DATA.items[w].t)}</button>; this chat is quiet.`; }
+  else if (it.ended) { ws.className = 'w-state'; ws.innerHTML = `${mark('quiet')}<span class="lbl">Ended elsewhere.</span> The task was marked done.`; }
+  else { ws.className = 'w-state'; ws.innerHTML = `${mark('quiet')}<span class="lbl">Quiet.</span> Nothing waits on you here.`; }
+  $('wAction').innerHTML = scratch
+    ? `<button type="button" class="btn primary" id="putBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="bl">Put in Control room</span></button>`
+    : `<button type="button" class="btn quiet" id="takeBtn" aria-haspopup="menu" aria-label="Take out: Done or Dropped"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg><span class="bl">Take out</span></button>`;
+  const tabs = $('wTabs');
+  $('wHead').classList.toggle('single', scratch || s.items.length < 2);
+  tabs.innerHTML = (!scratch && s.items.length > 1) ? s.items.map(i => { const t = DATA.items[i]; return `<button type="button" role="tab" data-item="${i}" aria-selected="${i === id}"><span class="em">${t.e}</span><span class="t">${esc(t.t)}</span>${t.st !== 'quiet' ? mark(t.st) : ''}</button>`; }).join('') : '';
+  if (!scratch && it.ended) {
+    nudge.hidden = false;
+    nudge.innerHTML = `<p><b>Task 233 was marked done.</b> The slot stays until you take it off.</p><button type="button" class="btn" data-off="done">Take out, Done</button><button type="button" class="btn quiet" data-keep>Keep it</button>`;
+  } else if (!scratch && s.quietDays) {
+    nudge.hidden = false;
+    nudge.innerHTML = `<p><b>Quiet for ${s.quietDays} days.</b> Still on it? Rouh never takes it off by itself.</p><button type="button" class="btn" data-keep>Keep</button><button type="button" class="btn quiet" data-off="done">Done</button><button type="button" class="btn quiet" data-off="dropped">Dropped</button>`;
+  }
+  const msgs = it.msgs.map(([w, t]) => `<div class="msg ${w === 'me' ? 'me' : ''}"><div class="who">${w === 'me' ? 'You' : 'Rouh'}</div>${esc(t)}</div>`);
+  if (it.st === 'turn' && !scratch) msgs.push(`<div class="msg ask"><div class="who">Rouh asks you</div>${esc(it.ask)}<div class="acts">${it.acts.map(a => `<button type="button" class="btn">${esc(a)}</button>`).join('')}</div></div>`);
+  if (it.st === 'work' && !scratch) msgs.push(`<div class="running">${mark('work')} A job is running for this. You can switch away; the slot turns amber when it needs you.</div>`);
+  if (id === 'upd1') for (let k = 1; k <= 8; k++) msgs.splice(1, 0, `<div class="msg ${k % 2 ? 'me' : ''}"><div class="who">${k % 2 ? 'You' : 'Rouh'}</div>${k % 2 ? 'And the log before that?' : 'Earlier attempt ' + (9 - k) + ' stopped at the same check, after 14 minutes.'}</div>`);
+  $('msgs').innerHTML = msgs.join('');
+  const ch = $('chat');
+  ch.scrollTop = S.scroll[id] != null ? S.scroll[id] : ch.scrollHeight;
+}
+$('chat').addEventListener('scroll', () => { const id = currentItem(); if (id) S.scroll[id] = $('chat').scrollTop; });
+
+function histRows() {
+  const extra = S.histExtra.map(h => h);
+  return extra.concat(DATA.history);
+}
+function renderHistory() {
+  const rows = histRows();
+  const q = ($('histQ').value || '').toLowerCase();
+  const shown = rows.filter(h => (S.hf === 'all' || h.how === S.hf) && (!q || (h.w + ' ' + h.e + ' ' + h.items.join(' ')).toLowerCase().includes(q)));
+  const done = rows.filter(h => h.how === 'done').length, dropped = rows.filter(h => h.how === 'dropped').length;
+  const pinned = rows.filter(h => h.how === 'pinned').length;
+  $('histHead').textContent = `${rows.length} in History: ${done} done, ${dropped} dropped` + (pinned ? `, ${pinned} from Pinned` : '');
+  const icon = how => how === 'done' ? `<span class="how done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Done</span>`
+    : how === 'dropped' ? `<span class="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Dropped</span>`
+    : `<span class="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 17v5M8 3h8l-1 6 3 4H6l3-4z"/></svg>Were pinned</span>`;
+  $('hist').innerHTML = shown.length ? shown.map((h, i) => `<li>${tile(h.e, h.c)}<div class="what"><b>${esc(h.w || h.items[0])}</b><span>${esc(h.items.join(' · '))}</span></div><div class="end">${icon(h.how)}<span class="how">${esc(h.when)}</span><button type="button" class="btn" data-putback="${rows.indexOf(h)}">Put back</button></div></li>`).join('')
+    : `<li class="hist-empty" style="display:block">Nothing taken off matches "${esc(q)}".</li>`;
+}
+function renderBrowser() {
+  const before = [['🧭','work','Mail'],['🧭','','Docs']];
+  const grp = (label, c) => `<span class="bw-grp" style="background:var(--cat-${c})">${label}</span>`;
+  const rouhTab = t => `<span class="bw-tab"><span class="fav rouh"><span class="logo"></span></span><span class="t">${t}</span></span>`;
+  $('bwBefore').innerHTML = grp('<span class="em">💼</span>', 'blue') + `<span class="bw-tab dim"><span class="t">Mail</span></span>`
+    + grp('<span class="em">🔧</span>', 'amber') + rouhTab('Rouh') + grp('<span class="em">🧳</span>', 'rose') + rouhTab('Rouh') + rouhTab('Rouh') + grp('<span class="em">🖥️</span>', 'slate') + rouhTab('Rouh');
+  const sl = S.slots.length ? S.slots : clone(DATA.today);
+  const pick = sl.slice(0, 5);
+  $('bwAfter').innerHTML = grp('<span class="em">💼</span>', 'blue') + `<span class="bw-tab dim"><span class="t">Mail</span></span>`
+    + pick.map(s => { const st = slotState(s), un = slotUnread(s); const name = s.w || DATA.items[s.items[0]].t;
+      return grp(`<span class="em">${s.e}</span>`, s.c) + `<span class="bw-tab"><span class="fav"><span class="em">${s.e}</span>${st !== 'quiet' ? `<span class="d ${st}"></span>` : ''}</span><span class="t">${un ? '(' + un + ') ' : ''}${esc(name)}</span></span>`; }).join('');
+}
+
+// ---------- actions ----------
+function openSlot(id, item) {
+  S.openScratch = null; S.open = id; if (item) S.sel[id] = item;
+  // opening clears unread for the item shown (demo)
+  showView('desk'); render();
+  $('app').classList.add('phone-open');
+}
+function openScratch(i) { S.openScratch = i; showView('desk'); render(); $('app').classList.add('phone-open'); }
+function showView(v) {
+  S.view = v;
+  $('vWork').classList.toggle('on', v === 'desk');
+  $('vHistory').classList.toggle('on', v === 'history');
+  $('vBrowser').classList.toggle('on', v === 'browser');
+  $('app').classList.toggle('away', v !== 'desk');
+  $('histLink').setAttribute('aria-current', v === 'history' ? 'page' : 'false');
+  document.querySelectorAll('[data-mock]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mock === v));
+  if (v !== 'desk') $('app').classList.add('phone-open');
+}
+let toastTimer;
+function toast(text, undo) {
+  $('toastT').textContent = text; $('toast').hidden = false;
+  $('toastUndo').hidden = !undo; $('toastUndo').onclick = () => { undo(); $('toast').hidden = true; };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 8000);
+}
+function takeOff(id, how) {
+  const i = S.slots.findIndex(s => s.id === id); if (i < 0) return;
+  const s = S.slots.splice(i, 1)[0];
+  const h = { e: s.e, c: s.c, w: s.w, items: s.items.map(x => DATA.items[x].t), how, when: 'Today', _slot: s, _at: i };
+  S.histExtra.unshift(h);
+  if (S.open === id) { S.open = S.slots[Math.min(i, S.slots.length - 1)] ? S.slots[Math.min(i, S.slots.length - 1)].id : null; }
+  closeAll(); render();
+  toast(`${s.w || DATA.items[s.items[0]].t} is out of the Control room: ${how === 'done' ? 'Done' : 'Dropped'}. In History.`, () => {
+    S.histExtra.splice(S.histExtra.indexOf(h), 1); S.slots.splice(h._at, 0, s); S.open = s.id; render();
+  });
+}
+function move(id, d) {
+  const i = S.slots.findIndex(s => s.id === id), j = i + d;
+  if (i < 0 || j < 0 || j >= S.slots.length) return;
+  const [s] = S.slots.splice(i, 1); S.slots.splice(j, 0, s); render();
+  const b = document.querySelector(`[data-slot="${id}"] [data-mv="${d}"]`) || document.querySelector(`[data-slot="${id}"] .slot-btn`); b && b.focus();
+}
+
+// menu
+let menuFor = null, lastFocus = null;
+function openMenu(id, x, y, opener) {
+  closeAll(); menuFor = id; lastFocus = opener || document.activeElement;
+  const s = S.slots.find(q => q.id === id);
+  const m = $('menu');
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  m.innerHTML = `<div class="cap">${esc(s.w || DATA.items[s.items[0]].t)}</div>
+    <button role="menuitem" type="button" data-m="edit">${svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>')}Emoji, colour, word</button>
+    <button role="menuitem" type="button" data-m="up">${svg('<path d="M6 15l6-6 6 6"/>')}Move up<span class="k">Opt Up</span></button>
+    <button role="menuitem" type="button" data-m="down">${svg('<path d="M6 9l6 6 6-6"/>')}Move down<span class="k">Opt Down</span></button>
+    <hr><button role="menuitem" type="button" data-m="done">${svg('<path d="M5 12l5 5 9-10"/>')}Take out: Done</button>
+    <button role="menuitem" type="button" data-m="dropped">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}Take out: Dropped</button>`;
+  m.hidden = false; $('scrim').hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  const mb = document.querySelector(`[data-slot="${id}"] .slot-more`); mb && mb.setAttribute('aria-expanded', 'true');
+  m.querySelector('button').focus();
+}
+$('menu').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  const id = menuFor, a = b.dataset.m;
+  if (a === 'done' || a === 'dropped') takeOff(id, a);
+  else if (a === 'up' || a === 'down') { closeAll(); move(id, a === 'up' ? -1 : 1); }
+  else if (a === 'edit') { closeAll(); openPop({ edit: id }, lastFocus); }
+});
+$('menu').addEventListener('keydown', e => {
+  const bs = [...$('menu').querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+});
+
+// put-on-desk popover
+let popCtx = null;
+function suggest(itemId) {
+  const it = DATA.items[itemId];
+  const used = new Set(S.slots.map(s => s.c));
+  const c = COLOURS.find(c => !used.has(c)) || 'slate';
+  const w = it.t.replace(/^\d+\s+/, '').split(/\s+/).find(x => x.length > 3) || it.t.split(' ')[0];
+  return { e: it.e, c, w: w.slice(0, 12) };
+}
+function openPop(ctx, opener) {
+  closeAll(); popCtx = ctx; lastFocus = opener || document.activeElement;
+  let cur;
+  if (ctx.edit) { const s = S.slots.find(q => q.id === ctx.edit); cur = { e: s.e, c: s.c, w: s.w }; $('popTitle').textContent = 'Emoji, colour, word'; $('pOk').firstChild.textContent = 'Save '; $('pAddRow').hidden = true; }
+  else { cur = suggest(ctx.item); $('popTitle').textContent = `Put “${DATA.items[ctx.item].t}” in the Control room`; $('pOk').firstChild.textContent = 'Put in Control room '; $('pAddRow').hidden = !S.slots.length; }
+  popCtx.cur = cur;
+  const picks = [cur.e].concat(EMOJI_PICKS.filter(x => x !== cur.e)).slice(0, 7);
+  $('pEmojis').innerHTML = picks.map(x => `<button type="button" class="em" data-e="${x}" aria-label="Emoji ${x}" aria-pressed="${x === cur.e}">${x}</button>`).join('');
+  $('pColours').innerHTML = COLOURS.map(c => `<button type="button" data-c="${c}" style="--c:var(--cat-${c})" aria-label="${c[0].toUpperCase() + c.slice(1)}" aria-pressed="${c === cur.c}"><i></i></button>`).join('');
+  $('pWord').value = cur.w;
+  $('pAdd').innerHTML = S.slots.map(s => `<button type="button" data-addto="${s.id}">${tile(s.e, s.c)}${esc(s.w || shortTitle(DATA.items[s.items[0]].t))}</button>`).join('');
+  const p = $('pop'); p.hidden = false; $('scrim').hidden = false;
+  const r = (opener && opener.getBoundingClientRect) ? opener.getBoundingClientRect() : { left: 300, bottom: 120 };
+  const pr = p.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - pr.width - 12)) + 'px';
+  p.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - pr.height - 12)) + 'px';
+  $('pWord').focus(); $('pWord').select();
+}
+$('pEmojis').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; popCtx.cur.e = b.dataset.e; $('pEmojis').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('pColours').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; popCtx.cur.c = b.dataset.c; $('pColours').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+function popOk() {
+  const cur = popCtx.cur; cur.w = $('pWord').value.trim().slice(0, 12);
+  if (popCtx.edit) { Object.assign(S.slots.find(s => s.id === popCtx.edit), cur); closeAll(); render(); toast('Slot changed.'); return; }
+  const id = 'n' + Date.now();
+  S.slots.push({ id, e: cur.e, c: cur.c, w: cur.w, items: [popCtx.item] });
+  const item = popCtx.item; closeAll(); S.openScratch = null; S.open = id; render();
+  toast(`On the Control room as ${cur.e} ${cur.w || ''}. Opt ${Math.min(S.slots.length, 9)} opens it.`, () => { S.slots = S.slots.filter(s => s.id !== id); S.openScratch = item; render(); });
+}
+$('pOk').addEventListener('click', popOk);
+$('pCancel').addEventListener('click', closeAll);
+$('pAdd').addEventListener('click', e => {
+  const b = e.target.closest('[data-addto]'); if (!b) return;
+  const s = S.slots.find(q => q.id === b.dataset.addto), item = popCtx.item;
+  s.items.push(item); closeAll(); S.openScratch = null; S.open = s.id; S.sel[s.id] = item; render();
+  toast(`Added to ${s.e} ${s.w || ''}.`, () => { s.items = s.items.filter(x => x !== item); S.openScratch = item; render(); });
+});
+$('pop').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); popOk(); } });
+
+function closeAll() {
+  $('menu').hidden = true; $('pop').hidden = true; $('scrim').hidden = true;
+  document.querySelectorAll('.slot-more[aria-expanded="true"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
+  lastFocus = null;
+}
+$('scrim').addEventListener('click', closeAll);
+
+// ---------- events ----------
+$('slots').addEventListener('click', e => {
+  const li = e.target.closest('[data-slot]'); if (!li) return;
+  const id = li.dataset.slot;
+  const mv = e.target.closest('[data-mv]'); if (mv) { move(id, +mv.dataset.mv); return; }
+  if (e.target.closest('.slot-more')) { const r = e.target.closest('.slot-more').getBoundingClientRect(); openMenu(id, r.left, r.bottom + 4, e.target.closest('.slot-more')); return; }
+  const it = e.target.closest('[data-item]'); if (it) { openSlot(id, it.dataset.item); return; }
+  if (e.target.closest('.slot-btn')) openSlot(id);
+});
+$('slots').addEventListener('contextmenu', e => { const li = e.target.closest('[data-slot]'); if (!li) return; e.preventDefault(); openMenu(li.dataset.slot, e.clientX, e.clientY, li.querySelector('.slot-btn')); });
+$('scratch').addEventListener('click', e => { const b = e.target.closest('[data-scratch]'); if (b) openScratch(b.dataset.scratch); });
+$('scratch').addEventListener('contextmenu', e => { const b = e.target.closest('[data-scratch]'); if (!b) return; e.preventDefault(); openPop({ item: b.dataset.scratch }, b); });
+$('wState').addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b) { S.sel[S.open] = b.dataset.item; render(); } });
+$('wTabs').addEventListener('click', e => { const b = e.target.closest('[data-item]'); if (b) { S.sel[S.open] = b.dataset.item; render(); } });
+$('wAction').addEventListener('click', e => {
+  if (e.target.closest('#putBtn')) openPop({ item: S.openScratch }, e.target.closest('#putBtn'));
+  if (e.target.closest('#takeBtn')) { const r = e.target.closest('#takeBtn').getBoundingClientRect(); openMenu(S.open, r.left - 120, r.bottom + 4, e.target.closest('#takeBtn')); }
+});
+$('wNudge').addEventListener('click', e => {
+  const off = e.target.closest('[data-off]'); if (off) { takeOff(S.open, off.dataset.off); return; }
+  if (e.target.closest('[data-keep]')) { const s = S.slots.find(q => q.id === S.open); delete s.quietDays; s.items.forEach(i => { DATA.items[i].ended = false; }); render(); toast('Kept in the Control room. Rouh asks again in 7 quiet days.'); }
+});
+$('addBtn').addEventListener('click', e => {
+  const id = S.openScratch || DATA.scratch.find(i => !S.slots.some(s => s.items.includes(i)));
+  if (id) openPop({ item: id }, e.currentTarget); else toast('Open a chat not in the Control room first, then put it in the Control room.');
+});
+$('editBtn').addEventListener('click', e => { const on = $('app').classList.toggle('editing'); e.currentTarget.setAttribute('aria-pressed', on); });
+$('foldBtn').addEventListener('click', e => { const on = $('app').classList.toggle('folded'); e.currentTarget.setAttribute('aria-pressed', on); requestAnimationFrame(moreBelow); });
+$('backBtn').addEventListener('click', () => $('app').classList.remove('phone-open'));
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { showView('desk'); $('app').classList.remove('phone-open'); }));
+$('histLink').addEventListener('click', e => { e.preventDefault(); showView('history'); });
+document.querySelectorAll('[data-plain]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); toast('Not part of this mockup.'); }));
+document.querySelectorAll('[data-mock]').forEach(b => b.addEventListener('click', () => { showView(b.dataset.mock); if (b.dataset.mock === 'desk') $('app').classList.remove('phone-open'); }));
+document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-size]').forEach(x => x.setAttribute('aria-pressed', x === b)); S.histExtra = []; setSize(+b.dataset.size); showView('desk'); $('app').classList.remove('phone-open');
+}));
+let newN = 0;
+$('newChat').addEventListener('click', () => {
+  const id = 'new' + (++newN);
+  DATA.items[id] = { e:'💬', t: newN > 1 ? 'New chat ' + newN : 'New chat', kind:'chat', st:'quiet', unread:0, msgs:[['r','Ask me anything. This chat is scratch: it stays off your desk unless you put it there.']] };
+  DATA.scratch.unshift(id); openScratch(id); $('say').focus();
+});
+$('histQ').addEventListener('input', renderHistory);
+document.querySelectorAll('[data-hf]').forEach(b => b.addEventListener('click', () => { S.hf = b.dataset.hf; document.querySelectorAll('[data-hf]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderHistory(); }));
+$('hist').addEventListener('click', e => {
+  const b = e.target.closest('[data-putback]'); if (!b) return;
+  const rows = histRows(), h = rows[+b.dataset.putback];
+  const s = h._slot || { id: 'p' + Date.now(), e: h.e, c: h.c, w: h.w, items: ['s1'] };
+  if (h._slot) S.histExtra.splice(S.histExtra.indexOf(h), 1);
+  S.slots.push(s); S.open = s.id; S.openScratch = null; render();
+  toast(`${h.e} ${h.w || ''} is back in the Control room.`);
+});
+
+// drag to reorder
+let dragId = null;
+$('slots').addEventListener('dragstart', e => { const li = e.target.closest('[data-slot]'); if (!li) return; dragId = li.dataset.slot; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+$('slots').addEventListener('dragover', e => { const li = e.target.closest('[data-slot]'); if (!li || !dragId) return; e.preventDefault(); document.querySelectorAll('.drop-above').forEach(x => x.classList.remove('drop-above')); li.classList.add('drop-above'); });
+$('slots').addEventListener('drop', e => {
+  e.preventDefault(); const li = e.target.closest('[data-slot]'); if (!li || !dragId) return;
+  const from = S.slots.findIndex(s => s.id === dragId); const [s] = S.slots.splice(from, 1);
+  const to = S.slots.findIndex(q => q.id === li.dataset.slot); S.slots.splice(to < 0 ? S.slots.length : to, 0, s); dragId = null; render();
+});
+$('slots').addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragging,.drop-above').forEach(x => x.classList.remove('dragging', 'drop-above')); });
+function moreBelow() {
+  // Counted, drawn, then counted again: the button itself takes room from the list.
+  for (let pass = 0; pass < 3; pass++) if (!countBelow()) break;
+}
+function countBelow() {
+  const sc = $('deskScroll'), box = sc.getBoundingClientRect();
+  const before = $('moreBelow').hidden ? '' : $('moreBelow').textContent;
+  const hidden = [...sc.querySelectorAll('#slots > li')].filter(li => li.getBoundingClientRect().bottom > box.bottom + 2);
+  sc.classList.toggle('no-more', !hidden.length);
+  const mb = $('moreBelow');
+  const wasHidden = mb.hidden;
+  mb.hidden = !hidden.length;
+  if (!hidden.length) return !wasHidden;
+  const turns = hidden.filter(li => S.slots.find(s => s.id === li.dataset.slot) && slotState(S.slots.find(s => s.id === li.dataset.slot)) === 'turn').length;
+  const folded = $('app').classList.contains('folded');
+  const html = `<button type="button" aria-label="${hidden.length} more slots below${turns ? ', ' + turns + ' your turn' : ''}">${folded ? '<span>+' + hidden.length + '</span>' + (turns ? '<b>' + mark('turn') + turns + '</b>' : '') : hidden.length + ' more below' + (turns ? ' · <b>' + turns + ' your turn</b>' : '')}</button>`;
+  mb.innerHTML = html;
+  return mb.textContent !== before;
+}
+$('moreBelow').addEventListener('click', () => { const sc = $('deskScroll'); sc.scrollBy({ top: sc.clientHeight * .8, behavior: 'smooth' }); setTimeout(moreBelow, 400); });
+function shortTitle(t) {
+  // A slot with no word shows its chat's title cut at a whole word, never mid-letter.
+  const w = t.replace(/^\d+\s+/, '').split(/\s+/); let out = '';
+  for (const x of w) { if ((out + ' ' + x).trim().length > 13) break; out = (out + ' ' + x).trim(); }
+  return out.length < t.length ? (out || w[0].slice(0, 12)) + '…' : out;
+}
+$('deskScroll').addEventListener('scroll', moreBelow);
+addEventListener('resize', moreBelow);
+
+// keys
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('pop').hidden || !$('menu').hidden) { closeAll(); e.preventDefault(); } return; }
+  if (!e.altKey) return;
+  const n = parseInt(e.code.replace('Digit', ''), 10);
+  if (n >= 1 && n <= 9 && S.slots[n - 1]) { e.preventDefault(); openSlot(S.slots[n - 1].id); document.querySelector(`[data-slot="${S.slots[n - 1].id}"] .slot-btn`).focus(); return; }
+  if (e.code === 'KeyD') { e.preventDefault(); $('addBtn').click(); return; }
+  const li = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-slot]');
+  if (li && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(li.dataset.slot, e.key === 'ArrowUp' ? -1 : 1); }
+});
+document.documentElement.style.setProperty('--mock-h', $('mock').offsetHeight + 'px');
+addEventListener('resize', () => document.documentElement.style.setProperty('--mock-h', $('mock').offsetHeight + 'px'));
+setSize(9);
+</script>
+</body>
+</html>

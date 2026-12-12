@@ -1,0 +1,981 @@
+/* Rouh's page, the Control room: the slots at the very top of the left column (`rouh/controlslots.py`).
+ *
+ * The owner, 12 December 2026 (task 62, step 62-31): the work he keeps going right now, side by
+ * side, the way he keeps it in his browser's tab groups today - one emoji, a colour, at most a
+ * word - "quick visual at a glance; can stretch to 15-20; clear 'I am working on this' or I delete
+ * the tab group and it is 'done' or I give up". And: "Control room should be what you call desk.
+ * Another word is needed for the full history", which is History, at /control (`controlroom.js`
+ * draws it with `RouhRoom.drawHistory`).
+ *
+ * - A slot is only ever put in by him: the + at the top, Option D, or "Put in Control room" in a
+ *   run's or chat's menu. Nothing is put in by Rouh and nothing old shows up.
+ * - Its state is worked out here from what the page already knows, read from no list: a slot is
+ *   **your turn** when one of its chats is unread or one of its runs stopped and was not looked
+ *   at, **working** when a chat is being answered or a run is going, else **quiet**. Its count is
+ *   how many of its chats and runs have something new.
+ * - Folded (the column shut on a desk), the tiles alone stay, down the left edge, like vertical
+ *   browser tab groups, and the page moves over to make room (`.cr-strip-on`).
+ * - The browser tab's own icon and title follow the slot open in it: its emoji with the state
+ *   dot, and "(2) word".
+ * - Every change goes to the server and comes back to every open tab (`control_slots`).
+ */
+import { $, el } from 'app/helpers.js';
+import { goToAddress } from 'app/cards.js';
+import { chatById, CHATS } from 'app/chats.js';
+import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
+import { threadName } from 'app/runs.js';
+import { sbSet, sidebarDone } from 'app/controls.js';
+
+var API = '/api/control/slots';
+var COLOURS = ['blue', 'teal', 'rose', 'violet', 'brown', 'slate'];
+var COLOUR_NAMES = { blue: 'Blue', teal: 'Teal', rose: 'Rose', violet: 'Violet', brown: 'Brown', slate: 'Slate' };
+var WORD_MAX = 12;
+var UNDO_MS = 8000;
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December'];
+
+/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuAnchor: HTMLElement|null, stripTimer: number}} */
+var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuAnchor: null, stripTimer: 0 };
+
+(function read() {
+  try {
+    var raw = $('rouhControlSlots');
+    var got = raw ? JSON.parse(raw.textContent || '{}') : null;
+    if (got) { ROOM.slots = got.slots || []; ROOM.history = got.history || []; }
+  } catch (err) { /* a page without slots still opens */ }
+})();
+
+/* ------------------------------------------------------------ what each item says */
+
+/** What a chat or run is doing now, from what the page already holds.
+    @param {{kind: string, ref: string, title: string}} item */
+function itemNow(item) {
+  var out = { title: item.title || '', turn: false, working: false, ended: false, address: '' };
+  if (item.kind === 'chat') {
+    var chat = CHATS ? chatById(item.ref) : null;
+    if (chat) out.title = threadName(chat) || out.title;
+    else if (CHATS && CHATS.listed) out.ended = true;
+    out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0);
+    out.turn = !!(chat && chat.unread && chat.id !== CHATS.active);
+    out.address = '/chat/' + encodeURIComponent(item.ref);
+  } else {
+    var rec = taskRecs[item.ref];
+    if (rec) {
+      out.title = rec.title || out.title;
+      out.working = !runStopped(rec);
+      out.turn = !out.working && runWantsLook(rec);
+    } else if (runsKnown()) {
+      out.ended = true;
+    }
+    out.address = '/run/' + encodeURIComponent(item.ref);
+  }
+  if (!out.title) out.title = item.kind === 'chat' ? 'A chat' : 'A run';
+  return out;
+}
+
+/** A title without the emoji it starts with. */
+function bareTitle(title) {
+  var lead = leadingEmoji(title);
+  return lead ? String(title).trim().slice(lead.length).trim() : String(title || '');
+}
+
+/** A slot's state and its words. @param {import('./protocol').ControlSlot} slot */
+function slotNow(slot) {
+  var items = (slot.items || []).map(function (it) { return { it: it, now: itemNow(it) }; });
+  var turn = items.filter(function (x) { return x.now.turn; }).length;
+  var working = items.filter(function (x) { return x.now.working; }).length;
+  var ended = items.length > 0 && items.every(function (x) { return x.now.ended; });
+  var state = turn ? 'turn' : working ? 'working' : 'quiet';
+  var said;
+  if (ended) said = 'ended';
+  else if (turn) said = items.length > 1 ? turn + ' of ' + items.length + ' need you' : 'your turn';
+  else if (working) said = 'Rouh working';
+  else {
+    var days = Math.floor((Date.now() / 1000 - (slot.touched_at || slot.created_at || 0)) / 86400);
+    said = days >= 4 ? 'quiet ' + days + ' days' : 'quiet';
+  }
+  // A chat's title starts with its own emoji, which the tile already shows.
+  var first = items[0] ? bareTitle(items[0].now.title) : '';
+  return { items: items, state: state, said: said, count: turn, ended: ended,
+           name: slot.word || first, title: first };
+}
+
+/** What this tab has open, read from its address first: a run's page, else a chat's, else the
+    chat in the conversation column. A run left open on the canvas beside another chat is not it. */
+function openHere() {
+  var path = location.pathname, m = /^\/run\/([^/?#]+)/.exec(path);
+  if (m) return { kind: 'run', ref: decodeURIComponent(m[1]) };
+  m = /^\/chat\/([^/?#]+)/.exec(path);
+  if (m) return { kind: 'chat', ref: decodeURIComponent(m[1]) };
+  if (JOBVIEW && JOBVIEW.id) return { kind: 'run', ref: String(JOBVIEW.id) };
+  var asked = new URLSearchParams(location.search).get('chat');
+  if (asked) return { kind: 'chat', ref: asked };
+  if (CHATS && CHATS.active) return { kind: 'chat', ref: String(CHATS.active) };
+  return null;
+}
+
+/** The slot holding what this tab has open, or null. */
+function slotHere() {
+  var here = openHere();
+  return here ? slotHolding(here.kind, here.ref) : null;
+}
+
+/* ------------------------------------------------------------ talking to the server */
+
+function post(body) {
+  return fetch(API, {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (j && Array.isArray(j.slots)) roomHeard(j);
+      if (!r.ok || !j.ok) throw new Error((j && j.why) || 'That did not work.');
+      return j;
+    });
+  });
+}
+
+/** The slots, read again: only after the socket came back, since the page was given them. */
+function roomAsk() {
+  ROOM.asked++;
+  if (ROOM.asked === 1) return;
+  fetch(API, { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { if (j) roomHeard(j); })
+    .catch(function () { /* offline: the slots stay as they were */ });
+}
+
+/** @param {{slots: any[], history: any[]}} m */
+function roomHeard(m) {
+  if (!m || !Array.isArray(m.slots)) return;
+  ROOM.slots = m.slots;
+  ROOM.history = Array.isArray(m.history) ? m.history : ROOM.history;
+  ROOM.sig = '';
+  draw();
+  var ctl = /** @type {any} */ (window).RouhControl;
+  if (ctl && ctl.roomChanged) ctl.roomChanged();
+}
+
+/* ------------------------------------------------------------ drawing */
+
+function tile(slot, cls) {
+  var t = el('span', 'crr-tile ' + (cls || ''));
+  t.setAttribute('data-colour', slot.colour || 'blue');
+  t.appendChild(el('span', 'crr-emoji', slot.emoji || '📌'));
+  return t;
+}
+
+function dot(state, label) {
+  var d = el('span', 'crr-dot');
+  d.setAttribute('data-state', state);
+  d.setAttribute('role', 'img');
+  d.setAttribute('aria-label', label);
+  return d;
+}
+
+function stateWord(state) {
+  return state === 'turn' ? 'your turn' : state === 'working' ? 'working' : 'quiet';
+}
+
+function signature() {
+  var here = slotHere();
+  return JSON.stringify([ROOM.slots.map(function (s) {
+    var n = slotNow(s);
+    return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name];
+  }), ROOM.history.length, here ? here.id : 0, document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
+  window.innerWidth >= 900]);
+}
+
+/* Drawn only once the page's other modules have run: this one is imported before the chats
+   and the runs are ready, and a drawing that throws must never stop the page. */
+var STARTED = false;
+function draw() {
+  if (!STARTED) return;
+  try { drawNow(); } catch (err) { console.warn('Control room: not drawn', err); }
+}
+
+function drawNow() {
+  var sig = signature();
+  if (sig === ROOM.sig) return;
+  ROOM.sig = sig;
+  drawColumn();
+  drawStrip();
+  drawTab();
+}
+
+function drawColumn() {
+  var list = $('crRoomSlots');
+  if (!list) return;
+  var here = slotHere();
+  list.textContent = '';
+  var turns = 0, working = 0;
+  ROOM.slots.forEach(function (slot, n) {
+    var now = slotNow(slot);
+    if (now.state === 'turn') turns++;
+    else if (now.state === 'working') working++;
+    var li = el('li', 'crr-slot');
+    li.setAttribute('data-id', String(slot.id));
+    li.setAttribute('data-state', now.state);
+    li.draggable = true;
+    var open = el('button', 'crr-open');
+    open.type = 'button';
+    open.setAttribute('data-act', 'open');
+    if (here && here.id === slot.id) { open.setAttribute('aria-current', 'true'); li.classList.add('here'); }
+    var key = n < 9 ? ' (Option ' + (n + 1) + ')' : '';
+    open.title = (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ') + key;
+    open.appendChild(tile(slot));
+    var words = el('span', 'crr-words');
+    words.appendChild(el('span', 'crr-name', now.name));
+    var sub = el('span', 'crr-said', now.said);
+    sub.setAttribute('data-state', now.ended ? 'ended' : now.state);
+    words.appendChild(sub);
+    open.appendChild(words);
+    var marks = el('span', 'crr-marks');
+    marks.appendChild(dot(now.state, stateWord(now.state)));
+    var count = el('span', 'crr-count', now.count ? String(now.count) : '');
+    if (!now.count) count.classList.add('none');
+    else count.setAttribute('aria-label', now.count + ' with something new');
+    marks.appendChild(count);
+    open.appendChild(marks);
+    li.appendChild(open);
+    var dots = el('button', 'crr-dots');
+    dots.type = 'button';
+    dots.setAttribute('data-act', 'menu');
+    dots.setAttribute('aria-haspopup', 'menu');
+    dots.setAttribute('aria-label', 'What to do with ' + (now.name || 'this slot'));
+    dots.title = 'Rename, colour, move, Done or Dropped';
+    dots.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+    li.appendChild(dots);
+    list.appendChild(li);
+  });
+  var sum = $('crRoomSum');
+  if (sum) {
+    sum.textContent = '';
+    if (turns) sum.appendChild(el('b', 'crr-sum-turn', turns + ' your turn'));
+    if (working) sum.appendChild(document.createTextNode((turns ? ' · ' : '') + working + ' working'));
+  }
+  var empty = $('crRoomEmpty');
+  if (empty) empty.hidden = ROOM.slots.length > 0;
+  var hist = $('crRoomHistoryCount');
+  if (hist) hist.textContent = ROOM.history.length ? String(ROOM.history.length) : '';
+  moreBelow();
+}
+
+/* "4 more below · 1 your turn", when the list has more than its box shows. */
+function moreBelow() {
+  var list = $('crRoomSlots'), more = $('crRoomMore');
+  if (!list || !more) return;
+  var box = list.getBoundingClientRect();
+  var hidden = 0, turn = 0;
+  Array.prototype.forEach.call(list.children, function (li) {
+    var r = li.getBoundingClientRect();
+    if (r.top + r.height / 2 > box.bottom) {
+      hidden++;
+      if (li.getAttribute('data-state') === 'turn') turn++;
+    }
+  });
+  more.hidden = !hidden;
+  more.textContent = hidden ? hidden + ' more below' + (turn ? ' · ' + turn + ' your turn' : '') : '';
+}
+
+function stripOn() {
+  var app = $('app');
+  return !!app && app.getAttribute('data-sb') === 'shut' && window.innerWidth >= 900 && ROOM.slots.length > 0;
+}
+
+function drawStrip() {
+  var strip = $('crRoomStrip'), app = $('app');
+  if (!strip || !app) return;
+  var on = stripOn();
+  app.classList.toggle('cr-strip-on', on);
+  strip.hidden = !on;
+  strip.textContent = '';
+  if (!on) return;
+  var here = slotHere();
+  ROOM.slots.forEach(function (slot, n) {
+    var now = slotNow(slot);
+    var b = el('button', 'crr-stile');
+    b.type = 'button';
+    b.setAttribute('data-id', String(slot.id));
+    b.setAttribute('data-act', 'open');
+    b.setAttribute('data-state', now.state);
+    if (here && here.id === slot.id) b.setAttribute('aria-current', 'true');
+    var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.said)
+      + (now.count ? ', ' + now.count + ' with something new' : '') + (n < 9 ? ' (Option ' + (n + 1) + ')' : '');
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.appendChild(tile(slot));
+    b.appendChild(dot(now.state, stateWord(now.state)));
+    if (now.count) b.appendChild(el('span', 'crr-scount', String(now.count)));
+    strip.appendChild(b);
+  });
+  stripMore();
+}
+
+/* "+6 ●2" at the foot of the folded tiles when some are below its edge, so a slot that needs him
+   is never hidden without a sign. Pressed, the tiles scroll. */
+function stripMore() {
+  var strip = $('crRoomStrip');
+  if (!strip || strip.hidden) return;
+  var old = strip.querySelector('.crr-smore');
+  if (old) old.remove();
+  var box = strip.getBoundingClientRect(), hidden = 0, turn = 0;
+  Array.prototype.forEach.call(strip.querySelectorAll('.crr-stile'), function (b) {
+    var r = b.getBoundingClientRect();
+    if (r.bottom > box.bottom - 34 || r.top < box.top) {
+      hidden++;
+      if (b.getAttribute('data-state') === 'turn') turn++;
+    }
+  });
+  if (!hidden) return;
+  var more = el('button', 'crr-smore', '+' + hidden);
+  more.type = 'button';
+  if (turn) { more.appendChild(document.createTextNode(' ')); more.appendChild(el('b', null, '●' + turn)); }
+  more.setAttribute('aria-label', hidden + ' more slots' + (turn ? ', ' + turn + ' your turn' : '') + '. Press to see them.');
+  more.addEventListener('click', function () {
+    var atEnd = strip.scrollTop + strip.clientHeight >= strip.scrollHeight - 4;
+    strip.scrollTo({ top: atEnd ? 0 : strip.scrollTop + strip.clientHeight * 0.8, behavior: 'smooth' });
+  });
+  strip.appendChild(more);
+}
+
+/* ------------------------------------------------------------ the browser tab */
+
+var TAB = { icon: '', title: '', mine: '' };
+
+function iconLink() {
+  return /** @type {HTMLLinkElement|null} */ (document.querySelector('link[rel~="icon"]'));
+}
+
+function drawTab() {
+  var link = iconLink();
+  var slot = slotHere();
+  if (!slot) {
+    if (TAB.icon && link) link.href = TAB.icon;
+    TAB.icon = '';
+    if (TAB.mine && document.title === TAB.mine && TAB.title) document.title = TAB.title;
+    TAB.mine = '';
+    return;
+  }
+  var now = slotNow(slot);
+  if (link) {
+    if (!TAB.icon) TAB.icon = link.href;
+    var drawn = tabIcon(slot, now.state);
+    if (drawn) link.href = drawn;
+  }
+  var want = (now.count ? '(' + now.count + ') ' : '') + (slot.word || now.title || 'Rouh');
+  if (document.title !== want) {
+    if (!TAB.mine || document.title !== TAB.mine) TAB.title = document.title;
+    TAB.mine = want;
+    document.title = want;
+  }
+}
+
+var ICONS = Object.create(null);
+function tabIcon(slot, state) {
+  var key = slot.emoji + '|' + slot.colour + '|' + state;
+  if (ICONS[key]) return ICONS[key];
+  try {
+    var c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    var g = c.getContext('2d');
+    if (!g) return '';
+    g.font = '48px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(slot.emoji || '📌', 30, 36);
+    if (state !== 'quiet') {
+      g.beginPath();
+      g.arc(52, 12, 11, 0, Math.PI * 2);
+      g.fillStyle = '#06080c';
+      g.fill();
+      g.beginPath();
+      g.arc(52, 12, 8, 0, Math.PI * 2);
+      if (state === 'turn') { g.fillStyle = '#f2b45e'; g.fill(); }
+      else { g.lineWidth = 4; g.strokeStyle = '#57d9a3'; g.stroke(); }
+    }
+    ICONS[key] = c.toDataURL('image/png');
+    return ICONS[key];
+  } catch (err) { return ''; }
+}
+
+/* The page's own code names the tab as it moves (`addrNow`); the slot's name goes back over it. */
+(function watchTitle() {
+  var t = document.querySelector('title');
+  if (!t || !window.MutationObserver) return;
+  new MutationObserver(function () {
+    if (!TAB.mine || document.title === TAB.mine) return;
+    TAB.title = document.title;
+    ROOM.sig = '';
+    draw();
+  }).observe(t, { childList: true, characterData: true, subtree: true });
+})();
+
+/* ------------------------------------------------------------ opening a slot */
+
+function slotById(id) {
+  for (var i = 0; i < ROOM.slots.length; i++) if (ROOM.slots[i].id === id) return ROOM.slots[i];
+  return null;
+}
+
+/** Opens the slot: on the item that needs him, else the one opened last. */
+function openSlot(slot, item) {
+  if (!slot) return;
+  var now = slotNow(slot);
+  var pick = item || null;
+  if (!pick) {
+    var waiting = now.items.filter(function (x) { return x.now.turn; })[0];
+    if (waiting) pick = waiting.it;
+  }
+  if (!pick) {
+    pick = (slot.items || []).slice().sort(function (a, b) { return (b.opened_at || 0) - (a.opened_at || 0); })[0];
+  }
+  if (!pick) return;
+  var address = itemNow(pick).address;
+  goToAddress(address);
+  sidebarDone();
+  post({ do: 'opened', slot: slot.id, item: pick.id }).catch(function () {});
+}
+
+/* ------------------------------------------------------------ putting something in */
+
+/** What this tab has open, to be put in, with its title. */
+function onScreen() {
+  var here = openHere();
+  if (!here) return null;
+  if (here.kind === 'run') {
+    var rec = taskRecs[here.ref];
+    return { kind: 'run', ref: here.ref, title: rec ? (rec.title || '') : '' };
+  }
+  var chat = CHATS ? chatById(here.ref) : null;
+  return { kind: 'chat', ref: here.ref, title: chat ? threadName(chat) : '' };
+}
+
+/** The emoji a title starts with, or ''. */
+function leadingEmoji(text) {
+  var s = String(text || '').trim();
+  if (!s) return '';
+  var first = '';
+  try {
+    var seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    var it = seg.segment(s)[Symbol.iterator]().next();
+    first = it.value ? it.value.segment : '';
+  } catch (err) { first = Array.from(s)[0] || ''; }
+  return /\p{Extended_Pictographic}/u.test(first) ? first : '';
+}
+
+function freeColour() {
+  var used = ROOM.slots.map(function (s) { return s.colour; });
+  for (var i = 0; i < COLOURS.length; i++) if (used.indexOf(COLOURS[i]) < 0) return COLOURS[i];
+  return COLOURS[ROOM.slots.length % COLOURS.length];
+}
+
+function slotHolding(kind, ref) {
+  for (var i = 0; i < ROOM.slots.length; i++) {
+    var items = ROOM.slots[i].items || [];
+    for (var j = 0; j < items.length; j++) if (items[j].kind === kind && items[j].ref === ref) return ROOM.slots[i];
+  }
+  return null;
+}
+
+var PUT = { what: null, colour: 'blue', back: null };
+
+/** The Put in box, for one chat or run. @param {{kind: string, ref: string, title: string}|null} what */
+function putOpen(what) {
+  var box = /** @type {HTMLDialogElement|null} */ ($('crPut'));
+  if (!box) return;
+  if (!what) { toast('Open a chat or a run first, then put it in.'); return; }
+  PUT.what = what;
+  PUT.back = /** @type {HTMLElement|null} */ (document.activeElement);
+  var title = what.title || (what.kind === 'chat' ? 'This chat' : 'This run');
+  $('crPutWhat').textContent = title;
+  var holder = slotHolding(what.kind, what.ref);
+  $('crPutNote').textContent = holder ? 'It is in ' + (holder.word || holder.emoji) + ' now; putting it here moves it.' : '';
+  $('crPutNote').hidden = !holder;
+  var emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji'));
+  emoji.value = leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : '💬');
+  var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
+  word.value = '';
+  var lead = leadingEmoji(title);
+  word.placeholder = (lead ? title.slice(title.indexOf(lead) + lead.length).trim() : title).slice(0, WORD_MAX);
+  PUT.colour = freeColour();
+  drawSwatches($('crPutColours'), PUT.colour, function (c) { PUT.colour = c; });
+  var into = $('crPutInto');
+  into.textContent = '';
+  var others = ROOM.slots.filter(function (s) { return s !== holder; });
+  $('crPutIntoWrap').hidden = !others.length;
+  others.forEach(function (s) {
+    var b = el('button', 'crr-into');
+    b.type = 'button';
+    b.setAttribute('data-slot', String(s.id));
+    b.appendChild(tile(s, 'small'));
+    b.appendChild(el('span', 'crr-into-name', s.word || slotNow(s).title));
+    b.addEventListener('click', function () { putGo(s.id); });
+    into.appendChild(b);
+  });
+  $('crPutError').textContent = '';
+  box.showModal();
+  word.focus();
+}
+
+function drawSwatches(host, picked, onPick) {
+  host.textContent = '';
+  COLOURS.forEach(function (c) {
+    var lab = el('label', 'crr-swatch');
+    var input = /** @type {HTMLInputElement} */ (el('input'));
+    input.type = 'radio';
+    input.name = host.id + 'Colour';
+    input.value = c;
+    input.checked = c === picked;
+    input.addEventListener('change', function () { if (input.checked) onPick(c); });
+    lab.appendChild(input);
+    var chip = el('span', 'crr-chip');
+    chip.setAttribute('data-colour', c);
+    lab.appendChild(chip);
+    lab.appendChild(el('span', 'sr-only', COLOUR_NAMES[c]));
+    lab.title = COLOUR_NAMES[c];
+    host.appendChild(lab);
+  });
+}
+
+function putClose() {
+  var box = /** @type {HTMLDialogElement|null} */ ($('crPut'));
+  if (box && box.open) box.close();
+  if (PUT.back && PUT.back.focus && document.contains(PUT.back)) PUT.back.focus();
+}
+
+/** @param {number} [into] a slot to add it to, else a new slot */
+function putGo(into) {
+  var what = PUT.what;
+  if (!what) return;
+  var body = { do: 'put', kind: what.kind, ref: what.ref, title: what.title };
+  if (into) body.slot = into;
+  else {
+    body.emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji')).value;
+    body.word = /** @type {HTMLInputElement} */ ($('crPutWord')).value;
+    body.colour = PUT.colour;
+  }
+  post(body).then(function (j) {
+    putClose();
+    toast(j.did || 'Put in the Control room.');
+  }).catch(function (err) { $('crPutError').textContent = err.message; });
+}
+
+/* ------------------------------------------------------------ a slot's menu */
+
+function menuOpen(slot, anchor) {
+  var menu = $('crMenu');
+  if (!menu || !slot) return;
+  ROOM.menuFor = slot.id;
+  menu.textContent = '';
+  var n = ROOM.slots.indexOf(slot);
+  function item(label, act, danger) {
+    var b = el('button', 'menu-item' + (danger ? ' danger' : ''), label);
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.setAttribute('data-act', act);
+    menu.appendChild(b);
+    return b;
+  }
+  item('Emoji, colour and word', 'edit');
+  if (n > 0) item('Move up', 'up');
+  if (n < ROOM.slots.length - 1) item('Move down', 'down');
+  if ((slot.items || []).length > 1) {
+    (slot.items || []).forEach(function (it) {
+      var b = item('Take out “' + itemNow(it).title + '”', 'remove');
+      b.setAttribute('data-item', String(it.id));
+    });
+  }
+  menu.appendChild(el('hr', 'menu-rule'));
+  item('Done', 'done');
+  item('Dropped', 'dropped', true);
+  menu.hidden = false;
+  var r = anchor.getBoundingClientRect();
+  var w = menu.offsetWidth, h = menu.offsetHeight;
+  var left = Math.min(r.left, window.innerWidth - w - 8);
+  var top = r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+  menu.style.left = Math.max(8, left) + 'px';
+  menu.style.top = top + 'px';
+  anchor.setAttribute('aria-expanded', 'true');
+  ROOM.menuAnchor = anchor;
+  var first = /** @type {HTMLElement|null} */ (menu.querySelector('.menu-item'));
+  if (first) first.focus();
+}
+
+function menuClose(refocus) {
+  var menu = $('crMenu');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  if (ROOM.menuAnchor) {
+    ROOM.menuAnchor.setAttribute('aria-expanded', 'false');
+    if (refocus && document.contains(ROOM.menuAnchor)) ROOM.menuAnchor.focus();
+  }
+  ROOM.menuAnchor = null;
+}
+
+function menuAct(act, itemId) {
+  var slot = slotById(ROOM.menuFor);
+  menuClose(false);
+  if (!slot) return;
+  if (act === 'edit') { editOpen(slot); return; }
+  if (act === 'up' || act === 'down') { move(slot, act === 'up' ? -1 : 1); return; }
+  if (act === 'remove') {
+    post({ do: 'remove', item: itemId }).then(function (j) { toast(j.did); })
+      .catch(function (err) { toast(err.message); });
+    return;
+  }
+  if (act === 'done' || act === 'dropped') takeOut(slot, act);
+}
+
+function takeOut(slot, how) {
+  var name = slot.word || slotNow(slot).title;
+  var at = ROOM.slots.indexOf(slot);
+  post({ do: 'out', slot: slot.id, how: how }).then(function () {
+    toast((how === 'done' ? 'Done: ' : 'Dropped: ') + name + '. It is in History.', function () {
+      // Undo puts it back where it was, not at the bottom.
+      post({ do: 'back', slot: slot.id, at: at }).then(function () { toast('Back in the Control room.'); })
+        .catch(function (err) { toast(err.message); });
+    });
+  }).catch(function (err) { toast(err.message); });
+}
+
+function move(slot, by) {
+  var ids = ROOM.slots.map(function (s) { return s.id; });
+  var at = ids.indexOf(slot.id), to = at + by;
+  if (at < 0 || to < 0 || to >= ids.length) return;
+  ids.splice(at, 1);
+  ids.splice(to, 0, slot.id);
+  reorder(ids, slot.id);
+}
+
+function reorder(ids, focus) {
+  // Moved on the screen at once; the server's answer comes back as the same order.
+  var by = {};
+  ROOM.slots.forEach(function (s) { by[s.id] = s; });
+  ROOM.slots = ids.map(function (id) { return by[id]; }).filter(Boolean);
+  ROOM.sig = '';
+  draw();
+  if (focus) {
+    var b = document.querySelector('#crRoomSlots [data-id="' + focus + '"] .crr-open');
+    if (b) /** @type {HTMLElement} */ (b).focus();
+  }
+  post({ do: 'order', ids: ids }).catch(function (err) { toast(err.message); });
+}
+
+/* Emoji, colour and word of a slot, in the same box as Put in. */
+var EDIT = { slot: 0, colour: 'blue', back: null };
+function editOpen(slot) {
+  var box = /** @type {HTMLDialogElement|null} */ ($('crEdit'));
+  if (!box) return;
+  EDIT.slot = slot.id;
+  EDIT.colour = slot.colour;
+  EDIT.back = /** @type {HTMLElement|null} */ (document.activeElement);
+  /** @type {HTMLInputElement} */ ($('crEditEmoji')).value = slot.emoji;
+  var word = /** @type {HTMLInputElement} */ ($('crEditWord'));
+  word.value = slot.word || '';
+  drawSwatches($('crEditColours'), slot.colour, function (c) { EDIT.colour = c; });
+  $('crEditError').textContent = '';
+  box.showModal();
+  word.focus();
+}
+function editGo() {
+  post({ do: 'edit', slot: EDIT.slot, emoji: /** @type {HTMLInputElement} */ ($('crEditEmoji')).value,
+         word: /** @type {HTMLInputElement} */ ($('crEditWord')).value, colour: EDIT.colour })
+    .then(function () {
+      var box = /** @type {HTMLDialogElement} */ ($('crEdit'));
+      box.close();
+      var b = document.querySelector('#crRoomSlots [data-id="' + EDIT.slot + '"] .crr-dots');
+      if (b) /** @type {HTMLElement} */ (b).focus();
+    }).catch(function (err) { $('crEditError').textContent = err.message; });
+}
+
+/* ------------------------------------------------------------ the toast, with Undo */
+
+function toast(text, undo) {
+  var t = $('crToast');
+  if (!t) return;
+  clearTimeout(ROOM.toastTimer);
+  t.textContent = '';
+  t.appendChild(el('span', 'crr-toast-words', text));
+  if (undo) {
+    var b = el('button', 'crr-undo', 'Undo');
+    b.type = 'button';
+    b.addEventListener('click', function () { clearTimeout(ROOM.toastTimer); t.hidden = true; undo(); });
+    t.appendChild(b);
+  }
+  t.hidden = false;
+  ROOM.toastTimer = window.setTimeout(function () { t.hidden = true; }, undo ? UNDO_MS : 4000);
+}
+
+/* ------------------------------------------------------------ History, drawn into /control */
+
+function when(t) {
+  var d = new Date(t * 1000), now = new Date();
+  var days = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return d.getDate() + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+
+var HIST = { q: '', show: 'all' };
+
+/** History: every slot, in the room now and taken out, newest first. @param {HTMLElement} host @param {() => void} showMap */
+function drawHistory(host, showMap) {
+  host.textContent = '';
+  var wrap = el('div', 'crh');
+  var inRoom = ROOM.slots.length, out = ROOM.history.length;
+  var head = el('p', 'crh-head', inRoom + ' in the Control room, ' + out + ' taken out');
+  wrap.appendChild(head);
+  var tools = el('div', 'crh-tools');
+  var lab = el('label', 'crh-search');
+  lab.appendChild(el('span', 'sr-only', 'Search History'));
+  var q = /** @type {HTMLInputElement} */ (el('input'));
+  q.type = 'search';
+  q.placeholder = 'Search words, emoji, chats and runs';
+  q.value = HIST.q;
+  lab.appendChild(q);
+  tools.appendChild(lab);
+  var seg = el('div', 'crh-seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', 'Show');
+  [['all', 'All'], ['room', 'In the room'], ['done', 'Done'], ['dropped', 'Dropped']].forEach(function (p) {
+    var b = el('button', 'crh-segb', p[1]);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(HIST.show === p[0]));
+    b.addEventListener('click', function () { HIST.show = p[0]; drawHistory(host, showMap); });
+    seg.appendChild(b);
+  });
+  tools.appendChild(seg);
+  wrap.appendChild(tools);
+  var list = el('ul', 'crh-list');
+  wrap.appendChild(list);
+  function fill() {
+    list.textContent = '';
+    var needle = HIST.q.trim().toLowerCase();
+    var rows = ROOM.slots.map(function (s) { return { s: s, room: true }; })
+      .concat(ROOM.history.map(function (s) { return { s: s, room: false }; }));
+    rows = rows.filter(function (r) {
+      if (HIST.show === 'room' && !r.room) return false;
+      if ((HIST.show === 'done' || HIST.show === 'dropped') && r.s.how !== HIST.show) return false;
+      if (!needle) return true;
+      var text = [r.s.emoji, r.s.word].concat((r.s.items || []).map(function (it) { return itemNow(it).title; })).join(' ').toLowerCase();
+      return text.indexOf(needle) >= 0;
+    });
+    if (!rows.length) {
+      list.appendChild(el('li', 'crh-none', inRoom + out === 0
+        ? 'Nothing yet. Put a chat or a run in the Control room with the + at the top of the left column, or Option D.'
+        : 'Nothing matches.'));
+      return;
+    }
+    rows.forEach(function (r) {
+      var s = r.s, now = slotNow(s);
+      var li = el('li', 'crh-row');
+      li.appendChild(tile(s));
+      var words = el('div', 'crh-words');
+      words.appendChild(el('span', 'crh-name', s.word || now.title));
+      words.appendChild(el('span', 'crh-items', now.items.map(function (x) { return x.now.title; }).join(' · ')));
+      li.appendChild(words);
+      var tag = el('span', 'crh-tag', r.room ? 'In the room' : (s.how === 'done' ? 'Done ' : 'Dropped ') + when(s.taken_out_at));
+      tag.setAttribute('data-how', r.room ? 'room' : s.how);
+      li.appendChild(tag);
+      var acts = el('span', 'crh-acts');
+      var open = el('button', 'ctl small', 'Open');
+      open.type = 'button';
+      open.addEventListener('click', function () {
+        var pick = (s.items || []).slice().sort(function (a, b) { return (b.opened_at || 0) - (a.opened_at || 0); })[0];
+        if (pick) goToAddress(itemNow(pick).address);
+      });
+      acts.appendChild(open);
+      if (!r.room) {
+        var back = el('button', 'ctl small', 'Put back');
+        back.type = 'button';
+        back.addEventListener('click', function () {
+          post({ do: 'back', slot: s.id }).then(function () { toast('Back in the Control room.'); })
+            .catch(function (err) { toast(err.message); });
+        });
+        acts.appendChild(back);
+      }
+      li.appendChild(acts);
+      list.appendChild(li);
+    });
+  }
+  q.addEventListener('input', function () { HIST.q = q.value; fill(); });
+  fill();
+  var foot = el('div', 'crh-foot');
+  foot.appendChild(el('p', null, 'The old map of clusters, which was the Control room until 12 December 2026, stays here until 12 January 2027.'));
+  var map = el('button', 'ctl small', 'Open the old map');
+  map.type = 'button';
+  map.addEventListener('click', function () { showMap(); });
+  foot.appendChild(map);
+  wrap.appendChild(foot);
+  host.appendChild(wrap);
+}
+
+/* ------------------------------------------------------------ wiring */
+
+function slotOf(node) {
+  var li = node && node.closest ? node.closest('[data-id]') : null;
+  return li ? slotById(Number(li.getAttribute('data-id'))) : null;
+}
+
+(function wire() {
+  var list = $('crRoomSlots'), strip = $('crRoomStrip');
+  function onPress(e) {
+    var t = /** @type {HTMLElement} */ (e.target);
+    var act = t.closest ? t.closest('[data-act]') : null;
+    if (!act) return;
+    var slot = slotOf(act);
+    if (!slot) return;
+    var what = act.getAttribute('data-act');
+    if (what === 'open') openSlot(slot);
+    else if (what === 'menu') {
+      if (ROOM.menuFor === slot.id && !$('crMenu').hidden) { menuClose(true); return; }
+      menuOpen(slot, act);
+    }
+  }
+  if (list) {
+    list.addEventListener('click', onPress);
+    list.addEventListener('contextmenu', function (e) {
+      var slot = slotOf(e.target);
+      if (!slot) return;
+      e.preventDefault();
+      var li = /** @type {HTMLElement} */ (e.target).closest('li');
+      menuOpen(slot, li.querySelector('.crr-dots') || li);
+    });
+    // Dragged to a new place; dropped on another slot, it takes that slot's place.
+    list.addEventListener('dragstart', function (e) {
+      var slot = slotOf(e.target);
+      if (!slot) return;
+      ROOM.drag = slot.id;
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(slot.id)); }
+      /** @type {HTMLElement} */ (e.target).classList.add('dragging');
+    });
+    list.addEventListener('dragover', function (e) {
+      if (!ROOM.drag) return;
+      e.preventDefault();
+      var over = slotOf(e.target);
+      Array.prototype.forEach.call(list.children, function (li) {
+        li.classList.toggle('drop-over', !!over && Number(li.getAttribute('data-id')) === over.id && over.id !== ROOM.drag);
+      });
+    });
+    list.addEventListener('drop', function (e) {
+      if (!ROOM.drag) return;
+      e.preventDefault();
+      var over = slotOf(e.target);
+      var from = ROOM.drag;
+      ROOM.drag = 0;
+      if (!over || over.id === from) { ROOM.sig = ''; draw(); return; }
+      var ids = ROOM.slots.map(function (s) { return s.id; });
+      ids.splice(ids.indexOf(from), 1);
+      ids.splice(ids.indexOf(over.id) + (ROOM.slots.indexOf(over) > ROOM.slots.indexOf(/** @type {any} */ (slotById(from))) ? 1 : 0), 0, from);
+      reorder(ids, from);
+    });
+    list.addEventListener('dragend', function () {
+      ROOM.drag = 0;
+      Array.prototype.forEach.call(list.children, function (li) { li.classList.remove('drop-over', 'dragging'); });
+    });
+    list.addEventListener('scroll', moreBelow, { passive: true });
+  }
+  if (strip) {
+    strip.addEventListener('click', onPress);
+    strip.addEventListener('scroll', function () { window.clearTimeout(ROOM.stripTimer); ROOM.stripTimer = window.setTimeout(stripMore, 120); }, { passive: true });
+  }
+  var more = $('crRoomMore');
+  if (more && list) more.addEventListener('click', function () { list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' }); });
+  // History opens in place; with a modifier it is the browser's own link, in a tab of its own.
+  var hist = $('crRoomHistory');
+  if (hist) hist.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    e.preventDefault();
+    if (goToAddress('/control')) sidebarDone();
+  });
+  // The chat's own three dots: put this chat in, or open the column at the room.
+  var chatPut = $('chatRoomPutBtn'), chatSee = $('chatRoomSeeBtn');
+  if (chatPut) chatPut.addEventListener('click', function () {
+    // This chat, the one whose dots were pressed, even with a run open beside it.
+    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
+    var chat = id ? chatById(id) : null;
+    putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
+  });
+  if (chatSee) chatSee.addEventListener('click', function () {
+    sbSet(true);
+    var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
+    if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
+    var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open') || $('crRoomAdd'));
+    if (first) window.setTimeout(function () { first.focus(); }, 60);
+  });
+  var add = $('crRoomAdd');
+  if (add) add.addEventListener('click', function () { putOpen(onScreen()); });
+  var menu = $('crMenu');
+  if (menu) {
+    menu.addEventListener('click', function (e) {
+      var b = /** @type {HTMLElement} */ (e.target).closest('[data-act]');
+      if (b) menuAct(b.getAttribute('data-act') || '', b.getAttribute('data-item'));
+    });
+    menu.addEventListener('keydown', function (e) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('.menu-item'));
+      var at = items.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menuClose(true); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); items[(at + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Tab') menuClose(false);
+    });
+    document.addEventListener('pointerdown', function (e) {
+      if (!menu.hidden && !menu.contains(/** @type {Node} */ (e.target))
+          && !(ROOM.menuAnchor && ROOM.menuAnchor.contains(/** @type {Node} */ (e.target)))) menuClose(false);
+    }, true);
+  }
+  var put = $('crPutForm');
+  if (put) put.addEventListener('submit', function (e) { e.preventDefault(); putGo(); });
+  var putCancel = $('crPutCancel');
+  if (putCancel) putCancel.addEventListener('click', putClose);
+  var edit = $('crEditForm');
+  if (edit) edit.addEventListener('submit', function (e) { e.preventDefault(); editGo(); });
+  var editCancel = $('crEditCancel');
+  if (editCancel) editCancel.addEventListener('click', function () { /** @type {HTMLDialogElement} */ ($('crEdit')).close(); });
+  // From a run's or chat's own menu in the task list (`rowMenuAct`).
+  window.addEventListener('rouh:room-put', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    putOpen({ kind: d.kind, ref: String(d.id || ''), title: d.title || '' });
+  });
+  // Option 1-9 opens a slot, Option D puts what is open in, Option Up and Down move the slot in focus.
+  document.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    var code = e.code || '';
+    var digit = /^Digit([1-9])$/.exec(code);
+    if (digit) {
+      var slot = ROOM.slots[Number(digit[1]) - 1];
+      if (slot) { e.preventDefault(); openSlot(slot); }
+      return;
+    }
+    if (code === 'KeyD') { e.preventDefault(); putOpen(onScreen()); return; }
+    if (code === 'ArrowUp' || code === 'ArrowDown') {
+      var focused = slotOf(document.activeElement);
+      if (focused && list && list.contains(document.activeElement)) {
+        e.preventDefault();
+        move(focused, code === 'ArrowUp' ? -1 : 1);
+      }
+    }
+  });
+  var app = $('app');
+  if (app && window.MutationObserver) {
+    new MutationObserver(function () {
+      draw();
+      // On a phone the menu opens at its top, where the slots are (the column scrolls under them).
+      if (app.getAttribute('data-sb') === 'over' && window.innerWidth < 900 && ROOM.slots.length) {
+        var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
+        if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
+      }
+    }).observe(app, { attributes: true, attributeFilter: ['data-sb'] });
+  }
+  window.addEventListener('resize', function () { draw(); moreBelow(); });
+  // The chats and runs move by themselves (an answer arrives, a run stops): the state follows,
+  // read from what the page already holds, and drawn only when something changed.
+  window.setInterval(draw, 1500);
+  window.setTimeout(function () { STARTED = true; draw(); }, 0);
+})();
+
+/** @type {any} */ (window).RouhRoom = { drawHistory: drawHistory, slots: function () { return ROOM.slots; } };
+
+export { putOpen, roomAsk, roomHeard };

@@ -36,6 +36,7 @@ import { notify, noteBuild, noticesHeard } from 'app/notices.js';
 import { offlineHeard, offlineRepaint, offlineResults, offlineSocketDown } from 'app/offline.js';
 import { compareShow } from 'app/compare.js';
 import { demoAsk, demoHeard } from 'app/demo.js';
+import { roomAsk, roomHeard } from 'app/controlslots.js';
 import { ccHeard } from 'app/codechat.js';
 
 /* ------------------------------------------------------------------ 4 */
@@ -527,6 +528,9 @@ function handleMessage(m) {
       ccHeard('ready', m);
       // Demo mode may have been turned on or off while the socket was away (`rouh/demo.py`).
       demoAsk();
+      // The Control room's slots, read again only when the socket came back, since a change
+      // made while it was away was not pushed here (`rouh/controlslots.py`).
+      roomAsk();
       // What arrived for the chats kept beside this one while the socket was
       // away is lost with it (`forkHold`).
       forkKeptStale();
@@ -705,6 +709,10 @@ function handleMessage(m) {
       // Demo mode turned on or off, on this device or another, or what is approved changed
       // (`rouh/demo.py`, app/demo.js).
       demoHeard(m);
+      break;
+    case 'control_slots':
+      // The Control room's slots changed, here or on another tab or device (app/controlslots.js).
+      roomHeard(m);
       break;
     case 'notices':
       // What Rouh has to tell the person: dropped in at the top, and under the bell

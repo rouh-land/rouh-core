@@ -127,6 +127,7 @@ import 'app/build_more.js';
 import 'app/new_here.js';
 import 'app/nightly_first.js';
 import 'app/build_wait.js';
+import 'app/controlslots.js';
 import { addrEarly } from 'app/address.js';
 
 // A page opened at the task browser opens it now, once every module above

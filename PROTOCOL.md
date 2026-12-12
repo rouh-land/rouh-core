@@ -243,6 +243,7 @@ in a row with nothing in between.
 | `tree_delta` | - | One change to the work tree. The page asks for the whole tree instead (`get_tree`); the server does not send it today. |
 | `pong` | - | Keepalive reply. |
 | `demo` | `on`, `preview`, `since`, `device`, `dots`, `shown`, `changed`, `stage`, `turns` | Demo mode for this account turned on or off, on this device or another, or what is approved for it changed, or a turn began on the stage (`rouh/demo.py`). The page puts `demo` on `<html>` or takes it off, and the style every page carries inline in its head draws every word that is not the interface's as the same soft bar (`rouh/demo_style.py`). `shown` is what is approved (task and step numbers, chats with the newest message approved with each, cards, settings sections), `stage` when each turn on the stage began, by chat, and `turns` their ids: what they said is drawn as it is. Nothing else on the socket changes in demo mode. |
+| `control_slots` | `slots`, `history`, `colours` | The Control room's slots changed, on this tab or another of the same person's, or on another device: every slot in the room, top first, each with its emoji, colour, word and the chats and runs in it, and History, every slot taken out as done or dropped, newest first (`rouh/controlslots.py`). The left column draws them again, and the browser tab's icon and title follow the slot open in it. Changes are made with `POST /api/control/slots`. |
 
 ## The work tree
 

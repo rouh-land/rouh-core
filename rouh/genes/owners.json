@@ -1123,7 +1123,13 @@
     "rouh/controlroom.py",
     "rouh/one_thing.py",
     "rouh/web/control.py",
-    "rouh/static/controlroom.*"
+    "rouh/static/controlroom.*",
+    "rouh/controlslots.py",
+    "rouh/models/controlroom.py",
+    "rouh/migrations/0313_control_room.py",
+    "rouh/static/app/controlslots.js",
+    "rouh/static/controlslots.css",
+    "designs/control-room/**"
    ]
   },
   "brief": {

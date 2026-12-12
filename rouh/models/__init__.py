@@ -58,6 +58,7 @@ from .servicekeys import ServiceCheck, ServiceKey
 from .lean import LeanApplied, LeanChoice, LeanState
 from .offsite import OffsiteSent
 from .gates import PermissionGate
+from .controlroom import ControlItem, ControlSlot
 from .mode import PermissionMode, PermissionModeFlip, UnrestrictedAction
 from .hue import HueApp, HueConnection
 from .teams import TeamsApp, TeamsConnection
@@ -133,4 +134,5 @@ __all__ = [
     "ConnectionIncident", "ConnectionTrouble",
     "AppCommand", "AppServer", "HostedApp", "HostToken",
     "BuiltMonth",
+    "ControlItem", "ControlSlot",
 ]
