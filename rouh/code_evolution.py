@@ -1218,6 +1218,34 @@ def inspect_code(row: dict, work: Path, requests: list) -> list[dict]:
     return out
 
 
+def read_plan(text: str) -> dict | None:
+    """The adapting job's JSON plan out of its answer: the whole answer, a fenced block, or the last
+    object the answer holds. The model often says a sentence first ("Navigation now has Chat ...")
+    and then gives the plan in a ```json block, which went unread on Ilina's Rouh on 12 December 2026."""
+    text = (text or "").strip()
+    tries = [text]
+    tries += [m.group(1) for m in re.finditer(r"```(?:json)?[ \t]*\n(.*?)\n```", text, re.S)][::-1]
+    if "```" in text:
+        tries.append(text.split("\n", 1)[-1].rsplit("```", 1)[0])
+    for t in tries:
+        try:
+            plan = json.loads(t)
+        except ValueError:
+            continue
+        if isinstance(plan, dict):
+            return plan
+    decoder = json.JSONDecoder()
+    found = None
+    for at in [i for i, c in enumerate(text) if c == "{"][:2000]:
+        try:
+            plan, _ = decoder.raw_decode(text, at)
+        except ValueError:
+            continue
+        if isinstance(plan, dict) and len(json.dumps(plan)) > len(json.dumps(found or {})):
+            found = plan
+    return found
+
+
 def adapt(row: dict, work: Path, feedback: str = "") -> dict:
     """One bounded planning/build pass; all tests and the migration gate run in the core afterwards."""
     from . import llm
@@ -1234,13 +1262,9 @@ def adapt(row: dict, work: Path, feedback: str = "") -> dict:
                                     required_tier="smart"))
         if answer.model != model or not frontier(answer.model):
             raise u.Refused("needs a frontier model")
-        try:
-            text = answer.text.strip()
-            if text.startswith("```"):
-                text = text.split("\n", 1)[1].rsplit("```", 1)[0]
-            plan = json.loads(text)
-        except (ValueError, IndexError):
-            raise u.Refused("The adapting job returned no readable plan.") from None
+        plan = read_plan(answer.text)
+        if plan is None:
+            raise u.Refused("The adapting job returned no readable plan.")
         if not plan.get("inspect"):
             break
         context["inspection"] = inspect_code(row, work, plan["inspect"])
