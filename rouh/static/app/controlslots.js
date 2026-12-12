@@ -25,10 +25,14 @@ import { chatById, CHATS } from 'app/chats.js';
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
 import { OBJ, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
+import { navGroupShow } from 'app/navgroups.js';
 
 var API = '/api/control/slots';
-var COLOURS = ['blue', 'teal', 'rose', 'violet', 'brown', 'slate'];
-var COLOUR_NAMES = { blue: 'Blue', teal: 'Teal', rose: 'Rose', violet: 'Violet', brown: 'Brown', slate: 'Slate' };
+var COLOURS = ['blue', 'sky', 'cyan', 'teal', 'indigo', 'violet', 'magenta', 'rose', 'red', 'orange',
+  'navy', 'plum', 'wine', 'petrol', 'brown', 'slate', 'stone'];
+/** @type {Record<string, string>} */
+var COLOUR_NAMES = {};
+COLOURS.forEach(function (c) { COLOUR_NAMES[c] = c.charAt(0).toUpperCase() + c.slice(1); });
 var WORD_MAX = 12;
 var UNDO_MS = 8000;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
@@ -367,9 +371,22 @@ function drawColumn() {
   }
   var empty = $('crRoomEmpty');
   if (empty) empty.hidden = ROOM.slots.length > 0;
-  var hist = $('crRoomHistoryCount');
-  if (hist) hist.textContent = ROOM.history.length ? String(ROOM.history.length) : '';
+  boxCount(turns, working);
   moreBelow();
+}
+
+/* The count on the Control room's box in the rail: the slots on his turn, in red, else the
+   number working, else none. Petar, 13 December 2026. */
+function boxCount(turns, working) {
+  var badge = $('navControlCount'), tab = $('navTab-control');
+  var n = turns || working;
+  if (badge) {
+    badge.hidden = !n;
+    badge.textContent = n ? String(n) : '';
+    badge.classList.toggle('urgent', !!turns);
+  }
+  if (tab) tab.setAttribute('aria-label', 'Control room' + (turns ? ', ' + turns + ' your turn'
+    : working ? ', ' + working + ' working' : ''));
 }
 
 /* "4 more below · 1 your turn", when the list has more than its box shows. */
@@ -601,8 +618,49 @@ function slotHolding(kind, ref) {
   return null;
 }
 
-/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null}} */
-var PUT = { what: null, colour: 'blue', back: null };
+/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null, said: string}} */
+var PUT = { what: null, colour: 'blue', back: null, said: '' };
+
+/* The emoji of the box, kept on its button, which opens Rouh's own emoji picker. */
+function emojiOf(id) { return ($(id) && $(id).getAttribute('data-emoji')) || ''; }
+function emojiSet(id, emoji) {
+  var b = $(id);
+  if (!b) return;
+  b.setAttribute('data-emoji', emoji);
+  b.textContent = emoji;
+  b.setAttribute('aria-label', 'Emoji ' + emoji + ', pick another');
+}
+
+/* The slot as it will stand in the room: the very row the list draws, drawn again at every pick.
+   Petar, 13 December 2026: "I want to see a preview, so I know how it would look."
+   @param {string} host @param {any} slot */
+function preview(host, slot) {
+  var box = $(host);
+  if (!box) return;
+  var now = slotNow(slot);
+  box.textContent = '';
+  var face = el('div', 'crr-open crr-face');
+  face.appendChild(tile(slot));
+  var words = el('span', 'crr-words');
+  words.appendChild(el('span', 'crr-name', now.name || slot.word || ''));
+  var sub = el('span', 'crr-said', now.said);
+  sub.setAttribute('data-state', now.ended ? 'ended' : now.state);
+  words.appendChild(sub);
+  face.appendChild(words);
+  var marks = el('span', 'crr-marks');
+  marks.appendChild(dot(now.state, stateWord(now.state)));
+  if (now.count) marks.appendChild(el('span', 'crr-count', String(now.count)));
+  face.appendChild(marks);
+  box.appendChild(face);
+}
+
+function putPreview() {
+  var what = PUT.what;
+  if (!what) return;
+  var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
+  preview('crPutPreview', { emoji: emojiOf('crPutEmoji'), colour: PUT.colour,
+    word: word.value.trim() || word.placeholder, items: [what], touched_at: Date.now() / 1000 });
+}
 
 /** The Put in box, for one chat, run or task. @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what */
 function putOpen(what) {
@@ -620,13 +678,36 @@ function putOpen(what) {
   var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : 'This run');
   $('crPutWhat').textContent = title;
   var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
-  // Said by the slot's emoji and name, since a slot without a word is only its emoji: "It is
-  // already in the slot 📌 12 The rail. A new slot here takes it out of that one."
-  $('crPutNote').textContent = holder ? 'It is already in the slot ' + holder.emoji + ' '
-    + (holder.word || slotNow(holder).title) + '. A new slot here takes it out of that one.' : '';
+  // The slots already in the room come first, one press each: "We need the ability to add to a
+  // previous tab that is already open." The one holding it already is said, not pressed.
+  var into = $('crPutInto');
+  into.textContent = '';
+  $('crPutIntoWrap').hidden = !ROOM.slots.length || (ROOM.slots.length === 1 && !!holder);
+  ROOM.slots.forEach(function (s) {
+    var name = s.word || slotNow(s).title;
+    if (s === holder) {
+      var held = el('span', 'crr-into crr-into-now');
+      held.appendChild(tile(s, 'small'));
+      held.appendChild(el('span', 'crr-into-name', name));
+      held.appendChild(el('span', 'crr-into-tag', 'in it now'));
+      into.appendChild(held);
+      return;
+    }
+    var b = el('button', 'crr-into');
+    b.type = 'button';
+    b.setAttribute('data-slot', String(s.id));
+    b.setAttribute('aria-label', 'Add to ' + (s.emoji || '') + ' ' + name);
+    b.appendChild(tile(s, 'small'));
+    b.appendChild(el('span', 'crr-into-name', name));
+    b.addEventListener('click', function () { putGo(s.id); });
+    into.appendChild(b);
+  });
+  // Said by the slot's emoji and name, since a slot without a word is only its emoji.
+  $('crPutNote').textContent = holder ? 'A new slot takes it out of ' + holder.emoji + ' '
+    + (holder.word || slotNow(holder).title) + '.' : '';
   $('crPutNote').hidden = !holder;
-  var emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji'));
-  emoji.value = leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : '💬');
+  // An emoji suggested up front: its own, else one for what it is.
+  emojiSet('crPutEmoji', leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : '💬'));
   var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
   word.value = '';
   var lead = leadingEmoji(title);
@@ -634,27 +715,23 @@ function putOpen(what) {
   var said = lead ? title.slice(title.indexOf(lead) + lead.length).trim() : title;
   word.placeholder = (what.kind === 'task' && /^\d+(-\d+)*\s/.test(said) ? said.split(' ')[0] : said).slice(0, WORD_MAX);
   PUT.colour = freeColour();
-  drawSwatches($('crPutColours'), PUT.colour, function (c) { PUT.colour = c; });
-  var into = $('crPutInto');
-  into.textContent = '';
-  var others = ROOM.slots.filter(function (s) { return s !== holder; });
-  $('crPutIntoWrap').hidden = !others.length;
-  others.forEach(function (s) {
-    var b = el('button', 'crr-into');
-    b.type = 'button';
-    b.setAttribute('data-slot', String(s.id));
-    b.appendChild(tile(s, 'small'));
-    b.appendChild(el('span', 'crr-into-name', s.word || slotNow(s).title));
-    b.addEventListener('click', function () { putGo(s.id); });
-    into.appendChild(b);
-  });
+  drawSwatches($('crPutColours'), PUT.colour, function (c) { PUT.colour = c; putPreview(); });
+  putPreview();
   $('crPutError').textContent = '';
   box.showModal();
-  word.focus();
+  var more = into.scrollHeight > into.clientHeight + 1;
+  into.classList.toggle('more', more);
+  $('crPutIntoHead').textContent = 'Add to a slot you have' + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
+  // On a phone the keyboard would cover the slots to add to: the box opens with them in view, and
+  // the word field takes the keyboard only when pressed.
+  if (window.innerWidth >= 900) word.focus();
+  else /** @type {HTMLElement} */ (box.querySelector('.crr-into:not(.crr-into-now)') || $('crPutEmoji')).focus();
 }
 
 function drawSwatches(host, picked, onPick) {
   host.textContent = '';
+  var named = $(host.id.replace('Colours', 'ColourName'));
+  if (named) named.textContent = COLOUR_NAMES[picked] || '';
   COLOURS.forEach(function (c) {
     var lab = el('label', 'crr-swatch');
     var input = /** @type {HTMLInputElement} */ (el('input'));
@@ -662,7 +739,11 @@ function drawSwatches(host, picked, onPick) {
     input.name = host.id + 'Colour';
     input.value = c;
     input.checked = c === picked;
-    input.addEventListener('change', function () { if (input.checked) onPick(c); });
+    input.addEventListener('change', function () {
+      if (!input.checked) return;
+      if (named) named.textContent = COLOUR_NAMES[c];
+      onPick(c);
+    });
     lab.appendChild(input);
     var chip = el('span', 'crr-chip');
     chip.setAttribute('data-colour', c);
@@ -671,6 +752,25 @@ function drawSwatches(host, picked, onPick) {
     lab.title = COLOUR_NAMES[c];
     host.appendChild(lab);
   });
+}
+
+/* The emoji button opens the picker a chat's icon opens (`RouhTaskIcon.pick`, taskicon.js):
+   search over every emoji and the words each is found by. @param {string} id @param {() => void} after */
+function emojiPick(id, after) {
+  var b = $(id), picker = /** @type {any} */ (window).RouhTaskIcon;
+  if (!b || !picker) return;
+  picker.pick(b, {
+    label: 'Emoji of the slot',
+    pick: function (/** @type {string} */ emoji, /** @type {(words?: string) => void} */ done) {
+      emoji = String(emoji || '').replace(/\s+/g, '');
+      if (!emoji) { done('Pick an emoji.'); return; }
+      emojiSet(id, emoji);
+      after();
+      done();
+    }
+  });
+  var pop = document.querySelector('.ticon-pick');
+  if (pop && window.innerWidth < 560) pop.classList.add('crr-pick-top');
 }
 
 function putClose() {
@@ -688,7 +788,7 @@ function putGo(into) {
   if (what.kind === 'task' && what.folder) body.folder = what.folder;
   if (into) body.slot = into;
   else {
-    body.emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji')).value;
+    body.emoji = emojiOf('crPutEmoji');
     body.word = /** @type {HTMLInputElement} */ ($('crPutWord')).value;
     body.colour = PUT.colour;
   }
@@ -799,24 +899,31 @@ function reorder(ids, focus) {
   post({ do: 'order', ids: ids }).catch(function (err) { toast(err.message); });
 }
 
-/* Emoji, colour and word of a slot, in the same box as Put in. */
+/* Emoji, colour and word of a slot, in the same box as Put in, with the same preview. */
 var EDIT = { slot: 0, colour: 'blue', back: null };
+function editPreview() {
+  var slot = slotById(EDIT.slot);
+  if (!slot) return;
+  var word = /** @type {HTMLInputElement} */ ($('crEditWord')).value.trim();
+  preview('crEditPreview', Object.assign({}, slot, { emoji: emojiOf('crEditEmoji'), colour: EDIT.colour, word: word }));
+}
 function editOpen(slot) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crEdit'));
   if (!box) return;
   EDIT.slot = slot.id;
   EDIT.colour = slot.colour;
   EDIT.back = /** @type {HTMLElement|null} */ (document.activeElement);
-  /** @type {HTMLInputElement} */ ($('crEditEmoji')).value = slot.emoji;
+  emojiSet('crEditEmoji', slot.emoji);
   var word = /** @type {HTMLInputElement} */ ($('crEditWord'));
   word.value = slot.word || '';
-  drawSwatches($('crEditColours'), slot.colour, function (c) { EDIT.colour = c; });
+  drawSwatches($('crEditColours'), slot.colour, function (c) { EDIT.colour = c; editPreview(); });
+  editPreview();
   $('crEditError').textContent = '';
   box.showModal();
-  word.focus();
+  if (window.innerWidth >= 900) word.focus();
 }
 function editGo() {
-  post({ do: 'edit', slot: EDIT.slot, emoji: /** @type {HTMLInputElement} */ ($('crEditEmoji')).value,
+  post({ do: 'edit', slot: EDIT.slot, emoji: emojiOf('crEditEmoji'),
          word: /** @type {HTMLInputElement} */ ($('crEditWord')).value, colour: EDIT.colour })
     .then(function () {
       var box = /** @type {HTMLDialogElement} */ ($('crEdit'));
@@ -1020,13 +1127,7 @@ function slotOf(node) {
   }
   var more = $('crRoomMore');
   if (more && list) more.addEventListener('click', function () { list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' }); });
-  // History opens in place; with a modifier it is the browser's own link, in a tab of its own.
-  var hist = $('crRoomHistory');
-  if (hist) hist.addEventListener('click', function (e) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
-    e.preventDefault();
-    if (goToAddress('/control')) sidebarDone();
-  });
+  // History is the gene's own link under the slots (`controlRow`), opened by address.js.
   // The chat's own three dots: put this chat in, or open the column at the room.
   var chatPut = $('chatRoomPutBtn'), chatSee = $('chatRoomSeeBtn');
   if (chatPut) chatPut.addEventListener('click', function () {
@@ -1037,6 +1138,7 @@ function slotOf(node) {
   });
   if (chatSee) chatSee.addEventListener('click', function () {
     sbSet(true);
+    navGroupShow('control', true);
     var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
     if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
     var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open') || $('crRoomAdd'));
@@ -1065,6 +1167,14 @@ function slotOf(node) {
   }
   var put = $('crPutForm');
   if (put) put.addEventListener('submit', function (e) { e.preventDefault(); putGo(); });
+  var putEmoji = $('crPutEmoji');
+  if (putEmoji) putEmoji.addEventListener('click', function () { emojiPick('crPutEmoji', putPreview); });
+  var putWord = $('crPutWord');
+  if (putWord) putWord.addEventListener('input', putPreview);
+  var editEmoji = $('crEditEmoji');
+  if (editEmoji) editEmoji.addEventListener('click', function () { emojiPick('crEditEmoji', editPreview); });
+  var editWord = $('crEditWord');
+  if (editWord) editWord.addEventListener('input', editPreview);
   var putCancel = $('crPutCancel');
   if (putCancel) putCancel.addEventListener('click', putClose);
   var edit = $('crEditForm');

@@ -525,31 +525,6 @@ with {% asset %}, which gives it its hashed address.
            not a task's is in Search, which lists the latest of them before
            anything is typed (`findRecent`). A task's chat is on its task's
            page, which the task browser opens. {% endcomment %}
-      {% comment %} The Control room (`rouh/controlslots.py`, app/controlslots.js), at the very top
-           of the column, above the navigation. The owner, 12 December 2026 (task 62, step 62-31):
-           the work he keeps going right now, as slots like vertical browser tab groups, each an
-           emoji, a colour, at most a word, a state and a count, and nothing in it he did not put
-           there. History, at /control, lists every slot, in it now and taken out. {% endcomment %}
-      <section class="crr" id="crRoom" aria-labelledby="crRoomTitle">
-        <div class="crr-head">
-          <h2 class="crr-title" id="crRoomTitle">Control room</h2>
-          <span class="crr-sum" id="crRoomSum" aria-live="polite"></span>
-          <button id="crRoomAdd" class="crr-add" type="button"
-                  aria-label="Put what is open here in the Control room (Option D)"
-                  title="Put what is open here in the Control room (Option D)">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none"
-                 stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
-        </div>
-        <p class="crr-empty" id="crRoomEmpty" hidden>Nothing here yet. Open a chat or a run and press +, or Option D.</p>
-        <ol class="crr-slots" id="crRoomSlots" aria-label="Slots"></ol>
-        <button class="crr-more" id="crRoomMore" type="button" hidden></button>
-        <a class="crr-history" id="crRoomHistory" href="/control" data-inapp>
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor"
-               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4M12 8v4l3 2"/></svg>
-          <span>History</span><span class="crr-history-count" id="crRoomHistoryCount"></span>
-        </a>
-      </section>
       {{ CONTROL_SLOTS|json_script:"rouhControlSlots" }}
       <div class="sb-nav" id="sbNav">
         {% comment %} The five groups, as a rail of boxes down the left, and beside it
@@ -562,18 +537,18 @@ with {% asset %}, which gives it its hashed address.
              work, Memory what is kept and Anatomy
              Rouh itself. The order is fixed and never follows use. Each box is
              the group's own glyph (`GROUP_ICONS` in `rouh/genes`) over its
-             name. The group of the page that is open is the one picked when
-             the page loads, and otherwise the one picked last on this device
-             (`rouh.navGroup`); only Now carries a count, of what waits on his
-             answer (`decisionsRows`). app/navgroups.js. {% endcomment %}
+             name. The one picked last on this device is picked when the page
+             loads (`rouh.navPick`), else the Control room. Now carries a count
+             of what waits on his answer (`decisionsRows`), and the Control room
+             one of its slots on his turn, else of those working. app/navgroups.js. {% endcomment %}
         <div class="sb-navgrid">
           <div class="sb-rail" id="sbTabs" role="tablist" aria-orientation="vertical"
                aria-label="Groups of the navigation">
             {% for g in NAV_GROUPS %}<button class="sb-tab" type="button" role="tab" id="navTab-{{ g.id }}"
                     data-group="{{ g.id }}" aria-controls="navGroup-{{ g.id }}"
-                    aria-selected="{% if g.id == "now" %}true{% else %}false{% endif %}"
-                    tabindex="{% if g.id == "now" %}0{% else %}-1{% endif %}"><svg class="sb-tab-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
-                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-tab-name">{{ g.label }}</span>{% if g.counted %}<span class="sb-tab-count" id="navNowCount" hidden></span>{% endif %}</button>
+                    aria-selected="{% if g.id == "control" %}true{% else %}false{% endif %}"
+                    tabindex="{% if g.id == "control" %}0{% else %}-1{% endif %}"><svg class="sb-tab-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
+                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-tab-name">{{ g.label }}</span>{% if g.counted %}<span class="sb-tab-count" id="navNowCount" hidden></span>{% elif g.id == "control" %}<span class="sb-tab-count" id="navControlCount" hidden></span>{% endif %}</button>
             {% endfor %}
           </div>
           {% comment %} Every link, generated from the gene registry (`rouh/genes`,
@@ -584,7 +559,7 @@ with {% asset %}, which gives it its hashed address.
                there and unseen (`data-off`, `inert`). {% endcomment %}
           <div class="sb-groups" id="sbGo">
             {% for g in NAV_GROUPS %}<div class="sb-does sb-group" role="tabpanel" id="navGroup-{{ g.id }}"
-                 data-group="{{ g.id }}" aria-labelledby="navTab-{{ g.id }}"{% if g.id != "now" %} data-off inert{% endif %}>{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
+                 data-group="{{ g.id }}" aria-labelledby="navTab-{{ g.id }}"{% if g.id != "control" %} data-off inert{% endif %}>{% if g.id == "control" %}{% include "rouh/_control_room.html" %}{% endif %}{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
             </div>
             {% endfor %}
           </div>
@@ -645,20 +620,14 @@ with {% asset %}, which gives it its hashed address.
         <button id="screenChangesBtn" type="button" hidden>When did this screen change</button>
         {{ PLAINER|json_script:"rouhPlainer" }}
         <script>
-        /* The group to show before anything is painted: the one holding the page
-           this address opens, else the one picked last here, else Now. */
+        /* The group to show before anything is painted: the one picked last here,
+           else the Control room. Petar, 13 December 2026: the Control room is picked
+           "by default, unless he picked another group last". Until then it was the
+           group holding the page the address opens, else the one picked last, else Now. */
         (function () {
-          var reg = {};
-          try { reg = JSON.parse(document.getElementById('rouhGenes').textContent); } catch (e) {}
-          var path = location.pathname.replace(/\/+$/, ''), best = '', len = 0, kept = '';
-          // A gene in the dedicated area picks no group: Feedback has an address,
-          // and its row is under the button, in none of them.
-          (reg.genes || []).forEach(function (f) {
-            var r = f.place === 'dedicated' ? '' : f.route;
-            if (r && (path === r || path.indexOf(r + '/') === 0) && r.length > len) { best = f.group; len = r.length; }
-          });
-          try { kept = localStorage.getItem('rouh.navGroup') || ''; } catch (e) {}
-          var pick = best || kept, tabs = document.querySelectorAll('#sbTabs .sb-tab');
+          var kept = '';
+          try { kept = localStorage.getItem('rouh.navPick') || ''; } catch (e) {}
+          var pick = kept || 'control', tabs = document.querySelectorAll('#sbTabs .sb-tab');
           if (!pick || !document.getElementById('navTab-' + pick)) return;
           for (var i = 0; i < tabs.length; i++) {
             var g = tabs[i].getAttribute('data-group'), on = g === pick;
@@ -6024,39 +5993,59 @@ with {% asset %}, which gives it its hashed address.
 {% comment %} The Control room's own: a slot's menu, the box that puts a chat or run in, the box
      that changes a slot, and the line that says what was done, with Undo (app/controlslots.js). {% endcomment %}
 <div class="menu row-menu crr-menu" id="crMenu" role="menu" aria-label="What to do with this slot" hidden></div>
+{% comment %} The Put in box, and the same box for a slot's emoji, colour and word. Petar, 13
+     December 2026: "I want to see a preview, so I know how it would look. The emoji needs to reuse
+     our emoji search and picker. Colors are not enough. We need like 15 at least. We need the
+     ability to add to a previous tab that is already open." So the slots already in the room come
+     first, one press each; then the new slot as it will stand in the room, drawn again at every
+     pick; the emoji is a button that opens Rouh's own picker (`RouhTaskIcon.pick`, taskicon.js),
+     the one a chat's icon opens; and seventeen colours. {% endcomment %}
 <dialog class="crr-box" id="crPut" aria-labelledby="crPutTitle">
   <form id="crPutForm" method="dialog">
     <h2 class="crr-box-title" id="crPutTitle">Put in Control room</h2>
     <p class="crr-box-what" id="crPutWhat"></p>
-    <p class="crr-box-note" id="crPutNote" hidden></p>
-    <div class="crr-box-row">
-      <label class="crr-field crr-field-emoji"><span>Emoji</span>
-        <input id="crPutEmoji" type="text" maxlength="16" autocomplete="off"></label>
-      <label class="crr-field crr-field-word"><span>Word <em>(optional, up to 12 letters)</em></span>
-        <input id="crPutWord" type="text" maxlength="12" autocomplete="off"></label>
-    </div>
-    <fieldset class="crr-colours"><legend>Colour</legend><div id="crPutColours" class="crr-swatches"></div></fieldset>
     <div class="crr-into-wrap" id="crPutIntoWrap" hidden>
-      <p class="crr-into-head">Or add it to a slot</p>
-      <div class="crr-into-list" id="crPutInto"></div>
+      <p class="crr-sec" id="crPutIntoHead">Add to a slot you have</p>
+      <div class="crr-into-list" id="crPutInto" role="group" aria-labelledby="crPutIntoHead"></div>
+      <p class="crr-or" aria-hidden="true">or make a new slot</p>
     </div>
+    <p class="crr-box-note" id="crPutNote" hidden></p>
+    <div class="crr-preview-wrap">
+      <p class="crr-sec" id="crPutPreviewHead">How it will look</p>
+      <div class="crr-preview" id="crPutPreview" aria-labelledby="crPutPreviewHead"></div>
+    </div>
+    <div class="crr-box-row">
+      <div class="crr-field crr-field-emoji"><span id="crPutEmojiLabel">Emoji</span>
+        <button class="crr-emoji-btn" id="crPutEmoji" type="button" aria-haspopup="dialog"
+                aria-describedby="crPutEmojiLabel"></button></div>
+      <label class="crr-field crr-field-word"><span>Word <em>(optional, up to 12 letters)</em></span>
+        <input id="crPutWord" type="text" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+    </div>
+    <fieldset class="crr-colours"><legend>Colour <span class="crr-colour-name" id="crPutColourName"></span></legend>
+      <div id="crPutColours" class="crr-swatches"></div></fieldset>
     <p class="crr-box-error" id="crPutError" role="alert"></p>
     <div class="crr-box-foot">
       <button class="ctl" type="button" id="crPutCancel">Cancel</button>
-      <button class="ctl primary" type="submit" id="crPutGo">Put in Control room</button>
+      <button class="ctl primary" type="submit" id="crPutGo">Put in a new slot</button>
     </div>
   </form>
 </dialog>
 <dialog class="crr-box" id="crEdit" aria-labelledby="crEditTitle">
   <form id="crEditForm" method="dialog">
     <h2 class="crr-box-title" id="crEditTitle">Emoji, colour and word</h2>
-    <div class="crr-box-row">
-      <label class="crr-field crr-field-emoji"><span>Emoji</span>
-        <input id="crEditEmoji" type="text" maxlength="16" autocomplete="off"></label>
-      <label class="crr-field crr-field-word"><span>Word <em>(optional, up to 12 letters)</em></span>
-        <input id="crEditWord" type="text" maxlength="12" autocomplete="off"></label>
+    <div class="crr-preview-wrap">
+      <p class="crr-sec" id="crEditPreviewHead">How it will look</p>
+      <div class="crr-preview" id="crEditPreview" aria-labelledby="crEditPreviewHead"></div>
     </div>
-    <fieldset class="crr-colours"><legend>Colour</legend><div id="crEditColours" class="crr-swatches"></div></fieldset>
+    <div class="crr-box-row">
+      <div class="crr-field crr-field-emoji"><span id="crEditEmojiLabel">Emoji</span>
+        <button class="crr-emoji-btn" id="crEditEmoji" type="button" aria-haspopup="dialog"
+                aria-describedby="crEditEmojiLabel"></button></div>
+      <label class="crr-field crr-field-word"><span>Word <em>(optional, up to 12 letters)</em></span>
+        <input id="crEditWord" type="text" maxlength="12" autocomplete="off" enterkeyhint="done"></label>
+    </div>
+    <fieldset class="crr-colours"><legend>Colour <span class="crr-colour-name" id="crEditColourName"></span></legend>
+      <div id="crEditColours" class="crr-swatches"></div></fieldset>
     <p class="crr-box-error" id="crEditError" role="alert"></p>
     <div class="crr-box-foot">
       <button class="ctl" type="button" id="crEditCancel">Cancel</button>

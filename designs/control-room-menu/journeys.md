@@ -1,0 +1,17 @@
+# Journeys: the Control room as a box of the menu, and the Put in box
+
+Written by Rouh from the owner's messages of 13 December 2026, in his order. Most frequent: 1 and 2.
+
+His words: "What if we didn't take all that space on the top, but instead we have another box like Guide that opens a list of the control room. Just like memory box opens a whole subsection in the navigation. This way we will preserve the navigation structure and positioning." And of the Put in box: "I want to see a preview, so I know how it would look. The emoji needs to reuse our emoji search and picker. Colors are not enough. We need like 15 at least. We need the ability to add to a previous tab that is already open."
+
+| # | Journey | Starts | Question in his head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| 1 ★ | Glance from the menu | Phone: the menu opened; desk: the column open | "What am I on, and which one needs me?" | The Control room box, first in the rail, picked by default, with a red count of slots on your turn (else the number working); its slots beside it with dots and counts | none | 0 taps after opening the menu, 2 s |
+| 2 ★ | Switch and carry on | The menu open | "Back to that one" | The slot | Tap the slot | 1 tap |
+| 3 | The rest of the navigation, where it was | The menu open | "Where is Memory?" | The rail and its boxes in the same place as before the Control room came | Tap Memory | 1 tap, never a scroll |
+| 4 ★ | Add to a slot already open | A chat's, task's or subtask's ⋯ > Put in Control room | "This belongs with that one" | The slots already in the room, at the top of the box, emoji, colour and word | Tap the slot | 1 tap in the box |
+| 5 | Make a new slot and see it before it exists | The same box | "How will it look?" | A live preview of the slot row: tile, colour, word, dot | Pick an emoji (Rouh's picker, search), a colour (17), a word; Put in | 1 tap per choice, Enter |
+| 6 | Find a slot taken out | The Control room box | "What was that last week?" | History, at the foot of the box, the only History in the menu | Tap History | 2 taps |
+| 7 | Glance on a desk with the column shut | Any desk screen, column folded | "Which one needs me?" | The folded strip of emoji tiles with their dots | none | 0 clicks |
+
+Must keep: the slot rows (emoji tile, colour, word, state dot, count), +, Done/Dropped/Undo in a slot's ⋯, drag and Option keys, History at /control, the folded strip on a desk, every other group box and link in its place, the old top block gone.

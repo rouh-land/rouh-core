@@ -33,7 +33,9 @@ import { $, linkTo } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { sidebarDone } from 'app/controls.js';
 
-var NAV_KEPT = 'rouh.navGroup';
+// `rouh.navGroup` until 13 December 2026: a pick from before the Control room had a box is not kept,
+// so every device opens on it once (Petar: "by default, unless he picked another group last").
+var NAV_KEPT = 'rouh.navPick';
 
 /** @type {{groups: {id: string, name: string}[], anatomy: any[], moved: string[], genes: any[]}} */
 var REG = { groups: [], anatomy: [], moved: [], genes: [] };
@@ -235,4 +237,4 @@ function anatomyMoved() {
   return /** @type {string[]} */ (REG.moved || []);
 }
 
-export { anatomyGroups, anatomyMoved, geneGo, geneIcon, navMark, navNowCount };
+export { anatomyGroups, anatomyMoved, geneGo, geneIcon, navGroupShow, navMark, navNowCount };

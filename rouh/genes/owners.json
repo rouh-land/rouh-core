@@ -1129,7 +1129,9 @@
     "rouh/migrations/0313_control_room.py",
     "rouh/static/app/controlslots.js",
     "rouh/static/controlslots.css",
-    "designs/control-room/**"
+    "rouh/templates/rouh/_control_room.html",
+    "designs/control-room/**",
+    "designs/control-room-menu/**"
    ]
   },
   "brief": {

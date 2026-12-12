@@ -7,12 +7,27 @@
    and the focus ring only. */
 
 :root {
-  --crr-blue: var(--cat-blue);
-  --crr-teal: var(--cat-teal);
-  --crr-rose: var(--cat-rose);
-  --crr-violet: var(--cat-violet);
-  --crr-brown: #b08968;
-  --crr-slate: var(--cat-slate);
+  /* Seventeen slot colours, apart in hue and in lightness (Petar, 13 December 2026: "Colors are not
+     enough. We need like 15 at least."). The first ten are one lightness round the wheel, the next
+     four the same hues darker, and the last three the quiet ones. Never amber or green, which are
+     "your turn" and "working". */
+  --crr-blue: oklch(0.74 0.13 262);
+  --crr-sky: oklch(0.80 0.10 240);
+  --crr-cyan: oklch(0.67 0.12 218);
+  --crr-teal: oklch(0.74 0.13 198);
+  --crr-indigo: oklch(0.74 0.13 285);
+  --crr-violet: oklch(0.74 0.13 305);
+  --crr-magenta: oklch(0.74 0.13 330);
+  --crr-rose: oklch(0.74 0.13 356);
+  --crr-red: oklch(0.74 0.13 24);
+  --crr-orange: oklch(0.72 0.14 38);
+  --crr-navy: oklch(0.58 0.14 262);
+  --crr-plum: oklch(0.58 0.13 320);
+  --crr-wine: oklch(0.58 0.14 12);
+  --crr-petrol: oklch(0.58 0.09 200);
+  --crr-brown: oklch(0.66 0.07 58);
+  --crr-slate: oklch(0.74 0.03 250);
+  --crr-stone: oklch(0.62 0.02 80);
   --crr-row: 44px;
   --crr-tile: 30px;
   --crr-strip: 56px;
@@ -22,21 +37,18 @@
 /* ---------------------------------------------------------------- the section */
 
 .crr {
-  /* It gives up height before the navigation does: its list scrolls inside it. */
-  flex: 0 1 auto;
+  /* The Control room's panel beside the rail, where any group's links stand (since 13 December
+     2026). Its list scrolls inside it, so the rail never moves. */
   display: flex; flex-direction: column;
-  padding: 6px var(--sb-pad, 10px) 6px;
+  min-width: 0;
+  padding: 0 0 4px;
+  margin-bottom: 4px;
   border-bottom: 1px solid var(--line-soft);
-  margin-bottom: 6px;
-  /* Never so short that fewer than two slots show; the column scrolls below that. */
-  min-height: 0;
-  overflow: hidden;
 }
-.crr:has(.crr-slot) { min-height: 236px; }
 .crr-head {
   display: flex; align-items: center; gap: 8px;
-  min-height: 32px;
-  padding: 0 0 2px 6px;
+  min-height: 36px;
+  padding: 0 0 2px 8px;
 }
 .crr-title {
   margin: 0;
@@ -46,8 +58,7 @@
 }
 .crr-sum {
   flex: 1 1 auto; min-width: 0;
-  font-size: 12px; color: var(--dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 12px; line-height: 1.3; color: var(--dim);
 }
 .crr-sum-turn { color: var(--warn); font-weight: 600; }
 .crr-add {
@@ -92,7 +103,7 @@
 .crr-open:hover { background: var(--panel); }
 .crr-slot.here .crr-open:hover { background: transparent; }
 .crr-open:focus-visible, .crr-dots:focus-visible, .crr-add:focus-visible, .crr-more:focus-visible,
-.crr-history:focus-visible, .crr-stile:focus-visible, .crr-into:focus-visible {
+.crr-stile:focus-visible, .crr-into:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 
@@ -108,12 +119,23 @@
 }
 .crr-tile.small { width: 24px; height: 24px; border-radius: 6px; }
 .crr-tile.small .crr-emoji { font-size: 14px; }
+:is(.crr-tile, .crr-chip)[data-colour="blue"] { --c: var(--crr-blue); }
+:is(.crr-tile, .crr-chip)[data-colour="sky"] { --c: var(--crr-sky); }
+:is(.crr-tile, .crr-chip)[data-colour="cyan"] { --c: var(--crr-cyan); }
 :is(.crr-tile, .crr-chip)[data-colour="teal"] { --c: var(--crr-teal); }
-:is(.crr-tile, .crr-chip)[data-colour="rose"] { --c: var(--crr-rose); }
+:is(.crr-tile, .crr-chip)[data-colour="indigo"] { --c: var(--crr-indigo); }
 :is(.crr-tile, .crr-chip)[data-colour="violet"] { --c: var(--crr-violet); }
+:is(.crr-tile, .crr-chip)[data-colour="magenta"] { --c: var(--crr-magenta); }
+:is(.crr-tile, .crr-chip)[data-colour="rose"] { --c: var(--crr-rose); }
+:is(.crr-tile, .crr-chip)[data-colour="red"] { --c: var(--crr-red); }
+:is(.crr-tile, .crr-chip)[data-colour="orange"] { --c: var(--crr-orange); }
+:is(.crr-tile, .crr-chip)[data-colour="navy"] { --c: var(--crr-navy); }
+:is(.crr-tile, .crr-chip)[data-colour="plum"] { --c: var(--crr-plum); }
+:is(.crr-tile, .crr-chip)[data-colour="wine"] { --c: var(--crr-wine); }
+:is(.crr-tile, .crr-chip)[data-colour="petrol"] { --c: var(--crr-petrol); }
 :is(.crr-tile, .crr-chip)[data-colour="brown"] { --c: var(--crr-brown); }
 :is(.crr-tile, .crr-chip)[data-colour="slate"] { --c: var(--crr-slate); }
-:is(.crr-tile, .crr-chip)[data-colour="blue"] { --c: var(--crr-blue); }
+:is(.crr-tile, .crr-chip)[data-colour="stone"] { --c: var(--crr-stone); }
 .crr-emoji { font-size: 17px; line-height: 1; }
 
 .crr-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -160,7 +182,7 @@
 .crr-slot:hover .crr-dots, .crr-slot.here .crr-dots, .crr-dots:focus-visible,
 .crr-dots[aria-expanded="true"] { opacity: 1; }
 .crr-dots:hover { background: var(--panel-2); color: var(--text); }
-@media (hover: none) { .crr-dots { opacity: 1; } }
+@media (hover: none), (max-width: 899px) { .crr-dots { opacity: 1; } }
 
 .crr-more {
   align-self: center;
@@ -170,14 +192,6 @@
   background: var(--panel); color: var(--text);
   font: inherit; font-size: 12px; cursor: pointer;
 }
-.crr-history {
-  display: flex; align-items: center; gap: 10px;
-  min-height: 32px; margin-top: 2px; padding: 0 8px;
-  border-radius: 8px;
-  color: var(--dim); text-decoration: none; font-size: 13px;
-}
-.crr-history:hover { background: var(--panel); color: var(--text); }
-.crr-history-count { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- folded: the tiles alone */
 
@@ -228,7 +242,8 @@
 
 .crr-menu { position: fixed; z-index: 80; min-width: 210px; max-width: min(320px, calc(100vw - 16px)); }
 .crr-box {
-  width: min(420px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--line); border-radius: 14px;
   background: var(--panel); color: var(--text);
@@ -241,7 +256,31 @@
   margin: -6px 0 0; color: var(--dim); font-size: 13px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.crr-box-note { margin: 0; font-size: 12.5px; color: var(--text); }
+.crr-box-note { margin: -4px 0 0; font-size: 12.5px; color: var(--text); }
+.crr-sec { margin: 0 0 6px; font-size: 12px; font-weight: 650; color: var(--dim); }
+.crr-or {
+  display: flex; align-items: center; gap: 10px;
+  margin: 8px 0 0; font-size: 12px; color: var(--dim);
+}
+.crr-or::before, .crr-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.crr-preview {
+  padding: 3px; border: 1px dashed var(--line); border-radius: 12px; background: var(--sb-bg, var(--bg));
+}
+.crr-face { cursor: default; }
+.crr-face:hover { background: transparent; }
+.crr-emoji-btn {
+  width: 100%; height: 44px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2);
+  font-size: 22px; line-height: 1; cursor: pointer; color: var(--text);
+}
+.crr-emoji-btn:hover { border-color: var(--dim); }
+.crr-emoji-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.crr-colour-name { margin-left: 6px; font-weight: 400; color: var(--text); }
+.crr-into-now { cursor: default; border-style: dashed; }
+.crr-into-now:hover { border-color: var(--line); }
+.crr-into-tag { font-size: 11.5px; color: var(--dim); }
+/* Rouh's emoji picker, opened from this box on a phone, stands at the top, above the keyboard. */
+.ticon-pick.sheet.crr-pick-top { top: 8px; bottom: auto; height: min(52vh, 420px); }
 .crr-box-row { display: flex; gap: 10px; }
 .crr-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12px; color: var(--dim); }
 .crr-field em { font-style: normal; color: var(--dimmer); }
@@ -249,7 +288,7 @@
 .crr-field-word { flex: 1 1 auto; min-width: 0; }
 .crr-field input {
   width: 100%; min-width: 0;
-  height: 40px; box-sizing: border-box; padding: 0 10px;
+  height: 44px; box-sizing: border-box; padding: 0 10px;
   border: 1px solid var(--line); border-radius: 9px;
   background: var(--panel-2); color: var(--text);
   font: inherit; font-size: 15px;
@@ -258,8 +297,8 @@
 .crr-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .crr-colours { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; }
 .crr-colours legend { padding: 0; margin-bottom: 6px; font-size: 12px; color: var(--dim); }
-.crr-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-.crr-swatch { position: relative; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.crr-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 2px; }
+.crr-swatch { position: relative; height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .crr-swatch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .crr-chip {
   --c: var(--crr-blue);
@@ -272,10 +311,16 @@
 .crr-into-wrap { display: flex; flex-direction: column; gap: 6px; }
 .crr-into-wrap[hidden], .crr-box-note[hidden], .crr-empty[hidden] { display: none; }
 .crr-into-head { margin: 0; font-size: 12px; color: var(--dim); }
-.crr-into-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto; }
+.crr-into-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow-y: auto; }
+/* More slots than the list shows: the last row fades, and the heading says how many. */
+.crr-into-list.more {
+  padding-bottom: 18px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
 .crr-into {
   display: inline-flex; align-items: center; gap: 7px;
-  min-height: 40px; max-width: 100%; padding: 4px 10px 4px 6px; box-sizing: border-box;
+  min-height: 44px; max-width: 100%; padding: 4px 12px 4px 7px; box-sizing: border-box;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
 }
@@ -345,7 +390,5 @@
 
 @media (max-width: 899px) {
   :root { --crr-row: 48px; }
-  /* A phone keeps room for about five slots; the column scrolls for the navigation under them. */
-  .crr:has(.crr-slot) { min-height: calc(min(30vh, 250px) + 84px); }
-  .crr-slots { max-height: 40vh; }
+  .crr-slots { max-height: 52vh; }
 }

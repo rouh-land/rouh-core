@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control room box</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --sb-bg: #06080c; --panel: #12161c; --panel-2: #171c24; --panel-3: #1d2430;
+  --line: #2a323e; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #a1acbb; --dimmer: #808b9b;
+  --accent: #5ec2ff; --accent-ink: #04121c;
+  --warn: #f2b45e; --good: #57d9a3; --bad: #d13438;
+  --L: 0.74; --C: 0.13; --Ld: 0.58; --mix: 26%;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9; --sb-bg: #eceef2; --panel: #ffffff; --panel-2: #f1f3f6; --panel-3: #e6e9ee;
+  --line: #cdd3dc; --line-soft: #e1e5ea;
+  --text: #141a22; --dim: #4c5767; --dimmer: #5d6878;
+  --accent: #0a6fb0; --accent-ink: #ffffff;
+  --warn: #9a5b00; --good: #12805a; --bad: #c4282e;
+  --L: 0.56; --C: 0.15; --Ld: 0.40; --mix: 20%;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f6f7f9; --sb-bg: #eceef2; --panel: #ffffff; --panel-2: #f1f3f6; --panel-3: #e6e9ee;
+    --line: #cdd3dc; --line-soft: #e1e5ea;
+    --text: #141a22; --dim: #4c5767; --dimmer: #5d6878;
+    --accent: #0a6fb0; --accent-ink: #ffffff;
+    --warn: #9a5b00; --good: #12805a; --bad: #c4282e;
+    --L: 0.56; --C: 0.15; --Ld: 0.40; --mix: 20%;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.em { font-family: var(--emoji); line-height: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* the mockup's own switches (not part of the design) */
+.mock { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 16px;
+  background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--dim); }
+.mock .grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mock button { min-height: 36px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+.mock button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+
+/* the slot colours: 17, apart in hue and in lightness */
+[data-c] { --c: oklch(var(--L) var(--C) var(--h)); }
+[data-c="blue"]{--h:262} [data-c="sky"]{--h:240} [data-c="cyan"]{--h:218} [data-c="teal"]{--h:198}
+[data-c="indigo"]{--h:285} [data-c="violet"]{--h:305} [data-c="magenta"]{--h:330} [data-c="rose"]{--h:356}
+[data-c="red"]{--h:24} [data-c="orange"]{--h:48}
+[data-c="navy"]{--c: oklch(var(--Ld) 0.14 262)} [data-c="plum"]{--c: oklch(var(--Ld) 0.13 320)}
+[data-c="wine"]{--c: oklch(var(--Ld) 0.14 12)} [data-c="petrol"]{--c: oklch(var(--Ld) 0.09 200)}
+[data-c="brown"]{--c: oklch(calc(var(--L) - 0.08) 0.07 58)} [data-c="slate"]{--c: oklch(var(--L) 0.03 250)}
+[data-c="stone"]{--c: oklch(calc(var(--L) - 0.12) 0.02 80)}
+
+/* the app frame */
+.stage { padding: 16px; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.phone { width: 390px; max-width: 100%; height: 760px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden;
+  background: var(--sb-bg); display: flex; flex-direction: column; position: relative; }
+.desk { width: 100%; max-width: 1180px; height: 640px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  display: grid; grid-template-columns: 320px minmax(0,1fr); background: var(--bg); }
+.desk.shut { grid-template-columns: 56px minmax(0,1fr); }
+.col { background: var(--sb-bg); border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; min-width: 0; }
+.top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-weight: 700; }
+.top .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.main { padding: 24px; color: var(--dim); }
+.main h1 { color: var(--text); font-size: 22px; margin: 0 0 6px; }
+
+/* the navigation: rail of boxes + the picked group's list */
+.navgrid { display: flex; gap: 8px; padding: 6px 10px; min-height: 0; }
+.rail { display: flex; flex-direction: column; gap: 6px; flex: 0 0 64px; }
+.tab { position: relative; width: 64px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--dim); font-size: 11.5px; font-weight: 600; }
+.tab:hover { background: var(--panel); color: var(--text); }
+.tab[aria-selected="true"] { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.tab svg { width: 20px; height: 20px; }
+.tab .count { position: absolute; top: 3px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; background: var(--line); color: var(--text); }
+.tab .count.urgent { background: var(--bad); color: #fff; }
+.panel { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: 14px; }
+.row:hover { background: var(--panel); }
+.row svg { width: 16px; height: 16px; color: var(--dim); }
+
+/* the Control room's panel */
+.cr-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 2px 0 8px; }
+.cr-sum { flex: 1; font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr-sum b { color: var(--warn); font-weight: 650; }
+.icon-btn { width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--dim); display: grid; place-items: center; }
+.icon-btn:hover { background: var(--panel); color: var(--text); }
+.slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow-y: auto; }
+.slot { display: flex; align-items: center; border-radius: 10px; }
+.slot.here { background: var(--panel-2); }
+.open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 4px 5px 8px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
+.open:hover { background: var(--panel); }
+.tile { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px;
+  background: color-mix(in oklab, var(--c) var(--mix), var(--panel)); box-shadow: inset 0 0 0 1.5px var(--c); font-family: var(--emoji); }
+.tile.sm { width: 24px; height: 24px; font-size: 14px; border-radius: 6px; }
+.words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.said { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.said.turn { color: var(--warn); }
+.marks { display: flex; align-items: center; gap: 6px; padding-right: 2px; }
+.d { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
+.d.turn { background: var(--warn); }
+.d.working { border: 2.5px solid var(--good); }
+.d.quiet { border: 1.5px solid var(--dimmer); }
+.n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--panel-3); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.dots { width: 36px; height: 44px; border: 0; background: transparent; color: var(--dim); border-radius: 8px; }
+.more { margin: 2px 8px; font-size: 12px; color: var(--dim); border: 0; background: transparent; text-align: left; min-height: 32px; }
+.empty { margin: 4px 8px 8px; font-size: 13px; color: var(--dim); }
+.foot-rule { border-top: 1px solid var(--line-soft); margin: 6px 0 2px; }
+
+/* the folded strip */
+.strip { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+.stile { position: relative; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; }
+.stile .tile { width: 34px; height: 34px; }
+.stile .d { position: absolute; right: 2px; top: 2px; box-shadow: 0 0 0 2px var(--sb-bg); }
+
+/* the Put in box */
+.box { width: 440px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; margin: 12px auto; padding: 18px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--panel); display: flex; flex-direction: column; gap: 14px; }
+.phone .box { position: absolute; left: 0; right: 0; top: 0; bottom: 290px; margin: 12px; max-width: none; width: auto; }
+.kbd { position: absolute; left: 0; right: 0; bottom: 0; height: 290px; background: var(--panel-3); display: grid; place-items: center; color: var(--dim); font-size: 13px; }
+.box h2 { margin: 0; font-size: 18px; }
+.what { margin: -8px 0 0; color: var(--dim); font-size: 13px; }
+.sec { margin: 0 0 6px; font-size: 12px; font-weight: 650; color: var(--dim); letter-spacing: .02em; }
+.into { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow-y: auto; padding-bottom: 2px; }
+.into.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); padding-bottom: 18px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 4px 12px 4px 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 13.5px; }
+.chip:hover { border-color: var(--dim); }
+.chip .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+.chip.now { cursor: default; border-style: dashed; }
+.chip.now .tag { font-size: 11.5px; color: var(--dim); }
+.or { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12px; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.preview { border: 1px dashed var(--line); border-radius: 12px; padding: 4px; background: var(--sb-bg); }
+.preview .open { cursor: default; }
+.fields { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
+.field input, .emoji-btn { height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: 0 12px; font-size: 15px; color: var(--text); }
+.emoji-btn { font-size: 22px; font-family: var(--emoji); display: grid; place-items: center; padding: 0; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+.sw { position: relative; height: 40px; display: grid; place-items: center; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.sw span { width: 28px; height: 28px; border-radius: 8px; background: color-mix(in oklab, var(--c) 45%, var(--panel)); box-shadow: inset 0 0 0 1.5px var(--c); }
+.sw input:checked + span { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+.sw input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 4px; }
+.picked { font-size: 12px; color: var(--dim); margin-top: 4px; }
+.btns { display: flex; justify-content: flex-end; gap: 8px; }
+.btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.pick { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 300px; z-index: 5; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pick input { height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); padding: 0 10px; }
+.pick .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px,1fr)); gap: 2px; overflow-y: auto; }
+.pick .grid button { height: 40px; border: 0; background: transparent; border-radius: 8px; font-size: 22px; font-family: var(--emoji); }
+.pick .grid button:hover { background: var(--panel-3); }
+.note { font-size: 12px; color: var(--dimmer); }
+.moves { margin: -6px 0 0; font-size: 12.5px; color: var(--text); }
+.sugg { font-size: 11px; color: var(--dim); text-align: center; }
+.menu { position: absolute; z-index: 6; right: 12px; width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.menu button { min-height: 44px; white-space: nowrap; text-align: left; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; }
+.menu button:hover { background: var(--panel-3); }
+.toast { position: absolute; left: 12px; right: 12px; bottom: 16px; z-index: 7; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); font-size: 13.5px; }
+.toast span { flex: 1; }
+.toast button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--accent); font-weight: 650; }
+@media (max-width: 700px) { .desk { display: none; } .stage { padding: 8px; } }
+</style>
+</head>
+<body>
+<div class="mock" role="group" aria-label="Mockup switches (not part of the design)">
+  <span>Show</span>
+  <div class="grp" id="mView">
+    <button type="button" data-v="menu" aria-pressed="true">Menu</button>
+    <button type="button" data-v="put" aria-pressed="false">Put in box</button>
+  </div>
+  <span>Slots</span>
+  <div class="grp" id="mCount">
+    <button type="button" data-n="0" aria-pressed="false">None</button>
+    <button type="button" data-n="4" aria-pressed="true">4</button>
+    <button type="button" data-n="20" aria-pressed="false">20</button>
+  </div>
+  <span>Theme</span>
+  <div class="grp" id="mTheme">
+    <button type="button" data-t="dark" aria-pressed="true">Dark</button>
+    <button type="button" data-t="light" aria-pressed="false">Light</button>
+  </div>
+</div>
+
+<div class="stage" id="stage"></div>
+
+<script>
+/* Made-up data only. Every count on every view is worked out from this one object. */
+var DATA = {
+  /* the menu opens on the box picked last on this device, else the Control room */
+  open: { kind: 'task', title: '14-02 Two shelves', emoji: '🪵', inSlot: 0 },
+  slots: [
+    { id: 1, emoji: '🛤️', colour: 'teal', word: 'Rail', state: 'turn', said: 'your turn', count: 1 },
+    { id: 2, emoji: '💬', colour: 'violet', word: '', title: 'Pricing questions', state: 'working', said: 'Rouh working', count: 0 },
+    { id: 3, emoji: '📦', colour: 'orange', word: 'Shipping', state: 'working', said: 'Rouh working', count: 0 },
+    { id: 4, emoji: '🪵', colour: 'brown', word: 'Shelves', state: 'quiet', said: 'quiet 5 days', count: 0 }
+  ],
+  colours: ['blue','sky','cyan','teal','indigo','violet','magenta','rose','red','orange','navy','plum','wine','petrol','brown','slate','stone'],
+  emoji: ['🛤️','📋','📌','🪵','🧾','📦','💬','🧭','🛠️','🧪','📈','🗂️','🏠','✈️','💡','🎯','🧩','📝','🔍','⚙️','🌱','🧱','📚','🗓️'],
+  groups: [['control','Control room'],['guide','Guide'],['now','Now'],['work','Work'],['memory','Memory'],['evolution','Evolution'],['machine','Anatomy']]
+};
+var MORE = ['🎨','🧵','🧰','📮','🔧','🪴','🧮','📊','🗺️','🖇️','🧷','🔖','📎','🪄','🧲','🛰️'];
+var KEPT = ''; try { KEPT = localStorage.getItem('mock.navPick') || ''; } catch (x) {}
+var STATE = { view: 'menu', n: 4, group: KEPT || 'control', put: { emoji: '🪵', colour: 'blue', word: '' }, picker: false, q: '', menu: 0, toast: null, undo: null, here: 1 };
+var NAMES = { blue:'Blue', sky:'Sky', cyan:'Cyan', teal:'Teal', indigo:'Indigo', violet:'Violet', magenta:'Magenta', rose:'Rose', red:'Red', orange:'Orange', navy:'Navy', plum:'Plum', wine:'Wine', petrol:'Petrol', brown:'Brown', slate:'Slate', stone:'Stone' };
+var ICON = {
+  control: '<rect x="3.5" y="4" width="5" height="5" rx="1.4"/><rect x="3.5" y="15" width="5" height="5" rx="1.4"/><path d="M12 6.5h8.5M12 17.5h8.5"/><circle cx="6" cy="12" r=".9" fill="currentColor"/><path d="M12 12h5"/>',
+  guide: '<path d="M12 3v18"/><path d="M5.5 5.5h10l3 2.5-3 2.5h-10z"/><path d="M18.5 12.5h-10l-3 2.5 3 2.5h10z"/>',
+  now: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+  work: '<path d="M12 3.8 20.5 8 12 12.2 3.5 8z"/><path d="M3.5 12 12 16.2 20.5 12"/><path d="M3.5 16 12 20.2 20.5 16"/>',
+  evolution: '<circle cx="6.5" cy="5" r="2.2"/><circle cx="17.5" cy="5" r="2.2"/><circle cx="12" cy="19" r="2.2"/><path d="M6.5 7.2v1.3a3.2 3.2 0 0 0 3.2 3.2h4.6a3.2 3.2 0 0 0 3.2-3.2V7.2M12 11.7v5.1"/>',
+  machine: '<path d="M12 4v5.5M12 9.5c0 1.7-1.3 2.9-3 3.1M12 9.5c0 1.7 1.3 2.9 3 3.1"/><path d="M9 7.3c0-1-1-1.6-1.9-1C4.7 7.9 3.3 12 3.3 16.7c0 1.9 1.4 3.3 3.2 3.3 1.4 0 2.5-1.1 2.5-2.5z"/><path d="M15 7.3c0-1 1-1.6 1.9-1 2.4 1.6 3.8 5.7 3.8 10.4 0 1.9-1.4 3.3-3.2 3.3-1.4 0-2.5-1.1-2.5-2.5z"/>',
+  memory: '<circle cx="12" cy="12.5" r="2.2"/><circle cx="5.8" cy="6.2" r="1.9"/><circle cx="18.3" cy="5.4" r="1.9"/><circle cx="19.3" cy="15.4" r="1.9"/><circle cx="6.6" cy="19.2" r="1.9"/>'
+};
+var LINKS = {
+  guide: ['Your path', 'Topics'], now: ['Decisions', 'Approvals', 'Notifications'],
+  work: ['Task browser', 'Runs', 'Clockwork', 'Apps'], memory: ['Synapse', 'Files', 'People'], evolution: ['Parameters', 'Mutations', 'Metabolism'], machine: ['You', 'Connections', 'Behaviour']
+};
+function svg(p, w) { return '<svg viewBox="0 0 24 24" width="' + (w || 20) + '" height="' + (w || 20) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function slots() {
+  if (!STATE.n) return [];
+  for (var i = DATA.slots.length; i < STATE.n; i++) DATA.slots.push({ id: 10 + i, emoji: DATA.emoji[i % DATA.emoji.length], colour: DATA.colours[i % DATA.colours.length], word: 'Slot ' + (i + 1), state: 'quiet', said: 'quiet', count: 0 });
+  if (DATA.slots.length > STATE.n) DATA.slots.length = STATE.n;
+  return DATA.slots.slice();
+}
+function counts() {
+  var s = slots(), turn = 0, working = 0;
+  s.forEach(function (x) { if (x.state === 'turn') turn++; else if (x.state === 'working') working++; });
+  return { turn: turn, working: working };
+}
+function slotRow(s, preview) {
+  var name = s.word || s.title || '';
+  return '<div class="open">' +
+    '<span class="tile" data-c="' + s.colour + '">' + esc(s.emoji) + '</span>' +
+    '<span class="words"><span class="name">' + esc(name) + '</span><span class="said' + (s.state === 'turn' ? ' turn' : '') + '">' + esc(s.said) + '</span></span>' +
+    '<span class="marks"><span class="d ' + s.state + '" role="img" aria-label="' + (s.state === 'turn' ? 'your turn' : s.state) + '"></span>' +
+    (s.count ? '<span class="n" aria-label="' + s.count + ' with something new">' + s.count + '</span>' : '') + '</span></div>';
+}
+function rail() {
+  var c = counts();
+  return '<div class="rail" role="tablist" aria-orientation="vertical" aria-label="Groups of the navigation">' + DATA.groups.map(function (g) {
+    var on = STATE.group === g[0];
+    var badge = '';
+    if (g[0] === 'control') {
+      if (c.turn) badge = '<span class="count urgent" aria-hidden="true">' + c.turn + '</span>';
+      else if (c.working) badge = '<span class="count" aria-hidden="true">' + c.working + '</span>';
+    }
+    var label = g[1] + (g[0] === 'control' ? (c.turn ? ', ' + c.turn + ' your turn' : c.working ? ', ' + c.working + ' working' : '') : '');
+    return '<button class="tab" role="tab" type="button" data-g="' + g[0] + '" aria-selected="' + on + '" aria-label="' + esc(label) + '">' + svg(ICON[g[0]]) + '<span>' + g[1] + '</span>' + badge + '</button>';
+  }).join('') + '</div>';
+}
+function panel() {
+  if (STATE.group !== 'control') {
+    return '<div class="panel" role="tabpanel">' + LINKS[STATE.group].map(function (l) { return '<a class="row" href="#">' + svg('<circle cx="12" cy="12" r="7"/>', 16) + l + '</a>'; }).join('') + '</div>';
+  }
+  var s = slots(), c = counts();
+  var sum = (c.turn ? '<b>' + c.turn + ' your turn</b>' : '') + (c.working ? (c.turn ? ' · ' : '') + c.working + ' working' : '');
+  var h = '<div class="panel" role="tabpanel" aria-label="Control room">' +
+    '<div class="cr-head"><span class="cr-sum">' + (sum || (s.length ? s.length + ' slots' : '')) + '</span>' +
+    '<button class="icon-btn" type="button" data-act="put" aria-label="Put what is open here in the Control room">' + svg('<path d="M12 5v14M5 12h14"/>', 18) + '</button></div>';
+  if (!s.length) h += '<p class="empty">Nothing here yet. Open a chat, a task or a run and press +.</p>';
+  else {
+    h += '<ol class="slots" aria-label="Slots">' + s.map(function (x, i) {
+      return '<li class="slot' + (x.id === STATE.here ? ' here' : '') + '"><button class="open" type="button" data-slot="' + x.id + '" style="padding:0;min-height:0" aria-label="' + esc((x.word || x.title) + ', ' + x.said) + '">' + slotRow(x) + '</button><button class="dots" type="button" aria-label="What to do with ' + esc(x.word || x.title) + '" data-act="menu" data-id="' + x.id + '"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button></li>';
+    }).join('') + '</ol>';
+    if (s.length > 7) h += '<button class="more" type="button" onclick="this.previousElementSibling.scrollBy({top:300,behavior:\'smooth\'})">' + (s.length - 7) + ' more below</button>';
+  }
+  h += '<div class="foot-rule"></div><a class="row" href="#history" data-act="history">' + svg('<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4M12 8v4l3 2"/>', 16) + 'History</a></div>';
+  return h;
+}
+function menuHtml() {
+  if (!STATE.menu) return '';
+  var x = slots().filter(function (y) { return y.id === STATE.menu; })[0]; if (!x) return '';
+  var row = document.querySelector('.phone .open[data-slot="' + x.id + '"]'), ph = document.querySelector('.phone');
+  var top = row && ph ? row.getBoundingClientRect().bottom - ph.getBoundingClientRect().top : 150;
+  return '<div class="menu" role="menu" aria-label="What to do with ' + esc(x.word || x.title) + '" style="top:' + Math.min(top, 480) + 'px">' +
+    ['Emoji, colour and word', 'Move up', 'Move down', 'Done', 'Dropped'].map(function (w) { return '<button type="button" role="menuitem" data-do="' + w + '">' + w + '</button>'; }).join('') + '</div>';
+}
+function toastHtml() {
+  if (!STATE.toast) return '';
+  return '<div class="toast" role="status"><span>' + esc(STATE.toast) + '</span>' + (STATE.undo ? '<button type="button" data-act="undo">Undo</button>' : '') + '</div>';
+}
+function say(words, undo) { STATE.toast = words; STATE.undo = undo || null; STATE.view = 'menu'; mark('#mView', document.querySelector('#mView [data-v="menu"]')); STATE.menu = 0; draw(); }
+function menuPhone() {
+  return '<section class="phone" aria-label="Phone, menu open"><div class="top"><span class="dot"></span>Rouh</div>' +
+    '<div class="navgrid">' + rail() + panel() + '</div>' + menuHtml() + toastHtml() + '</section>';
+}
+function desk() {
+  return '<section class="desk" aria-label="Desk, column open"><div class="col"><div class="top"><span class="dot"></span>Rouh</div><div class="navgrid">' + rail() + panel() + '</div></div>' +
+    '<div class="main"><h1>Two shelves</h1><p>The page that is open.</p></div></section>' +
+    '<section class="desk shut" aria-label="Desk, column shut"><div class="col"><div class="strip">' + slots().slice(0, 8).map(function (x) {
+      return '<button class="stile" type="button" aria-label="' + esc((x.word || x.title) + ', ' + x.said) + '"><span class="tile" data-c="' + x.colour + '">' + esc(x.emoji) + '</span>' + (x.state !== 'quiet' ? '<span class="d ' + x.state + '"></span>' : '') + '</button>';
+    }).join('') + (slots().length > 8 ? '<span class="said" style="text-align:center">+' + (slots().length - 8) + '</span>' : '') + '</div></div><div class="main"><h1>Two shelves</h1><p>Column shut: the tiles stay.</p></div></section>';
+}
+function putBox(onPhone) {
+  var p = STATE.put, s = slots();
+  var h = '<form class="box" role="dialog" aria-labelledby="putT"><h2 id="putT">Put in Control room</h2>' +
+    '<p class="what"><span class="em">' + esc(DATA.open.emoji) + '</span> ' + esc(DATA.open.title) + '</p>';
+  if (s.length) {
+    h += '<div><p class="sec">Add to a slot you have' + (s.length > 6 ? ' · all ' + s.length + ', scroll for more' : '') + '</p><div class="into' + (s.length > 6 ? ' more' : '') + '">' + s.map(function (x) {
+      var here = x.id === 4;
+      return here ? '<span class="chip now"><span class="tile sm" data-c="' + x.colour + '">' + esc(x.emoji) + '</span><span class="nm">' + esc(x.word || x.title) + '</span><span class="tag">in it now</span></span>'
+        : '<button class="chip" type="button" data-into="' + x.id + '"><span class="tile sm" data-c="' + x.colour + '">' + esc(x.emoji) + '</span><span class="nm">' + esc(x.word || x.title) + '</span></button>';
+    }).join('') + '</div></div><div class="or">or make a new slot</div><p class="moves">A new slot takes it out of 🪵 Shelves.</p>';
+  }
+  h += '<div><p class="sec">How it will look</p><div class="preview" aria-live="polite">' + slotRow({ emoji: p.emoji, colour: p.colour, word: p.word || '14-02', state: 'quiet', said: 'quiet', count: 0 }) + '</div></div>' +
+    '<div class="fields"><label class="field">Emoji<button class="emoji-btn" type="button" data-act="pick" aria-haspopup="dialog" aria-label="Emoji ' + esc(p.emoji) + ', change it">' + esc(p.emoji) + '</button>' + (p.emoji === DATA.open.emoji ? '<span class="sugg">its own</span>' : '') + '</label>' +
+    '<label class="field">Word, up to 12 letters<input id="putWord" maxlength="12" placeholder="14-02" value="' + esc(p.word) + '"></label></div>' +
+    '<fieldset style="border:0;margin:0;padding:0"><legend class="sec">Colour</legend><div class="swatches">' + DATA.colours.map(function (c) {
+      return '<label class="sw" title="' + NAMES[c] + '"><input type="radio" name="col" value="' + c + '"' + (c === p.colour ? ' checked' : '') + '><span data-c="' + c + '"></span><span class="sr">' + NAMES[c] + '</span></label>';
+    }).join('') + '</div><div class="picked">' + NAMES[p.colour] + '</div></fieldset>' +
+    '<div class="btns"><button class="btn" type="button" data-act="cancel">Cancel</button><button class="btn primary" type="submit">Put in a new slot</button></div></form>';
+  if (STATE.picker) {
+    var list = DATA.emoji.concat(MORE).filter(function (e, i) { return !STATE.q || (STATE.q === 'rail' ? e === '🛤️' : i % 3 === 0); });
+    h += '<div class="pick"' + (onPhone ? ' style="top:8px;bottom:auto"' : '') + ' role="dialog" aria-label="Rouh\'s emoji picker (stand-in)"><input id="pickQ" placeholder="Search emoji: rail, red, box" value="' + esc(STATE.q) + '"><div class="grid">' +
+      list.map(function (e) { return '<button type="button" data-emoji="' + e + '">' + e + '</button>'; }).join('') + '</div><span class="note">Rouh\'s own picker, the one a chat\'s icon opens (stand-in here).</span></div>';
+  }
+  if (onPhone) return '<section class="phone" aria-label="Phone, Put in box, keyboard open">' + h + '<div class="kbd">keyboard</div></section>';
+  return '<section style="position:relative;width:480px;max-width:100%;min-height:720px;border:1px solid var(--line);border-radius:12px;background:var(--bg)" aria-label="Desk, Put in box">' + h + '</section>';
+}
+function draw() {
+  var st = document.getElementById('stage');
+  st.innerHTML = STATE.view === 'menu' ? menuPhone() + desk() : putBox(true) + putBox(false);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest ? e.target : null; if (!t) return;
+  var b;
+  if ((b = t.closest('#mView [data-v]'))) { STATE.view = b.dataset.v; mark('#mView', b); draw(); return; }
+  if ((b = t.closest('#mCount [data-n]'))) { STATE.n = +b.dataset.n; mark('#mCount', b); draw(); return; }
+  if ((b = t.closest('#mTheme [data-t]'))) { document.documentElement.setAttribute('data-theme', b.dataset.t); mark('#mTheme', b); return; }
+  if ((b = t.closest('.tab'))) { STATE.group = b.dataset.g; try { localStorage.setItem('mock.navPick', STATE.group); } catch (x) {} draw(); return; }
+  if ((b = t.closest('[data-act="put"]'))) { STATE.view = 'put'; mark('#mView', document.querySelector('#mView [data-v="put"]')); draw(); return; }
+  if ((b = t.closest('[data-act="pick"]'))) { STATE.picker = !STATE.picker; draw(); return; }
+  if ((b = t.closest('[data-emoji]'))) { STATE.put.emoji = b.dataset.emoji; STATE.picker = false; draw(); return; }
+  if ((b = t.closest('[data-act="cancel"]'))) { STATE.picker = false; say(''); STATE.toast = null; draw(); return; }
+  if ((b = t.closest('[data-into]'))) {
+    var into = DATA.slots.filter(function (y) { return y.id === +b.dataset.into; })[0];
+    say('Added to ' + (into.word || into.title) + '. It opens with the slot.', function () {});
+    return;
+  }
+  if ((b = t.closest('.open[data-slot]'))) { STATE.here = +b.dataset.slot; var o = DATA.slots.filter(function (y) { return y.id === STATE.here; })[0]; say('Opened ' + (o.word || o.title) + '. The menu closes on a phone.'); return; }
+  if ((b = t.closest('[data-act="history"]'))) { e.preventDefault(); say('History opens: every slot, in the room and taken out, with search, Open and Put back.'); return; }
+  if ((b = t.closest('[data-act="menu"]'))) { STATE.menu = STATE.menu === +b.dataset.id ? 0 : +b.dataset.id; draw(); return; }
+  if ((b = t.closest('[data-do]'))) {
+    var id = STATE.menu, at = DATA.slots.findIndex(function (y) { return y.id === id; });
+    if ((b.dataset.do === 'Done' || b.dataset.do === 'Dropped') && at >= 0) {
+      var gone = DATA.slots.splice(at, 1)[0]; STATE.n = DATA.slots.length;
+      say(b.dataset.do + ': ' + (gone.word || gone.title) + '. It is in History.', function () { DATA.slots.splice(at, 0, gone); STATE.n = DATA.slots.length; });
+    } else { STATE.menu = 0; draw(); }
+    return;
+  }
+  if ((b = t.closest('[data-act="undo"]'))) { if (STATE.undo) STATE.undo(); STATE.toast = null; STATE.undo = null; draw(); return; }
+  if (STATE.menu && !t.closest('.menu')) { STATE.menu = 0; draw(); }
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  if (STATE.picker) STATE.picker = false;
+  else if (STATE.menu) STATE.menu = 0;
+  else if (STATE.view === 'put') { STATE.view = 'menu'; mark('#mView', document.querySelector('#mView [data-v="menu"]')); }
+  draw();
+});
+document.addEventListener('submit', function (e) {
+  e.preventDefault();
+  var p = STATE.put, id = 100 + DATA.slots.length;
+  DATA.slots.push({ id: id, emoji: p.emoji, colour: p.colour, word: p.word || '14-02', state: 'quiet', said: 'quiet', count: 0 });
+  STATE.n = DATA.slots.length;
+  say('Put in a new slot: ' + (p.word || '14-02') + '.', function () { DATA.slots = DATA.slots.filter(function (y) { return y.id !== id; }); STATE.n = DATA.slots.length; });
+});
+document.addEventListener('change', function (e) { if (e.target.name === 'col') { STATE.put.colour = e.target.value; draw(); } });
+document.addEventListener('input', function (e) {
+  if (e.target.id === 'putWord') { STATE.put.word = e.target.value; var pv = document.querySelectorAll('.preview'); var nm = STATE.put.word || '14-02'; pv.forEach(function (p) { p.querySelector('.name').textContent = nm; }); }
+  if (e.target.id === 'pickQ') { STATE.q = e.target.value; draw(); var q = document.getElementById('pickQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+});
+function mark(sel, b) { document.querySelectorAll(sel + ' button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }
+draw();
+</script>
+</body>
+</html>

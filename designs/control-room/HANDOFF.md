@@ -4,6 +4,8 @@ Built 12 December 2026 from the direction in `a-control-room/`, the full tier, o
 
 ## What it is
 
+**Replaced in part (13 December 2026, by `designs/control-room-menu/`):** the slots are no longer a block above the navigation but the panel of the Control room's own box, first in the rail, and History is there and no longer in Work. The rest below still holds.
+
 The Control room is a vertical list of slots at the very top of the left column, above the navigation with the Guide.
 A slot holds one or more chats or runs, with an emoji, a picked colour, an optional word, a state dot and an unread count.
 Folded, only the emoji tiles stay, in a strip down the left edge that ends above the orb.

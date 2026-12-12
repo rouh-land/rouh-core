@@ -31,6 +31,12 @@ from typing import Callable, Iterable
 #: The groups, in the order their boxes stand in the navigation's rail,
 #: top to bottom. Fixed: nothing reorders them, by use or otherwise.
 GROUPS: tuple[tuple[str, str], ...] = (
+    # The Control room, first, above the Guide, since 13 December 2026. Petar: "What if we didn't
+    # take all that space on the top, but instead we have another box like Guide that opens a list
+    # of the control room. Just like memory box opens a whole subsection in the navigation. This way
+    # we will preserve the navigation structure and positioning." Its panel is the slots
+    # (app/controlslots.js) over its one link, History (the `control` gene).
+    ("control", "Control room"),
     # The guided way into Rouh, a section of its own (Petar, 20 November 2026: "Actually, don't put
     # it in NOW. Make it its own section."), called the Guide and first, above Now, since 21 November
     # 2026. Its links are its sub-pages, drawn from the data file `rouh/handholding.json` (`nav.as`
@@ -66,6 +72,8 @@ MOVED_GROUPS: dict[str, str] = {"time": "work"}
 #: branches into the version for us (Petar, 13 October 2026, task 94 step 94-08), and Anatomy a
 #: pair of lungs, something alive rather than a cog (Petar, 13 October 2026, fr_d3dbbd554a2a).
 GROUP_ICONS: dict[str, str] = {
+    "control": '<rect x="3.5" y="4" width="5.5" height="5.5" rx="1.5"/><rect x="3.5" y="14.5" width="5.5" height="5.5" rx="1.5"/>'
+               '<path d="M12.5 5.5h8M12.5 8h5M12.5 16h8M12.5 18.5h5"/>',
     "now": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
     "handholding": '<path d="M12 3v18"/><path d="M5.5 5.5h10l3 2.5-3 2.5h-10z"/>'
                    '<path d="M18.5 12.5h-10l-3 2.5 3 2.5h10z"/>',

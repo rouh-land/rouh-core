@@ -13,16 +13,16 @@
     "in flight",
     "where i left off"
   ],
-  "group": "work",
+  "group": "control",
   "route": "/control",
-  "icon": "<circle cx=\"4.5\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"18\" r=\"2\"/><circle cx=\"19.5\" cy=\"12\" r=\"2\"/><path d=\"M6.3 10.9l3.9-3.6M6.3 13.1l3.9 3.6M13.8 7.1l3.9 3.8M13.8 16.9l3.9-3.8\"/>",
+  "icon": "<path d=\"M4 12a8 8 0 1 0 3-6.2\"/><path d=\"M4 4v4h4\"/><path d=\"M12 8v4l3 2\"/>",
   "attaches_to": [
     "task"
   ],
   "maturity": "accepted",
   "nav": {
     "place": "list",
-    "order": 20,
+    "order": 90,
     "opens": "own",
     "row": "controlRow",
     "controls": "controlView"

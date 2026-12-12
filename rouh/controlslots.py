@@ -26,7 +26,10 @@ import time
 log = logging.getLogger(__name__)
 
 #: The colours a slot may have. Never amber or green: those are the your-turn and working marks.
-COLOURS = ("blue", "teal", "rose", "violet", "brown", "slate")
+#: The slot colours, in the order the box offers them; seventeen since 13 December 2026 (Petar: "Colors
+#: are not enough. We need like 15 at least."). The six before keep their names.
+COLOURS = ("blue", "sky", "cyan", "teal", "indigo", "violet", "magenta", "rose", "red", "orange",
+           "navy", "plum", "wine", "petrol", "brown", "slate", "stone")
 #: A task or a subtask (a step) since 13 December 2026: the owner, "The subtasks have no way to be
 #: added to the control room. And they need to be added. Just like chats." Its ref is the task's
 #: id, which stays the same when it moves and its folder and number change.
