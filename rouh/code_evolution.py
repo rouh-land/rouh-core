@@ -46,6 +46,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -88,6 +89,9 @@ OPAQUE_LINE = 2000
 #: when Rouh's own rouh/static/app/runs.js (hand-written, 18,000 lines of at most 237 characters) grew
 #: to 783 KB and was read as a library: every Rouh whose copy differed waited on 6ceef460 for good.
 OPAQUE_SIZE = 8 * 1024 * 1024
+#: A file with long lines no larger than this, and UTF-8 text, is still text the adapting job can
+#: fit when it clashes (a JSON file of rules), rather than copied whole only.
+OPAQUE_TEXT = 512 * 1024
 #: Prose keeps a paragraph on one line (docs/design-notes.md has lines of 3,000 characters): a prose file is
 #: opaque by its lines only past this, so its lines still merge beside this Rouh's own.
 PROSE = (".md", ".markdown", ".txt", ".rst")
@@ -573,12 +577,85 @@ def _blob_id(repo: Path, revision: str, file: str) -> str:
     return got[2] if len(got) == 3 else ""
 
 
-def _merge(work: Path, here: str, base: str, theirs: str) -> bytes | None:
+def _merge(work: Path, here: str, base: str, theirs: str, name: str = "") -> bytes | None:
     """A three-way merge of one file's blobs: this Rouh's, the change's start and its end. The
-    merged bytes, or None when the lines clash."""
+    merged bytes, or None when the lines clash (and their words clash too, `_merge_fine`)."""
     r = subprocess.run(["git", "-c", "safe.directory=*", "merge-file", "--object-id", "-p", "-q", here, base, theirs],
                        cwd=str(work), capture_output=True, timeout=120)
-    return r.stdout if r.returncode == 0 else None
+    if r.returncode == 0:
+        return r.stdout
+    return _merge_fine(work, here, base, theirs, name)
+
+
+#: Where `_merge_fine` cuts a line: after a clause (", ", "; "), a sentence (". "), an opening bracket
+#: ("{ ", "( ", "[ ") or a line break written inside a string ("\n" as two characters, as a JSON file
+#: keeps a long text).
+FINE_CUT = re.compile(rb"(?<=, )|(?<=; )|(?<=\. )|(?<=[{(\[] )|(?<=\\n)")
+#: Marks a cut `_merge_fine` made, and is taken out again after the merge.
+FINE_MARK = b"\x1e\n"
+
+
+def _text(repo: Path, blob: str) -> bool:
+    """Whether a blob is UTF-8 text no larger than OPAQUE_TEXT whose long lines are a few among many
+    (a JSON file of long texts), not a minified file, which is a few long lines and little else."""
+    size = u._git("cat-file", "-s", blob, cwd=repo).stdout.strip()
+    if not size.isdigit() or int(size) > OPAQUE_TEXT:
+        return False
+    data = _bytes(repo, "cat-file", "blob", blob)
+    if b"\0" in data:
+        return False
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    lines = data.split(b"\n")
+    return sum(len(line) > OPAQUE_LINE for line in lines) * 20 <= len(lines)
+
+
+def _merge_fine(work: Path, here: str, base: str, theirs: str, name: str = "") -> bytes | None:
+    """A three-way merge of one file's blobs by clauses rather than whole lines; None when even
+    those clash, or when the result is not a valid file of its kind.
+
+    A Rouh far behind shared main (Ilina's, 12 December 2026: 541 changes) has lines of its own in
+    files shared main changes again and again: a gene of its own adds a name to a line of exports,
+    or a rule's sentence to rouh/rule_defaults_fallback.json, whose rules are each one line of
+    thousands of characters (so it was copy-whole only, and every change of it waited for good).
+    git merges whole lines, so a change of another part of the same line was a clash that only the
+    adapting job could take. Cut at clauses, the two edits are on lines of their own: git merges
+    them exactly as it merges lines, and where they are still the same words it is still a clash.
+    The cuts are taken out again, so nothing but the two sides' own edits changes. A merged Python
+    file must still compile, and a JSON file still parse."""
+    blobs = []
+    for blob in (here, base, theirs):
+        data = _bytes(work, "cat-file", "blob", blob)
+        if not data or b"\0" in data or FINE_MARK[:1] in data:
+            return None
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+        blobs.append(FINE_CUT.sub(FINE_MARK, data))
+    folder = Path(tempfile.mkdtemp(prefix="rouh-merge-"))
+    try:
+        paths = []
+        for label, data in zip(("here", "base", "theirs"), blobs):
+            path = folder / label
+            path.write_bytes(data)
+            paths.append(str(path))
+        r = subprocess.run(["git", "merge-file", "-p", "-q", *paths], capture_output=True, timeout=120)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    if r.returncode != 0:
+        return None
+    merged = r.stdout.replace(FINE_MARK, b"")
+    try:
+        if name.endswith(".py"):
+            compile(merged, name, "exec")
+        elif name.endswith(".json"):
+            json.loads(merged)
+    except (SyntaxError, ValueError):
+        return None
+    return merged
 
 
 #: The release being taken, while advance walks it: [its commit].
@@ -673,6 +750,13 @@ def released_in(file: str, blob: str) -> str:
     return _RELEASED[key].get(blob, "")
 
 
+def _refused_here(row: dict, code: str) -> bool:
+    """Whether the exact copy of this database change was refused by the protected rehearsal on
+    this code. Until 12 December 2026 the mark was only True, for good, whatever the code became;
+    such an old mark is tried once more, and then holds for the code it was refused on."""
+    return bool(code) and row.get("exact_db_refused") == code
+
+
 def sort_files(row: dict, work: Path) -> dict:
     """Each file of a change, by how it can be taken here (the master commit already fetched into work):
     exact (this Rouh's file is the one the change started from, or already the one it ends with),
@@ -681,7 +765,13 @@ def sort_files(row: dict, work: Path) -> dict:
     whole (a file only copied whole that this Rouh changed itself: it waits)."""
     master = master_repo()
     out: dict = {"exact": [], "merged": {}, "clash": [], "whole": [], "already": [], "older": []}
-    own = bool(row.get("database")) and own_schema(row, work)
+    # A database change whose migration, copied exactly, did not pass the protected rehearsal on this
+    # very code (`exact_db_refused`) must be fitted by the adapting job too: locked as a copy, the job
+    # that is asked to make it pass may not touch it (Ilina's Rouh, 11 December 2026: "The adapting
+    # job changed rouh/migrations/0274_trial_request_kind.py, which was copied exactly from the
+    # release; nothing was taken", on every try).
+    own = bool(row.get("database")) and (own_schema(row, work) or
+                                         _refused_here(row, _git("rev-parse", "HEAD", cwd=work)))
     for f in row["files"]:
         base, here, theirs = (_blob(master, row["parent"], f), _blob(work, "HEAD", f), _blob(master, row["master"], f))
         came = released_in(f, here.split()[2]) if here and here not in (base, theirs) else ""
@@ -706,9 +796,21 @@ def sort_files(row: dict, work: Path) -> dict:
         elif here == base or here == theirs:
             out["exact"].append(f)
         elif f in (row.get("opaque") or []) or opaque(work, "HEAD", f):
-            out["whole"].append(f)
+            # Copied whole, unless it is text whose clauses merge (a JSON file of long lines).
+            merged = _merge_fine(work, here.split()[2], base.split()[2], theirs.split()[2], f) \
+                if base and here and theirs and base.split()[0] == here.split()[0] == theirs.split()[0] else None
+            if merged is not None:
+                out["merged"][f] = merged
+            elif _text(work, here.split()[2]) and _text(master, theirs.split()[2]):
+                # Text with long lines (rouh/rule_defaults_fallback.json, whose rules are a line each), not
+                # a library or a picture: its clash is the adapting job's, as any other file's. Until 12
+                # December 2026 it waited for good (Ilina's Rouh, a rule of its own gene beside the
+                # release's: "revision" changed on both sides).
+                out["clash"].append(f)
+            else:
+                out["whole"].append(f)
         elif base and here and theirs and base.split()[0] == here.split()[0] == theirs.split()[0]:
-            merged = _merge(work, here.split()[2], base.split()[2], theirs.split()[2])
+            merged = _merge(work, here.split()[2], base.split()[2], theirs.split()[2], f)
             if merged is None:
                 out["clash"].append(f)
             else:
@@ -1055,7 +1157,7 @@ def _propose(doc: dict, row: dict, rel: dict, by: str, work: Path, plan: dict, c
     # The protected core owns every gate. From core 1.1 it checks each exact copy against the release
     # commit, and a change that is all exact copies (not a database change) needs no model's proof.
     evidence = {"master": row["master"], "database": row["database"],
-                "security": row["security"] and not plan.get("exact_database"),
+                "security": row["security"] and not plan.get("exact_database") and not plan.get("git_only"),
                 "proof": plan.get("proof", ""), "database_plan": plan.get("database_plan"),
                 "not_applicable": bool(plan.get("not_applicable")),
                 "model": plan.get("model", ""), "reason": plan.get("reason", ""),
@@ -1172,17 +1274,30 @@ def join(doc: dict, i: int, rel: dict, by: str, work: Path, start: str, refused:
     return False
 
 
-#: The most plain changes taken together as one undo point.
-BATCH_MOST = 12
+#: The most changes taken together as one undo point (`batch`).
+BATCH_MOST = 25
 
 
-def plain(row: dict) -> bool:
-    """A change that needs no model and no rehearsal wherever it copies exactly: no database, no security."""
-    return not (row.get("database") or row.get("security") or row.get("urgent")) and not was_put_back(row)
+def joins(row: dict, sort: dict, work: Path) -> bool:
+    """Whether a change can be taken in a group (`batch`): nothing for a model to write (no clash, no
+    file only copied whole) and, for a database change, its migrations, models and schema copied
+    exactly into a Rouh whose migrations are shared main's own, and not refused on this very code. A
+    group with a database change is rehearsed in full on a copy of the database (`_propose`).
+
+    Until 12 December 2026 a change read as security (by its words, `classify`: 223 of the 541
+    Ilina's Rouh had to take) or one changing the database was always taken alone, one restart each,
+    though the protected core runs its own checks and this Rouh's on every undo point, and rehearses
+    every migration of a group."""
+    if was_put_back(row) or sort["whole"] or sort["clash"]:
+        return False
+    if not row.get("database"):
+        return True
+    return not any(database_file(f) for f in sort["merged"]) and not own_schema(row, work) \
+        and not _refused_here(row, _git("rev-parse", "HEAD", cwd=work))
 
 
 def batch(doc: dict, i: int, rel: dict, by: str, work: Path, start: str) -> bool:
-    """The plain changes from row i on, each copied exactly, taken as one undo point and one restart
+    """The changes from row i on that git takes (`joins`), taken as one undo point and one restart
     (10 December 2026); True when such a group went to the protected core.
 
     Petar, 10 December 2026, of Maria's Rouh, which took 9 released changes one restart at a time for
@@ -1190,20 +1305,27 @@ def batch(doc: dict, i: int, rel: dict, by: str, work: Path, start: str) -> bool
     is a run of consecutive changes, so the code is still shared main at one commit, plus this Rouh's
     own changes), but a run of changes that are all exact copies, none touching the database or
     security, goes in at once. The group stops before the first change that is not plain, or whose
-    files this Rouh changed itself, which is then taken alone, as before. A group the protected core
-    refuses is taken again one change at a time."""
+    lines clash with this Rouh's own, which is then taken alone, as before. A group the protected core
+    refuses is taken again one change at a time. Since 12 December 2026 a change whose files git
+    merges beside this Rouh's own lines joins a group too, and so does one read as security or one
+    whose migration copies exactly (`joins`)."""
     rows = doc["changes"]
     u._git("reset", "--hard", start, cwd=work, check=True)
     u._git("clean", "-fdq", cwd=work, check=True)
     unit: list[dict] = []
+    merged = False
     for r in rows[i:i + BATCH_MOST]:
-        if r.get("status") in TAKEN or not plain(r):
+        if r.get("status") in TAKEN or was_put_back(r):
             break
         if r["files"]:
             sort = sort_files(r, work)
-            if sort["whole"] or sort["clash"] or sort["merged"]:
+            if not joins(r, sort, work):
                 break
             copy_exact(r, work, sort["exact"])
+            for f, data in sort["merged"].items():
+                (work / f).write_bytes(data)
+                u._git("add", "--", f, cwd=work, check=True)
+            merged = merged or bool(sort["merged"])
             u._git("commit", "-q", "--allow-empty", "-m", "a change of a group", cwd=work, check=True)
         unit.append(r)
     if len(unit) < 2 or not unit[0]["files"]:
@@ -1212,12 +1334,14 @@ def batch(doc: dict, i: int, rel: dict, by: str, work: Path, start: str) -> bool
         return False
     u._git("reset", "-q", "--soft", start, cwd=work, check=True)
     u._step(f"copying {len(unit)} changes together: " + "; ".join(r["purpose"] for r in unit)[:300])
-    plan = {"reason": f"Copied exactly, {len(unit)} changes in order as one undo point: "
-                      + "; ".join(f"“{r['purpose']}”" for r in unit)[:600]}
+    plan = {"reason": ("Taken by git, each file copied exactly or its lines merged beside this Rouh's own, "
+                       if merged else "Copied exactly, ")
+            + f"{len(unit)} changes in order as one undo point: "
+            + "; ".join(f"“{r['purpose']}”" for r in unit)[:600]}
     if any(f in u.LIBRARIES for r in unit for f in r["files"]):
         u._libraries(work)
     try:
-        _propose(doc, unit[-1], rel, by, work, plan, True, unit=unit)
+        _propose(doc, unit[-1], rel, by, work, plan, not merged, unit=unit)
         return True
     except (u.Refused, ValueError) as exc:
         log_ = getattr(u, "log", None)
@@ -1289,15 +1413,24 @@ def advance(rel: dict, by: str, work: Path) -> None:
         # not in the proposal at all, so it never asks for a proof (until 19 November 2026 it did, and
         # "Base: pg_dump and pg_restore ..." waited on a model for a change of tests/stack/run.sh).
         no_proof = exact_only and bool(row["files"]) and core_features().get("exact_copies") == 1
+        # Every file the release's own (checked as above) or merged by git beside this Rouh's own lines,
+        # with nothing for a model to write. Until 12 December 2026 a merge made a model necessary for a
+        # database or security change, though git, not a model, wrote it: on Ilina's Rouh, 541 changes
+        # behind with genes of its own in shared files (rouh/genes/owners.json, rouh/project/urls.py,
+        # app.css), 163 of them would each have waited on an adapting job, which had nothing to adapt
+        # and wrote a proof of its own that failed for two weeks on the first of them (5039cb52).
+        git_only = not sort["clash"] and bool(row["files"]) and core_features().get("exact_copies") == 1
+        start = _git("rev-parse", "HEAD", cwd=work)
         # A database change copied exactly, into a Rouh whose migrations are shared main's own: the
         # protected core rehearses it on a full copy of the database with a fixed plan and proof
-        # (`exact_database`), and only one that does not pass goes to the adapting job.
-        exact_db = bool(row["database"]) and no_proof and not row.get("exact_db_refused") \
-            and not own_schema(row, work)
+        # (`exact_database`), and only one that does not pass goes to the adapting job. Its other files
+        # may be merged by git: the core checks the exact copies, rehearses the migration and runs this
+        # Rouh's own checks on the result either way. Its migrations, models and schema never are.
+        exact_db = bool(row["database"]) and git_only and not _refused_here(row, start) \
+            and not any(database_file(f) for f in sort["merged"]) and not own_schema(row, work)
         needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or \
-            (row["security"] and not no_proof)
-        start = _git("rev-parse", "HEAD", cwd=work)
-        if exact_only and plain(row) and not row.get("batch_refused"):
+            (row["security"] and not git_only)
+        if git_only and (exact_db or not row["database"]) and not was_put_back(row) and not row.get("batch_refused"):
             if batch(doc, i, rel, by, work, start):
                 return  # A restart may interrupt here. The durable continuation precedes the proposal.
             row["batch_refused"] = True
@@ -1326,6 +1459,10 @@ def advance(rel: dict, by: str, work: Path) -> None:
                     plan = exact_database(said)
                 else:
                     plan = {"reason": said}
+                if not needs_model and sort["merged"]:
+                    # Taken by git: no model's proof is asked for (`_propose`), and the protected core's
+                    # own checks and this Rouh's own (rouh/selfcheck/) still run on it.
+                    plan["git_only"] = True
                 if sort.get("older"):
                     plan["older"] = sorted(sort["older"])
                 if any(f in u.LIBRARIES for f in row["files"]):
@@ -1340,7 +1477,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
                     refused_exact = feedback
                 if exact_db:
                     # The next walk gives it to the adapting job, with this refusal to read.
-                    row["exact_db_refused"] = True
+                    row["exact_db_refused"] = start
                     feedback = "Copied exactly, its migration did not pass the protected rehearsal: " + feedback
                 if feedback == "needs a frontier model":
                     feedback += (" (it changes the database, so a Smart-tier model must fit and prove it)" if row["database"]
