@@ -1407,6 +1407,17 @@ def _first_gentle(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_bright(request: HttpRequest) -> dict:
+    """Which of night 70's eight genes for somebody's first hours are on here (`rouh/first_bright.py`)."""
+    from rouh import first_bright
+
+    try:
+        return first_bright.for_page(who(request))
+    except Exception:
+        log.warning("first_bright: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _newcomer(request: HttpRequest) -> dict:
     """Which of night 51's four genes for a newcomer are on here, and what they need (`rouh/newcomer.py`)."""
     from rouh import newcomer
@@ -1578,6 +1589,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_COSY": _first_cosy(request),
         "BUILD_SHARP": _build_sharp(request),
         "FIRST_GENTLE": _first_gentle(request),
+        "FIRST_BRIGHT": _first_bright(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

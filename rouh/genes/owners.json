@@ -6768,6 +6768,170 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "n70-canvas-back": {
+   "name": "The screen you had open comes back",
+   "what": "Rouh opened again at its plain address, with nothing beside the chat, opens the screen that was beside it last time on this device, if that was within 12 hours.",
+   "switch": "canvas_back",
+   "signals": {
+    "events": {
+     "stayed": "You went on with the screen Rouh brought back when you opened it again"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n70-read-spot": {
+   "name": "Back to your place on a long screen",
+   "what": "A long screen beside the chat, such as the Guide's path or a part of Settings, opens again where you had read to on this device, for a day.",
+   "switch": "read_spot",
+   "signals": {
+    "events": {
+     "read_on": "You read on from the place a long screen brought you back to"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n70-unsaved-kept": {
+   "name": "Words typed in a setting and not saved are kept",
+   "what": "What you typed in a card of Settings and did not save is put back when you see the card again, on this device, with a line saying it is not saved yet; never a key, a token or a password.",
+   "switch": "unsaved_kept",
+   "signals": {
+    "events": {
+     "saved": "You saved a card of Settings whose unsaved words Rouh had kept for you"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n70-setting-undo": {
+   "name": "Put a saved setting back",
+   "what": "For a minute after a card of Settings saved a change, Put it back under it saves what was there before.",
+   "switch": "setting_undo",
+   "signals": {
+    "events": {
+     "put_back": "You pressed Put it back under a card of Settings you had just saved"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n70-keep-screen": {
+   "name": "Keep this screen, for Search",
+   "what": "Keep in the head of a screen beside the chat puts it at the top of Search before anything is typed, on this device.",
+   "switch": "keep_screen",
+   "signals": {
+    "events": {
+     "kept": "You pressed Keep in the head of a screen",
+     "opened": "You opened a screen you had kept from the top of Search"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/search.js"
+   ]
+  },
+  "n70-screen-link": {
+   "name": "Copy a link to this screen",
+   "what": "Link in the head of a screen beside the chat copies its address, to send to whoever set Rouh up.",
+   "switch": "screen_link",
+   "signals": {
+    "events": {
+     "copied": "You pressed Link in the head of a screen and its address was copied"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n70-recent-places": {
+   "name": "Places you opened lately, in Search",
+   "what": "Search, before anything is typed, lists the screens you opened lately on this device, under the latest chats.",
+   "switch": "recent_places",
+   "signals": {
+    "events": {
+     "opened": "You opened a screen from Opened lately in Search"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/search.js"
+   ]
+  },
+  "n70-go-keys": {
+   "name": "G then a letter goes to a screen",
+   "what": "G then G opens the Guide, S Settings, T the task browser, D Decisions, H Today and C the chat box, and the keys list (?) says so.",
+   "switch": "go_keys",
+   "signals": {
+    "events": {
+     "went": "You pressed G then a letter and went to that screen"
+    }
+   },
+   "files": [
+    "rouh/first_bright.py",
+    "rouh/web/first_bright.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/address.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/app/newcomer.js"
+   ]
   }
  }
 }

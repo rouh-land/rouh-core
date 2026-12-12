@@ -24,8 +24,11 @@
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
 import { goToAddress } from 'app/cards.js';
-import { chatIsWanted, chatOnScreen, narrow, SB, sbSet, setPane } from 'app/controls.js';
+import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, setPane } from 'app/controls.js';
 import { $, el } from 'app/helpers.js';
+import { firstStepOn } from 'app/first_steps.js';
+import { addrWhenShown } from 'app/address.js';
+import { FIND_MORE } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
 import { threadName, WS } from 'app/runs.js';
 import { chatById, CHATS, forksNamed, openChat } from 'app/chats.js';
@@ -4345,3 +4348,546 @@ if (gentleOn('answer_share') && typeof navigator.share === 'function') {
     row.insertBefore(b, copy ? copy.nextSibling : null);
   });
 }
+
+/* ---------- night 70: rouh/first_bright.py ----------
+
+   Eight genes for somebody's first hours with Rouh. None shows anything by itself: each is quiet,
+   or waits for a press. What they remember is kept in this device's browser (localStorage), never
+   in the database, and every read and write of it is wrapped, so a browser that keeps nothing
+   simply has them do nothing. */
+
+/** @type {{on: string[]}} */
+var BRIGHT = (function () {
+  try {
+    var node = document.getElementById('rouhFirstBright');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function brightOn(name) { return BRIGHT.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function brightUsed(name, event, detail) {
+  gentleFetch('/api/first-bright', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** @param {string} key @param {any} empty */
+function brightRead(key, empty) {
+  try {
+    var got = JSON.parse(localStorage.getItem(key) || 'null');
+    return got == null ? empty : got;
+  } catch (err) { return empty; }
+}
+
+/** @param {string} key @param {any} value */
+function brightWrite(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) {}
+}
+
+/** What is beside the chat now, as the bar last settled: its address and its name. */
+var BRIGHT_AT = { canvas: '', name: '', since: 0 };
+/** Opened at Rouh's plain address (the front door or a chat), so nothing was asked for beside it. */
+var BRIGHT_PLAIN = location.pathname === '/' || /^\/chat\//.test(location.pathname);
+var BRIGHT_BOOTED = false;
+var BRIGHT_HOUR = 3600 * 1000;
+
+/* canvas_back: the screen you had open comes back. */
+var BRIGHT_BACK = { p: '', at: 0, told: false };
+
+/** @param {string} canvas */
+function brightBack(canvas) {
+  if (!brightOn('canvas_back')) return false;
+  var last = brightRead('rouh.brightLast', null);
+  if (canvas || !BRIGHT_PLAIN || location.hash || !last || !last.p) return false;
+  if (Date.now() - Number(last.at || 0) > 12 * BRIGHT_HOUR) return false;
+  if (!goToAddress(String(last.p))) return false;
+  BRIGHT_BACK = { p: String(last.p), at: Date.now(), told: false };
+  return true;
+}
+
+document.addEventListener('pointerdown', function (e) {
+  if (!BRIGHT_BACK.p || BRIGHT_BACK.told || Date.now() - BRIGHT_BACK.at > 120000) return;
+  var t = /** @type {Element | null} */ (e.target instanceof Element ? e.target : null);
+  if (!t || !t.closest('.canvas-layer') || BRIGHT_AT.canvas !== BRIGHT_BACK.p) return;
+  BRIGHT_BACK.told = true;
+  brightUsed('canvas_back', 'stayed', BRIGHT_BACK.p);
+}, true);
+
+/* read_spot: back to your place on a long screen. */
+var BRIGHT_SPOT = { p: '', top: 0, at: 0, told: false, el: /** @type {Element | null} */ (null) };
+var BRIGHT_SPOT_TIMER = 0;
+
+/** The visible screen beside the chat that is scrolled, and how to find it again. @param {Element} el */
+function brightScroller(el) {
+  var layer = el.closest('.canvas-layer');
+  if (!layer || !layer.id) return '';
+  if (el.id) return '#' + el.id;
+  var cls = String(el.className || '').split(/\s+/)[0];
+  return cls ? '#' + layer.id + ' .' + cls : '';
+}
+
+document.addEventListener('scroll', function (e) {
+  if (!brightOn('read_spot')) return;
+  var t = e.target;
+  if (!(t instanceof Element) || !BRIGHT_AT.canvas) return;
+  if (t.scrollHeight < 2 * t.clientHeight) return;
+  var sel = brightScroller(t);
+  if (!sel) return;
+  if (BRIGHT_SPOT.el === t && !BRIGHT_SPOT.told && BRIGHT_SPOT.p === BRIGHT_AT.canvas
+      && Math.abs(t.scrollTop - BRIGHT_SPOT.top) >= 80 && Date.now() - BRIGHT_SPOT.at < 300000) {
+    BRIGHT_SPOT.told = true;
+    brightUsed('read_spot', 'read_on', BRIGHT_SPOT.p);
+  }
+  // A screen that has just opened scrolls to its top by itself: that is not the person reading.
+  if (Date.now() - BRIGHT_AT.since < 1200) return;
+  var p = BRIGHT_AT.canvas, scroller = t;
+  if (BRIGHT_SPOT_TIMER) clearTimeout(BRIGHT_SPOT_TIMER);
+  BRIGHT_SPOT_TIMER = window.setTimeout(function () {
+    BRIGHT_SPOT_TIMER = 0;
+    if (BRIGHT_AT.canvas !== p) return;
+    var spots = brightRead('rouh.brightSpots', {});
+    spots[p] = { top: Math.round(scroller.scrollTop), sel: sel, at: Date.now() };
+    var keys = Object.keys(spots).sort(function (a, b) { return spots[b].at - spots[a].at; });
+    for (var i = 40; i < keys.length; i++) delete spots[keys[i]];
+    brightWrite('rouh.brightSpots', spots);
+  }, 400);
+}, true);
+
+/** @param {string} canvas */
+function brightSpot(canvas) {
+  if (!brightOn('read_spot') || !canvas || location.hash) return;
+  var spot = brightRead('rouh.brightSpots', {})[canvas];
+  if (!spot || Number(spot.top) < 200 || Date.now() - Number(spot.at || 0) > 24 * BRIGHT_HOUR) return;
+  window.setTimeout(function () {
+    if (BRIGHT_AT.canvas !== canvas) return;
+    var el = null;
+    try { el = document.querySelector(String(spot.sel)); } catch (err) { el = null; }
+    if (!el || !(el instanceof HTMLElement) || el.offsetParent === null) return;
+    if (el.scrollTop > 40 || el.scrollHeight - el.clientHeight < spot.top) return;
+    el.scrollTop = spot.top;
+    BRIGHT_SPOT = { p: canvas, top: Number(spot.top), at: Date.now(), told: false, el: el };
+  }, 700);
+}
+
+/* unsaved_kept and setting_undo: the cards of Settings with a Save of their own. */
+
+/** A field whose words may be kept on this device: never a key, a token, a secret or a password.
+    @param {Element | null} el */
+function brightField(el) {
+  if (!el || !el.id) return false;
+  var form = el.closest('form.setting-form');
+  if (!form || !form.id) return false;
+  var tag = el.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+  var type = String(el.getAttribute('type') || 'text').toLowerCase();
+  if (tag === 'INPUT' && ['text', 'email', 'url', 'number', 'tel', 'search'].indexOf(type) < 0) return false;
+  var named = [el.id, el.getAttribute('name') || '', el.getAttribute('autocomplete') || '',
+    el.getAttribute('aria-label') || '', el.getAttribute('placeholder') || ''].join(' ');
+  var label = form.querySelector('label[for="' + el.id + '"]');
+  if (label) named += ' ' + label.textContent;
+  return !/key|token|secret|pass|pin\b|code|otp|card|iban|cvc|cvv/i.test(named);
+}
+
+/** @param {Element} form */
+function brightFields(form) {
+  return Array.prototype.filter.call(form.querySelectorAll('input, textarea, select'), brightField);
+}
+
+/** The values of a card's fields as the person first found them, by form. @type {Record<string, Record<string, string>>} */
+var BRIGHT_SNAP = {};
+/** The cards whose words this device put back, and are not saved yet. @type {Record<string, boolean>} */
+var BRIGHT_PUT = {};
+var BRIGHT_UNDOING = '';
+
+document.addEventListener('focusin', function (e) {
+  var t = /** @type {Element | null} */ (e.target instanceof Element ? e.target : null);
+  if (!brightField(t) || !t) return;
+  var form = /** @type {HTMLFormElement} */ (t.closest('form.setting-form'));
+  if (BRIGHT_SNAP[form.id]) return;
+  var snap = /** @type {Record<string, string>} */ ({});
+  brightFields(form).forEach(function (f) {
+    var kept = brightRead('rouh.brightUnsaved', {})[form.id + '#' + f.id];
+    // Words put back are not what the server holds: what it holds is what they were put over.
+    snap[f.id] = BRIGHT_PUT[form.id] && kept ? String(kept.base) : String(/** @type {HTMLInputElement} */ (f).value);
+  });
+  BRIGHT_SNAP[form.id] = snap;
+}, true);
+
+document.addEventListener('input', function (e) {
+  if (!brightOn('unsaved_kept')) return;
+  var t = /** @type {Element | null} */ (e.target instanceof Element ? e.target : null);
+  if (!brightField(t) || !t || t.tagName === 'SELECT') return;
+  var form = /** @type {HTMLFormElement} */ (t.closest('form.setting-form'));
+  if (BRIGHT_UNDOING === form.id) return;
+  var snap = BRIGHT_SNAP[form.id] || {};
+  var key = form.id + '#' + t.id, v = String(/** @type {HTMLInputElement} */ (t).value);
+  var all = brightRead('rouh.brightUnsaved', {});
+  var base = all[key] ? String(all[key].base) : String(snap[t.id] != null ? snap[t.id] : '');
+  if (v === base) delete all[key];
+  else all[key] = { v: v.slice(0, 4000), base: base, at: Date.now() };
+  brightWrite('rouh.brightUnsaved', all);
+}, true);
+
+/** The line under a card's Save. @param {HTMLFormElement} form @param {string} cls */
+function brightLine(form, cls) {
+  var line = /** @type {HTMLElement | null} */ (form.querySelector(':scope > .' + cls));
+  if (!line) {
+    line = el('p', 'settings-help bright-line ' + cls);
+    line.setAttribute('role', 'status');
+    form.appendChild(line);
+  }
+  return line;
+}
+
+document.addEventListener('submit', function (e) {
+  var form = e.target;
+  if (!(form instanceof HTMLFormElement) || !form.classList.contains('setting-form') || !form.id) return;
+  var fields = brightFields(form), snap = BRIGHT_SNAP[form.id];
+  // The words kept on this device for this card go: they are saved now.
+  var all = brightRead('rouh.brightUnsaved', {}), had = false;
+  var fid = form.id;
+  fields.forEach(function (/** @type {Element} */ f) { if (all[fid + '#' + f.id]) { delete all[fid + '#' + f.id]; had = true; } });
+  if (had) brightWrite('rouh.brightUnsaved', all);
+  var putLine = form.querySelector(':scope > .bright-unsaved');
+  if (putLine) putLine.remove();
+  if (BRIGHT_PUT[form.id] && brightOn('unsaved_kept')) brightUsed('unsaved_kept', 'saved', form.id);
+  delete BRIGHT_PUT[form.id];
+  delete BRIGHT_SNAP[form.id];
+  if (BRIGHT_UNDOING === form.id) { BRIGHT_UNDOING = ''; return; }
+  if (!brightOn('setting_undo') || !snap) return;
+  var before = /** @type {Record<string, string>} */ ({}), changed = 0;
+  fields.forEach(function (f) {
+    var now = String(/** @type {HTMLInputElement} */ (f).value);
+    if (snap[f.id] != null && snap[f.id] !== now) { before[f.id] = snap[f.id]; changed++; }
+  });
+  if (!changed) return;
+  brightUndoOffer(form, before);
+}, true);
+
+/** Put it back, under a card just saved, for a minute. @param {HTMLFormElement} form @param {Record<string, string>} before */
+function brightUndoOffer(form, before) {
+  var line = brightLine(form, 'bright-undo');
+  line.textContent = '';
+  // The card says Saved itself: this line only offers the way back.
+  line.appendChild(document.createTextNode('Changed your mind? '));
+  var b = el("button", "bright-undo-btn", "Put it back");
+  b.type = 'button';
+  b.title = 'Save what was here before you changed it';
+  line.appendChild(b);
+  line.hidden = false;
+  var gone = window.setTimeout(function () { line.hidden = true; }, 60000);
+  b.addEventListener('click', function () {
+    clearTimeout(gone);
+    Object.keys(before).forEach(function (id) {
+      var f = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
+      if (!f) return;
+      f.value = before[id];
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      f.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    BRIGHT_UNDOING = form.id;
+    brightUsed('setting_undo', 'put_back', form.id);
+    line.textContent = 'Put back and saved: ' + Object.keys(before).map(function (id) {
+      var label = form.querySelector('label[for="' + id + '"]');
+      var called = label ? String(label.textContent || '').trim() : 'it';
+      var f = /** @type {HTMLInputElement | HTMLSelectElement | null} */ (document.getElementById(id));
+      var shown = f && f.tagName === 'SELECT' ? String((/** @type {HTMLSelectElement} */ (f)).selectedOptions[0]
+        ? (/** @type {HTMLSelectElement} */ (f)).selectedOptions[0].textContent : before[id]) : before[id];
+      return shown ? called + ' is \u201c' + shown + '\u201d again' : called + ' is empty again';
+    }).join(', ') + '.';
+    try { form.requestSubmit(); } catch (err) { BRIGHT_UNDOING = ''; }
+    window.setTimeout(function () { line.hidden = true; }, 4000);
+  });
+}
+
+/** Words typed in a card and not saved, put back when the card is seen again. */
+function brightUnsaved() {
+  if (!brightOn('unsaved_kept')) return;
+  var all = brightRead('rouh.brightUnsaved', {}), dirty = false;
+  Object.keys(all).forEach(function (key) {
+    var entry = all[key], parts = key.split('#');
+    if (Date.now() - Number(entry.at || 0) > 3 * 24 * BRIGHT_HOUR) { delete all[key]; dirty = true; return; }
+    var form = document.getElementById(parts[0]);
+    var f = /** @type {HTMLInputElement | null} */ (document.getElementById(parts[1] || ''));
+    if (!(form instanceof HTMLFormElement) || !f || form.offsetParent === null || !brightField(f)) return;
+    if (document.activeElement === f || f.value !== String(entry.base) || f.value === String(entry.v)) return;
+    // What the card holds on the server, before the kept words go over it, is what Put it back returns to.
+    if (!BRIGHT_SNAP[form.id]) {
+      var snap = /** @type {Record<string, string>} */ ({});
+      brightFields(form).forEach(function (g) { snap[g.id] = String(/** @type {HTMLInputElement} */ (g).value); });
+      BRIGHT_SNAP[form.id] = snap;
+    }
+    f.value = String(entry.v);
+    BRIGHT_PUT[form.id] = true;
+    brightLine(form, 'bright-unsaved').textContent = 'What you typed here before is back. It is not saved yet: press Save to keep it.';
+  });
+  if (dirty) brightWrite('rouh.brightUnsaved', all);
+}
+
+/* keep_screen and screen_link: Keep and Link in the head of the screen beside the chat. */
+
+/** @param {string} p */
+function brightIsKept(p) {
+  return brightRead('rouh.brightKept', []).some(function (k) { return k && k.p === p; });
+}
+
+/** The address of a screen without the chat that was open beside it. @param {string} p */
+function brightBare(p) {
+  return String(p || '').replace(/([?&])chat=[^&]*&?/, '$1').replace(/[?&]$/, '');
+}
+
+function brightHeads() {
+  var want = brightOn('keep_screen') || brightOn('screen_link');
+  var heads = document.querySelectorAll('.canvas-layer .run-head');
+  Array.prototype.forEach.call(heads, function (/** @type {HTMLElement} */ head) {
+    var x = head.querySelector(':scope > .layer-x');
+    var bar = /** @type {HTMLElement | null} */ (head.querySelector(':scope > .bright-head'));
+    if (!want || !x) { if (bar) bar.hidden = true; return; }
+    if (!bar) {
+      bar = el('span', 'bright-head');
+      if (brightOn('keep_screen')) {
+        var keep = el('button', 'bright-btn bright-keep');
+        keep.type = 'button';
+        keep.appendChild(gentleIcon('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'));
+        keep.appendChild(el('span', 'bright-said', 'Keep'));
+        keep.addEventListener('click', brightKeepPress);
+        bar.appendChild(keep);
+      }
+      if (brightOn('screen_link')) {
+        var link = el('button', 'bright-btn bright-link');
+        link.type = 'button';
+        link.title = 'Copy a link to this screen, to send to someone';
+        link.setAttribute('aria-label', 'Copy a link to this screen');
+        link.appendChild(gentleIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'));
+        link.appendChild(el('span', 'bright-said', 'Link'));
+        link.addEventListener('click', brightLinkPress);
+        bar.appendChild(link);
+      }
+      head.insertBefore(bar, x);
+    }
+    bar.hidden = !BRIGHT_AT.canvas;
+    var toldNow = /** @type {HTMLElement | null} */ (bar.querySelector('.bright-told'));
+    if (toldNow && toldNow.dataset.on !== BRIGHT_AT.canvas) toldNow.hidden = true;
+    var k = /** @type {HTMLElement | null} */ (bar.querySelector('.bright-keep'));
+    if (k) {
+      var kept = brightIsKept(brightBare(BRIGHT_AT.canvas));
+      k.setAttribute('aria-pressed', kept ? 'true' : 'false');
+      k.title = kept ? 'Kept at the top of Search (' + brightSearchKey() + '). Press to stop keeping it.'
+        : 'Keep this screen at the top of Search (' + brightSearchKey() + '), to find it again in one press';
+      k.setAttribute('aria-label', kept ? 'Kept in Search. Stop keeping this screen' : 'Keep this screen in Search');
+      var said = k.querySelector('.bright-said');
+      if (said) said.textContent = kept ? 'Kept' : 'Keep';
+    }
+  });
+}
+
+/** The key that opens Search on this keyboard. */
+function brightSearchKey() { return /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '') ? '\u2318K' : 'Ctrl+K'; }
+
+function brightKeepPress() {
+  var p = brightBare(BRIGHT_AT.canvas);
+  if (!p) return;
+  var kept = brightRead('rouh.brightKept', []).filter(function (k) { return k && k.p !== p; });
+  var was = brightIsKept(p);
+  if (!was) {
+    kept.unshift({ p: p, n: BRIGHT_AT.name || p });
+    brightUsed('keep_screen', 'kept', BRIGHT_AT.name || p);
+  }
+  brightWrite('rouh.brightKept', kept.slice(0, 12));
+  brightHeads();
+  // Said in place, beside the button pressed: where a kept screen is found again.
+  Array.prototype.forEach.call(document.querySelectorAll('.bright-head:not([hidden])'), function (/** @type {Element} */ bar) {
+    var told = /** @type {HTMLElement | null} */ (bar.querySelector('.bright-told'));
+    if (!told) {
+      told = el('span', 'bright-told');
+      told.setAttribute('role', 'status');
+      bar.insertBefore(told, bar.firstChild);
+    }
+    var t = told;
+    t.textContent = was ? 'No longer kept in Search' : (narrow() ? 'Kept: find it at the top of Search, in the menu' : 'Kept: it is at the top of Search, ' + brightSearchKey());
+    // It stays until the screen changes, so it is still there once anything laid over it is closed.
+    t.hidden = false;
+    t.dataset.on = BRIGHT_AT.canvas;
+  });
+}
+
+/** @param {Event} e */
+function brightLinkPress(e) {
+  var b = /** @type {HTMLElement} */ (e.currentTarget);
+  var p = brightBare(BRIGHT_AT.canvas);
+  if (!p) return;
+  var url = location.origin + p;
+  var said = b.querySelector('.bright-said');
+  /** @param {boolean} ok */
+  function done(ok) {
+    if (said) said.textContent = ok ? 'Copied' : 'Not copied';
+    b.setAttribute('aria-label', ok ? 'Link copied: ' + url : 'The link could not be copied: ' + url);
+    b.title = ok ? 'Copied: ' + url : 'Your browser did not let Rouh copy it. The link is ' + url;
+    if (ok) brightUsed('screen_link', 'copied', BRIGHT_AT.name || p);
+    window.setTimeout(function () {
+      if (said) said.textContent = 'Link';
+      b.setAttribute('aria-label', 'Copy a link to this screen');
+      b.title = 'Copy a link to this screen, to send to someone';
+    }, 2500);
+  }
+  try {
+    navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(brightCopyOld(url)); });
+  } catch (err) { done(brightCopyOld(url)); }
+}
+
+/** @param {string} text */
+function brightCopyOld(text) {
+  var box = document.createElement('textarea');
+  box.value = text;
+  box.setAttribute('readonly', '');
+  box.style.position = 'fixed';
+  box.style.opacity = '0';
+  document.body.appendChild(box);
+  box.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+  box.remove();
+  return ok;
+}
+
+/* recent_places and keep_screen in Search, before anything is typed. */
+
+/** @param {any[]} chats */
+function brightRows(chats) {
+  var head = $('findHead'), rows = /** @type {any[]} */ ([]), seen = /** @type {Record<string, boolean>} */ ({});
+  var here = brightBare(BRIGHT_AT.canvas);
+  /** @param {any} k @param {string} from @param {string} snippet */
+  function row(k, from, snippet) {
+    return { type: 'place', id: k.p, title: k.n || k.p, label: '', snippet: snippet,
+      at: k.at ? Math.round(k.at / 1000) : 0, url: k.p, open: { how: 'place', path: k.p, from: from },
+      actions: ['open', 'tab'] };
+  }
+  var kept = brightOn('keep_screen') ? brightRead('rouh.brightKept', []) : [];
+  kept.forEach(function (/** @type {any} */ k) {
+    if (!k || !k.p || seen[k.p]) return;
+    seen[k.p] = true;
+    seen['name:' + String(k.n || k.p)] = true;
+    rows.push(row(k, 'keep_screen', 'Kept'));
+  });
+  var lately = [];
+  if (brightOn('recent_places')) {
+    lately = brightRead('rouh.brightPlaces', []).filter(function (/** @type {any} */ k) {
+      // Two addresses of one screen (the Guide's front and its path) are one line, the newest.
+      if (!k || !k.p) return false;
+      var called = 'name:' + String(k.n || k.p);
+      if (seen[k.p] || seen[called] || k.p === here) return false;
+      seen[k.p] = true;
+      seen[called] = true;
+      return true;
+    }).slice(0, 6).map(function (/** @type {any} */ k) { return row(k, 'recent_places', 'Opened lately'); });
+  }
+  if (head) head.textContent = rows.length || lately.length ? 'Latest chats and screens' : 'Latest chats';
+  return rows.concat(chats.slice(0, 5), lately, chats.slice(5));
+}
+
+/** Search is told of the screens once both modules are there (either may be evaluated first). */
+function brightSearchHook() {
+  if (typeof FIND_MORE !== 'object' || !FIND_MORE || FIND_MORE.go) return;
+  FIND_MORE.rows = function (chats) {
+    if (!brightOn('keep_screen') && !brightOn('recent_places')) return chats;
+    return brightRows(chats);
+  };
+  FIND_MORE.go = function (row) {
+    goToAddress(String(row.open.path));
+    brightUsed(String(row.open.from), 'opened', row.title);
+  };
+}
+try { brightSearchHook(); } catch (err) {}
+
+/* go_keys: G then a letter goes to a screen.
+
+   A letter typed into nothing goes into the chat's box (`type_anywhere`, app/first_steps.js), so the
+   G is held back for a moment rather than typed: a letter of the list after it goes to that screen,
+   and anything else (or nothing for a second and a half) types the G, and what followed it, into the
+   box exactly as before. */
+var BRIGHT_GO = { at: 0, timer: 0 };
+/** @type {Record<string, [string, string]>} */
+var BRIGHT_KEYS = {
+  g: ['/guide/path', 'the Guide'], s: ['/anatomy', 'Settings'], t: ['/tasks', 'the task browser'],
+  d: ['/decisions', 'Decisions'], h: ['/brief', 'Today'], c: ['', 'the chat box']
+};
+
+/** The held G, and what followed it, typed into the chat's box as type_anywhere would. @param {string} more */
+function brightGoTyped(more) {
+  if (BRIGHT_GO.timer) { clearTimeout(BRIGHT_GO.timer); BRIGHT_GO.timer = 0; }
+  BRIGHT_GO.at = 0;
+  if (!firstStepOn('type_anywhere')) return false;
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  if (!box || box.disabled || !box.getClientRects().length || !chatOnScreen()) return false;
+  box.focus();
+  box.value = box.value + 'g' + more;
+  try { box.setSelectionRange(box.value.length, box.value.length); } catch (err) {}
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  growInput();
+  return true;
+}
+
+document.addEventListener('keydown', function (e) {
+  if (!brightOn('go_keys') || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  var where = /** @type {Element | null} */ (document.activeElement);
+  if (where && where !== document.body && where.closest && where.closest(
+    'input, textarea, select, dialog, iframe, [contenteditable="true"], [contenteditable=""], [role="menu"], '
+    + '[role="listbox"], .one-term-wrap, .web-screen, .menu')) return;
+  if (document.querySelector('dialog[open], .menu:not([hidden])')) return;
+  var k = String(e.key || '');
+  var held = BRIGHT_GO.at && Date.now() - BRIGHT_GO.at < 1500;
+  if (held && BRIGHT_KEYS[k.toLowerCase()] && !e.shiftKey) {
+    if (BRIGHT_GO.timer) { clearTimeout(BRIGHT_GO.timer); BRIGHT_GO.timer = 0; }
+    BRIGHT_GO.at = 0;
+    e.preventDefault();
+    var to = BRIGHT_KEYS[k.toLowerCase()];
+    if (to[0]) goToAddress(to[0]);
+    else {
+      chatIsWanted();
+      var box = $('input');
+      if (box) box.focus();
+    }
+    brightUsed('go_keys', 'went', to[1]);
+    return;
+  }
+  if (held) {
+    // Not one of the list: the G was a word's first letter after all.
+    if (k.length === 1 && brightGoTyped(k)) e.preventDefault();
+    else brightGoTyped('');
+    return;
+  }
+  if (k === 'g' && !e.shiftKey) {
+    e.preventDefault();
+    BRIGHT_GO.at = Date.now();
+    BRIGHT_GO.timer = window.setTimeout(function () { BRIGHT_GO.timer = 0; if (BRIGHT_GO.at) brightGoTyped(''); }, 1500);
+  }
+}, true);
+
+/* Every address the bar settles on. */
+addrWhenShown(function (want, canvas, name) {
+  if (!BRIGHT.on.length) return;
+  try { brightSearchHook(); } catch (err) {}
+  var first = !BRIGHT_BOOTED;
+  BRIGHT_BOOTED = true;
+  var changed = canvas !== BRIGHT_AT.canvas;
+  BRIGHT_AT = { canvas: canvas, name: name, since: changed ? Date.now() : BRIGHT_AT.since };
+  if (first && brightBack(canvas)) return;
+  if (brightOn('canvas_back')) brightWrite('rouh.brightLast', { p: canvas, at: Date.now() });
+  var bare = brightBare(canvas);
+  if (bare && (brightOn('recent_places') || brightOn('keep_screen'))) {
+    var places = brightRead('rouh.brightPlaces', []).filter(function (/** @type {any} */ k) { return k && k.p !== bare; });
+    places.unshift({ p: bare, n: name || bare, at: Date.now() });
+    brightWrite('rouh.brightPlaces', places.slice(0, 12));
+  }
+  // The kept list says the name the screen has now.
+  var kept = brightRead('rouh.brightKept', []);
+  kept.forEach(function (/** @type {any} */ k) { if (k && k.p === bare && name) k.n = name; });
+  if (kept.length) brightWrite('rouh.brightKept', kept);
+  window.setTimeout(brightHeads, 60);
+  if (changed) brightSpot(canvas);
+  [600, 1500, 3000].forEach(function (ms) { window.setTimeout(brightUnsaved, ms); });
+});

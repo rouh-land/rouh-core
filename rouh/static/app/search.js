@@ -95,6 +95,8 @@ var FIND_ICON = {
   page: ['M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
          'M3 9h18', 'M6 6.5h.01M8.5 6.5h.01', 'M7 13h10M7 16h6'],
   run: ['M4 6l5 5-5 5', 'M12 18h8'],
+  // A screen of Rouh beside the chat, kept or opened lately (app/new_here.js, `rouh/first_bright.py`).
+  place: ['M3 5h18v14H3z', 'M3 9h18', 'M8 13h8'],
   // The same branch the Fork button and a fork's mark wear (`forkIcon`).
   fork: ['M7 3v18', 'M7 9c0 5 4 8 11 8', 'm15 20 3-3-3-3'],
   // A Guide lesson Search found for what was typed (`rouh/newcomer.py`, search_lessons): an open book.
@@ -426,8 +428,13 @@ function findRecent() {
       actions: general ? ['open', 'tab'] : null
     });
   }
-  return out;
+  return FIND_MORE.rows && FIND.kind === 'all' ? FIND_MORE.rows(out) : out;
 }
+
+/* Rows of screens added to the list before anything is typed, and opening one: set by another
+   module (app/new_here.js, keep_screen and recent_places, `rouh/first_bright.py`).
+   @type {{rows: ((chats: any[]) => any[]) | null, go: ((row: any) => void) | null}} */
+var FIND_MORE = { rows: null, go: null };
 
 /* The number a task's folder says it is, the way `searching.number_of_folder`
    reads it: 85 out of `rouh/assistant/85.rouh-memory`, 62-16 out of
@@ -730,6 +737,7 @@ function findGo(row) {
   // task's page was that page again (`searching._open`).
   if (how === 'card') { openCardView(row.open.id); return; }
   if (how === 'run') { findGoRun(row.open.id); return; }
+  if (how === 'place' && FIND_MORE.go) { FIND_MORE.go(row); return; }
   if (how === 'projects') { projectsOpen(); return; }
   if (how === 'file') { findGoFile(row.open, row.title); return; }
   if (how === 'gene') {
@@ -1149,6 +1157,6 @@ function detachAnswered(m) {
   });
 }());
 
-export { detachAnswer, detachAnswered, detachAsk, FIND, FIND_KEYS, findAct, findAnswer, findAsk, findReconnected,
+export { detachAnswer, detachAnswered, detachAsk, FIND, FIND_KEYS, FIND_MORE, findAct, findAnswer, findAsk, findReconnected,
   findChanged, findGo, findLabels, findMenuShow, findMove, findMsgReveal, findPaint, findShow,
   RUN_WANTED, runsArrived };

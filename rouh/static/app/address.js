@@ -987,7 +987,19 @@ function addrShow() {
     else if (ADDR.half !== want) { ADDR.thread = ''; ADDR.half = ''; }
   }
   document.title = addrTitle();
+  var shownTo = ADDR_SHOWN || [];
+  for (var h = 0; h < shownTo.length; h++) {
+    try { shownTo[h](want, addrOnCanvas(), addrName()); } catch (err) {}
+  }
 }
+
+/* Told of every address the bar settles on, with what is beside the chat and its name: set by
+   another module (app/new_here.js, night 70's genes for somebody's first hours, `rouh/first_bright.py`).
+   Left without a value here, so a module evaluated before this one can still be told.
+   @type {((want: string, canvas: string, name: string) => void)[] | undefined} */
+var ADDR_SHOWN;
+/** @param {(want: string, canvas: string, name: string) => void} fn */
+function addrWhenShown(fn) { (ADDR_SHOWN || (ADDR_SHOWN = [])).push(fn); }
 
 /* Going to what an address names. The server turns the path into the same
    open instruction a result row carries, so this is one message and no
@@ -1783,4 +1795,4 @@ function frontDoorGo() {
 }
 
 export { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
-  addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };
+  addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };

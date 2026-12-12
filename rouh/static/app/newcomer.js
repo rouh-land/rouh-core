@@ -67,6 +67,15 @@ function keysRows() {
       rows.splice(5, 0, [CMD + 'Enter', 'In Start a run’s brief: start the run']);
     }
   } catch (err) {}
+  // G then a letter, while its switch is on (`rouh/first_bright.py`, go_keys).
+  try {
+    var bright = JSON.parse((document.getElementById('rouhFirstBright') || {}).textContent || '{}');
+    if (Array.isArray(bright.on) && bright.on.indexOf('go_keys') >= 0) {
+      rows.splice(2, 0, ['G then G', 'Go to the Guide'], ['G then S', 'Go to Settings'],
+        ['G then T', 'Go to the task browser'], ['G then D', 'Go to Decisions'],
+        ['G then H', 'Go to Today'], ['G then C', 'Go to the chat box']);
+    }
+  } catch (err) {}
   return rows;
 }
 

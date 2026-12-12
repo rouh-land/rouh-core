@@ -14275,3 +14275,41 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .gentle-print-said p { margin: 0; flex: 1 1 220px; }
 @media (max-width: 600px) { .gentle-print-said .ctl { min-height: 44px; } }
 .gentle-print-frame { position: fixed; width: 0; height: 0; border: 0; left: -10px; top: -10px; visibility: hidden; }
+
+/* Night 70 (`rouh/first_bright.py`): Keep and Link in a screen's own head (keep_screen, screen_link),
+   and the line under a card of Settings (unsaved_kept, setting_undo). Head controls are the height
+   of the close button beside them; on a touch screen each is a 44 px target. */
+.bright-head { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.bright-head[hidden] { display: none; }
+.bright-head + .layer-x { margin-left: 8px; }
+.bright-btn {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px; border-radius: 14px; font: inherit; font-size: 13px; line-height: 1;
+  color: var(--dim); background: var(--panel-2); border: 1px solid var(--line);
+  transition: color .15s ease, border-color .15s ease;
+}
+.bright-btn:hover { color: var(--text); border-color: var(--dim); }
+.bright-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bright-btn[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
+.bright-btn[aria-pressed="true"] svg path { fill: currentColor; }
+@media (pointer: coarse) { .bright-btn { min-height: 44px; min-width: 44px; justify-content: center; } }
+/* On a phone the head has no room beside a title: Keep and Link go on a line of their own under it,
+   at its right, so the title is never broken in the middle of a word. */
+@media (max-width: 520px) {
+  .run-head:has(> .bright-head:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
+  .run-head > .bright-head { order: 10; flex-basis: 100%; justify-content: flex-end; margin-left: 0; }
+  .bright-head + .layer-x { margin-left: 0; }
+  .run-head > .bright-head { flex-wrap: wrap; row-gap: 4px; }
+  .bright-told { order: 5; flex-basis: 100%; text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) { .bright-btn { transition: none; } }
+.bright-told { font-size: 13px; color: var(--text); }
+.bright-told[hidden] { display: none; }
+.bright-line { margin: 8px 0 0; }
+.bright-undo-btn {
+  appearance: none; cursor: pointer; padding: 0 2px; min-height: 28px; font: inherit; font-weight: 600;
+  color: var(--accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px;
+}
+.bright-undo-btn:hover { color: var(--text); }
+.bright-undo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+@media (pointer: coarse) { .bright-undo-btn { min-height: 44px; } }
