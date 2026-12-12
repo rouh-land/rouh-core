@@ -42,9 +42,9 @@ class ControlItem(models.Model):
     slot = models.ForeignKey(ControlSlot, on_delete=models.CASCADE, related_name="items")
     org_id = models.TextField()
     user_id = models.TextField()
-    #: `chat` or `run`.
+    #: `chat`, `run` or `task` (a task or a subtask, by its id).
     kind = models.TextField()
-    #: The chat's id or the run's id.
+    #: The chat's, run's or task's id.
     ref = models.TextField()
     #: Its title when it was put in, shown when the page has nothing newer.
     title = models.TextField(blank=True, default="")

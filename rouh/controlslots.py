@@ -10,7 +10,7 @@ and past projects" - which is History, at /control, where the old cluster map wa
 
 So a slot is his alone: nothing is ever put in by Rouh, nothing old shows up, and a slot taken
 out as Done or Dropped is kept and listed in History, from where it can be put back. A slot
-holds one or more chats or runs; a chat or run is in one slot in the room at most, so putting it
+holds one or more chats, runs, tasks or subtasks (a slot can mix them); each is in one slot in the room at most, so putting it
 in a second moves it. Its state (working, your turn, quiet) and its unread count are worked out
 by the page from what it already knows of each chat and run, so nothing here reads a list.
 
@@ -27,7 +27,10 @@ log = logging.getLogger(__name__)
 
 #: The colours a slot may have. Never amber or green: those are the your-turn and working marks.
 COLOURS = ("blue", "teal", "rose", "violet", "brown", "slate")
-KINDS = ("chat", "run")
+#: A task or a subtask (a step) since 13 December 2026: the owner, "The subtasks have no way to be
+#: added to the control room. And they need to be added. Just like chats." Its ref is the task's
+#: id, which stays the same when it moves and its folder and number change.
+KINDS = ("chat", "run", "task")
 HOWS = ("done", "dropped")
 #: The word on a slot, at most.
 WORD_MAX = 12
@@ -58,14 +61,33 @@ def _clean_colour(colour, fallback: str = "blue") -> str:
     return colour if colour in COLOURS else fallback
 
 
-def _row(slot, items) -> dict:
+def _row(slot, items, folders=None) -> dict:
+    folders = folders or {}
     return {
         "id": slot.id, "position": slot.position, "emoji": slot.emoji, "colour": slot.colour,
         "word": slot.word, "created_at": slot.created_at, "touched_at": slot.touched_at,
         "taken_out_at": slot.taken_out_at, "how": slot.how,
         "items": [{"id": i.id, "kind": i.kind, "ref": i.ref, "title": i.title, "position": i.position,
-                   "opened_at": i.opened_at} for i in items],
+                   "opened_at": i.opened_at,
+                   # A task's folder as it is now, so its page opens wherever it has moved to.
+                   **({"folder": folders.get(i.ref, "")} if i.kind == "task" else {})}
+                  for i in items],
     }
+
+
+def _folders_of(ids) -> dict[str, str]:
+    """The folder of each of these tasks as it is now, in one read; {} when it cannot be read."""
+    if not ids:
+        return {}
+    try:
+        from rouh import owning
+        st = owning.store()
+        if st is None:
+            return {}
+        return {tid: str(row.folder or "") for tid, row in st.get_tasks(sorted(ids)).items()}
+    except Exception:
+        log.exception("control room: the tasks' folders could not be read")
+        return {}
 
 
 def state(who) -> dict:
@@ -83,8 +105,9 @@ def state(who) -> dict:
     for item in (ControlItem.objects.filter(org_id=org_id, user_id=user_id, slot_id__in=ids)
                  .order_by("position", "id")):
         items.setdefault(item.slot_id, []).append(item)
-    return {"slots": [_row(s, items[s.id]) for s in slots],
-            "history": [_row(s, items[s.id]) for s in gone],
+    folders = _folders_of({i.ref for many in items.values() for i in many if i.kind == "task"})
+    return {"slots": [_row(s, items[s.id], folders) for s in slots],
+            "history": [_row(s, items[s.id], folders) for s in gone],
             "colours": list(COLOURS)}
 
 
@@ -135,8 +158,16 @@ def _next_position(who) -> int:
 
 
 def _title_of(kind: str, ref: str) -> str:
-    """A chat's own title, kept with the item so History can name it when the chat list is not
-    loaded. '' when it cannot be read; the page then names it by what it is."""
+    """A chat's or a task's own title, kept with the item so History can name it when the page's
+    lists are not loaded. '' when it cannot be read; the page then names it by what it is."""
+    if kind == "task":
+        try:
+            from rouh import owning
+            st = owning.store()
+            row = st.get_task(ref) if st is not None else None
+            return " ".join(str(getattr(row, "title", "") or "").split())[:200]
+        except Exception:
+            return ""
     if kind != "chat":
         return ""
     try:
@@ -147,15 +178,34 @@ def _title_of(kind: str, ref: str) -> str:
         return ""
 
 
+def _task_of(ref: str, folder: str) -> str:
+    """The id of the task named by its id or, from its own page, by its folder; "" when there is
+    no such task. A task's page knows its folder, not its id (`owning.task_at`)."""
+    from rouh import owning
+    if folder:
+        return owning.task_at(folder)
+    try:
+        st = owning.store()
+        return ref if st is not None and st.get_task(ref) is not None else ""
+    except Exception:
+        log.exception("control room: the task %s could not be read", ref)
+        return ""
+
+
 def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: str = "",
-        word: str = "", slot_id=None) -> dict:
-    """Put a chat or run in the room: in a new slot, or added to `slot_id`. {ok, did|why, slot}."""
+        word: str = "", slot_id=None, folder: str = "") -> dict:
+    """Put a chat, run or task in the room: in a new slot, or added to `slot_id`. {ok, did|why, slot}."""
     ControlSlot, ControlItem = _models()
     org_id, user_id = _whose(who)
     kind = str(kind or "")
     ref = str(ref or "").strip()
+    folder = "/".join(p for p in str(folder or "").split("/") if p)
+    if kind == "task" and (ref or folder):
+        ref = _task_of(ref, folder)
+        if not ref:
+            return {"ok": False, "why": "Rouh cannot find that task."}
     if kind not in KINDS or not ref:
-        return {"ok": False, "why": "Say which chat or run to put in."}
+        return {"ok": False, "why": "Say which chat, run or task to put in."}
     title = " ".join(str(title or "").split())[:200] or _title_of(kind, ref)
     now = time.time()
     if slot_id not in (None, ""):
@@ -312,7 +362,7 @@ def act(who, body: dict) -> dict:
     if do == "put":
         return put(who, kind=body.get("kind"), ref=body.get("ref"), title=body.get("title") or "",
                    emoji=body.get("emoji") or "", colour=body.get("colour") or "", word=body.get("word") or "",
-                   slot_id=body.get("slot"))
+                   slot_id=body.get("slot"), folder=str(body.get("folder") or ""))
     if do == "edit":
         return edit(who, body.get("slot"), emoji=body.get("emoji"), colour=body.get("colour"),
                     word=body.get("word"))

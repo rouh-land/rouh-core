@@ -267,6 +267,17 @@
     if (tkMove) {
       tkMove.addEventListener('click', function () { tell(TASK, { act: 'move' }); });
     }
+    /* Put in Control room (`rouh/controlslots.py`): Rouh opens its Put in box over the page, for
+       this task or subtask, with the emoji, colour and word, or Add to a slot already there. */
+    var tkRoom = document.getElementById('tkRoom');
+    if (tkRoom) {
+      tkRoom.addEventListener('click', function () {
+        // Its own icon (`rouh/taskicons.py`) is the slot's emoji to start with.
+        var face = document.querySelector('.ticon.hicon');
+        tell(TASK, { act: 'room', title: tkName.textContent || '',
+                     icon: face ? (face.textContent || '').trim() : '' });
+      });
+    }
     /* A subtask's two ways out of its task (`rouh/moving.py`): the first
        subtask of a new task made for it, or a task of its own. Rouh moves it
        and loads its new place, under its new number. */
@@ -381,6 +392,11 @@
             if (v) { said[k] = v; }
           });
           if (act === 'pdf') { said.paper = b.getAttribute('data-paper') || 'letter'; }
+          if (act === 'room') {
+            // A subtask's own icon is its slot's emoji to start with (`rouh/taskicons.py`).
+            var row = line.closest('.srow'), face = row && row.querySelector('.sicon');
+            if (face && (face.textContent || '').trim()) { said.icon = face.textContent.trim(); }
+          }
           // Quiet for a PDF: Rouh says how it went in its own notifications, once.
           tell(TASK, said, null, function () {
             if (act !== 'pin' && act !== 'unpin') { return; }

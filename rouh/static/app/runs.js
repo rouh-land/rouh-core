@@ -4168,7 +4168,7 @@ function rowMenuShow(on, spec, dots) {
   RouhMenu.label($('rowMenuPin'), spec.pinned ? 'Un-pin' : 'Pin');
   RouhMenu.icon($('rowMenuPin'), spec.pinned ? 'unpin' : 'pin');
   $('rowMenuUnder').hidden = !spec.under;
-  // A run or a chat can be put in the Control room (app/controlslots.js); a task or project cannot yet.
+  // A run or a chat can be put in the Control room here (app/controlslots.js); a task or a subtask from its page's dots.
   $('rowMenuRoom').hidden = spec.kind !== 'run' && spec.kind !== 'chat';
   // Every card it drew, side by side on the canvas: a chat's, and only a
   // chat's (`drawnOpen`).

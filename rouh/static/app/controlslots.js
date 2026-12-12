@@ -23,7 +23,7 @@ import { $, el } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { chatById, CHATS } from 'app/chats.js';
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
-import { threadName } from 'app/runs.js';
+import { OBJ, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
 
 var API = '/api/control/slots';
@@ -47,10 +47,114 @@ var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, 
 
 /* ------------------------------------------------------------ what each item says */
 
-/** What a chat or run is doing now, from what the page already holds.
+/* ------------------------------------------------------------ tasks and subtasks
+
+   The owner, 13 December 2026: "The subtasks have no way to be added to the control room. And
+   they need to be added. Just like chats." A task or a subtask is an item like a chat, by its id,
+   which stays when it moves. What it is doing is read from the tasks the page already holds
+   (`objects`, `OBJ.tasks`) and the runs (`taskRecs`): **your turn** when it waits on him with a
+   question he has not answered, or has finished something he has not opened; **working** when a
+   run under it, or under one of its chats, is going, or one of its chats is being answered. */
+
+var TREE = { tasks: null, byId: Object.create(null), byFolder: Object.create(null), under: Object.create(null) };
+
+/** Every task and subtask by id and by folder, and the ids each holds (itself and every step under
+    it), worked out once for each list of tasks that arrives. */
+function tree() {
+  if (TREE.tasks === OBJ.tasks) return TREE;
+  var byId = Object.create(null), byFolder = Object.create(null), under = Object.create(null);
+  (function walk(list, above) {
+    (list || []).forEach(function (t) {
+      if (!t || !t.id) return;
+      byId[t.id] = t;
+      if (t.folder) byFolder[String(t.folder).replace(/^\/+|\/+$/g, '')] = t;
+      under[t.id] = [t.id];
+      above.forEach(function (a) { under[a].push(t.id); });
+      walk(t.steps, above.concat([t.id]));
+    });
+  }(OBJ.tasks, []));
+  TREE = { tasks: OBJ.tasks, byId: byId, byFolder: byFolder, under: under };
+  return TREE;
+}
+
+/** A task's row as the page holds it, by its id. */
+function taskRow(id) { return tree().byId[id] || null; }
+
+/** A task's row by its folder, as its own page's address says it. */
+function taskAtFolder(folder) { return tree().byFolder[String(folder || '').replace(/^\/+|\/+$/g, '')] || null; }
+
+/** A task's or subtask's own page, by its folder (`/task/<folder>`, `rouh/addressing.py`). */
+function taskAddress(folder) {
+  return '/task/' + String(folder || '').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+}
+
+/** "232-01 Its name", or "232 Its name": the number it is said by, then its name. */
+function taskTitle(row) {
+  var num = row.step || (row.number != null ? String(row.number) : '');
+  return (num ? num + ' ' : '') + (row.title || '');
+}
+
+/** Whether something a task holds is going: a run under it, or under one of its chats, or one of
+    its chats being answered. */
+function taskWorking(ids) {
+  var mine = Object.create(null);
+  ids.forEach(function (id) { mine[id] = true; });
+  function ownedHere(owned) {
+    if (!owned) return false;
+    if (owned.type === 'task') return !!mine[owned.id];
+    if (owned.type === 'chat') {
+      var chat = CHATS ? chatById(owned.id) : null;
+      return !!(chat && chat.owned_by && chat.owned_by.type === 'task' && mine[chat.owned_by.id]);
+    }
+    return false;
+  }
+  for (var k in taskRecs) {
+    var rec = taskRecs[k];
+    if (rec && !runStopped(rec) && ownedHere(rec.owned_by)) return true;
+  }
+  var answering = (CHATS && CHATS.answering) || [];
+  for (var i = 0; i < answering.length; i++) {
+    var c = chatById(answering[i]);
+    if (c && c.owned_by && c.owned_by.type === 'task' && mine[c.owned_by.id]) return true;
+  }
+  return false;
+}
+
+/** Whether a task, or a step under it, asks something of him: a question not yet answered or
+    closed, or something finished he has not opened. */
+function taskTurn(ids) {
+  var t = tree();
+  for (var i = 0; i < ids.length; i++) {
+    var row = t.byId[ids[i]];
+    if (!row) continue;
+    if (row.state === 'waiting' && !row.answered && !row.dismissed) return true;
+    if (row.new) return true;
+  }
+  return false;
+}
+
+/** What a chat, run or task is doing now, from what the page already holds.
     @param {{kind: string, ref: string, title: string}} item */
 function itemNow(item) {
   var out = { title: item.title || '', turn: false, working: false, ended: false, address: '' };
+  if (item.kind === 'task') {
+    var row = taskRow(item.ref);
+    if (row) {
+      var ids = tree().under[row.id] || [row.id];
+      out.title = taskTitle(row);
+      out.turn = taskTurn(ids);
+      out.working = taskWorking(ids);
+      out.ended = row.state === 'done' && !out.turn && !out.working;
+      out.address = taskAddress(row.folder);
+    } else {
+      // Not among the tasks yet (the list has not come), or gone: its page by the folder the
+      // server said it is in, and "ended" only once the list has come without it.
+      if (OBJ.tasks && OBJ.tasks.length) out.ended = true;
+      out.address = taskAddress(/** @type {any} */ (item).folder || '');
+    }
+    if (!out.title) out.title = 'A task';
+    return out;
+  }
   if (item.kind === 'chat') {
     var chat = CHATS ? chatById(item.ref) : null;
     if (chat) out.title = threadName(chat) || out.title;
@@ -107,6 +211,13 @@ function openHere() {
   if (m) return { kind: 'run', ref: decodeURIComponent(m[1]) };
   m = /^\/chat\/([^/?#]+)/.exec(path);
   if (m) return { kind: 'chat', ref: decodeURIComponent(m[1]) };
+  // A task's or a subtask's own page, by its folder; the deepest folder is the step.
+  m = /^\/task\/(.+?)\/?$/.exec(path);
+  if (m) {
+    var folder = m[1].split('/').map(function (p) { try { return decodeURIComponent(p); } catch (err) { return p; } }).join('/');
+    var row = taskAtFolder(folder);
+    return row ? { kind: 'task', ref: String(row.id), folder: folder } : { kind: 'task', ref: '', folder: folder };
+  }
   if (JOBVIEW && JOBVIEW.id) return { kind: 'run', ref: String(JOBVIEW.id) };
   var asked = new URLSearchParams(location.search).get('chat');
   if (asked) return { kind: 'chat', ref: asked };
@@ -117,7 +228,7 @@ function openHere() {
 /** The slot holding what this tab has open, or null. */
 function slotHere() {
   var here = openHere();
-  return here ? slotHolding(here.kind, here.ref) : null;
+  return here && here.ref ? slotHolding(here.kind, here.ref) : null;
 }
 
 /* ------------------------------------------------------------ talking to the server */
@@ -319,6 +430,9 @@ function stripMore() {
   if (!strip || strip.hidden) return;
   var old = strip.querySelector('.crr-smore');
   if (old) old.remove();
+  // The strip is as tall as its tiles up to its limit above the orb: below that, none is hidden
+  // (a lone tile was counted as "+1" when this ran before the strip had its height).
+  if (strip.scrollHeight <= strip.clientHeight + 1) return;
   var box = strip.getBoundingClientRect(), hidden = 0, turn = 0;
   Array.prototype.forEach.call(strip.querySelectorAll('.crr-stile'), function (b) {
     var r = b.getBoundingClientRect();
@@ -447,6 +561,10 @@ function onScreen() {
     var rec = taskRecs[here.ref];
     return { kind: 'run', ref: here.ref, title: rec ? (rec.title || '') : '' };
   }
+  if (here.kind === 'task') {
+    var row = here.ref ? taskRow(here.ref) : taskAtFolder(here.folder);
+    return { kind: 'task', ref: here.ref, folder: here.folder, title: row ? taskTitle(row) : '' };
+  }
   var chat = CHATS ? chatById(here.ref) : null;
   return { kind: 'chat', ref: here.ref, title: chat ? threadName(chat) : '' };
 }
@@ -470,6 +588,11 @@ function freeColour() {
   return COLOURS[ROOM.slots.length % COLOURS.length];
 }
 
+/** A task's slot starts with the task's own icon when it is an emoji, else a clipboard. */
+function taskEmoji(what) {
+  return leadingEmoji(what.emoji) || leadingEmoji(what.title) || '📋';
+}
+
 function slotHolding(kind, ref) {
   for (var i = 0; i < ROOM.slots.length; i++) {
     var items = ROOM.slots[i].items || [];
@@ -478,26 +601,29 @@ function slotHolding(kind, ref) {
   return null;
 }
 
+/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null}} */
 var PUT = { what: null, colour: 'blue', back: null };
 
-/** The Put in box, for one chat or run. @param {{kind: string, ref: string, title: string}|null} what */
+/** The Put in box, for one chat, run or task. @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what */
 function putOpen(what) {
   var box = /** @type {HTMLDialogElement|null} */ ($('crPut'));
   if (!box) return;
-  if (!what) { toast('Open a chat or a run first, then put it in.'); return; }
+  if (!what) { toast('Open a chat, a run or a task first, then put it in.'); return; }
   PUT.what = what;
   PUT.back = /** @type {HTMLElement|null} */ (document.activeElement);
-  var title = what.title || (what.kind === 'chat' ? 'This chat' : 'This run');
+  var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : 'This run');
   $('crPutWhat').textContent = title;
-  var holder = slotHolding(what.kind, what.ref);
+  var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
   $('crPutNote').textContent = holder ? 'It is in ' + (holder.word || holder.emoji) + ' now; putting it here moves it.' : '';
   $('crPutNote').hidden = !holder;
   var emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji'));
-  emoji.value = leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : '💬');
+  emoji.value = leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : '💬');
   var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
   word.value = '';
   var lead = leadingEmoji(title);
-  word.placeholder = (lead ? title.slice(title.indexOf(lead) + lead.length).trim() : title).slice(0, WORD_MAX);
+  // A task's number, "232-01", is the word it is said by; else the start of its name.
+  var said = lead ? title.slice(title.indexOf(lead) + lead.length).trim() : title;
+  word.placeholder = (what.kind === 'task' && /^\d+(-\d+)*\s/.test(said) ? said.split(' ')[0] : said).slice(0, WORD_MAX);
   PUT.colour = freeColour();
   drawSwatches($('crPutColours'), PUT.colour, function (c) { PUT.colour = c; });
   var into = $('crPutInto');
@@ -549,6 +675,8 @@ function putGo(into) {
   var what = PUT.what;
   if (!what) return;
   var body = { do: 'put', kind: what.kind, ref: what.ref, title: what.title };
+  // A task from its own page is named by its folder, which the server reads its id from.
+  if (what.kind === 'task' && what.folder) body.folder = what.folder;
   if (into) body.slot = into;
   else {
     body.emoji = /** @type {HTMLInputElement} */ ($('crPutEmoji')).value;
@@ -732,7 +860,7 @@ function drawHistory(host, showMap) {
   lab.appendChild(el('span', 'sr-only', 'Search History'));
   var q = /** @type {HTMLInputElement} */ (el('input'));
   q.type = 'search';
-  q.placeholder = 'Search words, emoji, chats and runs';
+  q.placeholder = 'Search words, emoji, chats, runs and tasks';
   q.value = HIST.q;
   lab.appendChild(q);
   tools.appendChild(lab);
@@ -937,7 +1065,8 @@ function slotOf(node) {
   // From a run's or chat's own menu in the task list (`rowMenuAct`).
   window.addEventListener('rouh:room-put', function (e) {
     var d = /** @type {CustomEvent} */ (e).detail || {};
-    putOpen({ kind: d.kind, ref: String(d.id || ''), title: d.title || '' });
+    putOpen({ kind: d.kind, ref: String(d.id || ''), title: d.title || '', folder: d.folder ? String(d.folder) : '',
+              emoji: d.emoji ? String(d.emoji) : '' });
   });
   // Option 1-9 opens a slot, Option D puts what is open in, Option Up and Down move the slot in focus.
   document.addEventListener('keydown', function (e) {

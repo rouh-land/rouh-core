@@ -4598,7 +4598,7 @@ function taskPageAct(frame, m) {
           'drop_file', 'mine', 'not_mine', 'rouhs', 'pdf', 'cards', 'slack_unlink',
           'slack_remove', 'check_sources', 'doc_changes', 'doc_names', 'doc_on_page', 'doc_add',
           'doc_comments', 'doc_comments_apply', 'deck_rehearse', 'deck_picture', 'deck_rehearsed', 'doc_attach',
-          'retitle', 'to_send', 'open_item', 'task_time', 'live', 'link'].indexOf(m.act) === -1) {
+          'retitle', 'to_send', 'open_item', 'task_time', 'live', 'link', 'room'].indexOf(m.act) === -1) {
     projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that task from here.' });
     return;
   }
@@ -4633,7 +4633,7 @@ function taskPageAct(frame, m) {
   if (m.sub) {
     sub = String(m.sub).replace(/^\/+|\/+$/g, '');
     if (!sub || sub.split('/').some(function (p) { return !p || p === '.' || p === '..'; })
-        || ['pdf', 'pin', 'unpin', 'move', 'new_task', 'promote', 'archive', 'unarchive', 'delete'].indexOf(m.act) === -1) {
+        || ['pdf', 'pin', 'unpin', 'move', 'room', 'new_task', 'promote', 'archive', 'unarchive', 'delete'].indexOf(m.act) === -1) {
       projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that subtask from here.' });
       return;
     }
@@ -4641,6 +4641,17 @@ function taskPageAct(frame, m) {
   }
   if (m.act === 'cards') {
     projectSay(frame, m.id, { ok: false, error: 'Rouh will not change that task from here.' });
+    return;
+  }
+  if (m.act === 'room') {
+    // Put in Control room, from the task's own dots or a subtask's on it: Rouh's Put in box over
+    // the page, for the folder it framed (`app/controlslots.js`), whose task the server reads.
+    projectSay(frame, m.id, { ok: true });
+    var number = (/(?:^|\/)(\d+(?:-\d+)*)\.[^/]*$/.exec(folder) || [])[1] || '';
+    var called = String(m.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    window.dispatchEvent(new CustomEvent('rouh:room-put', { detail: {
+      kind: 'task', id: '', folder: folder, emoji: String(m.icon || '').trim().slice(0, 16),
+      title: number && called && called.indexOf(number) !== 0 ? number + ' ' + called : called } }));
     return;
   }
   if (m.act === 'pdf') {

@@ -402,6 +402,11 @@ def _task_dots(called: str, shelved: bool = False, pinned: bool = False,
             f'data-icon="rename">Rename</button>'
             f'<button type="button" class="menu-item" id="tkMove" role="menuitem" '
             f'data-icon="move">Move</button>'
+            # The Control room (`rouh/controlslots.py`): the owner, 13 December 2026, "The
+            # subtasks have no way to be added to the control room. And they need to be added.
+            # Just like chats." Rouh opens its Put in box over the page (`taskPageAct`).
+            f'<button type="button" class="menu-item" id="tkRoom" role="menuitem" '
+            f'data-icon="pin">Put in Control room</button>'
             # Rouh Link (task 189): this task as a live page, with another Rouh and its person.
             f'{_live_items(page)}'
             f'{_move_out_items(called, "tk")}'
@@ -1153,8 +1158,8 @@ def _chat_line(row: str, chat, person) -> str:
 
 def _subtask_dots(one: dict, rel: str, person) -> str:
     """A subtask's own three dots on its task's page, before its arrow: a PDF of the page it
-    built, and what its dots on its own page offer that make sense from here (Pin, Move, Archive,
-    Delete; `_task_dots`). Renaming stays on its own page, where its name is.
+    built, and what its dots on its own page offer that make sense from here (Pin, Move, Put in
+    Control room, Archive, Delete; `_task_dots`). Renaming stays on its own page, where its name is.
 
     Petar, 15 October 2026 (fr_e8be3507d4d6): "Subtasks can have at least the dots if not pdf".
     Only for a subtask whose folder is inside this level's, which is how Rouh finds it again from
@@ -1171,6 +1176,8 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
     parts.append(_menu_item("unpin" if pinned else "pin", "unpin" if pinned else "pin",
                             "Un-pin" if pinned else "Pin")
                  + _menu_item("move", "move", "Move")
+                 # Into the Control room, as from its own page's dots (`_task_dots`).
+                 + _menu_item("room", "pin", "Put in Control room")
                  + _move_out_items("Subtask")
                  + _menu_item("unarchive" if shelved else "archive",
                               "unarchive" if shelved else "archive",
