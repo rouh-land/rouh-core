@@ -1525,6 +1525,30 @@ def join(doc: dict, i: int, rel: dict, by: str, work: Path, start: str, refused:
 BATCH_MOST = 25
 
 
+def split_graph(sha: str) -> bool:
+    """Whether shared main at `sha` has a migrations folder with more than one last migration: two
+    changes each added their own next number and a later change renumbered one. Shared main had
+    that from e00939c5 (Apps' 0283_apps_hosting beside the watch list's 0283_watch_items) to
+    3ae2e6e4 (Apps' made 0284), and Ilina's Rouh could not take the first on its own on
+    12 December 2026: "Conflicting migrations detected; multiple leaf nodes". Such a change is taken
+    together with the changes after it until the graph has one end again (`batch`)."""
+    repo = master_repo()
+    folders: dict[str, dict[str, str]] = {}
+    for line in _git("ls-tree", "-r", sha, cwd=repo).splitlines():
+        meta, _, path = line.partition("\t")
+        folder, _, name = path.rpartition("/")
+        if folder.endswith("/migrations") and name.endswith(".py") and name[:4].isdigit() and not test_file(path):
+            folders.setdefault(folder, {})[name[:-3]] = meta.split()[2]
+    for names in folders.values():
+        needed = set()
+        for blob in names.values():
+            text = _git("cat-file", "blob", blob, cwd=repo)
+            needed.update(re.findall(r"""\(\s*["'][\w.]+["']\s*,\s*["'](\d{4}\w*)["']\s*\)""", text))
+        if len([n for n in names if n not in needed]) > 1:
+            return True
+    return False
+
+
 def joins(row: dict, sort: dict, work: Path) -> bool:
     """Whether a change can be taken in a group (`batch`): nothing for a model to write (no clash, no
     file only copied whole) and, for a database change, its migrations, models and schema copied
@@ -1562,9 +1586,12 @@ def batch(doc: dict, i: int, rel: dict, by: str, work: Path, start: str) -> bool
     unit: list[dict] = []
     merged = False
     for r in rows[i:i + BATCH_MOST]:
-        if r.get("status") in TAKEN or was_put_back(r) or (r.get("database") and unit):
+        if r.get("status") in TAKEN or was_put_back(r) or (r.get("database") and unit
+                                                          and not split_graph(unit[-1]["master"])):
             # A database change only ever leads a group: when its migration is refused (the code still
             # running cannot use it, say), it alone is taken again, and the rest group without it.
+            # It follows the one before it when that one left shared main's own migrations with two
+            # ends, which only a later change mends (`split_graph`).
             break
         if r["files"]:
             sort = sort_files(r, work)
