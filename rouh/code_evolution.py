@@ -1719,10 +1719,14 @@ def advance(rel: dict, by: str, work: Path) -> None:
             and not any(migration_file(f) for f in sort["merged"]) and not own_schema(row, work)
         needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or \
             (row["security"] and not git_only)
-        if git_only and (exact_db or not row["database"]) and not was_put_back(row) and not row.get("batch_refused"):
+        # The mark is the code it was refused on (until 12 December 2026 it was True for good, so a
+        # change once taken alone never led a group again: Ilina's Rouh's e00939c5, which can only go
+        # in together with 3ae2e6e4 that mends shared main's migrations, `split_graph`).
+        if git_only and (exact_db or not row["database"]) and not was_put_back(row) \
+                and row.get("batch_refused") != start:
             if batch(doc, i, rel, by, work, start):
                 return  # A restart may interrupt here. The durable continuation precedes the proposal.
-            row["batch_refused"] = True
+            row["batch_refused"] = start
             save(doc)
         feedback = ""
         refused_exact = ""
