@@ -474,6 +474,13 @@ def database_file(f: str) -> bool:
     return "/migrations/" in f or "/models/" in f or f.endswith("schema.sql")
 
 
+def migration_file(f: str) -> bool:
+    """A migration: what a database change copied exactly must keep byte for byte. A model or schema
+    file may be merged beside this Rouh's own lines: the protected core's rehearsal runs this Rouh's
+    own check that the models and the migrations agree (makemigrations --check) on the result."""
+    return "/migrations/" in f and not test_file(f)
+
+
 def classify(sha: str, parent: str, all_files: list[str], message: str) -> dict:
     """Database, security and which files are opaque. Opaque files' bytes are not read for words:
     three.js says "credentials", and that is not a change to how this Rouh keeps anyone's."""
@@ -612,6 +619,120 @@ def _text(repo: Path, blob: str) -> bool:
     return sum(len(line) > OPAQUE_LINE for line in lines) * 20 <= len(lines)
 
 
+#: One clash of `git merge-file --diff3 -L here -L base -L theirs`, by its three sides.
+CLASH = re.compile(rb"<<<<<<< here\n(.*?)\|\|\|\|\|\|\| base\n(.*?)=======\n(.*?)>>>>>>> theirs\n", re.S)
+NAME = re.compile(r"[A-Z][a-z]+")
+
+
+def _names_only(merged: bytes, here_file: bytes = b"", base_file: bytes = b"", theirs_file: bytes = b"") -> bytes | None:
+    """Every clash resolved to the release's side when this Rouh's side differs from where the change
+    started only by one capitalised name in place of another, word for word; None when any clash is
+    more than that.
+
+    Shared main's history was rewritten on 25 November 2026 to take real people's names out ("Maria"
+    became "Irena" in every commit), and a Rouh installed before keeps the old words: not an edit of
+    its own, yet every later change of those lines clashed (eecf222e on Ilina's Rouh, which takes
+    them out altogether: "a family member's")."""
+    import difflib
+
+    # A name written in lower case ("maria received it", in a quote) counts when the same file writes
+    # it as a name somewhere, capitalised, on its own side; or when it is a word of its side alone,
+    # found nowhere in the other side's file nor in the release's (the rewrite put one word in place
+    # of another all through, and the release took the line out).
+    words = [set(re.findall(r"\w+", f.decode("utf-8", "replace"))) for f in (here_file, base_file, theirs_file)]
+
+    def name(word: str, own: int) -> bool:
+        if NAME.fullmatch(word):
+            return True
+        if not (word.isalpha() and word.islower()):
+            return False
+        return word.capitalize() in words[own] or (word not in words[1 - own] and word not in words[2])
+
+    def swap_only(here: bytes, base: bytes) -> bool:
+        a = re.findall(r"\w+|[^\w\s]", here.decode("utf-8", "replace"))
+        b = re.findall(r"\w+|[^\w\s]", base.decode("utf-8", "replace"))
+        ops = [op for op in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes() if op[0] != "equal"]
+        return bool(ops) and all(tag == "replace" and i2 - i1 == j2 - j1 and
+                                 all(name(x, 0) and name(y, 1) and x.lower() != y.lower()
+                                     for x, y in zip(a[i1:i2], b[j1:j2]))
+                                 for tag, i1, i2, j1, j2 in ops)
+
+    clashes = list(CLASH.finditer(merged))
+    if not clashes or not all(swap_only(m.group(1), m.group(2)) for m in clashes):
+        return None
+    out = CLASH.sub(lambda m: m.group(3), merged)
+    return None if b"<<<<<<< " in out or b">>>>>>> " in out else out
+
+
+#: Keys whose value is only a stamp of the version a JSON file is (rouh/rule_defaults_fallback.json's
+#: "revision"): when both sides changed one, the release's is taken (`_merge_json`).
+STAMPS = ("revision",)
+
+
+class _Clash(Exception):
+    pass
+
+
+def _merge_json(blobs: list, name: str) -> bytes | None:
+    """A three-way merge of a JSON file by its structure: objects key by key, a list of objects
+    each with its own "key" (a rule) item by item, and anything else only where one side alone
+    changed it; None when both changed the same value, but for a version stamp (STAMPS), where the
+    release's is taken. Written back in the release's own layout, or None when that layout cannot
+    be told. rouh/rule_defaults_fallback.json is the reason (Ilina's Rouh, 12 December 2026): a rule's
+    sentence of her own gene beside the release's new rules, and "revision" changed on both sides."""
+    here, base, theirs = (json.loads(b.replace(FINE_MARK, b"")) for b in blobs)
+    raw = blobs[2].replace(FINE_MARK, b"").decode("utf-8")
+    layout = None
+    for indent in (1, 2, 4, None):
+        for ascii_ in (False, True):
+            for end in ("\n", ""):
+                if json.dumps(theirs, indent=indent, ensure_ascii=ascii_) + end == raw:
+                    layout = (indent, ascii_, end)
+    if layout is None:
+        return None
+    gone = object()
+
+    def keyed(items) -> dict | None:
+        if not isinstance(items, list) or not all(isinstance(i, dict) and isinstance(i.get("key"), str) for i in items):
+            return None
+        out = {i["key"]: i for i in items}
+        return out if len(out) == len(items) else None
+
+    def merge(b, h, t, key=""):
+        if h == t:
+            return h
+        if h == b:
+            return t
+        if t == b:
+            return h
+        if isinstance(h, dict) and isinstance(t, dict) and isinstance(b, dict):
+            out = {}
+            for k in list(t) + [k for k in h if k not in t]:
+                v = merge(b.get(k, gone), h.get(k, gone), t.get(k, gone), k)
+                if v is not gone:
+                    out[k] = v
+            return out
+        kb, kh, kt = keyed(b), keyed(h), keyed(t)
+        if kb is not None and kh is not None and kt is not None:
+            order = [i["key"] for i in t] + [i["key"] for i in h if i["key"] not in kt]
+            out = []
+            for k in order:
+                v = merge(kb.get(k, gone), kh.get(k, gone), kt.get(k, gone))
+                if v is not gone:
+                    out.append(v)
+            return out
+        if key in STAMPS and not isinstance(t, (dict, list)) and t is not gone:
+            return t
+        raise _Clash(key)
+
+    try:
+        merged = merge(base, here, theirs)
+    except _Clash:
+        return None
+    indent, ascii_, end = layout
+    return (json.dumps(merged, indent=indent, ensure_ascii=ascii_) + end).encode("utf-8")
+
+
 def _merge_fine(work: Path, here: str, base: str, theirs: str, name: str = "") -> bytes | None:
     """A three-way merge of one file's blobs by clauses rather than whole lines; None when even
     those clash, or when the result is not a valid file of its kind.
@@ -642,12 +763,14 @@ def _merge_fine(work: Path, here: str, base: str, theirs: str, name: str = "") -
             path = folder / label
             path.write_bytes(data)
             paths.append(str(path))
-        r = subprocess.run(["git", "merge-file", "-p", "-q", *paths], capture_output=True, timeout=120)
+        r = subprocess.run(["git", "merge-file", "-p", "-q", "--diff3", "-L", "here", "-L", "base", "-L", "theirs",
+                            *paths], capture_output=True, timeout=120)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    if r.returncode != 0:
-        return None
-    merged = r.stdout.replace(FINE_MARK, b"")
+    out = r.stdout if r.returncode == 0 else _names_only(r.stdout, *blobs) if r.returncode > 0 else None
+    if out is None:
+        return _merge_json(blobs, name) if name.endswith(".json") else None
+    merged = out.replace(FINE_MARK, b"")
     try:
         if name.endswith(".py"):
             compile(merged, name, "exec")
@@ -885,6 +1008,15 @@ def sort_files(row: dict, work: Path) -> dict:
             # newest migration), so the adapting job may change it; it is never locked as a copy.
             out["clash"].append(f)
         elif here == base or here == theirs:
+            out["exact"].append(f)
+        elif here and not base and not theirs:
+            # The change has no such file before or after it (a name from before shared main's history
+            # was rewritten, listed with the change by this Rouh's record): this Rouh's own, kept.
+            out["already"].append(f)
+        elif not here and base and theirs and not database_file(f):
+            # A file this Rouh does not have at all, which the change only edits: brought in as the
+            # release has it (Ilina's Rouh has rouh/synapse/seeds/irena.json only under its name from
+            # before shared main's history was rewritten, maria.json; eecf222e edits it).
             out["exact"].append(f)
         elif f in (row.get("opaque") or []) or opaque(work, "HEAD", f):
             # Copied whole, unless it is text whose clauses merge (a JSON file of long lines).
@@ -1383,7 +1515,7 @@ def joins(row: dict, sort: dict, work: Path) -> bool:
         return False
     if not row.get("database"):
         return True
-    return not any(database_file(f) for f in sort["merged"]) and not own_schema(row, work) \
+    return not any(migration_file(f) for f in sort["merged"]) and not own_schema(row, work) \
         and not _refused_here(row, _git("rev-parse", "HEAD", cwd=work))
 
 
@@ -1517,10 +1649,11 @@ def advance(rel: dict, by: str, work: Path) -> None:
         # A database change copied exactly, into a Rouh whose migrations are shared main's own: the
         # protected core rehearses it on a full copy of the database with a fixed plan and proof
         # (`exact_database`), and only one that does not pass goes to the adapting job. Its other files
-        # may be merged by git: the core checks the exact copies, rehearses the migration and runs this
-        # Rouh's own checks on the result either way. Its migrations, models and schema never are.
+        # may be merged by git, its models too: the core checks the exact copies, rehearses the migration
+        # and runs this Rouh's own checks on the result (the models and migrations agree among them).
+        # Its migrations never are.
         exact_db = bool(row["database"]) and git_only and not _refused_here(row, start) \
-            and not any(database_file(f) for f in sort["merged"]) and not own_schema(row, work)
+            and not any(migration_file(f) for f in sort["merged"]) and not own_schema(row, work)
         needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or \
             (row["security"] and not git_only)
         if git_only and (exact_db or not row["database"]) and not was_put_back(row) and not row.get("batch_refused"):
