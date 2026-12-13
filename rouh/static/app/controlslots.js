@@ -374,7 +374,7 @@ function draw() {
   try { drawHere(); } catch (err) { console.warn('Control room: its buttons not drawn', err); }
 }
 
-/* The Control room button where the work is: on the chat's head (`#chatRoomBtn`), and on a task's
+/* The Control room button where the work is: on a task's
    page and each subtask card in the frame (`taskpage.js`, `.tk-room`). Petar, 13 December 2026:
    "make it obvious from the chat and content that those can be added to control room." In no
    slot it says "Control room +"; in one, it is that slot's tile, in its colour. */
@@ -393,34 +393,17 @@ function slotLook(slot) {
 }
 
 function drawHere() {
-  var b = $('chatRoomBtn');
-  if (b) {
+  // The chat's ⋯ says whether the chat is in a slot: put in, or in which slot it is. (Its own button
+  // on the chat's head went on 13 December 2026, Petar: "Remove the control button from here, not needed.")
+  var put = $('chatRoomPutBtn');
+  if (put) {
     var id = CHATS && CHATS.active ? String(CHATS.active) : '';
-    var chat = id ? chatById(id) : null;
     var holder = id ? slotHolding('chat', id) : null;
-    var incog = document.body.classList.contains('chat-incognito');
-    var key = id + '|' + (chat ? 1 : 0) + (incog ? 'i' : '') + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
+    var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
     if (key !== HERE.chat) {
       HERE.chat = key;
-      // Only on a chat Rouh lists: not one not started yet, nor an incognito one, which nothing keeps.
-      b.hidden = !chat || incog;
-      b.classList.toggle('held', !!holder);
-      var old = b.querySelector('.crr-tile');
-      if (old) old.remove();
-      // The chat's ⋯ says the same: put in, or in which slot it is.
-      var put = $('chatRoomPutBtn');
       var putSaid = holder ? 'In ' + (holder.word || slotNow(holder).title) + ': open, change, move' : 'Put in Control room';
-      if (put && /** @type {any} */ (window).RouhMenu) /** @type {any} */ (window).RouhMenu.label(put, putSaid);
-      if (holder) {
-        var look = slotLook(holder);
-        b.insertBefore(tile(holder, 'small'), b.firstChild);
-        b.setAttribute('aria-label', 'In the Control room, in ' + look.emoji + ' ' + look.name
-          + '. Open, change, move or take it out');
-        b.title = 'In ' + look.emoji + ' ' + look.name + ': open the slot, change it, move it or take it out';
-      } else {
-        b.setAttribute('aria-label', 'Put this chat in the Control room');
-        b.title = 'Put this chat in the Control room';
-      }
+      if (/** @type {any} */ (window).RouhMenu) /** @type {any} */ (window).RouhMenu.label(put, putSaid);
     }
   }
   frameTell(false);
@@ -1222,7 +1205,7 @@ function drawHistory(host, showMap) {
     });
     if (!rows.length) {
       list.appendChild(el('li', 'crh-none', inRoom + out === 0
-        ? 'Nothing yet. Add a chat or task from its own page: the Control room button at its top. Or Option D.'
+        ? 'Nothing yet. Add a chat from its ⋯ menu, or a task from the Control room button on its page. Or Option D.'
         : 'Nothing matches.'));
       return;
     }
@@ -1369,14 +1352,6 @@ function slotOf(node) {
     if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
     var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open'));
     if (first) window.setTimeout(function () { first.focus(); }, 60);
-  });
-  // The chat's own Control room button, on its head (`drawHere`): the Put in box, which says the
-  // slot it is in already, when it is in one.
-  var chatRoom = $('chatRoomBtn');
-  if (chatRoom) chatRoom.addEventListener('click', function () {
-    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
-    var chat = id ? chatById(id) : null;
-    putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
   });
   // The task page in the frame asks what is in the room when it loads (`taskpage.js`); only the
   // frame Rouh put it in is answered.

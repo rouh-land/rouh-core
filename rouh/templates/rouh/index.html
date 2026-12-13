@@ -1070,20 +1070,6 @@ with {% asset %}, which gives it its hashed address.
                has gone down into the stream, so the dots are what is left of
                it - the same dots every row in every list here already uses for
                the same question. {% endcomment %}
-          {% comment %} The Control room, on the chat itself (Petar, 13 December 2026: "make it obvious from
-               the chat and content that those can be added to control room"): "Control room +" while the
-               chat is in no slot, and the slot's own tile once it is in one, so every chat shows at a
-               glance whether it is there. Pressed, the Put in box (`app/controlslots.js`). {% endcomment %}
-          <button id="chatRoomBtn" class="crumb-act crr-here" type="button" hidden
-                  aria-haspopup="dialog" aria-label="Put this chat in the Control room"
-                  title="Put this chat in the Control room">
-            <svg class="crr-here-ic" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none"
-                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3.5" y="4" width="5.5" height="5.5" rx="1.5"/><rect x="3.5" y="14.5" width="5.5" height="5.5" rx="1.5"/>
-              <path d="M12.5 5.5h8M12.5 8h5M12.5 16h8M12.5 18.5h5"/>
-            </svg>
-            <span class="crr-here-w">Control room</span><span class="crr-here-plus" aria-hidden="true">+</span>
-          </button>
           <button id="chatMenuBtn" class="crumb-act" type="button"
                   aria-haspopup="true" aria-expanded="false" aria-controls="chatMenu"
                   title="What you can do with this chat">
