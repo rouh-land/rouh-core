@@ -123,6 +123,13 @@ html.booting .app, html.booting .app * { transition: none !important; }
    September 2026. `100%` means take the size the stylesheet asked for. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
+/* No zoom on a phone (13 December 2026). A double tap zoomed an iPhone in
+   and nothing brought it back to 1:1; `manipulation` keeps taps, scrolling
+   and every control's own gestures and takes only the double-tap zoom away
+   (and the wait a browser adds to a tap while it decides whether a second
+   one is coming). The pinch is the viewport's and the head of index.html's. */
+html, body { touch-action: manipulation; }
+
 body {
   margin: 0;
   background: var(--bg);
@@ -8776,7 +8783,7 @@ a.att-name:hover { text-decoration: underline; }
   input[type="email"], input[type="number"], input[type="url"],
   input[type="tel"], input[type="date"], input[type="time"],
   input[type="datetime-local"], input[type="month"], input[type="week"],
-  textarea, select { font-size: 16px !important; }
+  input:not([type]), textarea, select { font-size: 16px !important; }
 
   /* The way between the two panes: one button, fixed to the top right corner
      of the window, opposite the fold glyph and on the same line as it. The

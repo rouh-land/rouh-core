@@ -33,8 +33,49 @@ with {% asset %}, which gives it its hashed address.
      and the widest thing on the page the page's own shell at exactly 506. A
      scale that may not go below 1 is a shrink that cannot happen. `shrink-to-fit`
      says the same thing in the older spelling, for whichever version reads it.
-     Pinching to zoom in is untouched; only zooming out past 1:1 is refused. {% endcomment %}
-<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, shrink-to-fit=no, viewport-fit=cover, interactive-widget=resizes-content">
+     Pinching to zoom in was left alone until 13 December 2026. {% endcomment %}
+{% comment %} Never zoomed in either, since 13 December 2026. A double tap on the chat
+     zoomed an iPhone in, the page came out wider than the glass, the chat's
+     header sat over the messages, and there was no way back to 1:1. The page
+     is written for the width it is read at, and its own controls make text
+     bigger (Settings), so nothing here zooms: `maximum-scale=1` and
+     `user-scalable=no` say so to every browser that listens, and also stop
+     iOS zooming in on a focused field. Safari ignores both for a pinch, so
+     `touch-action: manipulation` in app.css takes the double tap away and the
+     script under this tag takes the pinch, and puts the scale back to 1 if
+     anything zoomed it anyway. {% endcomment %}
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no, viewport-fit=cover, interactive-widget=resizes-content">
+<script>
+(function () {
+  // Safari's own pinch: its gesture events are the only thing it lets a page
+  // cancel. A picture viewer that pinches by itself works on pointer events,
+  // which still arrive.
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (kind) {
+    document.addEventListener(kind, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  // Two fingers moving is a pinch everywhere else; one finger still scrolls.
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  // If the page is zoomed all the same (an accessibility setting, a field
+  // focused before the stylesheet arrived), saying the viewport again makes
+  // Safari draw it at 1:1.
+  var vv = window.visualViewport;
+  if (!vv) return;
+  var busy = false;
+  function back() {
+    if (busy || !(vv.scale > 1.01)) return;
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    busy = true;
+    var was = meta.getAttribute('content') || '';
+    meta.setAttribute('content', was.replace(/,?\s*maximum-scale=[^,]*/, '') + ', maximum-scale=1.0');
+    setTimeout(function () { meta.setAttribute('content', was); busy = false; }, 60);
+  }
+  vv.addEventListener('resize', function () { setTimeout(back, 300); });
+  document.addEventListener('focusout', function () { setTimeout(back, 300); });
+}());
+</script>
 <meta name="color-scheme" content="dark">
 {% comment %} The build this page belongs to, a hash over every file it loads and its
      own template, which the server names on every connect (`noteBuild` in
