@@ -22,11 +22,11 @@
 import { $, el } from 'app/helpers.js';
 import { goToAddress, taskPageFolder } from 'app/cards.js';
 import { chatById, CHATS } from 'app/chats.js';
-import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskClass, taskRecs } from 'app/tasks.js';
+import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
 import { OBJ, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
 import { navGroupShow } from 'app/navgroups.js';
-import { runStage } from 'app/build_wait.js';
+import { runFinished, runStage } from 'app/build_wait.js';
 
 var API = '/api/control/slots';
 var COLOURS = ['blue', 'sky', 'cyan', 'teal', 'indigo', 'violet', 'magenta', 'rose', 'red', 'orange',
@@ -148,14 +148,27 @@ function taskWorking(ids) {
   return '';
 }
 
-/** Whether the newest run this chat started has finished well. @param {string} chatId */
+/** Whether the newest run this chat started has finished well, by the same rule as its card in the
+    chat (`runFinished`): a run of the one program ends `idle`, which counted as quiet here until 13
+    December 2026. @param {string} chatId */
 function chatRunDone(chatId) {
   var best = null, at = '';
   for (var k in taskRecs) {
     var rec = taskRecs[k];
     if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = rec; at = String(rec.created_at || ''); }
   }
-  return !!best && runStopped(best) && taskClass(best.status) === 's-done';
+  return runFinished(best);
+}
+
+/** Whether the newest run this chat started is asking him something: its card says "Waiting for
+    you", so its line here is his turn too. @param {string} chatId */
+function chatRunAsking(chatId) {
+  var best = null, at = '';
+  for (var k in taskRecs) {
+    var rec = taskRecs[k];
+    if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = rec; at = String(rec.created_at || ''); }
+  }
+  return !!best && String(best.status || '') === 'waiting';
 }
 
 /** Whether a task, or a step under it, asks something of him: a question not yet answered or
@@ -202,7 +215,7 @@ function itemNow(item) {
     else if (CHATS && CHATS.listed) out.ended = true;
     out.run = chatRun(item.ref);
     out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0) || !!out.run;
-    out.turn = !!(chat && chat.unread && chat.id !== CHATS.active);
+    out.turn = !!(chat && chat.unread && chat.id !== CHATS.active) || chatRunAsking(item.ref);
     out.done = !out.working && chatRunDone(item.ref);
     out.address = '/chat/' + encodeURIComponent(item.ref);
   } else {
@@ -211,7 +224,7 @@ function itemNow(item) {
       out.title = rec.title || out.title;
       out.working = !runStopped(rec);
       out.turn = !out.working && runWantsLook(rec);
-      out.done = !out.working && taskClass(rec.status) === 's-done';
+      out.done = !out.working && runFinished(rec);
       if (out.working) out.run = item.ref;
     } else if (runsKnown()) {
       out.ended = true;

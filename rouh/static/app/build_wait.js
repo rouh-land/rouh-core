@@ -119,6 +119,20 @@ export function runStage(id) {
   return { n: n, name: STAGES[n - 1] };
 }
 
+/** Whether a run is over and went well, as its card under the chat's line calls it "Finished": done,
+ * finished its turn (a run of the one program at its prompt, `idle`) or cleaned up at its time limit,
+ * and, for a run that changes Rouh, only when some of its work reached its target. The Active list
+ * (`app/controlslots.js`) colours a chat's or a run's line green by this same answer, so the two never
+ * disagree: Petar, 13 December 2026, "It is completed and green in the chat, but not so in the active
+ * area" - the list counted only `done`, and a run of the one program ends `idle`.
+ * @param {any} rec @param {string} [tool] */
+export function runFinished(rec, tool) {
+  if (!rec) return false;
+  var status = String(rec.status || '');
+  if (status !== 'done' && status !== 'idle' && status !== 'reaped') return false;
+  return !(rec.landed === false && (tool === 'improve_myself' || rec.kind === 'mutation'));
+}
+
 /** @param {number} ms */
 function took(ms) {
   var m = Math.floor(Math.max(0, ms) / 60000);
@@ -171,13 +185,13 @@ function draw(box, id, tool, named) {
   }
   var status = String(rec.status || 'starting');
   var detail = String(rec.detail || '');
-  var finished = status === 'done' || status === 'idle' || status === 'reaped';
-  var stopped = status === 'failed' || status === 'lost';
+  var over = status === 'done' || status === 'idle' || status === 'reaped';
   // Over, and none of its work reached its target (`landed`, the program's word, `runs.task_row`).
   // A run that changes Rouh is then stopped, whatever its exit said: run 3fd049d1 (5 December 2026)
   // ended 90 seconds in, saved nothing, and this card said "Finished" with all four stages ticked.
-  var unchanged = (finished || stopped) && rec.landed === false;
-  if (unchanged && (tool === 'improve_myself' || rec.kind === 'mutation')) { finished = false; stopped = true; }
+  var finished = runFinished(rec, tool);
+  var stopped = status === 'failed' || status === 'lost' || (over && !finished);
+  var unchanged = (over || stopped) && rec.landed === false;
   var asking = status === 'waiting';
   var stage = Math.max(reached[id] || 0, stageOf(detail, status));
   // A run that is working has at least begun reading: its card never says it is going with none
