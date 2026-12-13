@@ -2410,7 +2410,7 @@ function setBusy(on) {
 //: was handed to a worker is the person's work and is still running.
 //: And how to carry on: the trial of 13 December 2026 found nothing on the screen saying the message could be
 //: answered after all ("The stop notice talks about background jobs ... instead of what happened to my question").
-var STOP_SAID = 'You stopped this. To have it answered after all, press Ask this again under your message.'
+var STOP_SAID = 'You stopped this. To have it answered after all, press the circular arrow under your message.'
   + ' Background jobs, tasks and runs already started carry on.';
 
 // Whether there is a turn to stop: something is being written, thought about
