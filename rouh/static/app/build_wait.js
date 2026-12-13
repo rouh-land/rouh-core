@@ -58,19 +58,65 @@ var STYLE = [
 
 var STAGES = ['Reading', 'Changing', 'Testing', 'Going live'];
 
-/** Which stage a step's words show: 0 when they show none. @param {string} said @param {string} status */
+/** Which stage a step's words show: 0 when they show none. Most of a run's steps are commands
+ * ("Running python3 - <<'EOF' ...", `worklabel.describe_step`), so a command is read for what it
+ * does too: Petar, 13 December 2026, a run "Building 18 min" lit none of the four stages because
+ * its latest step was a Python edit run as a command. @param {string} said @param {string} status */
 function stageOf(said, status) {
   if (status === 'saving') return 4;
   var s = String(said || '');
   if (/land\.sh|git (commit|push)|\bdeploy|landing/i.test(s)) return 4;
-  if (/playwright|browser|e2e\.sh|rouh-trial|test world|screenshot|shoot\.mjs|record\.py|selfcheck|\btest/i.test(s)) return 3;
+  if (/playwright|browser|e2e\.sh|rouh-trial|test world|screenshot|shoot\.mjs|record\.py|selfcheck|\btest|pytest|curl[^\n]*127\.0\.0\.1|\bnode\b[^\n]*check/i.test(s)) return 3;
   if (/^(Editing|Writing|Creating|Making|Changing)\b/i.test(s)) return 2;
-  if (/^(Reading|Searching|Looking|Listing|Finding|Thinking)\b/i.test(s)) return 1;
+  if (/^Running\b/i.test(s) && /\bsed -i\b|apply_patch|\.write\(|open\([^)]*['"][wa]['"]|\bold\s*=|\.replace\(|\bcat\s*>|\btee\b|\bgit (add|mv|rm)\b|\bmv\b|\bcp\b/.test(s)) return 2;
+  if (/^(Reading|Searching|Looking|Listing|Finding|Thinking|Using)\b/i.test(s)) return 1;
+  if (/^Running\b/i.test(s) && /\b(grep|rg|cat|head|tail|ls|find|wc|sed -n|git (log|show|diff|status|grep))\b/.test(s)) return 1;
   return 0;
 }
 
-/** @type {Record<string, number>} the furthest stage each run was seen at, on this page */
+/** The furthest stage each run was seen at, kept in this browser too, so a reload, or the chat
+ * opened again later, does not put a run that was testing back to nothing because its latest step
+ * is a plain command. Only a run's id and a number from 1 to 4.
+ * @type {Record<string, number>} */
 var reached = Object.create(null);
+var KEPT = 'rouh.buildStages';
+try {
+  var kept = JSON.parse(localStorage.getItem(KEPT) || '{}');
+  if (kept && typeof kept === 'object') {
+    Object.keys(kept).forEach(function (k) {
+      var n = Number(kept[k]);
+      if (n >= 1 && n <= 4) reached[k] = n;
+    });
+  }
+} catch (err) { /* private window: this page only */ }
+
+/** @param {string} id @param {number} stage */
+function keep(id, stage) {
+  if (!(stage > 0) || (reached[id] || 0) >= stage) return;
+  reached[id] = stage;
+  try {
+    var ids = Object.keys(reached);
+    // The newest sixty runs are plenty: a run's card is drawn only while its chat is open.
+    if (ids.length > 60) ids.slice(0, ids.length - 60).forEach(function (k) { delete reached[k]; });
+    localStorage.setItem(KEPT, JSON.stringify(reached));
+  } catch (err) { /* nothing kept: this page still has it */ }
+}
+
+/** How far a run that is still going has got, the same as its card under the chat's line says:
+ * {n: 1 to 4, name: "Changing"}, or null for a run that is not going or not known. The Control room
+ * shows it on the run's slot (`app/controlslots.js`): Petar, 13 December 2026, "it doesn't show
+ * progress in the widget nor in the control room". @param {string} id */
+export function runStage(id) {
+  var rec = taskRecs[id];
+  if (!rec) return null;
+  var status = String(rec.status || '');
+  if (['queued', 'starting', 'running', 'saving', 'waiting'].indexOf(status) < 0) return null;
+  if (status === 'queued' || status === 'starting') return null;
+  var n = Math.max(reached[id] || 0, stageOf(String(rec.detail || ''), status));
+  if (!n) n = 1;
+  keep(id, n);
+  return { n: n, name: STAGES[n - 1] };
+}
 
 /** @param {number} ms */
 function took(ms) {
@@ -133,7 +179,10 @@ function draw(box, id, tool, named) {
   if (unchanged && (tool === 'improve_myself' || rec.kind === 'mutation')) { finished = false; stopped = true; }
   var asking = status === 'waiting';
   var stage = Math.max(reached[id] || 0, stageOf(detail, status));
-  reached[id] = stage;
+  // A run that is working has at least begun reading: its card never says it is going with none
+  // of its four stages lit.
+  if (!stage && (status === 'running' || status === 'waiting')) stage = 1;
+  keep(id, stage);
   // Nothing it did was kept, so no stage past reading was done, whatever its last line said.
   if (unchanged) stage = 1;
   var word = finished ? 'Finished' : stopped ? 'Stopped' : asking ? 'Waiting for you'
