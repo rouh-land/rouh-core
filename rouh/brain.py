@@ -1452,10 +1452,16 @@ class Brain:
             trace = turntrace.current()
             since = time.time()
             try:
-                model = await pending
+                # Raced with Stop: the router can take seconds, and a stop pressed while it reads must not wait it
+                # out, or the question is written (and the page told its number) only after it has (Petar, 13
+                # December 2026: a turn stopped by accident could not be asked again).
+                model = await _first_of(pending, stop)
             except asyncio.CancelledError:
                 pending.cancel()
                 raise
+            except _Stopped:
+                pending.cancel()
+                model = None
             except Exception:
                 log.exception("the router's decision for %s was lost", session_id)
                 model = None
@@ -1466,6 +1472,11 @@ class Brain:
         except Exception:  # noqa: BLE001 - the prompt reads them itself then
             GOALS_EARLY.set(None)
         try:
+            # Stopped before anything was asked of a model: their words are written down as a stopped turn now, so
+            # the message has its exchange at once and can be asked again or edited, never left unrecorded.
+            if _is_stopped(stop):
+                question.write()
+                return await self._abandon(session_id, [], [], emit, question.slot)
             # A guest's turn is a page's conversation on the Models page and on the stats screen ("askai"), and
             # stays under the guest's own name there (`llmlog.about(who=...)` around it, `rouh/rooms.py`).
             with llmlog.about(purpose="askai" if sealed is not None else "turn", session_id=session_id,

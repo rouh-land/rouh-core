@@ -14,6 +14,8 @@ export const shared = {
   foldMoved: 0, // transcript.js
   VERSIONS: {}, // transcript.js
   RETRY: null, // transcript.js
+  /** @type {any} Ask again pressed on a message that had no number yet (`askWhenStored`). */
+  ASK_WHEN_STORED: null, // transcript.js
   TYPED_ANSWER: null, // cards.js
   THREAD_ASKED: '', // runs.js
   TASK_CHAT_ASKED: '', // runs.js

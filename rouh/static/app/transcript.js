@@ -1060,6 +1060,10 @@ function tagRoot(turn, root) {
 function askAgain(turn, text, tier) {
   var root = exchangeOf(turn);
   if (!root) {
+    // A message of theirs with no number yet: a turn stopped in its first seconds is still storing it.
+    if (turn && turn.classList.contains('user') && !turn.classList.contains('steered')) {
+      return askWhenStored(turn, text, tier);
+    }
     notify('That message cannot be asked again yet - it has not been stored.', { tone: 'warning' });
     return false;
   }
@@ -1098,6 +1102,66 @@ function askAgain(turn, text, tier) {
 }
 
 onRedo(function (turn, tier) { return askAgain(turn, null, tier); });
+
+/* Asked again before the message had a number. Petar, 13 December 2026: "if I stop a message by accident I
+   can no longer continue it. I get an error that it was not recorded. Also I tried editing it and submitting
+   but that wasn't working". The page settles the moment Stop is pressed, and the server says which exchange
+   the message is a beat later, once the turn it stopped has written it down (`onExchange`). A press in
+   between - Ask again, or an edit sent - waits for that number and then goes, as if it had been there all
+   along. If no number ever comes (a turn stopped before it wrote anything down), the words are sent as a new
+   message instead, in place of the one that was never stored, so they are never lost and never there twice. */
+//: How long a press waits for the message's number before its words are sent as a new message.
+var STORED_WAIT_MS = 20000;
+
+/** @param {HTMLElement} turn @param {string | null | undefined} text @param {string | undefined} tier */
+function askWhenStored(turn, text, tier) {
+  var was = shared.ASK_WHEN_STORED;
+  if (was) clearTimeout(was.timer);
+  var words = text != null ? String(text) : turnWords(turn);
+  shared.ASK_WHEN_STORED = {
+    turn: turn, text: text, tier: tier, words: words,
+    timer: setTimeout(function () { askStoredGiveUp(turn); }, STORED_WAIT_MS)
+  };
+  notify('Saving your message first, then asking it again.', { tone: 'info' });
+  return true;
+}
+
+// The exchange arrived: a press waiting for it goes now.
+function askStoredGo() {
+  var waiting = shared.ASK_WHEN_STORED;
+  if (!waiting || !exchangeOf(waiting.turn)) return;
+  shared.ASK_WHEN_STORED = null;
+  clearTimeout(waiting.timer);
+  // After the turn's own ending has settled on the screen, which arrives with the number.
+  setTimeout(function () { askAgain(waiting.turn, waiting.text, waiting.tier); }, 0);
+}
+
+/** @param {HTMLElement} turn */
+function askStoredGiveUp(turn) {
+  var waiting = shared.ASK_WHEN_STORED;
+  if (!waiting || waiting.turn !== turn) return;
+  if (S.busy) {
+    // Something is still being answered; its ending brings the number or not.
+    waiting.timer = setTimeout(function () { askStoredGiveUp(turn); }, 2000);
+    return;
+  }
+  shared.ASK_WHEN_STORED = null;
+  if (exchangeOf(turn)) { askAgain(turn, waiting.text, waiting.tier); return; }
+  var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+  var go = $('sendBtn');
+  if (!box || !go || !waiting.words.trim()) return;
+  if (box.value.trim()) {
+    notify('Your message was not saved, so it could not be asked again. Send it again from the box.',
+      { tone: 'warning' });
+    return;
+  }
+  // The bubble that was never stored, and the "you stopped this" under it, make way for the words sent anew.
+  var next = turn.nextElementSibling;
+  if (next && next.classList.contains('assistant') && !next.getAttribute('data-root')) next.remove();
+  turn.remove();
+  box.value = waiting.words;
+  go.click();
+}
 
 /* Back to the exchange a branch of the conversation was taken at, once the
    conversation has been drawn again from the top (`chat_switched` with
@@ -1175,8 +1239,8 @@ function editTurn(turn, words) {
   function commit() {
     var text = area.value.trim();
     if (!text) { area.focus(); return; }
-    if (text === was) { close(); return; }
-    if (askAgain(turn, text)) close();
+    // Sent as it was, it is asked again with the same words, never closed with nothing happening.
+    if (askAgain(turn, text === was.trim() ? null : text)) close();
     else area.focus();
   }
   function forkIt() {
@@ -1299,6 +1363,10 @@ function onRetryStart(m) {
     var body = ask.querySelector(':scope > .turn-body');
     if (body) drawWords(body, m.text);
   }
+  // The "you stopped this" line under the question (drawn there when the chat is read back) is over: it is being
+  // answered now. A try stopped again draws its own line.
+  var notes = ask ? ask.querySelectorAll(':scope > .turn-note.stopped') : [];
+  for (var n = 0; n < notes.length; n++) notes[n].remove();
   var old = [].slice.call(host.querySelectorAll('.turn.assistant[data-root="' + root + '"]'));
   /* And everything said after this exchange: the new answer begins a branch of
      the conversation, and what followed the old one stays with it (Petar, 4
@@ -1420,7 +1488,16 @@ function onExchange(m) {
     var drawn = host.querySelectorAll('.turn.assistant[data-root="' + root + '"]');
     for (var d = 0; d < drawn.length; d++) routeMark(drawn[d], m.route);
   }
+  // A turn stopped before any word of it was written leaves only the "you stopped this" line, drawn by the page
+  // with no turn number: it is this exchange's answer, so asking again takes it off with the rest.
+  var ask = !m.note ? host.querySelector('.turn.user:not(.steered)[data-root="' + root + '"]') : null;
+  var after = ask ? ask.nextElementSibling : null;
+  if (after && after.classList.contains('assistant') && !after.getAttribute('data-root')
+      && !after.getAttribute('data-turn') && after.querySelector(':scope > .turn-note.stopped')) {
+    after.setAttribute('data-root', String(root));
+  }
   refreshActs(root);
+  askStoredGo();
 }
 
 // The person stepped to another try. The exchange is drawn again from what
@@ -2331,7 +2408,10 @@ function setBusy(on) {
 //: The line drawn under an answer the person stopped. The second sentence is
 //: the important one: "stop" on its own reads as "stop everything", and what
 //: was handed to a worker is the person's work and is still running.
-var STOP_SAID = 'You stopped this. Background jobs, tasks and runs already started carry on.';
+//: And how to carry on: the trial of 13 December 2026 found nothing on the screen saying the message could be
+//: answered after all ("The stop notice talks about background jobs ... instead of what happened to my question").
+var STOP_SAID = 'You stopped this. To have it answered after all, press Ask this again under your message.'
+  + ' Background jobs, tasks and runs already started carry on.';
 
 // Whether there is a turn to stop: something is being written, thought about
 // or said out loud. The speaking state matters as much as the other two,
