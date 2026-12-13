@@ -448,6 +448,21 @@ def ensure_chat(chat_id: str, *, title: str | None = None,
     return chat(chat_id) or _as_row(row)
 
 
+def fresh_id() -> str:
+    """A new chat's id: the one kept for the next new chat of the person making it, whose Claude Code process
+    is already started (`claude_code_chats.take_spare`, task 232), else a new one."""
+    spare = ""
+    try:
+        from . import claude_code_chats
+
+        spare = claude_code_chats.take_spare()
+    except Exception:  # noqa: BLE001 - a new id, as always
+        log.exception("the spare chat id could not be taken")
+    if spare and store().get_chat(spare) is None and not any(d.get("id") == spare for d in _read_drafts()):
+        return spare
+    return "chat-" + uuid.uuid4().hex[:12]
+
+
 def new_chat(title: str | None = None, project_id: str | None = None, *, fork: bool = False) -> str:
     """An empty conversation, and its id.
 
@@ -460,7 +475,7 @@ def new_chat(title: str | None = None, project_id: str | None = None, *, fork: b
     st = store()
     named = ("" if is_untitled(title)
              else chat_titles.ensure_emoji(title or "")[:MAX_TITLE].strip())
-    row = st.create_chat(id="chat-" + uuid.uuid4().hex[:12], title=named or None)
+    row = st.create_chat(id=fresh_id(), title=named or None)
     if project_id and st.get_project(project_id) is not None:
         st.attach("project", project_id, "chat", row.id)
     if not fork:
@@ -955,7 +970,7 @@ def open_draft(*, task_id: str = "", project_id: str = "") -> str:
             rows.append(row)
             _keep_drafts(rows)
             return str(row["id"])
-    made = {"id": "chat-" + uuid.uuid4().hex[:12], "task": task_id,
+    made = {"id": fresh_id(), "task": task_id,
             "project": project_id, "at": time.time()}
     rows.append(made)
     _keep_drafts(rows)

@@ -69,6 +69,11 @@ What that is here:
   session gets them with the conversation; one that carries on without them (started before this, a parent
   switched on since, or after ``/new``) is told them at its next message, and the record keeps which it was
   told (``parents``, `_parents_due`).
+- **Ready before the message** (Petar, 13 December 2026, task 232: "start/resume Claude code sessions on chat
+  open, not on first message"): a chat opened and stayed in has its process started, its session resumed, and the
+  chat the person makes next (the spare, its id kept for it) has its own started too, so the first message writes into a process
+  that is already there (`warm`, `warm_spare`, `one/claude_live.py` `Pool.warm`). The turn's timing record says
+  how its process was found (`turntrace.Trace.process`).
 - **Talking while it answers** steers it, as Hermes and OpenClaw do: what the person sends while the answer is
   being written goes into the same Claude Code process at once, which folds it into that answer (`_steer_in`,
   `one/claude_live.py` `Pool.steer`), and is written into the conversation where it was taken, as on the API.
@@ -748,9 +753,19 @@ def run_of_call(name: str, out: str, ok: bool, seen: str = "") -> str:
 
 
 def bridge_for_job(job_id: str) -> "Bridge | None":
-    """The running turn a chat's job id reaches, or None when its chat is answering nothing now."""
+    """The running turn a chat's job id reaches, or None when its chat is answering nothing now. A process
+    started ahead of its first message (`warm`) reaches the chat's tools to list them, as that message's
+    turn would have them listed, and runs none (`WarmBridge`)."""
     chat = chat_of(job_id)
-    return _BRIDGES.get(chat) if chat else None
+    if not chat:
+        return None
+    running = _BRIDGES.get(chat)
+    if running is not None:
+        return running
+    held = _WARM.get(chat)
+    if held is not None and time.monotonic() - held[0] < WARM_BRIDGE_SECONDS:
+        return held[1]
+    return None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -820,14 +835,8 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
 
     named = "" if bare else await asyncio.to_thread(chat_refs.block, brain.memory, brain.cfg, session_id,
                                                     user_content)
-    from . import rule_tiers
-
-    rule_tiers.TURN.set({})
-    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered, asked=again,
-                                     named=named)
-    rules_text = blocks[0]["text"] if blocks else ""
-    now_text = "\n\n".join(b["text"] for b in blocks[1:]) if len(blocks) > 1 else ""
-    system = system_for(connection, opts) + "\n\n" + rules_text
+    system, now_text = await _system_now(brain, connection, opts, found=found, remembered=remembered,
+                                         again=again, named=named)
     message = attachments.hydrate([{"role": "user", "content": user_content}], brain.files)[0]["content"]
     if isinstance(message, str):
         message = [{"type": "text", "text": message}]
@@ -1011,13 +1020,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         await emit({"type": "assistant_delta", "text": model_note + "\n\n"})
     bridge = Bridge(brain, session_id, emit, stop)
     _BRIDGES[session_id] = bridge
+    _WARM.pop(session_id, None)
     client = OneClient(timeout=TURN_SECONDS + 120)
     asking = asyncio.ensure_future(client.stream(
         "claude_live", on_event, do="turn", chat=session_id, user=str(who.user_id), connection=connection,
         message=message, session=session, job=job, history=history,
-        options={**{k: opts[k] for k in ("model", "effort", "where", "may", "browser")},
-                 "tools": {"rouh": bool(reads.get("rouh_tools", True)), "llm": bool(reads.get("llm_tools", True))},
-                 "stamp": stamp_of(now_applied), "tz": _zone_name()}, system=system,
+        options=_process_options(opts, reads, now_applied), system=system,
         timeout=TURN_SECONDS))
     stopping = asyncio.ensure_future(stop.wait()) if stop is not None else None
     freechat._ANSWERING.add(session_id)
@@ -1098,7 +1106,197 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                                  root=question.slot.root, version=question.slot.version)
     await asyncio.to_thread(_seen, who, session_id, record, str(got.get("session") or state["session"]), now_applied,
                             got, opts, rewind, parents=parents_now)
+    if trace is not None:
+        # How the answer's process was found, for the turn's timing record: started ahead of the message (`warm`,
+        # "open" or "spare"), live from an earlier message, resumed or started new for it.
+        ahead = got.get("warm") if isinstance(got.get("warm"), dict) else None
+        trace.process = {"how": ("ready_" + str(ahead.get("how") or "open")) if ahead else
+                         "live" if got.get("live") else "resumed" if got.get("resumed") else "new",
+                         **({"ready_s": ahead.get("ready_s")} if ahead else {})}
+    # The next new chat's process, now that this one has answered (`warm_spare`): its own chat's turn has taken it.
+    if who is not None:
+        spare = asyncio.ensure_future(warm_spare(brain, who))
+        spare.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
     return await _done(brain, session_id, emit, text, got, opts, record)
+
+
+async def _system_now(brain, connection: str, opts: dict, *, found: str = "", remembered: str = "", again: str = "",
+                      named: str = "") -> tuple[str, str]:
+    """The process's system prompt (what Claude Code is started with: `system_for` and the person's rules, the
+    first block a normal turn builds, `Brain._system`) and the rest of that turn's blocks, which change from one
+    message to the next and go before the message. One place for a turn and for `warm`, so a process started
+    ahead of its message is started with the very prompt the message would start it with."""
+    from . import rule_tiers
+
+    rule_tiers.TURN.set({})
+    blocks = await asyncio.to_thread(brain._system, None, seeds=found, recall=remembered, asked=again,
+                                     named=named)
+    rules_text = blocks[0]["text"] if blocks else ""
+    now_text = "\n\n".join(b["text"] for b in blocks[1:]) if len(blocks) > 1 else ""
+    return system_for(connection, opts) + "\n\n" + rules_text, now_text
+
+
+def _process_options(opts: dict, reads: dict, now_applied: dict) -> dict:
+    """What the one program starts a chat's process with besides its prompt: its signature (`one/claude_live.py`
+    `Pool._ready`). One place for a turn and for `warm`."""
+    return {**{k: opts[k] for k in ("model", "effort", "where", "may", "browser")},
+            "tools": {"rouh": bool(reads.get("rouh_tools", True)), "llm": bool(reads.get("llm_tools", True))},
+            "stamp": stamp_of(now_applied), "tz": _zone_name()}
+
+
+# ---------------------------------------------------------------------------------------------
+# Ready before the message
+# ---------------------------------------------------------------------------------------------
+#
+# Petar, 13 December 2026, task 232, after timing the chats: "we have to start/resume Claude code sessions on chat
+# open, not on first message ... having a Claude code session always ready and live for whoever makes a new
+# message ... As for resuming - you open a chat to read and it resumes the terminal to be ready to answer."
+#
+# - **On open**: a chat the person opens and stays in for `WARM_AFTER` seconds (`runtime.switch_chat`, and a tab
+#   connecting) has its process started, its session resumed, so it is ready before they type. Scrolling through
+#   chats wakes none of them.
+# - **The spare**: the id the person's next new chat will take is kept (`spare_id`), and that chat's process is
+#   started under it while they are on Rouh. Whatever makes their next new chat - the side chat box, a fork,
+#   New chat's draft - makes it with that id (`conversations.fresh_id`, `take_spare`), so the process is ready
+#   when they send; once it has answered, the next one is started. It is that chat's own process from the first
+#   moment (its job, its prompt, its tools), never one shared and handed over, so nothing of one chat can reach
+#   another. A new chat whose options or rules differ from a plain new chat's has its process started again
+#   at its message, as always.
+# - **The same start as the message**: `_system_now` and `_process_options` build what both send, and the one
+#   program starts a process only once for the same signature (`Pool.warm`); a message whose prompt or options
+#   differ (its words named a person a rule is about, Chat Options changed) has its process started again,
+#   exactly as before this.
+# - **Its tools** are listed by the process as it starts, once: `WarmBridge` lists the chat's own, built in the
+#   chat's context as its first turn would build them, and runs none until a turn is there.
+# - **Bounded**: at most `one/claude_live.py` `MOST_WARMING` starting at once, one never asked anything ended
+#   after the same idle time as any other, a spare never ends a chat that has answered, and the same chat is
+#   not asked again within `WARM_AGAIN` seconds.
+# - **Seen in the timing record**: a turn that found its process ready says so (`turntrace.Trace.process`).
+
+#: How long a chat must stay open before its process is started, in seconds.
+WARM_AFTER = 1.5
+#: The same chat is not warmed again within this, in seconds (the program answers "already" anyway).
+WARM_AGAIN = 10.0
+#: How long a warm process's tool listing is answered for the chat, in seconds: past the program's idle time.
+WARM_BRIDGE_SECONDS = 25 * 60
+#: chat id -> (when, its listing bridge); and (user, chat) -> when it was last warmed.
+_WARM: dict[str, tuple[float, "WarmBridge"]] = {}
+_WARMED: dict[tuple[str, str], float] = {}
+
+
+class WarmBridge(Bridge):
+    """A chat's tools for its process started ahead of a message: listed as its first turn would list them
+    (in the chat's own context, `Bridge.tools`), and none of them run, since nothing is being answered."""
+
+    async def tools(self) -> list[dict]:
+        listed = await super().tools()
+        log.info("chat %s: its Claude Code process, started ahead of its message, listed the chat's %d tools",
+                 self.chat, len(listed))
+        return listed
+
+    async def call(self, name: str, args) -> dict:
+        return {"ok": False, "text": "No message of this chat is being answered now, so nothing is run."}
+
+
+async def _noop(_message) -> None:
+    return None
+
+
+def _prune_warm() -> None:
+    now = time.monotonic()
+    for chat, (at, _) in list(_WARM.items()):
+        if now - at > WARM_BRIDGE_SECONDS:
+            _WARM.pop(chat, None)
+    for key, at in list(_WARMED.items()):
+        if now - at > WARM_AGAIN:
+            _WARMED.pop(key, None)
+
+
+async def warm(brain, chat: str, who, why: str = "open") -> dict:
+    """Start this chat's Claude Code process now, before its message: `why` "open" (the person opened it) or
+    "spare" (the person's next new chat, `spare_id`). Answers what the one program did, or ``skipped`` with the reason.
+    Never raises: a chat that cannot be warmed is answered at its message as it always was."""
+    from . import freechat, memory as memory_mod, replymode, rules as rules_mod
+    from .one_client import OneClient
+    from .tenancy import speaking
+
+    if who is None or not chat:
+        return {"skipped": "nobody"}
+    key = (str(who.user_id), chat)
+    _prune_warm()
+    if key in _WARMED:
+        return {"skipped": "warmed just now"}
+    if chat in freechat._ANSWERING or chat in _BRIDGES:
+        return {"skipped": "answering"}
+    with speaking(who):
+        memory_mod.ANSWERING.set(chat)
+        # What a typed message's turn is told (`Brain.run_turn`): its prompt is built the same way.
+        replymode.NOW.set(replymode.of(replymode.heard_as("typed", note=False), spoken_reply=False, answer_now=False))
+        rules_mod.TURN_WORDS.set("")
+        try:
+            if not await asyncio.to_thread(applies, chat):
+                return {"skipped": "not on Claude Code"}
+            if _CONNECTION[1] is False:
+                return {"skipped": "not signed in"}
+            _WARMED[key] = time.monotonic()
+            record = await asyncio.to_thread(_record, who, chat)
+            opts = await asyncio.to_thread(options_for, chat, str(who.user_id), brain.cfg, "", record)
+            if opts["where"] == "workspace" and not await asyncio.to_thread(freechat.may_use_workspace, str(who.user_id)):
+                opts["where"] = "own"
+            connection = await asyncio.to_thread(freechat.connection_for, str(who.user_id))
+            job = job_of(chat) if connection == "rouh" else ""
+            from .brain import _reads
+
+            reads = await asyncio.to_thread(_reads, chat)
+            now_applied = applied(reads, opts)
+            system, _ = await _system_now(brain, connection, opts)
+            # Its tools, listed the moment its MCP server starts, as the chat's (`bridge_for_job`).
+            _WARM[chat] = (time.monotonic(), WarmBridge(brain, chat, _noop, None))
+            got = await OneClient(timeout=120).ask(
+                "claude_live", do="warm", chat=chat, user=str(who.user_id), connection=connection,
+                session=str(record.get("session") or ""), job=job, why=why,
+                options=_process_options(opts, reads, now_applied), system=system)
+        except Exception as exc:  # noqa: BLE001 - its message starts it, as it always did
+            log.info("chat %s could not be started ahead of its message (%s): %s", chat, why, exc)
+            return {"skipped": f"{type(exc).__name__}: {exc}"[:200]}
+    if got.get("skipped"):
+        log.info("chat %s not started ahead of its message (%s): %s", chat, why, got["skipped"])
+    return got
+
+
+#: user id -> the id that person's next new chat takes (`take_spare`), whose process is started ahead (`warm_spare`).
+_SPARE: dict[str, str] = {}
+
+
+def spare_id(who) -> str:
+    """The id this person's next new chat will take, kept from now on (`take_spare`)."""
+    import uuid
+
+    key = str(who.user_id)
+    with _LOCK:
+        if key not in _SPARE:
+            _SPARE[key] = "chat-" + uuid.uuid4().hex[:12]
+        return _SPARE[key]
+
+
+def take_spare() -> str:
+    """The kept id for the speaker's new chat, taken: whatever makes their next new chat (New chat's draft, a
+    fork, a side chat) makes it with this id, so the process started for it is that chat's from its first
+    moment (`conversations.fresh_id`). "" when none is kept for them. Sync."""
+    from .tenancy import speaker
+
+    who = speaker()
+    if who is None:
+        return ""
+    with _LOCK:
+        return _SPARE.pop(str(who.user_id), "")
+
+
+async def warm_spare(brain, who) -> dict:
+    """The spare: the chat this person makes next, its id kept (`spare_id`) and its process started now (`warm`)."""
+    if who is None:
+        return {"skipped": "nobody"}
+    return await warm(brain, spare_id(who), who, "spare")
 
 
 def compacted_words(m: dict) -> str:

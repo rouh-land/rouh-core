@@ -668,7 +668,8 @@ class Client:
     async def _do_claude_live(self, m):
         """A chat answered by a live Claude Code session (one/claude_live.py): ``do`` is ``turn`` (the
         fields of ``claude_chat``, the session kept running after it, events pushed as
-        ``claude_live_event``), ``steer`` (a message folded into the answer being written), ``btw`` (a side
+        ``claude_live_event``), ``warm`` (its process started before its message), ``steer`` (a message folded into
+        the answer being written), ``btw`` (a side
         question on a fork of the session), ``status``, ``list`` (the live sessions) or ``close`` (``chats``, or
         every one of ``user``'s): what turning Rouh's switch off does, so they go at once."""
         from . import claude_live
@@ -691,6 +692,13 @@ class Client:
             return {"taken": await pool.steer(chat_id=chat, user=user, message=m.get("message"))}
         if do == "status":
             return pool.status_of(chat_id=chat, user=user)
+        if do == "warm":
+            # The chat's process started before its message: the chat just opened, or the next new one
+            # (`Pool.warm`, task 232).
+            options = m.get("options") if isinstance(m.get("options"), dict) else {}
+            return await pool.warm(chat_id=chat, user=user, connection=str(m.get("connection") or "own"),
+                                   session=str(m.get("session") or ""), options=options, job=str(m.get("job") or ""),
+                                   system=str(m.get("system") or ""), why=str(m.get("why") or "open"))
         if do not in ("turn", "btw"):
             raise rules.Refused(f"claude_live has no step called {do!r}")
         rid = m.get("id")

@@ -3809,7 +3809,35 @@ async def switch_chat(chat_id: str, tabs, tip: str | None = None, *,
         await announce_chats()
     if leaving:
         await incognito_left(leaving)
+    for tab in tabs:
+        warm_later(tab, active)
     return active
+
+
+def warm_later(tab, chat: str, *, spare: bool = False) -> None:
+    """The chat a tab has just opened started on Claude Code before its message, once the tab is still on it
+    `claude_code_chats.WARM_AFTER` seconds later, so scrolling through chats wakes none of them; and with
+    `spare`, the next new chat too (`claude_code_chats.warm`, task 232). Beside the tab, never in its way."""
+    from . import claude_code_chats
+
+    who = getattr(tab, "me", None)
+    if who is None or not chat or getattr(tab, "device", None) is not None:
+        return
+
+    async def later() -> None:
+        try:
+            await asyncio.sleep(claude_code_chats.WARM_AFTER)
+            if tab.closed or tab.session_id != chat:
+                return
+            await claude_code_chats.warm(brain, chat, who, "open")
+            if spare and not tab.closed:
+                await claude_code_chats.warm_spare(brain, who)
+        except Exception:  # noqa: BLE001 - the message starts it, as it always did
+            log.exception("chat %s could not be started on Claude Code ahead of its message", chat)
+
+    errand = getattr(tab, "errand", None)
+    if errand is not None:
+        errand(later())
 
 
 async def _claude_code_line(tab, chat: str) -> dict:
@@ -6508,6 +6536,8 @@ class Session:
             # once, not after every list has been read. A device is sent none of them.
             if self.device is None:
                 self.errand(self.after_ready())
+                # The chat it landed in, and the next new chat, started on Claude Code before anything is typed.
+                warm_later(self, self.session_id, spare=True)
 
         elif kind == "ping":
             await self.emit({"type": "pong"})

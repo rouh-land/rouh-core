@@ -39,6 +39,14 @@ the core keeps it with the chat.
 * **A side question forks the session** (`Pool.btw`, the chat's ``/btw``): Claude Code is asked once in print
   mode with ``--resume`` and ``--fork-session``, so it knows the whole conversation and the session itself
   is left exactly as it was.
+* **Ready before the message** (Petar, 13 December 2026, task 232: "we have to start/resume Claude code
+  sessions on chat open, not on first message"). `Pool.warm` starts a chat's process with no message: the
+  chat the person has just opened (its session resumed), and the spare, the very chat they make next (its id
+  kept for it by the core). It is started exactly as its first message would start it, with the same signature, so the message
+  finds it alive and only writes into it; one whose message comes with other options or rules is started
+  again as before, so nothing is ever answered by a process told another chat's context. A warm process never
+  pushes out one that has answered (`_make_room`), at most `MOST_WARMING` start at once, and one never asked
+  anything goes after `IDLE_SECONDS` like any other. The turn says it found one (``warm``).
 * **The same rules as a free chat.** Who may use which Claude Code connection, its environment, its
   folder or checkout of the workspace, the job it runs as and the events it pushes are `claude_chat`'s
   own (`session_env`, `status`, `Checkout`, `Reading`, `argv_for`), unchanged.
@@ -68,6 +76,8 @@ log = logging.getLogger("one.claude_live")
 IDLE_SECONDS = 20 * 60
 #: How many chats' processes may run at once; the least recently used idle one goes first.
 MOST_LIVE = 6
+#: How many processes may be started ahead of a message at once (`Pool.warm`).
+MOST_WARMING = 2
 #: How long an interrupted turn's ``result`` is waited for before its process is killed.
 INTERRUPT_WAIT = 10
 #: The longest one turn may take.
@@ -160,6 +170,10 @@ class Live:
         self.window = 0
         #: What the process said it answers with (`Reading.source`): it says so once, as it starts.
         self.source = ""
+        #: Started ahead of a message (`Pool.warm`): why ("open" or "spare"), and when it was ready, in
+        #: time.monotonic(); "" once a message has been answered by it.
+        self.warm = ""
+        self.warmed_at = 0.0
 
     def alive(self) -> bool:
         return self.proc is not None and self.proc.returncode is None
@@ -286,6 +300,8 @@ class Pool:
         self.s, self.docs, self.holders = settings, docs, holders
         self.live: dict[str, Live] = {}
         self._reaper: asyncio.Task | None = None
+        #: The processes being started ahead of a message now (`warm`).
+        self._warming = 0
         #: The read-only view of main every workspace chat starts in, shared (`claude_chat.ReadingView`).
         self.reading = ReadingView(settings)
 
@@ -304,21 +320,29 @@ class Pool:
                     self.live.pop(key, None)
                     await one.end(self.holders, "left alone" if one.alive() else "it had stopped")
 
-    async def _make_room(self, keep: str) -> None:
+    async def _make_room(self, keep: str, *, warming: str = "") -> bool:
+        """Room for one more process, the least recently used idle one ended for it, a process started ahead
+        of a message and never asked anything first. False when there is none to end: a message starts one
+        more all the same, rather than be refused. A spare (`warming` "spare") ends only another process
+        started ahead and never asked; a chat being opened ends what its first message would."""
         running = [o for k, o in self.live.items() if k != keep and o.alive()]
         while len(running) >= MOST_LIVE:
             idle = [o for o in running if not o.busy]
+            if warming == "spare":
+                idle = [o for o in idle if o.warm and not o.turns]
             if not idle:
-                return      # every one is answering: one more, for now, rather than a turn refused
-            oldest = min(idle, key=lambda o: o.used_at)
+                return False    # every one is answering: one more, for now, rather than a turn refused
+            unasked = [o for o in idle if o.warm and not o.turns]
+            oldest = min(unasked or idle, key=lambda o: o.used_at)
             running.remove(oldest)
             await oldest.end(self.holders, f"more than {MOST_LIVE} chats were live")
+        return True
 
     def listing(self, user: str = "") -> list[dict]:
         now = time.monotonic()
         return [{"chat": o.chat, "user": o.user, "pid": o.proc.pid if o.proc else 0, "alive": o.alive(),
                  "session": o.session, "turns": o.turns, "busy": o.busy, "idle_s": int(now - o.used_at),
-                 "started_at": o.started_at, "context": o.context, "window": o.window}
+                 "started_at": o.started_at, "context": o.context, "window": o.window, "warm": o.warm}
                 for o in self.live.values() if not user or o.user == user]
 
     async def close(self, *, user: str = "", chats: list[str] | None = None, why: str = "", forget: bool = False,
@@ -409,6 +433,72 @@ class Pool:
         got = reading.answer()
         got["forked"] = bool(session)
         return got
+
+    # -- ready before the message ------------------------------------------------------------
+
+    async def warm(self, *, chat_id: str, user: str, connection: str, session: str = "", options: dict | None = None,
+                   job: str = "", system: str = "", why: str = "open") -> dict[str, Any]:
+        """A chat's process started now, with no message, so its first message finds it ready: the chat the
+        person has just opened, its session resumed (``why`` "open"), or the chat they make next, its id kept for
+        it (``why`` "spare"). Everything is what that chat's message would send (`turn`), so the process is the
+        one the message would start, signature and all; a message that comes with anything else ends it and
+        starts its own, as a changed chat always has. Never waits for a chat that is answering, never ends a
+        process that is answering, and never starts more than `MOST_WARMING` at once. Answers what it did:
+        ``ready`` (started now), ``already`` (it was running as this message wants it) or ``skipped`` with
+        ``why``. A process running for options or rules the chat has since left is started again here, its
+        session carried on, as its next message would have it."""
+        options = options or {}
+        if not CHAT_ID.match(chat_id or "") or not USER_ID.match(user or ""):
+            raise rules.Refused("claude_live needs a chat id and its user")
+        if connection not in CONNECTIONS:
+            raise rules.Refused("a live chat runs on Rouh's connection or the person's own")
+        if job and (connection != "rouh" or not JOB_ID.match(job) or job != f"cc-{chat_id}"):
+            raise rules.Refused("only a chat on Rouh's own connection runs as a job, under its own id")
+        why = "spare" if why == "spare" else "open"
+        key = f"{user}/{chat_id}"
+        one = self.live.get(key)
+        if one is not None and (one.busy or one.lock.locked()):
+            return {"skipped": "busy"}
+        if one is not None and one.alive() and (one.connection != connection or one.job != job):
+            return {"skipped": "another connection"}
+        if self._warming >= MOST_WARMING:
+            return {"skipped": "too many starting"}
+        if one is None:
+            one = self.live[key] = Live(chat_id, user, connection, job)
+        self._reap_soon()
+        self._warming += 1
+        began = time.monotonic()
+        try:
+            async with one.lock:
+                one.busy = True
+                try:
+                    session = session if SESSION_ID.match(session or "") else ""
+                    parts, env, signature = await self._ready(one, options, system)
+                    if one.alive() and one.signature == signature and (one.session or "") == session:
+                        one.used_at = time.monotonic()
+                        return {"already": True, "pid": one.proc.pid if one.proc else 0}
+                    if one.alive():
+                        # Running for options or rules the chat has since left: its next message would end it and
+                        # resume the session in a new process, so that is done now instead, while nothing is asked.
+                        await one.end(self.holders, "its options or rules changed; started again ahead")
+                    if not await self._make_room(key, warming=why):
+                        self.live.pop(key, None)
+                        return {"skipped": "no room"}
+                    await self._start(one, parts, dict(env), signature, system, session, None)
+                    one.warm, one.warmed_at = why, time.monotonic()
+                    one.used_at = time.monotonic()
+                    log.info("chat %s: its Claude Code process %s started ahead of a message (%s, %s)", one.chat,
+                             one.proc.pid if one.proc else "?", why, "resuming" if session else "new session")
+                    return {"ready": True, "pid": one.proc.pid if one.proc else 0, "resumed": bool(session),
+                            "ms": int((time.monotonic() - began) * 1000)}
+                finally:
+                    one.busy = False
+        except BaseException:
+            if not one.alive() and self.live.get(key) is one and not one.turns:
+                self.live.pop(key, None)
+            raise
+        finally:
+            self._warming -= 1
 
     # -- a turn ------------------------------------------------------------------------------
 
@@ -542,6 +632,10 @@ class Pool:
         lost = False
         resumed = False
         was_live = False
+        # Started ahead of this message and never asked anything (`warm`): said with the answer, so the turn's
+        # timeline shows it was ready (`rouh/claude_code_chats.py`).
+        ahead = {"how": one.warm, "ready_s": round(time.monotonic() - one.warmed_at, 1)} \
+            if one.alive() and one.warm and not one.turns else None
         for attempt in (1, 2, 3):
             was_live = one.alive()
             if not was_live:
@@ -621,6 +715,8 @@ class Pool:
         one.window = reading.window or one.window
         got["context"] = {"used": one.context, "window": one.window}
         got["steered"] = max(0, one.written - 1)
+        got["warm"] = ahead if ahead and was_live and not resumed else None
+        one.warm = ""
         got.update(fresh=not resumed and not was_live, lost=lost, resumed=resumed, live=was_live,
                    pid=one.proc.pid if one.proc else 0, turns_in_process=one.turns,
                    ms=int((time.monotonic() - began) * 1000), folder=str(one.folder or ""))

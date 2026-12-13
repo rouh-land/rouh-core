@@ -95,6 +95,10 @@ class Trace:
         #: answer is really paid per use shows prices (Petar, 4 December 2026: "if the person runs on API
         #: without subscription, the cost should be up there").
         self.billing: str | None = None
+        #: How a chat answered by Claude Code found its process (`claude_code_chats.turn`): ``how`` is
+        #: "ready_open" or "ready_spare" (started ahead of the message, task 232), "live", "resumed" or "new",
+        #: with ``ready_s``, how long it had been ready. None for every other turn.
+        self.process: dict | None = None
         self.lanes: list[dict] = []
         self._by: dict[str, dict] = {}
         self.memory: dict | None = None
@@ -460,7 +464,8 @@ class Trace:
                 "first_token_ms": self.first_token_ms, "first_word_ms": self.first_word_ms,
                 "spoken_ms": self.spoken_ms, "last_word_ms": self.last_word_ms,
                 "cost": round(sum(costs), 6) if costs else None,
-                **({"route": self.route} if self.route else {})}
+                **({"route": self.route} if self.route else {}),
+                **({"process": dict(self.process)} if self.process else {})}
 
     def kept(self) -> dict:
         """What the turn's record keeps (`rouh/turnrecords.py`): the timeline, the message's recall

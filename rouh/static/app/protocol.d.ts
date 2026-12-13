@@ -458,6 +458,8 @@ export interface TurnTrace {
     first_word_ms?: number; input?: string; result?: string; ids?: string[]; }[];
   /** How the answer's model was decided, the "Model decision" line, once it is (`modelrouter.timeline`). */
   route?: any;
+  /** How a chat answered by Claude Code found its process (`turntrace.Trace.process`, task 232). */
+  process?: { how: "ready_open" | "ready_spare" | "live" | "resumed" | "new"; ready_s?: number };
 }
 
 /** One message's look-ups in Synapse Master, as its timeline draws them (`recalling.MessageMemory.timeline`). Every time is in ms from the moment the message came. */
