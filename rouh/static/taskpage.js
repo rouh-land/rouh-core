@@ -278,6 +278,58 @@
                      icon: face ? (face.textContent || '').trim() : '' });
       });
     }
+    /* The Control room button, beside Upload and the pin and on each subtask's card
+       (`objectindex_panels._room_button`). Petar, 13 December 2026: "make it obvious from the
+       chat and content that those can be added to control room." A press is the same as Put in
+       Control room in the dots; Rouh says which slot holds each one (`rouh-room-held`), and the
+       button becomes that slot's tile, in its colour. */
+    var rooms = document.querySelectorAll('.tk-room');
+    Array.prototype.forEach.call(rooms, function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var sub = b.getAttribute('data-sub');
+        if (!sub) {
+          var face = document.querySelector('.ticon.hicon');
+          tell(TASK, { act: 'room', title: tkName.textContent || '',
+                       icon: face ? (face.textContent || '').trim() : '' });
+          return;
+        }
+        var said = { act: 'room', sub: sub, title: b.getAttribute('data-title') || '' };
+        var row = b.closest('.srow'), icon = row && row.querySelector('.sicon');
+        if (icon && (icon.textContent || '').trim()) { said.icon = icon.textContent.trim(); }
+        tell(TASK, said);
+      });
+    });
+    if (rooms.length) {
+      window.addEventListener('message', function (e) {
+        var m = e.data;
+        if (!m || m.type !== 'rouh-room-held' || e.source !== window.parent || !m.held) { return; }
+        Array.prototype.forEach.call(rooms, function (b) {
+          var sub = b.getAttribute('data-sub') || '';
+          var what = sub ? 'subtask' : (document.getElementById('tkNewTask') ? 'subtask' : 'task');
+          var at = m.held[sub];
+          var old = b.querySelector('.tk-room-tile');
+          if (old) { old.remove(); }
+          b.classList.toggle('held', !!at);
+          if (at) {
+            var t = document.createElement('span');
+            t.className = 'tk-room-tile';
+            t.textContent = String(at.emoji || '');
+            if (at.c) { t.style.setProperty('--c', String(at.c)); }
+            b.insertBefore(t, b.firstChild);
+            var name = String(at.emoji || '') + ' ' + String(at.name || '');
+            b.setAttribute('aria-label', 'In the Control room, in ' + name + '. Open, change, move or take it out');
+            b.title = 'In ' + name + ': open the slot, change it, move it or take it out';
+          } else {
+            b.setAttribute('aria-label', 'Put this ' + what + ' in the Control room');
+            b.title = 'Put this ' + what + ' in the Control room';
+          }
+        });
+      });
+      try { window.parent.postMessage({ type: 'rouh-room-ask' }, '*'); } catch (err) {}
+    }
     /* A subtask's two ways out of its task (`rouh/moving.py`): the first
        subtask of a new task made for it, or a task of its own. Rouh moves it
        and loads its new place, under its new number. */

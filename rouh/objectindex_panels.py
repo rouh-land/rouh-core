@@ -304,6 +304,32 @@ def _pin_button(called: str, pinned: bool) -> str:
             f'<span class="opin-w">{"Pinned" if pinned else "Pin"}</span></button>')
 
 
+#: The Control room's glyph, as on its box in the rail (`rouh/genes`, GROUPS "control").
+ROOM_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" '
+            'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+            '<rect x="3.5" y="4" width="5.5" height="5.5" rx="1.5"/>'
+            '<rect x="3.5" y="14.5" width="5.5" height="5.5" rx="1.5"/>'
+            '<path d="M12.5 5.5h8M12.5 8h5M12.5 16h8M12.5 18.5h5"/></svg>')
+
+
+def _room_button(what: str, sub: str = "", title: str = "", small: bool = False) -> str:
+    """The Control room button on a task's or a subtask's own page, beside Upload and the pin,
+    and on each subtask's card on its task's page (``sub``, its folder under this one).
+
+    Petar, 13 December 2026: "Rather we should think of how to make it obvious from the chat and
+    content that those can be added to control room." Drawn as "Control room +"; once the task is
+    in a slot Rouh tells the page, which draws that slot's tile in its place (`taskpage.js`), so
+    every task shows at a glance whether it is in the room. A press hands it up, and Rouh opens
+    its Put in box over the page (`taskPageAct`). Drawn hidden: only Rouh's own frame shows it."""
+    marks = (f' data-sub="{html.escape(sub, quote=True)}"' if sub else "") + (
+        f' data-title="{html.escape(title, quote=True)}"' if title else "")
+    said = f"Put this {what} in the Control room"
+    return (f'<button type="button" class="opin tk-room{" tk-room-s" if small else ""}"{marks} hidden '
+            f'aria-haspopup="dialog" aria-label="{said}" title="{said}">{ROOM_SVG}'
+            f'<span class="opin-w">Control room</span><span class="tk-room-plus" aria-hidden="true">+</span>'
+            f'</button>')
+
+
 def _task_files_section(ident: str) -> str:
     """The files uploaded to a task or a subtask from its own page.
 
@@ -392,7 +418,7 @@ def _task_dots(called: str, shelved: bool = False, pinned: bool = False,
     """
     what = "subtask" if called == "Subtask" else "task"
     up = _upload_button(called) if uploads else ""
-    return (f'<div class="obar" id="tkBar" hidden>{up}{_pin_button(called, pinned)}'
+    return (f'<div class="obar" id="tkBar" hidden>{_room_button(what)}{up}{_pin_button(called, pinned)}'
             f'<button type="button" class="odots" id="tkMore" aria-haspopup="menu" '
             f'aria-expanded="false" aria-controls="tkMenu" '
             f'aria-label="What to do with this {what}" '
@@ -1187,7 +1213,9 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
     marks = (f' data-sub="{html.escape(sub, quote=True)}" data-item="{html.escape(page, quote=True)}"'
              f' data-name="{html.escape(said, quote=True)}"'
              f' data-title="{html.escape(str(one.get("title") or ""), quote=True)}"')
-    return f'<span class="sdots"{marks}>{_dots_menu(said, parts, "odots srow-dots")}</span>'
+    # Its own Control room button on the card, as on its own page (`_room_button`).
+    room = _room_button("subtask", sub, str(one.get("title") or ""), small=True)
+    return f'{room}<span class="sdots"{marks}>{_dots_menu(said, parts, "odots srow-dots")}</span>'
 
 
 def _folder_listing(root, rel: str, name: str, path: Path, person=None) -> str:

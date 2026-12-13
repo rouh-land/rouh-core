@@ -26,3 +26,17 @@ His words: "Changing icon is bugged, popup goes too much up." And: "where it say
 | 5 (touched) | Pick the emoji on a phone, keyboard open | The Put in box, Emoji pressed | "Which emoji?" | The picker, its search field and first row whole inside the visible part of the screen, above the keyboard, below the clock | Type in the search, tap an emoji | 1 tap to search, 1 to pick |
 
 Must keep (touched): the slot row's tile, word, dot and count; the preview drawn as the row; Rouh's own picker and its search.
+
+## Small change, 13 December 2026: put in from where the work is, not from a + in the menu
+
+His words: "Remove the plus icon. It is very unintuitive to add stuff from here. Rather we should think of how to make it obvious from the chat and content that those can be added to control room."
+
+| # | Journey | Starts | Question in his head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| 4 (changed) | Put a chat in | The chat open, desk or phone | "Keep this one in front of me" | "Control room +" on the chat's head (a circle with the room's glyph and + on a phone) | Press it, then a slot or Put in a new slot | 2 taps |
+| 4b | Put a task or a subtask in | Its page, or its card on its task's page | "This one too" | "Control room +" beside Upload and Pin, and on each subtask card | Press it, then a slot or Put in a new slot | 2 taps |
+| 8 | See whether it is in the room | Any chat or task page | "Is this one in the Control room?" | The button is that slot's emoji tile, in its colour, once it is in one | none | 0 taps, 1 s |
+| 9 | Do something with the slot from the work | The tile pressed | "Open it, change it, move it, or take it out" | The box: "In <slot> now", Open the slot, Change it, Done and Dropped (or Take it out when the slot holds more), other slots to move it to | One press | 2 taps |
+| 10 | An empty room says how to fill it | The Control room box, nothing in it | "How do I add something?" | "Add a chat or task from its own page: the Control room button at its top." | none | 0 taps |
+
+Must keep (touched): Put in Control room and See the Control room in the chat's and task's ⋯; Option D; the Put in box with its preview, emoji picker and colours; the + is gone from the room.

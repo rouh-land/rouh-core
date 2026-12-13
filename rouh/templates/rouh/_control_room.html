@@ -7,14 +7,10 @@
 <section class="crr" id="crRoom" aria-label="Control room">
   <div class="crr-head">
     <span class="crr-sum" id="crRoomSum" aria-live="polite"></span>
-    <button id="crRoomAdd" class="crr-add" type="button"
-            aria-label="Put what is open here in the Control room (Option D)"
-            title="Put what is open here in the Control room (Option D)">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
-           stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
   </div>
-  <p class="crr-empty" id="crRoomEmpty" hidden>Nothing here yet. Open a chat, a task or a run and press +.</p>
+  {% comment %} No + here: Petar, 13 December 2026, "Remove the plus icon. It is very unintuitive to add stuff
+     from here." A chat or a task is put in from its own page, by its Control room button. {% endcomment %}
+  <p class="crr-empty" id="crRoomEmpty" hidden>Add a chat or task from its own page: the Control room button at its top.</p>
   <ol class="crr-slots" id="crRoomSlots" aria-label="Slots"></ol>
   <button class="crr-more" id="crRoomMore" type="button" hidden></button>
 </section>

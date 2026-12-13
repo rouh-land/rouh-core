@@ -2169,3 +2169,26 @@ border:1px solid var(--border-strong);background:var(--surface);color:var(--copy
   .otitle:has(>#fdBar) .oname-big{flex:1 1 auto}
   .otitle:has(>#fdBar)>.obar{margin:0 -6px 0 0}
 }
+
+/* The Control room button, beside Upload and the pin and on each subtask's card
+   (`objectindex_panels._room_button`, `taskpage.js`): "Control room +" while it is in no slot,
+   and that slot's own tile, in its colour, once it is in one. */
+.tk-room[hidden]{display:none}
+.tk-room-plus{font-size:14px;font-weight:700;line-height:1;color:var(--primary)}
+.tk-room-tile{--c:var(--primary);width:24px;height:24px;flex:none;display:inline-flex;align-items:center;
+justify-content:center;border-radius:6px;font-size:14px;line-height:1;
+background:color-mix(in srgb,var(--c) 26%,var(--surface));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 70%,transparent)}
+.tk-room.held{padding:0 4px;border-color:transparent}
+.tk-room.held:hover{border-color:var(--border)}
+.tk-room.held :is(.ic,.opin-w,.tk-room-plus){display:none}
+.srow .tk-room{position:relative;z-index:1}
+.srow.sdotted:has(>.tk-room){grid-template-columns:minmax(0,1fr) auto auto auto auto}
+.srow.sdotted>.tk-room{grid-column:3}
+.srow.sdotted:has(>.tk-room) .sdots{grid-column:4}
+.srow.sdotted:has(>.tk-room) .schev{grid-column:5}
+@media (max-width:560px){
+  .srow.sdotted:has(>.tk-room){grid-template-columns:minmax(0,1fr) auto auto}
+  .srow.sdotted>.tk-room{grid-column:1;grid-row:2;justify-self:end}
+  .srow.sdotted:has(>.tk-room) .sdots{grid-column:2}
+  .srow.sdotted:has(>.tk-room) .schev{grid-column:3}
+}

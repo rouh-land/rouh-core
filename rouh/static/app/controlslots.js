@@ -7,7 +7,7 @@
  * Another word is needed for the full history", which is History, at /control (`controlroom.js`
  * draws it with `RouhRoom.drawHistory`).
  *
- * - A slot is only ever put in by him: the + at the top, Option D, or "Put in Control room" in a
+ * - A slot is only ever put in by him: the Control room button on a chat or task, Option D, or "Put in Control room" in a
  *   run's or chat's menu. Nothing is put in by Rouh and nothing old shows up.
  * - Its state is worked out here from what the page already knows, read from no list: a slot is
  *   **your turn** when one of its chats is unread or one of its runs stopped and was not looked
@@ -20,10 +20,10 @@
  * - Every change goes to the server and comes back to every open tab (`control_slots`).
  */
 import { $, el } from 'app/helpers.js';
-import { goToAddress } from 'app/cards.js';
+import { goToAddress, taskPageFolder } from 'app/cards.js';
 import { chatById, CHATS } from 'app/chats.js';
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
-import { OBJ, threadName } from 'app/runs.js';
+import { OBJ, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
 import { navGroupShow } from 'app/navgroups.js';
 
@@ -331,6 +331,89 @@ var STARTED = false;
 function draw() {
   if (!STARTED) return;
   try { drawNow(); } catch (err) { console.warn('Control room: not drawn', err); }
+  try { drawHere(); } catch (err) { console.warn('Control room: its buttons not drawn', err); }
+}
+
+/* The Control room button where the work is: on the chat's head (`#chatRoomBtn`), and on a task's
+   page and each subtask card in the frame (`taskpage.js`, `.tk-room`). Petar, 13 December 2026:
+   "make it obvious from the chat and content that those can be added to control room." In no
+   slot it says "Control room +"; in one, it is that slot's tile, in its colour. */
+var HERE = { chat: '', frame: '' };
+
+/** The slot's look, for a button: its emoji, its colour as a colour, and its name. */
+function slotLook(slot) {
+  var colour = slot.colour || 'blue';
+  var c = getComputedStyle(document.documentElement).getPropertyValue('--crr-' + colour).trim();
+  if (!c) {
+    var probe = $('crRoom') || document.body;
+    c = getComputedStyle(probe).getPropertyValue('--crr-' + colour).trim();
+  }
+  return { slot: slot.id, emoji: slot.emoji || '📌', colour: colour, c: c,
+           name: slot.word || slotNow(slot).title };
+}
+
+function drawHere() {
+  var b = $('chatRoomBtn');
+  if (b) {
+    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
+    var chat = id ? chatById(id) : null;
+    var holder = id ? slotHolding('chat', id) : null;
+    var incog = document.body.classList.contains('chat-incognito');
+    var key = id + '|' + (chat ? 1 : 0) + (incog ? 'i' : '') + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
+    if (key !== HERE.chat) {
+      HERE.chat = key;
+      // Only on a chat Rouh lists: not one not started yet, nor an incognito one, which nothing keeps.
+      b.hidden = !chat || incog;
+      b.classList.toggle('held', !!holder);
+      var old = b.querySelector('.crr-tile');
+      if (old) old.remove();
+      // The chat's ⋯ says the same: put in, or in which slot it is.
+      var put = $('chatRoomPutBtn');
+      var putSaid = holder ? 'In ' + (holder.word || slotNow(holder).title) + ': open, change, move' : 'Put in Control room';
+      if (put && /** @type {any} */ (window).RouhMenu) /** @type {any} */ (window).RouhMenu.label(put, putSaid);
+      if (holder) {
+        var look = slotLook(holder);
+        b.insertBefore(tile(holder, 'small'), b.firstChild);
+        b.setAttribute('aria-label', 'In the Control room, in ' + look.emoji + ' ' + look.name
+          + '. Open, change, move or take it out');
+        b.title = 'In ' + look.emoji + ' ' + look.name + ': open the slot, change it, move it or take it out';
+      } else {
+        b.setAttribute('aria-label', 'Put this chat in the Control room');
+        b.title = 'Put this chat in the Control room';
+      }
+    }
+  }
+  frameTell(false);
+}
+
+/** What the task page in the frame is held in: its own folder '' and each subtask's under it. */
+function frameHeld() {
+  var folder = taskPageFolder();
+  if (!folder) return null;
+  /** @type {Record<string, any>} */
+  var held = {};
+  ROOM.slots.forEach(function (slot) {
+    (slot.items || []).forEach(function (it) {
+      if (it.kind !== 'task') return;
+      var f = String(/** @type {any} */ (it).folder || '');
+      if (!f) { var row = taskRow(it.ref); f = row ? String(row.folder || '') : ''; }
+      f = f.replace(/^\/+|\/+$/g, '');
+      if (f === folder) held[''] = slotLook(slot);
+      else if (f.indexOf(folder + '/') === 0) held[f.slice(folder.length + 1)] = slotLook(slot);
+    });
+  });
+  return held;
+}
+
+/** Tell the task page in the frame what is in the room; only when it changed, unless asked. */
+function frameTell(asked) {
+  var frame = tasksFrame();
+  var held = frame ? frameHeld() : null;
+  if (!frame || !held) { HERE.frame = ''; return; }
+  var said = JSON.stringify(held);
+  if (!asked && said === HERE.frame) return;
+  HERE.frame = said;
+  try { frame.contentWindow.postMessage({ type: 'rouh-room-held', held: held }, '*'); } catch (err) {}
 }
 
 function drawNow() {
@@ -638,8 +721,8 @@ function slotHolding(kind, ref) {
   return null;
 }
 
-/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null, said: string}} */
-var PUT = { what: null, colour: 'blue', back: null, said: '' };
+/** @type {{what: {kind: string, ref: string, title: string, folder?: string, emoji?: string}|null, colour: string, back: HTMLElement|null, said: string, held: number}} */
+var PUT = { what: null, colour: 'blue', back: null, said: '', held: 0 };
 
 /* The emoji of the box, kept on its button, which opens Rouh's own emoji picker. */
 function emojiOf(id) { return ($(id) && $(id).getAttribute('data-emoji')) || ''; }
@@ -695,6 +778,22 @@ function putOpen(what) {
   var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : 'This run');
   $('crPutWhat').textContent = title;
   var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
+  // Already in a slot: that slot first, to open, change or take out; another slot below moves it.
+  PUT.held = holder ? holder.id : 0;
+  $('crPutHeld').hidden = !holder;
+  $('crPutTitle').textContent = holder ? 'In the Control room' : 'Put in Control room';
+  if (holder) {
+    var heldTile = $('crPutHeldTile');
+    heldTile.textContent = '';
+    heldTile.appendChild(tile(holder));
+    var alone = (holder.items || []).length <= 1;
+    $('crPutHeldSaid').textContent = 'In ' + (holder.word || slotNow(holder).title) + ' now'
+      + (alone ? '' : ', with ' + ((holder.items || []).length - 1) + ' more');
+    // Done or Dropped is the whole slot's; with others in it, this one alone is taken out.
+    $('crPutHeldDone').hidden = !alone;
+    $('crPutHeldDropped').hidden = !alone;
+    $('crPutHeldOut').hidden = alone;
+  }
   // The slots already in the room come first, one press each: "We need the ability to add to a
   // previous tab that is already open." The one holding it already is said, not pressed.
   var into = $('crPutInto');
@@ -702,14 +801,8 @@ function putOpen(what) {
   $('crPutIntoWrap').hidden = !ROOM.slots.length || (ROOM.slots.length === 1 && !!holder);
   ROOM.slots.forEach(function (s) {
     var name = s.word || slotNow(s).title;
-    if (s === holder) {
-      var held = el('span', 'crr-into crr-into-now');
-      held.appendChild(tile(s, 'small'));
-      held.appendChild(el('span', 'crr-into-name', name));
-      held.appendChild(el('span', 'crr-into-tag', 'in it now'));
-      into.appendChild(held);
-      return;
-    }
+    // The slot it is in is the box's head already.
+    if (s === holder) return;
     var b = el('button', 'crr-into');
     b.type = 'button';
     b.setAttribute('data-slot', String(s.id));
@@ -738,11 +831,12 @@ function putOpen(what) {
   box.showModal();
   var more = into.scrollHeight > into.clientHeight + 1;
   into.classList.toggle('more', more);
-  $('crPutIntoHead').textContent = 'One press puts it in a slot you have' + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
+  $('crPutIntoHead').textContent = (holder ? 'Move it: one press puts it in another slot' : 'One press puts it in a slot you have')
+    + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
   // On a phone the keyboard would cover the slots to add to: the box opens with them in view, and
   // the word field takes the keyboard only when pressed.
   if (window.innerWidth >= 900) word.focus();
-  else /** @type {HTMLElement} */ (box.querySelector('.crr-into:not(.crr-into-now)') || $('crPutEmoji')).focus();
+  else /** @type {HTMLElement} */ (box.querySelector(holder ? '#crPutHeldOpen' : '.crr-into') || $('crPutEmoji')).focus();
 }
 
 function drawSwatches(host, picked, onPick) {
@@ -1025,7 +1119,7 @@ function drawHistory(host, showMap) {
     });
     if (!rows.length) {
       list.appendChild(el('li', 'crh-none', inRoom + out === 0
-        ? 'Nothing yet. Put a chat or a run in the Control room with the + at the top of the left column, or Option D.'
+        ? 'Nothing yet. Add a chat or task from its own page: the Control room button at its top. Or Option D.'
         : 'Nothing matches.'));
       return;
     }
@@ -1158,11 +1252,43 @@ function slotOf(node) {
     navGroupShow('control', true);
     var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
     if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
-    var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open') || $('crRoomAdd'));
+    var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open'));
     if (first) window.setTimeout(function () { first.focus(); }, 60);
   });
-  var add = $('crRoomAdd');
-  if (add) add.addEventListener('click', function () { putOpen(onScreen()); });
+  // The chat's own Control room button, on its head (`drawHere`): the Put in box, which says the
+  // slot it is in already, when it is in one.
+  var chatRoom = $('chatRoomBtn');
+  if (chatRoom) chatRoom.addEventListener('click', function () {
+    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
+    var chat = id ? chatById(id) : null;
+    putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
+  });
+  // The task page in the frame asks what is in the room when it loads (`taskpage.js`); only the
+  // frame Rouh put it in is answered.
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    var frame = tasksFrame();
+    if (!m || m.type !== 'rouh-room-ask' || !frame || e.source !== frame.contentWindow) return;
+    frameTell(true);
+  });
+  var putHeld = function (/** @type {string} */ id, /** @type {(slot: any) => void} */ fn) {
+    var b = $(id);
+    if (b) b.addEventListener('click', function () {
+      var slot = slotById(PUT.held);
+      putClose();
+      if (slot) fn(slot);
+    });
+  };
+  putHeld('crPutHeldOpen', function (slot) { openSlot(slot); });
+  putHeld('crPutHeldEdit', function (slot) { editOpen(slot); });
+  putHeld('crPutHeldDone', function (slot) { takeOut(slot, 'done'); });
+  putHeld('crPutHeldDropped', function (slot) { takeOut(slot, 'dropped'); });
+  putHeld('crPutHeldOut', function (slot) {
+    var what = PUT.what, it = what && (slot.items || []).filter(function (x) { return x.kind === what.kind && x.ref === what.ref; })[0];
+    if (!it) return;
+    post({ do: 'remove', item: it.id }).then(function (j) { toast(j.did || 'Taken out of the slot.'); })
+      .catch(function (err) { toast(err.message); });
+  });
   var menu = $('crMenu');
   if (menu) {
     menu.addEventListener('click', function (e) {

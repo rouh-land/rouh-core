@@ -391,3 +391,40 @@
   :root { --crr-row: 48px; }
   .crr-slots { max-height: 52vh; }
 }
+
+/* ---------------------------------------------------------------- the button where the work is */
+/* On a chat's head (`#chatRoomBtn`): "Control room +" while the chat is in no slot, that slot's
+   own tile once it is in one. Petar, 13 December 2026: "make it obvious from the chat and content
+   that those can be added to control room." */
+.crumb-act.crr-here {
+  width: auto; height: 32px; padding: 0 10px 0 8px; gap: 6px;
+  display: inline-flex; align-items: center;
+  border: 1px solid var(--line); border-radius: 9px;
+  font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  margin-right: 4px;
+}
+.crumb-act.crr-here[hidden] { display: none; }
+.crr-here-ic { flex: none; }
+.crr-here-plus { font-size: 15px; font-weight: 700; line-height: 1; color: var(--accent); }
+.crumb-act.crr-here.held { padding: 0 4px; border-color: transparent; }
+.crumb-act.crr-here.held:hover { background: var(--panel-2); }
+.crumb-act.crr-here.held :is(.crr-here-ic, .crr-here-w, .crr-here-plus) { display: none; }
+
+/* The Put in box, for one that is in a slot already: that slot, and what to do with it. */
+.crr-held { display: flex; flex-direction: column; gap: 10px; }
+.crr-held[hidden] { display: none; }
+.crr-held-head { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.crr-held-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.crr-held-acts .ctl { min-height: 44px; width: auto; flex: 0 0 auto; display: inline-flex; align-items: center; padding: 0 14px; }
+.crr-held-acts .ctl[hidden] { display: none; }
+.crr-head:has(.crr-sum:empty) { display: none; }
+/* On a phone the head is a row of round chips over the chat: the button is one more of them, a
+   pill with its words (a bare glyph was not read as the Control room, trial 1415), and the chat's
+   name gives up the room. Once it is in a slot it is that slot's tile, in a circle. */
+@media (max-width: 640px) {
+  .crumb-act.crr-here {
+    width: auto; height: var(--top-chip); padding: 0 11px 0 9px; gap: 5px; margin: 0;
+    border-radius: 999px; border: 1px solid var(--line);
+  }
+  .crumb-act.crr-here.held { width: var(--top-chip); padding: 0; justify-content: center; border-color: var(--line); }
+}

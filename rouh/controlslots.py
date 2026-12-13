@@ -231,7 +231,7 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
                                       word=_clean_word(word), created_at=now, touched_at=now)
     ControlItem.objects.create(slot=slot, org_id=org_id, user_id=user_id, kind=kind, ref=ref, title=title,
                                position=0, added_at=now, opened_at=now)
-    did = "Put in the Control room." + (f" It left {left}." if left else "")
+    did = "Added to the Control room." + (f" It left {left}." if left else "")
     return {"ok": True, "did": did, "slot": slot.id}
 
 
