@@ -50,6 +50,7 @@ var STYLE = [
   '.build-wait.finished .build-wait-now { -webkit-line-clamp: 3; line-clamp: 3; }',
   '.build-wait.asking .build-wait-now { -webkit-line-clamp: 4; line-clamp: 4; color: var(--text); }',
   '.build-wait-now b { color: var(--text); font-weight: 600; }',
+  '.build-wait-said { margin: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }',
   '@media (prefers-reduced-motion: no-preference) {',
   '  .build-wait:not(.asking) .build-wait-steps li.now::before { animation: buildWaitBreathe 1.6s ease-in-out infinite; }',
   '  @keyframes buildWaitBreathe { 50% { opacity: .45; } }',
@@ -211,7 +212,10 @@ function draw(box, id, tool, named) {
     ol.appendChild(li);
   });
   box.appendChild(ol);
-  var line = asking ? String(rec.asking || detail || 'It is waiting for you.') : detail;
+  // `asking` is a yes or no on a run's record (`runs.task_row`), and the question is its line: the
+  // card said "It asks: true" for every waiting run before 13 December 2026.
+  var asked = typeof rec.asking === 'string' ? rec.asking : '';
+  var line = asking ? String(asked || detail || 'It is waiting for you.') : detail;
   if (unchanged && stopped) {
     // Why, in its own words, and never its last command, which is not a reason.
     line = String(rec.ended_why || '').trim();
@@ -219,14 +223,40 @@ function draw(box, id, tool, named) {
       : 'It ended before it had saved any change.') + ' Nothing was changed.';
   }
   if (!line && !finished) line = status === 'starting' ? 'Getting its checkout ready' : 'Thinking about its next step';
+  // An ended or waiting run's report opens with its headline and its mark, as Rouh sends it to the
+  // phone (`job_phone.page_text`): "✅ Done: <title>". Petar, 13 December 2026, of a card whose line
+  // was only `**Needs you:** nothing.`: "The title and a missing and the emoji too".
+  var mark = finished ? '\u2705 Done' : stopped ? '\u23f9\ufe0f Stopped' : asking ? '\u26a0\ufe0f Needs you' : '';
+  line = plainLine(line, finished, !!mark);
+  if (mark) {
+    var said = el('p', 'build-wait-said', mark + ': ' + (title || 'this run'));
+    box.appendChild(said);
+  }
   if (line) {
     var now = el('p', 'build-wait-now');
-    now.appendChild(el('b', null, finished ? 'Said: ' : stopped ? 'Why: ' : asking ? 'It asks: ' : 'Now: '));
+    if (!mark) now.appendChild(el('b', null, 'Now: '));
     now.appendChild(document.createTextNode(line));
     now.title = line;
     box.appendChild(now);
   }
   if (unchanged && stopped && !rec.restarted_as) box.appendChild(againButton(id, title || 'that run'));
+}
+
+/** A run's line in plain words: never Markdown's raw stars, ticks or hashes. A finished run's
+ * "Needs you: nothing" is left out, because its headline says Done (`runs.said_of` does the same
+ * on the server for every run that ends from now on; this is for the ones already kept).
+ * @param {string} line @param {boolean} finished @param {boolean} marked */
+function plainLine(line, finished, marked) {
+  var out = String(line || '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+)/, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/(^|[^\w])[*_](?=\S)/g, '$1').replace(/(\S)[*_](?!\w)/g, '$1')
+    .replace(/\s+/g, ' ').trim();
+  if (finished && /^\W{0,4}needs you\W{0,4}:?\s*nothing\W*$/i.test(out)) return '';
+  // A report's own part label ("Result:", "Why:") says nothing under the card's headline.
+  if (marked) out = out.replace(/^(?:result|answer|why)\s*:\s*/i, '');
+  return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
 /** @type {Record<string, boolean>} the runs this page has already asked to start again */

@@ -818,9 +818,41 @@ def _one_line(run: Mapping[str, Any], state: str) -> str:
             return f"Lost: {said}"[:160]
         return (said[:1].upper() + said[1:])[:160]
     if ONE_WORD.get(state) in ("done", "idle"):
-        return next((line.strip() for line in str(run.get("last_message") or "").splitlines()
-                     if line.strip() and not line.strip().startswith("PAGE:")), "")[:160]
+        return said_of(str(run.get("last_message") or ""))[:160]
     return str(run.get("doing") or "")[:160]
+
+
+#: Markdown marks a run's report is written with, which a card's one plain line never shows:
+#: bold and italic stars and underscores, code ticks, a heading's hashes, a quote's or a bullet's mark.
+_MARKS = re.compile(r"\*\*|__|(?<!\w)[*_](?=\S)|(?<=\S)[*_](?!\w)|`")
+_LEAD = re.compile(r"^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+)")
+_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+#: A report's Needs you line when nothing waits on the person: its card's headline already says Done.
+_NEEDS_NOTHING = re.compile(r"^\W{0,4}needs you\W{0,4}:?\s*nothing\W*$", re.I)
+#: A report's part label at the front of a line, "Result:", which a one-line card does not need.
+_PART = re.compile(r"^(?:result|answer|why)\s*:\s*", re.I)
+
+
+def plain(line: str) -> str:
+    """One line of a report as plain words: its Markdown taken away, never shown as raw stars."""
+    out = _LINK.sub(r"\1", _LEAD.sub("", str(line or "")))
+    return " ".join(_MARKS.sub("", out).split())
+
+
+def said_of(report: str) -> str:
+    """What a finished run's card says under its headline: its report's first line that says
+    something, in plain words. Not the Rouh's own headline ("✅ Done: ..."), which the card draws
+    from the run's title, nor "Needs you: nothing", which that headline already says, nor a PAGE
+    line. Petar, 13 December 2026: the card said `**Needs you:** nothing.`, stars and all."""
+    for raw in str(report or "").splitlines():
+        if not raw.strip() or raw.strip().startswith("PAGE:"):
+            continue
+        line = plain(raw)
+        if not line or _NEEDS_NOTHING.match(line) or re.match(r"^\W{0,3}done\s*:", line, re.I):
+            continue
+        line = _PART.sub("", line)
+        return line[:1].upper() + line[1:]
+    return ""
 
 
 def _one_question(run: Mapping[str, Any], state: str) -> str | None:
