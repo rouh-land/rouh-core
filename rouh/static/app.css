@@ -14321,3 +14321,50 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .bright-undo-btn:hover { color: var(--text); }
 .bright-undo-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 @media (pointer: coarse) { .bright-undo-btn { min-height: 44px; } }
+
+/* Night 71 (`rouh/first_clear.py`): a word's meaning under it (plain_terms), where a screen is in
+   the menu (where_menu), Back to the screen before (screen_back), the kept screens at the top of the
+   menu (kept_menu), and Copy for help on an error notice (copy_error). The same quiet pills as
+   night 70's Keep and Link; on a touch screen each is a 44 px target. */
+.clear-term {
+  appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
+  cursor: help; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  text-decoration-color: var(--dim);
+}
+.clear-term:hover, .clear-term[aria-expanded="true"] { text-decoration-color: var(--accent); }
+.clear-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.clear-meaning {
+  display: block; margin: 6px 0 8px; padding: 8px 10px; border-radius: 8px;
+  font-size: 13px; line-height: 1.45; font-weight: 400; font-style: normal; text-transform: none; letter-spacing: normal;
+  color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+}
+.clear-where { padding: 0 16px 8px; }
+.clear-where-btn, .clear-back, .clear-copy {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 28px; padding: 0 10px; border-radius: 14px; font: inherit; font-size: 13px; line-height: 1.2;
+  color: var(--dim); background: var(--panel-2); border: 1px solid var(--line);
+  transition: color .15s ease, border-color .15s ease;
+}
+.clear-where-btn:hover, .clear-back:hover, .clear-copy:hover { color: var(--text); border-color: var(--dim); }
+.clear-where-btn:focus-visible, .clear-back:focus-visible, .clear-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.clear-back { flex: 0 1 auto; min-width: 0; margin-right: 8px; }
+.clear-back-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; }
+.clear-copy { margin-top: 8px; }
+@media (pointer: coarse) { .clear-where-btn, .clear-back, .clear-copy { min-height: 44px; } }
+@media (max-width: 520px) { .clear-back-name { max-width: 8em; } }
+/* The Kept group's rows are the menu's own rows (.sb-row); on a touch screen, 44 px each. */
+a.clear-kept-row { text-decoration: none; }
+.clear-kept-item { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.clear-kept-item > .clear-kept-row { flex: 1 1 auto; }
+.clear-kept-words { display: flex; flex-direction: column; min-width: 0; }
+.clear-kept-where { font-size: 11px; color: var(--dimmer, var(--dim)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clear-kept-x {
+  appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer;
+}
+.clear-kept-x:hover { background: var(--panel-2); color: var(--text); }
+.clear-kept-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) { .clear-kept-x { width: 44px; height: 44px; } }
+@media (pointer: coarse) { .clear-kept-row { min-height: 44px; } }
+.clear-lit { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--panel-2); }
+@media (prefers-reduced-motion: reduce) { .clear-where-btn, .clear-back, .clear-copy { transition: none; } }

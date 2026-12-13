@@ -4676,7 +4676,8 @@ function brightHeads() {
     if (k) {
       var kept = brightIsKept(brightBare(BRIGHT_AT.canvas));
       k.setAttribute('aria-pressed', kept ? 'true' : 'false');
-      k.title = kept ? 'Kept at the top of Search (' + brightSearchKey() + '). Press to stop keeping it.'
+      k.title = kept && clearOn('kept_menu') ? 'Kept: in the menu, under Kept. Press to stop keeping it.'
+        : kept ? 'Kept at the top of Search (' + brightSearchKey() + '). Press to stop keeping it.'
         : 'Keep this screen at the top of Search (' + brightSearchKey() + '), to find it again in one press';
       k.setAttribute('aria-label', kept ? 'Kept in Search. Stop keeping this screen' : 'Keep this screen in Search');
       var said = k.querySelector('.bright-said');
@@ -4708,7 +4709,10 @@ function brightKeepPress() {
       bar.insertBefore(told, bar.firstChild);
     }
     var t = told;
-    t.textContent = was ? 'No longer kept in Search' : (narrow() ? 'Kept: find it at the top of Search, in the menu' : 'Kept: it is at the top of Search, ' + brightSearchKey());
+    // With the Kept group in the menu (`rouh/first_clear.py`, kept_menu) it is found there, by the same star.
+    t.textContent = clearOn('kept_menu')
+      ? (was ? 'No longer kept' : 'Kept: open the menu, then Kept')
+      : was ? 'No longer kept in Search' : (narrow() ? 'Kept: find it at the top of Search, in the menu' : 'Kept: it is at the top of Search, ' + brightSearchKey());
     // It stays until the screen changes, so it is still there once anything laid over it is closed.
     t.hidden = false;
     t.dataset.on = BRIGHT_AT.canvas;
@@ -4890,4 +4894,653 @@ addrWhenShown(function (want, canvas, name) {
   window.setTimeout(brightHeads, 60);
   if (changed) brightSpot(canvas);
   [600, 1500, 3000].forEach(function (ms) { window.setTimeout(brightUnsaved, ms); });
+});
+
+/* ---------- night 71: rouh/first_clear.py ----------
+
+   Eight more genes for somebody's first hours, most of them from what testers tripped on: the
+   floating buttons over a screen's last lines, a row that opened out of sight, words they did not
+   know, a screen they could not find again in the menu. What they remember is kept in this
+   device's browser (localStorage), never in the database, and every read and write is wrapped. */
+
+/** @type {{on: string[]}} */
+var CLEAR = (function () {
+  try {
+    var node = document.getElementById('rouhFirstClear');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function clearOn(name) { return CLEAR.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function clearUsed(name, event, detail) {
+  gentleFetch('/api/first-clear', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** What is beside the chat now, as the bar last settled. */
+var CLEAR_AT = { canvas: '', name: '', since: 0 };
+
+/** The screen beside the chat that is in sight, if one is. @returns {HTMLElement | null} */
+function clearLayer() {
+  var layers = document.querySelectorAll('.canvas-layer');
+  for (var i = 0; i < layers.length; i++) {
+    var l = /** @type {HTMLElement} */ (layers[i]);
+    if (l.offsetParent !== null && l.getClientRects().length) return l;
+  }
+  return null;
+}
+
+/** The parts of a screen that scroll. @param {HTMLElement} layer @returns {HTMLElement[]} */
+function clearScrollers(layer) {
+  var out = /** @type {HTMLElement[]} */ ([]);
+  var all = [layer].concat(/** @type {HTMLElement[]} */ (Array.prototype.slice.call(layer.querySelectorAll('*'))));
+  for (var i = 0; i < all.length && out.length < 6; i++) {
+    var e = all[i];
+    if (e.scrollHeight <= e.clientHeight + 4 || e.clientHeight < 120) continue;
+    var oy = getComputedStyle(e).overflowY;
+    if (oy === 'auto' || oy === 'scroll') out.push(e);
+  }
+  return out;
+}
+
+/* clear_bottom: nothing floats over a screen's last lines. */
+
+/** How far the floating menu circle and the cost chip reach up into a scroller's bottom.
+    @param {HTMLElement} sc */
+function clearOverlap(sc) {
+  var box = sc.getBoundingClientRect(), reach = 0;
+  ['orbBox', 'orbCost'].forEach(function (id) {
+    var f = $(id);
+    if (!f || !f.getClientRects().length || getComputedStyle(f).visibility === 'hidden') return;
+    var r = f.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    if (r.right <= box.left || r.left >= box.right || r.top >= box.bottom || r.bottom <= box.top) return;
+    reach = Math.max(reach, box.bottom - r.top);
+  });
+  return reach > 0 ? Math.ceil(reach + 12) : 0;
+}
+
+function clearRoom() {
+  if (!clearOn('clear_bottom')) return;
+  var layer = clearLayer();
+  if (!layer) return;
+  clearScrollers(layer).forEach(function (sc) {
+    var had = sc.dataset.clearPad;
+    if (had === undefined) {
+      had = String(parseFloat(getComputedStyle(sc).paddingBottom) || 0);
+      sc.dataset.clearPad = had;
+    }
+    var room = clearOverlap(sc);
+    var want = Math.max(Number(had), room);
+    var now = parseFloat(sc.style.paddingBottom || '') || Number(had);
+    if (Math.abs(now - want) >= 2) sc.style.paddingBottom = want + 'px';
+    sc.dataset.clearRoom = String(room);
+    if (!sc.dataset.clearHeard) {
+      sc.dataset.clearHeard = '1';
+      sc.addEventListener('scroll', function () {
+        // The use: the last lines read where the floating buttons would have covered them.
+        if (Number(sc.dataset.clearRoom || 0) <= 0 || CLEAR_ROOM_TOLD[CLEAR_AT.canvas]) return;
+        if (sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4) return;
+        CLEAR_ROOM_TOLD[CLEAR_AT.canvas] = true;
+        clearUsed('clear_bottom', 'read_end', CLEAR_AT.name || CLEAR_AT.canvas);
+      }, { passive: true });
+    }
+  });
+}
+/** @type {Record<string, boolean>} */
+var CLEAR_ROOM_TOLD = {};
+
+/* opened_in_view: a part you open comes into view. */
+
+/** The part opened, brought into sight in the scroller it is in, never past what was pressed to
+    open it. @param {Element} part @param {Element} [pressed] */
+function clearIntoView(part, pressed) {
+  if (!clearOn('opened_in_view') || !(part instanceof HTMLElement)) return;
+  var layer = part.closest('.canvas-layer');
+  if (!layer) return;
+  window.setTimeout(function () {
+    var sc = /** @type {HTMLElement | null} */ (null);
+    for (var p = part.parentElement; p && p !== layer.parentElement; p = p.parentElement) {
+      if (p.scrollHeight > p.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(p).overflowY)) { sc = p; break; }
+    }
+    if (!sc) return;
+    var view = sc.getBoundingClientRect(), r = part.getBoundingClientRect();
+    var bottom = view.bottom - (Number(sc.dataset.clearRoom || 0) || clearOverlap(sc));
+    if (r.bottom <= bottom - 4) return;
+    // As far as shows the whole of it, and never so far that its own top goes out of sight.
+    var by = Math.min(r.bottom - bottom + 16, r.top - view.top - 8);
+    if (pressed && pressed.isConnected) by = Math.min(by, pressed.getBoundingClientRect().top - view.top - 8);
+    if (by < 24) return;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sc.scrollBy({ top: by, behavior: still ? 'auto' : 'smooth' });
+    clearUsed('opened_in_view', 'shown', CLEAR_AT.name || CLEAR_AT.canvas);
+  }, 80);
+}
+
+document.addEventListener('toggle', function (e) {
+  var d = e.target;
+  if (d instanceof HTMLDetailsElement && d.open) clearIntoView(d);
+}, true);
+
+document.addEventListener('click', function (e) {
+  if (!clearOn('opened_in_view')) return;
+  var t = e.target instanceof Element ? e.target.closest('[aria-expanded]') : null;
+  if (!t || !t.closest('.canvas-layer') || t.closest('.run-head, summary')) return;
+  var pressed = t, layer = t.closest('.canvas-layer');
+  var said = (pressed.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  window.setTimeout(function () {
+    // A list drawn again on the press has a new button for the same row: found by its words.
+    var b = pressed;
+    if (!b.isConnected && layer) {
+      var again = Array.prototype.filter.call(layer.querySelectorAll('[aria-expanded="true"]'), function (/** @type {Element} */ e) {
+        return (e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40) === said;
+      });
+      if (!again.length) return;
+      b = again[0];
+    }
+    if (b.getAttribute('aria-expanded') !== 'true') return;
+    var id = b.getAttribute('aria-controls');
+    var part = id ? document.getElementById(id) : null;
+    clearIntoView(part || b.closest('li, tr, .card, section, [class*="row"]') || b, b);
+  }, 150);
+}, true);
+
+/* plain_terms: words a newcomer may not know, explained where they are. */
+
+/** @type {[RegExp, string, string][]} the word as it is found, its name, and its meaning */
+var CLEAR_TERMS = [
+  [/\bAPI keys?\b/i, 'API key', 'A long secret code that lets Rouh use a service on your account. Keep it private, like a password.'],
+  [/\b(?:access |refresh )?tokens?\b/i, 'token', 'A secret code a service gives Rouh, so it can act for you without your password.'],
+  [/\bOAuth\b/, 'OAuth', 'The usual way to let one app use another account for you: you sign in on the service\'s own page and press Allow.'],
+  [/\bMCP\b/, 'MCP', 'A standard way of plugging tools into an AI assistant, so it can reach a service such as your files or a calendar.'],
+  [/\bwebhooks?\b/i, 'webhook', 'An address a service calls by itself to tell Rouh that something happened, so Rouh need not keep asking.'],
+  [/\bSynapse\b/, 'Synapse', 'Rouh\'s memory of your work: the mail, meetings, documents and chats it has read, so it can find them again.'],
+  [/\bgenes?\b/i, 'gene', 'One of Rouh\'s abilities. Each can be turned on or off by itself, in Evolution.'],
+  [/\bworktrees?\b/i, 'worktree', 'A separate copy of the code that one job works in, so two jobs never change the same files.'],
+  [/\bcommits?\b/i, 'commit', 'A saved change to the code, with a note of what changed and why.'],
+  [/\bdeploy(?:s|ed)?\b/i, 'deploy', 'Putting a new version of Rouh live, so it is the one people use.'],
+  [/\brepository\b/i, 'repository', 'The folder of code and its whole history.'],
+  [/\bLLMs?\b/, 'LLM', 'A large language model: the kind of AI that reads and writes text, such as Claude or GPT.'],
+  [/\bheadless\b/i, 'headless', 'A browser running with no window on any screen, for work nobody watches.'],
+  [/\bCLI\b/, 'CLI', 'A program used by typing commands rather than pressing buttons.'],
+  [/\bSSH\b/, 'SSH', 'A safe way to reach another computer over the internet and run commands on it.'],
+  [/\bDNS\b/, 'DNS', 'The internet\'s address book: it turns a name like example.com into the number of a computer.'],
+  [/\b(?:2FA|two-factor)\b/i, 'two-factor', 'A second check when you sign in, such as a code sent to your phone.'],
+  [/\bpasskeys?\b/i, 'passkey', 'A way to sign in with your face, your finger or your phone instead of a password.'],
+  [/\bClockwork\b/, 'Clockwork', 'Rouh\'s list of jobs that run by themselves at set times.'],
+  [/\b(?:CalDAV|CardDAV)\b/, 'CalDAV', 'The standard ways calendars (CalDAV) and contacts (CardDAV) are shared between apps, as iCloud does.'],
+  [/\bIMAP\b/, 'IMAP', 'The standard way a mail app reads a mailbox.'],
+  [/\bJSON\b/, 'JSON', 'Plain text laid out so that programs can read it: names and their values, in braces.'],
+  [/\blocalhost\b|\b127\.0\.0\.1\b/, 'localhost', 'This same computer. Another device, such as your phone, cannot reach an address that says it.']
+];
+
+/** Where a word is never underlined: what is pressed or typed, code, and Rouh's own heads. */
+var CLEAR_SKIP = 'a, button, input, textarea, select, option, label, summary, code, pre, kbd, samp, script, style, svg, '
+  + '[contenteditable], .run-head, .clear-term, .clear-meaning, .nt-card, .cm-editor, .ProseMirror, dialog, [role="button"], [role="menu"]';
+
+function clearTerms() {
+  if (!clearOn('plain_terms')) return;
+  var layer = clearLayer();
+  if (!layer) return;
+  /** @type {Record<string, boolean>} */
+  var done = {};
+  Array.prototype.forEach.call(layer.querySelectorAll('.clear-term'), function (/** @type {HTMLElement} */ b) {
+    done[b.dataset.term || ''] = true;
+  });
+  if (Object.keys(done).length >= CLEAR_TERMS.length) return;
+  var walk = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+  var texts = /** @type {Text[]} */ ([]);
+  for (var n = walk.nextNode(); n && texts.length < 4000; n = walk.nextNode()) {
+    var t = /** @type {Text} */ (n);
+    if (!t.data || t.data.length < 3 || !t.parentElement || t.parentElement.closest(CLEAR_SKIP)) continue;
+    texts.push(t);
+  }
+  var made = 0;
+  for (var i = 0; i < texts.length && made < 12; i++) {
+    var text = texts[i], parent = text.parentElement;
+    if (!parent || !parent.getClientRects().length) continue;
+    for (var k = 0; k < CLEAR_TERMS.length; k++) {
+      var term = CLEAR_TERMS[k];
+      if (done[term[1]]) continue;
+      var m = term[0].exec(text.data);
+      if (!m) continue;
+      done[term[1]] = true;
+      made++;
+      var word = text.splitText(m.index);
+      word.splitText(m[0].length);
+      var b = el('button', 'clear-term', m[0]);
+      b.type = 'button';
+      b.dataset.term = term[1];
+      b.setAttribute('aria-expanded', 'false');
+      b.title = 'What "' + m[0] + '" means';
+      word.replaceWith(b);
+      break;
+    }
+  }
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target instanceof Element ? e.target.closest('.clear-term') : null;
+  if (!b || !(b instanceof HTMLElement)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  var open = b.getAttribute('aria-expanded') === 'true';
+  var said = b.getAttribute('aria-controls') ? document.getElementById(b.getAttribute('aria-controls') || '') : null;
+  if (open) {
+    b.setAttribute('aria-expanded', 'false');
+    if (said) said.remove();
+    return;
+  }
+  var name = b.dataset.term || '';
+  var meant = '';
+  CLEAR_TERMS.forEach(function (t) { if (t[1] === name) meant = t[2]; });
+  if (!meant) return;
+  // A key or a token on a card about one service says which: "Here, for Google Gemini."
+  if (name === 'API key' || name === 'token') {
+    var card = b.closest('section, article, .card, [class*="card"], li, fieldset');
+    for (var up = card; up && !up.classList.contains('canvas-layer'); up = up.parentElement) {
+      var h = up.querySelector('h2, h3, h4');
+      var hw = h ? (h.textContent || '').trim() : '';
+      if (hw && hw.length <= 40 && !/keys?$/i.test(hw)) { meant += ' Here, the one for ' + hw + '.'; break; }
+    }
+  }
+  var line = el('span', 'clear-meaning', meant);
+  line.setAttribute('role', 'note');
+  line.id = 'clearMeaning-' + name.replace(/\W+/g, '-');
+  b.setAttribute('aria-controls', line.id);
+  b.setAttribute('aria-expanded', 'true');
+  // At the end of the paragraph or the item the word is in, so its sentence is never cut in two.
+  var block = /** @type {Element | null} */ (b.parentElement);
+  while (block && !/^(block|list-item|table-cell|flex|grid)$/.test(getComputedStyle(block).display)) block = block.parentElement;
+  if (block && !block.classList.contains('canvas-layer')) block.appendChild(line);
+  else b.after(line);
+  clearUsed('plain_terms', 'meant', name);
+}, true);
+
+/* where_menu: where a screen is in the menu, over it. */
+
+/** The last press in the menu, so a screen opened from it is not told where it is. */
+var CLEAR_MENU_AT = 0;
+document.addEventListener('pointerdown', function (e) {
+  if (e.target instanceof Element && e.target.closest('#sbGo, #sbTabs')) CLEAR_MENU_AT = Date.now();
+}, true);
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.closest('#sbGo')) CLEAR_MENU_AT = Date.now();
+}, true);
+
+/** The menu's row for an address, its group and the group's name. @param {string} path */
+function clearMenuRow(path) {
+  path = String(path || '').split('?')[0].split('#')[0].replace(/\/+$/, '');
+  if (!path) return null;
+  var rows = document.querySelectorAll('#sbGo [data-nav][href]'), best = null, len = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i].getAttribute('href') || '';
+    if (r && r !== '/' && (path === r || path.indexOf(r + '/') === 0) && r.length > len) { best = rows[i]; len = r.length; }
+  }
+  if (!best) return null;
+  var panel = best.closest('[id^="navGroup-"]');
+  var group = panel ? String(panel.id).slice('navGroup-'.length) : '';
+  var tab = $('navTab-' + group);
+  var gname = tab ? ((tab.querySelector('.sb-tab-name') || tab).textContent || '').trim() : '';
+  var rname = ((best.querySelector('.sb-row-name') || best).textContent || '').trim();
+  if (!group || !gname || !rname) return null;
+  return { row: /** @type {HTMLElement} */ (best), group: group, gname: gname, rname: rname, href: best.getAttribute('href') || '' };
+}
+
+/** @param {string} href */
+function clearMenuKnown(href) { return brightRead('rouh.clearMenuKnown', []).indexOf(href) >= 0; }
+
+/** @param {string} href */
+function clearMenuLearnt(href) {
+  var known = brightRead('rouh.clearMenuKnown', []).filter(function (/** @type {string} */ h) { return h !== href; });
+  known.unshift(href);
+  brightWrite('rouh.clearMenuKnown', known.slice(0, 60));
+}
+
+/** @param {boolean} fromMenu */
+function clearWhere(fromMenu) {
+  var layer = clearLayer();
+  Array.prototype.forEach.call(document.querySelectorAll('.clear-where'), function (/** @type {HTMLElement} */ w) {
+    if (!layer || !layer.contains(w) || w.dataset.on !== CLEAR_AT.canvas) w.remove();
+  });
+  if (!clearOn('where_menu') || !layer || !CLEAR_AT.canvas) return;
+  var head = layer.querySelector('.run-head');
+  if (!head || layer.querySelector('.clear-where')) return;
+  var found = clearMenuRow(CLEAR_AT.canvas);
+  if (!found) return;
+  if (fromMenu || Date.now() - CLEAR_MENU_AT < 2500) { clearMenuLearnt(found.href); return; }
+  if (clearMenuKnown(found.href)) return;
+  var line = el('div', 'clear-where');
+  line.dataset.on = CLEAR_AT.canvas;
+  var b = el('button', 'clear-where-btn');
+  b.type = 'button';
+  b.appendChild(gentleIcon('M4 6h16M4 12h16M4 18h16'));
+  b.appendChild(el('span', '', 'In the menu: ' + found.gname + ', ' + found.rname));
+  b.setAttribute('aria-label', 'Show where this screen is in the menu: ' + found.gname + ', ' + found.rname);
+  b.title = 'Open the menu where this screen is, to find it there next time';
+  var f = found;
+  b.addEventListener('click', function () {
+    var tab = $('navTab-' + f.group);
+    if (tab) /** @type {HTMLElement} */ (tab).click();
+    sbSet(true);
+    window.setTimeout(function () {
+      f.row.classList.add('clear-lit');
+      try { f.row.scrollIntoView({ block: 'nearest' }); } catch (err) {}
+      try { f.row.focus({ preventScroll: true }); } catch (err) {}
+      window.setTimeout(function () { f.row.classList.remove('clear-lit'); }, 2400);
+    }, 120);
+    clearMenuLearnt(f.href);
+    line.remove();
+    clearUsed('where_menu', 'found', f.gname + ', ' + f.rname);
+  });
+  line.appendChild(b);
+  head.after(line);
+}
+
+/* screen_back: back to the screen before. */
+
+/** @type {{p: string, n: string, at: number}[]} */
+var CLEAR_TRAIL = [];
+var CLEAR_GOING_BACK = false;
+
+function clearBackBtn() {
+  var layer = clearLayer();
+  Array.prototype.forEach.call(document.querySelectorAll('.clear-back'), function (/** @type {HTMLElement} */ b) {
+    if (!layer || !layer.contains(b) || b.dataset.on !== CLEAR_AT.canvas) b.remove();
+  });
+  if (!clearOn('screen_back') || !layer || !CLEAR_AT.canvas) return;
+  var head = layer.querySelector('.run-head');
+  if (!head || head.querySelector('.clear-back')) return;
+  var before = CLEAR_TRAIL[CLEAR_TRAIL.length - 1];
+  if (!before || Date.now() - before.at > 30 * 60 * 1000) return;
+  // Two addresses of one screen (the Guide's front and its path) are not a screen before.
+  if (before.n && before.n === CLEAR_AT.name) return;
+  // A screen with a Back of its own (Settings' way back to Anatomy) keeps only its own.
+  var own = head.querySelector('.settings-back, [aria-label^="Back"]');
+  if (own && /** @type {HTMLElement} */ (own).getClientRects().length) return;
+  var b = el('button', 'clear-back');
+  b.type = 'button';
+  b.dataset.on = CLEAR_AT.canvas;
+  b.appendChild(gentleIcon('M15 6l-6 6 6 6'));
+  var name = String(before.n || 'the screen before').slice(0, 40);
+  b.appendChild(el('span', 'clear-back-name', name));
+  b.setAttribute('aria-label', 'Back to ' + name);
+  b.title = 'Back to ' + name;
+  b.addEventListener('click', function () {
+    var to = CLEAR_TRAIL.pop();
+    if (!to) return;
+    CLEAR_GOING_BACK = true;
+    if (!goToAddress(to.p)) { CLEAR_GOING_BACK = false; return; }
+    clearUsed('screen_back', 'back', to.n || to.p);
+  });
+  head.insertBefore(b, head.firstChild);
+}
+
+/* kept_menu: your kept screens, in the menu (the ones Keep keeps, `rouh/first_bright.py`). */
+
+/* A group of the menu's own, Kept, last on its rail of groups: the rail has room for it, so it
+   takes nothing from the Control room above it on a phone. The rail's own handler picks it, as it
+   picks every group (app/navgroups.js, by its data-group). */
+function clearKeptMenu() {
+  var rail = $('sbTabs'), groups = $('sbGo');
+  if (!rail || !groups) return;
+  var tab = $('navTab-kept'), panel = $('navGroup-kept');
+  var kept = clearOn('kept_menu') ? brightRead('rouh.brightKept', []).filter(function (/** @type {any} */ k) {
+    return k && k.p;
+  }).slice(0, 8) : [];
+  if (!kept.length) {
+    if (tab && tab.getAttribute('aria-selected') === 'true') {
+      var now = $('navTab-now');
+      if (now) /** @type {HTMLElement} */ (now).click();
+    }
+    if (tab) tab.remove();
+    if (panel) panel.remove();
+    return;
+  }
+  if (!tab) {
+    tab = el('button', 'sb-tab');
+    tab.id = 'navTab-kept';
+    tab.setAttribute('type', 'button');
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('data-group', 'kept');
+    tab.setAttribute('aria-controls', 'navGroup-kept');
+    tab.setAttribute('aria-selected', 'false');
+    tab.tabIndex = -1;
+    var glyph = gentleIcon('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z');
+    glyph.setAttribute('width', '20');
+    glyph.setAttribute('height', '20');
+    glyph.setAttribute('class', 'sb-tab-glyph');
+    tab.appendChild(glyph);
+    tab.appendChild(el('span', 'sb-tab-name', 'Kept'));
+    tab.title = 'The screens you kept with Keep';
+    rail.appendChild(tab);
+  }
+  if (!panel) {
+    panel = el('div', 'sb-does sb-group clear-kept');
+    panel.id = 'navGroup-kept';
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('data-group', 'kept');
+    panel.setAttribute('aria-labelledby', 'navTab-kept');
+    if (tab.getAttribute('aria-selected') !== 'true') {
+      panel.setAttribute('data-off', '');
+      panel.setAttribute('inert', '');
+    }
+    groups.appendChild(panel);
+  }
+  var sig = JSON.stringify(kept);
+  if (panel.dataset.sig === sig) return;
+  panel.dataset.sig = sig;
+  panel.textContent = '';
+  kept.forEach(function (/** @type {any} */ k) {
+    var item = el('div', 'clear-kept-item');
+    var a = /** @type {HTMLAnchorElement} */ (el('a', 'sb-row sb-do clear-kept-row'));
+    a.href = String(k.p);
+    a.title = String(k.n || k.p);
+    a.appendChild(gentleIcon('M3 5h18v14H3z|M3 9h18'));
+    var words = el('span', 'clear-kept-words');
+    words.appendChild(el('span', 'sb-row-name', String(k.n || k.p)));
+    // Where it lives in the rest of the menu, when it has a row there.
+    var home = clearMenuRow(String(k.p));
+    if (home) words.appendChild(el('span', 'clear-kept-where', home.gname + ', ' + home.rname));
+    a.appendChild(words);
+    a.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      if (SB.size !== 'wide') sbSet(false);
+      goToAddress(String(k.p));
+      clearUsed('kept_menu', 'opened', String(k.n || k.p));
+    });
+    var x = el('button', 'clear-kept-x');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Stop keeping ' + String(k.n || k.p));
+    x.title = 'Stop keeping this screen';
+    x.appendChild(gentleIcon('M6 6l12 12M18 6L6 18'));
+    x.addEventListener('click', function () {
+      brightWrite('rouh.brightKept', brightRead('rouh.brightKept', []).filter(function (/** @type {any} */ o) {
+        return o && o.p !== k.p;
+      }));
+      clearKeptMenu();
+      try { brightHeads(); } catch (err) {}
+      var left = $('navGroup-kept');
+      var first = left ? left.querySelector('a') : null;
+      if (first) /** @type {HTMLElement} */ (first).focus();
+    });
+    item.appendChild(a);
+    item.appendChild(x);
+    /** @type {HTMLElement} */ (panel).appendChild(item);
+  });
+}
+window.addEventListener('storage', function (e) { if (e.key === 'rouh.brightKept') clearKeptMenu(); });
+document.addEventListener('click', function (e) {
+  // Keep pressed in a screen's head: the menu's list follows at once.
+  if (e.target instanceof Element && e.target.closest('.bright-keep')) window.setTimeout(clearKeptMenu, 50);
+});
+try { clearKeptMenu(); } catch (err) {}
+
+/* swipe_close: pull a screen down to go back to the chat, on a phone. On a phone a screen is not
+   closed by a cross (it has none there) but put aside for the chat by the button at the top right
+   (#canvasToggle, "Back to the chat"), which keeps it open behind; the pull presses that. */
+
+var CLEAR_PULL = { y: 0, x: 0, dy: 0, layer: /** @type {HTMLElement | null} */ (null), x_btn: /** @type {HTMLElement | null} */ (null) };
+
+document.addEventListener('touchstart', function (e) {
+  CLEAR_PULL.layer = null;
+  if (!clearOn('swipe_close') || !narrow() || e.touches.length !== 1) return;
+  var t = e.target instanceof Element ? e.target : null;
+  var head = t ? t.closest('.canvas-layer .run-head') : null;
+  if (!head || (t && t.closest('button, a, input, textarea, select, [contenteditable]'))) return;
+  var x = /** @type {HTMLElement | null} */ (head.querySelector(':scope > .layer-x'));
+  if (!x || !x.getClientRects().length) {
+    var toggle = $('canvasToggle');
+    x = toggle && toggle.getAttribute('aria-expanded') === 'true' && toggle.getClientRects().length ? /** @type {HTMLElement} */ (toggle) : null;
+  }
+  if (!x) return;
+  CLEAR_PULL = { y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0,
+    layer: /** @type {HTMLElement} */ (head.closest('.canvas-layer')), x_btn: x };
+}, { passive: true, capture: true });
+
+document.addEventListener('touchmove', function (e) {
+  var layer = CLEAR_PULL.layer;
+  if (!layer) return;
+  var dy = e.touches[0].clientY - CLEAR_PULL.y, dx = Math.abs(e.touches[0].clientX - CLEAR_PULL.x);
+  if (dx > 40 && dx > dy) { layer.style.transform = ''; CLEAR_PULL.layer = null; return; }
+  CLEAR_PULL.dy = Math.max(0, dy);
+  layer.style.transition = 'none';
+  layer.style.transform = CLEAR_PULL.dy ? 'translateY(' + Math.round(CLEAR_PULL.dy * 0.5) + 'px)' : '';
+}, { passive: true, capture: true });
+
+function clearPullEnd() {
+  var layer = CLEAR_PULL.layer, x = CLEAR_PULL.x_btn, dy = CLEAR_PULL.dy;
+  CLEAR_PULL.layer = null;
+  if (!layer) return;
+  layer.style.transition = '';
+  layer.style.transform = '';
+  if (dy < 90 || !x) return;
+  x.click();
+  clearUsed('swipe_close', 'closed', CLEAR_AT.name || CLEAR_AT.canvas);
+}
+document.addEventListener('touchend', clearPullEnd, { passive: true, capture: true });
+document.addEventListener('touchcancel', function () {
+  if (CLEAR_PULL.layer) { CLEAR_PULL.layer.style.transform = ''; CLEAR_PULL.layer.style.transition = ''; }
+  CLEAR_PULL.layer = null;
+}, { passive: true, capture: true });
+
+/* copy_error: copy what went wrong, for whoever helps you. */
+
+/** An error said in plain words (`rouh/first_fond.py`, plain_errors) keeps its exact words here, by
+    its plain title, so whoever helps is given those too. @type {Record<string, string>} */
+var CLEAR_EXACT = {};
+var CLEAR_WRAPPED = new WeakSet();
+function clearExactHook() {
+  var f = ON_WORDS.plain;
+  if (!f || CLEAR_WRAPPED.has(f)) return;
+  var plainer = f;
+  /** @param {string} title @param {string} body */
+  var wrapped = function (title, body) {
+    var r = plainer(title, body);
+    if (r && clearOn('copy_error')) CLEAR_EXACT[r.title] = String(title || '') + (body ? '\n' + body : '');
+    return r;
+  };
+  CLEAR_WRAPPED.add(wrapped);
+  ON_WORDS.plain = wrapped;
+}
+if (clearOn('copy_error')) [0, 1000, 4000].forEach(function (ms) { window.setTimeout(clearExactHook, ms); });
+
+/** @param {HTMLElement} card */
+function clearErrorText(card) {
+  var title = ((card.querySelector('.nt-title') || {}).textContent || '').trim();
+  var body = ((card.querySelector('.nt-body') || {}).textContent || '').trim();
+  var when = card.querySelector('time');
+  var at = when ? new Date(when.getAttribute('datetime') || '').toLocaleString() : new Date().toLocaleString();
+  var rev = (($('verRev') || {}).textContent || '').trim();
+  var lines = ['What went wrong in Rouh: ' + title];
+  if (body) lines.push(body);
+  if (CLEAR_EXACT[title] && body.indexOf(CLEAR_EXACT[title].split('\n')[0]) < 0) lines.push('Its exact words: ' + CLEAR_EXACT[title]);
+  lines.push('Screen: ' + location.origin + location.pathname + (CLEAR_AT.name ? ' (' + CLEAR_AT.name + ')' : ''));
+  lines.push('When: ' + at);
+  if (rev) lines.push('Rouh version: ' + rev);
+  lines.push('Browser: ' + String(navigator.userAgent || '').slice(0, 160));
+  return lines.join('\n');
+}
+
+function clearErrors() {
+  if (!clearOn('copy_error')) return;
+  Array.prototype.forEach.call(document.querySelectorAll('.nt-card[data-tone="error"]'), function (/** @type {HTMLElement} */ card) {
+    var main = card.querySelector('.nt-main');
+    if (!main || main.querySelector('.clear-copy')) return;
+    var b = el('button', 'clear-copy');
+    b.type = 'button';
+    b.appendChild(gentleIcon('M9 9h10v10H9z|M5 15V5h10'));
+    var said = el('span', '', 'Copy for help');
+    b.appendChild(said);
+    b.title = 'Copy what went wrong, to paste into a message to whoever helps you with Rouh';
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var text = clearErrorText(card);
+      /** @param {boolean} ok */
+      function done(ok) {
+        said.textContent = ok ? 'Copied: paste it into a message' : 'Not copied: your browser said no';
+        if (ok) clearUsed('copy_error', 'copied', ((card.querySelector('.nt-title') || {}).textContent || '').slice(0, 80));
+        window.setTimeout(function () { said.textContent = 'Copy for help'; }, 4000);
+      }
+      try {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(brightCopyOld(text)); });
+      } catch (err) { done(brightCopyOld(text)); }
+    });
+    b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    main.appendChild(b);
+  });
+}
+
+/* What the page does for them, as it changes. */
+
+var CLEAR_TICK = 0;
+function clearSoon() {
+  if (CLEAR_TICK || !CLEAR.on.length) return;
+  CLEAR_TICK = window.setTimeout(function () {
+    CLEAR_TICK = 0;
+    try { clearRoom(); } catch (err) {}
+    try { clearTerms(); } catch (err) {}
+    try { clearErrors(); } catch (err) {}
+    try { clearWhere(false); } catch (err) {}
+    try { clearBackBtn(); } catch (err) {}
+  }, 250);
+}
+
+if (CLEAR.on.length && window.MutationObserver) {
+  new MutationObserver(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i].target;
+      // Its own words, put in or taken out, are not a change to answer.
+      if (t instanceof Element && t.closest('.clear-term, .clear-meaning, .clear-where, .clear-back, .clear-copy, #clearKept')) continue;
+      clearSoon();
+      return;
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', clearSoon);
+}
+
+addrWhenShown(function (want, canvas, name) {
+  if (!CLEAR.on.length) return;
+  var changed = canvas !== CLEAR_AT.canvas;
+  if (changed && clearOn('screen_back')) {
+    if (CLEAR_GOING_BACK) CLEAR_GOING_BACK = false;
+    else if (CLEAR_AT.canvas && canvas && brightBare(canvas) !== brightBare(CLEAR_AT.canvas) && name !== CLEAR_AT.name) {
+      CLEAR_TRAIL.push({ p: CLEAR_AT.canvas, n: CLEAR_AT.name, at: Date.now() });
+      if (CLEAR_TRAIL.length > 10) CLEAR_TRAIL.shift();
+    } else if (!canvas) CLEAR_TRAIL = [];
+  }
+  CLEAR_AT = { canvas: canvas, name: name, since: changed ? Date.now() : CLEAR_AT.since };
+  var fromMenu = Date.now() - CLEAR_MENU_AT < 2500;
+  window.setTimeout(function () {
+    try { clearWhere(fromMenu); } catch (err) {}
+    try { clearBackBtn(); } catch (err) {}
+    try { clearKeptMenu(); } catch (err) {}
+    clearSoon();
+  }, 120);
 });

@@ -6942,6 +6942,158 @@
     "rouh/static/app.css",
     "rouh/static/app/newcomer.js"
    ]
+  },
+  "n71-clear-bottom": {
+   "name": "Nothing floats over a screen's last lines",
+   "what": "A screen beside the chat gets room at its end as tall as the menu circle and the cost chip that float over it, so its last lines scroll clear of them.",
+   "switch": "clear_bottom",
+   "signals": {
+    "events": {
+     "read_end": "You read a screen's last lines clear of the floating menu button and cost chip"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-opened-in-view": {
+   "name": "A part you open comes into view",
+   "what": "A toggle or a row you open on a screen beside the chat, whose new words fall below the screen's bottom, is scrolled into sight.",
+   "switch": "opened_in_view",
+   "signals": {
+    "events": {
+     "shown": "You opened a part of a screen and Rouh scrolled what it showed into sight"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-plain-terms": {
+   "name": "Words a newcomer may not know, explained where they are",
+   "what": "The first time a word such as API key, token, MCP or OAuth is on a screen beside the chat it is lightly underlined; pressed, its meaning in plain words opens under it.",
+   "switch": "plain_terms",
+   "signals": {
+    "events": {
+     "meant": "You pressed an underlined word to see what it means"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-where-menu": {
+   "name": "Where a screen is in the menu, over it",
+   "what": "A screen opened from a link, Search or its address says under its head where it lives in the menu; pressed, the menu opens at that group with the row lit.",
+   "switch": "where_menu",
+   "signals": {
+    "events": {
+     "found": "You pressed where a screen is in the menu, and the menu opened there"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-copy-error": {
+   "name": "Copy what went wrong, for whoever helps you",
+   "what": "An error notice has Copy for help: what failed, its words, the screen, the time and Rouh's version, ready to paste into a message.",
+   "switch": "copy_error",
+   "signals": {
+    "events": {
+     "copied": "You pressed Copy for help on an error notice"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-screen-back": {
+   "name": "Back to the screen before",
+   "what": "A screen opened from another screen beside the chat has Back to that one in its head, for half an hour, where it has no Back of its own.",
+   "switch": "screen_back",
+   "signals": {
+    "events": {
+     "back": "You pressed Back to go to the screen you had open before"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-kept-menu": {
+   "name": "Your kept screens, in the menu",
+   "what": "The screens kept with Keep are listed at the top of the menu, one press each.",
+   "switch": "kept_menu",
+   "signals": {
+    "events": {
+     "opened": "You opened a kept screen from the top of the menu"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n71-swipe-close": {
+   "name": "Pull a screen down to go back to the chat, on a phone",
+   "what": "On a phone, pulling a screen's head down shows the chat again, as Back to the chat at the top right does; the screen stays open behind it.",
+   "switch": "swipe_close",
+   "signals": {
+    "events": {
+     "closed": "You pulled a screen's head down on a phone to go back to the chat"
+    }
+   },
+   "files": [
+    "rouh/first_clear.py",
+    "rouh/web/first_clear.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
   }
  }
 }
