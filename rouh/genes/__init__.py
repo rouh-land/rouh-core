@@ -37,12 +37,10 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # we will preserve the navigation structure and positioning." Its panel is the slots
     # (app/controlslots.js) over its one link, History (the `control` gene).
     ("control", "Active"),
-    # The guided way into Rouh, a section of its own (Petar, 20 November 2026: "Actually, don't put
-    # it in NOW. Make it its own section."), called the Guide and first, above Now, since 21 November
-    # 2026. Its links are its sub-pages, drawn from the data file `rouh/handholding.json` (`nav.as`
-    # "handholding"). The id stays `handholding`, as it is in the counts of presses and in the group
-    # each device remembers.
-    ("handholding", "Guide"),
+    # The Guide had a box of its own here, above Now, from 21 November to 13 December 2026, when it
+    # became Help, a button at the top of the navigation beside Reload (Petar: "the guide section of
+    # the navigation should be called help and be all the way up next to the refresh"; `#helpBtn`).
+    # A gene that still says `handholding` is Now's (`MOVED_GROUPS`).
     ("now", "Now"),
     # Time, which held only Clockwork, went on 21 November 2026 (Petar: "move clockwork to work.
     # we remove the TIME section of the navigation"); a gene that still says `time` is Work's
@@ -86,6 +84,8 @@ PLAIN_NAMES: dict[str, str] = {
     "evolution-parameters": "Nightly build settings",
     "quests": "Long-running work",
     "changes": "Code changes",
+    # The Guide is Help in the navigation, at its top beside Reload, since 13 December 2026.
+    "handholding": "Help",
 }
 #: A plain name that only tells two pages apart, with no made-up word to keep beside it: its page
 #: is called by the plain name alone.
@@ -105,7 +105,7 @@ def page_title(m: dict) -> str:
 
 #: A group taken out, and the group its genes are drawn in now: a shared gene signed while it was
 #: there still lands somewhere.
-MOVED_GROUPS: dict[str, str] = {"time": "work"}
+MOVED_GROUPS: dict[str, str] = {"time": "work", "handholding": "now"}
 #: Each group's own glyph, over its name in the rail: the inside of a 24 by 24
 #: line drawing, held to the same contract as a gene's icon. Now a dot in a
 #: circle, Work a stack, Memory a few nodes joined into a network,
@@ -116,8 +116,6 @@ GROUP_ICONS: dict[str, str] = {
     # Active, a bolt: what is live right now (Petar, 13 December 2026: "Okay, do active.").
     "control": '<path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/>',
     "now": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
-    "handholding": '<path d="M12 3v18"/><path d="M5.5 5.5h10l3 2.5-3 2.5h-10z"/>'
-                   '<path d="M18.5 12.5h-10l-3 2.5 3 2.5h10z"/>',
     "work": '<path d="M12 3.8 20.5 8 12 12.2 3.5 8z"/><path d="M3.5 12 12 16.2 20.5 12"/>'
             '<path d="M3.5 16 12 20.2 20.5 16"/>',
     "memory": '<path d="M7.1 7.6 10.4 11M13.6 11l3.3-3.9M13.9 13.5l3.7 1.4M10.6 14l-2.7 3.6'

@@ -522,6 +522,19 @@ with {% asset %}, which gives it its hashed address.
           <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.5v4.2h-4.2"/>
         </svg>
       </button>
+      {% comment %} Help, the Guide (`rouh/handholding.py`), beside Reload. Petar, 13 December 2026:
+           "the guide section of the navigation should be called help and be all the way up next to
+           the refresh". Until then it was a box of its own in the rail, the Guide, above Now. A
+           link, so Cmd-click opens /guide in a tab of its own; app/runs.js opens it and lights it. {% endcomment %}
+      <a id="helpBtn" class="sb-tool sb-help" href="/guide" data-inapp data-nav="handholding"
+         title="Help: the guide to everything Rouh can do">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7"/>
+          <path d="M12 17.2h.01"/>
+        </svg>
+        <span class="sb-help-word">Help</span>
+      </a>
       <button id="demoBtn" class="sb-tool sb-demo" type="button" aria-pressed="false"
               aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
               aria-label="Turn on demo mode" title="Demo mode">

@@ -10,22 +10,22 @@
     "lessons",
     "how to",
     "how do I",
-    "help",
     "learn",
     "walkthrough",
     "what can Rouh do",
-    "handholding"
+    "handholding",
+    "guide"
   ],
-  "group": "handholding",
+  "group": "now",
   "route": "/guide",
   "icon": "<path d=\"M12 3v18\"/><path d=\"M5.5 5.5h10l3 2.5-3 2.5h-10z\"/><path d=\"M18.5 12.5h-10l-3 2.5 3 2.5h10z\"/>",
   "attaches_to": [],
   "maturity": "accepted",
   "nav": {
-    "place": "list",
-    "order": 10,
-    "opens": "address",
-    "as": "handholding"
+    "place": "dedicated",
+    "opens": "own",
+    "row": "helpBtn",
+    "counts": true
   },
   "touches": {
     "permissions": [
@@ -36,6 +36,6 @@
       "user_settings"
     ],
     "jobs": [],
-    "remove": "Delete rouh/handholding.py, rouh/handholding.json, rouh/web/handholding.py, handholdingpage.js/.css and the pictures in rouh/static/handholding/, its article in index.html, its block in app/runs.js and its lines in app/address.js and app/cards.js, its routes in urls.py, the handholding group and `as` in rouh/genes/__init__.py, and this manifest. Delete the user_settings rows named handholding_done."
+    "remove": "Delete rouh/handholding.py, rouh/handholding.json, rouh/web/handholding.py, handholdingpage.js/.css and the pictures in rouh/static/handholding/, its article and its Help button (`#helpBtn`) in index.html, its block in app/runs.js and its lines in app/address.js and app/cards.js, its routes in urls.py, its plain name in rouh/genes/__init__.py, and this manifest. Delete the user_settings rows named handholding_done."
   }
 }

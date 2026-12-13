@@ -19823,6 +19823,7 @@ function handholdingOpen(page, lesson, from) {
   if (window.RouhHandholding) window.RouhHandholding.shown(HOLD.page, HOLD.lesson, HOLD.from);
   if (!HOLD.open || $('handholdingView').hidden || settingsViewing()) {
     HOLD.open = true;
+    helpMark();
     showLayer('handholdingView');
     sidebarDone();
     if (!narrow()) $('handholdingView').focus({ preventScroll: true });
@@ -19835,10 +19836,25 @@ function handholdingOpen(page, lesson, from) {
 function handholdingClose() {
   if (!HOLD.open) return;
   HOLD.open = false;
+  helpMark();
   if (window.RouhHandholding) window.RouhHandholding.hidden();
   showLayer(null);
   addrTouch();
 }
+
+/* Help, beside Reload at the top of the navigation (Petar, 13 December 2026), opens the Guide and
+   is lit while it is open, as the house is while Home is. */
+function helpMark() {
+  var b = $('helpBtn');
+  if (!b) return;
+  b.classList.toggle('on', HOLD.open);
+  if (HOLD.open) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+}
+
+(function () {
+  var b = $('helpBtn');
+  if (b) b.addEventListener('click', function () { handholdingOpen(''); });
+})();
 
 /** The address of what the Guide shows: a page, or a lesson with where it came from. */
 function handholdingAddress() {

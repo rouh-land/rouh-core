@@ -2675,6 +2675,17 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
    page and the menu button's pad already wear. Petar, 1 October 2026: "make
    Rouh and the icon purple". */
 #generalRow, #generalRow:hover, #generalRow.on { color: #b9a2ff; }
+/* Since 13 December 2026 the colours are the other way round: a flat purple pill with Chat in black
+   on it, so it is the first thing seen in the navigation. Petar: "the Chat that is in purple, should
+   have reversed colors. Flat purple background pill and black Chat inside. I want to make it even
+   more visible." The pill is as wide as its glyph and word, not the whole row. */
+#generalRow, #generalRow:hover, #generalRow.on {
+  color: #0b0614; background: #b9a2ff; border-radius: 999px;
+  flex: 0 0 auto; width: auto; padding-left: 11px; padding-right: 13px; font-weight: 600;
+}
+#generalRow:hover { background: #c9b6ff; }
+#generalRow:focus-visible { outline: 2px solid #b9a2ff; outline-offset: 2px; }
+#generalRow .sb-row-name { overflow: visible; }
 
 /* Two controls on one row: the thing the row is, and a small one beside it.
    A project wears this - the name opens it, the chevron unfolds it - and the
@@ -11837,6 +11848,13 @@ html.demo #notices, html.demo .nt-count { display: none !important; }
    Demo sits beside it. It turns once while the page goes. */
 .sb-reload { margin-left: auto; }
 .sb-reload ~ .sb-demo { margin-left: 0; }
+/* Help, the Guide, right after Reload (Petar, 13 December 2026: "called help and be all the way up
+   next to the refresh"): the glyph and the word, so it is found without guessing what a ? is. Lit
+   while the Guide is open (`helpMark`, app/runs.js), as the house is while Home is. */
+.sb-help { width: auto; padding: 0 10px 0 8px; gap: 6px; grid-auto-flow: column; text-decoration: none; }
+.sb-help-word { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
+.sb-help.on { color: var(--text); background: var(--accent-soft); }
+.sb-help ~ .sb-demo { margin-left: 0; }
 .sb-reload.spinning svg { animation: sb-reload-turn 700ms linear infinite; }
 @keyframes sb-reload-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sb-reload.spinning svg { animation: none; } }
