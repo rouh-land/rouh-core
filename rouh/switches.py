@@ -36,6 +36,15 @@ there writes the switch off, with its title, so its owner finds it under Other s
 turn it on. A switch already written is never changed, on any Rouh, so the Creator Rouh's stay as
 Petar left them. While the preset cannot be told yet, such a switch reads off and nothing is written.
 
+**Genes on trial.** Petar, 13 December 2026 (task 232, W4), of the 62 genes still on trial ("lab"):
+"Yes, that should be just for me. Fix it." So the switch of every gene on trial
+(`genes.trial_switches`; a gene with no switch of its own is shown by `trial_<id>`) is creator-only
+the same way, and two things more: on a Rouh that is surely not the Creator Rouh, a trial switch
+that Rouh itself wrote on (`changed_by` "registered", as a feature does the first time it runs) is
+turned off once, since no person chose it; one a person turned is left as they left it. And while
+the preset cannot be told, a trial switch reads as it did before, on, so the Creator Rouh never
+loses them for a moment. A gene every Rouh works through stays on everywhere (`genes.EVERY_ROUH`).
+
 **Whose.** A feature is the install's, so a switch is keyed by `org_id`, and every query
 here names it (`AGENTS.md`, "Whose data is it"). A call that names no organisation means
 the one the speaker belongs to, else the install's own (`tenancy.org_now`).
@@ -102,14 +111,17 @@ def on(name: str, org_id: str | None = None) -> bool:
         if got is not None and now - got[0] < FRESH:
             return got[1]
     try:
-        state = _model().objects.filter(org_id=key[0], name=key[1]).values_list(
-            "on", flat=True).first()
+        row = _model().objects.filter(org_id=key[0], name=key[1]).values_list(
+            "on", "changed_by").first()
     except Exception:
         log.exception("the switch %s could not be read; treating it as on", key[1])
         return True
+    state, by = (row if row is not None else (None, ""))
     value = True if state is None else bool(state)
     if state is None and key[1] in creator_only():
         value = _creator_default(key[0], key[1])
+    elif state and by == "registered" and key[1] in _trial():
+        value = _trial_written_on(key[0], key[1])
     with _lock:
         _seen[key] = (now, value)
     return value
@@ -142,10 +154,46 @@ def creator_only() -> dict[str, str]:
         for name, about in genes.items():
             title = about[0] if isinstance(about, (tuple, list)) and about else str(about or "")
             got[str(name)] = str(title)
+    try:
+        from . import genes
+
+        trial = genes.trial_switches()
+    except Exception:  # noqa: BLE001 - the genes that will not load hide only their own
+        log.exception("the switches of the genes on trial could not be read")
+        trial = {}
     with _lock:
         if not _creator_only:
-            _creator_only.update(got)
+            _trial_names.update(set(trial) - set(got))
+            _creator_only.update({**trial, **got})
     return _creator_only
+
+
+_trial_names: set[str] = set()
+
+
+def _trial() -> set[str]:
+    """The switches of the genes on trial (`genes.trial_switches`)."""
+    if not _trial_names:
+        creator_only()
+    return _trial_names
+
+
+def _trial_written_on(org: str, name: str) -> bool:
+    """A trial switch Rouh itself wrote on: kept on the Creator Rouh and while that cannot be told,
+    turned off once on any other. Never raises."""
+    try:
+        from . import lean
+
+        preset = lean.preset(org)
+    except Exception:  # noqa: BLE001 - as it was
+        return True
+    if preset in ("creator", None):
+        return True
+    try:
+        set_on(name, False, by=CREATOR_ONLY_BY, org_id=org)
+    except Exception:  # noqa: BLE001 - it still reads off
+        log.exception("the switch %s could not be turned off", name)
+    return False
 
 
 def _creator_default(org: str, name: str) -> bool:
@@ -161,7 +209,7 @@ def _creator_default(org: str, name: str) -> bool:
     if preset == "creator":
         return True
     if preset is None:
-        return False
+        return name in _trial()
     try:
         register(name, creator_only().get(name, ""), org_id=org, on=False, why=CREATOR_ONLY_BY)
     except Exception:  # noqa: BLE001 - it still reads off

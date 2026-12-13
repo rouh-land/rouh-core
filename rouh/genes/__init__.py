@@ -679,9 +679,44 @@ def _always(_name: str) -> bool:
     return True
 
 
+#: Genes still on trial ("lab") that every Rouh keeps anyway, because a Rouh works through them:
+#: they are where its memory, its changes and its own nightly run are seen and turned. Petar, 13
+#: December 2026 (task 232, W4), of the genes on trial: "Yes, that should be just for me. Fix it."
+#: So every other gene on trial is the Creator Rouh's own (`trial_switch`).
+EVERY_ROUH: dict[str, str] = {
+    "synapse": "Memory: what Rouh remembers lives there",
+    "box": "Secrets: where what is kept from the model is put",
+    "birthday": "Your Rouh: its connection to rouh.land",
+    "mutations": "Changes: where every switch, these included, is turned",
+    "gene-pool": "Shared abilities: every Rouh joins it at birth",
+    "incubator": "Ideas: what its own nightly run builds from",
+    "nightly-run": "the nightly run, on for every install (`rouh/lean.py`)",
+    "evolution-parameters": "Nightly build settings: how much its own nightly run builds",
+    "built-for-you": "what its own nightly run built for it",
+}
+#: The switch a gene on trial with no switch of its own is shown by.
+TRIAL_PREFIX = "trial_"
+
+
+def trial_switch(m: dict) -> str:
+    """The switch of a gene on trial that only the Creator Rouh has on (`rouh/switches.py`): its
+    own switch, else `trial_<id>` for one with none; "" for an accepted gene, one every Rouh keeps
+    (`EVERY_ROUH`), and a shared gene installed from the organisation's lab, which its owner chose."""
+    if m.get("maturity") != "lab" or m.get("shared") or m.get("id") in EVERY_ROUH or m.get("id") not in BY_ID:
+        return ""
+    return m.get("switch") or TRIAL_PREFIX + m["id"].replace("-", "_")
+
+
+def trial_switches() -> dict[str, str]:
+    """Every gene on trial's switch, with its name, for `switches.creator_only`."""
+    return {sw: m["name"] for m in GENES if (sw := trial_switch(m))}
+
+
 def shown(m: dict, switch_on: Callable[[str], bool] = _always) -> bool:
-    """Whether a gene is there for this person: always, unless its switch is off."""
-    return not m.get("switch") or bool(switch_on(m["switch"]))
+    """Whether a gene is there for this person: always, unless its switch is off. A gene on trial
+    with no switch of its own is shown by its `trial_switch`, off on every Rouh but the Creator's."""
+    sw = m.get("switch") or trial_switch(m)
+    return not sw or bool(switch_on(sw))
 
 
 def row_id(m: dict) -> str:
