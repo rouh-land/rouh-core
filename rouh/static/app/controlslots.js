@@ -721,7 +721,7 @@ function putOpen(what) {
   box.showModal();
   var more = into.scrollHeight > into.clientHeight + 1;
   into.classList.toggle('more', more);
-  $('crPutIntoHead').textContent = 'Add to a slot you have' + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
+  $('crPutIntoHead').textContent = 'One press puts it in a slot you have' + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
   // On a phone the keyboard would cover the slots to add to: the box opens with them in view, and
   // the word field takes the keyboard only when pressed.
   if (window.innerWidth >= 900) word.focus();
