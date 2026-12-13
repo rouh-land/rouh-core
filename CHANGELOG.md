@@ -6,6 +6,56 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.14.1 - 13 December 2026
+
+Commit `8dddbaa99747`.
+
+- Emoji picker on a phone opens next to its button, inside the safe area
+- Run card: its line opens with the report's headline and mark, in plain words
+
+## Rouh 1.14.0 - 13 December 2026
+
+Commit `35c4ac889c19`. Changes the database: a Rouh saves a copy of it first.
+
+- Active: Add to Active is a bolt on the chat's head; Find and Files go into the menu; 50-letter group names; one stage line per chat
+- Active: no Move up or Move down in a slot's menu, the rows are dragged
+- Updates: the whole release's merge names its committer, as every git call of the update does
+
+## Rouh 1.13.1 - 13 December 2026
+
+Commit `4054e213a223`.
+
+- Menu: plain names (Settings, Memory, Runs, Changes...), page titles keep both
+- Active: every row is the group's title over its chat's icon and name; stages under the circle; the whole row opens or unfolds
+- Screens: no zooming on a phone
+- Updates: the whole release merged in at once by git, from shared main at the last change taken
+- Active: an icon in front of every item of a slot's three dots menu
+- Control room and run card: show a run a chat started as working, and how far it is
+- Active: the Control room is called Active, and its add box is short - Add, with Add to group at the bottom
+- Chat: the stopped line points to the circular arrow, the button it means
+- Chat: a stopped message can be asked again or edited and sent
+- Chats on Claude Code: the process is ready before the first message - resumed when a chat is opened, and the next new chat's started ahead
+- Phone: a task or step page's breadcrumb row starts at the left edge
+- Control room: the button on the chat's head is gone; the chat's ⋯ item stays
+
+## Rouh 1.13.0 - 13 December 2026
+
+Commit `89dddd2901a8`. Changes the database: a Rouh saves a copy of it first.
+
+- Stack test: the stand-ins' /tmp holds 2 GB, as the stand-in releases outgrew 512 MB
+- Control room: what is in a slot unfolds under its chevron; the slot's menu is Edit, move, Done, Dropped
+- Control room: put in from where the work is - a Control room button on every chat and task, the + gone from the room
+- Control room: the emoji picker stays in sight on a phone; each slot names its chat under the word
+- Stack test: Docker's data on the runner's second disk, and the disks said after every run
+- Stack test: always make room on the runner before the stack
+- Changelog: Rouh 1.12.6 [skip ci]
+- Night 71: eight genes for somebody's first hours with Rouh
+- Control room: the Put in box says one press puts it in a slot you have
+- Control room: a box of the menu, first above the Guide; the Put in box with a preview, Rouh's emoji picker, 17 colours and Add to first
+- Control room: the Put in box names the slot a task is already in
+- Control room: tasks and subtasks go in a slot, just like chats
+- And 3 smaller changes
+
 ## Rouh 1.12.6 - 12 December 2026
 
 Commit `e840868efd42`.
