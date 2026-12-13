@@ -447,6 +447,115 @@ def caught_up(doc: dict, b: dict, repo: Path) -> None:
                        blocked_by=None, reason=f"Came in with the whole release {release[:8]} at once (rouh-catch-up).")
 
 
+# --- The whole release at once, the normal way (13 December 2026) -------------------------------------
+#
+# Petar, 12 December 2026, of Ilina's Rouh, 541 changes behind and 15 hours into its walk: "It is way too
+# slow, for a system that needs to get directly the code from the new version. Being on one commit and
+# pulling latest commits is almost immediate. Ilina's Rouh has never been edited manually. If it ever did
+# a feature or two those might be small differences to merge." The walk took every released change as a
+# commit of its own, file by file, so this Rouh's code never shared a commit with main again; once one
+# change had been adapted the files drifted, and most later changes went to a model.
+#
+# This Rouh's code is shared main at `through` (the last change its ledger took) plus its own lines. So
+# git merges the release in at once, from there: base main at `through`, ours this Rouh's code, theirs the
+# release (release tooling an install never has left out of both). When nothing of its own clashes, the
+# result goes to the protected core as one proposal for every change still to take, each named on a
+# Rouh-master-change: line, its migrations rehearsed on a copy of the database, one undo point and one
+# restart. Only when its own lines really clash with the release's does the walk take the changes, with
+# its adapting model for the change that clashes.
+
+#: The release tooling an install's code never has, left out of both sides of the merge.
+TOOLING = tuple(u.LEFT_OUT)
+
+
+def _tree_without(work: Path, commit: str) -> str:
+    """A commit with commit's files but the release tooling an install never has (TOOLING)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+
+        def git(*args: str) -> str:
+            r = subprocess.run(["git", "-c", "safe.directory=*", *args], cwd=str(work), env=env,
+                               capture_output=True, text=True, timeout=600)
+            if r.returncode:
+                raise u.Refused(f"git {args[0]} failed: {(r.stderr or r.stdout).strip()[-300:]}")
+            return r.stdout.strip()
+
+        git("read-tree", commit)
+        git("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", *TOOLING)
+        tree = git("write-tree")
+        return git("commit-tree", tree, "-m", f"{commit[:12]} without its release tooling")
+
+
+def whole_merge(work: Path, through: str, release: str) -> tuple[str, list[str]]:
+    """git's merge of the release into this Rouh's code, from shared main at `through`: (the merged
+    tree, []) when nothing of its own clashes, else ("", the files where its own lines clash)."""
+    head = _git("rev-parse", "HEAD", cwd=work)
+    base, theirs = _tree_without(work, through), _tree_without(work, release)
+    r = u._git("merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={base}",
+               theirs, head, cwd=work)
+    lines = r.stdout.splitlines()
+    if r.returncode == 0 and lines:
+        return lines[0].strip(), []
+    if r.returncode == 1:
+        return "", sorted({f for f in lines[1:] if f.strip()})
+    raise u.Refused("git could not merge the release: " + (r.stderr or r.stdout).strip()[-300:])
+
+
+def whole_release(doc: dict, rel: dict, by: str, work: Path) -> bool:
+    """Every change still to take, in at once by git (above); True when it went to the protected core.
+    False when the walk takes them instead, with why kept in the ledger as `whole_release`."""
+    commit = rel["commit"]
+    rows = [r for r in doc["changes"] if r.get("status") not in TAKEN]
+    tried = doc.get("whole_release") or {}
+    through = doc.get("through") or doc.get("installed") or ""
+    # One change alone is one undo point either way, and the walk gives it its own proof or rehearsal.
+    if len(rows) < 2 or tried.get("release") == commit or not through or any(was_put_back(r) for r in rows):
+        return False
+    if u._git("merge-base", "--is-ancestor", through, commit, cwd=work).returncode:
+        return False
+
+    def no(why: str) -> bool:
+        doc["whole_release"] = {"release": commit, "at": time.time(), "why": why[:600]}
+        save(doc)
+        u.log.info("update: the walk takes the changes to %s: %s", commit[:12], why[:300])
+        return False
+
+    start = _git("rev-parse", "HEAD", cwd=work)
+    own_db = next((r for r in rows if r.get("database") and own_schema(r, work)), None)
+    if own_db is not None:
+        # Its migrations are not shared main's own: a database change is fitted to its schema by the
+        # adapting job, as the walk does (`own_schema`).
+        return no(f"this Rouh has migrations of its own, which “{own_db['purpose'][:120]}” must be fitted to")
+    try:
+        tree, clashes = whole_merge(work, through, commit)
+    except u.Refused as exc:
+        return no(str(exc))
+    if clashes:
+        return no("this Rouh's own lines clash with the release's in " + ", ".join(clashes[:6])
+                  + (" and more" if len(clashes) > 6 else ""))
+    # Copied exactly when every file the changes touched is the release's own version here.
+    theirs = _tree_without(work, commit)
+    touched = u._git("diff", "--name-only", "--no-renames", _tree_without(work, through), theirs, cwd=work).stdout.split()
+    exact = not touched or not u._git("diff", "--name-only", "--no-renames", theirs, tree, "--", *touched,
+                                      cwd=work).stdout.strip()
+    u._git("read-tree", "-u", "--reset", tree, cwd=work, check=True)
+    u._step(f"bringing in the whole release {commit[:12]} at once: {len(rows)} change{'' if len(rows) == 1 else 's'}")
+    if any(f in u.LIBRARIES for r in rows for f in r["files"]):
+        u._libraries(work)
+    plan = {"git_only": True, "reason": f"The whole release {commit[:12]} merged in at once by git, from shared main at {through[:12]}, "
+                      f"with this Rouh's own lines kept: {len(rows)} change{'' if len(rows) == 1 else 's'} as one undo point."}
+    try:
+        _propose(doc, rows[-1], rel, by, work, plan, exact, unit=rows)
+    except (u.Refused, ValueError) as exc:
+        u._git("reset", "--hard", start, cwd=work, check=True)
+        u._git("clean", "-fdq", cwd=work, check=True)
+        return no("the protected core refused the whole release at once: " + str(exc))
+    doc = ledger()
+    doc["whole_release"] = {"release": commit, "at": time.time(), "taken": len(rows)}
+    save(doc)
+    return True
+
+
 def _bytes(repo: Path, *args: str) -> bytes:
     r = subprocess.run(["git", "-c", "safe.directory=*", *args], cwd=str(repo), capture_output=True, timeout=600)
     return r.stdout if r.returncode == 0 else b""
@@ -1761,6 +1870,10 @@ def advance(rel: dict, by: str, work: Path) -> None:
     # Every release commit's objects beside this Rouh's code, so each file is taken by git, never as text.
     u._git("fetch", "-q", str(master_repo()), rel["commit"], cwd=work, check=True)
     _END[:] = [rel["commit"]]
+    # The whole release at once when git alone can merge this Rouh's own commits with it (13 December
+    # 2026): one undo point and one restart, not one a change; the walk is for a real clash.
+    if whole_release(doc, rel, by, work):
+        return  # A restart may interrupt here. The durable continuation precedes the proposal.
     stopped: dict | None = None
     for i, row in enumerate(doc["changes"]):
         if row.get("status") in TAKEN:
