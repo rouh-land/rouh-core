@@ -14309,14 +14309,30 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .sharp-caret-subject { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sharp-outline { list-style: none; padding-left: 0; }
 .sharp-caret-sha { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
-/* A pressed button waiting on its answer: a small turning ring in its corner, never over its words. */
+/* A pressed button waiting on its answer shows it inside itself, never on its corner (the owner,
+   13 December 2026: a ring stuck half outside Add "is broken and terrible"). A small button's words
+   give way to a turning ring in its middle, in the button's own ink; a big one keeps its words and
+   turns the ring at its inner right edge. It cannot be pressed again while it waits. */
 .gentle-busy-at { position: relative; }
-.gentle-busy { cursor: progress; }
-.gentle-busy::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; box-sizing: border-box;
-  border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; pointer-events: none;
-  animation: gentle-turn 0.8s linear infinite; z-index: 2; }
+.gentle-busy { cursor: progress; pointer-events: none; }
+.gentle-busy::after { content: ""; position: absolute; top: 50%; right: 10px; width: 14px; height: 14px; margin-top: -7px;
+  box-sizing: border-box; border: 2px solid var(--gentle-ink, var(--accent)); border-right-color: transparent; border-radius: 50%;
+  pointer-events: none; animation: gentle-turn 0.8s linear infinite; z-index: 2; }
+.gentle-busy.gentle-busy-swap { color: transparent !important; }
+.gentle-busy.gentle-busy-swap > * { visibility: hidden; }
+.gentle-busy.gentle-busy-swap::after { left: 50%; right: auto; margin-left: -7px; }
 @keyframes gentle-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .gentle-busy::after { animation: none; border-right-color: var(--accent); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .gentle-busy::after { animation: none; border-right-color: var(--gentle-ink, var(--accent)); opacity: 0.6; } }
+/* A box's own button saying what it is doing while it waits: "Adding..." beside a turning ring. */
+.btn-going { cursor: progress; }
+.btn-going:disabled, .ctl.btn-going:disabled { opacity: 1; cursor: progress; }
+.btn-going-ring { display: inline-block; flex: 0 0 auto; width: 14px; height: 14px; box-sizing: border-box; vertical-align: -2px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gentle-turn 0.8s linear infinite; }
+.btn-going-words { white-space: nowrap; }
+.btn-going-ring + .btn-going-words { margin-left: 8px; }
+.ctl > .btn-going-ring + .btn-going-words { margin-left: 0; }
+.btn-going-end { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .btn-going-ring { animation: none; border-right-color: currentColor; opacity: 0.7; } }
 /* What the cost beside the orb is, said once beside it. */
 .gentle-cost { position: fixed; z-index: 60; box-sizing: border-box; padding: 12px 14px; display: grid; gap: 10px;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-s, 10px);

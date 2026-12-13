@@ -333,11 +333,14 @@
   color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
 }
 .crr-into:hover { border-color: var(--dim); }
+.crr-into:disabled { opacity: .5; cursor: default; }
+.crr-into.btn-going:disabled { opacity: 1; border-color: var(--accent); }
+.crr-box form[aria-busy="true"] .crr-swatches, .crr-box form[aria-busy="true"] .crr-emoji-btn, .crr-box form[aria-busy="true"] input { opacity: .6; }
 .crr-into-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
 .crr-box-error { margin: 0; min-height: 0; color: var(--bad); font-size: 12.5px; }
 .crr-box-error:empty { display: none; }
 .crr-box-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
-.crr-box-foot .ctl { width: auto; min-height: 40px; justify-content: center; }
+.crr-box-foot .ctl { width: auto; min-height: 44px; min-width: 88px; justify-content: center; }
 .crr-box-foot .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
 
 .crr-toast {

@@ -4170,7 +4170,11 @@ function busyHold(b, p) {
   var show = window.setTimeout(function () {
     if (!n.__gentleN || !b.isConnected) return;
     on = true;
-    if (getComputedStyle(b).position === 'static') b.classList.add('gentle-busy-at');
+    var look = getComputedStyle(b);
+    if (look.position === 'static') b.classList.add('gentle-busy-at');
+    // The ring takes the button's own ink, and on a small button it stands in for the words.
+    b.style.setProperty('--gentle-ink', look.color);
+    if (b.offsetHeight <= 56 && b.offsetWidth <= 260) b.classList.add('gentle-busy-swap');
     b.classList.add('gentle-busy');
     b.setAttribute('aria-busy', 'true');
     // Counted once a minute at most: a person waiting, not every request.
@@ -4186,7 +4190,8 @@ function busyHold(b, p) {
     window.clearTimeout(show);
     n.__gentleN = Math.max(0, (n.__gentleN || 1) - 1);
     if (!n.__gentleN && on) {
-      b.classList.remove('gentle-busy', 'gentle-busy-at');
+      b.classList.remove('gentle-busy', 'gentle-busy-at', 'gentle-busy-swap');
+      b.style.removeProperty('--gentle-ink');
       b.removeAttribute('aria-busy');
     }
   };

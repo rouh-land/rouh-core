@@ -1124,10 +1124,59 @@ function putGo(into) {
     body.word = typed.value.trim() || typed.placeholder;
     body.colour = PUT.colour;
   }
+  // The press shows itself at once, inside the button that was pressed: its words become a turning
+  // ring and "Adding...", and nothing in the box can be pressed again until the answer is in (the
+  // owner, 13 December 2026: "The loading circle is broken and terrible ... Gotta do a better job
+  // of user experience once I click/tap the button").
+  var pressed = into ? /** @type {HTMLElement|null} */ (document.querySelector('#crPutInto [data-slot="' + into + '"]'))
+                     : $('crPutGo');
+  var again = going($('crPutForm'), pressed, into ? '' : 'Adding\u2026');
+  $('crPutError').textContent = '';
   post(body).then(function (j) {
+    again();
     putClose();
     toast(j.did || 'Added to Active.');
-  }).catch(function (err) { $('crPutError').textContent = err.message; });
+  }).catch(function (err) { again(); $('crPutError').textContent = err.message; });
+}
+
+/**
+ * A box waits on its answer: the pressed button shows a turning ring inside it (with `words` in
+ * place of its own when given), and every button and field of the box is held until it is undone.
+ * Gives back what puts it all back.
+ * @param {HTMLElement|null} box @param {HTMLElement|null} pressed @param {string} words
+ */
+function going(box, pressed, words) {
+  /** @type {Array<HTMLButtonElement|HTMLInputElement>} */
+  var held = [];
+  if (box) box.querySelectorAll('button, input').forEach(function (n) {
+    var c = /** @type {HTMLButtonElement} */ (n);
+    if (!c.disabled) { c.disabled = true; held.push(c); }
+  });
+  if (box) box.setAttribute('aria-busy', 'true');
+  /** @type {Node[]} */
+  var kept = [];
+  if (pressed) {
+    pressed.classList.add('btn-going');
+    if (words) {
+      kept = Array.prototype.slice.call(pressed.childNodes);
+      pressed.textContent = '';
+      pressed.appendChild(el('span', 'btn-going-ring'));
+      pressed.appendChild(el('span', 'btn-going-words', words));
+    } else pressed.appendChild(el('span', 'btn-going-ring btn-going-end'));
+  }
+  return function () {
+    held.forEach(function (c) { c.disabled = false; });
+    if (box) box.removeAttribute('aria-busy');
+    if (!pressed) return;
+    pressed.classList.remove('btn-going');
+    if (words) {
+      pressed.textContent = '';
+      kept.forEach(function (n) { pressed.appendChild(n); });
+    } else {
+      var ring = pressed.querySelector(':scope > .btn-going-end');
+      if (ring) ring.remove();
+    }
+  };
 }
 
 /* ------------------------------------------------------------ a slot's menu */
@@ -1284,14 +1333,17 @@ function editOpen(slot) {
   if (window.innerWidth >= 900) word.focus();
 }
 function editGo() {
+  var again = going($('crEditForm'), $('crEditGo'), 'Saving\u2026');
+  $('crEditError').textContent = '';
   post({ do: 'edit', slot: EDIT.slot, emoji: emojiOf('crEditEmoji'),
          word: /** @type {HTMLInputElement} */ ($('crEditWord')).value, colour: EDIT.colour })
     .then(function () {
       var box = /** @type {HTMLDialogElement} */ ($('crEdit'));
       box.close();
       var b = document.querySelector('#crRoomSlots [data-id="' + EDIT.slot + '"] .crr-dots');
+      again();
       if (b) /** @type {HTMLElement} */ (b).focus();
-    }).catch(function (err) { $('crEditError').textContent = err.message; });
+    }).catch(function (err) { again(); $('crEditError').textContent = err.message; });
 }
 
 /* ------------------------------------------------------------ the toast, with Undo */
