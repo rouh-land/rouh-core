@@ -10,8 +10,8 @@ in the page (the night 64 part of `rouh/static/app/new_here.js`):
 - **A long paste offered as a file** (`long_paste`, shows up by itself). Pasting a long text into
   the chat's box (a document, a log, an email thread) says how long it is, with Make it a file,
   which takes it out of the box and attaches it as a text file, so the chat stays readable.
-- **Find in this chat** (`chat_find`, you ask for it). A long chat has Find in this chat above
-  it: the words typed are marked in every message, with how many there are, and Up and Down go
+- **Find in this chat** (`chat_find`, you ask for it). Find in this chat is in the chat's three
+  dots (its head's search icon until 13 December 2026): the words typed are marked in every message, with how many there are, and Up and Down go
   from one to the next.
 - **Hold an answer for what you can do with it** (`answer_hold`, changes how you work). On a
   phone, holding a finger on an answer opens a sheet of everything that can be done with it

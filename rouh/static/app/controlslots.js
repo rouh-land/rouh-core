@@ -22,7 +22,7 @@
 import { $, el } from 'app/helpers.js';
 import { goToAddress, taskPageFolder } from 'app/cards.js';
 import { chatById, CHATS } from 'app/chats.js';
-import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
+import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskClass, taskRecs } from 'app/tasks.js';
 import { OBJ, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
 import { navGroupShow } from 'app/navgroups.js';
@@ -34,7 +34,7 @@ var COLOURS = ['blue', 'sky', 'cyan', 'teal', 'indigo', 'violet', 'magenta', 'ro
 /** @type {Record<string, string>} */
 var COLOUR_NAMES = {};
 COLOURS.forEach(function (c) { COLOUR_NAMES[c] = c.charAt(0).toUpperCase() + c.slice(1); });
-var WORD_MAX = 12;
+var WORD_MAX = 50;
 var UNDO_MS = 8000;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
   'September', 'October', 'November', 'December'];
@@ -148,6 +148,16 @@ function taskWorking(ids) {
   return '';
 }
 
+/** Whether the newest run this chat started has finished well. @param {string} chatId */
+function chatRunDone(chatId) {
+  var best = null, at = '';
+  for (var k in taskRecs) {
+    var rec = taskRecs[k];
+    if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = rec; at = String(rec.created_at || ''); }
+  }
+  return !!best && runStopped(best) && taskClass(best.status) === 's-done';
+}
+
 /** Whether a task, or a step under it, asks something of him: a question not yet answered or
     closed, or something finished he has not opened. */
 function taskTurn(ids) {
@@ -164,7 +174,7 @@ function taskTurn(ids) {
 /** What a chat, run or task is doing now, from what the page already holds.
     @param {{kind: string, ref: string, title: string}} item */
 function itemNow(item) {
-  var out = { title: item.title || '', turn: false, working: false, ended: false, address: '', run: '' };
+  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, address: '', run: '' };
   if (item.kind === 'task') {
     var row = taskRow(item.ref);
     if (row) {
@@ -175,6 +185,7 @@ function itemNow(item) {
       out.working = !!going;
       if (going && going !== '-') out.run = going;
       out.ended = row.state === 'done' && !out.turn && !out.working;
+      out.done = row.state === 'done';
       out.address = taskAddress(row.folder);
     } else {
       // Not among the tasks yet (the list has not come), or gone: its page by the folder the
@@ -192,6 +203,7 @@ function itemNow(item) {
     out.run = chatRun(item.ref);
     out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0) || !!out.run;
     out.turn = !!(chat && chat.unread && chat.id !== CHATS.active);
+    out.done = !out.working && chatRunDone(item.ref);
     out.address = '/chat/' + encodeURIComponent(item.ref);
   } else {
     var rec = taskRecs[item.ref];
@@ -199,6 +211,7 @@ function itemNow(item) {
       out.title = rec.title || out.title;
       out.working = !runStopped(rec);
       out.turn = !out.working && runWantsLook(rec);
+      out.done = !out.working && taskClass(rec.status) === 's-done';
       if (out.working) out.run = item.ref;
     } else if (runsKnown()) {
       out.ended = true;
@@ -262,14 +275,13 @@ function slotNow(slot) {
 }
 
 /** The title the Add box suggests for a slot from what goes in it, and the one a slot with no
-    word of its own is shown by: a task's number, "232-01", else the start of its name, cut at a
-    word where that keeps enough of it. @param {string} kind @param {string} title */
+    word of its own is shown by: its whole name, up to 50 letters (the owner, 13 December 2026: the
+    suggested name must not be cut short), and past that cut at a word. @param {string} kind @param {string} title */
 function suggestWord(kind, title) {
   var said = bareTitle(title).trim();
-  if (kind === 'task' && /^\d+(-\d+)*\s/.test(said)) return said.split(' ')[0];
   if (said.length <= WORD_MAX) return said;
   var cut = said.slice(0, WORD_MAX + 1), space = cut.lastIndexOf(' ');
-  return (space >= 5 ? cut.slice(0, space) : said.slice(0, WORD_MAX)).trim();
+  return (space >= 20 ? cut.slice(0, space) : said.slice(0, WORD_MAX)).trim();
 }
 
 /** What this tab has open, read from its address first: a run's page, else a chat's, else the
@@ -359,36 +371,43 @@ function slotWords(now) {
   return words;
 }
 
-/** The state circle with, under it, how far the running work has got, and the count beside them.
-    Petar, 13 December 2026: "that testing 4 bars blue I kind of liked them. Can they go under the
-    spinning circle?" @param {ReturnType<typeof slotNow>} now */
+/** On the right of a row, one thin line of the four stages for each thing in the group, stacked:
+    yellow when it needs him, green when it is done, else how far its work has got. Petar, 13
+    December 2026: drop the status circle; one line of four stages per chat in the group, stacked,
+    at least five fitting in the row's height. @param {ReturnType<typeof slotNow>} now */
 function slotMarks(now) {
   var marks = el('span', 'crr-marks');
-  var state = el('span', 'crr-state');
-  state.appendChild(dot(now.state, stateWord(now.state)));
-  if (now.stage) state.appendChild(stageBar(now.stage));
-  marks.appendChild(state);
-  var count = el('span', 'crr-count', now.count ? String(now.count) : '');
-  if (!now.count) count.classList.add('none');
-  else count.setAttribute('aria-label', now.count + ' with something new');
-  marks.appendChild(count);
+  marks.setAttribute('data-lines', String(Math.min(now.items.length, LINES_MAX)));
+  now.items.slice(0, LINES_MAX).forEach(function (x) { marks.appendChild(stageLine(x.now)); });
   return marks;
 }
 
-/** Four short segments and the stage's name, "Changing", with "step 2 of 4" for a screen reader. @param {{n: number, name: string}} stage */
-function stageBar(stage) {
-  var bar = el('span', 'crr-stage');
-  var segs = el('span', 'crr-stage-segs');
-  segs.setAttribute('aria-hidden', 'true');
+/** As many lines as a row shows; past them the group's other things are under its fold. */
+var LINES_MAX = 6;
+
+/** What one thing's line says. @param {ReturnType<typeof itemNow>} n */
+function lineOf(n) {
+  var stage = n.working && n.run ? runStage(n.run) : null;
+  if (n.turn) return { how: 'turn', n: 4, said: 'needs you' };
+  if (n.done) return { how: 'done', n: 4, said: 'done' };
+  if (n.working) return { how: 'going', n: stage ? stage.n : 1, said: stage ? stage.name + ', step ' + stage.n + ' of 4' : 'working' };
+  return { how: 'quiet', n: 0, said: n.ended ? 'ended' : 'quiet' };
+}
+
+/** One thing's line: four short segments. @param {ReturnType<typeof itemNow>} n */
+function stageLine(n) {
+  var got = lineOf(n);
+  var line = el('span', 'crr-line');
+  line.setAttribute('data-how', got.how);
   for (var i = 1; i <= 4; i++) {
     var seg = el('i');
-    if (i < stage.n) seg.className = 'done';
-    else if (i === stage.n) seg.className = 'now';
-    segs.appendChild(seg);
+    seg.setAttribute('aria-hidden', 'true');
+    if (i < got.n || (got.how !== 'going' && i <= got.n)) seg.className = 'on';
+    else if (i === got.n) seg.className = 'now';
+    line.appendChild(seg);
   }
-  bar.appendChild(segs);
-  bar.appendChild(el('span', 'sr-only', ', ' + stage.name + ', step ' + stage.n + ' of 4'));
-  return bar;
+  line.appendChild(el('span', 'sr-only', ', ' + bareTitle(n.title) + ': ' + got.said));
+  return line;
 }
 
 function dot(state, label) {
@@ -408,7 +427,7 @@ function signature() {
   return JSON.stringify([ROOM.slots.map(function (s) {
     var n = slotNow(s);
     return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under, n.face,
-            n.items.map(function (x) { return [x.it.id, x.now.title, x.now.state || '', x.now.turn, x.now.working]; }),
+            n.items.map(function (x) { var l = lineOf(x.now); return [x.it.id, x.now.title, x.now.turn, x.now.working, l.how, l.n]; }),
             n.stage ? n.stage.n : 0,
             unfolded(s.id)];
   }), ROOM.history.length, here ? here.id : 0, document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
@@ -479,21 +498,84 @@ function slotLook(slot) {
 }
 
 function drawHere() {
-  // The chat's ⋯ says whether the chat is in a slot: put in, or in which slot it is. (Its own button
-  // on the chat's head went on 13 December 2026, Petar: "Remove the control button from here, not needed.")
-  var put = $('chatRoomPutBtn');
-  if (put) {
-    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
-    var holder = id ? slotHolding('chat', id) : null;
-    var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
-    if (key !== HERE.chat) {
-      HERE.chat = key;
-      var putSaid = holder ? 'In ' + (holder.word || slotNow(holder).title) + ': open, change, move' : 'Make active';
-      if (/** @type {any} */ (window).RouhMenu) /** @type {any} */ (window).RouhMenu.label(put, putSaid);
-    }
-  }
+  activeSay();
   frameTell(false);
 }
+
+/* Add to Active, the lightning bolt on the chat's head, where Find in this chat stood until 13 December
+   2026 (the owner: put the Add to Active button in the header where search was, and take it out of the
+   menu; Find went into the chat's three dots). It says whether the chat is in a group already, and in
+   which; lit when it is. */
+var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg>';
+
+function activeSay() {
+  var put = $('chatActiveBtn'), bar = $('chatActiveBar');
+  if (!put || !bar) return;
+  var id = CHATS && CHATS.active ? String(CHATS.active) : '';
+  var holder = id ? slotHolding('chat', id) : null;
+  var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
+  bar.hidden = !id;
+  // Beside Your questions when that row is shown, rather than a row of its own over it.
+  var myq = $('myQuestions');
+  if (myq && !myq.hidden) { if (put.parentNode !== myq) myq.insertBefore(put, myq.firstChild); bar.hidden = true; }
+  else if (put.parentNode !== bar) bar.appendChild(put);
+  if (key === HERE.chat) return;
+  HERE.chat = key;
+  var said = holder ? 'In Active, in ' + (holder.word || slotNow(holder).title) + ': open, change or move it' : 'Add to Active';
+  put.setAttribute('aria-label', said);
+  put.title = said;
+  put.classList.toggle('is-held', !!holder);
+  // In words beside the bolt too: alone, it was taken for a pin (trial 1441).
+  var words = put.querySelector('.cr-active-words');
+  if (words) words.textContent = holder ? 'In Active' : 'Add to Active';
+}
+
+(function activeButton() {
+  var tr = $('transcript');
+  if (!tr || !tr.parentNode || $('chatActiveBar')) return;
+  var bar = document.createElement('div');
+  bar.className = 'calm-myq cr-active-bar';
+  bar.id = 'chatActiveBar';
+  bar.hidden = true;
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ctl small warm-find-btn cr-active-btn';
+  b.id = 'chatActiveBtn';
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.innerHTML = BOLT;
+  var words = document.createElement('span');
+  words.className = 'cr-active-words';
+  words.setAttribute('aria-hidden', 'true');
+  words.textContent = 'Add to Active';
+  b.appendChild(words);
+  b.setAttribute('aria-label', 'Add to Active');
+  b.title = 'Add to Active';
+  bar.appendChild(b);
+  tr.parentNode.insertBefore(bar, tr);
+  b.addEventListener('click', function () {
+    // This chat, the one on screen, even with a run open beside it.
+    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
+    var chat = id ? chatById(id) : null;
+    putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
+  });
+  // At a desk it stands at the right end of the Included content row, wherever the title row above ends;
+  // set on the column, so the pills beside it (the phone's QR code) stand on the same line.
+  var place = function () {
+    var rs = $('readingStrip');
+    if (rs) /** @type {HTMLElement} */ (bar.parentNode).style.setProperty('--strip-top', rs.offsetTop + 'px');
+  };
+  var later = 0;
+  new MutationObserver(function () {
+    window.clearTimeout(later);
+    later = window.setTimeout(function () { HERE.chat = ''; activeSay(); place(); }, 300);
+  }).observe(tr, { childList: true });
+  if (typeof ResizeObserver === 'function') {
+    var rs = $('readingStrip');
+    if (rs) new ResizeObserver(place).observe(rs);
+  }
+  window.setTimeout(function () { activeSay(); place(); }, 900);
+})();
 
 /** What the task page in the frame is held in: its own folder '' and each subtask's under it. */
 function frameHeld() {
@@ -560,7 +642,7 @@ function drawColumn() {
     var key = n < 9 ? ' (Option ' + (n + 1) + ')' : '';
     open.title = (several ? (open1 ? 'Fold: ' : 'Show the ' + now.items.length + ' in it: ') : '')
       + (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ')
-      + ' - ' + now.said + (now.stage ? ', ' + now.stage.name + ', step ' + now.stage.n + ' of 4' : '') + key;
+      + ' - ' + now.items.map(function (x) { return lineOf(x.now).said; }).join(', ') + key;
     var chev = el('span', 'crr-chev');
     chev.setAttribute('aria-hidden', 'true');
     if (several) chev.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
@@ -588,10 +670,7 @@ function drawColumn() {
         go.setAttribute('data-act', 'opensub');
         go.appendChild(el('span', 'crr-sub-face', itemFace(x.it, x.now)));
         go.appendChild(el('span', 'crr-sub-name', bareTitle(x.now.title)));
-        if (x.now.turn || x.now.working) {
-          var st = x.now.turn ? 'turn' : 'working';
-          go.appendChild(dot(st, stateWord(st)));
-        }
+        go.appendChild(stageLine(x.now));
         sub.appendChild(go);
         var more = el('button', 'crr-dots crr-sub-dots');
         more.type = 'button';
@@ -913,7 +992,7 @@ function putOpen(what) {
   // Already in a slot: that slot first, to open, change or take out; another slot below moves it.
   PUT.held = holder ? holder.id : 0;
   $('crPutHeld').hidden = !holder;
-  $('crPutTitle').textContent = holder ? 'Already active' : 'Make active';
+  $('crPutTitle').textContent = holder ? 'Already in Active' : 'Add to Active';
   if (holder) {
     var heldTile = $('crPutHeldTile');
     heldTile.textContent = '';
@@ -1411,14 +1490,8 @@ function slotOf(node) {
   var more = $('crRoomMore');
   if (more && list) more.addEventListener('click', function () { list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' }); });
   // History is the gene's own link under the slots (`controlRow`), opened by address.js.
-  // The chat's own three dots: put this chat in, or open the column at the room.
-  var chatPut = $('chatRoomPutBtn'), chatSee = $('chatRoomSeeBtn');
-  if (chatPut) chatPut.addEventListener('click', function () {
-    // This chat, the one whose dots were pressed, even with a run open beside it.
-    var id = CHATS && CHATS.active ? String(CHATS.active) : '';
-    var chat = id ? chatById(id) : null;
-    putOpen(id ? { kind: 'chat', ref: id, title: chat ? threadName(chat) : '' } : null);
-  });
+  // The chat's own three dots: open the column at Active. (Adding the chat is the bolt on its head.)
+  var chatSee = $('chatRoomSeeBtn');
   if (chatSee) chatSee.addEventListener('click', function () {
     sbSet(true);
     navGroupShow('control', true);

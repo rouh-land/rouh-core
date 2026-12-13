@@ -13845,7 +13845,21 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 }
 .warm-find-clear:hover > span { background: var(--dim); color: var(--bg); }
 /* List messages: the box, the count and the steps make way for the list, which scrolls inside the sheet. */
-.warm-find:is([data-tab="list"], [data-tab="days"]) > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
+.warm-find:is([data-tab="list"], [data-tab="days"], [data-tab="files"]) > :is(.warm-find-box, .warm-find-count, .warm-find-step, .warm-find-where) { display: none; }
+/* Files, Find's tab where the Files pill was (13 December 2026): its list scrolls inside the sheet. */
+.warm-find > .fond-files { padding: 4px 0 0; }
+.warm-find > .fond-files .fond-files-ul { max-height: min(60vh, calc(var(--screen-h, 100dvh) - 240px)); overflow-y: auto; overscroll-behavior: contain; }
+/* Add to Active on the chat's head, where Find's round icon was: the bolt lit once the chat is in a group. */
+/* The bolt with its words, "Add to Active" or "In Active", as a pill (trial 1441: alone it read as a pin). */
+.col-chat:has(#chatTabs) .calm-myq > #chatActiveBtn { width: auto; padding: 0 12px 0 10px; gap: 5px; }
+.col-chat:has(#chatTabs) .calm-myq > #chatActiveBtn > .cr-active-words { display: inline; font-size: 12.5px; white-space: nowrap; }
+@media (min-width: 900px) {
+  .panel-transcript:has(> #readingStrip:not([hidden])):has(> #chatActiveBar:not([hidden])) > .reading-strip { padding-right: 150px; }
+}
+@media (max-width: 899px) {
+  .col-chat:has(#chatActiveBar:not([hidden])) .reading-strip { max-width: calc(100% - 150px); }
+}
+.col-chat:has(#chatTabs) .calm-myq > #chatActiveBtn.is-held, #chatActiveBtn.is-held { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .warm-find-listpane { display: block; flex: 1 1 100%; min-width: 0; }
 .warm-find-listpane[hidden] { display: none; }
 .warm-find-list {
@@ -13862,7 +13876,7 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 .warm-find-list-say { margin: 2px 10px 4px; font-size: 12.5px; color: var(--dim); }
 /* Side chats whose names hold the words, under the count (Petar, 9 December 2026). */
 .warm-find-forks { flex: 1 1 100%; min-width: 0; padding-bottom: 4px; }
-.warm-find-forks[hidden], .warm-find:is([data-tab="list"], [data-tab="days"]) > .warm-find-forks { display: none; }
+.warm-find-forks[hidden], .warm-find:is([data-tab="list"], [data-tab="days"], [data-tab="files"]) > .warm-find-forks { display: none; }
 /* Days, Find's third tab (Petar, 10 December 2026): each day with how many messages under it. */
 .warm-find-tab[hidden] { display: none; }
 .warm-find-day { display: grid; gap: 2px; }
@@ -14167,7 +14181,8 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .fond-files { padding: 8px; }
 /* Beside Find's round icon when both are there, never on top of it; and the Included content pill keeps clear. */
 .col-chat:has(#chatTabs[hidden]):has(#myQuestions:not([hidden])) .fond-files-bar,
-.col-chat:has(#chatTabs[hidden]):has(#chatFindBar:not([hidden])) .fond-files-bar { right: 48px; }
+.col-chat:has(#chatTabs[hidden]):has(#chatFindBar:not([hidden])) .fond-files-bar,
+.col-chat:has(#chatTabs[hidden]):has(#chatActiveBar:not([hidden])) .fond-files-bar { right: 48px; }
 .col-chat:has(#chatFilesBar:not([hidden])) .reading-strip { max-width: calc(100% - 170px); }
 .fond-files-say { margin: 0 4px 6px; font-size: 13px; color: var(--dim); }
 .fond-files-ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -14184,7 +14199,7 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .fond-hash-num { display: inline-block; min-width: 3ch; margin-right: 6px; font-variant-numeric: tabular-nums; color: var(--dim); }
 /* At a desk, Files is a pill in line with Find's round icon beside it, its press 44 px tall. */
 @media (min-width: 900px) {
-  .col-chat:has(#chatTabs[hidden]) .fond-files-bar { top: 44px; height: 32px; }
+  .col-chat:has(#chatTabs[hidden]) .fond-files-bar { top: var(--strip-top, 44px); height: 32px; }
   .col-chat:has(#chatTabs[hidden]) .fond-files-bar > .ctl { position: relative; height: 32px; min-height: 0; padding: 0 12px;
     border-radius: 999px; font-size: 12.5px; }
   .col-chat:has(#chatTabs[hidden]) .fond-files-bar > .ctl::after { content: ''; position: absolute; inset: -6px 0; }

@@ -20,7 +20,7 @@ class ControlSlot(models.Model):
     emoji = models.TextField(default="")
     #: One of `controlslots.COLOURS`.
     colour = models.TextField(default="blue")
-    #: The optional word, 12 letters at most.
+    #: The group's optional name, 50 letters at most (`controlslots.WORD_MAX`).
     word = models.TextField(blank=True, default="")
     created_at = models.FloatField(default=0)
     #: When it was last opened, or changed: the quiet days are counted from here.

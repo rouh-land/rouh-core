@@ -321,10 +321,10 @@ def _room_button(what: str, sub: str = "", title: str = "", small: bool = False)
     its Put in box over the page (`taskPageAct`). Drawn hidden: only Rouh's own frame shows it."""
     marks = (f' data-sub="{html.escape(sub, quote=True)}"' if sub else "") + (
         f' data-title="{html.escape(title, quote=True)}"' if title else "")
-    said = f"Make this {what} active"
+    said = f"Add this {what} to Active"
     return (f'<button type="button" class="opin tk-room{" tk-room-s" if small else ""}"{marks} hidden '
             f'aria-haspopup="dialog" aria-label="{said}" title="{said}">{ROOM_SVG}'
-            f'<span class="opin-w">Make active</span>'
+            f'<span class="opin-w">Add to Active</span>'
             f'</button>')
 
 
@@ -430,7 +430,7 @@ def _task_dots(called: str, shelved: bool = False, pinned: bool = False,
             # subtasks have no way to be added to the control room. And they need to be added.
             # Just like chats." Rouh opens its Put in box over the page (`taskPageAct`).
             f'<button type="button" class="menu-item" id="tkRoom" role="menuitem" '
-            f'data-icon="pin">Make active</button>'
+            f'data-icon="bolt">Add to Active</button>'
             # Rouh Link (task 189): this task as a live page, with another Rouh and its person.
             f'{_live_items(page)}'
             f'{_move_out_items(called, "tk")}'
@@ -1201,7 +1201,7 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
                             "Un-pin" if pinned else "Pin")
                  + _menu_item("move", "move", "Move")
                  # Into the Control room, as from its own page's dots (`_task_dots`).
-                 + _menu_item("room", "pin", "Make active")
+                 + _menu_item("room", "bolt", "Add to Active")
                  + _move_out_items("Subtask")
                  + _menu_item("unarchive" if shelved else "archive",
                               "unarchive" if shelved else "archive",

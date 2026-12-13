@@ -2311,9 +2311,6 @@ if (warmOn('long_paste')) {
 
 /* chat_find */
 
-/** How many messages a chat has before Find in this chat is offered. */
-var FIND_FEWEST = 6;
-
 /** @type {{ranges: Range[], at: number, q: string, told: string}} */
 var FIND = { ranges: [], at: -1, q: '', told: '' };
 
@@ -2450,12 +2447,14 @@ function findTab(which) {
   if (!panel) return;
   var dt = $('chatFindTabDays');
   if (which === 'days' && (!dt || dt.hidden)) which = 'find';
-  var list = which === 'list', days = which === 'days';
-  panel.setAttribute('data-tab', list || days ? which : 'find');
-  [['chatFindTabFind', 'find'], ['chatFindTabList', 'list'], ['chatFindTabDays', 'days']].forEach(function (pair) {
+  var ft = $('chatFindTabFiles');
+  if (which === 'files' && (!ft || ft.hidden)) which = 'find';
+  var list = which === 'list', days = which === 'days', files = which === 'files';
+  panel.setAttribute('data-tab', list || days || files ? which : 'find');
+  [['chatFindTabFind', 'find'], ['chatFindTabList', 'list'], ['chatFindTabDays', 'days'], ['chatFindTabFiles', 'files']].forEach(function (pair) {
     var t = $(pair[0]);
     if (!t) return;
-    var on = (pair[1] === which) || (pair[1] === 'find' && !list && !days);
+    var on = (pair[1] === which) || (pair[1] === 'find' && !list && !days && !files);
     t.setAttribute('aria-selected', String(on));
     t.tabIndex = on ? 0 : -1;
   });
@@ -2463,9 +2462,12 @@ function findTab(which) {
   if (pl) pl.hidden = !list;
   var pd = $('chatFindDaysPane');
   if (pd) pd.hidden = !days;
+  var pf = $('chatFilesList');
+  if (pf && ft) pf.hidden = !files;
   if (list) findListDraw();
   if (days) daysDraw();
-  if (list || days) {
+  if (files) filesDraw();
+  if (list || days || files) {
     var q = /** @type {HTMLInputElement | null} */ ($('chatFindQ'));
     if (q && document.activeElement === q) q.blur();
   }
@@ -2521,7 +2523,10 @@ function findClose() {
   var hl = findHighlights();
   if (hl) { hl.delete('warm-find'); hl.delete('warm-find-now'); }
   var b = $('chatFindBtn');
-  if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+  if (b) b.setAttribute('aria-expanded', 'false');
+  // Back to the three dots it was opened from.
+  var dots = $('chatMenuBtn');
+  if (dots && panel && document.activeElement && panel.contains(document.activeElement)) dots.focus();
 }
 
 var FIND_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" '
@@ -2642,8 +2647,18 @@ if (warmOn('chat_find')) {
     daysUl.setAttribute('aria-label', 'Days in this chat, newest first');
     daysPane.append(el('p', 'warm-find-list-say'), daysUl);
     panel.append(tabs, box, count, up, down, x, whereLine, forksBox, listPane, daysPane);
-    tr.parentNode.insertBefore(bar, tr);
+    // Find is opened from the chat's three dots since 13 December 2026 (the owner moved it out of the
+    // head, where Add to Active stands now), so its old row is never put on the page.
     tr.parentNode.insertBefore(panel, tr);
+    var menuItem = $('chatFindMenuBtn');
+    if (menuItem) {
+      menuItem.hidden = false;
+      menuItem.addEventListener('click', function () {
+        if (panel.hidden) b.click();
+        // After the menu has closed and handed focus back to its dots.
+        window.setTimeout(function () { q.focus(); q.select(); }, 60);
+      });
+    }
     // The chat Find was opened in: it searches that chat, so it closes when another chat is opened.
     var openedIn = '';
     b.addEventListener('click', function () {
@@ -2689,31 +2704,25 @@ if (warmOn('chat_find')) {
       var t = e.target instanceof Element ? e.target : null;
       if (!t || !t.classList.contains('warm-find-tab')) return;
       e.preventDefault();
-      var all = [tf, tl, td].filter(function (x) { return !x.hidden; });
-      var next = all[(all.indexOf(/** @type {any} */ (t)) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
-      findTab(next === tl ? 'list' : next === td ? 'days' : 'find');
+      var tfiles = $('chatFindTabFiles');
+      var all = [tf, tl, td, tfiles].filter(function (x) { return x && !x.hidden; });
+      var next = /** @type {HTMLElement} */ (all[(all.indexOf(/** @type {any} */ (t)) + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]);
+      findTab(next === tl ? 'list' : next === td ? 'days' : next === tfiles ? 'files' : 'find');
       next.focus();
     });
     panel.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !panel.hidden && e.target !== q) { e.preventDefault(); e.stopPropagation(); findClose(); }
     });
     var draw = function () {
-      // A short chat written on two days still has Find, for its Days tab.
-      bar.hidden = tr.querySelectorAll('.turn').length < FIND_FEWEST && panel.hidden
-        && !(snugOn('chat_days') && daysHere().length >= 2);
       if (!panel.hidden) findDaysTab();
-      // Next to Your questions, where that is shown, rather than a bar of its own.
-      var myq = $('myQuestions');
-      if (myq && !myq.hidden) { if (b.parentNode !== myq) myq.insertBefore(b, myq.firstChild); bar.hidden = true; }
-      else if (b.parentNode !== bar) bar.appendChild(b);
     };
-    // On an iPad and a desk the icon stands at the right end of the Included content row, wherever the
-    // title row above it ends.
+    // On an iPad and a desk Your questions' row stands at the right end of the Included content row,
+    // wherever the title row above it ends.
     var place = function () {
       var rs = $('readingStrip');
       if (!rs) return;
       var top = rs.offsetTop + 'px';
-      [$('myQuestions'), bar].forEach(function (row) { if (row) row.style.setProperty('--strip-top', top); });
+      [$('myQuestions')].forEach(function (row) { if (row) row.style.setProperty('--strip-top', top); });
     };
     var rsEl = $('readingStrip');
     var crumbEl = document.querySelector('.panel-transcript > .crumb');
@@ -3167,7 +3176,7 @@ function filesDraw() {
     words.appendChild(el('span', 'fond-file-who', f.kind + ', ' + f.who.toLowerCase()));
     b.appendChild(words);
     b.addEventListener('click', function () {
-      filesClose();
+      if ($('chatFindTabFiles')) findClose(); else filesClose();
       f.node.scrollIntoView({ block: 'center', behavior: 'smooth' });
       f.node.classList.add('fond-file-here');
       window.setTimeout(function () { f.node.classList.remove('fond-file-here'); }, 2600);
@@ -3183,7 +3192,47 @@ function filesDraw() {
   list.appendChild(ul);
 }
 
-if (fondOn('chat_files')) {
+/* Files in this chat as a tab of Find, where Find is on: the owner, 13 December 2026, "I also asked that files
+   pill is in the search feature". The Files pill over the chat is drawn only where there is no Find. */
+if (fondOn('chat_files') && $('chatFind')) {
+  (function () {
+    var tr = $('transcript');
+    var tabs = /** @type {HTMLElement | null} */ (document.querySelector('#chatFind .warm-find-tabs'));
+    var done = tabs ? tabs.querySelector('.warm-find-done') : null;
+    if (!tr || !tabs || !done) return;
+    var t = el('button', 'warm-find-tab', 'Files');
+    t.type = 'button';
+    t.id = 'chatFindTabFiles';
+    t.setAttribute('role', 'tab');
+    t.setAttribute('aria-selected', 'false');
+    t.setAttribute('aria-controls', 'chatFilesList');
+    t.tabIndex = -1;
+    t.hidden = true;
+    tabs.insertBefore(t, done);
+    var pane = el('div', 'warm-find-listpane fond-files');
+    pane.id = 'chatFilesList';
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', 'chatFindTabFiles');
+    pane.hidden = true;
+    /** @type {HTMLElement} */ ($('chatFind')).appendChild(pane);
+    t.addEventListener('click', function () {
+      findTab('files');
+      fondUsed('chat_files', 'opened', String(filesHere().length) + ' files');
+    });
+    var count = function () {
+      var n = filesHere().length;
+      t.hidden = !n;
+      t.textContent = 'Files (' + n + ')';
+      if (!n && !pane.hidden) findTab('find');
+    };
+    var later = 0;
+    new MutationObserver(function () {
+      window.clearTimeout(later);
+      later = window.setTimeout(count, 400);
+    }).observe(tr, { childList: true, subtree: true });
+    count();
+  }());
+} else if (fondOn('chat_files')) {
   (function () {
     var tr = $('transcript');
     if (!tr || !tr.parentNode) return;
@@ -3604,7 +3653,7 @@ function snugPlace(bar) {
   var parent = bar.offsetParent;
   if (!parent) return;
   var left = Infinity;
-  ['myQuestions', 'chatFindBar', 'chatFilesBar'].forEach(function (id) {
+  ['myQuestions', 'chatFindBar', 'chatFilesBar', 'chatActiveBar'].forEach(function (id) {
     var other = $(id);
     if (!other || other.hidden || other.parentNode !== bar.parentNode || getComputedStyle(other).position !== 'absolute') return;
     other.querySelectorAll(':scope > .ctl, :scope > button').forEach(function (b) {

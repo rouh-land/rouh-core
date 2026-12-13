@@ -1914,5 +1914,5 @@ if (showArchivedBox) {
 }
 
 export { ago, applyTaskList, byStart, forgetTasks, jobClose, jobOpens, JOBVIEW, jobViewing, runsKnown, runStopped, runWantsLook,
-  markSeen, openTask, railPaint, renderTasks, runsShowing, SHOW_ARCHIVED, since, taskCard,
+  markSeen, taskClass, openTask, railPaint, renderTasks, runsShowing, SHOW_ARCHIVED, since, taskCard,
   taskRecs, upsertTask, webClose, webFrame, webOpen, webState, webViewing, webWatch };

@@ -10,8 +10,9 @@ in the page (the night 66 part of `rouh/static/app/new_here.js`):
 - **Try it again, on an answer that failed** (`error_again`, shows up by itself). When an answer
   fails, its notice offers Try it again, which asks the message again through the message's own
   Ask this again.
-- **Files in this chat** (`chat_files`, you ask for it). Over a chat that holds files or pictures,
-  Files lists each one; pressing one goes to it in the chat.
+- **Files in this chat** (`chat_files`, you ask for it). In a chat that holds files or pictures,
+  Files lists each one; pressing one goes to it in the chat. Where Find in this chat is on, it is
+  Find's Files tab (since 13 December 2026); else a pill over the chat.
 - **Type # to name a task** (`hash_task`, changes how you work). A # typed in the chat's box lists
   the tasks, narrowed as more is typed, and the one picked is written into the message as
   "task 58 (its name)", which Rouh reads by its number.

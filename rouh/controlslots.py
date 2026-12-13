@@ -35,8 +35,9 @@ COLOURS = ("blue", "sky", "cyan", "teal", "indigo", "violet", "magenta", "rose",
 #: id, which stays the same when it moves and its folder and number change.
 KINDS = ("chat", "run", "task")
 HOWS = ("done", "dropped")
-#: The word on a slot, at most.
-WORD_MAX = 12
+#: The group's name, at most: 12 until 13 December 2026, when the owner asked for 50, so the name
+#: the Add box suggests is never cut short.
+WORD_MAX = 50
 #: How many slots History lists.
 HISTORY_MAX = 300
 
@@ -213,7 +214,7 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
         if not ref:
             return {"ok": False, "why": "Rouh cannot find that task."}
     if kind not in KINDS or not ref:
-        return {"ok": False, "why": "Say which chat, run or task to make active."}
+        return {"ok": False, "why": "Say which chat, run or task to add to Active."}
     title = " ".join(str(title or "").split())[:200] or _title_of(kind, ref)
     now = time.time()
     if slot_id not in (None, ""):
@@ -228,7 +229,7 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
                                    position=(last + 1) if last is not None else 0, added_at=now, opened_at=now)
         slot.touched_at = now
         slot.save(update_fields=["touched_at"])
-        did = f"Added to {slot.word or slot.emoji}." + (f" It left {left}." if left else "")
+        did = f"Added to Active, in {slot.word or slot.emoji}." + (f" It left {left}." if left else "")
         return {"ok": True, "did": did, "slot": slot.id}
     left = _take_out_of_others(who, kind, ref, None)
     slot = ControlSlot.objects.create(org_id=org_id, user_id=user_id, position=_next_position(who),
@@ -236,7 +237,9 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
                                       word=_clean_word(word), created_at=now, touched_at=now)
     ControlItem.objects.create(slot=slot, org_id=org_id, user_id=user_id, kind=kind, ref=ref, title=title,
                                position=0, added_at=now, opened_at=now)
-    did = "Added to Active." + (f" It left {left}." if left else "")
+    # Which group it went into, by its name (trial 1442: "Added to Active" did not say where).
+    did = (f"Added to Active, as {slot.word}." if slot.word else "Added to Active.") + (
+        f" It left {left}." if left else "")
     return {"ok": True, "did": did, "slot": slot.id}
 
 

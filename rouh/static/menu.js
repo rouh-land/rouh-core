@@ -72,6 +72,8 @@
     // Out of the project it is in: the same folder, emptied.
     unproject: '<path d="M3.5 7.5v10A1.5 1.5 0 0 0 5 19h14a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 19 7.5h-7L10 5H5'
       + 'A1.5 1.5 0 0 0 3.5 6.5z"/><path d="M9 13.25h6"/>',
+    // Into Active: the lightning bolt Active's own box in the rail has.
+    bolt: '<path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/>',
     pin: '<path d="M9 3.5h6"/><path d="M10 3.5V9l-3 3v1.5h10V12l-3-3V3.5"/><path d="M12 13.5v7"/>',
     unpin: '<path d="M9 3.5h6"/><path d="M10 3.5V9l-3 3v1.5h10V12l-3-3V3.5"/><path d="M12 13.5v7"/>'
       + '<path d="M4 4l16 16"/>',
@@ -129,6 +131,8 @@
   ICONS.rouh = '<circle cx="12" cy="12" r="8"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z"/>';
   ICONS.chat = '<path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.6A8 8 0 1 1 21 12z"/>';
   ICONS.edit = ICONS.rename;
+  // Find in this chat: a magnifying glass.
+  ICONS.find = '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>';
   // History: a clock with its hand going back round.
   ICONS.history = '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V9H8"/><path d="M12 8v4.5l3 2"/>';
   // Demo mode (`rouh/demo.py`): an eye, what the audience sees.

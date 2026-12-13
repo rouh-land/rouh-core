@@ -152,18 +152,23 @@
 .crr-said-more { flex: 0 0 auto; white-space: nowrap; }
 .crr-said[data-state="turn"] { color: var(--warn); }
 .crr-said[data-state="ended"] { color: var(--dimmer); font-style: italic; }
-/* How far a slot's running work has got: the run card's four stages, small (Petar, 13 December 2026). */
-.crr-stage { display: flex; align-items: center; }
-.crr-stage-segs { flex: 0 0 auto; display: inline-grid; grid-template-columns: repeat(4, 5px); gap: 2px; }
-.crr-stage-segs i { height: 3px; border-radius: 2px; background: var(--line); }
-.crr-stage-segs i.done { background: var(--accent); opacity: .55; }
-.crr-stage-segs i.now { background: var(--accent); }
-
-/* The dot and the count, each in a column of its own on every row, so they line up. */
-.crr-marks { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
-/* The circle, and under it the four stages while work runs, centred on one column. */
-.crr-state { position: relative; display: inline-flex; width: 14px; justify-content: center; }
-.crr-state .crr-stage { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); }
+/* On the right of a row, no circle: one thin line of the run card's four stages for each thing in the
+   group, stacked, six at most in the row's height (Petar, 13 December 2026). Yellow needs him, green
+   is done, the accent is how far running work has got, grey is quiet. */
+.crr-marks {
+  flex: 0 0 auto; width: 26px;
+  display: inline-flex; flex-direction: column; justify-content: center; gap: 2px;
+}
+.crr-line { display: grid; grid-template-columns: repeat(4, 5px); gap: 2px; }
+.crr-line i { height: 3px; border-radius: 2px; background: var(--line); }
+.crr-line[data-how="going"] i.on { background: var(--accent); opacity: .55; }
+.crr-line[data-how="going"] i.now { background: var(--accent); animation: crr-now 1.4s ease-in-out infinite; }
+.crr-line[data-how="turn"] i { background: var(--warn); }
+.crr-line[data-how="done"] i { background: var(--good); }
+@keyframes crr-now { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .crr-line[data-how="going"] i.now { animation: none; } }
+.crr-sub-open > .crr-line { flex: 0 0 auto; }
+/* The state circle, on the folded strip's tiles only. */
 .crr-dot {
   width: 10px; height: 10px; border-radius: 50%;
   box-sizing: border-box;
@@ -176,13 +181,6 @@
 }
 @keyframes crr-turning { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .crr-dot[data-state="working"] { animation: none; border-right-color: var(--good); } }
-.crr-count {
-  min-width: 20px; height: 18px; padding: 0 5px; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 9px; background: var(--panel-2); color: var(--text);
-  font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums;
-}
-.crr-count.none { visibility: hidden; }
 .crr-dots {
   flex: 0 0 auto;
   width: 28px; height: 32px;
@@ -254,7 +252,8 @@
 
 .crr-menu { position: fixed; z-index: 80; min-width: 210px; max-width: min(320px, calc(100vw - 16px)); }
 .crr-box {
-  width: min(440px, calc(100vw - 24px));
+  /* Wide enough for a group's whole name, up to 50 letters (13 December 2026). */
+  width: min(540px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--line); border-radius: 14px;
@@ -288,6 +287,11 @@
 .crr-field em { font-style: normal; color: var(--dimmer); }
 .crr-field-emoji { flex: 0 0 76px; }
 .crr-field-word { flex: 1 1 auto; min-width: 0; }
+/* On a phone the name has a line of its own under the emoji, so more of it shows. */
+@media (max-width: 520px) {
+  .crr-box-row { flex-wrap: wrap; }
+  .crr-field-word { flex-basis: 100%; }
+}
 .crr-field input {
   width: 100%; min-width: 0;
   height: 44px; box-sizing: border-box; padding: 0 10px;
@@ -453,7 +457,16 @@
 /* In the phone's narrow panel the names need the room more than the columns need to line up. */
 @media (max-width: 899px) {
   .crr-dots { width: 26px; }
-  /* No count, no room kept for one: the names need it more. */
-  .crr-count.none { display: none; }
+  /* The chat's name under the title goes onto a second line rather than being cut short (the owner,
+     13 December 2026: "on a phone the chat name under the title is still cut short").
+     Its icon, its name and "+ 2 more" flow as one text over two lines, so the name has the row's
+     whole width rather than what "+ 2 more" leaves beside it. */
+  .crr-said {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
+  .crr-said > span { display: inline; white-space: normal; }
+  .crr-said-face { margin-right: 4px; }
+  .crr-said-more { margin-left: 4px; white-space: nowrap; }
   .crr-open { gap: 7px; }
 }
