@@ -3303,10 +3303,10 @@
       "You say what it should do, in your own words. Rouh writes it, puts it online at an address of yours, keeps it running and backed up, and changes it whenever you ask."
      ],
      "how": [
-      "Open the menu, then Work, then Apps, Dashboard.",
+      "Open the menu, then Work, then Apps.",
       "Press Build a new app, or one of the ideas there, and say in your own words what the app is for and who uses it.",
       "Rouh asks what it needs to know, builds the app in the background, and tells you its address when it is ready.",
-      "It lives on your own apps server. If you have none yet, the Dashboard walks you through getting one first."
+      "It lives on your own apps server. If you have none yet, Apps walks you through getting one first."
      ],
      "says": [
       "Build me a wedding invitation app: a page per guest, replies and meal choices.",
@@ -3328,14 +3328,14 @@
       "Rouh's own server holds the keys to your life: your mail, your passwords, your boxes. An app is opened by other people, like your wedding guests or your friends. They should never land on the machine that holds your keys.",
       "Rouh also changes all the time: it updates, restarts and grows. Your apps must keep running while it does, and keep running if Rouh is ever moved to another computer.",
       "So your apps get a small rented server of their own, which you own. Pages that only show something, like Rouh's explainers, can stay on Rouh.",
-      "Some workspace pages do more than show: they keep data, like a shortlist everyone adds to, or the choices you made on the page. Those count as apps too. The Apps Dashboard lists them under Pages with their own data, says where each keeps its data, and puts them in the plan for moving onto your apps server. Nothing moves until you say so."
+      "Some workspace pages do more than show: they keep data, like a shortlist everyone adds to, or the choices you made on the page. Those count as apps too. Apps lists them under Pages with their own data, says where each keeps its data, and puts them in the plan for moving onto your apps server. Nothing moves until you say so."
      ],
      "how": [
       "Nothing to do here: read it once, so the next tip makes sense.",
-      "The Apps Dashboard (menu, Work, Apps) says the same, at the top, until your apps server is set up."
+      "Apps (menu, Work, Apps) says the same, at the top, until your apps server is set up."
      ],
      "open": {
-      "label": "Apps Dashboard",
+      "label": "Apps",
       "href": "/apps"
      },
      "glyph": "shield"
@@ -3350,12 +3350,12 @@
       "Rouh sets the server up for you: a separate user, database and memory limit for each app, HTTPS addresses, nightly backups that are test-restored, and a way back for every update."
      ],
      "how": [
-      "Open the menu, then Work, then Apps, Dashboard, and press Set up an apps server.",
-      "Pick your host. Hostinger is the easiest: buy a KVM VPS there, and pick Ubuntu 24.04 when it asks for the system. Hetzner, DigitalOcean or any Linux server work too, and the Dashboard shows the steps for each.",
+      "Open the menu, then Work, then Apps, and press Set up an apps server.",
+      "Pick your host. Hostinger is the easiest: buy a KVM VPS there, and pick Ubuntu 24.04 when it asks for the system. Hetzner, DigitalOcean or any Linux server work too, and Apps shows the steps for each.",
       "Press Make my setup line and press Copy.",
       "At Hostinger, open your VPS and press Browser terminal, paste the line and press Enter. At Hetzner or DigitalOcean, paste the script into the Cloud config or User data box while you create the server.",
-      "Or, at Hostinger: make an API token in hPanel, Profile, API, paste it on the Dashboard, and press Set it up next to your new VPS. Rouh does the rest.",
-      "In about five minutes the server connects itself to Rouh, and the Dashboard shows it as ready. Rouh never buys a server for you: that part is yours."
+      "Or, at Hostinger: make an API token in hPanel, Profile, API, paste it on Apps, and press Set it up next to your new VPS. Rouh does the rest.",
+      "In about five minutes the server connects itself to Rouh, and Apps shows it as ready. Rouh never buys a server for you: that part is yours."
      ],
      "says": [
       "Set up my apps server on Hostinger.",
@@ -3380,10 +3380,10 @@
       "Every night your apps are backed up, and Rouh checks that each backup really can be restored."
      ],
      "how": [
-      "Open the menu, then Work, then Apps, Dashboard, and press the app's row to open it.",
+      "Open the menu, then Work, then Apps, and press the app's row to open it.",
       "Ask Rouh to change it puts the start of a request in the message box: finish the sentence and send it.",
       "Update brings the newest version Rouh made live, through the test copy. Roll back puts the version before back. Restart starts it again. Logs shows what it last wrote.",
-      "When an app stops answering, the Dashboard says so at the top and you get a notification, with Restart, Roll back and Ask Rouh to fix it right there."
+      "When an app stops answering, Apps says so at the top and you get a notification, with Restart, Roll back and Ask Rouh to fix it right there."
      ],
      "says": [
       "Add a dark mode to my watch list app.",
@@ -3391,7 +3391,7 @@
       "Roll my game back to yesterday's version."
      ],
      "open": {
-      "label": "Apps Dashboard",
+      "label": "Apps",
       "href": "/apps"
      },
      "talk": true,

@@ -287,16 +287,13 @@ NAV_KEYS = {"place", "order", "opens", "row", "press", "controls", "class", "mar
 #: within the anatomy section. No need for that, each subsection goes to the subpage".
 #: `handholding` is Handholding's sub-pages, as its data file lists them (`rouh/handholding.py`,
 #: `pages`), so a page is added, renamed or moved by editing that file alone.
-#: `apps` is Apps (`rouh/apps_hosting.py`), in Work: its name, then its pages indented under it, Dashboard
-#: first (Petar, 28 November 2026: "under work in the navigation, let's have apps. and the first item there
-#: should be Dashboard"). `APPS_PAGES` lists them; one added there is drawn with no other change.
+#: `apps` is Apps (`rouh/apps_hosting.py`), in Work: its name, then its pages indented under it. Dashboard
+#: stood first there from 28 November 2026 and opened the same page as Apps itself, so on 13 December
+#: 2026 it was taken out (Petar: "apps and dashboard seem like it has to be one thing. Basically
+#: dashboard should be removed"): Apps alone is the one place. `APPS_PAGES` lists any other page of
+#: Apps; one added there is drawn indented with no other change.
 AS: tuple[str, ...] = ("anatomy", "handholding", "apps")
-APPS_PAGES: tuple[dict, ...] = (
-    {"id": "dashboard", "name": "Dashboard", "route": "/apps",
-     "title": "Apps, Dashboard: your apps server and every app, with what to do to set it up",
-     "icon": "<rect x=\"4\" y=\"4\" width=\"7\" height=\"9\" rx=\"1.6\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"5\" rx=\"1.6\"/>"
-             "<rect x=\"13\" y=\"11\" width=\"7\" height=\"9\" rx=\"1.6\"/><rect x=\"4\" y=\"15\" width=\"7\" height=\"5\" rx=\"1.6\"/>"},
-)
+APPS_PAGES: tuple[dict, ...] = ()
 
 ID = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 ELEMENT = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,60}$")

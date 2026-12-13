@@ -43,10 +43,10 @@ GENES: dict[str, tuple[str, str]] = {
 GROUP_PLAIN: dict[str, str] = {
     "handholding": "The Guide: short lessons that take you through Rouh one step at a time.",
     "now": "What needs you now: questions waiting for your answer, today's brief, and the live browser Rouh uses, which you can watch and take over.",
-    "work": "Your work: tasks with their steps and pages, goals, and what runs on a schedule.",
+    "work": "Your work: tasks with their steps and pages, goals, what runs on a schedule, and Apps: the apps Rouh builds for you and the server they run on.",
     "memory": "What you give Rouh to keep: your thoughts, the rules it follows, its words and people you trust. Its memory itself is in Settings, Memory.",
     "evolution": "How Rouh grows: the background work it does, and the new abilities it tries out.",
-    "machine": "Rouh itself: your account, your connections, how it behaves, its memory, and what it costs.",
+    "machine": "Rouh itself: your account, your connections, how it behaves, its memory, and what it costs. Your apps and their server are in Work, Apps.",
 }
 
 #: The groups a person pressed Got it on, in `user_settings`.
