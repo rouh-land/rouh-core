@@ -574,7 +574,7 @@ function drawColumn() {
     dots.setAttribute('data-act', 'menu');
     dots.setAttribute('aria-haspopup', 'menu');
     dots.setAttribute('aria-label', 'What to do with ' + (now.name || 'this slot'));
-    dots.title = 'Rename, colour, move, Done or Dropped';
+    dots.title = 'Edit, Done or Dropped';
     dots.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
     li.appendChild(dots);
     if (open1) {
@@ -1049,7 +1049,6 @@ function menuOpen(slot, anchor, thing) {
   ROOM.menuFor = slot.id;
   ROOM.menuItem = thing ? thing.id : 0;
   menu.textContent = '';
-  var n = ROOM.slots.indexOf(slot);
   // Each with its icon, as on every other menu of three dots (`menu.js`): Petar, 13 December
   // 2026, "I would love it if there were icons in the context menu".
   function item(label, act, icon, danger) {
@@ -1068,12 +1067,17 @@ function menuOpen(slot, anchor, thing) {
   } else {
     // Petar, 13 December 2026: "Edit", and no "Take out ..." for each thing here: they are under
     // the slot's chevron, each with its own dots.
+    // No Move up or Move down: Petar, 13 December 2026, "Remove "move up and down" those are
+    // draggable" - a slot is moved by dragging it, or by keyboard on its row.
     item('Edit', 'edit', 'edit');
-    if (n > 0) item('Move up', 'up', 'moveup');
-    if (n < ROOM.slots.length - 1) item('Move down', 'down', 'movedown');
     menu.appendChild(el('hr', 'menu-rule'));
     item('Done', 'done', 'done');
     item('Dropped', 'dropped', 'dropped', true);
+    // Where Move up and Move down were: how a slot moves now (trial 1438: "no drag handle and
+    // no 'move to top'").
+    var how = el('p', 'menu-foot', 'To move it, drag the row up or down.');
+    how.setAttribute('role', 'none');
+    menu.appendChild(how);
   }
   if (window.RouhMenu) window.RouhMenu.dress(menu);
   menu.hidden = false;
@@ -1106,7 +1110,6 @@ function menuAct(act, itemId) {
   menuClose(false);
   if (!slot) return;
   if (act === 'edit') { editOpen(slot); return; }
-  if (act === 'up' || act === 'down') { move(slot, act === 'up' ? -1 : 1); return; }
   var thing = (slot.items || []).filter(function (it) { return it.id === thingId; })[0];
   if (act === 'remove' && thing) { takeOutOne(slot, thing); return; }
   if (act === 'moveitem' && thing) {
