@@ -51,3 +51,13 @@ His words, of a slot's ⋯ with a "Take out …" line for each thing in it: rena
 | 12 | Open one of them | The slot unfolded | "That one" | Its line | Press it | 1 tap |
 | 13 | Take one out, or move it | The slot unfolded | "This doesn't belong here" | Its own ⋯: Take out of this slot, Move to another slot | Press ⋯, then one | 2 taps (move: 3) |
 | 14 | The slot's own menu, short | A slot's ⋯ | "Change it, or finish it" | Edit, Move up or down, Done, Dropped | One press | 2 taps |
+
+## Small change, 13 December 2026: the emoji picker opens next to its button
+
+His words, of the Put in box on his iPhone: "Emoji selection is still too far up." The picker opened pinned to the top of the screen, its search under the clock, over the top of the box. On a phone it now opens full width next to the emoji button that opened it, below it or above it where it has the room, inside the safe area (never under the status bar or the home bar) and inside what is in sight with the keyboard up.
+
+| # | Journey | Starts | Question in his head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| 15 | Pick the slot's emoji on a phone | The Put in box, the emoji button | "Which emoji for this group?" | The picker beside the button, its search in sight and clear of the clock, the FOR TASKS grid | Press the button, press an emoji | 2 taps, nothing under the status bar |
+
+Must keep (touched): the picker's search, its grid and category bar; the box's preview and its Cancel and Add.

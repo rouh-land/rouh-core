@@ -1081,8 +1081,6 @@ function emojiPick(id, after) {
   if (!b || !picker) return;
   picker.pick(b, {
     label: 'Emoji of the slot',
-    // On a phone, at the top of what is in sight, so the box's preview below stays in view.
-    top: true,
     pick: function (/** @type {string} */ emoji, /** @type {(words?: string) => void} */ done) {
       emoji = String(emoji || '').replace(/\s+/g, '');
       if (!emoji) { done('Pick an emoji.'); return; }

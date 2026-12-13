@@ -294,7 +294,7 @@
 
   function place(anchor) {
     var r = anchor.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
-    if (vw < 560) { sheet(); return; }
+    if (vw < 560) { sheet(anchor); return; }
     pop.classList.remove('sheet');
     pop.style.height = '';
     var w = pop.offsetWidth, h = pop.offsetHeight;
@@ -314,17 +314,43 @@
     pop.style.top = Math.max(8, top) + 'px';
   }
 
-  /* On a phone, a sheet inside what is in sight: the visual viewport, which the keyboard
-     shortens and scrolls, so its search is never under the clock or behind the keyboard.
-     At the foot of it, or at its top when the opener asked (`how.top`). */
-  function sheet() {
+  /* The phone's safe area (the status bar and the clock above, the home bar below), read
+     from the browser by a probe, since `env()` is only CSS's. */
+  function insets() {
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;' +
+      'padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) 0';
+    document.body.appendChild(probe);
+    var cs = getComputedStyle(probe);
+    var got = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
+    probe.remove();
+    return got;
+  }
+
+  /* On a phone, a full-width sheet next to the button that opened it: below it, or above it,
+     whichever side has the room, and always inside what is in sight - the visual viewport,
+     which the keyboard shortens and scrolls - and inside the safe area, so its search is
+     never under the clock or behind the keyboard. Where neither side has room enough it
+     stands in the middle of what is in sight, over the button. */
+  function sheet(anchor) {
     pop.classList.add('sheet');
-    var vv = window.visualViewport;
+    var vv = window.visualViewport, safe = insets();
     var seenTop = vv ? vv.offsetTop : 0, seenH = vv ? vv.height : window.innerHeight;
-    var want = (openWith && openWith.top) ? Math.min(420, window.innerHeight * 0.52)
-      : window.innerHeight * 0.6;
-    var h = Math.max(160, Math.min(want, seenH - 16));
-    var top = (openWith && openWith.top) ? seenTop + 8 : seenTop + seenH - h - 8;
+    // With the keyboard up the home bar is under it, so its inset is not lost twice.
+    var foot = seenH >= window.innerHeight - 1 ? safe.bottom : 0;
+    var lo = seenTop + safe.top + 8, hi = seenTop + seenH - foot - 8;
+    // Short of its whole height, it is made as short as its side, down to `least`.
+    var want = Math.min(420, window.innerHeight * 0.6), least = Math.min(want, 180);
+    var r = anchor.getBoundingClientRect();
+    var below = hi - (r.bottom + 6), above = (r.top - 6) - lo, h, top;
+    if (below >= least && (below >= want || below >= above)) {
+      h = Math.min(want, below); top = r.bottom + 6;
+    } else if (above >= least) {
+      h = Math.min(want, above); top = r.top - 6 - h;
+    } else {
+      h = Math.max(160, Math.min(want, hi - lo)); top = lo + Math.max(0, (hi - lo - h) / 2);
+    }
+    top = Math.max(lo, Math.min(top, hi - h));
     pop.style.bottom = 'auto';
     pop.style.height = h + 'px';
     pop.style.top = top + 'px';

@@ -6131,7 +6131,7 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: var(--shadow); font-family: var(--sans); color: var(--text);
 }
-.ticon-pick.sheet { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; height: 60vh; }
+.ticon-pick.sheet { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: 8px; top: auto; width: auto; height: 60vh; }
 .tip-top { display: flex; gap: 8px; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); }
 .tip-q {
   flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; color: var(--text);

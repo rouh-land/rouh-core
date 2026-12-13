@@ -1957,7 +1957,7 @@ font-size:15px;line-height:1;align-self:center;font-family:"Apple Color Emoji","
 .ticon-pick{position:fixed;z-index:70;width:352px;height:min(420px,calc(100vh - 16px));display:flex;flex-direction:column;
 background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow);
 font-family:var(--sans);color:var(--copy);overflow:hidden}
-.ticon-pick.sheet{left:8px;right:8px;bottom:8px;top:auto;width:auto;height:60vh}
+.ticon-pick.sheet{left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:8px;top:auto;width:auto;height:60vh}
 .tip-top{display:flex;gap:8px;padding:10px 10px 8px;border-bottom:1px solid var(--border)}
 .tip-q{flex:1 1 auto;min-width:0;font:inherit;font-size:13.5px;color:var(--copy);background:var(--bg);
 border:1px solid var(--border);border-radius:8px;padding:6px 9px;outline:none}
