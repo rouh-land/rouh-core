@@ -471,7 +471,9 @@ TOOLING = tuple(u.LEFT_OUT)
 def _tree_without(work: Path, commit: str) -> str:
     """A commit with commit's files but the release tooling an install never has (TOOLING)."""
     with tempfile.TemporaryDirectory() as tmp:
-        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index"), "GIT_TERMINAL_PROMPT": "0",
+               "GIT_AUTHOR_NAME": "Rouh", "GIT_AUTHOR_EMAIL": "rouh@localhost",
+               "GIT_COMMITTER_NAME": "Rouh", "GIT_COMMITTER_EMAIL": "rouh@localhost"}
 
         def git(*args: str) -> str:
             r = subprocess.run(["git", "-c", "safe.directory=*", *args], cwd=str(work), env=env,
