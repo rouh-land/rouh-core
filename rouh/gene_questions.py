@@ -105,7 +105,7 @@ async def ask(cfg, who, gene_id, question: str, topic: int | None = None) -> dic
         raise evolution.Refused("Ask something first.")
     page = await asyncio.to_thread(evolution.gene_page, who, gene_id)
     if page is None:
-        raise evolution.Refused("There is no such gene in Mutations.")
+        raise evolution.Refused("There is no such gene in Mutations (Changes).")
     gene = page["card"]["id"]
     earlier = []
     if topic:

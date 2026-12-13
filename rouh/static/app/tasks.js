@@ -1552,7 +1552,7 @@ function runsTabsPaint(all) {
     chatsTab.tabIndex = chatsOn ? 0 : -1;
   }
   [['runsTabEveryday', 'everyday', 'Everyday work'],
-   ['runsTabMutation', 'mutation', 'Mutations']].forEach(function (t) {
+   ['runsTabMutation', 'mutation', 'Mutations (Changes)']].forEach(function (t) {
     var tab = $(t[0]);
     if (!tab) return;
     var on = RUNSVIEW.kind === t[1], k = t[1];
@@ -1577,7 +1577,7 @@ function runsTabsPaint(all) {
   box.hidden = !total;
   box.textContent = total === 1 ? '1 run needs you' : total + ' runs need you';
   box.title = total ? 'Waiting on you: ' + [wait.everyday ? wait.everyday + ' in Everyday work' : '',
-    wait.mutation ? wait.mutation + ' in Mutations' : ''].filter(Boolean).join(', ') : '';
+    wait.mutation ? wait.mutation + ' in Mutations (Changes)' : ''].filter(Boolean).join(', ') : '';
 }
 
 /* What the cards in the Runs column are doing, counted apart under its

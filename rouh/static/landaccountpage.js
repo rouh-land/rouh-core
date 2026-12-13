@@ -291,7 +291,7 @@
     if (j.others && j.others.length) goes.push('Your other ' + plural(j.others.length, 'Rouh', 'Rouhs') + ' leave the account too: ' + j.others.join(', '));
     dlg.appendChild(three([
       ['Deleted on rouh.land', goes],
-      [nm + ' stops', ['Being Connected: its URL for phones, and Gene Pool sharing', 'Security fixes and the model price list from rouh.land']],
+      [nm + ' stops', ['Being Connected: its URL for phones, and Gene Pool (Shared abilities) sharing', 'Security fixes and the model price list from rouh.land']],
       [nm + ' keeps', ['Its official name and keys', 'Everything on this machine', 'Your sign-in here, with ' + j.email]
         .concat(j.shared ? [plural(j.shared, 'gene', 'genes') + ' already shared stay, under its name'] : [])],
     ]));

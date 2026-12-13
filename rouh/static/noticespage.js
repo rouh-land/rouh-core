@@ -69,7 +69,7 @@
     live: 'Jobs that put a change to Rouh live',
     tasks: 'Jobs about a task in your workspace, or that made a page of one',
     research: 'Jobs about a task filed under research or buy',
-    auto: 'Jobs Rouh started on its own: nightly runs, Synapse, heartbeat follow-ups, Clockwork',
+    auto: 'Jobs Rouh started on its own: nightly runs, Synapse (Memory), heartbeat follow-ups, Clockwork (Schedule)',
     other: 'Jobs that fit none of the groups above'
   };
   var TOAST_MS = 10000;
@@ -1029,7 +1029,7 @@
   var PLACE_WORDS = [['/run/', 'Run'], ['/chat/', 'Chat'], ['/task/', 'Task'], ['/project/', 'Task'],
                      ['/workspace/', 'Page'], ['/decisions', 'Decision'], ['/brief', 'Brief'], ['/mail/', 'Email'],
                      ['/goal', 'Goal'], ['/quests', 'Quest'], ['/work', 'Quest'], ['/meeting', 'Meeting'],
-                     ['/clockwork', 'Clockwork'], ['/reminders', 'Clockwork'], ['/browser', 'Browser'],
+                     ['/clockwork', 'Clockwork (Schedule)'], ['/reminders', 'Clockwork (Schedule)'], ['/browser', 'Browser'],
                      ['/web', 'Browser'], ['/files/', 'File']];
   var PLACE_ORDER = ['Run', 'Chat', 'Task', 'Page'];
   /** @param {string} href @param {string} to */

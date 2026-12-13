@@ -740,7 +740,7 @@
       b.id = 'heartbeatAnswer';
       acts.appendChild(b);
     }
-    if (d.state.chat) acts.appendChild(goLink('The old Heartbeat chat, kept as history', '/chat/' + encodeURIComponent(d.state.chat)));
+    if (d.state.chat) acts.appendChild(goLink('The old Heartbeat (Background checks) chat, kept as history', '/chat/' + encodeURIComponent(d.state.chat)));
     if (acts.childNodes.length) s.appendChild(acts);
     return s;
   }
@@ -909,7 +909,7 @@
 
   function laneName(d, id) {
     if (id == null) return 'Its own duties';
-    if (id === 'gone') return 'Quests since deleted';
+    if (id === 'gone') return 'Quests (Long-running work) since deleted';
     var w = (d.carried || []).filter(function (x) { return x.id === id; })[0];
     return w ? w.number + ' ' + w.title : 'A deleted quest';
   }
@@ -1143,11 +1143,11 @@
   function carriesCard(d) {
     var list = d.carried || [];
     var working = list.filter(function (w) { return w.carried && !w.why_not; }).length;
-    var s = card('Quests it carries', list.length ? working + ' working, of ' + list.length : '', 'hb2-carries', 'works');
+    var s = card('Quests (Long-running work) it carries', list.length ? working + ' working, of ' + list.length : '', 'hb2-carries', 'works');
     if (!list.length) {
-      s.appendChild(el('p', 'hb-empty', 'None yet. A quest is long-running work it carries for you. Make one on the Quests ' +
+      s.appendChild(el('p', 'hb-empty', 'None yet. A quest is long-running work it carries for you. Make one on the Quests (Long-running work) ' +
         'page, or ask Rouh: “start a quest: …”.'));
-      s.appendChild(goLink('The Quests page', '/quests'));
+      s.appendChild(goLink('The Quests (Long-running work) page', '/quests'));
       return s;
     }
     var ul = el('ul', 'hb2-quests');
@@ -1229,7 +1229,7 @@
     s.dataset.card = 'switch';
     s.setAttribute('aria-labelledby', 'hbSwitchH');
     var top = el('div', 'hb2-onoff-top');
-    var h = el('h4', 'hb-h', 'Heartbeat');
+    var h = el('h4', 'hb-h', 'Heartbeat (Background checks)');
     h.id = 'hbSwitchH';
     top.appendChild(h);
     var group = el('div', 'hb2-onoff-btns');
@@ -1251,7 +1251,7 @@
     var foot = el('p', 'settings-help hb2-onoff-foot');
     foot.appendChild(document.createTextNode('Default ' + (st.preset_said ? 'for ' + st.preset_said : 'here') +
       ': ' + (st.default_said || '') + '. Also in '));
-    var a = el('a', 'hb2-onoff-link', 'Anatomy, Meta, What Rouh keeps and runs');
+    var a = el('a', 'hb2-onoff-link', 'Anatomy (Settings), Meta, What Rouh keeps and runs');
     a.setAttribute('href', st.anatomy || '/anatomy/meta/keeps');
     foot.appendChild(a);
     foot.appendChild(document.createTextNode(', the same setting.'));

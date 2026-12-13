@@ -2440,7 +2440,7 @@ with {% asset %}, which gives it its hashed address.
          The client secret is written here and never read back. Once it is
          saved the page is told only that one is set and when it last changed;
          the value itself never leaves the server again. {% endcomment %}
-    <article id="settingsView" class="canvas-layer settings-view" hidden aria-label="Anatomy">
+    <article id="settingsView" class="canvas-layer settings-view" hidden aria-label="Anatomy (Settings)">
       <div class="run-head">
         {% comment %} Back one level: from a section to its group's menu, and from a
              group's menu to the status board. {% endcomment %}
@@ -2455,7 +2455,7 @@ with {% asset %}, which gives it its hashed address.
           <h3 id="settingsTitle">Settings (Anatomy)</h3>
         </div>
         <button id="settingsClose" class="layer-x" type="button"
-                title="Close Anatomy (Esc)" aria-label="Close Anatomy and go back to the canvas">&times;</button>
+                title="Close Settings (Esc)" aria-label="Close Anatomy (Settings) and go back to the canvas">&times;</button>
       </div>
 
       {% comment %} Anatomy is Settings in six groups, You, Rouh Land Account, Connections,
@@ -2471,7 +2471,7 @@ with {% asset %}, which gives it its hashed address.
            status board is the front and a group takes its place, with Back
            above it. {% endcomment %}
       <div class="settings-split">
-        <nav id="settingsNav" class="settings-nav" aria-label="Anatomy's groups">
+        <nav id="settingsNav" class="settings-nav" aria-label="Anatomy (Settings)'s groups">
           <div class="settings-nav-block">
             {% for g in GENES.anatomy %}<a class="sb-row settings-nav-row" href="{{ g.route }}" data-group="{{ g.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-row-name">{{ g.name }}</span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
             {% endfor %}
@@ -2483,7 +2483,7 @@ with {% asset %}, which gives it its hashed address.
           {% comment %} The front of Anatomy, at /anatomy: a status board, one line for each
                group with only what needs attention in it, or All fine, each line
                a link to its group (`rouh/anatomy.py`, GET /api/anatomy). {% endcomment %}
-          <nav id="anatomyBoard" class="anatomy-board" aria-label="Anatomy's status">
+          <nav id="anatomyBoard" class="anatomy-board" aria-label="Anatomy (Settings)'s status">
             {% for g in GENES.anatomy %}<a class="anatomy-line" href="{{ g.route }}" data-group="{{ g.id }}"><svg class="anatomy-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="anatomy-name">{{ g.name }}</span><span class="anatomy-facts"></span><svg class="sb-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></a>
             {% endfor %}
           </nav>
@@ -4286,7 +4286,7 @@ with {% asset %}, which gives it its hashed address.
                     aria-expanded="false">Topics</button>
             <input id="memorySearch" class="memory-search rules-search" type="search" placeholder="Search rules"
                    aria-label="Search rules" autocomplete="off" spellcheck="false">
-            <a id="rulesVocab" class="rules-ghost" href="/synapse/vocabulary" title="Your own words and what you mean by them, in Synapse">Vocabulary</a>
+            <a id="rulesVocab" class="rules-ghost" href="/synapse/vocabulary" title="Your own words and what you mean by them, in Synapse (Memory)">Vocabulary</a>
             <button id="rulesAddBtn" class="rules-primary" type="button">Add a rule</button>
           </div>
           <div id="rulesControls" class="rules-controls"></div>
@@ -4327,7 +4327,7 @@ with {% asset %}, which gives it its hashed address.
         <button id="remindersNew" class="ctl small" type="button"
                 aria-label="Schedule something">Schedule<span class="clock-new-more"> something</span></button>
         <button id="remindersClose" class="layer-x" type="button"
-                title="Close Clockwork (Esc)" aria-label="Close Clockwork and go back to the canvas">&times;</button>
+                title="Close Schedule (Esc)" aria-label="Close Clockwork (Schedule) and go back to the canvas">&times;</button>
       </div>
       <div class="settings-body clock-body">
         <p id="remindersSay" class="settings-say" role="status" hidden></p>
@@ -4391,10 +4391,10 @@ with {% asset %}, which gives it its hashed address.
             <button class="ctl small" type="button" id="remindersCancel">Cancel</button>
           </div>
         </form>
-        <div id="remindersList" class="clock-list" aria-label="Everything in Clockwork"></div>
+        <div id="remindersList" class="clock-list" aria-label="Everything in Clockwork (Schedule)"></div>
         <section class="setting-card clock-intro" id="remindersIntro" aria-labelledby="remindersIntroHead">
           <h4 id="remindersIntroHead">Everything Rouh does at a time</h4>
-          <p class="clock-lead">Clockwork holds what is set for a time, once or on a repeat:
+          <p class="clock-lead">Clockwork (Schedule) holds what is set for a time, once or on a repeat:
             reminders for you, and work Rouh does by itself. Say it, or type it, the way you
             would ask a person. At that time it is handed to Rouh in the chat where you asked,
             and what came of it shows on its row here.</p>
@@ -4410,7 +4410,7 @@ with {% asset %}, which gives it its hashed address.
                 time is one of these too.</span></li>
             <li><span class="clock-kind-ic k-server" aria-hidden="true"></span>
               <span><b>Rouh's own jobs.</b> What Rouh runs on its server every night, such as
-                the Synapse improvement run. Each can be paused, resumed or moved to another
+                the Synapse (Memory) improvement run. Each can be paused, resumed or moved to another
                 time here.</span></li>
           </ul>
           <p class="clock-try-say">Try one. It goes into the message box, to change and send:</p>
@@ -5076,7 +5076,7 @@ with {% asset %}, which gives it its hashed address.
                     class="runs-tab-mark" hidden aria-hidden="true"></span><span class="runs-tab-count">0</span></button>
             <button class="runs-tab" id="runsTabMutation" type="button" role="tab"
                     data-kind="mutation" aria-selected="false" aria-controls="runsBody"
-                    title="Runs that change Rouh itself">Mutations<span
+                    title="Runs that change Rouh itself">Mutations (Changes)<span
                     class="runs-tab-mark" hidden aria-hidden="true"></span><span class="runs-tab-count">0</span></button>
             {% if FREE_CHAT %}<button class="runs-tab" id="runsTabChats" type="button" role="tab"
                     data-kind="chats" aria-selected="false" aria-controls="runsBody"
@@ -5170,7 +5170,7 @@ with {% asset %}, which gives it its hashed address.
           <div id="synMeta" class="run-meta" aria-live="polite"></div>
         </div>
         <button id="synClose" class="layer-x" type="button"
-                title="Close (Esc)" aria-label="Close Synapse and go back to the canvas">&times;</button>
+                title="Close (Esc)" aria-label="Close Synapse (Memory) and go back to the canvas">&times;</button>
       </div>
       <div class="syn-wrap">
         <div id="synBody" class="syn-body"></div>

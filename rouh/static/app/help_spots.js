@@ -360,7 +360,8 @@ function wantedNow() {
   Object.keys(S.spots).forEach(function (id) { if (S.spots[id].heading) byName[S.spots[id].heading] = id; });
   document.querySelectorAll('.run-heading > h3').forEach(function (h3) {
     var name = String(h3.textContent || '').trim();
-    var id = byName[name];
+    // A page the menu calls by a plain name says both, "Runs (Metabolism)": its own name is in the brackets.
+    var id = byName[name] || byName[name.replace(/^.*\(([^()]+)\)$/, '$1')];
     if (!id || seen[id] || !wanted(id) || !onScreen(h3)) return;
     seen[id] = true;
     out.push({ id: id, host: h3, how: 'heading' });

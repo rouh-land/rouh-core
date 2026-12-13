@@ -176,7 +176,7 @@ PURPOSES = {"heartbeat_check": "Wake-up check", "turn": "Decision", "subagent": 
 _CHECK_HEAD = "The wake-up check"
 #: The heartbeat's duties by a short name, for a column; the whole duty is in the beat's detail.
 DUTY_WORDS = {"waiting": "Waiting on you", "unreported": "Unreported runs", "mail": "Mail",
-              "calendar": "Calendar", "goals": "Goals", "work": "Quests", "payments": "Payments"}
+              "calendar": "Calendar", "goals": "Goals", "work": "Quests (Long-running work)", "payments": "Payments"}
 
 
 def _chats_of(state, works: list) -> tuple[dict, list]:
@@ -290,7 +290,7 @@ def _row(b, *, w, chat: str, number, reqs: list, approvals: list, numbers_of: di
         "when": moment.strftime("%-d %b %H:%M" if moment.year == year else "%-d %b %Y %H:%M"),
         "work": ({"id": w.task_number, "title": f"{w.task_number} {w.title}",
                   "href": quests.address(w)} if w is not None
-                 else {"id": None, "title": "Heartbeat" if b.work_id is None
+                 else {"id": None, "title": "Heartbeat (Background checks)" if b.work_id is None
                        else "A deleted quest", "href": ""}),
         "woke": b.trigger, "woke_words": WOKE.get(b.trigger, b.trigger),
         "events": len(b.events or []),

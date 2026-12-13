@@ -35,7 +35,7 @@ var TABS = [['tasks', 'Tasks'], ['mail', 'Mail'], ['calendar', 'Calendar'], ['de
   ['people', 'People'], ['chats', 'Chats'], ['notes', 'Notes'], ['outbox', 'Outbox']];
 //: What each kind is called on the panel, and where its own page is, for the ones that have one.
 var KIND_WORDS = { calendar: 'Calendar, a month either side', decisions: 'Decisions waiting on you',
-  clockwork: 'Clockwork', goals: 'Goals, with their plans', quests: 'Quests, with ledgers and budgets',
+  clockwork: 'Clockwork (Schedule)', goals: 'Goals, with their plans', quests: 'Quests (Long-running work), with ledgers and budgets',
   tasks: 'Tasks, whole', chats: 'Chats of two weeks, with forks', mail: 'Email, both inboxes',
   contacts: 'People' };
 var KIND_PAGES = { clockwork: '/clockwork', goals: '/goals', quests: '/quests', tasks: '/tasks',
@@ -174,7 +174,7 @@ function statusCard() {
   card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps a copy for when there is no '
     + 'connection: the calendar a month either side of today, thirty days of email, two weeks of chats with all '
     + 'their forks, every task the old map ranks above quiet but not the archived ones, the decisions, and '
-    + 'all of Clockwork, the goals and the quests. It is made only when you press Make the copy now.'));
+    + 'all of Clockwork (Schedule), the goals and the quests. It is made only when you press Make the copy now.'));
   var last = el('p', 'off-line off-last');
   if (OFF.refreshing) {
     var p = OFF.progress;
@@ -189,7 +189,7 @@ function statusCard() {
   if (left.length) {
     card.appendChild(el('p', 'off-line off-warn', 'Short of room, so left out: '
       + left.map(function (k) { return k.name.toLowerCase(); }).join(', ') + '. What comes first is kept '
-      + 'first: calendar, decisions, Clockwork, goals, quests, tasks, chats, email.'));
+      + 'first: calendar, decisions, Clockwork (Schedule), goals, quests, tasks, chats, email.'));
   }
   if (OFF.meta.why) card.appendChild(el('p', 'off-line', OFF.meta.why));
   var acts = el('div', 'off-acts');

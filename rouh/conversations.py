@@ -510,6 +510,23 @@ def rename(chat_id: str, title: str) -> dict | None:
     return chat(chat_id)
 
 
+def retitle(chat_id: str, old: str, new: str) -> None:
+    """Give a chat Rouh made with a standing title its new one, while it still has the old one.
+
+    A title the person gave it is kept. Unlike `rename`, it does not move the chat up the list:
+    nothing in it was edited. Petar, 13 December 2026 (task 232): an organic name on a screen
+    says its plain one after it, so "Synapse" chats became "Synapse (Memory)".
+    """
+    try:
+        st = store()
+        row = st.get_chat(chat_id)
+        title = str(getattr(row, "title", "") or "") if row is not None else ""
+        if title.startswith(old) and not title.startswith(new):
+            st.update_chat(chat_id, title=(new + title[len(old):])[:MAX_TITLE])
+    except Exception:  # noqa: BLE001 - an old title is never a reason to fail the chat
+        log.exception("chat %s could not be given its new title", chat_id)
+
+
 def _arranged_in_the_workspace(st: objects.ObjectStore, task: objects.Task) -> bool:
     """Whether this task sits inside the workspace tree rather than loose.
 

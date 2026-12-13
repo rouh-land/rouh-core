@@ -239,8 +239,8 @@
     var about = function (n) { return (Math.round(n / 100) * 100).toLocaleString('en'); };
     var direct = S.results && S.results.from === 'here';
     var words = direct ? 'ClawHub and the Hermes Skills Hub, searched directly. '
-      : total ? 'About ' + about(total) + ' skills and the Gene Pool’s genes, indexed by rouh.land. '
-      : 'The Gene Pool’s genes and the public skill catalogs, indexed by rouh.land. ';
+      : total ? 'About ' + about(total) + ' skills and the Gene Pool (Shared abilities)’s genes, indexed by rouh.land. '
+      : 'The Gene Pool (Shared abilities)’s genes and the public skill catalogs, indexed by rouh.land. ';
     var note = el('p', 'sk-note', words + 'Nothing is run while you look. ');
     var terms = el('a', 'sk-link inline', 'rouh.land’s terms');
     terms.href = d.terms || 'https://rouh.land/terms/'; terms.target = '_blank'; terms.rel = 'noopener noreferrer';

@@ -1395,7 +1395,7 @@ def mutate(who, gene_id, words: str) -> dict:
     m = _models()
     g = _gene(who, gene_id)
     if g is None:
-        raise Refused("There is no such gene in Mutations.")
+        raise Refused("There is no such gene in Mutations (Changes).")
     if g.state in ("removed", "removing", "replaced"):
         raise Refused(f"{g.name} is {STATE_NAMES[g.state].lower()}; ask of its newest version.")
     pending = m.GeneMutation.objects.filter(**_whose(who), gene_id=g.id,
@@ -1406,7 +1406,7 @@ def mutate(who, gene_id, words: str) -> dict:
     r = m.GeneMutation.objects.create(
         **_whose(who), gene_id=g.id, from_version=g.version, words=words, status="requested",
         before=g.state, made_at=now, updated_at=now,
-        history=[{"at": now, "status": "requested", "said": "Asked in Mutations."}])
+        history=[{"at": now, "status": "requested", "said": "Asked in Mutations (Changes)."}])
     record(g, "mutation_requested", by="person", detail=words, data={"mutation": r.id})
     reviewed(who, g, "mutation_requested", now)
     # It stays as it is while its version is built, which then takes its place, on trial.
@@ -1455,7 +1455,7 @@ async def start_mutation(who, mutation_id, *, kept: bool = False) -> dict:
                           else f"It is {r.status}, so there is nothing to start.")
         g = m.MutationsGene.objects.filter(**_whose(who), id=r.gene_id).first()
         if g is None:
-            raise Refused("Its gene is gone from Mutations.")
+            raise Refused("Its gene is gone from Mutations (Changes).")
         # Taken with the status it was read with, so a night taking it at the same moment and a
         # second press each find it gone.
         # A night that gave it back left its number on it; from here it is this run's, not a night's.
@@ -1583,7 +1583,7 @@ def change_mutation(who, mutation_id, *, words: str | None = None, withdraw: boo
                       if r.status == "building" else f"It is {r.status}, so it stays as it is.")
     g = m.MutationsGene.objects.filter(**_whose(who), id=r.gene_id).first()
     if withdraw:
-        _mutation_status(r, "withdrawn", "Withdrawn in Mutations.")
+        _mutation_status(r, "withdrawn", "Withdrawn in Mutations (Changes).")
         if g is not None:
             record(g, "mutation_withdrawn", by="person", data={"mutation": r.id})
             if g.state == "mutation":
@@ -1688,7 +1688,7 @@ def answer(who, gene_id, what: str, *, at: float | None = None,
     m = _models()
     g = _gene(who, gene_id)
     if g is None:
-        raise Refused("There is no such gene in Mutations.")
+        raise Refused("There is no such gene in Mutations (Changes).")
     now = _now()
     name = g.name
     flagged = (g.checked or {}).get("status") == "mutated"
@@ -1720,7 +1720,7 @@ def answer(who, gene_id, what: str, *, at: float | None = None,
              data={"reason": why} if why else None,
              trial=_ended(g, said, "passed", "you", now), verdict=said)
         _replace_parent(who, g)
-        _answer_night(who, g, "accepted", f"Kept in Mutations: {why}" if why else "Kept in Mutations.")
+        _answer_night(who, g, "accepted", f"Kept in Mutations: {why}" if why else "Kept in Mutations (Changes).")
         said = f"{name} passed: you kept it. It stays on for good."
     elif what == "keep_original":
         if not flagged:
@@ -1739,7 +1739,7 @@ def answer(who, gene_id, what: str, *, at: float | None = None,
         said = "Failed: you turned it off"
         move("off", "turned_off", said + ". Its code and history are kept.",
              trial=_ended(g, said, "failed", "you", now), verdict=said)
-        _answer_night(who, g, "other", "Turned off in Mutations; its code stays.")
+        _answer_night(who, g, "other", "Turned off in Mutations (Changes); its code stays.")
         said = f"{name} failed: you turned it off. Its code and history are kept."
     elif what == "turn_on":
         if g.state not in ("off", "off_disuse", "rejected"):
@@ -1747,7 +1747,7 @@ def answer(who, gene_id, what: str, *, at: float | None = None,
         switch(True, "turned on again")
         said = "Passed: you turned it on again"
         move("kept", "turned_on", said + ".", trial=_ended(g, said, "passed", "you", now), verdict=said)
-        _answer_night(who, g, "accepted", "Turned on again in Mutations.")
+        _answer_night(who, g, "accepted", "Turned on again in Mutations (Changes).")
         said = f"{name} is on again: passed, you turned it on again."
     elif what == "keep_trial":
         # Petar, 19 October 2026: New is what he has not looked at; Keep in trial is his saying it
@@ -1851,7 +1851,7 @@ async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> di
     m = _models()
     g = await asyncio.to_thread(_gene, who, gene_id)
     if g is None:
-        raise Refused("There is no such gene in Mutations.")
+        raise Refused("There is no such gene in Mutations (Changes).")
     if g.state in ("removed", "removing", "replaced"):
         raise Refused(f"{g.name} is already {STATE_NAMES[g.state].lower()}.")
     why = re.sub(r"\s+", " ", str(reason or "")).strip().replace("\u2014", "-")[:REASON_MOST]
@@ -1862,7 +1862,7 @@ async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> di
 
     def rejected() -> None:
         if g.switch:
-            switches.set_on(g.switch, False, by=f"{_by_name(who)}, {CHANNEL_SAID.get(channel, 'Mutations')}: rejected",
+            switches.set_on(g.switch, False, by=f"{_by_name(who)}, {CHANNEL_SAID.get(channel, 'Mutations (Changes)')}: rejected",
                             org_id=str(who.org_id), title=g.name)
         m.MutationsGene.objects.filter(id=g.id, **_whose(who)).update(
             state="rejected", answered_at=now, updated_at=now, verdict=verdict,
@@ -1893,7 +1893,7 @@ async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> di
                 raise RuntimeError("its night is gone, so there is nothing to undo from")
             said = await nightly_feature.undo(who, night)
             await asyncio.to_thread(nightly_feature.decide, who, night, "rejected",
-                                    f"Rejected {CHANNEL_IN.get(channel, 'in Mutations')}, because: {why}")
+                                    f"Rejected {CHANNEL_IN.get(channel, 'in Mutations (Changes)')}, because: {why}")
             run = (await asyncio.to_thread(lambda: m.NightlyFeatureNight.objects.get(id=night.id))).undo_run_id
             if not run:
                 raise RuntimeError("Rouh's runs are not ready")
@@ -1931,8 +1931,8 @@ async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> di
 
 
 #: Where a rejection was said, as a switch's history and a night's answer name it.
-CHANNEL_SAID = {"mutations": "Mutations", "chat": "in a chat"}
-CHANNEL_IN = {"mutations": "in Mutations", "chat": "in a chat"}
+CHANNEL_SAID = {"mutations": "Mutations (Changes)", "chat": "in a chat"}
+CHANNEL_IN = {"mutations": "in Mutations (Changes)", "chat": "in a chat"}
 
 #: Words that say nothing about which gene is meant.
 _FIND_SKIP = frozenset("""a an and are as at be by do does feature for from gene genes i in is it its me mutation my
@@ -2329,7 +2329,7 @@ def put_trial(who, gene_id, sent: dict) -> dict:
     """His change to a gene's trial, saved on the gene at once and applied to the trial running."""
     g = _gene(who, gene_id)
     if g is None:
-        raise Refused("There is no such gene in Mutations.")
+        raise Refused("There is no such gene in Mutations (Changes).")
     if g.state != "trial":
         raise Refused(f"{g.name} is not on trial, so it has no trial to change. Restart trial "
                       "starts one.")
@@ -2530,7 +2530,7 @@ def offer(who, gene_id, what: str) -> str:
         return "what is offered, taken, declined or never."
     g = _gene(who, gene_id)
     if g is None:
-        return "There is no such gene in Mutations."
+        return "There is no such gene in Mutations (Changes)."
     now = _now()
     if what == "offered":
         if g.id not in {x.id for x in offerable(who, now)}:
@@ -2785,7 +2785,7 @@ def set_switch(who, name, on: bool) -> dict:
                       "its row or its card.")
     if not _models().FeatureSwitch.objects.filter(org_id=str(who.org_id), name=key).exists():
         raise Refused(f"There is no switch called {key}.")
-    by = (getattr(who, "name", "") or getattr(who, "email", "") or "a person") + ", in Mutations"
+    by = (getattr(who, "name", "") or getattr(who, "email", "") or "a person") + ", in Mutations (Changes)"
     got = switches.set_on(key, bool(on), by=by[:80], org_id=str(who.org_id))
     return {"ok": True, "said": f"{got['title'] or got['name']} is {'on' if got['on'] else 'off'}.",
             "switches": other_switches(who)}

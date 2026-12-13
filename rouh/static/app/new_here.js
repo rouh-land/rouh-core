@@ -5126,7 +5126,7 @@ var CLEAR_TERMS = [
   [/\bDNS\b/, 'DNS', 'The internet\'s address book: it turns a name like example.com into the number of a computer.'],
   [/\b(?:2FA|two-factor)\b/i, 'two-factor', 'A second check when you sign in, such as a code sent to your phone.'],
   [/\bpasskeys?\b/i, 'passkey', 'A way to sign in with your face, your finger or your phone instead of a password.'],
-  [/\bClockwork\b/, 'Clockwork', 'Rouh\'s list of jobs that run by themselves at set times.'],
+  [/\bClockwork\b/, 'Clockwork (Schedule)', 'Rouh\'s list of jobs that run by themselves at set times.'],
   [/\b(?:CalDAV|CardDAV)\b/, 'CalDAV', 'The standard ways calendars (CalDAV) and contacts (CardDAV) are shared between apps, as iCloud does.'],
   [/\bIMAP\b/, 'IMAP', 'The standard way a mail app reads a mailbox.'],
   [/\bJSON\b/, 'JSON', 'Plain text laid out so that programs can read it: names and their values, in braces.'],

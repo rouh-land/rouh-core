@@ -710,8 +710,8 @@ def _cards(facts: _Facts, graph: dict, nodes: set[str], said14: Counter,
         chat = f"C:{job['chat_id']}"
         if chat in owner:
             continue
-        why[chat] = "the chat this Clockwork job runs in"
-        unit(f"job:{job['id']}", "job", str(job.get("title") or job.get("what") or "A Clockwork job"),
+        why[chat] = "the chat this Clockwork (Schedule) job runs in"
+        unit(f"job:{job['id']}", "job", str(job.get("title") or job.get("what") or "A Clockwork (Schedule) job"),
              {chat}, set(), home.get(chat))
     series: dict[str, list[str]] = defaultdict(list)
     for n, it in meta.items():
@@ -1300,7 +1300,7 @@ def _score(facts: _Facts, graph: dict, placed: dict, seen: dict, *,
             if not (tasks or chats or waiting or c["events"]) and \
                     not any(u in jobs for u in card.get("units") or []):
                 continue
-        rows = [{"title": str(jobs[u].get("title") or jobs[u].get("what") or "A Clockwork job"),
+        rows = [{"title": str(jobs[u].get("title") or jobs[u].get("what") or "A Clockwork (Schedule) job"),
                  "href": "/clockwork", "state": "paused" if jobs[u].get("state") == "paused" else "",
                  "why": whys.get(u, "")} for u in card.get("units") or [] if u in jobs]
         if not tasks and not rows and not chats and not waiting and not c["events"]:

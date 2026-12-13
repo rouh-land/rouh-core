@@ -65,9 +65,9 @@ body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); 
   <p class="np-addr">{{ path }}</p>
   <p class="np-want">Want it? Just say it.</p>
   <form class="np-card" id="npAsk">
-    <label for="npTitle">Your idea, as it goes into the Incubator</label>
+    <label for="npTitle">Your idea, as it goes into the Incubator (Ideas)</label>
     <input id="npTitle" name="title" maxlength="160" autocomplete="off" value="{{ title }}">
-    <button class="np-go" id="npGo" type="submit">Put it in the Incubator</button>
+    <button class="np-go" id="npGo" type="submit">Put it in the Incubator (Ideas)</button>
     <p class="np-hint">Nothing is made unless you press it. Rouh may build it on a night run.</p>
   </form>
   <p class="np-said" id="npSaid" role="status" hidden></p>
@@ -85,7 +85,7 @@ body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); 
   function ready() {
     var some = !!t.value.trim();
     go.disabled = !some;
-    go.textContent = some ? 'Put it in the Incubator' : 'Write the idea first';
+    go.textContent = some ? 'Put it in the Incubator (Ideas)' : 'Write the idea first';
   }
   t.addEventListener('input', ready);
   form.addEventListener('submit', function (e) {
@@ -108,7 +108,7 @@ body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); 
       said.className = 'np-said ok';
       said.innerHTML = OK;
       var s = document.createElement('span');
-      s.textContent = 'Idea ' + idea.number + ', \u201c' + (idea.title || t.value.trim()) + '\u201d, is in the Incubator. ';
+      s.textContent = 'Idea ' + idea.number + ', \u201c' + (idea.title || t.value.trim()) + '\u201d, is in the Incubator (Ideas). ';
       var a = document.createElement('a');
       a.href = '/evolution/incubator/' + idea.number;
       a.textContent = 'See it';

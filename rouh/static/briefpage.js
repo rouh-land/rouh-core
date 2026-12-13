@@ -4210,16 +4210,16 @@
   // ("Like birthdays- yesterday, today highlighted, and tomorrow"). Each is
   // its time and words, what kind it is and how it repeats; today's that are
   // already past are quieter, as past events are.
-  var RM_EMPTY = { yesterday: 'Nothing in Clockwork yesterday.', today: 'Nothing in Clockwork today.',
-                   tomorrow: 'Nothing in Clockwork tomorrow.' };
+  var RM_EMPTY = { yesterday: 'Nothing in Clockwork (Schedule) yesterday.', today: 'Nothing in Clockwork (Schedule) today.',
+                   tomorrow: 'Nothing in Clockwork (Schedule) tomorrow.' };
 
   function drawReminders(body, r, now) {
-    var sec = section('reminders', 'Clockwork', r);
+    var sec = section('reminders', 'Clockwork (Schedule)', r);
     body.appendChild(sec);
     if (!r.ok) return;
     var days = r.days || [];
     if (!days.some(function (day) { return day.items.length; })) {
-      sec.appendChild(el('p', 'bf-empty', 'Nothing in Clockwork yesterday, today or tomorrow. ' +
+      sec.appendChild(el('p', 'bf-empty', 'Nothing in Clockwork (Schedule) yesterday, today or tomorrow. ' +
         'Ask Rouh to remind you of something, or to do a piece of work at a time, and it is here on its day.'));
       return;
     }
@@ -4267,7 +4267,7 @@
     if (s) {
       var card = el('div', 'bf-rp-night');
       var head = el('p', 'bf-rp-head');
-      head.appendChild(el('span', 'bf-rp-name', 'Synapse, last night'));
+      head.appendChild(el('span', 'bf-rp-name', 'Synapse (Memory), last night'));
       head.appendChild(el('span', 'bf-rp-outcome ' + (RP_OUTCOME[s.outcome] || 'info'),
         s.outcome_words + (s.number ? ' · attempt ' + s.number : '')));
       card.appendChild(head);
@@ -4288,8 +4288,8 @@
         card.appendChild(ask);
       }
       if (s.address && host().go) {
-        var see = goLink(el('a', 'bf-settings bf-rp-see', s.number ? 'Open attempt ' + s.number + ' in the Synapse lab'
-                                                                   : 'Open the Synapse lab\'s Improvements'), s.address);
+        var see = goLink(el('a', 'bf-settings bf-rp-see', s.number ? 'Open attempt ' + s.number + ' in the Synapse (Memory) lab'
+                                                                   : 'Open the Synapse (Memory) lab\'s Improvements'), s.address);
         see.addEventListener('click', function () { host().go(s.address); });
         card.appendChild(see);
       }
@@ -4679,8 +4679,8 @@
       return day.key === 'today' && day.items.length;
     });
     var sec = section('doodle', 'Daily doodle', null,
-      today && due ? 'your day, from your calendar and Clockwork' :
-      due ? 'your day, from Clockwork' :
+      today && due ? 'your day, from your calendar and Clockwork (Schedule)' :
+      due ? 'your day, from Clockwork (Schedule)' :
       today ? 'your day, from your calendar' : 'a free day');
     var frame = el('div', 'bf-doodle-art');
     frame.appendChild(art);

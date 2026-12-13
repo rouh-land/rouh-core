@@ -91,7 +91,7 @@ function show(d) {
   var list = el('dl', 'nightly-first-list');
   // Every word of Rouh's own explained where a newcomer first meets it (workspace task 197, step 197-22).
   [['What it does', 'Picks ideas from the Incubator (Rouh’s list of ideas for itself, yours included), builds each as a new gene (one new ability of Rouh’s) and puts it on trial in Mutations (the page where new abilities wait for your yes or no).'],
-    ['It changes Rouh’s own code', 'Each one is tested, and live by morning. Rejecting one in Mutations takes its code out again, so Rouh is as it was.'],
+    ['It changes Rouh’s own code', 'Each one is tested, and live by morning. Rejecting one in Mutations (Changes) takes its code out again, so Rouh is as it was.'],
     ['What it may spend', d.spend],
     ['You can pause it', 'Here, or at any time on the Nightly run page in Evolution.']].forEach(function (row) {
     list.appendChild(el('dt', null, row[0]));
@@ -222,7 +222,7 @@ function geneBlock(g, one) {
   flip.type = 'button';
   var out = /** @type {HTMLAnchorElement} */ (el('a', null, 'Take it out'));
   out.href = g.address;
-  out.title = 'Its page in Mutations, where Reject takes its code out of Rouh';
+  out.title = 'Its page in Mutations (Changes), where Reject takes its code out of Rouh';
   out.className = 'nightly-morning-out';
   var page = /** @type {HTMLAnchorElement} */ (el('a', null, 'Open its page'));
   page.href = g.address;
@@ -250,7 +250,7 @@ function geneBlock(g, one) {
       said.classList.toggle('bad', !got.ok);
       if (!got.ok) {
         said.textContent = ((got.j && (got.j.error || got.j.why)) || 'That could not be done just now.')
-          + ' You can do it on its page in Mutations.';
+          + ' You can do it on its page in Mutations (Changes).';
         return;
       }
       done();
@@ -258,7 +258,7 @@ function geneBlock(g, one) {
       btn.disabled = false;
       said.hidden = false;
       said.classList.add('bad');
-      said.textContent = 'That could not be done just now. You can do it on its page in Mutations.';
+      said.textContent = 'That could not be done just now. You can do it on its page in Mutations (Changes).';
     });
   }
   keep.addEventListener('click', function () {
@@ -277,7 +277,7 @@ function geneBlock(g, one) {
       keep.hidden = !!g.kept || !on;
       flip.textContent = on ? 'Turn it off' : 'Turn it on';
       said.textContent = on ? 'Turned on again.'
-        : 'Turned off, at once. Its code is kept; turn it on again here or in Mutations.';
+        : 'Turned off, at once. Its code is kept; turn it on again here or in Mutations (Changes).';
     });
   });
   [page, out].forEach(function (a) {

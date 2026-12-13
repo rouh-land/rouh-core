@@ -2634,7 +2634,7 @@ function inboxBlock(b) {
         }
         watchRow.textContent = '';
         watchRow.appendChild(el('span', 'ib-remind-note', m.said || 'Rouh will look for it.'));
-        var see = el('a', 'ib-remind-link', 'See it on Clockwork');
+        var see = el('a', 'ib-remind-link', 'See it on Clockwork (Schedule)');
         see.href = '/clockwork';
         watchRow.appendChild(see);
       });
@@ -2660,7 +2660,7 @@ function inboxBlock(b) {
         }
         answerRow.textContent = '';
         answerRow.appendChild(el('span', 'ib-remind-note', m.said || 'Rouh will look tomorrow.'));
-        var see = el('a', 'ib-remind-link', 'See it on Clockwork');
+        var see = el('a', 'ib-remind-link', 'See it on Clockwork (Schedule)');
         see.href = '/clockwork';
         answerRow.appendChild(see);
       });
@@ -2892,7 +2892,7 @@ function inboxBlock(b) {
           }
           remindRow.textContent = '';
           remindRow.appendChild(el('span', 'ib-remind-note', m.said || 'Rouh will bring it back.'));
-          var see = el('a', 'ib-remind-link', 'See it on Clockwork');
+          var see = el('a', 'ib-remind-link', 'See it on Clockwork (Schedule)');
           see.href = '/clockwork';
           remindRow.appendChild(see);
         });

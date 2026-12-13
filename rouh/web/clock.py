@@ -197,13 +197,13 @@ async def reminders_save(request: HttpRequest):
     keeper = _keeper()
     kind = str(body.get("kind") or "remind")
     if kind not in ("remind", "do"):
-        return refuse("That kind is not one Clockwork has.", 400)
+        return refuse("That kind is not one Clockwork (Schedule) has.", 400)
     try:
         first = _first(body)
         if body.get("id"):
             row = await asyncio.to_thread(reminders.one, me, body.get("id"))
             if row is None:
-                return refuse("That is not in Clockwork any more.", 404,
+                return refuse("That is not in Clockwork (Schedule) any more.", 404,
                               **(await _reminders(me)))
             fields = {"what": body.get("what") or "", "title": body.get("title") or "",
                       "repeat": body.get("repeat") or "once",
@@ -264,7 +264,7 @@ async def reminders_act(request: HttpRequest):
     keeper = _keeper()
     row = await asyncio.to_thread(reminders.one, me, body.get("id"))
     if row is None:
-        return refuse("That is not in Clockwork any more.", 404, **(await _reminders(me)))
+        return refuse("That is not in Clockwork (Schedule) any more.", 404, **(await _reminders(me)))
     try:
         if act == "delete":
             await keeper.drop(me, row.id)
@@ -275,7 +275,7 @@ async def reminders_act(request: HttpRequest):
         elif act in ("rouh", "not_rouh"):
             await keeper.change(me, row.id, about_rouh=act == "rouh")
         else:
-            return refuse("That is not something Clockwork can do.", 400)
+            return refuse("That is not something Clockwork (Schedule) can do.", 400)
     except ValueError as exc:
         return refuse(str(exc), 400, **(await _reminders(me)))
     return answer({"ok": True, **(await _reminders(me))}, headers=NO_STORE)
@@ -291,7 +291,7 @@ async def clock_rows(request: HttpRequest):
         return refuse("Sign in first.", 401)
     keeper = _keeper()
     if keeper is None:
-        return refuse("Clockwork is not running yet. Try again in a moment.", 503)
+        return refuse("Clockwork (Schedule) is not running yet. Try again in a moment.", 503)
     return answer(await asyncio.to_thread(keeper.summary, me), headers=NO_STORE)
 
 

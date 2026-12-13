@@ -77,14 +77,14 @@
     G.ctx = ctx || {};
     var crumbs = el('nav', 'gnm-crumbs');
     crumbs.setAttribute('aria-label', 'Where this is');
-    crumbs.appendChild(G.ctx.link ? G.ctx.link('Mutations', '/evolution/mutations') : el('span', '', 'Mutations'));
+    crumbs.appendChild(G.ctx.link ? G.ctx.link('Mutations (Changes)', '/evolution/mutations') : el('span', '', 'Mutations (Changes)'));
     crumbs.appendChild(el('span', '', '/ Genome'));
     box.appendChild(crumbs);
     if (G.error || (G.data && G.data.on === false)) {
       var f = el('section', 'gnm-fail');
       f.appendChild(el('h2', 'gnm-fail-h', 'The genome could not be drawn.'));
-      f.appendChild(el('p', '', G.error || 'The gene log is switched off. Its switch is under Other switches in Mutations.'));
-      if (G.ctx.link) { f.appendChild(G.ctx.link('Back to Mutations', '/evolution/mutations', 'gnm-back')); }
+      f.appendChild(el('p', '', G.error || 'The gene log is switched off. Its switch is under Other switches in Mutations (Changes).'));
+      if (G.ctx.link) { f.appendChild(G.ctx.link('Back to Mutations (Changes)', '/evolution/mutations', 'gnm-back')); }
       box.appendChild(f);
       return;
     }

@@ -127,7 +127,7 @@
       'you asked for, and what the nightly run built once you keep it. A change that alters what a gene is ' +
       'or touches grows a sub-gene; anything else is a revision of it.'));
     if (!j.on) {
-      wrap.appendChild(el('p', 'glog-off', 'The gene log is switched off (gene_log, under Other switches in Evolution, Mutations): it is ' +
+      wrap.appendChild(el('p', 'glog-off', 'The gene log is switched off (gene_log, under Other switches in Evolution, Mutations (Changes)): it is ' +
         'not reading what lands. What it already holds is below.'));
     }
     var bar = el('div', 'glog-bar');
@@ -276,11 +276,11 @@
     drawHistory(wrap, p);
   }
 
-  function poolName(ctx) { return (ctx.muts && ctx.muts.pool_name) || 'Gene Pool'; }
+  function poolName(ctx) { return (ctx.muts && ctx.muts.pool_name) || 'Gene Pool (Shared abilities)'; }
 
   function drawUse(box, p, ctx) {
     var u = p.usage || {};
-    if (!u.on) { box.appendChild(el('p', 'evo-hint', 'Counting uses is switched off (gene_usage, under Other switches in Evolution, Mutations).')); }
+    if (!u.on) { box.appendChild(el('p', 'evo-hint', 'Counting uses is switched off (gene_usage, under Other switches in Evolution, Mutations (Changes)).')); }
     var nums = el('div', 'glog-nums');
     [[u.uses || 0, 'uses in 30 days'], [Math.round((u.share || 0) * 1000) / 10 + '%', 'of all your uses'],
      [u.days || 0, 'days used of 30'], [u.rank ? '#' + u.rank : '–', 'among your genes'], [u.all || 0, 'uses kept in all']
@@ -403,7 +403,7 @@
     if (r.said) { box.appendChild(el('p', 'glog-remove-said', r.mutations || r.core ? r.said : 'Its contract says: ' + r.said)); }
     var acts = el('div', 'evo-acts');
     if (r.mutations && p.mutations) {
-      var a = button('ctl small', 'Open its card in Mutations');
+      var a = button('ctl small', 'Open its card in Mutations (Changes)');
       a.addEventListener('click', function () { ctx.openMutationsGene(p.mutations.id); });
       acts.appendChild(a);
     }

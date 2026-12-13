@@ -146,7 +146,7 @@
   function silosCard(d) {
     var s = card('Silos', plural(silosOf(d).length, 'silo'), 'sl-silos');
     s.appendChild(el('p', 'settings-help', 'The parts of your life Rouh keeps apart. Everything Rouh keeps is ' +
-      'labelled with them: your memory, email, calendars, contacts, tasks and Clockwork. A thing can be in one ' +
+      'labelled with them: your memory, email, calendars, contacts, tasks and Clockwork (Schedule). A thing can be in one ' +
       'silo, several or none. The rules below do the labelling, so you never have to; anything they do not ' +
       'reach is read by Rouh as it learns it, and you can change any label where you see it.'));
     s.appendChild(el('p', 'settings-help', 'Others are people you have not set: anybody who writes to Rouh, and a ' +
@@ -164,7 +164,7 @@
     if (!h || !h.total) return 'Nothing in it yet';
     var parts = [];
     if (h.items) parts.push(plural(h.items, 'thing') + ' in your memory');
-    if (h.clockwork) parts.push(plural(h.clockwork, 'Clockwork item'));
+    if (h.clockwork) parts.push(plural(h.clockwork, 'Clockwork (Schedule) item'));
     if (h.rules) parts.push(plural(h.rules, 'rule'));
     if (h.people) parts.push(plural(h.people, 'person', 'people') + ' see it');
     if (h.cards) parts.push(plural(h.cards, 'payment card'));

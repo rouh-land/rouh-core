@@ -45,7 +45,7 @@ function show() {
   later.addEventListener('click', function () { told('later'); });
   acts.appendChild(later);
   form.appendChild(acts);
-  form.appendChild(el('p', 'oa-small', 'Rouh asks this once. It is always in Anatomy, Meta, Copy off this machine.'));
+  form.appendChild(el('p', 'oa-small', 'Rouh asks this once. It is always in Anatomy (Settings), Meta, Copy off this machine.'));
   dlg.appendChild(form);
   dlg.addEventListener('close', function () { dlg.remove(); });
   document.body.appendChild(dlg);

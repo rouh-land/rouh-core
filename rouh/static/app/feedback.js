@@ -619,8 +619,8 @@ function gtPageName(page) {
   if (!p || p === '/') return 'Home';
   if (/^\/chat\//.test(p)) return 'a chat';
   if (/^\/task\//.test(p)) return 'a task';
-  if (/^\/evolution\/mutations/.test(p)) return 'Mutations';
-  if (/^\/evolution\/incubator/.test(p)) return 'the Incubator';
+  if (/^\/evolution\/mutations/.test(p)) return 'Mutations (Changes)';
+  if (/^\/evolution\/incubator/.test(p)) return 'the Incubator (Ideas)';
   var first = p.split('/').filter(Boolean)[0] || '';
   return first ? first.charAt(0).toUpperCase() + first.slice(1).replace(/-/g, ' ') : 'Home';
 }

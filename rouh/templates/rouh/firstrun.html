@@ -214,7 +214,7 @@
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>AI models:</b> optimization of models for best performance and cost.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Security:</b> fixes regarding security as soon as we release them.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Updates:</b> new versions of Rouh as they come out.</span></span>
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Gene Pool:</b> new abilities other people&rsquo;s Rouhs built for themselves, which yours can try. A gene is one such ability; the Gene Pool is where they are shared.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Gene Pool (Shared abilities):</b> new abilities other people&rsquo;s Rouhs built for themselves, which yours can try. A gene is one such ability; the Gene Pool (Shared abilities) is where they are shared.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Remote access:</b> a web address of its own, to be reached by your devices.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Sharing:</b> your private pages and tasks can be shared with other people, the same way Google Drive does it.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>And more!</b></span></span>
@@ -241,7 +241,7 @@
     <span class="k-list" id="ownStays">
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>What you fill in is <b>only for your own protection</b>: it goes nowhere and stays on this computer.</span></span>
      <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>It answers to Rouh, or to a nickname you give it.</span></span>
-     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>No abilities shared by other Rouhs (the Gene Pool), no web address for your phone (relay address), no sharing with other people or other connected services. Connect it to {{ service }} later, any time, in Anatomy (Rouh&rsquo;s own settings), Your Rouh.</span></span>
+     <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>No abilities shared by other Rouhs (the Gene Pool), no web address for your phone (relay address), no sharing with other people or other connected services. Connect it to {{ service }} later, any time, in Anatomy (Settings), Your Rouh.</span></span>
     </span>
     <span class="k-go">Choose {{ independent }}</span>
    </button>
@@ -452,7 +452,7 @@
  {% if independent_open %}<form method="post" action="/setup/email" class="out-ind">
   {% csrf_token %}<input type="hidden" name="do" value="independent">
   <button type="submit">Set it up as {{ independent }} instead</button>
-  <p>No {{ service }} account. You can connect it later, in Anatomy, Your Rouh.</p>
+  <p>No {{ service }} account. You can connect it later, in Anatomy (Settings), Your Rouh.</p>
  </form>{% endif %}
 
 {% elif screen == "born" %}
@@ -461,11 +461,11 @@
   <div><dt>Name:</dt><dd class="nm rn">{{ name }}</dd></div>
   <div><dt>Birthday:</dt><dd>{{ born_day }}, {{ born_time }} ({{ born_place }})</dd></div>{% if rouh_id %}
   <div><dt>ID:</dt><dd>{{ rouh_id }}</dd></div>{% elif registered %}
-  <div><dt>ID:</dt><dd class="soon">on its way; it shows in Anatomy, Your Rouh</dd></div>{% endif %}
+  <div><dt>ID:</dt><dd class="soon">on its way; it shows in Anatomy (Settings), Your Rouh</dd></div>{% endif %}
  </dl>{% else %}<h2>Your {{ independent }} is ready</h2>
- <p class="lead">It runs on this computer only, with no {{ service }} account: no Gene Pool, relay address or other connected services.</p>{% if connected %}
- <p class="small">{{ service }} couldn't be reached just now, so it has no official name yet. Connect it later in Anatomy, Your Rouh, and {{ service }} gives it its birth and its name.</p>{% else %}
- <p class="small">Connect it to {{ service }} any time, in Anatomy, Your Rouh: it is born there and given its own name.</p>{% endif %}{% endif %}{% if problem %}
+ <p class="lead">It runs on this computer only, with no {{ service }} account: no Gene Pool (Shared abilities), relay address or other connected services.</p>{% if connected %}
+ <p class="small">{{ service }} couldn't be reached just now, so it has no official name yet. Connect it later in Anatomy (Settings), Your Rouh, and {{ service }} gives it its birth and its name.</p>{% else %}
+ <p class="small">Connect it to {{ service }} any time, in Anatomy (Settings), Your Rouh: it is born there and given its own name.</p>{% endif %}{% endif %}{% if problem %}
  <div class="bad" role="alert"><p>{{ problem }}</p></div>{% endif %}
  <form method="post" action="/setup/born" id="bornForm">
   {% csrf_token %}{% if rouh_id %}

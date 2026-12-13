@@ -671,7 +671,7 @@ def _mail_now(person, what: str, inbox: str) -> dict:
     ms = master.of(str(person.org_id), str(person.user_id))
     row = gmailsync.row_of(ms["id"], inbox) if ms and inbox else None
     if row is None or not row["enabled"]:
-        return {"ok": False, "error": "That inbox is not kept in your Synapse Master."}
+        return {"ok": False, "error": "That inbox is not kept in your Synapse (Memory) Master."}
     if what == "read":
         got = gmailsync.beat_one(ms, row)
         if got.get("busy"):
@@ -1214,7 +1214,7 @@ def _confirm_rule(ds: dict, item_id: str, got: dict) -> dict:
     from rouh import rules
 
     made = ingest.make_rule(ds, match[0]["text"], item, why="confirmed by the owner",
-                            origin=rules.origin_of("manual", "Confirmed by you in Synapse's lab, from something it read."))
+                            origin=rules.origin_of("manual", "Confirmed by you in Synapse (Memory)'s lab, from something it read."))
     meta["pending_rules"] = [p for p in pending if p.get("claim") != idx]
     db.run("UPDATE synapse.item SET meta = %s::jsonb WHERE id = %s", (db.Json(meta), item_id))
     return {"ok": True, "rule": made}

@@ -986,8 +986,8 @@ function fullPaint(d) {
   inner.textContent = '';
   var head = el('p', 'cot-verdict' + (READ.pending ? ' pending' : ''), n.told + ' of ' + n.all + ' items reach this chat with these choices.');
   full.classList.toggle('pending', READ.pending);
-  head.appendChild(el('small', '', (s.memory ? 'Recall from memory is on, so all of Synapse is read for each message too. '
-    : 'Recall from memory is off: Synapse is not read, and your name is taken out of what is told. ')
+  head.appendChild(el('small', '', (s.memory ? 'Recall from memory is on, so all of Synapse (Memory) is read for each message too. '
+    : 'Recall from memory is off: Synapse (Memory) is not read, and your name is taken out of what is told. ')
     + (s.save === false ? 'Save to memory is off: nothing from this chat is kept. ' : '')
     + 'An item marked “only when” is told only in the turns it names.'));
   inner.appendChild(head);
@@ -999,8 +999,8 @@ function fullPaint(d) {
   }
   inner.appendChild(el('p', 'reading-safety', SAFETY));
   var syn = el('p', 'cot-synapse' + (s.memory ? '' : ' off'));
-  syn.appendChild(el('b', '', 'Synapse: ' + (s.memory ? 'included. ' : 'not included. ')));
-  syn.appendChild(document.createTextNode((d.synapse && d.synapse.text || 'All of Synapse, Rouh’s memory.')
+  syn.appendChild(el('b', '', 'Synapse (Memory): ' + (s.memory ? 'included. ' : 'not included. ')));
+  syn.appendChild(document.createTextNode((d.synapse && d.synapse.text || 'All of Synapse (Memory), Rouh’s memory.')
     + ' It follows Recall from memory, and is too big to list here.'));
   inner.appendChild(syn);
 

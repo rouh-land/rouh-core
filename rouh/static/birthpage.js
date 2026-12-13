@@ -272,7 +272,7 @@
     } else if (k === 'unreachable') {
       b('Can’t reach rouh.land right now.'); t(' ' + nm + ' keeps working here as before.');
     } else if (k === 'stopped') {
-      b('rouh.land stopped ' + nm + '.'); t(' It keeps working here; its URL and Gene Pool sharing are off.');
+      b('rouh.land stopped ' + nm + '.'); t(' It keeps working here; its URL and Gene Pool (Shared abilities) sharing are off.');
     } else if (k === 'disconnected') {
       b(nm + ' is disconnected from rouh.land.'); t(' It keeps its official name and works here as before.');
     }
@@ -419,10 +419,10 @@
   function poolLine(s) {
     var pool = G.data.pool || {};
     var p = el('p', 'settings-help');
-    p.appendChild(document.createTextNode('Gene Pool: ' + (pool.joined
+    p.appendChild(document.createTextNode('Gene Pool (Shared abilities): ' + (pool.joined
       ? 'sharing out is ' + pool.outgoing + ', taking in is ' + pool.incoming + '. '
       : 'not joined yet; it joins by itself, exchanging nothing. ')));
-    p.appendChild(inapp('Choose what it shares, in Evolution, Gene Pool', pool.route || '/evolution/pool'));
+    p.appendChild(inapp('Choose what it shares, in Evolution, Gene Pool (Shared abilities)', pool.route || '/evolution/pool'));
     p.appendChild(document.createTextNode('.'));
     s.appendChild(p);
   }
@@ -461,7 +461,7 @@
           : named() ? ['Its own URL, to reach it from your phone']
           : ['Its official name, for good', 'Its own URL, to reach it from your phone'])
           .concat(['Sharing pages and tasks, like Google Drive: by email, read or edit, or by link',
-            'The Gene Pool, sharing only what you choose', 'Security fixes and the model price list'])],
+            'The Gene Pool (Shared abilities), sharing only what you choose', 'Security fixes and the model price list'])],
         ['It sends rouh.land', ['A new key that proves it is this Rouh', 'Your email, to sign you in']],
         ['It stays private', ['Your files, mail and chats', 'Every call to a model', 'What you call it, and your name']],
       ]));
@@ -552,14 +552,14 @@
     }
     if (named()) {
       row('Official name', r.name, (r.named_by_land ? 'rouh.land gave it at its birth.' : 'It was given its name at its birth.') +
-        ' Nobody chose it, and nobody can change it. Other Rouhs and the Gene Pool know it by this name.',
+        ' Nobody chose it, and nobody can change it. Other Rouhs and the Gene Pool (Shared abilities) know it by this name.',
         el('span', 'yr-lock', 'never changes'));
     } else {
       row('Official name', 'None yet', 'Given by rouh.land when this Rouh connects. You don’t choose it.');
     }
     if (d.owner && d.owner.name) {
       row('Owner', d.owner.name + (d.owner.you ? ' (you)' : ''),
-        'Shown only here. Never part of its name, never sent to rouh.land or the Gene Pool.');
+        'Shown only here. Never part of its name, never sent to rouh.land or the Gene Pool (Shared abilities).');
     }
     var names = d.human_names || {};
     var called = [names.first, names.last].filter(Boolean).join(' ');
@@ -634,7 +634,7 @@
       pub.appendChild(ul);
     } else if (k === 'disconnected') {
       pub.appendChild(el('p', 'yr-pub-k', 'Its public card on rouh.land'));
-      pub.appendChild(el('p', '', 'Hidden while disconnected. Genes it shared before stay in the Gene Pool under its official name.'));
+      pub.appendChild(el('p', '', 'Hidden while disconnected. Genes it shared before stay in the Gene Pool (Shared abilities) under its official name.'));
     } else {
       pub.appendChild(el('p', 'yr-pub-k', 'Its public card on rouh.land'));
       pub.appendChild(el('p', '', 'None. This ' + (d.independent || 'Independent Rouh') + ' is not on rouh.land at all.'));
@@ -654,7 +654,7 @@
     s.appendChild(wrap);
     s.appendChild(help(k === 'free' || k === 'code'
       ? 'Connecting gives it a public card: its official name and birthday. Genes join that card only when you share them, one at a time.'
-      : 'Beyond this card, something becomes public only when you share a gene, one at a time, in Evolution, Gene Pool.'));
+      : 'Beyond this card, something becomes public only when you share a gene, one at a time, in Evolution, Gene Pool (Shared abilities).'));
     return s;
   }
 
@@ -672,7 +672,7 @@
     dlg.appendChild(el('p', 'yr-lede', 'It keeps working here. You can connect it again any time.'));
     dlg.appendChild(three([
       ['It keeps', ['Its official name, ' + nm, 'Everything on this machine', 'Your sign-in with ' + email]],
-      ['It stops', ['Its URL: phones signed in can’t reach it', 'Gene Pool sharing, and new genes from there',
+      ['It stops', ['Its URL: phones signed in can’t reach it', 'Gene Pool (Shared abilities) sharing, and new genes from there',
                     'Security fixes and the model price list from rouh.land']],
       ['On rouh.land', ['Your account stays', 'Its URL is kept for it', 'Genes it shared stay, under its official name']],
     ]));

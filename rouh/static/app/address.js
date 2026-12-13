@@ -845,7 +845,7 @@ function addrName() {
   if (goalsViewing()) return 'Goals';
   if (controlViewing()) return 'History';
   if (synapseViewing()) return SYNAPSE.ds && SYNAPSE.name ? SYNAPSE.name + ' - Memory (Synapse)' : 'Memory (Synapse)';
-  if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations - Runs (Metabolism)'
+  if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations (Changes) - Runs (Metabolism)'
     : RUNSVIEW.kind === 'chats' ? 'Chats - Runs (Metabolism)' : 'Runs (Metabolism)';
   if (briefViewing()) {
     if (BRIEF.view === 'past') return 'Past briefs';

@@ -4696,7 +4696,7 @@ var WS = { tasks: [] };
    `taskData` is the task's steps, for the breadcrumb; `title` is the loaded
    page's own title, read out of its markup as it arrived. `chats` is the
    chats a task's page lists as they were when it loaded
-   (`canvasChatsFollow`). `follow` is the task the chat on screen became while Anatomy was open,
+   (`canvasChatsFollow`). `follow` is the task the chat on screen became while Anatomy (Settings) was open,
    {chat, task}, whose page goes on the canvas once Anatomy is closed (`ownerFollow`).
 
    `page` is the file the server said `at` is (`X-Rouh-Page`, `pages.clean_file`), which is not
@@ -10033,7 +10033,7 @@ function settingsShown(m) {
            { tone: 'info', action: { label: 'Connect Google', run: googleConnectGo }, for: 30000 });
     return;
   }
-  notify('Anatomy' + (group ? ', ' + settingsGroupName(group) : '') + '.',
+  notify('Anatomy (Settings)' + (group ? ', ' + settingsGroupName(group) : '') + '.',
          { tone: 'info', action: { label: 'Open', run: open }, for: 15000 });
 }
 
@@ -15478,7 +15478,7 @@ var MEMORY = { open: false, data: null, editing: '', confirming: '', busy: false
 // The replies a rule can be kept to (rouh/rules.py MODES); '' is every reply.
 var RULE_MODES = [['', 'Every reply'], ['text', 'Written replies'], ['voice', 'Spoken replies']];
 var RULE_HOMES = [['rule', 'A rule, every conversation'], ['rulefor', 'A rule for a person, task or project'],
-                  ['vocabulary', 'Vocabulary in Synapse'], ['note', 'A note in Synapse'], ['drop', 'Drop it']];
+                  ['vocabulary', 'Vocabulary in Synapse (Memory)'], ['note', 'A note in Synapse (Memory)'], ['drop', 'Drop it']];
 // Where a rule came from (rouh/rules.py ORIGINS), as its flag says it and as the filter offers it.
 // "Built in", never "Gene update" (review 49, problem 415): the rules every Rouh comes with.
 var RULE_FROM = { manual: 'Manually added', chat: 'From chat', agents: 'From agents', gene: 'Built in',
@@ -15518,13 +15518,13 @@ var RULE_ICONS = {
 var RULE_LABELS = [
   { key: 'manual', kind: 'from', name: RULE_FROM.manual, icon: 'pencil', color: '#5cc3f0',
     has: function (r) { return r.from === 'manual'; },
-    means: 'You added it yourself, on this page or in Synapse\'s lab.' },
+    means: 'You added it yourself, on this page or in Synapse (Memory)\'s lab.' },
   { key: 'from-chat', kind: 'from', name: RULE_FROM.chat, icon: 'bubble', color: '#3ec9b0',
     has: function (r) { return r.from === 'chat'; },
     means: 'It came out of a conversation: you asked Rouh to keep it, or Rouh decided it should.' },
   { key: 'from-agents', kind: 'from', name: RULE_FROM.agents, icon: 'agent', color: '#e0b050',
     has: function (r) { return r.from === 'agents'; },
-    means: 'Work done by Rouh\'s agents led to it: a job\'s report, a scheduled turn, or Synapse reading a note.' },
+    means: 'Work done by Rouh\'s agents led to it: a job\'s report, a scheduled turn, or Synapse (Memory) reading a note.' },
   { key: 'gene', kind: 'from', name: RULE_FROM.gene, icon: 'gene', color: '#a78bfa',
     has: function (r) { return r.from === 'gene'; },
     means: 'Rouh came with it. It tells Rouh how to work for you; you can change it or turn it off.' },
@@ -16244,7 +16244,7 @@ function memoryPickerDraw() {
   // And the person's own words, which are Vocabulary in Synapse, as beside Add a rule where the page is wider.
   var syn = el('div', 'rules-picker-group');
   syn.style.setProperty('--tone', '#8a90a0');
-  syn.appendChild(el('div', 'rules-picker-head', 'Synapse'));
+  syn.appendChild(el('div', 'rules-picker-head', 'Synapse (Memory)'));
   syn.appendChild(pick('vocabulary', 'Vocabulary', null, '#8a90a0', function () { goToAddress('/synapse/vocabulary'); }));
   list.appendChild(syn);
   box.appendChild(list);
@@ -17284,8 +17284,8 @@ function memoryOldRow(f) {
     }
     memoryChange('/api/rules/apply', memoryApplyBody(f), {
       rule: 'Moved: now a rule every conversation.', rulefor: 'Moved: now a rule for ' +
-        c['for'].map(function (t) { return t.name; }).join(', ') + '.', vocabulary: 'Moved: now in Vocabulary in Synapse.',
-      note: 'Moved: now a note in Synapse.', drop: 'Dropped.' }[c.home]).then(function (ok) {
+        c['for'].map(function (t) { return t.name; }).join(', ') + '.', vocabulary: 'Moved: now in Vocabulary in Synapse (Memory).',
+      note: 'Moved: now a note in Synapse (Memory).', drop: 'Dropped.' }[c.home]).then(function (ok) {
       if (ok) delete MEMORY.choices[f.id];
     });
   }));
@@ -17999,11 +17999,11 @@ function clockBase(path, was) {
 function clockLabel(path, body, was) {
   var r = was.reminder, name = r ? '“' + (r.title || r.what) + '”' : '';
   if (path === '/api/reminders/act') {
-    return { pause: 'Pause ' + name + ' in Clockwork', resume: 'Turn ' + name + ' back on in Clockwork',
-             delete: 'Delete ' + name + ' from Clockwork' }[body.act] || 'Change ' + name;
+    return { pause: 'Pause ' + name + ' in Clockwork (Schedule)', resume: 'Turn ' + name + ' back on in Clockwork (Schedule)',
+             delete: 'Delete ' + name + ' from Clockwork (Schedule)' }[body.act] || 'Change ' + name;
   }
   if (path === '/api/reminders/save') {
-    return body.id ? 'Change ' + name + ' in Clockwork' : 'Schedule “' + (body.title || body.what) + '” in Clockwork';
+    return body.id ? 'Change ' + name + ' in Clockwork (Schedule)' : 'Schedule “' + (body.title || body.what) + '” in Clockwork (Schedule)';
   }
   var step = was.step ? '“' + was.step.title + '”' : 'a step';
   var goal = was.goal ? ' of “' + was.goal.title + '”' : '';
@@ -18092,7 +18092,7 @@ function remindersLoad() {
   return clockGet('/api/reminders', false).then(function (data) {
     if (data) { remindersTake(data); clockSought(); }
   }).catch(function () {
-    if (remindersViewing()) clockSay('reminders', 'Clockwork could not be read from the '
+    if (remindersViewing()) clockSay('reminders', 'Clockwork (Schedule) could not be read from the '
       + 'server. Try again in a moment.', 'bad');
   });
 }
@@ -18284,8 +18284,8 @@ function clockShown(m) {
             : 'Open your goals to see it.');
     label = page ? 'Open the goal' : 'Open goals';
   } else {
-    words = what || 'Added to Clockwork' + (m.said ? ', for ' + m.said : '') + '.';
-    label = 'Open Clockwork';
+    words = what || 'Added to Clockwork (Schedule)' + (m.said ? ', for ' + m.said : '') + '.';
+    label = 'Open Clockwork (Schedule)';
   }
   notify(words, { tone: 'success', kind: goals ? 'heartbeat' : 'reminder',
                   action: { label: label, run: open }, for: 15000 });
@@ -18371,7 +18371,7 @@ function remindersDraw() {
   list.textContent = '';
   meta.textContent = '';
   if (!rows) {
-    list.appendChild(el('p', 'settings-note clock-empty', 'Reading Clockwork…'));
+    list.appendChild(el('p', 'settings-note clock-empty', 'Reading Clockwork (Schedule)…'));
     return;
   }
   var coming = rows.filter(function (v) { return v.state === 'on'; });
@@ -18387,7 +18387,7 @@ function remindersDraw() {
   // Nothing yet: a line that says so, then what the page is for and the four
   // things to say.
   if (!rows.length) {
-    list.appendChild(el('p', 'settings-note clock-empty clock-none', 'Nothing in Clockwork yet. '
+    list.appendChild(el('p', 'settings-note clock-empty clock-none', 'Nothing in Clockwork (Schedule) yet. '
       + 'Ask Rouh to remind you of something, or to do a piece of work at a time or on a repeat.'));
     return;
   }
@@ -18476,7 +18476,7 @@ function reminderRow(v) {
   // the person's own (Petar, 11 October 2026).
   if (v.owner) {
     var owner = el('span', 'clock-owner', 'For ' + v.owner);
-    owner.title = 'Made for ' + v.owner + ' under their Clockwork grant. Rouh changes only their own items.';
+    owner.title = 'Made for ' + v.owner + ' under their Clockwork (Schedule) grant. Rouh changes only their own items.';
     sub.appendChild(owner);
     // Who it goes to: you, them, or both (Petar, 12 October 2026: Clockwork does at a time
     // what their other grants allow, and a reminder to them is Communication's).
@@ -18537,7 +18537,7 @@ function reminderRow(v) {
   }
   if (server && v.job === 'synapse_nightly') {
     var see = linkTo(el('a', 'ctl small clock-now', 'See the attempts'), '/synapse/improvements');
-    see.title = 'Every attempt to make Synapse better, on the Synapse lab\'s Improvements page';
+    see.title = 'Every attempt to make Synapse (Memory) better, on the Synapse lab\'s Improvements page';
     see.addEventListener('click', function () { goToAddress('/synapse/improvements'); });
     acts.appendChild(see);
   }
@@ -18637,7 +18637,7 @@ function clockSought() {
   if (there) return;
   if (CLOCK.flash === 'r' + id) CLOCK.flash = '';
   if (CLOCK.lit && CLOCK.lit.key === 'r' + id) CLOCK.lit = null;
-  clockSay('reminders', 'The item that notification came from is not on Clockwork any more: '
+  clockSay('reminders', 'The item that notification came from is not on Clockwork (Schedule) any more: '
     + 'it was deleted.');
 }
 

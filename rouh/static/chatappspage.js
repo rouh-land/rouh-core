@@ -441,7 +441,7 @@
     }
     if (!d.hook) {
       s.appendChild(el('p', 'settings-help', 'Meta can only post to a public https address, and this Rouh has none ' +
-        'yet. Give it one on Anatomy, Your Rouh, then come back here.'));
+        'yet. Give it one on Anatomy (Settings), Your Rouh, then come back here.'));
       return s;
     }
     s.appendChild(el('p', 'settings-help', 'In your app, WhatsApp, Configuration, Webhook, press Edit, paste these two, ' +

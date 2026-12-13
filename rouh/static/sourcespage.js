@@ -363,7 +363,7 @@
       if (meta) { meta.textContent = ''; }
       var off = el('div', 'sc-empty');
       off.appendChild(el('p', 'sc-empty-h', 'Sources checked is switched off.'));
-      off.appendChild(el('p', 'sc-empty-p', 'Turn it on in Evolution, Mutations.'));
+      off.appendChild(el('p', 'sc-empty-p', 'Turn it on in Evolution, Mutations (Changes).'));
       page.appendChild(off);
       return;
     }

@@ -160,7 +160,7 @@ JOKE_FEED = os.environ.get("ROUH_BRIEF_JOKE_FEED", "https://www.reddit.com/r/dad
 
 #: What each source is called on the page, so every section says where it came from.
 SOURCES = {"birthdays": birthdays.SOURCE, "calendar": "Google Calendar", "weather": "Open-Meteo", "world": "BBC News",
-           "ai": "YouTube", "mail": "Gmail", "reminders": "Clockwork",
+           "ai": "YouTube", "mail": "Gmail", "reminders": "Clockwork (Schedule)",
            "history": "Wikipedia", "report": "Rouh's own records", "joke": "r/dadjokes on Reddit"}
 
 SECONDS = 12.0
@@ -1774,7 +1774,7 @@ def _synapse_report(who, since: float) -> dict | None:
     if scheduled is None:
         return None
     if scheduled.state == "paused":
-        words = "The nightly Synapse run is paused, so nothing ran last night. Resume it in Clockwork."
+        words = "The nightly Synapse run is paused, so nothing ran last night. Resume it in Clockwork (Schedule)."
     elif (scheduled.created_at or 0) > since:
         words = ("The nightly Synapse run is new: its first night is tonight at "
                  f"{reminders.Rule.of(scheduled).at_time or nightly.AT}.")

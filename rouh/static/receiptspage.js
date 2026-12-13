@@ -250,7 +250,7 @@
       if (meta) { meta.textContent = ''; }
       var off = el('div', 'rc-empty');
       off.appendChild(el('p', 'rc-empty-h', 'Receipts is switched off.'));
-      off.appendChild(el('p', 'rc-empty-p', 'Turn it on in Evolution, Mutations.'));
+      off.appendChild(el('p', 'rc-empty-p', 'Turn it on in Evolution, Mutations (Changes).'));
       page.appendChild(off);
       return;
     }

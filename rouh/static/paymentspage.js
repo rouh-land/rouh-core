@@ -818,7 +818,7 @@
   function stripeCard(d) {
     var s = card('Stripe', d.stripe ? ({ live: 'live', test: 'test mode' }[d.stripe.mode] || '') : '', 'pay-stripe');
     s.appendChild(el('p', 'settings-help', 'A restricted key lets Rouh make products, prices and payment links for a ' +
-      'quest, and read what was paid. Refunds go to the Heartbeat’s approval queue, and payouts and account changes stay yours.'));
+      'quest, and read what was paid. Refunds go to the Heartbeat (Background checks)’s approval queue, and payouts and account changes stay yours.'));
     var split = el('div', 'pay-split');
     var left = el('div', 'pay-key');
     if (d.stripe) {

@@ -2054,7 +2054,7 @@ class DreamSource(Source):
             return Applied(False, "Approve or reject.")
         ds, viewer, _c = await asyncio.to_thread(self._waiting, who)
         if ds is None:
-            return Applied(False, "Synapse could not be reached.")
+            return Applied(False, "Synapse (Memory) could not be reached.")
         done = {"approve": 0, "reject": 0}
         gone, failed = 0, []
         for change, verdict in each.items():
@@ -2183,7 +2183,7 @@ class NightlySource(Source):
             return Settled(decisions.APPLIED, said=r.verdict, result=f"Answered: {r.verdict}.")
         if _in_mutations(who, r.number):
             return Settled(decisions.WITHDRAWN,
-                           result="Moved to Mutations (Evolution): its gene waits in To review, "
+                           result="Moved to Mutations (Changes), in Evolution: its gene waits in To review, "
                                   "with Keep, Reject (which takes its code out, as Reject and undo "
                                   "did), Decide later and Mutate. Answering it there answers the night.")
         return None
@@ -2277,7 +2277,7 @@ class GeneSource(Source):
             return Settled(decisions.WITHDRAWN, result="Each gene is its own decision now.")
         g = evolution._gene(who, row.source_id[1:])
         if g is None:
-            return Settled(decisions.WITHDRAWN, result="The gene is not in Mutations any more.")
+            return Settled(decisions.WITHDRAWN, result="The gene is not in Mutations (Changes) any more.")
         said = evolution.STATE_NAMES.get(g.state, g.state)
         if g.state == "trial":
             # Since 18 October 2026 nothing about a gene waits on him: it is on, on trial.
@@ -3580,7 +3580,7 @@ class PromiseSource(Source):
         if row.source_id == self.GROUP:
             return Settled(decisions.WITHDRAWN,
                            result="Promises are not asked about before they are late any more: yours are "
-                                  "reminders on Clockwork, and one made to you comes here once it is late.")
+                                  "reminders on Clockwork (Schedule), and one made to you comes here once it is late.")
         p = slack_promises.one(who, row.source_id)
         if p is None:
             return Settled(decisions.WITHDRAWN, result="The promise is gone.")
@@ -3592,7 +3592,7 @@ class PromiseSource(Source):
         if p.status == slack_promises.DROPPED:
             return Settled(decisions.APPLIED, said="Drop", result="Dropped.")
         if p.by_petar:
-            return Settled(decisions.WITHDRAWN, result="Your own promise is a reminder on Clockwork now.")
+            return Settled(decisions.WITHDRAWN, result="Your own promise is a reminder on Clockwork (Schedule) now.")
         if p.wait_until and p.wait_until > time.time():
             return Settled(decisions.WITHDRAWN, result="Asked again on "
                            f"{slack_promises.wait_day(p.wait_until, clock.zone_of(who))}.")

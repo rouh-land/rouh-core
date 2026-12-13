@@ -51,7 +51,7 @@ STATUSES: tuple[tuple[str, str, str], ...] = (
     ("new", "New", "caught, not looked at yet"),
     ("triaged", "Triaged", "looked at: sized, researched or answered, not decided yet"),
     ("go", "Go", "decided to build: its run is being started"),
-    ("in_build", "In build", "a run is building it; it is in Every change, in Mutations"),
+    ("in_build", "In build", "a run is building it; it is in Every change, in Mutations (Changes)"),
     ("built", "Built", "it became a gene or a mutation, or Rouh already does it"),
     ("parked", "Parked", "not now; the notes say why"),
     ("rejected", "Rejected", "not to be built; the notes say why, so it is not proposed again"),
@@ -657,7 +657,7 @@ async def go(who, ident, *, by: str = "you", author: str = "") -> dict:
     if row.status == "merged":
         raise Refused(f"{code(row.number)} is merged into another idea: set that one to Go.")
     if nightly_feature.hooks.start is None:
-        raise Refused("Rouh's runs are not ready yet, so nothing can be built from the Incubator. Try again in a minute.")
+        raise Refused("Rouh's runs are not ready yet, so nothing can be built from the Incubator (Ideas). Try again in a minute.")
     try:
         got = await nightly_feature.hooks.start(brief=brief_of(row), title=f"{code(row.number)}: {row.title}"[:120],
                                                 preset="improve_myself", org_id=str(who.org_id))
@@ -682,7 +682,7 @@ async def go(who, ident, *, by: str = "you", author: str = "") -> dict:
     idea = await asyncio.to_thread(mark)
     return {"ok": True, "idea": idea, "run": run,
             "said": f"{code(row.number)} is In build: run {run} is building it now. It is in Every change, "
-                    "in Evolution > Mutations."}
+                    "in Evolution > Mutations (Changes)."}
 
 
 def follow(who) -> int:
@@ -804,7 +804,9 @@ def put_prefs(who, value: dict) -> dict:
 
 # --- its own chat ------------------------------------------------------------------------------------
 
-CHAT_TITLE = "\N{EGG} Incubator"
+CHAT_TITLE = "\N{EGG} Incubator (Ideas)"
+#: What its chats were called before the plain name was added after it (task 232, 13 December 2026).
+OLD_CHAT_TITLE = "\N{EGG} Incubator"
 
 
 def chat_id_for(who) -> str:
@@ -816,6 +818,7 @@ def ensure_chat(who) -> str:
 
     cid = chat_id_for(who)
     conversations.ensure_chat(cid, title=CHAT_TITLE)
+    conversations.retitle(cid, OLD_CHAT_TITLE, CHAT_TITLE)
     return cid
 
 
@@ -834,6 +837,7 @@ def ensure_idea_chat(who, ident) -> str:
     row = find(who, ident)
     cid = chat_id_for_idea(who, row.number)
     conversations.ensure_chat(cid, title=f"{CHAT_TITLE} {code(row.number)} {row.title}"[:120])
+    conversations.retitle(cid, OLD_CHAT_TITLE + " ", CHAT_TITLE + " ")
     return cid
 
 

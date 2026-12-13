@@ -33,7 +33,9 @@ from . import datasets, db, evaluate, ingest, learning, numbers, people, recall,
 log = logging.getLogger("rouh.synapse.chat")
 
 PREFIX = "synapse_"
-TITLE = "\N{BRAIN} Synapse"
+TITLE = "\N{BRAIN} Synapse (Memory)"
+#: What the chat was called before its plain name was added after it (task 232, 13 December 2026).
+OLD_TITLE = "\N{BRAIN} Synapse"
 _cache: dict[str, tuple[float, dict | None]] = {}
 
 
@@ -60,6 +62,7 @@ def general(who, dataset_id: str | None = None) -> str:
         db.run("INSERT INTO synapse.chat (chat_id, org_id, user_id, general, dataset_id) "
                "VALUES (%s, %s, %s, true, %s::uuid)", (chat, org, user, dataset_id or None))
     else:
+        conversations.retitle(chat, OLD_TITLE, TITLE)
         db.run("UPDATE synapse.chat SET dataset_id = %s::uuid WHERE chat_id = %s "
                "AND dataset_id IS DISTINCT FROM %s::uuid", (dataset_id or None, chat, dataset_id or None))
     # What every chat of the family acts on may have moved with the screen.

@@ -114,7 +114,7 @@
     if (!S) return;
     if (!S.born) {
       $('lead').textContent = 'Your Rouh is not born yet, so it has no name to work with other Rouhs.';
-      $('leadMore').textContent = 'Its birth gives it a name and a key: Anatomy, Your Rouh, Connect to rouh.land.';
+      $('leadMore').textContent = 'Its birth gives it a name and a key: Anatomy (Settings), Your Rouh, Connect to rouh.land.';
       $('content').hidden = true;
       if (host().meta) host().meta('');
       return;
@@ -142,7 +142,7 @@
     more.appendChild(document.createTextNode('Your Rouh is '));
     more.appendChild(el('span', { class: 'lv-keep', text: String(S.me.name).replace(/ ·/, '\u00a0·') }));
     more.appendChild(document.createTextNode(S.me.address ? '. Other Rouhs reach it at ' + S.me.address.replace(/^https?:\/\//, '') + '.'
-      : '. It has no address other Rouhs can reach yet: Anatomy, Your Rouh, Your Rouh’s URL.'));
+      : '. It has no address other Rouhs can reach yet: Anatomy (Settings), Your Rouh, Your Rouh’s URL.'));
     // The headline says it; nothing repeats it under the title.
     if (host().meta) host().meta('');
     drawNeeds(asks, invited);
@@ -616,7 +616,7 @@
     if (CALS.admin === false) { $('meetCalBox').hidden = true; return; }
     $('meetCalBox').hidden = false;
     var st = S.settings || {}, list = CALS.calendars || [], fb = CALS.fallback || {};
-    $('meetCalSaid').textContent = !CALS.connected ? 'Connect Google in Anatomy to choose where agreed meetings go.'
+    $('meetCalSaid').textContent = !CALS.connected ? 'Connect Google in Anatomy (Settings) to choose where agreed meetings go.'
       : CALS.trouble ? CALS.trouble
       : !list.length ? 'None of your calendars can be written to by Rouh.'
       : 'Only calendars Rouh can add events to. A meeting of one silo never goes in another silo’s calendar by itself.';

@@ -473,7 +473,7 @@
     var st = el('p', 'hb-state ' + (w.why_not || w.heartbeat_paused || w.heartbeat_off ? 'paused' : 'on'));
     st.appendChild(el('span', 'hb-pulse'));
     st.appendChild(document.createTextNode(w.why_not ? w.why_not : w.heartbeat_off ?
-      'The heartbeat is off on this Rouh, so no beat works on it by itself. Turn it on in Heartbeat, Settings, or press Check now.' :
+      'The heartbeat is off on this Rouh, so no beat works on it by itself. Turn it on in Heartbeat (Background checks), Settings, or press Check now.' :
       w.heartbeat_paused ?
       'The heartbeat itself is paused, so no beat works on it until the heartbeat is resumed.' :
       'The heartbeat works on it, in its own chat. What happens next is above.'));
@@ -492,7 +492,7 @@
     var links = el('div', 'hb-links');
     if (w.chat) links.appendChild(link('Open its chat', '/chat/' + encodeURIComponent(w.chat)));
     else links.appendChild(el('span', 'hb-link q-nochat', 'Its chat is made at its first beat.'));
-    if (w.earlier_chat) links.appendChild(link('Its earlier beats, in the Heartbeat chat', '/chat/' + encodeURIComponent(w.earlier_chat)));
+    if (w.earlier_chat) links.appendChild(link('Its earlier beats, in the Heartbeat (Background checks) chat', '/chat/' + encodeURIComponent(w.earlier_chat)));
     links.appendChild(link('Its beats, as a table', '/anatomy/behaviour/beats/' + w.number));
     links.appendChild(link('The heartbeat, today', '/anatomy/behaviour/heartbeat'));
     s.appendChild(links);
@@ -711,7 +711,7 @@
     return s;
   }
 
-  var BY = { owner: 'You', petar: 'You', heartbeat: 'Heartbeat', card: 'Card', stripe: 'Stripe' };
+  var BY = { owner: 'You', petar: 'You', heartbeat: 'Heartbeat (Background checks)', card: 'Card', stripe: 'Stripe' };
 
   function ledgerCard(d) {
     var s = card('Ledger', d.money.net + ' net', 'hb-ledger');

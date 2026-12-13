@@ -297,7 +297,7 @@ def _join(org: str, by: str, *, url: str = "", key_pem: str = "", invitation: st
         raise Refused(f"The {NAME} is switched off here (gene_pool, under Other switches in Evolution, Mutations).")
     me = birth.identity(org)
     if me and me["dead"]:
-        raise Refused("rouh.land doesn't recognise this Rouh any more, so it cannot join the Gene Pool.")
+        raise Refused("rouh.land doesn't recognise this Rouh any more, so it cannot join the Gene Pool (Shared abilities).")
     born = bool(me and me["registry_id"])
     url = str(url or "").strip() or DEFAULT_URL
     genelab.url_ok(url)
@@ -416,7 +416,7 @@ MODE_NAMES = {"manual": "Manual", "preselect": "Suggested", "auto": "Automatic"}
 #: a person's press or, in Manual, by the nightly feature run they authorised (`night_pool`).
 INCOMING = {
     "manual": "You see the Pool's genes. Nothing is installed or updated unless you press it and confirm, "
-              "or the nightly feature run builds one in as one of its genes, on trial in Mutations.",
+              "or the nightly feature run builds one in as one of its genes, on trial in Mutations (Changes).",
     "off": "Nothing comes in: no genes picked for you, no installs, not even by the nightly feature run, no "
            "updates, and the Pool's genes are not shown. Genes already installed stay as they are.",
 }
@@ -511,7 +511,7 @@ def set_incoming(who, value: str) -> dict:
     log.info("gene pool incoming for %s set to %s by %s", org, value, by)
     return {"ok": True, "incoming": value, "said": {
         "manual": "Incoming is Manual: you see the Pool's genes, and nothing comes in unless you install it "
-                  "or the nightly feature run builds it in, on trial in Mutations.",
+                  "or the nightly feature run builds it in, on trial in Mutations (Changes).",
         "off": "Incoming is Off: nothing comes in from the Pool. Genes already installed stay as they are."}[value]}
 
 

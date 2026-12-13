@@ -252,7 +252,7 @@
   }
   function originChip(origin) {
     if (!origin) return null;
-    return el('span', 'syn-origin o-' + origin, origin === 'icloud' ? 'from contacts' : 'made by Synapse');
+    return el('span', 'syn-origin o-' + origin, origin === 'icloud' ? 'from contacts' : 'made by Synapse (Memory)');
   }
   function plural(n, one, many) { return n + ' ' + (Number(n) === 1 ? one : (many || one + 's')); }
 
@@ -427,7 +427,7 @@
     }
     if (!S.ds) {
       $('synTitle').textContent = 'Memory (Synapse)';
-      if (!S.home) { body.replaceChildren(el('p', 'syn-loading', 'Reading Synapse...')); loadHome(); return; }
+      if (!S.home) { body.replaceChildren(el('p', 'syn-loading', 'Reading Synapse (Memory)...')); loadHome(); return; }
       renderHome(body);
     } else {
       if (!S.data) { body.replaceChildren(el('p', 'syn-loading', 'Opening the dataset...')); loadDataset(); return; }
@@ -440,7 +440,7 @@
     var meta = $('synMeta');
     if (!meta || meta.classList.contains('syn-flash')) return;
     if (S.page === 'improvements') {
-      meta.textContent = S.imp ? plural((S.imp.attempts || []).length, 'attempt') + ' to make Synapse better' : '';
+      meta.textContent = S.imp ? plural((S.imp.attempts || []).length, 'attempt') + ' to make Synapse (Memory) better' : '';
       return;
     }
     if (S.page === 'vocabulary') {
@@ -718,7 +718,7 @@
     var card = el('section', 'syn-card syn-imp-home');
     add(card, el('h4', null, 'Improvements'));
     var sched = m.schedule;
-    add(card, el('p', 'syn-note', 'Every attempt to make Synapse better, kept or not, with its numbers. ' +
+    add(card, el('p', 'syn-note', 'Every attempt to make Synapse (Memory) better, kept or not, with its numbers. ' +
       (sched ? (sched.state === 'paused' ? 'The nightly run is paused.' : 'The next nightly run is ' + sched.when + '.')
              : 'The nightly run is not scheduled on this server.')));
     if (m.latest) add(card, el('p', 'syn-imp-latest', 'Newest: ' + m.latest));
@@ -788,18 +788,18 @@
     add(top, goBtn('All datasets', 'quiet', '/synapse', goHome), el('h5', 'syn-imp-title', 'Improvements'));
     wrap.appendChild(top);
     var intro = el('section', 'syn-card');
-    add(intro, el('p', null, 'Every attempt to make Synapse better, newest first. Each night one idea is tried and measured ' +
-      'on 103 questions over a frozen copy of Synapse Master, 53 about Rouh\'s mail and 50 about the rest of the memory. ' +
+    add(intro, el('p', null, 'Every attempt to make Synapse (Memory) better, newest first. Each night one idea is tried and measured ' +
+      'on 103 questions over a frozen copy of Synapse (Memory) Master, 53 about Rouh\'s mail and 50 about the rest of the memory. ' +
       'It is kept when it helps beyond noise, or kept for the experience when it makes Rouh better to use with proof from ' +
       'real chat turns; either way with no regression on either set, no leaks, no more than 10% slower and no more than 20% dearer. ' +
-      'When Synapse\'s code changed since the last judged night, the night recalibrates first and then still tries its idea.'));
+      'When Synapse (Memory)\'s code changed since the last judged night, the night recalibrates first and then still tries its idea.'));
     var sched = d.schedule;
     var line = el('div', 'syn-row');
     add(line, el('span', 'syn-note', sched ? (sched.state === 'paused' ? 'The nightly run is paused. '
       : 'Next run: ' + sched.when + ' (' + sched.repeats.toLowerCase() + '). ') +
       (sched.last_said ? 'Last time, ' + String(sched.last_day).toLowerCase() + ' at ' + sched.last_time + ': ' + sched.last_said + '.' : '')
       : 'The nightly run is not scheduled on this server.'));
-    if (sched && host().go) line.appendChild(goBtn('Pause or move it in Clockwork', 'quiet', '/clockwork', function () { host().go('/clockwork'); }));
+    if (sched && host().go) line.appendChild(goBtn('Pause or move it in Clockwork (Schedule)', 'quiet', '/clockwork', function () { host().go('/clockwork'); }));
     intro.appendChild(line);
     wrap.appendChild(intro);
 
@@ -884,7 +884,7 @@
       if (rc.spend_usd != null) rrows.push([rowLabel('Spent on it'), money(rc.spend_usd)]);
       recal.appendChild(table(null, rrows, 'small'));
       if ((rc.commits || []).length) {
-        recal.appendChild(el('h6', null, 'What changed in Synapse since'));
+        recal.appendChild(el('h6', null, 'What changed in Synapse (Memory) since'));
         var cl = el('ul', 'syn-list');
         rc.commits.forEach(function (c) { cl.appendChild(el('li', null, c)); });
         recal.appendChild(cl);
@@ -953,7 +953,7 @@
       }), 'syn-imp-measures'));
       if (ref) nums.appendChild(el('p', 'syn-note', 'Reference: ' + ref.label + ' (run ' + String(ref.run || '').slice(0, 8) +
         '), the same 53 mail questions when they searched Rouh\'s inbox alone. Shown for reference, not as the figure to beat: ' +
-        'they now search all of Synapse Master, which is harder.'));
+        'they now search all of Synapse (Memory) Master, which is harder.'));
     } else {
       nums.appendChild(el('p', 'syn-note', a.outcome === 'running' ? 'Not measured yet.' : 'No numbers were recorded.'));
     }
@@ -996,7 +996,7 @@
       if (!S.ds && !same) draw();
     }).catch(function (e) {
       S.busy = false;
-      if (!quiet) $('synBody').replaceChildren(say('Synapse could not be read: ' + e.message, 'bad'));
+      if (!quiet) $('synBody').replaceChildren(say('Synapse (Memory) could not be read: ' + e.message, 'bad'));
     });
   }
 
@@ -1080,7 +1080,7 @@
     var link = el('a', null, 'Models page');
     link.setAttribute('href', (window.RouhNav && window.RouhNav.route('models')) || '/anatomy/behaviour/models');
     where.appendChild(link);
-    where.appendChild(document.createTextNode(', under Synapse. Embeddings stay with each dataset, under Tune > Vectors.'));
+    where.appendChild(document.createTextNode(', under Synapse (Memory). Embeddings stay with each dataset, under Tune > Vectors.'));
     models.appendChild(where);
     var b = h.backends || {};
     var dec = b.decisions || {};
@@ -1139,15 +1139,15 @@
   // person, and an edit of a contact here is written back to iCloud and the phone.
   function homePeople(p) {
     var card = el('section', 'syn-card');
-    add(card, el('h4', null, 'Contacts'), el('p', 'syn-note', 'Your contacts are the people of Synapse Master, matched ' +
+    add(card, el('h4', null, 'Contacts'), el('p', 'syn-note', 'Your contacts are the people of Synapse (Memory) Master, matched ' +
       'by their addresses and phone numbers, never by name alone. The iCloud sync brings every card in; editing or ' +
-      'deleting a person who has a card writes the change to iCloud, and so to your phone. People Synapse met in an ' +
+      'deleting a person who has a card writes the change to iCloud, and so to your phone. People Synapse (Memory) met in an ' +
       'item and nothing else never reach the phone.'));
-    if (!p.id) { card.appendChild(say('There is no Synapse Master yet.', 'note')); return card; }
+    if (!p.id) { card.appendChild(say('There is no Synapse (Memory) Master yet.', 'note')); return card; }
     var o = p.origins || {};
     var ids = p.identities || {};
     var rows = [[rowLabel('With a card in iCloud'), String(p.cards || 0)],
-      [rowLabel('Met by Synapse, no card'), String(o.synapse || 0)],
+      [rowLabel('Met by Synapse (Memory), no card'), String(o.synapse || 0)],
       [rowLabel('Identifiers'), ['email', 'phone', 'name', 'handle'].map(function (k) { return plural(ids[k] || 0, k); }).join(', ')],
       [rowLabel('Flagged as likely the same'), String(p.likely_same || 0)],
       [rowLabel('On the way to iCloud'), String(p.to_icloud || 0) + (p.to_icloud_failed ? ', ' + p.to_icloud_failed + ' failed' : '') +
@@ -1165,11 +1165,11 @@
   function homeCalendar(c) {
     var card = el('section', 'syn-card syn-mail');
     add(card, el('h4', null, 'Calendar'), el('p', 'syn-note', 'Every event on every calendar Rouh’s Google account can ' +
-      'read is kept in Synapse Master, past and future: its own calendars and each one shared with it, found again every ' +
+      'read is kept in Synapse (Memory) Master, past and future: its own calendars and each one shared with it, found again every ' +
       'hour. Changes are read every ' + Math.round(c.poll_seconds || 60) + ' seconds; an event deleted in the calendar is ' +
-      'deleted here, and every night each calendar’s whole list is checked against Synapse’s. Nothing here writes to a ' +
+      'deleted here, and every night each calendar’s whole list is checked against Synapse (Memory)’s. Nothing here writes to a ' +
       'calendar. You are the only reader.'));
-    if (!c.id) { card.appendChild(say('There is no Synapse Master yet.', 'note')); return card; }
+    if (!c.id) { card.appendChild(say('There is no Synapse (Memory) Master yet.', 'note')); return card; }
     if (!(c.calendars || []).length) {
       card.appendChild(say('No calendar is kept yet: Google is not connected, or the first read has not run.', 'note'));
       return card;
@@ -1187,12 +1187,12 @@
       card.appendChild(head);
       if (x.enabled && x.error) card.appendChild(say(x.error, 'bad'));
       var r = x.reconcile || {};
-      var checked = r.at ? when(r.at) + ': calendar ' + count(r.calendar) + ', Synapse ' + count(r.synapse) +
+      var checked = r.at ? when(r.at) + ': calendar ' + count(r.calendar) + ', Synapse (Memory) ' + count(r.synapse) +
         (r.missing || r.extra ? ', ' + count(r.missing) + ' stored, ' + count(r.extra) + ' deleted' : ', the same') : 'not yet';
       var rows = [[rowLabel('Now'), state]];
       if (x.enabled) {
         rows.push([rowLabel('Kept here'), plural(x.kept, 'event') + ', ' + count(x.read_by_model) + ' read by the model' +
-          (x.deleted_in_synapse ? ', ' + count(x.deleted_in_synapse) + ' deleted in Synapse on purpose' : '')]);
+          (x.deleted_in_synapse ? ', ' + count(x.deleted_in_synapse) + ' deleted in Synapse (Memory) on purpose' : '')]);
         rows.push([rowLabel('Checked against the calendar'), checked]);
       }
       card.appendChild(table(['', 'Now'], rows));
@@ -1204,14 +1204,14 @@
   // where the sync stands, what it holds, what waits, and what happened lately. Every update is in Activity.
   function homeMeetings(m) {
     var card = el('section', 'syn-card syn-mail');
-    add(card, el('h4', null, 'Meetings'), el('p', 'syn-note', 'Every meeting in the meeting library is kept in Synapse ' +
+    add(card, el('h4', null, 'Meetings'), el('p', 'syn-note', 'Every meeting in the meeting library is kept in Synapse (Memory) ' +
       'Master: its summary, decisions and action items as the library wrote them, X-rayed once, and its transcript as ' +
       'passages found by meaning and by word. The library is the original; nothing here edits a meeting. A webhook says ' +
       'when one changes; a meeting already kept is read again after ' + Math.round((m.quiet_seconds || 600) / 60) +
       ' minutes with no further change, a new one at once. The library\'s changes are read every ' +
       Math.round((m.poll_seconds || 600) / 60) + ' minutes too, and every revision is checked each night at ' +
       (m.check_at || '03:30') + '. You read every meeting; anyone else only those listing their address as a reader.'));
-    if (!m.id) { card.appendChild(say('There is no Synapse Master yet.', 'note')); return card; }
+    if (!m.id) { card.appendChild(say('There is no Synapse (Memory) Master yet.', 'note')); return card; }
     var badge = !m.on ? el('span', 'syn-badge', 'waiting for its settings') :
       m.error ? el('span', 'syn-badge badc', 'trouble') :
       m.behind ? el('span', 'syn-badge', m.behind + ' behind') : el('span', 'syn-badge good', 'in step');
@@ -1257,13 +1257,13 @@
 
   function homeMail(m) {
     var card = el('section', 'syn-card syn-mail');
-    add(card, el('h4', null, 'Gmail'), el('p', 'syn-note', 'Every email of each inbox below is kept in Synapse Master, ' +
+    add(card, el('h4', null, 'Gmail'), el('p', 'syn-note', 'Every email of each inbox below is kept in Synapse (Memory) Master, ' +
       'spam and the Bin included, drafts once sent. Gmail\'s history is read every ' + Math.round((m.poll_seconds || 60)) +
       ' seconds and the moment Gmail\'s push arrives; a message deleted in Gmail is deleted here with everything made ' +
       'from it, and its labels and folder are kept on it. Every night the whole of Gmail\'s list is checked against ' +
-      'Synapse\'s, and you hear on Telegram only if they still differ after the fix. You are the only reader. ' +
+      'Synapse (Memory)\'s, and you hear on Telegram only if they still differ after the fix. You are the only reader. ' +
       'Another inbox is added with manage.py synapse_mail add <address>.'));
-    if (!m.id) { card.appendChild(say('There is no Synapse Master yet.', 'note')); return card; }
+    if (!m.id) { card.appendChild(say('There is no Synapse (Memory) Master yet.', 'note')); return card; }
     if (!(m.inboxes || []).length) { card.appendChild(say('No inbox is kept yet.', 'note')); return card; }
     m.inboxes.forEach(function (x, i) {
       var head = el('div', 'syn-row syn-mail-inbox' + (i ? ' later' : ''));
@@ -1283,14 +1283,14 @@
       var r = x.reconcile || {};
       var checked = !r.at ? 'not yet: the first runs the night after the backfill is listed' :
         r.error ? 'failed: ' + r.error :
-        when(r.at) + ' (' + (r.by || '') + '): Gmail ' + count(r.gmail_after !== undefined ? r.gmail_after : r.gmail) + ', Synapse ' +
+        when(r.at) + ' (' + (r.by || '') + '): Gmail ' + count(r.gmail_after !== undefined ? r.gmail_after : r.gmail) + ', Synapse (Memory) ' +
           count(r.synapse_after !== undefined ? r.synapse_after : r.synapse) +
           (r.clean ? (r.on_the_way ? ', in step once the ' + plural(r.on_the_way, 'change') + ' still on the queue ' +
               (Number(r.on_the_way) === 1 ? 'is' : 'are') + ' done' : ', the same') :
             ', still ' + count(r.missing_after) + ' missing and ' + count(r.extra_after) + ' extra' +
             (r.on_the_way ? ', besides ' + plural(r.on_the_way, 'change') + ' still on the queue' : '')) +
           (r.missing || r.extra ? '; before the fix ' + count(r.missing) + ' missing, ' + count(r.extra) + ' extra' : '') +
-          (r.deleted_in_synapse ? '; ' + count(r.deleted_in_synapse) + ' deleted in Synapse on purpose' : '') +
+          (r.deleted_in_synapse ? '; ' + count(r.deleted_in_synapse) + ' deleted in Synapse (Memory) on purpose' : '') +
           ((r.told_owner || r.told_petar) ? '; Telegram: ' + (r.told_owner || r.told_petar) : '');
       var w = x.watch || {};
       var rows = [
@@ -1332,7 +1332,7 @@
   // What each kind of item must carry, from rouh/synapse/kinds.py.
   function kindsView(list) {
     var card = el('section', 'syn-card');
-    add(card, el('h4', null, 'Kinds and what each must carry'), el('p', 'syn-note', 'Everything Synapse knows is one item with a kind. ' +
+    add(card, el('h4', null, 'Kinds and what each must carry'), el('p', 'syn-note', 'Everything Synapse (Memory) knows is one item with a kind. ' +
       'Every item has ' + (((list[0] || {}).common) || []).join(', ') + '. A kind\'s own fields live on the item and are checked ' +
       'whenever it is stored or edited; an item missing a required one is refused.'));
     card.appendChild(table(['Kind', 'Must have', 'May have', 'Rules'], list.map(function (k) {
@@ -1608,8 +1608,8 @@
     var jobs = (d.jobs && d.jobs.waiting) || {};
     var waiting = Object.keys(jobs).reduce(function (a, k) { return a + jobs[k]; }, 0);
     if (waiting) chips.appendChild(chip('on the queue', waiting, 'busy'));
-    var chatBtn = btn('Synapse chat', 'quiet', function () { synapseChat(true); },
-      'Open the Synapse chat beside it');
+    var chatBtn = btn('Synapse (Memory) chat', 'quiet', function () { synapseChat(true); },
+      'Open the Synapse (Memory) chat beside it');
     var rename = btn('Rename', 'quiet', function () {
       var name = window.prompt('A new name for this dataset', d.dataset.name);
       if (!name) return;
@@ -1650,7 +1650,7 @@
     }
     if (ph.own) {
       add(line, el('span', 'syn-note', 'Its people are its own (' + plural(d.counts.people || 0, 'person', 'people') +
-        '), apart from your contacts in Synapse Master.'));
+        '), apart from your contacts in Synapse (Memory) Master.'));
       return line;
     }
     add(line, el('span', 'syn-note', 'Its people come from ' + ph.name + ': ' + plural(d.counts.people || 0, 'person', 'people') +
@@ -1773,7 +1773,7 @@
     var head = el('section', 'syn-card dr-head');
     var top = el('div', 'dr-top');
     var title = el('div', 'dr-title');
-    add(title, el('h4', null, 'Dreams'), el('p', 'syn-note', 'Each night Synapse compares what changed with what came before. ' +
+    add(title, el('h4', null, 'Dreams'), el('p', 'syn-note', 'Each night Synapse (Memory) compares what changed with what came before. ' +
       'Replaced facts, closed asks and link moves apply by themselves, each with Undo; merges, rule fixes and sensitivity wait for you; ' +
       'contradictions are only shown.'));
     var acts = el('div', 'syn-row dr-acts');
@@ -1793,7 +1793,7 @@
     head.appendChild(top);
     var line = [];
     var st = d.settings || {};
-    if (d.schedule) line.push('Nightly on Clockwork: ' + (d.schedule.state === 'on' ? 'on' + (d.schedule.when ? ', next ' + d.schedule.when : '') : d.schedule.state + ', until it is turned on'));
+    if (d.schedule) line.push('Nightly on Clockwork (Schedule): ' + (d.schedule.state === 'on' ? 'on' + (d.schedule.when ? ', next ' + d.schedule.when : '') : d.schedule.state + ', until it is turned on'));
     line.push('spend cap $' + Number(st.dream_cap_usd || 0).toFixed(2) + ' a night');
     line.push('at most ' + Math.round(Number(st.dream_guard_share || 0) * 100) + '% of an area changed in one night');
     var autoOn = [['dream_auto_replaced', 'replaced'], ['dream_auto_closed', 'closed asks'], ['dream_auto_links', 'links'],
@@ -1805,7 +1805,7 @@
 
     if (!nights.length) {
       var empty = el('section', 'syn-card dr-empty');
-      add(empty, el('div', 'dr-moon', '☾'), el('h5', null, 'Synapse has not dreamed over this dataset yet'),
+      add(empty, el('div', 'dr-moon', '☾'), el('h5', null, 'Synapse (Memory) has not dreamed over this dataset yet'),
         el('p', 'syn-note', 'A night reads what changed since the last one, and the oldest items no night has read, with their neighbours: ' +
           'the same thread, person, task or topic, and the closest by words and meaning. Press Dream now to run the first.'));
       if (d.example && d.examples_missing) {
@@ -2546,7 +2546,7 @@
   }
 
   function tierName(t) { return TIER_NAMES[t] != null ? TIER_NAMES[t] : String(t); }
-  function tierBy(by) { return TIER_BY[by] || 'set when Synapse made it'; }
+  function tierBy(by) { return TIER_BY[by] || 'set when Synapse (Memory) made it'; }
 
   function signalsView(sg) {
     var list = function (v) { return (v || []).join(', ') || 'none'; };
@@ -2878,7 +2878,7 @@
     var box = el('div');
     var rows = [['Cards read', d.cards], ['Rouh profiles read', d.profiles], ['Profiles with no card', d.profiles_without_card],
       ['People made', d.created], ['People updated', d.updated], ['Unchanged', d.unchanged],
-      ['Made by Synapse before, now from contacts', d.adopted_from_synapse], ['Your own card, on the dataset\'s own person', d.my_card],
+      ['Made by Synapse (Memory) before, now from contacts', d.adopted_from_synapse], ['Your own card, on the dataset\'s own person', d.my_card],
       ['Cards merged into a person who already had another card', d.cards_merged],
       ['Likely the same, flagged (same full name)', d.likely_duplicates], ['Office lines, flagged and not merged', d.shared_phone_flagged],
       ['Identifier conflicts, flagged', d.conflicts], ['Skipped (no name, address or phone)', d.skipped],
@@ -3125,7 +3125,7 @@
       readers.node);
     var sens = el('label', 'syn-field');
     var sel = el('select', 'syn-in');
-    ['', 'normal', 'private', 'special'].forEach(function (v) { var o = el('option', null, v || 'let Synapse decide'); o.value = v; sel.appendChild(o); });
+    ['', 'normal', 'private', 'special'].forEach(function (v) { var o = el('option', null, v || 'let Synapse (Memory) decide'); o.value = v; sel.appendChild(o); });
     add(sens, el('span', null, 'Sensitivity'), sel);
     row.appendChild(sens);
     if (S.addMode === 'rule') row.appendChild(field('Rule for (a task, person or address)', 'rule_for', 'text'));
@@ -3220,7 +3220,7 @@
     });
     // People by where they came from (decision 11).
     var origin = el('select', 'syn-in'); origin.setAttribute('aria-label', 'Origin');
-    [['', 'any origin'], ['icloud', 'from contacts (icloud)'], ['synapse', 'made by Synapse']].forEach(function (k) {
+    [['', 'any origin'], ['icloud', 'from contacts (icloud)'], ['synapse', 'made by Synapse (Memory)']].forEach(function (k) {
       var o = el('option', null, k[1]); o.value = k[0]; if (k[0] === (S.itemFilter.origin || '')) o.selected = true; origin.appendChild(o);
     });
     var go = btn('Show', '', function () {
@@ -3726,7 +3726,7 @@
       // Its identifiers, a search to link another one in, the people likely the same with Same person and
       // Not the same, and every change with Undo: the one section the contact card draws too (personlinks.js).
       card.appendChild(window.RouhPersonLinks.section({
-        ds: S.ds, person: it.id, data: p.aka, by: 'Synapse', titleTag: 'h6', className: 'syn-aka',
+        ds: S.ds, person: it.id, data: p.aka, by: 'Synapse (Memory)', titleTag: 'h6', className: 'syn-aka',
         open: function (id, name) { return itemLink(id, name); },
         changed: function (j) {
           flash(j.said || 'Done.');
@@ -3768,8 +3768,8 @@
       }).catch(function (e) { save.disabled = false; flash(e.message, 'bad'); });
     });
     add(f, el('p', 'syn-note', p.card ? 'A contact: the name, organisation, addresses and phone numbers are written to ' +
-      'iCloud when you save, and so reach your phone. Who they are to you stays in Synapse.' :
-      'This person has no card in iCloud, so a change stays in Synapse and never reaches the phone.'),
+      'iCloud when you save, and so reach your phone. Who they are to you stays in Synapse (Memory).' :
+      'This person has no card in iCloud, so a change stays in Synapse (Memory) and never reaches the phone.'),
       add(el('label', 'syn-field'), el('span', null, 'Name'), name),
       add(el('label', 'syn-field'), el('span', null, 'Who they are to the owner'), rel),
       add(el('div', 'syn-grid2'), add(el('label', 'syn-field'), el('span', null, 'Organisation'), org),
@@ -4828,7 +4828,7 @@
   function explainPlace(node) {
     var bits = [];
     var kind = node.tagName === 'TH' ? 'a column of a table' : node.tagName === 'DT' ? 'a named value in a list of values' :
-      node.closest('.syn-set-label') ? 'a number Synapse works by' : node.closest('.syn-field') ? 'a field of a form' :
+      node.closest('.syn-set-label') ? 'a number Synapse (Memory) works by' : node.closest('.syn-field') ? 'a field of a form' :
         node.classList.contains('syn-chip') ? 'a count in the row at the top of a dataset' :
           node.classList.contains('syn-rowlabel') ? 'a row of a table' : node.classList.contains('syn-ckind') ? 'the kind of a claim in an X-ray' :
             node.classList.contains('syn-tab') ? 'a tab of a dataset' : node.classList.contains('syn-segb') ? 'a choice of view' :
@@ -4843,7 +4843,7 @@
       var cols = table ? Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return explainLabel(th); }).filter(Boolean) : [];
       if (cols.length > 1) bits.push('(the table\'s columns are: ' + cols.join(', ') + ')');
     }
-    if (!S.ds) bits.push('on the Synapse homepage');
+    if (!S.ds) bits.push('on the Synapse (Memory) homepage');
     else if (!node.closest('#synPane')) bits.push('at the top of a dataset\'s page, the same on every tab');
     else {
       var tab = (TABS.filter(function (t) { return t[0] === S.tab; })[0] || [])[1] || S.tab;

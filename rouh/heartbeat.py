@@ -114,7 +114,9 @@ NOTE_HEAD = "A heartbeat of Rouh's own, which nobody asked for."
 HOME = "/anatomy/behaviour/heartbeat"
 
 #: What the chat its own duties are done in is called.
-CHAT_TITLE = "\U0001f493 Heartbeat"
+CHAT_TITLE = "\U0001f493 Heartbeat (Background checks)"
+#: What it was called before the plain name was added after it (task 232, 13 December 2026).
+OLD_CHAT_TITLE = "\U0001f493 Heartbeat"
 
 DEFAULT_INTERVAL = 30
 #: A new install's daily cap on what its beats cost per use (18 November 2026; $3 before). A beat
@@ -760,8 +762,8 @@ def is_off(who) -> bool:
 
 
 #: What a beat skipped because the heartbeat is Off says.
-OFF_SAID = ("The heartbeat is off on this Rouh. Turn it on in Heartbeat, Settings, or in Anatomy, "
-            "Meta, What Rouh keeps and runs.")
+OFF_SAID = ("The heartbeat is off on this Rouh. Turn it on in Heartbeat (Background checks), Settings, "
+            "or in Anatomy (Settings), Meta, What Rouh keeps and runs.")
 
 
 def state_of(who):
@@ -2139,6 +2141,10 @@ class Heartbeat:
         if not await self._exists(chat):
             chat = await self.new_chat(CHAT_TITLE)
             await asyncio.to_thread(_save, row, chat_id=chat)
+        else:
+            from . import conversations
+
+            await asyncio.to_thread(conversations.retitle, chat, OLD_CHAT_TITLE, CHAT_TITLE)
         CHATS.add(chat)
         return chat
 
@@ -2306,7 +2312,7 @@ class Heartbeat:
         if not (self.phone and self.phone.configured()):
             return await as_note("‹owner›'s phone is not set up")
         head = (f"{quests.CHAT_MARK} Quest {work.task_number} “{work.title}”" if work is not None
-                else "\U0001f493 Heartbeat")
+                else "\U0001f493 Heartbeat (Background checks)")
         message = f"{head} ({TELL_WHY[reason]})\n\n{text[:1500]}"
         if listed:
             # Each with its decision's number, which is how the owner names it (`decisions`).
@@ -2542,7 +2548,7 @@ class Heartbeat:
         await self._changed()
         if await asyncio.to_thread(is_off, who):
             return ("The pause is lifted, but the heartbeat is off on this Rouh, so nothing beats "
-                    "by itself until it is turned on in Heartbeat, Settings.")
+                    "by itself until it is turned on in Heartbeat (Background checks), Settings.")
         return (f"The heartbeat is on again, every {row.interval_minutes} minutes in working "
                 "hours, with events in between.")
 

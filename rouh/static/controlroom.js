@@ -308,8 +308,8 @@
     box.appendChild(el('p', 'cr-key-title', 'How the map is made'));
     var dl = el('dl', 'cr-key-list');
     var rows = [['A subject', 'A client such as Acme Bank, a person such as Sam, an '
-      + 'organisation. Its rows are the tasks, Clockwork jobs, chats and meetings that are about it.'],
-    ['One piece of work', 'One task, one Clockwork job or one meeting series, holding only what belongs to it '
+      + 'organisation. Its rows are the tasks, Clockwork (Schedule) jobs, chats and meetings that are about it.'],
+    ['One piece of work', 'One task, one Clockwork (Schedule) job or one meeting series, holding only what belongs to it '
       + 'directly: its own chats, files and runs, and what is linked to it. It is called what that task or job '
       + 'is called, a task with its number.'],
     ['Cards', 'Rouh decides each card\u2019s subject first and checks everything against it, never against its '
@@ -542,7 +542,7 @@
   function jobItems(c, full) {
     return (c.jobs || []).map(function (j) {
       var x = el('li', 'cr-tk');
-      x.appendChild(link(j.href, 'cr-in', j.title, 'Open Clockwork'));
+      x.appendChild(link(j.href, 'cr-in', j.title, 'Open Clockwork (Schedule)'));
       if (j.state) x.appendChild(el('span', 'cr-m', ' ' + j.state));
       whyLine(x, j.why, full);
       return x;
@@ -648,7 +648,7 @@
       add(cols, blk(changesTitle(), sinceItems(c), n - 1));
       add(cols, blk('Next', dateItems(c), 2));
       add(cols, blk('Tasks', taskItems(c), n));
-      add(cols, blk('Clockwork', jobItems(c), 2));
+      add(cols, blk('Clockwork (Schedule)', jobItems(c), 2));
       add(cols, people(c));
     } else if (t === 'm') {
       add(cols, blk('Waiting on you', waitItems(c), 2));
@@ -905,7 +905,7 @@
     add(a, blk('Decisions', waitItems(c)));
     add(a, blk('Meetings', meetingItems(c)));
     add(b, blk('Tasks', taskItems(c, true)));
-    add(b, blk('Clockwork', jobItems(c, true)));
+    add(b, blk('Clockwork (Schedule)', jobItems(c, true)));
     add(b, people(c));
     [a, b].forEach(function (col) { if (col.childNodes.length) grid.appendChild(col); });
     // Chats, Runs and Pages, a section each and drawn alike (fr_691311644626).

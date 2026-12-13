@@ -554,7 +554,7 @@
     if (S.loading) {
       var sk = el('div', 'inc-skeleton');
       sk.setAttribute('aria-busy', 'true');
-      sk.appendChild(el('p', 'evo-loading', 'Reading the Incubator…'));
+      sk.appendChild(el('p', 'evo-loading', 'Reading the Incubator (Ideas)…'));
       for (var i = 0; i < 8; i++) { sk.appendChild(el('div', 'inc-skel-row')); }
       root.appendChild(sk);
       return;
@@ -586,7 +586,7 @@
     if (!all.length) {
       var e = el('div', 'inc-empty');
       e.appendChild(el('b', '', 'No ideas yet.'));
-      e.appendChild(el('p', '', 'An idea added here, or in the Incubator’s chat, waits in this list until it is built as a gene or a mutation.'));
+      e.appendChild(el('p', '', 'An idea added here, or in the Incubator (Ideas)’s chat, waits in this list until it is built as a gene or a mutation.'));
       var add = button('ctl', 'Add an idea');
       add.addEventListener('click', newIdea);
       e.appendChild(add);
@@ -637,7 +637,7 @@
     var add = button('ctl inc-add', 'Add an idea');
     add.addEventListener('click', newIdea);
     acts.appendChild(add);
-    var talk = button('ctl', 'Chat about the list', 'Open the Incubator’s own chat beside the list');
+    var talk = button('ctl', 'Chat about the list', 'Open the Incubator (Ideas)’s own chat beside the list');
     talk.addEventListener('click', function () { openChat(''); });
     acts.appendChild(talk);
     var keys = button('ctl inc-keysb', '?', 'The keys of the list (?)');
@@ -1228,7 +1228,7 @@
         call('/' + v.number + '/status', { status: 'go' }).then(function (j) {
           v._pending = false;
           if (j.idea) { Object.assign(v, j.idea); recalc(v); }
-          toast(v.code + ' is In build: a run is building it. It is in Every change, in Mutations.');
+          toast(v.code + ' is In build: a run is building it. It is in Every change, in Mutations (Changes).');
           refreshIdea(v);
         }, function (err) {
           v._pending = false;

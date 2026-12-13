@@ -41,7 +41,7 @@
     return d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + time;
   }
 
-  var BY = { 'contact card': 'on the contact card', 'Synapse': 'in Synapse', 'Rouh': 'told Rouh' };
+  var BY = { 'contact card': 'on the contact card', 'Synapse': 'in Synapse (Memory)', 'Rouh': 'told Rouh' };
 
   function call(base, path, body) {
     var init = { method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: {} };

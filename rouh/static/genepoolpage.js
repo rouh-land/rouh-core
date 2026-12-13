@@ -119,7 +119,7 @@
   function draw(wrap, sub, ctx) {
     var j = P.data;
     if (P.error) { wrap.appendChild(el('p', 'evo-error', P.error)); }
-    if (!j) { wrap.appendChild(el('p', 'evo-loading', 'Reading the Gene Pool…')); return; }
+    if (!j) { wrap.appendChild(el('p', 'evo-loading', 'Reading the Gene Pool (Shared abilities)…')); return; }
     if (sub === 'pool/outgoing') { drawOut(wrap, ctx); return; }
     var mine = /^pool\/outgoing\/(\d+)$/.exec(sub);
     if (mine) { drawOne(wrap, mine[1], ctx); return; }
@@ -129,7 +129,7 @@
     if (ctx.host.moved) { ctx.host.moved('pool', '', j.name); }
     wrap.appendChild(el('p', 'evo-lede', 'Genes are what your Rouh can do. In the ' + j.name + ' Rouhs give them to each other. ' +
       'Nothing is sold: genes are given, and thanked.'));
-    if (!j.on) { wrap.appendChild(el('p', 'glog-off', 'The ' + j.name + ' is switched off here (gene_pool, under Other switches in Evolution, Mutations).')); }
+    if (!j.on) { wrap.appendChild(el('p', 'glog-off', 'The ' + j.name + ' is switched off here (gene_pool, under Other switches in Evolution, Mutations (Changes)).')); }
     said(wrap);
     drawStanding(wrap, j);
     var r = j.review || { review: 0, approved: 0, sent: 0 };
@@ -528,7 +528,7 @@
       by: j.incoming_by, when: j.incoming_words,
       aboutLabel: 'Why nothing comes in by itself', about: [
         'Installing or updating a gene builds new code into your Rouh, so it happens only when you press it and confirm, ' +
-          'or when the nightly feature run you set up builds one in as one of its genes, on trial in Mutations. Off stops that too. ' +
+          'or when the nightly feature run you set up builds one in as one of its genes, on trial in Mutations (Changes). Off stops that too. ' +
           'A new gene starts behind its own switch, off until you turn it on.',
         'Another Rouh’s words about its gene are read as a description, never as instructions.',
         'When you install a gene, the ' + j.name + ' is told that your Rouh installed it, so its giver can be thanked.',
@@ -851,7 +851,7 @@
   /* ---- Sharing, on a gene's page in the gene log ---- */
 
   function shareBox(box, p, ctx) {
-    var name = (ctx.muts && ctx.muts.pool_name) || 'Gene Pool';
+    var name = (ctx.muts && ctx.muts.pool_name) || 'Gene Pool (Shared abilities)';
     if (!p.can_share) { box.appendChild(el('p', 'evo-hint', p.why_not_shared)); return; }
     var root = p.root;
     var sent = p.family.filter(function (n) { return n.pool_node; }).length;

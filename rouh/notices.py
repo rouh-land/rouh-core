@@ -93,8 +93,8 @@ LABELS = (
     ("/mail/", "Open the email"),
     ("/browser", "Open the browser"),
     ("/web", "Open the browser"),
-    ("/reminders", "Open Clockwork"),
-    ("/clockwork", "Open Clockwork"),
+    ("/reminders", "Open Clockwork (Schedule)"),
+    ("/clockwork", "Open Clockwork (Schedule)"),
     ("/goals", "Open the goal"),
     ("/goal/", "Open the goal"),
     ("/work", "Open the quest"),
@@ -308,10 +308,10 @@ def _clockwork_places(item: str, kind: str, link: str, link_label: str, links) -
         links.insert(0, {"to": place_of(link), "label": link_label or label_for(link),
                          "href": link})
     links = [one for one in links if one.get("to") != TO_CLOCKWORK][:7]
-    links.append({"to": TO_CLOCKWORK, "label": "Clockwork", "href": clockwork_href(item),
-                  "title": "Open this item on Clockwork"})
+    links.append({"to": TO_CLOCKWORK, "label": "Clockwork (Schedule)", "href": clockwork_href(item),
+                  "title": "Open this item on Clockwork (Schedule)"})
     if not link:
-        link, link_label = clockwork_href(item), "Open Clockwork"
+        link, link_label = clockwork_href(item), "Open Clockwork (Schedule)"
     return kind, link, link_label, links
 
 
@@ -545,7 +545,7 @@ def phoned(row_id: int, outcome: str) -> None:
 KIND_NAMES = {
     "job": "Jobs", "mail": "Email", "decision": "Decisions", "reminder": "Reminders",
     "meeting": "Meetings", "brief": "Morning brief", "browser": "Live browser",
-    "payment": "Payments", "conflict": "Conflicts", "heartbeat": "Heartbeat",
+    "payment": "Payments", "conflict": "Conflicts", "heartbeat": "Heartbeat (Background checks)",
     "gene": "Genes", "rouh": "Rouh",
 }
 
@@ -560,7 +560,7 @@ PLACES = (
 PLACE_NAMES = {
     "task": "A task", "run": "A run", "chat": "A chat", "decision": "A decision",
     "email": "An email", "page": "A page", "brief": "The brief", "goal": "A goal",
-    "quest": "A quest", "meeting": "A meeting", "clockwork": "Clockwork",
+    "quest": "A quest", "meeting": "A meeting", "clockwork": "Clockwork (Schedule)",
     "browser": "The browser", "file": "A file", "web": "A website", "rouh": "Somewhere in Rouh",
 }
 #: What the page's Show filter may be: every one not cleared (""), or one state of them.

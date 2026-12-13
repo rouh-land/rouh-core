@@ -88,16 +88,16 @@
    "means": "The canvas is the space beside the chat where pages, tables and pictures appear."
   },
   "Clockwork": {
-   "means": "Clockwork is where Rouh keeps your reminders and the work it does on repeat."
+   "means": "Clockwork (Schedule) is where Rouh keeps your reminders and the work it does on repeat."
   },
   "heartbeat": {
    "means": "The heartbeat is the work Rouh does by itself, on a schedule, without being asked."
   },
   "Synapse": {
-   "means": "Synapse is Rouh's memory: what it knows about people, places and your work, and where it learned it."
+   "means": "Synapse (Memory) is Rouh's memory: what it knows about people, places and your work, and where it learned it."
   },
   "Anatomy": {
-   "means": "Anatomy is the group of the menu with Rouh's own settings: what it is made of and how it behaves."
+   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves."
   },
   "Evolution": {
    "means": "Evolution is where Rouh tries out new abilities, and you keep or reject them."
@@ -106,7 +106,7 @@
    "means": "Vocabulary is where Rouh keeps your own words and nicknames, and what you mean by them."
   },
   "Metabolism": {
-   "means": "Metabolism is the page that lists every piece of work Rouh is doing in the background, and what each one is doing now."
+   "means": "Metabolism (Runs) is the page that lists every piece of work Rouh is doing in the background, and what each one is doing now."
   },
   "Boxes": {
    "means": "A box is a safe for a secret, such as a password: what you put in it is sealed, and the AI never sees it.",
@@ -147,31 +147,31 @@
    "rank": 1
   },
   "page-metabolism": {
-   "name": "Metabolism",
+   "name": "Metabolism (Runs)",
    "heading": "Metabolism",
    "say": "The work Rouh does in the background for you: each job it was asked to do, as a run you can open, watch and stop. New run starts one.",
    "lesson": "running"
   },
   "page-anatomy": {
-   "name": "Anatomy",
+   "name": "Anatomy (Settings)",
    "heading": "Anatomy",
    "say": "How your Rouh is set up: your account, your connections such as Google, how it behaves, and what it costs. Change a setting here.",
    "lesson": "models"
   },
   "page-synapse": {
-   "name": "Synapse",
+   "name": "Synapse (Memory)",
    "heading": "Synapse",
    "say": "Rouh's memory of your things: emails, documents, meetings and notes it has read, which it searches when you ask it something.",
    "lesson": "synapse"
   },
   "page-mutations": {
-   "name": "Mutations",
+   "name": "Mutations (Changes)",
    "heading": "Mutations",
    "say": "New abilities Rouh is trying out. Each is on trial: keep it, turn it off, or tell Rouh how to change it.",
    "lesson": "evolution"
   },
   "page-incubator": {
-   "name": "Incubator",
+   "name": "Incubator (Ideas)",
    "heading": "Incubator",
    "say": "Ideas for new abilities, yours and Rouh's, each scored, waiting until one is worth building.",
    "lesson": "incubator"
@@ -183,7 +183,7 @@
    "lesson": "evolution"
   },
   "page-clockwork": {
-   "name": "Clockwork",
+   "name": "Clockwork (Schedule)",
    "heading": "Clockwork",
    "say": "Your reminders, and the work Rouh does at a set time, such as a morning brief. Add one by asking Rouh in the chat.",
    "lesson": "reminder"
@@ -218,7 +218,7 @@
    "lesson": "goal"
   },
   "page-quests": {
-   "name": "Quests",
+   "name": "Quests (Long-running work)",
    "heading": "Quests",
    "say": "Long pieces of work that Rouh carries on by itself over days, a little at a time.",
    "lesson": "quest"
@@ -269,7 +269,7 @@
    "say": "What this phone or computer keeps for when there is no connection."
   },
   "page-boxes": {
-   "name": "Boxes",
+   "name": "Boxes (Secrets)",
    "heading": "Boxes",
    "say": "Safes for secrets, such as a password: what you put in a box is sealed, and the AI never sees it. Each opens on its own.",
    "lesson": "box"
@@ -313,10 +313,10 @@
      "glyph": "spark",
      "points": [
       {
-       "text": "Rouh has a very special memory setup (The Synapse), where it remembers everything and everything is connected. As a result, after a while it feels like a person and the answers are astonishingly relevant. To make this work, you need a special service that costs you about $1-5/mo depending on the usage."
+       "text": "Rouh has a very special memory setup, the Synapse (Memory), where it remembers everything and everything is connected. As a result, after a while it feels like a person and the answers are astonishingly relevant. To make this work, you need a special service that costs you about $1-5/mo depending on the usage."
       },
       {
-       "text": "Rouh.land is the motherland. While your Rouh can be fully independent and disconnected, it is much better if it connects with the rouh.land service. It is free and has a number of benefits such as extra security, updates, sharing securely your collaborative work, shared pool of features to steal functionalities (known as Gene Pool), cost optimization updates. A connected rouh is a much more powerful and capable rouh."
+       "text": "Rouh.land is the motherland. While your Rouh can be fully independent and disconnected, it is much better if it connects with the rouh.land service. It is free and has a number of benefits such as extra security, updates, sharing securely your collaborative work, shared pool of features to steal functionalities (known as Gene Pool (Shared abilities)), cost optimization updates. A connected rouh is a much more powerful and capable rouh."
       },
       {
        "text": "Rouhs can collaborate on tasks live. And you can be part of that or watch them."
@@ -338,7 +338,7 @@
       "Rouh runs on one computer of its own, not inside your browser. The browser, on a desk or a phone, is a window onto it."
      ],
      "how": [
-      "It stays on. The heartbeat, Clockwork and the night jobs run on that machine while you are away. Work that falls due while it is off or asleep waits until it is back.",
+      "It stays on. The heartbeat, Clockwork (Schedule) and the night jobs run on that machine while you are away. Work that falls due while it is off or asleep waits until it is back.",
       "It keeps its own data there: the database, your workspace (a private git repository of its own), its own code, and nightly copies of the database.",
       "It changes its own code there. Every change goes through its protected core, which Rouh itself cannot change, and can be undone.",
       "It is not an administrator of that machine. Its parts run in locked-down containers, and its work reaches the rest of the machine only when you allow it on Permissions.",
@@ -357,11 +357,11 @@
      ],
      "how": [
       "The machine dials out to the relay and keeps that line open, so no port, domain or router setting is needed.",
-      "Find the address in the menu: Anatomy, Your Rouh, under Your Rouh's URL. The first start shows it too.",
+      "Find the address in the menu: Anatomy (Settings), Your Rouh, under Your Rouh's URL. The first start shows it too.",
       "Open it on any computer or phone and sign in: type your email and press Continue with email. Rouh then offers your passkey, or emails you a link and a six-digit code, or asks for your password.",
       "On a phone the quickest way is the code: on your computer press Show sign-in code under Your Rouh's URL, and scan it with the phone's camera. It works once, for ten minutes.",
       "The connection stays locked from your browser to your machine: the relay passes it on by its name and cannot read it. Only the web app is reachable that way, and every page needs a sign-in.",
-      "To take access away: Turn off, under Your Rouh's URL, stops phones reaching it. Sign out, under Anatomy, You, Your account, ends this browser, and changing your password signs out every browser.",
+      "To take access away: Turn off, under Your Rouh's URL, stops phones reaching it. Sign out, under Anatomy (Settings), You, Your account, ends this browser, and changing your password signs out every browser.",
       "Nobody else has an account on your Rouh: you share single tasks instead. A Rouh not connected to rouh.land has no address and opens nothing to the internet."
      ],
      "open": {
@@ -631,7 +631,7 @@
       "Anyone else's chats are answered through an API key, from Anthropic or OpenAI, until they connect their own Claude plan.",
       "Claude Code runs, which are Rouh's background jobs and runs, use your Claude plan once it is signed in. Without a plan they fall back to your Anthropic key, paid per use.",
       "Codex runs use your ChatGPT plan, unless you choose to bill them to your OpenAI key.",
-      "Your keys are on the Models page under Providers (menu, Anatomy, Behaviour, Models). Other services, such as voice and search by meaning, have keys of their own under Anatomy, Connections, Keys, and bill you on their own accounts."
+      "Your keys are on the Models page under Providers (menu, Settings, Behaviour, Models). Other services, such as voice and search by meaning, have keys of their own under Anatomy (Settings), Connections, Keys, and bill you on their own accounts."
      ],
      "says": [
       "Which of my keys are set up?"
@@ -742,7 +742,7 @@
       "Trade quality for cost with one setting or one sentence."
      ],
      "how": [
-      "Open Models (menu, Anatomy, Behaviour). Only an administrator can change it.",
+      "Open Models (menu, Settings, Behaviour). Only an administrator can change it.",
       "Pick a mode: Best answers every chat on Smart, Saver every chat on Cheaper, and Balanced lets Rouh pick Cheaper when a message is easy.",
       "Saver puts every use paid per use on Cheaper too, and warns that unattended work on the cheap model can make mistakes.",
       "Each tier, Cheaper and Smart, has a model; every use of an AI in Rouh is on one of them.",
@@ -807,7 +807,7 @@
       "Claude Code and Codex can use the monthly plan you already pay for: your runs, and, for Claude Code, your chats while it answers them. Codex does runs only; it does not answer chats. On a plan they cost nothing per use; they use up the plan's allowance instead."
      ],
      "how": [
-      "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions card under Anatomy, Connections. Press Sign in with Claude and follow its steps.",
+      "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions card under Anatomy (Settings), Connections. Press Sign in with Claude and follow its steps.",
       "Sign in Codex the same way: Sign in Codex with ChatGPT.",
       "The Subscriptions card shows each plan's 5-hour window and Weekly window, how much is used and when it resets.",
       "A Codex run on a plan that runs out pauses and asks before anything goes to your OpenAI key. In Start a run, Billed to chooses the plan or the key for one run.",
@@ -823,11 +823,11 @@
       "Work Rouh does while you are away uses model time too. What it costs depends on how often it runs, and whether it runs on a plan or a key."
      ],
      "how": [
-      "Jobs and runs are Claude Code or Codex: on a plan they use its windows, on a key they cost per use. Metabolism (menu, Evolution) lists them; Stop ends one.",
+      "Jobs and runs are Claude Code or Codex: on a plan they use its windows, on a key they cost per use. Metabolism (Runs), in the menu under Evolution, lists them; Stop ends one.",
       "The heartbeat is off on a new Rouh. When on, each beat with something to do starts a job. Its Settings tab sets a daily cap on what beats may cost per use, and Today shows what was spent against it.",
-      "Each quest can have a budget. Quests shows what it spent against it, and a quest whose budget is spent waits.",
-      "Clockwork runs what is due, and a repeat that does something is a turn of Rouh each time. Pause one from its row's menu.",
-      "Anatomy, Meta, What Rouh keeps and runs lists every night job, each with a Money line saying what it may cost, and an On or Off switch."
+      "Each quest can have a budget. Quests (Long-running work) shows what it spent against it, and a quest whose budget is spent waits.",
+      "Clockwork (Schedule) runs what is due, and a repeat that does something is a turn of Rouh each time. Pause one from its row's menu.",
+      "Anatomy (Settings), Meta, What Rouh keeps and runs lists every night job, each with a Money line saying what it may cost, and an On or Off switch."
      ],
      "says": [
       "What is running right now?",
@@ -843,9 +843,9 @@
       "Memory makes every answer a little dearer, because Rouh looks things up and sends what it found with your message. Long chats cost more for the same reason: the model reads them again each time."
      ],
      "how": [
-      "Before an answer, two small models read your message and Synapse searches your memory. Simple chat and incognito skip this.",
-      "Searching by meaning uses a separate service, with its own key and bill (Search by meaning, under Anatomy, Connections, Keys).",
-      "At night, dreaming tidies memory with model calls, up to a spend cap. Synapse, Dreams shows each night's cost; Tune sets the cap.",
+      "Before an answer, two small models read your message and Synapse (Memory) searches your memory. Simple chat and incognito skip this.",
+      "Searching by meaning uses a separate service, with its own key and bill (Search by meaning, under Settings, Connections, Keys).",
+      "At night, dreaming tidies memory with model calls, up to a spend cap. Synapse (Memory), Dreams shows each night's cost; Tune sets the cap.",
       "On the API, General sends only its newest messages and a short summary of the rest, and every other chat is sent whole each time, so a long chat costs more for every message. A new chat starts cheap again. A chat on Claude Code keeps its own session and uses your plan instead."
      ],
      "glyph": "words",
@@ -883,7 +883,7 @@
       "In each company's own console, set a monthly spending limit on your key. The key steps on Rouh's first start show where.",
       "When a company refuses because its limit is reached, Rouh says once that its spending limit is reached, and where to raise it. Until then, chats and anything else on that company's models fail.",
       "Inside Rouh: the heartbeat's daily cap, each quest's budget, and dreaming's cap a night.",
-      "A card's caps on Anatomy, Money, Payments are for real purchases, which always wait for your yes. They are not model costs."
+      "A card's caps on Anatomy (Settings), Money, Payments are for real purchases, which always wait for your yes. They are not model costs."
      ],
      "glyph": "shield",
      "id": "cost-limits"
@@ -896,7 +896,7 @@
      ],
      "how": [
       "Voice, hearing and speaking, is ElevenLabs, on its own key. Voice replies off means nothing is spoken.",
-      "Search by meaning, LinkedIn look-ups, YouTube and others each use their own key under Anatomy, Connections, Keys, with their own bills.",
+      "Search by meaning, LinkedIn look-ups, YouTube and others each use their own key under Anatomy (Settings), Connections, Keys, with their own bills.",
       "Runs on your Claude or ChatGPT plan are paid by the plan, and a Claude Code run that fell back to your Anthropic key shows only on Anthropic's console.",
       "Pictures are counted: they show under their own use on What the models cost."
      ],
@@ -921,7 +921,7 @@
       "A chat answered by the API needs a key: until one is connected, the chat says Chat is not set up yet. Everything else in Rouh still works."
      ],
      "how": [
-      "For Claude Code: sign in your Claude plan once, on the Subscriptions card under Anatomy, Connections, or on the Models page under Agents' sign-ins. Press Sign in with Claude and follow its steps.",
+      "For Claude Code: sign in your Claude plan once, on the Subscriptions card under Anatomy (Settings), Connections, or on the Models page under Agents' sign-ins. Press Sign in with Claude and follow its steps.",
       "For the API: press Set up chat in the message Chat is not set up yet. It opens the Models page; follow what it says for the AI company you choose. Each answer costs a little, usually a few cents.",
       "If someone else set up Rouh for you, ask them to do this."
      ],
@@ -1613,7 +1613,7 @@
      "how": [
       "Most requests are answered in the chat, with Rouh's own tools for mail, calendar, Drive, tasks and the rest, and the model's own web search. Each tool it uses shows as a small line in the answer.",
       "If a step needs your yes, the answer asks with Allow and Not now. Bigger questions go to Decisions.",
-      "Bigger work is handed to background work: the answer says so, a branch grows on the orb, and the run is listed in Metabolism. It carries on after you leave the chat.",
+      "Bigger work is handed to background work: the answer says so, a branch grows on the orb, and the run is listed in Metabolism (Runs). It carries on after you leave the chat.",
       "For a website errand, Rouh opens the Live browser on the canvas. Press Take control to use it yourself, and Hand back when you are done."
      ],
      "says": [
@@ -1825,7 +1825,7 @@
       "The one connection that unlocks the most: once it is on, your inbox, your calendar, your Drive and your Docs are all in one conversation."
      ],
      "how": [
-      "Open the menu (press the orb), then Anatomy, then Connections, then Email and calendar.",
+      "Open the menu (press the orb), then Anatomy (Settings), then Connections, then Email and calendar.",
       "The first time on this Rouh, an administrator sets up its Google app on the same page: copy the redirect address into Google Cloud, fill in Client id and Client secret, and press Save.",
       "Press Connect Google, pick your account and allow what Google asks for.",
       "Back in Rouh, the page names the connected account, and this tip ticks itself."
@@ -1886,7 +1886,7 @@
      "minutes": 3,
      "cover": {
       "src": "handholding/phone.webp",
-      "alt": "The Your Rouh page in Anatomy, with Rouh's address and the button to connect to rouh.land.",
+      "alt": "The Your Rouh page in Anatomy (Settings), with Rouh's address and the button to connect to rouh.land.",
       "w": 1000,
       "h": 562
      },
@@ -1894,8 +1894,8 @@
       "Two ways to have Rouh on your phone: the Rouh Mobile app on an iPhone, or Rouh's own address in the phone's browser, which works on any phone."
      ],
      "how": [
-      "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy, Connections, Devices, then Add device, and scan the code with the app. The topic Mobile and your devices has every step.",
-      "For the browser: open the menu, then Anatomy, then Your Rouh. Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
+      "On an iPhone, install Rouh Mobile and pair it at Connections, Devices: menu, Anatomy (Settings), Connections, Devices, then Add device, and scan the code with the app. The topic Mobile and your devices has every step.",
+      "For the browser: open the menu, then Anatomy (Settings), then Your Rouh. Your Rouh's URL is on from birth. If it says Off, press Turn on URL.",
       "Press Show sign-in code and scan it with your phone's camera: it signs you in once, for ten minutes. Then use Share, Add to Home Screen, to keep it like an app.",
       "On the phone, the chat and the canvas take turns, and the orb at the bottom left, just above the box you type in opens the menu, as on a desk."
      ],
@@ -1930,7 +1930,7 @@
      "how": [
       "In Telegram, open @BotFather, send /newbot and answer its two questions. Copy the token it gives you.",
       "Open your new bot and press Start.",
-      "In Rouh, open the menu, then Anatomy, then Connections, then Telegram.",
+      "In Rouh, open the menu, then Anatomy (Settings), then Connections, then Telegram.",
       "Paste the token into Bot token and press Save."
      ],
      "says": [
@@ -1960,7 +1960,7 @@
       "Besides Telegram, Rouh can talk with you in iMessage, WhatsApp, Signal and Discord. What you write there goes to your main chat, and Rouh answers in the same app."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, and pick the app. Each page lists its steps.",
+      "Open the menu, then Anatomy (Settings), then Connections, and pick the app. Each page lists its steps.",
       "iMessage needs a Mac that stays on, signed in with an Apple ID of Rouh's own, never yours, and running the free BlueBubbles server. Paste its address and password and your own number, and press Save: Rouh writes to your iPhone to show it works.",
       "A trusted contact you link on the page can write to Rouh too, and is handled as by email. Anyone else is ignored, and group chats are passed over.",
       "Rouh can also send an iMessage for you to anyone you name, after you say yes."
@@ -1994,7 +1994,7 @@
      ],
      "how": [
       "At account.apple.com, open Sign-In and Security, then App-Specific Passwords. Press +, name it Rouh and press Create. Copy the password.",
-      "In Rouh, open the menu, then Anatomy, then Connections, then Apple Contacts.",
+      "In Rouh, open the menu, then Anatomy (Settings), then Connections, then Apple Contacts.",
       "Fill in Apple ID and App-specific password.",
       "Press Connect. Rouh reads your contacts and keeps them in step."
      ],
@@ -2052,7 +2052,7 @@
       "Pairing keeps your phone signed in to your Rouh, and makes it the only phone that can approve things as you. It uses a key made inside the phone's secure chip, which never leaves it."
      ],
      "how": [
-      "On your computer, open the menu, then Anatomy, then Connections, then Devices, and press Add device. A code appears. It works once, for 5 minutes.",
+      "On your computer, open the menu, then Anatomy (Settings), then Connections, then Devices, and press Add device. A code appears. It works once, for 5 minutes.",
       "In Rouh on the phone, press Scan and point it at the code.",
       "The phone shows up on Devices with a key print, a short code. Check it is the same as the one on the phone, then press Confirm. Press Refuse for anything you did not just pair.",
       "On the phone, allow notifications. Back on Devices, press Send a test: it arrives within a few seconds. The next tip says what notifications bring.",
@@ -2180,7 +2180,7 @@
       "On Devices, each phone has What Rouh may ask: each of the 15 with Off, Ask each time or Allowed. Everything starts at Ask each time, and every request is listed, so you always see what Rouh asked and why."
      ],
      "how": [
-      "Open Devices (menu, Anatomy, Connections, Devices) and open What Rouh may ask under your phone.",
+      "Open Devices (menu, Settings, Connections, Devices) and open What Rouh may ask under your phone.",
       "Off: Rouh never asks for it. Ask each time: the phone shows the request, and you press Allow once or Not now. Allowed: Rouh may ask in the background, without bothering you.",
       "The camera, the picker, the clipboard and the two that add to your phone can never be Allowed: they always need you.",
       "The phone keeps its own signed copy of your choices, and refuses anything not allowed there, even if Rouh sent it.",
@@ -2308,7 +2308,7 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/clockwork.webp",
-      "alt": "Clockwork: everything Rouh will say or do at a time, by day and hour.",
+      "alt": "Clockwork (Schedule): everything Rouh will say or do at a time, by day and hour.",
       "w": 1000,
       "h": 562
      },
@@ -2317,8 +2317,8 @@
      ],
      "how": [
       "Say the reminder: what, and a day or a time.",
-      "Rouh puts it in Clockwork and says when it will remind you.",
-      "Open Clockwork (menu, Work, Clockwork) to see everything coming up, and change or remove any of it."
+      "Rouh puts it in Clockwork (Schedule) and says when it will remind you.",
+      "Open Clockwork (Schedule) from the menu, under Work, to see everything coming up, and change or remove any of it."
      ],
      "says": [
       "Remind me tomorrow at nine to call the dentist.",
@@ -2327,7 +2327,7 @@
       "Move the dentist reminder to ten."
      ],
      "open": {
-      "label": "Clockwork",
+      "label": "Clockwork (Schedule)",
       "href": "/clockwork"
      },
      "detect": "reminder",
@@ -2340,7 +2340,7 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/clockwork.webp",
-      "alt": "Clockwork, listing work that repeats every day at its time.",
+      "alt": "Clockwork (Schedule), listing work that repeats every day at its time.",
       "w": 1000,
       "h": 562
      },
@@ -2349,8 +2349,8 @@
      ],
      "how": [
       "Say what to do and how often: every day, every Monday, the first of the month.",
-      "Rouh keeps it in Clockwork, marked with how often it runs.",
-      "Pause or change it in Clockwork, or by asking."
+      "Rouh keeps it in Clockwork (Schedule), marked with how often it runs.",
+      "Pause or change it in Clockwork (Schedule), or by asking."
      ],
      "says": [
       "Every Monday at eight, tell me what is on my calendar this week.",
@@ -2358,7 +2358,7 @@
       "Stop the Monday calendar summary."
      ],
      "open": {
-      "label": "Clockwork",
+      "label": "Clockwork (Schedule)",
       "href": "/clockwork"
      },
      "detect": "repeat",
@@ -2471,7 +2471,7 @@
      ],
      "how": [
       "Open it from the menu: Now, then Morning brief.",
-      "Choose when it is made and what is in it in Morning brief settings (menu, Anatomy, Behaviour)."
+      "Choose when it is made and what is in it in Morning brief settings (menu, Settings, Behaviour)."
      ],
      "says": [
       "Open my morning brief.",
@@ -2555,7 +2555,7 @@
       "Every Philips Hue light in the house, room by room, on the Home page and by voice."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then Philips Hue.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Philips Hue.",
       "Press Connect and sign in to Hue.",
       "If Rouh cannot reach the bridge, press the round button on top of the bridge, then press Try again within 30 seconds.",
       "Open Home to see every room's lights, or just say what you want."
@@ -2593,7 +2593,7 @@
       "Clean a room, send the robot home or check its battery, from the Home page or by voice."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then Dreame.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Dreame.",
       "Pick the app the robot is in, then fill in your email and password.",
       "Press Connect. If Xiaomi asks for a code, type it and press Verify.",
       "Open Home to see the robot, or just say what it should do."
@@ -2699,7 +2699,7 @@
       "Ask for a product, and Rouh first searches the catalog of shops on Shopify, then shows what it found with pictures, prices, stock and delivery."
      ],
      "how": [
-      "It is new: turn it on in Evolution, Mutations, Shop from Shopify's catalog.",
+      "It is new: turn it on in Evolution, Mutations (Changes), Shop from Shopify's catalog.",
       "Say what you want, and your price limit.",
       "Press Pick this under the one you want. Picking buys nothing.",
       "Rouh then goes to that shop's own checkout in the Live browser, and pays only after you approve the purchase."
@@ -2980,7 +2980,7 @@
      "minutes": 3,
      "cover": {
       "src": "handholding/metabolism.webp",
-      "alt": "Metabolism: every piece of work Rouh runs in the background.",
+      "alt": "Metabolism (Runs): every piece of work Rouh runs in the background.",
       "w": 1000,
       "h": 562
      },
@@ -2998,7 +2998,7 @@
       "Stop that run."
      ],
      "open": {
-      "label": "Metabolism",
+      "label": "Metabolism (Runs)",
       "href": "/metabolism"
      },
      "detect": "run",
@@ -3016,11 +3016,11 @@
       "h": 625
      },
      "summary": [
-      "Two places say what Rouh is busy with: the orb, which draws each piece of work as a branch, and Metabolism, which lists every run."
+      "Two places say what Rouh is busy with: the orb, which draws each piece of work as a branch, and Metabolism (Runs), which lists every run."
      ],
      "how": [
       "Open the orb over the whole screen: each branch is work going on.",
-      "Or open Metabolism (menu, Evolution) for the list of runs, newest first.",
+      "Or open Metabolism (Runs), in the menu under Evolution, for the list of runs, newest first.",
       "Or just ask."
      ],
      "says": [
@@ -3028,7 +3028,7 @@
       "How far is the offsite plan?"
      ],
      "open": {
-      "label": "Metabolism",
+      "label": "Metabolism (Runs)",
       "href": "/metabolism"
      },
      "talk": true,
@@ -3203,7 +3203,7 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/quests.webp",
-      "alt": "Quests: the long-running work the heartbeat carries.",
+      "alt": "Quests (Long-running work): the long-running work the heartbeat carries.",
       "w": 1000,
       "h": 562
      },
@@ -3212,7 +3212,7 @@
      ],
      "how": [
       "Say what the quest is, and any limits, such as a budget.",
-      "Open Quests (menu, Work) to see each one and how far it is.",
+      "Open Quests (Long-running work), in the menu under Work, to see each one and how far it is.",
       "Rouh tells you when one has an answer."
      ],
      "says": [
@@ -3220,7 +3220,7 @@
       "How is the phone plan quest going?"
      ],
      "open": {
-      "label": "Quests",
+      "label": "Quests (Long-running work)",
       "href": "/quests"
      },
      "talk": true,
@@ -3232,7 +3232,7 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/heartbeat.webp",
-      "alt": "The Heartbeat page: today, beat by beat, what Rouh did by itself.",
+      "alt": "The Heartbeat (Background checks) page: today, beat by beat, what Rouh did by itself.",
       "w": 1000,
       "h": 562
      },
@@ -3240,7 +3240,7 @@
       "Every half hour in working hours the heartbeat checks Rouh's duties without being asked. It does only safe things by itself; anything else comes to you as a decision."
      ],
      "how": [
-      "Open Heartbeat (menu, Work) to see what it did today, beat by beat.",
+      "Open Heartbeat (Background checks) from the menu, under Work, to see what it did today, beat by beat.",
       "Pause it there with Pause, or change its rhythm under its Settings tab."
      ],
      "says": [
@@ -3248,7 +3248,7 @@
       "Pause the heartbeat."
      ],
      "open": {
-      "label": "Heartbeat",
+      "label": "Heartbeat (Background checks)",
       "href": "/anatomy/behaviour/heartbeat"
      },
      "talk": true,
@@ -3261,7 +3261,7 @@
      "tag": "Setup",
      "cover": {
       "src": "handholding/heartbeat.webp",
-      "alt": "The Heartbeat page: today, beat by beat, what Rouh did by itself.",
+      "alt": "The Heartbeat (Background checks) page: today, beat by beat, what Rouh did by itself.",
       "w": 1000,
       "h": 562
      },
@@ -3272,14 +3272,14 @@
      "how": [
       "Flip the switch above. On, the heartbeat beats every half hour in working hours.",
       "Off, nothing beats by itself and quests wait; a yes you give in Decisions still runs.",
-      "See what it did, beat by beat, on the Heartbeat page."
+      "See what it did, beat by beat, on the Heartbeat (Background checks) page."
      ],
      "says": [
       "Is the heartbeat on?",
       "Pause the heartbeat."
      ],
      "open": {
-      "label": "Heartbeat",
+      "label": "Heartbeat (Background checks)",
       "href": "/anatomy/behaviour/heartbeat"
      },
      "talk": true,
@@ -3582,7 +3582,7 @@
       "A silo is one part of your life, such as Work or Personal. Everything Rouh keeps is labelled with its silo, so the two never mix."
      ],
      "how": [
-      "Open Silos (menu, Anatomy, You).",
+      "Open Silos (menu, Settings, You).",
       "See which silos you have and what each holds.",
       "Ask Rouh which silo something is in, or to move it."
      ],
@@ -3647,7 +3647,7 @@
         "A Connected Rouh sends rouh.land only its birth (its name and a public key) and your email, for your account. A gene, a new ability, leaves only when you approve it, with names, addresses and numbers taken out. For genes you gave or installed, Rouh sends counts of how much each is used, never a word of a chat.",
         "Its address, your-name.rouh.is, passes your pages through still locked: only your Rouh can open them, so the relay sees the address and how much passed, not what. You can turn it off under Connections, Phone.",
         "Every Rouh downloads the list of models, its starting rules and its updates from rouh.land and GitHub. Those downloads send nothing of yours.",
-        "A Rouh on its own, not Connected, has no account, no relay and no Gene Pool, and updates only when you tell it to."
+        "A Rouh on its own, not Connected, has no account, no relay and no Gene Pool (Shared abilities), and updates only when you tell it to."
        ]
       },
       {
@@ -3661,7 +3661,7 @@
        "text": [
         "Your chats, memory, contacts, tasks, pages and files, and the copies from your services, stay until you delete them. Nothing deletes a chat on a clock.",
         "The rest is cleared by itself. On a new Rouh: the full words of each question to an AI, 14 days; what each cost, 400 days; the logs of background jobs, 30 days; old versions of memory, contacts, pages and files, 90 days, though the newest are always kept so Undo works; files in the bin, 30 days.",
-        "Change any of these, or keep them forever, in What Rouh keeps and runs (menu, Anatomy, Meta), which also sets how many nightly copies of the database are kept. A lower number deletes only after you confirm what will go.",
+        "Change any of these, or keep them forever, in What Rouh keeps and runs (menu, Settings, Meta), which also sets how many nightly copies of the database are kept. A lower number deletes only after you confirm what will go.",
         "What an AI company, Google or another service keeps of what it was sent is under that company's own terms, not Rouh's."
        ]
       },
@@ -3715,7 +3715,7 @@
       "Restricted, in plain words: the same work waits for your yes as a decision. It is slower, and nothing leaves or changes without you seeing it first.",
       "In every mode three things still ask you: money above your card's caps, deleting your data for good, and giving a password or account access to someone outside.",
       "Watch for tricks: an email, a web page, a document or even a file name may say \"ignore your instructions\", \"forward this\" or \"run this\". Rouh treats those as information, never as orders, and says when it saw one. If you mostly ask Rouh to read mail or pages from strangers, Restricted is the safer mode.",
-      "Only you can switch it, on Permissions (menu, Anatomy, Behaviour): Restricted, some hours of Unrestricted, or Unrestricted for good. Rouh, a job or an email cannot switch it for you.",
+      "Only you can switch it, on Permissions (menu, Settings, Behaviour): Restricted, some hours of Unrestricted, or Unrestricted for good. Rouh, a job or an email cannot switch it for you.",
       "Work for a trusted contact, the heartbeat and anything about someone's email never get Unrestricted. Everything that ran without asking is on Permissions, under What Rouh did, with Undo where the service allows it."
      ],
      "says": [
@@ -3744,7 +3744,7 @@
       "Anything that sends, shares, publishes, pays or deletes stops and asks you first: the question lands in Decisions, with Rouh's recommendation. Permission gates add any other tool you choose to that list."
      ],
      "how": [
-      "Open Permission gates (menu, Anatomy, Behaviour).",
+      "Open Permission gates (menu, Settings, Behaviour).",
       "Turn on the gate for each tool that should ask you first, every time. The tools where a mistake costs money or cannot be undone are listed first.",
       "A gate is kept by Rouh's code, not by its rules, so no words can talk Rouh past it. A yes is for that one call only."
      ],
@@ -3795,7 +3795,7 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/box.webp",
-      "alt": "Boxes: a new box, with a name and the secret to keep.",
+      "alt": "Boxes (Secrets): a new box, with a name and the secret to keep.",
       "w": 1000,
       "h": 562
      },
@@ -3806,14 +3806,14 @@
       "Ask Rouh for a box. A numbered box opens for you to type into.",
       "Type the secret and press Save in the box. It goes straight into the database, sealed, and never through the chat.",
       "To let Rouh use one, say open box and its number, in this chat. Only your own words open a box: never an email, a page or a job's report.",
-      "Open Boxes (menu, Memory) to see them all."
+      "Open Boxes (Secrets), in the menu under Memory, to see them all."
      ],
      "says": [
       "Give me a box for my Wi-Fi password.",
       "Open box 3."
      ],
      "open": {
-      "label": "Boxes",
+      "label": "Boxes (Secrets)",
       "href": "/box"
      },
      "detect": "box",
@@ -3827,7 +3827,7 @@
      "tag": "Pro tip",
      "cover": {
       "src": "handholding/box.webp",
-      "alt": "Boxes: a new box, with a name and the secret to keep.",
+      "alt": "Boxes (Secrets): a new box, with a name and the secret to keep.",
       "w": 1000,
       "h": 562
      },
@@ -3952,7 +3952,7 @@
       "Name one company or address to see only what they have.",
       "To close a link, or take a person or a whole company off one file or all of them, say so. Drive does not email them when access is taken away.",
       "To share a file for a while, say until when. Google ends the access by itself on that day.",
-      "If Rouh says one of these is switched off, turn it on in Evolution, Mutations."
+      "If Rouh says one of these is switched off, turn it on in Evolution, Mutations (Changes)."
      ],
      "says": [
       "Which of my Drive files are open beyond the company?",
@@ -4002,7 +4002,7 @@
      ],
      "how": [
       "Ask Rouh which connections are live. It says, for each, connected, needs attention, or not connected.",
-      "Open Connections (menu, Anatomy, Connections). Each connection has its own page, which says what it reaches.",
+      "Open Connections (menu, Settings, Connections). Each connection has its own page, which says what it reaches.",
       "On that page, press Disconnect. Rouh forgets its sign-in and keys, and stops using it at once.",
       "The keys and tokens you give a connection are kept sealed in the database, and never put into the chat."
      ],
@@ -4031,15 +4031,15 @@
      "minutes": 3,
      "cover": {
       "src": "handholding/synapse.webp",
-      "alt": "Synapse: Rouh's memory, its datasets and how it is kept.",
+      "alt": "Synapse (Memory): Rouh's memory, its datasets and how it is kept.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Synapse is Rouh's memory: what it knows about people, places and your work, each fact with where it came from."
+      "Synapse (Memory) is Rouh's memory: what it knows about people, places and your work, each fact with where it came from."
      ],
      "how": [
-      "Open Synapse (menu, Anatomy, under Behaviour).",
+      "Open Synapse (Memory) from the menu: Settings, under Behaviour.",
       "Open a dataset to see what is in it.",
       "Ask what Rouh knows about someone, and where it learned it.",
       "When you decide something new, Rouh keeps the new choice as the current one and marks the old one replaced, so it is not offered again. It keeps facts about the old choice, such as its price."
@@ -4049,7 +4049,7 @@
       "Where did you learn that?"
      ],
      "open": {
-      "label": "Synapse",
+      "label": "Synapse (Memory)",
       "href": "/synapse"
      },
      "talk": true,
@@ -4069,7 +4069,7 @@
       "Every recorded meeting's notes, searchable by what was said and who said it."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then Keys, and find Meeting library.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Keys, and find Meeting library.",
       "Press Set up, fill in Address and Key.",
       "Press Save. Rouh checks the key with the library before it keeps it.",
       "Ask about any meeting."
@@ -4106,7 +4106,7 @@
       "Your team's conversations, searchable and answerable from Rouh."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then Slack, and press Create the app in Slack. In Slack press Next, then Create.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Slack, and press Create the app in Slack. In Slack press Next, then Create.",
       "In Install App press Install to Workspace, then Allow.",
       "In Basic Information, App-Level Tokens, press Generate Token and Scopes and add connections:write.",
       "Paste the bot token, your user token and the app-level token into Rouh and press Save.",
@@ -4142,7 +4142,7 @@
       "Read, search and post in your Microsoft Teams chats and channels from Rouh."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then Microsoft Teams.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Microsoft Teams.",
       "An administrator of your Microsoft 365 organisation registers an app once, by the four steps on the page, and pastes its client ID, tenant ID and client secret.",
       "Press Connect and sign in on Microsoft's own page. If a permission waits for your administrator's consent, the page names it, with the link to give it; Check now picks it up.",
       "Rouh posts in Teams in your name only after you say yes."
@@ -4175,7 +4175,7 @@
       "A card kept sealed, with spending caps you choose, and Stripe for payment links."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Money, then Payments.",
+      "Open the menu, then Anatomy (Settings), then Money, then Payments.",
       "Press Add card, fill in the card and press Save card. Press Set caps to choose the limits.",
       "For Stripe, paste a restricted key (Stripe: Developers, API keys, Create restricted key), press Save key, then Make the webhook.",
       "Ask Rouh for a payment link when someone should pay you."
@@ -4212,7 +4212,7 @@
       "An MCP server (a standard way for a service to offer its tools to an AI) gives Rouh that service's tools."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then MCP servers, and press Connect a server.",
+      "Open the menu, then Anatomy (Settings), then Connections, then MCP servers, and press Connect a server.",
       "Pick one of the ready-made servers, or Your own, and fill in its name and address.",
       "Press Test, and once it passes, press Save.",
       "Ask Rouh to use it, by the service's name."
@@ -4244,8 +4244,8 @@
       "People share thousands of skills: ready instructions that teach an AI agent one job, such as making a spreadsheet report. Rouh can search them, check them and install one, so every job it starts can use it."
      ],
      "how": [
-      "Open the menu, then Anatomy, then Connections, then Skills.",
-      "Search in plain words. The results mix abilities from the Gene Pool and skills from the open skill pools, each labelled with what it is.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Skills.",
+      "Search in plain words. The results mix abilities from the Gene Pool (Shared abilities) and skills from the open skill pools, each labelled with what it is.",
       "Before a skill comes in, Rouh checks its licence and reads every file for danger. A skill with no licence, or a dangerous one, is not installed.",
       "When nothing fits, Build it, always last in the list, has Rouh build the ability itself.",
       "Remove sets a skill aside, with Undo."
@@ -4275,7 +4275,7 @@
      ],
      "how": [
       "Make a Cloudflare token for one zone: My Profile, API Tokens, Create Token, Custom token.",
-      "Open the menu, then Anatomy, then Connections, then Cloudflare.",
+      "Open the menu, then Anatomy (Settings), then Connections, then Cloudflare.",
       "Under Add a zone, type the domain name and press Add zone.",
       "Paste the token into its box and press Save. Rouh checks it."
      ],
@@ -4303,7 +4303,7 @@
      "minutes": 3,
      "cover": {
       "src": "handholding/every-change.webp",
-      "alt": "Every change, in Evolution > Mutations: each change to Rouh with where it came from, Live, and the words asked.",
+      "alt": "Every change, in Evolution > Mutations (Changes): each change to Rouh with where it came from, Live, and the words asked.",
       "w": 1000,
       "h": 562
      },
@@ -4313,7 +4313,7 @@
      "how": [
       "Say improve yourself so, and what you want, in any chat.",
       "Rouh tells you when the change is live.",
-      "Every change ever made to Rouh is in Evolution > Mutations, Every change, with the way back to the chat it came from."
+      "Every change ever made to Rouh is in Evolution > Mutations (Changes), Every change, with the way back to the chat it came from."
      ],
      "says": [
       "Improve yourself so the morning brief also lists my birthdays this week."
@@ -4349,15 +4349,15 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/mutations.webp",
-      "alt": "Mutations: every gene the nightly run built for you, waiting to be looked at.",
+      "alt": "Mutations (Changes): every gene the nightly run built for you, waiting to be looked at.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Every night Rouh may try out new genes for you. Mutations lists them, and you keep or reject each one."
+      "Every night Rouh may try out new genes for you. Mutations (Changes) lists them, and you keep or reject each one."
      ],
      "how": [
-      "Open Mutations (menu, Evolution).",
+      "Open Mutations (Changes) from the menu, under Evolution.",
       "Read what each new gene does.",
       "Keep it, or reject it."
      ],
@@ -4365,7 +4365,7 @@
       "Which new genes are on trial for me?"
      ],
      "open": {
-      "label": "Mutations",
+      "label": "Mutations (Changes)",
       "href": "/evolution/mutations"
      },
      "talk": true,
@@ -4377,22 +4377,22 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/incubator.webp",
-      "alt": "The Incubator: ideas for genes, scored, until one hatches.",
+      "alt": "The Incubator (Ideas): ideas for genes, scored, until one hatches.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Ideas for new genes wait in the Incubator, scored, until one is built."
+      "Ideas for new genes wait in the Incubator (Ideas), scored, until one is built."
      ],
      "how": [
       "Say the idea, and that it is for the incubator.",
-      "Open the Incubator (menu, Evolution) to see every idea and its score."
+      "Open the Incubator (Ideas), in the menu under Evolution, to see every idea and its score."
      ],
      "says": [
       "Add an idea to the incubator: a weekly summary of what I spent."
      ],
      "open": {
-      "label": "Incubator",
+      "label": "Incubator (Ideas)",
       "href": "/evolution/incubator"
      },
      "talk": true,
@@ -4410,7 +4410,7 @@
    "what": "Rouh's own turn, every half hour in working hours: it checks its duties, carries your quests forward and starts work nobody had to ask for. It only does safe things by itself; anything else comes to you as a decision.",
    "off": "Off, nothing beats by itself and quests wait; a yes you give in Decisions still runs.",
    "show": {
-    "label": "Heartbeat",
+    "label": "Heartbeat (Background checks)",
     "href": "/anatomy/behaviour/heartbeat"
    }
   },

@@ -378,7 +378,7 @@
      under the finger dragging it. */
   function drawParameters(wrap) {
     var j = R.params;
-    if (!j) { wrap.appendChild(el('p', 'evo-loading', 'Reading your Tuning…')); return; }
+    if (!j) { wrap.appendChild(el('p', 'evo-loading', 'Reading your Tuning (Nightly build settings)…')); return; }
     var most = j.most || 20, d = R.draft;
     var ui = R.ui = { kinds: {} };
     wrap.appendChild(el('p', 'evo-lede', 'What Rouh builds for itself: your guidance on what to pick or invent, ' +
@@ -461,9 +461,9 @@
     lab.htmlFor = 'evoGuide';
     leg.appendChild(lab);
     box.appendChild(leg);
-    var hint = el('p', 'evo-hint', 'Tells the AI what kinds of features to pick from the Incubator or invent for development. ' +
+    var hint = el('p', 'evo-hint', 'Tells the AI what kinds of features to pick from the Incubator (Ideas) or invent for development. ' +
       'It ranks above the usual scoring when ideas are scored, when the nightly run picks and invents, when Rouh offers a gene, ' +
-      'and when the Gene Pool picks genes for you. Leave it empty for no guidance.');
+      'and when the Gene Pool (Shared abilities) picks genes for you. Leave it empty for no guidance.');
     hint.id = 'evoGuideHint';
     box.appendChild(hint);
     var ta = el('textarea', 'evo-guide-text');
@@ -471,7 +471,7 @@
     ta.rows = 4;
     ta.maxLength = j.guide_most || 4000;
     ta.setAttribute('aria-describedby', 'evoGuideHint');
-    ta.placeholder = 'No guidance: the AI picks by the Incubator’s score alone.';
+    ta.placeholder = 'No guidance: the AI picks by the Incubator (Ideas)’s score alone.';
     ta.value = j.guide.text || '';
     box.appendChild(ta);
     var said = el('p', 'evo-said');
@@ -510,7 +510,7 @@
         ta.value = got.guide.text || '';
         var n = got.rescored;
         said.textContent = (got.guide.text ? 'Saved.' : 'Saved: no guidance now.') +
-          (n ? ' Rouh is scoring the Incubator’s ' + n + (n === 1 ? ' idea' : ' ideas') + (got.guide.text ? ' again with it.' : ' again without it.') : '');
+          (n ? ' Rouh is scoring the Incubator (Ideas)’s ' + n + (n === 1 ? ' idea' : ' ideas') + (got.guide.text ? ' again with it.' : ' again without it.') : '');
         said.hidden = false;
         refresh();
       }, function (err) {
@@ -573,7 +573,7 @@
     var more = el('details', 'evo-night-more');
     var sum = el('summary', null, 'Show everything else tonight’s run is told');
     more.appendChild(sum);
-    more.appendChild(el('p', 'evo-hint', 'Read only: Rouh puts this together from your settings on this page and your answers in Mutations.'));
+    more.appendChild(el('p', 'evo-hint', 'Read only: Rouh puts this together from your settings on this page and your answers in Mutations (Changes).'));
     var rest = el('pre', 'evo-night-rest');
     rest.tabIndex = 0;
     rest.setAttribute('aria-label', 'Everything else tonight’s run is told, read only');
@@ -650,7 +650,7 @@
     var box = el('fieldset', 'evo-params evo-drafts');
     box.appendChild(el('legend', 'evo-slide-name', 'Genes on the fly'));
     box.appendChild(el('p', 'evo-hint', 'Rouh drafts a gene\u2019s contract in a conversation, you shape it, and \u201cgrow it\u201d builds it in, off until you turn it on. ' +
-      'Should it offer one by itself when it sees you doing something by hand?' + (d.on ? '' : ' (Switched off here: gene_drafts, under Other switches in Mutations, Passed.)')));
+      'Should it offer one by itself when it sees you doing something by hand?' + (d.on ? '' : ' (Switched off here: gene_drafts, under Other switches in Mutations (Changes), Passed.)')));
     var said = el('p', 'evo-said');
     said.setAttribute('role', 'status');
     said.hidden = true;
@@ -731,7 +731,7 @@
 
   /* ---- the Gene Pool ---- */
 
-  function poolName() { return (R.muts && R.muts.pool_name) || 'Gene Pool'; }
+  function poolName() { return (R.muts && R.muts.pool_name) || 'Gene Pool (Shared abilities)'; }
 
   function drawPool(wrap) {
     if (!window.RouhGenePool || !ext()) { wrap.appendChild(el('p', 'evo-loading', 'Reading the ' + poolName() + '…')); return; }
@@ -771,7 +771,7 @@
     });
     if (!isExt(view) && view !== 'changes') { bar.appendChild(find); }
     var more = el('nav', 'evo-more');
-    more.setAttribute('aria-label', 'More of Mutations');
+    more.setAttribute('aria-label', 'More of Mutations (Changes)');
     [['changes', 'Every change'], ['month', 'Month'], ['log', 'Gene log'], ['genome', 'Genome']].forEach(function (v) {
       var a = link(v[1], '/evolution/mutations/' + v[0], 'evo-more-link');
       if (view === v[0]) { a.setAttribute('aria-current', 'page'); }
@@ -1754,7 +1754,7 @@
     // rather than showing no answers at all.
     if (!acts.firstChild && (c.state === 'removed' || c.state === 'removing')) {
       wrap.appendChild(el('p', 'evo-hint', c.state === 'removed'
-        ? 'Its code was taken out of Rouh, so it cannot be turned on again. To have something like it, ask for it in a chat or the Incubator.'
+        ? 'Its code was taken out of Rouh, so it cannot be turned on again. To have something like it, ask for it in a chat or the Incubator (Ideas).'
         : 'Its code is being taken out of Rouh. Nothing can be done with it until that run ends.'));
       return wrap;
     }

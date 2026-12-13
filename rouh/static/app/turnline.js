@@ -1076,7 +1076,7 @@ function facts(dl, box, row, whole) {
     pair(dl, 'Tool', row.name);
     if (row.size != null) pair(dl, 'Gave back', plural(row.size, 'character', 'characters'));
     if (row.count != null) pair(dl, 'Found', plural(row.count, 'item', 'items'));
-    pair(dl, 'Synapse query', row.synapse_trace);
+    pair(dl, 'Synapse (Memory) query', row.synapse_trace);
     pair(dl, 'Given', row.input);
     pair(dl, 'Said back', row.result);
   }

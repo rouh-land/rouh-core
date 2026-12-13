@@ -93,7 +93,7 @@ def _clockwork(row, now: float) -> dict:
     title = str(row.title or row.job or "a job")
     said = str(row.last_said or "")
     if str(row.state or "on") != "on":
-        return _entry(row.job, title, None, "paused on Clockwork", last_at=row.last_at, said=said)
+        return _entry(row.job, title, None, "paused on Clockwork (Schedule)", last_at=row.last_at, said=said)
     due = _previous_due(row, now)
     if due is not None and due > float(row.created_at or 0) + 60:
         if not row.last_at or float(row.last_at) < due - GRACE_S:
@@ -232,7 +232,7 @@ def _where(path: str, env: str) -> str:
     from . import service_keys
 
     if service_keys.stored(env):
-        return "Anatomy, Connections, Keys"
+        return "Anatomy (Settings), Connections, Keys"
     if path and os.path.exists(path):
         return f"the file {path}"
     if (os.environ.get(env) or "").strip():
@@ -251,13 +251,13 @@ def secrets() -> list[dict]:
     tg = telegram.Telegram(config.telegram_file, api_base=config.telegram_api_base).configured()
     src = _where(config.telegram_file, "ROUH_TELEGRAM_BOT_TOKEN")
     out.append(_entry("secret.telegram", "Rouh's Telegram bot", True if tg else None,
-                      f"from {src}" if tg else "no bot is set, so nothing reaches the phone: the owner sets it in Anatomy, "
+                      f"from {src}" if tg else "no bot is set, so nothing reaches the phone: the owner sets it in Anatomy (Settings), "
                       "Connections, Telegram (/anatomy/connections/telegram), with nothing to restart"))
     mail = mailer.ready(config)
     src = _where(config.brevo_file, "ROUH_BREVO_API_KEY")
     out.append(_entry("secret.mail", "Rouh's own mail (Brevo)", True if mail else None,
                       f"from {src}" if mail else "no sender address or no Brevo key, so Rouh's own letters are not sent: "
-                      "the owner sets both in Anatomy, Connections, Keys"))
+                      "the owner sets both in Anatomy (Settings), Connections, Keys"))
     key = bool(os.environ.get("ROUH_ENCRYPTION_KEY") or getattr(config, "encryption_key", ""))
     out.append(_entry("secret.encryption", "The key credentials are sealed with", True if key else None,
                       "from the environment" if key else "ROUH_ENCRYPTION_KEY is not set: a key beside the data is used"))

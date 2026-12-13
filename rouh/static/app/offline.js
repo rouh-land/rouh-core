@@ -905,9 +905,9 @@ function readQuests() {
 var KINDS = [
   { id: 'calendar', name: 'Calendar', part: 'calendar' },
   { id: 'decisions', name: 'Decisions', part: 'decisions' },
-  { id: 'clockwork', name: 'Clockwork', read: readClockwork },
+  { id: 'clockwork', name: 'Clockwork (Schedule)', read: readClockwork },
   { id: 'goals', name: 'Goals', read: readGoals },
-  { id: 'quests', name: 'Quests', read: readQuests },
+  { id: 'quests', name: 'Quests (Long-running work)', read: readQuests },
   { id: 'tasks', name: 'Tasks', part: 'tasks', after: warmTasks },
   { id: 'chats', name: 'Chats', part: 'chats', paged: true },
   { id: 'mail', name: 'Email', part: 'mail', paged: true },
@@ -982,7 +982,7 @@ function labelOf(kind, p) {
   if (kind === 'reminder') return 'Reminder: ' + (p.title || p.what || '');
   if (kind === 'task') return 'New task: ' + (p.title || '');
   if (kind === 'note') return p.audio ? 'Voice note' : 'Note: ' + (p.text || '').slice(0, 80);
-  if (kind === 'clock') return p.label || 'A change on Clockwork, a goal or a quest';
+  if (kind === 'clock') return p.label || 'A change on Clockwork (Schedule), a goal or a quest';
   if (kind === 'feedback') return 'Feedback: ' + (p.body || '').slice(0, 80);
   return kind;
 }
