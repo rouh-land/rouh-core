@@ -55,13 +55,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # Always: with only "under 40 GB free" as the test, the runners that started with more ran out
+      # near the end anyway (12-13 December 2026, updates.history-rewrite on amd64: "the stand-in
+      # release 6 could not be made: fatal: write error: No space left on device", three runs).
       - name: Make room
         run: |
           df -h / | tail -1
-          if [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 40 ]; then
-            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
-            df -h / | tail -1
-          fi
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
 
