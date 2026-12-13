@@ -414,19 +414,19 @@
     var body = $('synBody');
     if (!body) return;
     if (S.page === 'improvements') {
-      $('synTitle').textContent = 'Synapse';
+      $('synTitle').textContent = 'Memory (Synapse)';
       renderImprovements(body);
       renderMeta();
       return;
     }
     if (S.page === 'vocabulary') {
-      $('synTitle').textContent = 'Synapse';
+      $('synTitle').textContent = 'Memory (Synapse)';
       renderVocabulary(body);
       renderMeta();
       return;
     }
     if (!S.ds) {
-      $('synTitle').textContent = 'Synapse';
+      $('synTitle').textContent = 'Memory (Synapse)';
       if (!S.home) { body.replaceChildren(el('p', 'syn-loading', 'Reading Synapse...')); loadHome(); return; }
       renderHome(body);
     } else {

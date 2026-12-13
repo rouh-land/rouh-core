@@ -2429,14 +2429,14 @@ with {% asset %}, which gives it its hashed address.
         {% comment %} Back one level: from a section to its group's menu, and from a
              group's menu to the status board. {% endcomment %}
         <a id="settingsBack" class="settings-back" href="/anatomy"
-           title="Anatomy" aria-label="Back to Anatomy">
+           title="Settings" aria-label="Back to Settings">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
                stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M15 6l-6 6 6 6"/>
-          </svg><span>Anatomy</span>
+          </svg><span>Settings</span>
         </a>
         <div class="run-heading">
-          <h3 id="settingsTitle">Anatomy</h3>
+          <h3 id="settingsTitle">Settings (Anatomy)</h3>
         </div>
         <button id="settingsClose" class="layer-x" type="button"
                 title="Close Anatomy (Esc)" aria-label="Close Anatomy and go back to the canvas">&times;</button>
@@ -4302,10 +4302,10 @@ with {% asset %}, which gives it its hashed address.
          and, always, what the page is for, with things to say to Rouh that
          go into the message box, because saying it is the quickest way. {% endcomment %}
     <article id="remindersView" class="canvas-layer settings-view clock-view" hidden
-             tabindex="-1" aria-label="Clockwork">
+             tabindex="-1" aria-label="Schedule (Clockwork)">
       <div class="run-head">
         <div class="run-heading">
-          <h3>Clockwork</h3>
+          <h3>Schedule (Clockwork)</h3>
           <div id="remindersMeta" class="run-meta"></div>
         </div>
         <button id="remindersNew" class="ctl small" type="button"
@@ -4508,12 +4508,12 @@ with {% asset %}, which gives it its hashed address.
          and has spent, its budget and dates, its ledger, its brief and the
          beats on it. questspage.js draws everything under the heading. {% endcomment %}
     <article id="workView" class="canvas-layer settings-view clock-view hb-view" hidden
-             tabindex="-1" aria-label="Quests">
+             tabindex="-1" aria-label="Long-running work (Quests)">
       <div class="run-head">
         <div class="run-heading">
           <h3 class="q-heading"><svg class="q-sword" viewBox="0 0 24 24" width="18" height="18"
                  aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5l-.7 4.6L10 17.9 6.1 14l9.8-9.8z"/><path d="M3.8 12.2l8 8"/><path d="M7.4 16.6l-3.6 3.6"/></svg><span id="workTitle">Quests</span></h3>
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5l-.7 4.6L10 17.9 6.1 14l9.8-9.8z"/><path d="M3.8 12.2l8 8"/><path d="M7.4 16.6l-3.6 3.6"/></svg><span id="workTitle">Long-running work (Quests)</span></h3>
           <div id="workMeta" class="run-meta" aria-live="polite"></div>
         </div>
         <button id="questsBack" class="ctl small" type="button" hidden
@@ -4906,7 +4906,7 @@ with {% asset %}, which gives it its hashed address.
              tabindex="-1" aria-label="Evolution">
       <div class="run-head">
         <div class="run-heading">
-          <h3 id="evolutionTitle">Mutations</h3>
+          <h3 id="evolutionTitle">Changes (Mutations)</h3>
           <div id="evolutionMeta" class="run-meta" aria-live="polite"></div>
         </div>
         <button id="evolutionClose" class="layer-x" type="button"
@@ -4943,10 +4943,10 @@ with {% asset %}, which gives it its hashed address.
          box and save something there so LLM doesn't see it." What goes in is
          sent over HTTP straight to the database, never into the conversation. {% endcomment %}
     <article id="boxView" class="canvas-layer settings-view clock-view bx-view" hidden
-             tabindex="-1" aria-label="Boxes">
+             tabindex="-1" aria-label="Secrets (Boxes)">
       <div class="run-head">
         <div class="run-heading">
-          <h3>Boxes</h3>
+          <h3>Secrets (Boxes)</h3>
           <div id="boxMeta" class="run-meta" aria-live="polite"></div>
         </div>
         <button id="boxClose" class="layer-x" type="button"
@@ -5034,10 +5034,10 @@ with {% asset %}, which gives it its hashed address.
          run, the tally, the archived tick, what is pinned, the projects that
          hold runs, and the runs themselves with their dots. {% endcomment %}
     <article id="runsView" class="canvas-layer settings-view clock-view runs-view" hidden
-             tabindex="-1" aria-label="Metabolism">
+             tabindex="-1" aria-label="Runs (Metabolism)">
       <div class="run-head">
         <div class="run-heading">
-          <h3>Metabolism</h3>
+          <h3>Runs (Metabolism)</h3>
           {% comment %} What the runs below are doing, counted apart: working, finished
                their turn and still open, and over (`runsTally` in app.js). {% endcomment %}
           <p id="runsTally" class="run-meta runs-tally" hidden></p>
@@ -5147,10 +5147,10 @@ with {% asset %}, which gives it its hashed address.
          dataset's own chat beside it. synapse.js draws everything under the
          heading. {% endcomment %}
     <article id="synapseView" class="canvas-layer settings-view clock-view syn-view" hidden
-             tabindex="-1" aria-label="Synapse">
+             tabindex="-1" aria-label="Memory (Synapse)">
       <div class="run-head">
         <div class="run-heading">
-          <h3 id="synTitle">Synapse</h3>
+          <h3 id="synTitle">Memory (Synapse)</h3>
           <div id="synMeta" class="run-meta" aria-live="polite"></div>
         </div>
         <button id="synClose" class="layer-x" type="button"

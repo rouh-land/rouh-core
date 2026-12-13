@@ -48,7 +48,9 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # we remove the TIME section of the navigation"); a gene that still says `time` is Work's
     # (`MOVED_GROUPS`).
     ("work", "Work"),
-    ("memory", "Memory"),
+    # Shown as Knowledge since 13 December 2026: the Synapse link is called Memory in the menu now
+    # (`PLAIN_NAMES`), and two Memory labels in one menu would be one too many. The id stays `memory`.
+    ("memory", "Knowledge"),
     # What the nightly run grows for the person: Parameters and Mutations. Petar, 13 October
     # 2026 (task 94, step 94-08): "an extra tab box in the navigation that is called evolution
     # right before anatomy ... Evolution will have an icon of forking." Metabolism, the runs
@@ -58,10 +60,49 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # Rouh itself. Shown as Anatomy since 13 October 2026 (fr_d3dbbd554a2a): "we're
     # not a robot. We're a living thing". The id stays `machine`, because it is in
     # every manifest, in shared genes signed elsewhere, in the counts of presses and
-    # in the group each device remembers (`rouh.navGroup`).
-    ("machine", "Anatomy"),
+    # in the group each device remembers (`rouh.navGroup`). Shown as Settings since 13 December
+    # 2026, with Anatomy kept in its page's title (`PLAIN_NAMES`).
+    ("machine", "Settings"),
 )
 GROUP_IDS: tuple[str, ...] = tuple(g for g, _ in GROUPS)
+#: The plain name the navigation shows for a gene whose own name is a made-up or biology word.
+#: Petar, 13 December 2026 (task 232): "I would put the standard terms in the main navigation.
+#: We'll have Settings instead of Anatomy, Memory instead of Synapse, and so on. I think we can
+#: keep the icon unchanged. When you open the pages, the titles will include both terms. For
+#: example: Memory (Synapse), Settings (Anatomy). We'll keep the rest as is." The gene's own
+#: name stays what it is everywhere else (its manifest, Mutations, the gene log, the Gene Pool),
+#: and Search finds it by either (`find`). Changes, the page of this Rouh's own code, is Code
+#: changes, since Mutations is called Changes in the menu now.
+PLAIN_NAMES: dict[str, str] = {
+    "settings": "Settings",
+    "synapse": "Memory",
+    "runs": "Runs",
+    "mutations": "Changes",
+    "gene-pool": "Shared abilities",
+    "incubator": "Ideas",
+    "clockwork": "Schedule",
+    "heartbeat": "Background checks",
+    "box": "Secrets",
+    "evolution-parameters": "Nightly build settings",
+    "quests": "Long-running work",
+    "changes": "Code changes",
+}
+#: A plain name that only tells two pages apart, with no made-up word to keep beside it: its page
+#: is called by the plain name alone.
+RENAMED_ONLY: frozenset[str] = frozenset({"changes"})
+
+
+def plain_name(m: dict) -> str:
+    """The name a gene's link shows in the navigation: its plain name, or its own."""
+    return PLAIN_NAMES.get(m.get("id", ""), m["name"])
+
+
+def page_title(m: dict) -> str:
+    """The name a gene's page and its search row show: "Memory (Synapse)", both terms, where
+    the plain name is not its own; its own name alone where it is."""
+    plain = plain_name(m)
+    return plain if plain == m["name"] or m.get("id") in RENAMED_ONLY else f"{plain} ({m['name']})"
+
 #: A group taken out, and the group its genes are drawn in now: a shared gene signed while it was
 #: there still lands somewhere.
 MOVED_GROUPS: dict[str, str] = {"time": "work"}
@@ -586,14 +627,14 @@ def as_links(m: dict, with_under: bool = True) -> list[dict]:
         return []
     out = []
     for gid, gname in ANATOMY:
-        out.append({"id": f"anatomy-{gid}", "name": gname, "title": f"{m['name']}, {gname}",
+        out.append({"id": f"anatomy-{gid}", "name": gname, "title": f"{plain_name(m)}, {gname}",
                     "icon": ANATOMY_ICONS[gid], "route": f"{ANATOMY_ROOT}/{gid}",
                     "row_id": f"nav-anatomy-{gid}"})
         # The links that stand inside this group (`nav.under`), each a gene's own link, indented;
         # `with_under` False is this gene's own links alone, as the manifests' check counts them.
         if not with_under:
             continue
-        out += [{"id": g["id"], "name": g["name"], "gene": g}
+        out += [{"id": g["id"], "name": plain_name(g), "gene": g}
                 for g in sorted((g for g in globals().get("_ALL", ()) if (g.get("nav") or {}).get("under") == gid),
                                 key=lambda g: (g["nav"]["order"], g["id"]))]
     return out
@@ -605,7 +646,7 @@ def links(m: dict) -> list[tuple[str, str]]:
     drawn_as = as_links(m)
     if drawn_as:
         return [(u["id"], u["name"]) for u in drawn_as]
-    out = [(m["id"], m["name"])]
+    out = [(m["id"], plain_name(m))]
     plus = m["nav"].get("plus")
     if plus:
         out.append((plus["nav"], plus["name"]))
@@ -671,7 +712,7 @@ def nav_groups(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict]
             elif shown(u["gene"], switch_on):
                 drawn.append({**u, "row": row(u["gene"], sub=True)})
         css = " ".join(c for c in (nav.get("class", ""), "sb-nested" if sub else "") if c)
-        return {**m, "row_id": row_id(m), "lab": m["maturity"] == "lab",
+        return {**m, "name": plain_name(m), "row_id": row_id(m), "lab": m["maturity"] == "lab",
                 "opens": nav["opens"], "press": nav.get("press", ""),
                 "controls": nav.get("controls", ""), "css": css,
                 "marks": nav.get("marks", []), "plus": nav.get("plus"), "as_links": drawn,
@@ -704,7 +745,8 @@ def anatomy(switch_on: Callable[[str], bool] = _always) -> list[dict]:
             where = section_of(m)
             if where and where[0] == gid and shown(m, switch_on):
                 rows.append((m["anatomy"]["order"], {"id": where[1], "gene": m["id"], "route": m["route"],
-                                                     "name": m["anatomy"].get("name") or m["name"],
+                                                     "name": m["anatomy"].get("name") or plain_name(m),
+                                                     "title": m["anatomy"].get("name") or page_title(m),
                                                      "under": m["anatomy"].get("under", ""),
                                                      "about": about(m), "icon": m["icon"]}))
         out.append({"id": gid, "name": gname, "route": f"{ANATOMY_ROOT}/{gid}", "icon": ANATOMY_ICONS[gid],
@@ -760,14 +802,15 @@ def find(words: Iterable[str], switch_on: Callable[[str], bool] = _always, limit
     for m in (*GENES, *extra):
         if not shown(m, switch_on):
             continue
-        name = _words(m["name"])
+        # Its plain name in the navigation and its own name are both its name (`PLAIN_NAMES`).
+        names = [_words(m["name"])] + ([_words(plain_name(m))] if plain_name(m) != m["name"] else [])
         best = None
-        for rank, said in [(0, name)] + [(1, _words(a)) for a in m["aliases"]]:
+        for rank, said in [(0, n) for n in names] + [(1, _words(a)) for a in m["aliases"]]:
             if all(any(w.startswith(a) for w in said) for a in asked):
                 best = rank
                 break
         if best is not None:
-            exact = " ".join(asked) == " ".join(name)
+            exact = any(" ".join(asked) == " ".join(n) for n in names)
             found.append((0 if exact else 1, best, m["nav"]["place"] != "list", m["name"], m))
     found.sort(key=lambda row: row[:4])
     return [row[-1] for row in found[:limit]]

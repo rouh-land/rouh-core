@@ -836,17 +836,17 @@ function addrName() {
     // A group with one section is that section's page, named once (Your Rouh).
     if (SETTINGS.section && anatomyOnly(SETTINGS.page) === SETTINGS.section) return settingsGroupName(SETTINGS.page);
     if (SETTINGS.section) return settingsGroupName(SETTINGS.section) + ' - ' + settingsGroupName(SETTINGS.page);
-    return settingsGroupName(SETTINGS.page) || 'Anatomy';
+    return settingsGroupName(SETTINGS.page) || 'Settings (Anatomy)';
   }
   if (ONE && ONE.viewing && ONE.selected) return addrRunName(ONE.selected);
   if (jobViewing()) return addrRunName(JOBVIEW.id);
   if (webViewing()) return 'Live browser';
-  if (remindersViewing()) return 'Clockwork';
+  if (remindersViewing()) return 'Schedule (Clockwork)';
   if (goalsViewing()) return 'Goals';
   if (controlViewing()) return 'History';
-  if (synapseViewing()) return SYNAPSE.ds && SYNAPSE.name ? SYNAPSE.name + ' - Synapse' : 'Synapse';
-  if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations - Metabolism'
-    : RUNSVIEW.kind === 'chats' ? 'Chats - Metabolism' : 'Metabolism';
+  if (synapseViewing()) return SYNAPSE.ds && SYNAPSE.name ? SYNAPSE.name + ' - Memory (Synapse)' : 'Memory (Synapse)';
+  if (runsViewing()) return RUNSVIEW.kind === 'mutation' ? 'Mutations - Runs (Metabolism)'
+    : RUNSVIEW.kind === 'chats' ? 'Chats - Runs (Metabolism)' : 'Runs (Metabolism)';
   if (briefViewing()) {
     if (BRIEF.view === 'past') return 'Past briefs';
     if (!BRIEF.view) return 'Morning brief';
@@ -855,7 +855,7 @@ function addrName() {
     return 'Morning brief, ' + (isNaN(on.getTime()) ? BRIEF.view : on.toLocaleDateString('en-GB',
       { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }));
   }
-  if (workViewing()) return WORK.id ? (WORK.title || 'Quest ' + WORK.id) + ' - Quests' : 'Quests';
+  if (workViewing()) return WORK.id ? (WORK.title || 'Quest ' + WORK.id) + ' - Long-running work (Quests)' : 'Long-running work (Quests)';
   if (decisionsViewing()) return 'Decisions';
   if (actionsViewing()) return ACTS.id ? 'Action ' + ACTS.id + ' - Your part' : 'Your part';
   if (handholdingViewing()) return 'Guide';
@@ -871,17 +871,17 @@ function addrName() {
   }
   if (approvalsViewing()) return APPROVALS.key ? (APPROVALS.name ? APPROVALS.name + ' - Approvals' : 'Approvals') : 'Approvals';
   if (sourcesViewing()) return SOURCES.title ? 'Sources - ' + SOURCES.title : 'Sources';
-  if (evolutionViewing()) return EVO.page === 'parameters' ? 'Tuning - Evolution'
-    : EVO.page === 'incubator' ? (EVO.sub ? EVO.sub + (EVO.title ? ' ' + EVO.title : '') + ' - Incubator' : 'Incubator')
+  if (evolutionViewing()) return EVO.page === 'parameters' ? 'Nightly build settings (Tuning) - Evolution'
+    : EVO.page === 'incubator' ? (EVO.sub ? EVO.sub + (EVO.title ? ' ' + EVO.title : '') + ' - Ideas (Incubator)' : 'Ideas (Incubator)')
     : EVO.page === 'nightly' ? 'Nightly run - Evolution'
     : EVO.page === 'built' ? 'Built for you - Evolution'
     : EVO.page === 'trials' ? trialsTitle(EVO.sub, EVO.title)
-    : EVO.page === 'pool' ? (EVO.sub && EVO.title ? EVO.title + ' - Gene Pool' : EVO.title || 'Gene Pool')
-    : (EVO.title ? EVO.title + ' - Mutations' : 'Mutations');
+    : EVO.page === 'pool' ? (EVO.sub && EVO.title ? EVO.title + ' - Shared abilities (Gene Pool)' : EVO.sub ? EVO.title || 'Shared abilities (Gene Pool)' : 'Shared abilities (Gene Pool)')
+    : (EVO.title ? EVO.title + ' - Changes (Mutations)' : 'Changes (Mutations)');
   if (liveViewing()) return LIVE.space ? (LIVE.title || 'Live space') + ' - Live' : 'Live';
   if (thoughtsViewing()) return THOUGHTS.id ? 'Thought ' + THOUGHTS.id + ' - Thoughts' : 'Thoughts';
   if (notificationsViewing()) return 'Notifications';
-  if (boxViewing()) return BOX.id ? 'Box ' + BOX.id + ' - Boxes' : 'Boxes';
+  if (boxViewing()) return BOX.id ? 'Box ' + BOX.id + ' - Secrets (Boxes)' : 'Secrets (Boxes)';
   if (watchViewing()) return 'Watch list';
   if (offlineViewing()) return 'Offline';
   var rel = addrFolder();

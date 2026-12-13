@@ -283,7 +283,8 @@ def gene_lines(query: str, switch_on, shared=()) -> list[dict]:
         what = m["title"][len(m["name"]) + 2:] if m["title"].startswith(m["name"] + ": ") else m["title"]
         what = what[:1].upper() + what[1:]
         out.append({
-            "type": "gene", "id": m["id"], "title": m["name"], "label": "",
+            # Both its names where the navigation shows a plain one: "Memory (Synapse)".
+            "type": "gene", "id": m["id"], "title": genes.page_title(m), "label": "",
             "snippet": f"{group} - {what}" if what != m["name"] else group,
             "at": 0, "open": {"how": "gene", "id": m["id"], **({"near": True} if near else {}),
                               **({"plain": True} if plain else {})},

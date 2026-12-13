@@ -9796,7 +9796,8 @@ function settingsShowGroup(where, item, query) {
   $('anatomyBoard').hidden = !!page;
   // The heading names the section, else the group, the person is in. Back above it goes one
   // level up: from a section to its group's menu, and from a group's menu to the board.
-  $('settingsTitle').textContent = (sec && sec.section.name) || settingsGroupName(page) || 'Anatomy';
+  // A page whose menu name is a plain one says both (`genes.PLAIN_NAMES`): "Settings (Anatomy)".
+  $('settingsTitle').textContent = (sec && (sec.section.title || sec.section.name)) || settingsGroupName(page) || 'Settings (Anatomy)';
   $('settingsView').classList.toggle('settings-in', !!page);
   // Heartbeat's views and Connections' subscription cards use the canvas width,
   // with Back above them (`heartbeatpage.js`, `beatspage.js`, `subscriptions.js`).
@@ -9804,7 +9805,7 @@ function settingsShowGroup(where, item, query) {
   var back = /** @type {HTMLAnchorElement} */ ($('settingsBack'));
   // From the page of a group with one section, Back goes to the board: its menu would list only it.
   var alone = !!section && anatomyOnly(page) === section;
-  var up = section && !alone ? settingsGroupName(page) : 'Anatomy';
+  var up = section && !alone ? settingsGroupName(page) : 'Settings';
   back.href = section && !alone ? '/anatomy/' + page : '/anatomy';
   back.title = up;
   back.setAttribute('aria-label', 'Back to ' + up);

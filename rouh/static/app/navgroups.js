@@ -227,7 +227,7 @@ window.RouhNav = { refresh: navRefresh, route: geneRoute };
 /* Anatomy's groups, each with its sections in the order its page stacks them, from the
    gene manifests (`genes.anatomy`): {id, name, route, sections: [{id, name, gene, route}]}. */
 function anatomyGroups() {
-  return /** @type {{id: string, name: string, route: string, sections: {id: string, name: string, gene: string, route: string}[]}[]} */ (
+  return /** @type {{id: string, name: string, route: string, sections: {id: string, name: string, title?: string, gene: string, route: string}[]}[]} */ (
     REG.anatomy || []);
 }
 

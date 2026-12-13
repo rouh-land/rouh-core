@@ -1639,7 +1639,7 @@ function runsTally(shown) {
 //: What the runs are called, which row and which dot are theirs, and how
 //: their own kind of stopped reads in words.
 var RAIL_WORDS = {
-  runs: { tab: 'runsRow', dot: 'runsBadge', plain: 'Metabolism',
+  runs: { tab: 'runsRow', dot: 'runsBadge', plain: 'Runs',
           one: 'run', many: 'runs',
           stopped: ' stopped that you have not looked at' }
 };

@@ -280,7 +280,7 @@
     var title = $('workTitle'), meta = $('workMeta'), pause = $('workPause');
     var back = $('questsBack'), add = $('questsNew');
     var one = !!W.id;
-    if (title) title.textContent = one ? (d ? d.work.number + ' · ' + d.work.title : 'Quest ' + W.id) : 'Quests';
+    if (title) title.textContent = one ? (d ? d.work.number + ' · ' + d.work.title : 'Quest ' + W.id) : 'Long-running work (Quests)';
     if (one && d && host().titled) host().titled(d.work.title);
     if (meta) {
       meta.textContent = one ? (!d ? '' : [d.work.why_not ? d.work.why_not.replace(/\.$/, '') : 'Being worked on',

@@ -264,11 +264,12 @@
     var title = $('evolutionTitle');
     var meta = $('evolutionMeta');
     if (title) {
-      title.textContent = R.page === 'parameters' ? 'Tuning'
-        : R.page === 'incubator' ? 'Incubator' : R.page === 'nightly' ? 'Nightly run' : R.page === 'trials' ? 'Testing'
+      // A page the menu calls by a plain name says both (`genes.PLAIN_NAMES`, Petar, 13 December 2026).
+      title.textContent = R.page === 'parameters' ? 'Nightly build settings (Tuning)'
+        : R.page === 'incubator' ? 'Ideas (Incubator)' : R.page === 'nightly' ? 'Nightly run' : R.page === 'trials' ? 'Testing'
         : R.page === 'built' ? 'Built for you'
-        : R.page === 'pool' ? poolName()
-        : /^log/.test(R.sub) ? 'Gene log' : 'Mutations';
+        : R.page === 'pool' ? 'Shared abilities (' + poolName() + ')'
+        : /^log/.test(R.sub) ? 'Gene log' : 'Changes (Mutations)';
       // One gene's page has its back link and its own name, not a title of Mutations as well
       // (fr_fa2525969751).
       title.hidden = R.page === 'mutations' && /^gene\//.test(R.sub);

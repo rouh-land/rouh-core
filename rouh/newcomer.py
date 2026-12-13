@@ -44,9 +44,9 @@ GROUP_PLAIN: dict[str, str] = {
     "handholding": "The Guide: short lessons that take you through Rouh one step at a time.",
     "now": "What needs you now: questions waiting for your answer, today's brief, and the live browser Rouh uses, which you can watch and take over.",
     "work": "Your work: tasks with their steps and pages, goals, and what runs on a schedule.",
-    "memory": "What Rouh keeps for you: your thoughts, the rules it follows, and people you trust.",
+    "memory": "What you give Rouh to keep: your thoughts, the rules it follows, its words and people you trust. Its memory itself is in Settings, Memory.",
     "evolution": "How Rouh grows: the background work it does, and the new abilities it tries out.",
-    "machine": "Rouh itself: your account, your connections, how it behaves, and what it costs.",
+    "machine": "Rouh itself: your account, your connections, how it behaves, its memory, and what it costs.",
 }
 
 #: The groups a person pressed Got it on, in `user_settings`.
