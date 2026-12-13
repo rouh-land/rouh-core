@@ -6,6 +6,39 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.12.6 - 12 December 2026
+
+Commit `e840868efd42`.
+
+- Updates: a migration adapted from a released change still counts as the release's lineage
+- Updates: a released data migration that rewrites rows keeps a copy of them first
+
+## Rouh 1.12.5 - 12 December 2026
+
+Commit `fe978a4c4c14`.
+
+- Updates: a change refused as part of no group is tried in one again on newer code
+
+## Rouh 1.12.4 - 12 December 2026
+
+Commit `3a08faaacbe5`.
+
+- Updates: the fit keeps a list or dict default on the column, and reads AddField's positional form
+- Updates: a change that left main's migrations with two ends is taken with the one that mends it
+
+## Rouh 1.12.3 - 12 December 2026
+
+Commit `9b3e7e5f120e`.
+
+- Updates: the adapting job's plan is read when the model says a sentence before it
+
+## Rouh 1.12.2 - 12 December 2026
+
+Commit `45fad172e2e8`.
+
+- Updates: a Rouh far behind merges JSON by structure and old names from the history rewrite
+- Changelog: Rouh 1.12.1 [skip ci]
+
 ## Rouh 1.12.1 - 12 December 2026
 
 Commit `77cd21d465bd`.
