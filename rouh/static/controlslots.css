@@ -428,3 +428,53 @@
   }
   .crumb-act.crr-here.held { width: var(--top-chip); padding: 0; justify-content: center; border-color: var(--line); }
 }
+
+/* ---------------------------------------------------------------- what is in a slot */
+/* A slot holding more than one thing: a chevron on its row, and under it, when unfolded, each
+   thing on a line of its own, indented, with its emoji and name; a press opens it, its own dots
+   take it out or move it. Petar, 13 December 2026. */
+.crr-slot { flex-wrap: wrap; }
+/* With the row wrapping, its press takes only the room its chevron and dots leave. */
+.crr-slot > .crr-open { flex: 1 1 0; }
+.crr-chev {
+  flex: 0 0 auto;
+  width: 28px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 7px; background: transparent; color: var(--dim);
+  cursor: pointer;
+}
+.crr-chev svg { transition: transform 160ms ease; }
+.crr-chev[aria-expanded="true"] svg { transform: rotate(90deg); }
+.crr-chev:hover { background: var(--panel-2); color: var(--text); }
+.crr-chev-gap, .crr-chev-gap:hover { background: none; cursor: default; }
+.crr-chev:focus-visible, .crr-sub-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .crr-chev svg { transition: none; } }
+.crr-subs {
+  flex: 1 0 100%;
+  list-style: none; margin: 0 0 4px; padding: 0 0 0 22px;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.crr-sub { display: flex; align-items: center; border-left: 1px solid var(--line); }
+.crr-sub-open {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 2px 6px 2px 10px;
+  border: 0; border-radius: 7px; background: transparent;
+  color: var(--text); text-align: left; font: inherit; font-size: 13px;
+  cursor: pointer;
+}
+.crr-sub-open:hover { background: var(--panel); }
+.crr-sub-face { flex: 0 0 auto; width: 18px; text-align: center; font-size: 14px; line-height: 1; }
+.crr-sub-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crr-sub .crr-dots { width: 26px; height: 30px; }
+.crr-sub:hover .crr-dots { opacity: 1; }
+@media (pointer: coarse) {
+  .crr-chev, .crr-sub .crr-dots { height: 44px; }
+  .crr-sub-open { min-height: 44px; }
+}
+/* In the phone's narrow panel the names need the room more than the columns need to line up. */
+@media (max-width: 899px) {
+  .crr-chev { width: 24px; }
+  .crr-chev-gap { display: none; }
+  .crr-dots { width: 26px; }
+}

@@ -20,7 +20,7 @@
 export interface ControlSlot {
   id: number; position: number; emoji: string; colour: string; word: string;
   created_at: number; touched_at: number; taken_out_at: number; how: string;
-  items: { id: number; kind: 'chat' | 'run' | 'task'; ref: string; title: string; position: number; opened_at: number; }[];
+  items: { id: number; kind: 'chat' | 'run' | 'task'; ref: string; title: string; position: number; opened_at: number; folder?: string; icon?: string; }[];
 }
 
 export interface ServerMessages {

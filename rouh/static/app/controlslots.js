@@ -38,8 +38,8 @@ var UNDO_MS = 8000;
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
   'September', 'October', 'November', 'December'];
 
-/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuAnchor: HTMLElement|null, stripTimer: number}} */
-var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuAnchor: null, stripTimer: 0 };
+/** @type {{slots: import('./protocol').ControlSlot[], history: import('./protocol').ControlSlot[], asked: number, sig: string, drag: number, toastTimer: number, menuFor: number, menuItem: number, menuAnchor: HTMLElement|null, stripTimer: number}} */
+var ROOM = { slots: [], history: [], asked: 0, sig: '', drag: 0, toastTimer: 0, menuFor: 0, menuItem: 0, menuAnchor: null, stripTimer: 0 };
 
 (function read() {
   try {
@@ -212,8 +212,10 @@ function slotNow(slot) {
   var more = items.length > 1 ? '+' + (items.length - 1) : '';
   // With no word the name is the first line already; a slot left with nothing in it says so,
   // so a blank line never means "empty" (trial 1412).
+  // Petar, 13 December 2026: a slot with no word is titled by the chat's or task's name, with
+  // nothing under it; its others are under its chevron.
   var under = !items.length ? (slot.word ? 'Empty' : '')
-    : slot.word ? lastTitle + (more ? ' ' + more : '') : (more ? more + ' more' : '');
+    : slot.word ? lastTitle + (more ? ' ' + more : '') : '';
   return { items: items, state: state, said: items.length ? said : 'empty', count: turn, ended: ended,
            name: slot.word || lastTitle || 'Empty slot', title: first, under: under };
 }
@@ -320,9 +322,47 @@ function signature() {
   var here = slotHere();
   return JSON.stringify([ROOM.slots.map(function (s) {
     var n = slotNow(s);
-    return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name];
+    return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under,
+            n.items.map(function (x) { return [x.it.id, x.now.title, x.now.state || '', x.now.turn, x.now.working]; }),
+            unfolded(s.id)];
   }), ROOM.history.length, here ? here.id : 0, document.getElementById('app') ? $('app').getAttribute('data-sb') : '',
   window.innerWidth >= 900]);
+}
+
+/* A slot holding more than one thing unfolds under its chevron, each thing on a line of its own.
+   Petar, 13 December 2026. Which slots are open is kept on this device. */
+var FOLD_KEY = 'rouh.controlRoomOpen';
+/** @type {number[]|null} */
+var FOLDS = null;
+function folds() {
+  if (FOLDS) return FOLDS;
+  FOLDS = [];
+  try {
+    var kept = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]');
+    if (Array.isArray(kept)) FOLDS = kept.filter(function (n) { return typeof n === 'number'; });
+  } catch (err) { FOLDS = []; }
+  return FOLDS;
+}
+/** @param {number} id */
+function unfolded(id) { return folds().indexOf(id) >= 0; }
+/** @param {number} id */
+function foldToggle(id) {
+  var list = folds(), at = list.indexOf(id);
+  if (at >= 0) list.splice(at, 1); else list.push(id);
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(list.slice(-60))); } catch (err) {}
+  ROOM.sig = '';
+  draw();
+  var b = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots [data-id="' + id + '"] .crr-chev'));
+  if (b) b.focus();
+}
+
+/** The emoji a thing in a slot is known by: a chat's own, a task's icon, else one for its kind. */
+function itemFace(it, now) {
+  if (it.kind === 'task') {
+    return leadingEmoji(String(/** @type {any} */ (it).icon || '')) || leadingEmoji(now.title) || '📋';
+  }
+  if (it.kind === 'run') return '⚙️';
+  return leadingEmoji(now.title) || '💬';
 }
 
 /* Drawn only once the page's other modules have run: this one is imported before the chats
@@ -456,6 +496,20 @@ function drawColumn() {
     marks.appendChild(count);
     open.appendChild(marks);
     li.appendChild(open);
+    var several = now.items.length > 1, open1 = several && unfolded(slot.id);
+    if (several) {
+      var chev = el('button', 'crr-chev');
+      chev.type = 'button';
+      chev.setAttribute('data-act', 'fold');
+      chev.setAttribute('aria-expanded', open1 ? 'true' : 'false');
+      chev.setAttribute('aria-label', (open1 ? 'Fold ' : 'Show the ') + now.items.length + ' in ' + (now.name || 'this slot'));
+      chev.title = open1 ? 'Fold' : 'Show the ' + now.items.length + ' in it';
+      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+      li.appendChild(chev);
+    } else {
+      // Its room kept, so every row's dot and dots stand in one column.
+      li.appendChild(el('span', 'crr-chev crr-chev-gap'));
+    }
     var dots = el('button', 'crr-dots');
     dots.type = 'button';
     dots.setAttribute('data-act', 'menu');
@@ -464,6 +518,33 @@ function drawColumn() {
     dots.title = 'Rename, colour, move, Done or Dropped';
     dots.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
     li.appendChild(dots);
+    if (open1) {
+      var subs = el('ul', 'crr-subs');
+      subs.setAttribute('aria-label', 'In ' + (now.name || 'this slot'));
+      now.items.forEach(function (x) {
+        var sub = el('li', 'crr-sub');
+        sub.setAttribute('data-item', String(x.it.id));
+        var go = el('button', 'crr-sub-open');
+        go.type = 'button';
+        go.setAttribute('data-act', 'opensub');
+        go.appendChild(el('span', 'crr-sub-face', itemFace(x.it, x.now)));
+        go.appendChild(el('span', 'crr-sub-name', bareTitle(x.now.title)));
+        if (x.now.turn || x.now.working) {
+          var st = x.now.turn ? 'turn' : 'working';
+          go.appendChild(dot(st, stateWord(st)));
+        }
+        sub.appendChild(go);
+        var more = el('button', 'crr-dots crr-sub-dots');
+        more.type = 'button';
+        more.setAttribute('data-act', 'submenu');
+        more.setAttribute('aria-haspopup', 'menu');
+        more.setAttribute('aria-label', 'What to do with ' + bareTitle(x.now.title));
+        more.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+        sub.appendChild(more);
+        subs.appendChild(sub);
+      });
+      li.appendChild(subs);
+    }
     list.appendChild(li);
   });
   var sum = $('crRoomSum');
@@ -911,10 +992,12 @@ function putGo(into) {
 
 /* ------------------------------------------------------------ a slot's menu */
 
-function menuOpen(slot, anchor) {
+/** @param {any} slot @param {HTMLElement} anchor @param {any} [thing] one thing in the slot */
+function menuOpen(slot, anchor, thing) {
   var menu = $('crMenu');
   if (!menu || !slot) return;
   ROOM.menuFor = slot.id;
+  ROOM.menuItem = thing ? thing.id : 0;
   menu.textContent = '';
   var n = ROOM.slots.indexOf(slot);
   function item(label, act, danger) {
@@ -925,18 +1008,20 @@ function menuOpen(slot, anchor) {
     menu.appendChild(b);
     return b;
   }
-  item('Emoji, colour and word', 'edit');
-  if (n > 0) item('Move up', 'up');
-  if (n < ROOM.slots.length - 1) item('Move down', 'down');
-  if ((slot.items || []).length > 1) {
-    (slot.items || []).forEach(function (it) {
-      var b = item('Take out “' + itemNow(it).title + '”', 'remove');
-      b.setAttribute('data-item', String(it.id));
-    });
+  if (thing) {
+    // One thing in the slot, from its own dots under the slot's chevron.
+    item('Take out of this slot', 'remove');
+    item('Move to another slot', 'moveitem');
+  } else {
+    // Petar, 13 December 2026: "Edit", and no "Take out ..." for each thing here: they are under
+    // the slot's chevron, each with its own dots.
+    item('Edit', 'edit');
+    if (n > 0) item('Move up', 'up');
+    if (n < ROOM.slots.length - 1) item('Move down', 'down');
+    menu.appendChild(el('hr', 'menu-rule'));
+    item('Done', 'done');
+    item('Dropped', 'dropped', true);
   }
-  menu.appendChild(el('hr', 'menu-rule'));
-  item('Done', 'done');
-  item('Dropped', 'dropped', true);
   menu.hidden = false;
   var r = anchor.getBoundingClientRect();
   var w = menu.offsetWidth, h = menu.offsetHeight;
@@ -963,16 +1048,34 @@ function menuClose(refocus) {
 
 function menuAct(act, itemId) {
   var slot = slotById(ROOM.menuFor);
+  var thingId = ROOM.menuItem;
   menuClose(false);
   if (!slot) return;
   if (act === 'edit') { editOpen(slot); return; }
   if (act === 'up' || act === 'down') { move(slot, act === 'up' ? -1 : 1); return; }
-  if (act === 'remove') {
-    post({ do: 'remove', item: itemId }).then(function (j) { toast(j.did); })
-      .catch(function (err) { toast(err.message); });
+  var thing = (slot.items || []).filter(function (it) { return it.id === thingId; })[0];
+  if (act === 'remove' && thing) { takeOutOne(slot, thing); return; }
+  if (act === 'moveitem' && thing) {
+    // The Put in box, opened on the slot it is in, lists the others to move it to.
+    putOpen({ kind: thing.kind, ref: thing.ref, title: itemNow(thing).title,
+              folder: /** @type {any} */ (thing).folder || '' });
     return;
   }
   if (act === 'done' || act === 'dropped') takeOut(slot, act);
+}
+
+/* One thing out of a slot: it leaves the Control room, and the toast says so, with Undo, which
+   puts it back in the same slot (trial 1417: "unsure where the item went, and there's no undo"). */
+function takeOutOne(slot, it) {
+  var name = slot.word || slotNow(slot).title;
+  var title = itemNow(it).title;
+  post({ do: 'remove', item: it.id }).then(function () {
+    toast('Taken out of ' + name + '. ' + bareTitle(title) + ' is no longer in the Control room.', function () {
+      post({ do: 'put', kind: it.kind, ref: it.ref, title: it.title || title, slot: slot.id })
+        .then(function () { toast('Back in ' + name + '.'); })
+        .catch(function (err) { toast(err.message); });
+    });
+  }).catch(function (err) { toast(err.message); });
 }
 
 function takeOut(slot, how) {
@@ -1184,9 +1287,21 @@ function slotOf(node) {
     if (!slot) return;
     var what = act.getAttribute('data-act');
     if (what === 'open') openSlot(slot);
+    else if (what === 'fold') foldToggle(slot.id);
+    else if (what === 'opensub' || what === 'submenu') {
+      var line = act.closest('.crr-sub');
+      var id = line ? Number(line.getAttribute('data-item')) : 0;
+      var thing = (slot.items || []).filter(function (it) { return it.id === id; })[0];
+      if (!thing) return;
+      if (what === 'opensub') openSlot(slot, thing);
+      else if (ROOM.menuFor === slot.id && ROOM.menuItem === id && !$('crMenu').hidden) menuClose(true);
+      else menuOpen(slot, /** @type {HTMLElement} */ (act), thing);
+    }
     else if (what === 'menu') {
+      var anchor = /** @type {HTMLElement} */ (act);
+      if (ROOM.menuItem) { menuOpen(slot, anchor); return; }
       if (ROOM.menuFor === slot.id && !$('crMenu').hidden) { menuClose(true); return; }
-      menuOpen(slot, act);
+      menuOpen(slot, anchor);
     }
   }
   if (list) {
@@ -1195,8 +1310,8 @@ function slotOf(node) {
       var slot = slotOf(e.target);
       if (!slot) return;
       e.preventDefault();
-      var li = /** @type {HTMLElement} */ (e.target).closest('li');
-      menuOpen(slot, li.querySelector('.crr-dots') || li);
+      var li = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('.crr-slot'));
+      menuOpen(slot, /** @type {HTMLElement} */ (li.querySelector(':scope > .crr-dots') || li));
     });
     // Dragged to a new place; dropped on another slot, it takes that slot's place.
     list.addEventListener('dragstart', function (e) {
@@ -1286,8 +1401,7 @@ function slotOf(node) {
   putHeld('crPutHeldOut', function (slot) {
     var what = PUT.what, it = what && (slot.items || []).filter(function (x) { return x.kind === what.kind && x.ref === what.ref; })[0];
     if (!it) return;
-    post({ do: 'remove', item: it.id }).then(function (j) { toast(j.did || 'Taken out of the slot.'); })
-      .catch(function (err) { toast(err.message); });
+    takeOutOne(slot, it);
   });
   var menu = $('crMenu');
   if (menu) {

@@ -40,3 +40,14 @@ His words: "Remove the plus icon. It is very unintuitive to add stuff from here.
 | 10 | An empty room says how to fill it | The Control room box, nothing in it | "How do I add something?" | "Add a chat or task from its own page: the Control room button at its top." | none | 0 taps |
 
 Must keep (touched): Put in Control room and See the Control room in the chat's and task's ⋯; Option D; the Put in box with its preview, emoji picker and colours; the + is gone from the room.
+
+## Small change, 13 December 2026: what is in a slot, under its chevron
+
+His words, of a slot's ⋯ with a "Take out …" line for each thing in it: rename the first item to "Edit"; no "Take out …" there; a slot holding more than one thing gets a chevron that unfolds them, indented, each with its emoji and name, a press opening it and its own ⋯ to take it out of the slot or move it to another; the slot's row still opens the one used last; a single thing, no chevron; the open or closed state kept per slot. And a slot with no word is titled by the chat's or task's name, with nothing under it.
+
+| # | Journey | Starts | Question in his head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| 11 | See what is in a slot | The Control room box | "What else is in this one?" | The chevron on a slot holding more than one; unfolded, each thing with its emoji and name | Press the chevron | 1 tap |
+| 12 | Open one of them | The slot unfolded | "That one" | Its line | Press it | 1 tap |
+| 13 | Take one out, or move it | The slot unfolded | "This doesn't belong here" | Its own ⋯: Take out of this slot, Move to another slot | Press ⋯, then one | 2 taps (move: 3) |
+| 14 | The slot's own menu, short | A slot's ⋯ | "Change it, or finish it" | Edit, Move up or down, Done, Dropped | One press | 2 taps |

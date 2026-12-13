@@ -73,21 +73,26 @@ def _row(slot, items, folders=None) -> dict:
         "items": [{"id": i.id, "kind": i.kind, "ref": i.ref, "title": i.title, "position": i.position,
                    "opened_at": i.opened_at,
                    # A task's folder as it is now, so its page opens wherever it has moved to.
-                   **({"folder": folders.get(i.ref, "")} if i.kind == "task" else {})}
+                   **({"folder": (folders.get(i.ref) or ("", ""))[0],
+                       # Its own emoji, for its line under the slot's chevron (`taskicons.shown`).
+                       "icon": (folders.get(i.ref) or ("", ""))[1]} if i.kind == "task" else {})}
                   for i in items],
     }
 
 
-def _folders_of(ids) -> dict[str, str]:
-    """The folder of each of these tasks as it is now, in one read; {} when it cannot be read."""
+def _folders_of(ids) -> dict[str, tuple[str, str]]:
+    """The folder and the emoji of each of these tasks as they are now, in one read; {} when they
+    cannot be read."""
     if not ids:
         return {}
     try:
-        from rouh import owning
+        from rouh import owning, taskicons
         st = owning.store()
         if st is None:
             return {}
-        return {tid: str(row.folder or "") for tid, row in st.get_tasks(sorted(ids)).items()}
+        return {tid: (str(row.folder or ""),
+                      taskicons.shown(str(getattr(row, "icon", "") or ""), str(row.title or ""))["icon"])
+                for tid, row in st.get_tasks(sorted(ids)).items()}
     except Exception:
         log.exception("control room: the tasks' folders could not be read")
         return {}
