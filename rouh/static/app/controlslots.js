@@ -1032,28 +1032,32 @@ function menuOpen(slot, anchor, thing) {
   ROOM.menuItem = thing ? thing.id : 0;
   menu.textContent = '';
   var n = ROOM.slots.indexOf(slot);
-  function item(label, act, danger) {
+  // Each with its icon, as on every other menu of three dots (`menu.js`): Petar, 13 December
+  // 2026, "I would love it if there were icons in the context menu".
+  function item(label, act, icon, danger) {
     var b = el('button', 'menu-item' + (danger ? ' danger' : ''), label);
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.setAttribute('data-act', act);
+    b.setAttribute('data-icon', icon);
     menu.appendChild(b);
     return b;
   }
   if (thing) {
     // One thing in the slot, from its own dots under the slot's chevron.
-    item('Take out of this slot', 'remove');
-    item('Move to another slot', 'moveitem');
+    item('Take out of this slot', 'remove', 'takeout');
+    item('Move to another slot', 'moveitem', 'move');
   } else {
     // Petar, 13 December 2026: "Edit", and no "Take out ..." for each thing here: they are under
     // the slot's chevron, each with its own dots.
-    item('Edit', 'edit');
-    if (n > 0) item('Move up', 'up');
-    if (n < ROOM.slots.length - 1) item('Move down', 'down');
+    item('Edit', 'edit', 'edit');
+    if (n > 0) item('Move up', 'up', 'moveup');
+    if (n < ROOM.slots.length - 1) item('Move down', 'down', 'movedown');
     menu.appendChild(el('hr', 'menu-rule'));
-    item('Done', 'done');
-    item('Dropped', 'dropped', true);
+    item('Done', 'done', 'done');
+    item('Dropped', 'dropped', 'dropped', true);
   }
+  if (window.RouhMenu) window.RouhMenu.dress(menu);
   menu.hidden = false;
   var r = anchor.getBoundingClientRect();
   var w = menu.offsetWidth, h = menu.offsetHeight;

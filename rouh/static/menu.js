@@ -156,6 +156,15 @@
   ICONS.unarchive = '<rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11'
     + 'a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M12 17.5v-5.5M9.5 14.5L12 12l2.5 2.5"/>';
 
+  // Active's slot menu (`app/controlslots.js`): up and down the list, and out of it -
+  // Done a ring with a tick in it, the ring the row itself wears, and Dropped the same
+  // ring crossed out; one thing taken out of a slot, the ring with a bar across it.
+  ICONS.moveup = '<path d="M12 19V5"/><path d="M6.5 10.5 12 5l5.5 5.5"/>';
+  ICONS.movedown = '<path d="M12 5v14"/><path d="M6.5 13.5 12 19l5.5-5.5"/>';
+  ICONS.done = '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.6 2.6 4.8-5"/>';
+  ICONS.dropped = '<circle cx="12" cy="12" r="8.5"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/>';
+  ICONS.takeout = '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>';
+
   function svg(name) {
     var s = document.createElementNS(NS, 'svg');
     s.setAttribute('class', 'menu-ic');
