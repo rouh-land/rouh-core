@@ -23,8 +23,12 @@ services:
     environment:
       STANDINS_ROUH_URL: ${ROUH_PUBLIC_URL:-http://127.0.0.1:8420}
       HOME: /tmp
+    # The stand-in releases (tests/stack/checks_updates.py) clone the code's whole history into it
+    # twice and keep a tarball of each release: 512m ran out from 12 December 2026 on ("the stand-in
+    # release 6 could not be made: fatal: write error: No space left on device", with 105 GB free on
+    # the runner's disk).
     tmpfs:
-      - /tmp:rw,exec,size=512m
+      - /tmp:rw,exec,size=2g
     volumes:
       - code:/code:ro
     networks:
