@@ -112,9 +112,14 @@ THINK_KEPT = 12000
 ANSWERS_KEPT = 12000
 ROUNDS = 3
 
-#: What Rouh is to the persona: the same for every one of them.
+#: What Rouh is to the persona: the same for every one of them. Its last sentence, and the bullet "Judge the
+#: screen as it is now" in GUIDANCE, since Petar, 13 December 2026 (task 232, problem W5): after the Memory box
+#: was renamed Knowledge, the first tester still looked for the memory in it, and that was put down as a
+#: problem of Rouh. "How is that a problem of the product? It is A problem of the tester is that he/she
+#: remembers. If anything, the tester instructions should be updated."
 BRIEF = ("You've had Rouh, a personal assistant on your phone and computer, for two weeks. A friend set "
-         "it up for you. You talk or type to it and it does things for you.")
+         "it up for you. You talk or type to it and it does things for you. Rouh changes often, so you do not "
+         "rely on where things used to be or what they used to be called: you go by what the screen shows you now.")
 #: For a newcomer's try (a launch page, an email, a post): they have never used Rouh, so they are not told
 #: they have had it two weeks (1 December 2026: Daniel read a launch note as someone who "already has Rouh
 #: installed from a mate", because every tester was given BRIEF). A goal that begins with NEWCOMER asks for it.
@@ -179,6 +184,7 @@ GUIDANCE = """\
 - You can only look at the screen and use it, the way a person does: tap something, type into a box, scroll, or go back. You cannot see anything that is not on the screen.
 - When you come to a screen for the first time, or it changes a lot, answer three questions in your own words: What is this? What do I do here? What happens when I do it? If you cannot answer one clearly, say so.
 - Every time something stops you, confuses you, annoys you, or is a small bother, say it as a problem, in your own words.
+- Judge the screen as it is now. Do not go looking for something where you think it used to be, or by a name you think it used to have, and never say "it moved", "it was renamed" or "it used to be here" as a problem. Find your way by what the screen shows today. If you cannot find what you want, the problem is what this screen does not tell you now, such as: Nothing on this screen says where my memory is.
 
 ## What you are shown
 
