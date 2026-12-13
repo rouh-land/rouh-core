@@ -204,8 +204,18 @@ function slotNow(slot) {
   }
   // A chat's title starts with its own emoji, which the tile already shows.
   var first = items[0] ? bareTitle(items[0].now.title) : '';
-  return { items: items, state: state, said: said, count: turn, ended: ended,
-           name: slot.word || first, title: first };
+  // Under the word, the name of what is in it: the one opened last, and "+N" for the rest. Its
+  // state is the dot's. Petar, 13 December 2026: "where it says 'working' under the title should
+  // be the chat name."
+  var last = items.slice().sort(function (a, b) { return (b.it.opened_at || 0) - (a.it.opened_at || 0); })[0];
+  var lastTitle = last ? bareTitle(last.now.title) : '';
+  var more = items.length > 1 ? '+' + (items.length - 1) : '';
+  // With no word the name is the first line already; a slot left with nothing in it says so,
+  // so a blank line never means "empty" (trial 1412).
+  var under = !items.length ? (slot.word ? 'Empty' : '')
+    : slot.word ? lastTitle + (more ? ' ' + more : '') : (more ? more + ' more' : '');
+  return { items: items, state: state, said: items.length ? said : 'empty', count: turn, ended: ended,
+           name: slot.word || lastTitle || 'Empty slot', title: first, under: under };
 }
 
 /** What this tab has open, read from its address first: a run's page, else a chat's, else the
@@ -280,6 +290,20 @@ function tile(slot, cls) {
   return t;
 }
 
+/** A slot's word, and under it the name of what is in it (its state is the dot's; the words
+    say it to a screen reader). @param {ReturnType<typeof slotNow>} now */
+function slotWords(now) {
+  var words = el('span', 'crr-words');
+  words.appendChild(el('span', 'crr-name', now.name || ''));
+  if (now.under) {
+    var sub = el('span', 'crr-said', now.under);
+    if (now.ended || !now.items.length) sub.setAttribute('data-state', 'ended');
+    words.appendChild(sub);
+  }
+  words.appendChild(el('span', 'sr-only', ', ' + now.said));
+  return words;
+}
+
 function dot(state, label) {
   var d = el('span', 'crr-dot');
   d.setAttribute('data-state', state);
@@ -337,14 +361,10 @@ function drawColumn() {
     open.setAttribute('data-act', 'open');
     if (here && here.id === slot.id) { open.setAttribute('aria-current', 'true'); li.classList.add('here'); }
     var key = n < 9 ? ' (Option ' + (n + 1) + ')' : '';
-    open.title = (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ') + key;
+    open.title = (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ')
+      + ' - ' + now.said + key;
     open.appendChild(tile(slot));
-    var words = el('span', 'crr-words');
-    words.appendChild(el('span', 'crr-name', now.name));
-    var sub = el('span', 'crr-said', now.said);
-    sub.setAttribute('data-state', now.ended ? 'ended' : now.state);
-    words.appendChild(sub);
-    open.appendChild(words);
+    open.appendChild(slotWords(now));
     var marks = el('span', 'crr-marks');
     marks.appendChild(dot(now.state, stateWord(now.state)));
     var count = el('span', 'crr-count', now.count ? String(now.count) : '');
@@ -641,12 +661,7 @@ function preview(host, slot) {
   box.textContent = '';
   var face = el('div', 'crr-open crr-face');
   face.appendChild(tile(slot));
-  var words = el('span', 'crr-words');
-  words.appendChild(el('span', 'crr-name', now.name || slot.word || ''));
-  var sub = el('span', 'crr-said', now.said);
-  sub.setAttribute('data-state', now.ended ? 'ended' : now.state);
-  words.appendChild(sub);
-  face.appendChild(words);
+  face.appendChild(slotWords(now));
   var marks = el('span', 'crr-marks');
   marks.appendChild(dot(now.state, stateWord(now.state)));
   if (now.count) marks.appendChild(el('span', 'crr-count', String(now.count)));
@@ -659,7 +674,9 @@ function putPreview() {
   if (!what) return;
   var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
   preview('crPutPreview', { emoji: emojiOf('crPutEmoji'), colour: PUT.colour,
-    word: word.value.trim() || word.placeholder, items: [what], touched_at: Date.now() / 1000 });
+    // The word typed, not the hint in the empty field: a slot put in with no word has none, and
+    // shows the name of what is in it.
+    word: word.value.trim(), items: [what], touched_at: Date.now() / 1000 });
 }
 
 /** The Put in box, for one chat, run or task. @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what */
@@ -761,6 +778,8 @@ function emojiPick(id, after) {
   if (!b || !picker) return;
   picker.pick(b, {
     label: 'Emoji of the slot',
+    // On a phone, at the top of what is in sight, so the box's preview below stays in view.
+    top: true,
     pick: function (/** @type {string} */ emoji, /** @type {(words?: string) => void} */ done) {
       emoji = String(emoji || '').replace(/\s+/g, '');
       if (!emoji) { done('Pick an emoji.'); return; }
@@ -769,8 +788,6 @@ function emojiPick(id, after) {
       done();
     }
   });
-  var pop = document.querySelector('.ticon-pick');
-  if (pop && window.innerWidth < 560) pop.classList.add('crr-pick-top');
 }
 
 function putClose() {

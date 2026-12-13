@@ -294,7 +294,8 @@
 
   function place(anchor) {
     var r = anchor.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
-    if (vw < 560) { pop.classList.add('sheet'); return; }
+    if (vw < 560) { sheet(); return; }
+    pop.classList.remove('sheet');
     pop.style.height = '';
     var w = pop.offsetWidth, h = pop.offsetHeight;
     var left = Math.max(8, Math.min(r.left, vw - w - 8));
@@ -311,6 +312,26 @@
     } else { top = vh - h - 8; }
     pop.style.left = left + 'px';
     pop.style.top = Math.max(8, top) + 'px';
+  }
+
+  /* On a phone, a sheet inside what is in sight: the visual viewport, which the keyboard
+     shortens and scrolls, so its search is never under the clock or behind the keyboard.
+     At the foot of it, or at its top when the opener asked (`how.top`). */
+  function sheet() {
+    pop.classList.add('sheet');
+    var vv = window.visualViewport;
+    var seenTop = vv ? vv.offsetTop : 0, seenH = vv ? vv.height : window.innerHeight;
+    var want = (openWith && openWith.top) ? Math.min(420, window.innerHeight * 0.52)
+      : window.innerHeight * 0.6;
+    var h = Math.max(160, Math.min(want, seenH - 16));
+    var top = (openWith && openWith.top) ? seenTop + 8 : seenTop + seenH - h - 8;
+    pop.style.bottom = 'auto';
+    pop.style.height = h + 'px';
+    pop.style.top = top + 'px';
+    /* Fixed inside a dialog that is moved or scaled is placed from the dialog, not the
+       screen: put it right by where it landed. */
+    var off = pop.getBoundingClientRect().top - top;
+    if (Math.abs(off) > 1) { pop.style.top = (top - off) + 'px'; }
   }
 
   function open(anchor, how) {
@@ -408,6 +429,12 @@
     }
   }, true);
   window.addEventListener('resize', function () { if (openFor && pop) { place(openFor); } });
+  if (window.visualViewport) {
+    /* The keyboard coming up or going, or the page scrolled under it. */
+    var follow = function () { if (openFor && pop) { place(openFor); } };
+    window.visualViewport.addEventListener('resize', follow);
+    window.visualViewport.addEventListener('scroll', follow);
+  }
 
   window.RouhTaskIcon = {
     mark: mark,

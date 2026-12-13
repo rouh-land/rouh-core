@@ -15,3 +15,14 @@ His words: "What if we didn't take all that space on the top, but instead we hav
 | 7 | Glance on a desk with the column shut | Any desk screen, column folded | "Which one needs me?" | The folded strip of emoji tiles with their dots | none | 0 clicks |
 
 Must keep: the slot rows (emoji tile, colour, word, state dot, count), +, Done/Dropped/Undo in a slot's ⋯, drag and Option keys, History at /control, the folded strip on a desk, every other group box and link in its place, the old top block gone.
+
+## Small change, 13 December 2026: the picker in sight, and the chat's name under the word
+
+His words: "Changing icon is bugged, popup goes too much up." And: "where it says 'working' under the title should be the chat name."
+
+| # | Journey | Starts | Question in his head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| 1 ★ (touched) | Glance from the menu | The menu open | "Which slot is which chat?" | Under each slot's word, the name of the chat, task or subtask opened last in it, "+N" for the rest; the state is the dot on the right | none | 0 taps, 2 s |
+| 5 (touched) | Pick the emoji on a phone, keyboard open | The Put in box, Emoji pressed | "Which emoji?" | The picker, its search field and first row whole inside the visible part of the screen, above the keyboard, below the clock | Type in the search, tap an emoji | 1 tap to search, 1 to pick |
+
+Must keep (touched): the slot row's tile, word, dot and count; the preview drawn as the row; Rouh's own picker and its search.

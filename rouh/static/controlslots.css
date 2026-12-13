@@ -280,7 +280,6 @@
 .crr-into-now:hover { border-color: var(--line); }
 .crr-into-tag { font-size: 11.5px; color: var(--dim); }
 /* Rouh's emoji picker, opened from this box on a phone, stands at the top, above the keyboard. */
-.ticon-pick.sheet.crr-pick-top { top: 8px; bottom: auto; height: min(52vh, 420px); }
 .crr-box-row { display: flex; gap: 10px; }
 .crr-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12px; color: var(--dim); }
 .crr-field em { font-style: normal; color: var(--dimmer); }
