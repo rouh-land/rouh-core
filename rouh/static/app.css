@@ -8840,8 +8840,16 @@ a.att-name:hover { text-decoration: underline; }
      And it is as tall as the corners, so the two circles sit in it rather
      than hanging over its hairline, and the page under it starts below them. */
   .crumb { padding-right: var(--rail); }
+  /* The left end, though, has nothing in its corner any more: the fold glyph
+     went to the bottom left on 30 September 2026 (`#sidebarToggle`), and the
+     canvas's own Hide is a desk's. So the row starts the same distance in
+     from the left edge as the canvas glyph stands in from the right one, and
+     the title pill has that width for its words. Petar, 13 December 2026,
+     with a step's title cut short beside an empty strip: "the title should
+     start from the left edge". */
   .canvas-bar {
-    padding-left: var(--rail); padding-right: var(--rail);
+    padding-left: calc(var(--sb-pad) + env(safe-area-inset-left, 0px));
+    padding-right: var(--rail);
     min-height: calc(var(--top-air) * 2 + var(--top-chip));
   }
   .canvas-bar:not([hidden]) ~ .canvas-layer {
