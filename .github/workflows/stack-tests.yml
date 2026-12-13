@@ -58,11 +58,24 @@ jobs:
       # Always: with only "under 40 GB free" as the test, the runners that started with more ran out
       # near the end anyway (12-13 December 2026, updates.history-rewrite on amd64: "the stand-in
       # release 6 could not be made: fatal: write error: No space left on device", three runs).
+      # And Docker's own data on the runner's second disk when it has one (the amd64 runners' /mnt),
+      # which the stack's images, containers and stand-in releases then fill instead of the first:
+      # the removal alone was not enough (13 December 2026, run 49053139042).
       - name: Make room
         run: |
-          df -h / | tail -1
+          df -h / /mnt 2>/dev/null || df -h /
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
-          df -h / | tail -1
+          if [ -d /mnt ] && [ "$(stat -c %d /mnt)" != "$(stat -c %d /)" ] \
+             && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" ]; then
+            sudo systemctl stop docker docker.socket
+            sudo mkdir -p /mnt/docker /etc/docker
+            [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json >/dev/null
+            sudo jq '. + {"data-root": "/mnt/docker"}' /etc/docker/daemon.json | sudo tee /etc/docker/daemon.json.new >/dev/null
+            sudo mv /etc/docker/daemon.json.new /etc/docker/daemon.json
+            sudo systemctl start docker
+            echo "Docker's data is on /mnt: $(docker info --format '{{.DockerRootDir}}')"
+          fi
+          df -h / /mnt 2>/dev/null || df -h /
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
 
@@ -118,6 +131,11 @@ jobs:
           grep '^STACK-TEST ' stack-test.log | tail -1 | cut -d' ' -f2- > ".stack-test/summary-$ARCH.json" || true
           { echo "### The stack on $ARCH, at ${GITHUB_SHA:0:12}"; echo; echo '```';
             grep -E '^(ok |FAIL|now passes|broken|untested|manual|[0-9]+ passed|stack-test:)' stack-test.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # The disks as the stack left them, as an annotation: the only part of a run's output that
+          # can be read without its logs (a run's job logs and artifacts are not reachable from a Rouh).
+          disks="$(df -h / /mnt 2>/dev/null || df -h /); $(docker system df 2>/dev/null | tr -s ' ')"
+          disks=${disks//$'\n'/'%0A'}
+          echo "::notice title=Disks after the stack ($ARCH)::$disks"
           if [ "$status" != 0 ]; then
             detail=$(grep -Ei 'error|failed|did not|not found|no such|denied' stack-test.log | tail -n 12)
             [ -n "$detail" ] || detail=$(tail -n 8 stack-test.log)
