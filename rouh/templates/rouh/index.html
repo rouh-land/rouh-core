@@ -817,7 +817,7 @@ with {% asset %}, which gives it its hashed address.
   <div class="sb-scrim" id="sbScrim" hidden></div>
   {% comment %} The Control room folded: the column shut on a desk leaves its slots' tiles alone,
        down the left edge, like vertical browser tab groups (app/controlslots.js). {% endcomment %}
-  <nav class="crr-strip" id="crRoomStrip" aria-label="Control room" hidden></nav>
+  <nav class="crr-strip" id="crRoomStrip" aria-label="Active" hidden></nav>
 
   {# 2. The conversation, and everything you need to hold one. #}
   <section class="col-chat" id="chatCol" aria-label="Conversation">
@@ -1138,9 +1138,9 @@ with {% asset %}, which gives it its hashed address.
           {% comment %} The Control room from the chat itself: put this chat in, or see the
                slots, which on a phone sit in the menu behind the orb (`app/controlslots.js`). {% endcomment %}
           <button id="chatRoomPutBtn" class="menu-item" type="button" role="menuitem"
-                  data-icon="pin">Put in Control room</button>
+                  data-icon="pin">Make active</button>
           <button id="chatRoomSeeBtn" class="menu-item" type="button" role="menuitem"
-                  data-icon="list">See the Control room</button>
+                  data-icon="list">Open Active</button>
           {% comment %} A chat belongs to a project or to a task, or to nothing, which
                is the default and is not a state to be tidied up. {% endcomment %}
           <button id="ownChatBtn" class="menu-item" type="button" role="menuitem"
@@ -6003,8 +6003,7 @@ with {% asset %}, which gives it its hashed address.
      the one a chat's icon opens; and seventeen colours. {% endcomment %}
 <dialog class="crr-box" id="crPut" aria-labelledby="crPutTitle">
   <form id="crPutForm" method="dialog">
-    <h2 class="crr-box-title" id="crPutTitle">Put in Control room</h2>
-    <p class="crr-box-what" id="crPutWhat"></p>
+    <h2 class="crr-box-title" id="crPutTitle">Make active</h2>
     {% comment %} Already in a slot: that slot, and what can be done with it from here - open it,
          change it, or take it out. Moving it is a press on another slot below. {% endcomment %}
     <div class="crr-held" id="crPutHeld" hidden>
@@ -6017,16 +6016,7 @@ with {% asset %}, which gives it its hashed address.
         <button class="ctl" type="button" id="crPutHeldOut">Take it out</button>
       </div>
     </div>
-    <div class="crr-into-wrap" id="crPutIntoWrap" hidden>
-      <p class="crr-sec" id="crPutIntoHead">One press puts it in a slot you have</p>
-      <div class="crr-into-list" id="crPutInto" role="group" aria-labelledby="crPutIntoHead"></div>
-      <p class="crr-or" aria-hidden="true">or make a new slot</p>
-    </div>
     <p class="crr-box-note" id="crPutNote" hidden></p>
-    <div class="crr-preview-wrap">
-      <p class="crr-sec" id="crPutPreviewHead">How it will look</p>
-      <div class="crr-preview" id="crPutPreview" aria-labelledby="crPutPreviewHead"></div>
-    </div>
     <div class="crr-box-row">
       <div class="crr-field crr-field-emoji"><span id="crPutEmojiLabel">Emoji</span>
         <button class="crr-emoji-btn" id="crPutEmoji" type="button" aria-haspopup="dialog"
@@ -6039,7 +6029,14 @@ with {% asset %}, which gives it its hashed address.
     <p class="crr-box-error" id="crPutError" role="alert"></p>
     <div class="crr-box-foot">
       <button class="ctl" type="button" id="crPutCancel">Cancel</button>
-      <button class="ctl primary" type="submit" id="crPutGo">Put in a new slot</button>
+      <button class="ctl primary" type="submit" id="crPutGo">Add</button>
+    </div>
+    {% comment %} The groups it can join, at the very bottom (Petar, 13 December 2026: "Rename the long
+         explanation of the categories/groups to 'add to group'. Move groups all the way at the
+         bottom, and rename button to 'Add' simply."). One press adds it to that group. {% endcomment %}
+    <div class="crr-into-wrap" id="crPutIntoWrap" hidden>
+      <p class="crr-sec" id="crPutIntoHead">Add to group</p>
+      <div class="crr-into-list" id="crPutInto" role="group" aria-labelledby="crPutIntoHead"></div>
     </div>
   </form>
 </dialog>
@@ -6079,7 +6076,7 @@ with {% asset %}, which gives it its hashed address.
           data-icon="cards" hidden>Cards</button>
   {# Into the Control room, on a run's row and a chat's (app/controlslots.js). #}
   <button class="menu-item" type="button" role="menuitem" data-do="room" id="rowMenuRoom"
-          data-icon="pin" hidden>Put in Control room</button>
+          data-icon="pin" hidden>Make active</button>
   <button class="menu-item" type="button" role="menuitem" data-do="pin" id="rowMenuPin"
           data-icon="pin">Pin</button>
   <button class="menu-item" type="button" role="menuitem" data-do="rename"

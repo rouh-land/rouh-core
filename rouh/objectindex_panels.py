@@ -295,21 +295,19 @@ def _pin_button(called: str, pinned: bool) -> str:
     page, and not in the three dots, which are for rarer things. It pins this
     one and nothing above or below it."""
     what = "subtask" if called == "Subtask" else "task"
-    says = (f"Pinned to the Control Room. Press to unpin this {what}" if pinned
-            else f"Pin this {what} to the Control Room")
+    says = (f"Pinned to the old map in History. Press to unpin this {what}" if pinned
+            else f"Pin this {what} to the old map in History")
     return (f'<button type="button" class="opin" id="tkPin" '
             f'aria-pressed="{"true" if pinned else "false"}" '
-            f'aria-label="{"Unpin from the Control Room" if pinned else "Pin to the Control Room"}" '
+            f'aria-label="{"Unpin from the old map" if pinned else "Pin to the old map"}" '
             f'title="{says}">{PIN_SVG}'
             f'<span class="opin-w">{"Pinned" if pinned else "Pin"}</span></button>')
 
 
-#: The Control room's glyph, as on its box in the rail (`rouh/genes`, GROUPS "control").
+#: Active's glyph, as on its box in the rail (`rouh/genes`, GROUPS "control").
 ROOM_SVG = ('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" '
             'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
-            '<rect x="3.5" y="4" width="5.5" height="5.5" rx="1.5"/>'
-            '<rect x="3.5" y="14.5" width="5.5" height="5.5" rx="1.5"/>'
-            '<path d="M12.5 5.5h8M12.5 8h5M12.5 16h8M12.5 18.5h5"/></svg>')
+            '<path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg>')
 
 
 def _room_button(what: str, sub: str = "", title: str = "", small: bool = False) -> str:
@@ -323,10 +321,10 @@ def _room_button(what: str, sub: str = "", title: str = "", small: bool = False)
     its Put in box over the page (`taskPageAct`). Drawn hidden: only Rouh's own frame shows it."""
     marks = (f' data-sub="{html.escape(sub, quote=True)}"' if sub else "") + (
         f' data-title="{html.escape(title, quote=True)}"' if title else "")
-    said = f"Put this {what} in the Control room"
+    said = f"Make this {what} active"
     return (f'<button type="button" class="opin tk-room{" tk-room-s" if small else ""}"{marks} hidden '
             f'aria-haspopup="dialog" aria-label="{said}" title="{said}">{ROOM_SVG}'
-            f'<span class="opin-w">Control room</span><span class="tk-room-plus" aria-hidden="true">+</span>'
+            f'<span class="opin-w">Make active</span>'
             f'</button>')
 
 
@@ -432,7 +430,7 @@ def _task_dots(called: str, shelved: bool = False, pinned: bool = False,
             # subtasks have no way to be added to the control room. And they need to be added.
             # Just like chats." Rouh opens its Put in box over the page (`taskPageAct`).
             f'<button type="button" class="menu-item" id="tkRoom" role="menuitem" '
-            f'data-icon="pin">Put in Control room</button>'
+            f'data-icon="pin">Make active</button>'
             # Rouh Link (task 189): this task as a live page, with another Rouh and its person.
             f'{_live_items(page)}'
             f'{_move_out_items(called, "tk")}'
@@ -1203,7 +1201,7 @@ def _subtask_dots(one: dict, rel: str, person) -> str:
                             "Un-pin" if pinned else "Pin")
                  + _menu_item("move", "move", "Move")
                  # Into the Control room, as from its own page's dots (`_task_dots`).
-                 + _menu_item("room", "pin", "Put in Control room")
+                 + _menu_item("room", "pin", "Make active")
                  + _move_out_items("Subtask")
                  + _menu_item("unarchive" if shelved else "archive",
                               "unarchive" if shelved else "archive",

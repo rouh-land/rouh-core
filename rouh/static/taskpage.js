@@ -320,11 +320,11 @@
             if (at.c) { t.style.setProperty('--c', String(at.c)); }
             b.insertBefore(t, b.firstChild);
             var name = String(at.emoji || '') + ' ' + String(at.name || '');
-            b.setAttribute('aria-label', 'In the Control room, in ' + name + '. Open, change, move or take it out');
+            b.setAttribute('aria-label', 'Active, in ' + name + '. Open, change, move or take it out');
             b.title = 'In ' + name + ': open the slot, change it, move it or take it out';
           } else {
-            b.setAttribute('aria-label', 'Put this ' + what + ' in the Control room');
-            b.title = 'Put this ' + what + ' in the Control room';
+            b.setAttribute('aria-label', 'Make this ' + what + ' active');
+            b.title = 'Make this ' + what + ' active';
           }
         });
       });
@@ -546,8 +546,8 @@
   if (tkPin && tkBar && !tkBar.hidden) {
     var drawPin = function (on) {
       tkPin.setAttribute('aria-pressed', on ? 'true' : 'false');
-      tkPin.setAttribute('aria-label', on ? 'Unpin from the Control Room' : 'Pin to the Control Room');
-      tkPin.title = on ? 'Pinned to the Control Room. Press to unpin' : 'Pin to the Control Room';
+      tkPin.setAttribute('aria-label', on ? 'Unpin from the old map' : 'Pin to the old map');
+      tkPin.title = on ? 'Pinned to the old map in History. Press to unpin' : 'Pin to the old map in History';
       tkPin.querySelector('.opin-w').textContent = on ? 'Pinned' : 'Pin';
     };
     tkPin.addEventListener('click', function () {

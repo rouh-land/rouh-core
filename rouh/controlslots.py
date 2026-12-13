@@ -213,13 +213,13 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
         if not ref:
             return {"ok": False, "why": "Rouh cannot find that task."}
     if kind not in KINDS or not ref:
-        return {"ok": False, "why": "Say which chat, run or task to put in."}
+        return {"ok": False, "why": "Say which chat, run or task to make active."}
     title = " ".join(str(title or "").split())[:200] or _title_of(kind, ref)
     now = time.time()
     if slot_id not in (None, ""):
         slot = _slot(who, slot_id)
         if slot is None:
-            return {"ok": False, "why": "That slot is not in the Control room any more."}
+            return {"ok": False, "why": "That group is not active any more."}
         if ControlItem.objects.filter(slot=slot, kind=kind, ref=ref).exists():
             return {"ok": True, "did": "It is already in that slot.", "slot": slot.id}
         left = _take_out_of_others(who, kind, ref, slot.id)
@@ -236,7 +236,7 @@ def put(who, *, kind: str, ref: str, title: str = "", emoji: str = "", colour: s
                                       word=_clean_word(word), created_at=now, touched_at=now)
     ControlItem.objects.create(slot=slot, org_id=org_id, user_id=user_id, kind=kind, ref=ref, title=title,
                                position=0, added_at=now, opened_at=now)
-    did = "Added to the Control room." + (f" It left {left}." if left else "")
+    did = "Added to Active." + (f" It left {left}." if left else "")
     return {"ok": True, "did": did, "slot": slot.id}
 
 
@@ -289,7 +289,7 @@ def take_out(who, slot_id, how: str) -> dict:
         return {"ok": False, "why": "Say done or dropped."}
     slot = _slot(who, slot_id)
     if slot is None:
-        return {"ok": False, "why": "That slot is not in the Control room."}
+        return {"ok": False, "why": "That group is not active."}
     slot.taken_out_at = time.time()
     slot.how = how
     slot.save(update_fields=["taken_out_at", "how"])
@@ -327,7 +327,7 @@ def put_back(who, slot_id, at=None) -> dict:
                    .exclude(id=slot.id).order_by("position", "id").values_list("id", flat=True))
         ids.insert(min(at, len(ids)), slot.id)
         order(who, ids)
-    return {"ok": True, "did": "Back in the Control room.", "slot": slot.id}
+    return {"ok": True, "did": "Back in Active.", "slot": slot.id}
 
 
 def remove_item(who, item_id) -> dict:
@@ -352,7 +352,7 @@ def opened(who, slot_id, item_id=None) -> dict:
     _, ControlItem = _models()
     slot = _slot(who, slot_id)
     if slot is None:
-        return {"ok": False, "why": "That slot is not in the Control room."}
+        return {"ok": False, "why": "That group is not active."}
     now = time.time()
     slot.touched_at = now
     slot.save(update_fields=["touched_at"])

@@ -402,7 +402,7 @@ function drawHere() {
     var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
     if (key !== HERE.chat) {
       HERE.chat = key;
-      var putSaid = holder ? 'In ' + (holder.word || slotNow(holder).title) + ': open, change, move' : 'Put in Control room';
+      var putSaid = holder ? 'In ' + (holder.word || slotNow(holder).title) + ': open, change, move' : 'Make active';
       if (/** @type {any} */ (window).RouhMenu) /** @type {any} */ (window).RouhMenu.label(put, putSaid);
     }
   }
@@ -552,7 +552,7 @@ function boxCount(turns, working) {
     badge.textContent = n ? String(n) : '';
     badge.classList.toggle('urgent', !!turns);
   }
-  if (tab) tab.setAttribute('aria-label', 'Control room' + (turns ? ', ' + turns + ' your turn'
+  if (tab) tab.setAttribute('aria-label', 'Active' + (turns ? ', ' + turns + ' your turn'
     : working ? ', ' + working + ' working' : ''));
 }
 
@@ -816,15 +816,9 @@ function preview(host, slot) {
   box.appendChild(face);
 }
 
-function putPreview() {
-  var what = PUT.what;
-  if (!what) return;
-  var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
-  preview('crPutPreview', { emoji: emojiOf('crPutEmoji'), colour: PUT.colour,
-    // The word typed, not the hint in the empty field: a slot put in with no word has none, and
-    // shows the name of what is in it.
-    word: word.value.trim(), items: [what], touched_at: Date.now() / 1000 });
-}
+/* The Put in box has no preview since 13 December 2026 (Petar: "Remove the section preview"); the
+   Edit box keeps its own. Kept as the one name the box's pickers call. */
+function putPreview() {}
 
 /** The Put in box, for one chat, run or task. @param {{kind: string, ref: string, title: string, folder?: string, emoji?: string}|null} what */
 function putOpen(what) {
@@ -840,12 +834,11 @@ function putOpen(what) {
   PUT.what = what;
   PUT.back = /** @type {HTMLElement|null} */ (document.activeElement);
   var title = what.title || (what.kind === 'chat' ? 'This chat' : what.kind === 'task' ? 'This task' : 'This run');
-  $('crPutWhat').textContent = title;
   var holder = what.ref ? slotHolding(what.kind, what.ref) : null;
   // Already in a slot: that slot first, to open, change or take out; another slot below moves it.
   PUT.held = holder ? holder.id : 0;
   $('crPutHeld').hidden = !holder;
-  $('crPutTitle').textContent = holder ? 'In the Control room' : 'Put in Control room';
+  $('crPutTitle').textContent = holder ? 'Already active' : 'Make active';
   if (holder) {
     var heldTile = $('crPutHeldTile');
     heldTile.textContent = '';
@@ -877,7 +870,7 @@ function putOpen(what) {
     into.appendChild(b);
   });
   // Said by the slot's emoji and name, since a slot without a word is only its emoji.
-  $('crPutNote').textContent = holder ? 'A new slot takes it out of ' + holder.emoji + ' '
+  $('crPutNote').textContent = holder ? 'Add makes a new group and takes it out of ' + holder.emoji + ' '
     + (holder.word || slotNow(holder).title) + '.' : '';
   $('crPutNote').hidden = !holder;
   // An emoji suggested up front: its own, else one for what it is.
@@ -895,12 +888,11 @@ function putOpen(what) {
   box.showModal();
   var more = into.scrollHeight > into.clientHeight + 1;
   into.classList.toggle('more', more);
-  $('crPutIntoHead').textContent = (holder ? 'Move it: one press puts it in another slot' : 'One press puts it in a slot you have')
+  $('crPutIntoHead').textContent = (holder ? 'Move to group' : 'Add to group')
     + (more ? ' · all ' + ROOM.slots.length + ', scroll for more' : '');
-  // On a phone the keyboard would cover the slots to add to: the box opens with them in view, and
-  // the word field takes the keyboard only when pressed.
+  // On a phone the word field takes the keyboard only when pressed, so the whole box is in sight.
   if (window.innerWidth >= 900) word.focus();
-  else /** @type {HTMLElement} */ (box.querySelector(holder ? '#crPutHeldOpen' : '.crr-into') || $('crPutEmoji')).focus();
+  else /** @type {HTMLElement} */ (box.querySelector(holder ? '#crPutHeldOpen' : '#crPutEmoji') || $('crPutEmoji')).focus();
 }
 
 function drawSwatches(host, picked, onPick) {
@@ -969,7 +961,7 @@ function putGo(into) {
   }
   post(body).then(function (j) {
     putClose();
-    toast(j.did || 'Put in the Control room.');
+    toast(j.did || 'Added to Active.');
   }).catch(function (err) { $('crPutError').textContent = err.message; });
 }
 
@@ -1053,7 +1045,7 @@ function takeOutOne(slot, it) {
   var name = slot.word || slotNow(slot).title;
   var title = itemNow(it).title;
   post({ do: 'remove', item: it.id }).then(function () {
-    toast('Taken out of ' + name + '. ' + bareTitle(title) + ' is no longer in the Control room.', function () {
+    toast('Taken out of ' + name + '. ' + bareTitle(title) + ' is no longer active.', function () {
       post({ do: 'put', kind: it.kind, ref: it.ref, title: it.title || title, slot: slot.id })
         .then(function () { toast('Back in ' + name + '.'); })
         .catch(function (err) { toast(err.message); });
@@ -1067,7 +1059,7 @@ function takeOut(slot, how) {
   post({ do: 'out', slot: slot.id, how: how }).then(function () {
     toast((how === 'done' ? 'Done: ' : 'Dropped: ') + name + '. It is in History.', function () {
       // Undo puts it back where it was, not at the bottom.
-      post({ do: 'back', slot: slot.id, at: at }).then(function () { toast('Back in the Control room.'); })
+      post({ do: 'back', slot: slot.id, at: at }).then(function () { toast('Back in Active.'); })
         .catch(function (err) { toast(err.message); });
     });
   }).catch(function (err) { toast(err.message); });
@@ -1166,7 +1158,7 @@ function drawHistory(host, showMap) {
   host.textContent = '';
   var wrap = el('div', 'crh');
   var inRoom = ROOM.slots.length, out = ROOM.history.length;
-  var head = el('p', 'crh-head', inRoom + ' in the Control room, ' + out + ' taken out');
+  var head = el('p', 'crh-head', inRoom + ' active, ' + out + ' taken out');
   wrap.appendChild(head);
   var tools = el('div', 'crh-tools');
   var lab = el('label', 'crh-search');
@@ -1205,7 +1197,7 @@ function drawHistory(host, showMap) {
     });
     if (!rows.length) {
       list.appendChild(el('li', 'crh-none', inRoom + out === 0
-        ? 'Nothing yet. Add a chat from its ⋯ menu, or a task from the Control room button on its page. Or Option D.'
+        ? 'Nothing yet. Make a chat or task active from its own page or its ⋯ menu. Or Option D.'
         : 'Nothing matches.'));
       return;
     }
@@ -1232,7 +1224,7 @@ function drawHistory(host, showMap) {
         var back = el('button', 'ctl small', 'Put back');
         back.type = 'button';
         back.addEventListener('click', function () {
-          post({ do: 'back', slot: s.id }).then(function () { toast('Back in the Control room.'); })
+          post({ do: 'back', slot: s.id }).then(function () { toast('Back in Active.'); })
             .catch(function (err) { toast(err.message); });
         });
         acts.appendChild(back);

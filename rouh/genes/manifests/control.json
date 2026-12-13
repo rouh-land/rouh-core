@@ -1,10 +1,11 @@
 {
   "id": "control",
   "name": "History",
-  "title": "Every slot of your Control room, in it now and taken out, and the old map until 12 January 2027",
+  "title": "Every group in Active, active now and taken out, and the old map until 12 January 2027",
   "aliases": [
     "history",
     "control room",
+    "active",
     "slots",
     "done",
     "dropped",

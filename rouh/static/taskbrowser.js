@@ -683,7 +683,7 @@
       '" title="' + pinTitle(on) +
       '" aria-label="' + esc((on ? 'Unpin ' : 'Pin ') + name) + '">' + PIN_SVG + '</button>';
   }
-  function pinTitle(on) { return on ? 'Pinned to the Control Room. Press to unpin' : 'Pin to the Control Room'; }
+  function pinTitle(on) { return on ? 'Pinned to the old map in History. Press to unpin' : 'Pin to the old map in History'; }
   /* The slot widths of one list of steps, the ones drawn in it. */
   function listWidths(steps, keep) {
     return slotWidths(steps.filter(keep).map(function (s) {

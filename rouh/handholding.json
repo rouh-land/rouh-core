@@ -224,8 +224,8 @@
    "lesson": "quest"
   },
   "page-control-room": {
-   "name": "Control room",
-   "heading": "Control room",
+   "name": "The old map",
+   "heading": "The old map",
    "say": "What you pinned, each with where you left off and what is next.",
    "lesson": "pin"
   },
@@ -2833,16 +2833,16 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/control.webp",
-      "alt": "The Control room: what you pinned, where you left off and what is next.",
+      "alt": "The old map in History: what you pinned, where you left off and what is next.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Pin the few tasks you are on this week. The Control room then shows each one, where you left off and what is next."
+      "Pin the few tasks you are on this week. The old map in History then shows each one, where you left off and what is next."
      ],
      "how": [
       "Say which task to pin, by name or number.",
-      "Open the Control room (menu, Work) to see your pinned work.",
+      "Open the old map (menu, Active, History) to see your pinned work.",
       "Unpin a task when it is done."
      ],
      "says": [
@@ -2850,7 +2850,7 @@
       "Pin 58 and unpin 19."
      ],
      "open": {
-      "label": "Control room",
+      "label": "The old map",
       "href": "/control"
      },
      "detect": "pinned",
@@ -2864,16 +2864,16 @@
      "tag": "Pro tip",
      "cover": {
       "src": "handholding/control.webp",
-      "alt": "The Control room: what you pinned, where you left off and what is next.",
+      "alt": "The old map in History: what you pinned, where you left off and what is next.",
       "w": 1000,
       "h": 562
      },
      "summary": [
-      "Pin the few tasks you are on. The Control room then shows each one, where you left off and what is next."
+      "Pin the few tasks you are on. The old map in History then shows each one, where you left off and what is next."
      ],
      "how": [
       "Say which tasks to pin and which to unpin, by number.",
-      "Open the Control room to see each one, where you left off and what is next."
+      "Open the old map in History to see each one, where you left off and what is next."
      ],
      "says": [
       "Pin 58 and unpin 19."
