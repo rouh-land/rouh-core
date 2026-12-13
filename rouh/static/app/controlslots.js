@@ -237,13 +237,17 @@ function slotNow(slot) {
   // be the chat name."
   var last = items.slice().sort(function (a, b) { return (b.it.opened_at || 0) - (a.it.opened_at || 0); })[0];
   var lastTitle = last ? bareTitle(last.now.title) : '';
-  var more = items.length > 1 ? '+' + (items.length - 1) : '';
-  // With no word the name is the first line already; a slot left with nothing in it says so,
-  // so a blank line never means "empty" (trial 1412).
-  // Petar, 13 December 2026: a slot with no word is titled by the chat's or task's name, with
-  // nothing under it; its others are under its chevron.
-  var under = !items.length ? (slot.word ? 'Empty' : '')
-    : slot.word ? lastTitle + (more ? ' ' + more : '') : '';
+  // Every row is the same two lines: the slot's title, and under it the chat's or task's own icon
+  // and name. A slot with no word of its own is titled by the name the Add box suggested for it,
+  // never by the chat's name moved up. Petar, 13 December 2026: "I would love it if the chat name
+  // remains on the bottom, it includes the chat icon too. The title should exist." A slot left with
+  // nothing in it says so, so a blank line never means "empty" (trial 1412).
+  var under = !items.length ? 'Empty' : lastTitle;
+  // "and 1 more" rather than "+1", which read as a riddle while the slot is folded (trial 1432);
+  // drawn apart from the name, so cutting a long name short never cuts it.
+  var others = items.length > 1 ? '+ ' + (items.length - 1) + ' more' : '';
+  var face = last ? itemFace(last.it, last.now) : '';
+  var suggested = items[0] ? suggestWord(items[0].it.kind, items[0].now.title) : '';
   // How far its work has got, when a run in it, or started from a chat in it, is going: the same
   // four stages as the run's card in the chat, the furthest of them.
   var stage = null;
@@ -254,7 +258,18 @@ function slotNow(slot) {
     });
   }
   return { items: items, state: state, said: items.length ? said : 'empty', count: turn, ended: ended, stage: stage,
-           name: slot.word || lastTitle || 'Empty slot', title: first, under: under };
+           name: slot.word || suggested || 'Empty slot', title: first, under: under, others: others, face: face };
+}
+
+/** The title the Add box suggests for a slot from what goes in it, and the one a slot with no
+    word of its own is shown by: a task's number, "232-01", else the start of its name, cut at a
+    word where that keeps enough of it. @param {string} kind @param {string} title */
+function suggestWord(kind, title) {
+  var said = bareTitle(title).trim();
+  if (kind === 'task' && /^\d+(-\d+)*\s/.test(said)) return said.split(' ')[0];
+  if (said.length <= WORD_MAX) return said;
+  var cut = said.slice(0, WORD_MAX + 1), space = cut.lastIndexOf(' ');
+  return (space >= 5 ? cut.slice(0, space) : said.slice(0, WORD_MAX)).trim();
 }
 
 /** What this tab has open, read from its address first: a run's page, else a chat's, else the
@@ -334,14 +349,30 @@ function tile(slot, cls) {
 function slotWords(now) {
   var words = el('span', 'crr-words');
   words.appendChild(el('span', 'crr-name', now.name || ''));
-  if (now.under) {
-    var sub = el('span', 'crr-said', now.under);
-    if (now.ended || !now.items.length) sub.setAttribute('data-state', 'ended');
-    words.appendChild(sub);
-  }
-  if (now.stage) words.appendChild(stageBar(now.stage));
+  var sub = el('span', 'crr-said');
+  if (now.face) sub.appendChild(el('span', 'crr-said-face', now.face));
+  sub.appendChild(el('span', 'crr-said-name', now.under || ''));
+  if (now.others) sub.appendChild(el('span', 'crr-said-more', now.others));
+  if (now.ended || !now.items.length) sub.setAttribute('data-state', 'ended');
+  words.appendChild(sub);
   words.appendChild(el('span', 'sr-only', ', ' + now.said));
   return words;
+}
+
+/** The state circle with, under it, how far the running work has got, and the count beside them.
+    Petar, 13 December 2026: "that testing 4 bars blue I kind of liked them. Can they go under the
+    spinning circle?" @param {ReturnType<typeof slotNow>} now */
+function slotMarks(now) {
+  var marks = el('span', 'crr-marks');
+  var state = el('span', 'crr-state');
+  state.appendChild(dot(now.state, stateWord(now.state)));
+  if (now.stage) state.appendChild(stageBar(now.stage));
+  marks.appendChild(state);
+  var count = el('span', 'crr-count', now.count ? String(now.count) : '');
+  if (!now.count) count.classList.add('none');
+  else count.setAttribute('aria-label', now.count + ' with something new');
+  marks.appendChild(count);
+  return marks;
 }
 
 /** Four short segments and the stage's name, "Changing", with "step 2 of 4" for a screen reader. @param {{n: number, name: string}} stage */
@@ -356,8 +387,7 @@ function stageBar(stage) {
     segs.appendChild(seg);
   }
   bar.appendChild(segs);
-  bar.appendChild(el('span', 'crr-stage-word', stage.name));
-  bar.appendChild(el('span', 'sr-only', ', step ' + stage.n + ' of 4'));
+  bar.appendChild(el('span', 'sr-only', ', ' + stage.name + ', step ' + stage.n + ' of 4'));
   return bar;
 }
 
@@ -377,7 +407,7 @@ function signature() {
   var here = slotHere();
   return JSON.stringify([ROOM.slots.map(function (s) {
     var n = slotNow(s);
-    return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under,
+    return [s.id, s.emoji, s.colour, s.word, n.state, n.said, n.count, n.name, n.under, n.face,
             n.items.map(function (x) { return [x.it.id, x.now.title, x.now.state || '', x.now.turn, x.now.working]; }),
             n.stage ? n.stage.n : 0,
             unfolded(s.id)];
@@ -408,7 +438,7 @@ function foldToggle(id) {
   try { localStorage.setItem(FOLD_KEY, JSON.stringify(list.slice(-60))); } catch (err) {}
   ROOM.sig = '';
   draw();
-  var b = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots [data-id="' + id + '"] .crr-chev'));
+  var b = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots [data-id="' + id + '"] .crr-open'));
   if (b) b.focus();
 }
 
@@ -518,37 +548,27 @@ function drawColumn() {
     li.setAttribute('data-id', String(slot.id));
     li.setAttribute('data-state', now.state);
     li.draggable = true;
+    var several = now.items.length > 1, open1 = several && unfolded(slot.id);
+    // The whole row is its one action: a slot with one thing in it opens it, a slot with several
+    // folds open to show them, and its chevron, at the very left, says which. Petar, 13 December
+    // 2026: "maybe the entire button can just do this action and this extra fancy ui is not needed."
     var open = el('button', 'crr-open');
     open.type = 'button';
-    open.setAttribute('data-act', 'open');
+    open.setAttribute('data-act', several ? 'fold' : 'open');
+    if (several) open.setAttribute('aria-expanded', open1 ? 'true' : 'false');
     if (here && here.id === slot.id) { open.setAttribute('aria-current', 'true'); li.classList.add('here'); }
     var key = n < 9 ? ' (Option ' + (n + 1) + ')' : '';
-    open.title = (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ')
+    open.title = (several ? (open1 ? 'Fold: ' : 'Show the ' + now.items.length + ' in it: ') : '')
+      + (slot.word ? slot.word + ': ' : '') + now.items.map(function (x) { return x.now.title; }).join(', ')
       + ' - ' + now.said + (now.stage ? ', ' + now.stage.name + ', step ' + now.stage.n + ' of 4' : '') + key;
+    var chev = el('span', 'crr-chev');
+    chev.setAttribute('aria-hidden', 'true');
+    if (several) chev.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+    open.appendChild(chev);
     open.appendChild(tile(slot));
     open.appendChild(slotWords(now));
-    var marks = el('span', 'crr-marks');
-    marks.appendChild(dot(now.state, stateWord(now.state)));
-    var count = el('span', 'crr-count', now.count ? String(now.count) : '');
-    if (!now.count) count.classList.add('none');
-    else count.setAttribute('aria-label', now.count + ' with something new');
-    marks.appendChild(count);
-    open.appendChild(marks);
+    open.appendChild(slotMarks(now));
     li.appendChild(open);
-    var several = now.items.length > 1, open1 = several && unfolded(slot.id);
-    if (several) {
-      var chev = el('button', 'crr-chev');
-      chev.type = 'button';
-      chev.setAttribute('data-act', 'fold');
-      chev.setAttribute('aria-expanded', open1 ? 'true' : 'false');
-      chev.setAttribute('aria-label', (open1 ? 'Fold ' : 'Show the ') + now.items.length + ' in ' + (now.name || 'this slot'));
-      chev.title = open1 ? 'Fold' : 'Show the ' + now.items.length + ' in it';
-      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
-      li.appendChild(chev);
-    } else {
-      // Its room kept, so every row's dot and dots stand in one column.
-      li.appendChild(el('span', 'crr-chev crr-chev-gap'));
-    }
     var dots = el('button', 'crr-dots');
     dots.type = 'button';
     dots.setAttribute('data-act', 'menu');
@@ -864,12 +884,10 @@ function preview(host, slot) {
   var now = slotNow(slot);
   box.textContent = '';
   var face = el('div', 'crr-open crr-face');
+  face.appendChild(el('span', 'crr-chev'));
   face.appendChild(tile(slot));
   face.appendChild(slotWords(now));
-  var marks = el('span', 'crr-marks');
-  marks.appendChild(dot(now.state, stateWord(now.state)));
-  if (now.count) marks.appendChild(el('span', 'crr-count', String(now.count)));
-  face.appendChild(marks);
+  face.appendChild(slotMarks(now));
   box.appendChild(face);
 }
 
@@ -934,10 +952,9 @@ function putOpen(what) {
   emojiSet('crPutEmoji', leadingEmoji(title) || (what.kind === 'run' ? '⚙️' : what.kind === 'task' ? taskEmoji(what) : '💬'));
   var word = /** @type {HTMLInputElement} */ ($('crPutWord'));
   word.value = '';
-  var lead = leadingEmoji(title);
-  // A task's number, "232-01", is the word it is said by; else the start of its name.
-  var said = lead ? title.slice(title.indexOf(lead) + lead.length).trim() : title;
-  word.placeholder = (what.kind === 'task' && /^\d+(-\d+)*\s/.test(said) ? said.split(' ')[0] : said).slice(0, WORD_MAX);
+  // A task's number, "232-01", is the word it is said by; else the start of its name. Left empty,
+  // the slot takes this very suggestion as its title.
+  word.placeholder = suggestWord(what.kind, title);
   PUT.colour = freeColour();
   drawSwatches($('crPutColours'), PUT.colour, function (c) { PUT.colour = c; putPreview(); });
   putPreview();
@@ -1013,7 +1030,8 @@ function putGo(into) {
   if (into) body.slot = into;
   else {
     body.emoji = emojiOf('crPutEmoji');
-    body.word = /** @type {HTMLInputElement} */ ($('crPutWord')).value;
+    var typed = /** @type {HTMLInputElement} */ ($('crPutWord'));
+    body.word = typed.value.trim() || typed.placeholder;
     body.colour = PUT.colour;
   }
   post(body).then(function (j) {

@@ -93,9 +93,9 @@
 .crr-slot.drop-over { box-shadow: inset 0 2px 0 var(--accent); }
 .crr-open {
   flex: 1 1 auto; min-width: 0;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 8px;
   min-height: var(--crr-row);
-  padding: 5px 4px 5px 6px;
+  padding: 5px 4px 5px 0;
   border: 0; border-radius: 9px; background: transparent;
   color: var(--text); text-align: left; font: inherit;
   cursor: pointer;
@@ -144,24 +144,26 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .crr-said {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
   font-size: 11.5px; line-height: 1.25; color: var(--dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.crr-said-face { flex: 0 0 auto; font-size: 11px; line-height: 1; }
+.crr-said-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crr-said-more { flex: 0 0 auto; white-space: nowrap; }
 .crr-said[data-state="turn"] { color: var(--warn); }
 .crr-said[data-state="ended"] { color: var(--dimmer); font-style: italic; }
 /* How far a slot's running work has got: the run card's four stages, small (Petar, 13 December 2026). */
-.crr-stage { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; }
-.crr-stage-segs { flex: 0 0 auto; display: inline-grid; grid-template-columns: repeat(4, 6px); gap: 2px; }
+.crr-stage { display: flex; align-items: center; }
+.crr-stage-segs { flex: 0 0 auto; display: inline-grid; grid-template-columns: repeat(4, 5px); gap: 2px; }
 .crr-stage-segs i { height: 3px; border-radius: 2px; background: var(--line); }
 .crr-stage-segs i.done { background: var(--accent); opacity: .55; }
 .crr-stage-segs i.now { background: var(--accent); }
-.crr-stage-word {
-  font-size: 11px; line-height: 1.25; color: var(--dim);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
 
 /* The dot and the count, each in a column of its own on every row, so they line up. */
 .crr-marks { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; }
+/* The circle, and under it the four stages while work runs, centred on one column. */
+.crr-state { position: relative; display: inline-flex; width: 14px; justify-content: center; }
+.crr-state .crr-stage { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); }
 .crr-dot {
   width: 10px; height: 10px; border-radius: 50%;
   box-sizing: border-box;
@@ -412,22 +414,22 @@
 .crr-slot { flex-wrap: wrap; }
 /* With the row wrapping, its press takes only the room its chevron and dots leave. */
 .crr-slot > .crr-open { flex: 1 1 0; }
+/* The chevron, inside the row's one button at its very left: drawn on a slot with several things
+   in it, an empty column on the others so every tile stands in one line. */
 .crr-chev {
   flex: 0 0 auto;
-  width: 28px; height: 32px;
+  width: 14px; margin-right: -4px;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 7px; background: transparent; color: var(--dim);
-  cursor: pointer;
+  color: var(--dim);
 }
 .crr-chev svg { transition: transform 160ms ease; }
-.crr-chev[aria-expanded="true"] svg { transform: rotate(90deg); }
-.crr-chev:hover { background: var(--panel-2); color: var(--text); }
-.crr-chev-gap, .crr-chev-gap:hover { background: none; cursor: default; }
-.crr-chev:focus-visible, .crr-sub-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.crr-open[aria-expanded="true"] .crr-chev svg { transform: rotate(90deg); }
+.crr-open:hover .crr-chev { color: var(--text); }
+.crr-sub-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .crr-chev svg { transition: none; } }
 .crr-subs {
-  flex: 1 0 100%;
-  list-style: none; margin: 0 0 4px; padding: 0 0 0 22px;
+  flex: 1 0 100%; min-width: 0; box-sizing: border-box;
+  list-style: none; margin: 0 0 4px; padding: 0 0 0 24px;
   display: flex; flex-direction: column; gap: 1px;
 }
 .crr-sub { display: flex; align-items: center; border-left: 1px solid var(--line); }
@@ -445,12 +447,13 @@
 .crr-sub .crr-dots { width: 26px; height: 30px; }
 .crr-sub:hover .crr-dots { opacity: 1; }
 @media (pointer: coarse) {
-  .crr-chev, .crr-sub .crr-dots { height: 44px; }
+  .crr-sub .crr-dots { height: 44px; }
   .crr-sub-open { min-height: 44px; }
 }
 /* In the phone's narrow panel the names need the room more than the columns need to line up. */
 @media (max-width: 899px) {
-  .crr-chev { width: 24px; }
-  .crr-chev-gap { display: none; }
   .crr-dots { width: 26px; }
+  /* No count, no room kept for one: the names need it more. */
+  .crr-count.none { display: none; }
+  .crr-open { gap: 7px; }
 }
