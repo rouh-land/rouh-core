@@ -6,6 +6,20 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.14.3 - 13 December 2026
+
+Commit `041ca247a239`.
+
+- A pressed button that waits shows it inside itself; Add to Active says Adding
+- Navigation: the Guide is Help beside Reload; Chat is a flat purple pill with black text
+- Changelog: Rouh 1.14.1 [skip ci]
+
+## Rouh 1.14.2 - 13 December 2026
+
+Commit `790476ad5f71`.
+
+- Active: a chat's line is green when its run finished its turn, amber when the run asks
+
 ## Rouh 1.14.1 - 13 December 2026
 
 Commit `8dddbaa99747`.
