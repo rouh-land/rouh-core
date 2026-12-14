@@ -432,7 +432,7 @@ function findRecent() {
 }
 
 /* Rows of screens added to the list before anything is typed, and opening one: set by another
-   module (app/new_here.js, keep_screen and recent_places, `rouh/first_bright.py`).
+   module (app/new_here.js, recent_places, `rouh/first_bright.py`).
    @type {{rows: ((chats: any[]) => any[]) | null, go: ((row: any) => void) | null}} */
 var FIND_MORE = { rows: null, go: null };
 

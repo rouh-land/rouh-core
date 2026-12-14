@@ -6860,28 +6860,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n70-keep-screen": {
-   "name": "Keep this screen, for Search",
-   "what": "Keep in the head of a screen beside the chat puts it at the top of Search before anything is typed, on this device.",
-   "switch": "keep_screen",
-   "signals": {
-    "events": {
-     "kept": "You pressed Keep in the head of a screen",
-     "opened": "You opened a screen you had kept from the top of Search"
-    }
-   },
-   "files": [
-    "rouh/first_bright.py",
-    "rouh/web/first_bright.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/address.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css",
-    "rouh/static/app/search.js"
-   ]
-  },
   "n70-screen-link": {
    "name": "Copy a link to this screen",
    "what": "Link in the head of a screen beside the chat copies its address, to send to whoever set Rouh up.",

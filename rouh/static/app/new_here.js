@@ -4682,12 +4682,11 @@ function brightUnsaved() {
   if (dirty) brightWrite('rouh.brightUnsaved', all);
 }
 
-/* keep_screen and screen_link: Keep and Link in the head of the screen beside the chat. */
+/* screen_link: Link in the head of the screen beside the chat. */
 
-/** @param {string} p */
-function brightIsKept(p) {
-  return brightRead('rouh.brightKept', []).some(function (k) { return k && k.p === p; });
-}
+/* keep_screen (Keep in a screen's head, its screens at the top of Search) was taken out on
+   14 December 2026, rejected by the owner. What it kept on this device goes with it. */
+try { localStorage.removeItem('rouh.brightKept'); } catch (err) { /* nothing kept */ }
 
 /** The address of a screen without the chat that was open beside it. @param {string} p */
 function brightBare(p) {
@@ -4695,7 +4694,7 @@ function brightBare(p) {
 }
 
 function brightHeads() {
-  var want = brightOn('keep_screen') || brightOn('screen_link');
+  var want = brightOn('screen_link');
   var heads = document.querySelectorAll('.canvas-layer .run-head');
   Array.prototype.forEach.call(heads, function (/** @type {HTMLElement} */ head) {
     var x = head.querySelector(':scope > .layer-x');
@@ -4703,14 +4702,6 @@ function brightHeads() {
     if (!want || !x) { if (bar) bar.hidden = true; return; }
     if (!bar) {
       bar = el('span', 'bright-head');
-      if (brightOn('keep_screen')) {
-        var keep = el('button', 'bright-btn bright-keep');
-        keep.type = 'button';
-        keep.appendChild(gentleIcon('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'));
-        keep.appendChild(el('span', 'bright-said', 'Keep'));
-        keep.addEventListener('click', brightKeepPress);
-        bar.appendChild(keep);
-      }
       if (brightOn('screen_link')) {
         var link = el('button', 'bright-btn bright-link');
         link.type = 'button';
@@ -4724,52 +4715,6 @@ function brightHeads() {
       head.insertBefore(bar, x);
     }
     bar.hidden = !BRIGHT_AT.canvas;
-    var toldNow = /** @type {HTMLElement | null} */ (bar.querySelector('.bright-told'));
-    if (toldNow && toldNow.dataset.on !== BRIGHT_AT.canvas) toldNow.hidden = true;
-    var k = /** @type {HTMLElement | null} */ (bar.querySelector('.bright-keep'));
-    if (k) {
-      var kept = brightIsKept(brightBare(BRIGHT_AT.canvas));
-      k.setAttribute('aria-pressed', kept ? 'true' : 'false');
-      k.title = kept && clearOn('kept_menu') ? 'Kept: in the menu, under Kept. Press to stop keeping it.'
-        : kept ? 'Kept at the top of Search (' + brightSearchKey() + '). Press to stop keeping it.'
-        : 'Keep this screen at the top of Search (' + brightSearchKey() + '), to find it again in one press';
-      k.setAttribute('aria-label', kept ? 'Kept in Search. Stop keeping this screen' : 'Keep this screen in Search');
-      var said = k.querySelector('.bright-said');
-      if (said) said.textContent = kept ? 'Kept' : 'Keep';
-    }
-  });
-}
-
-/** The key that opens Search on this keyboard. */
-function brightSearchKey() { return /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '') ? '\u2318K' : 'Ctrl+K'; }
-
-function brightKeepPress() {
-  var p = brightBare(BRIGHT_AT.canvas);
-  if (!p) return;
-  var kept = brightRead('rouh.brightKept', []).filter(function (k) { return k && k.p !== p; });
-  var was = brightIsKept(p);
-  if (!was) {
-    kept.unshift({ p: p, n: BRIGHT_AT.name || p });
-    brightUsed('keep_screen', 'kept', BRIGHT_AT.name || p);
-  }
-  brightWrite('rouh.brightKept', kept.slice(0, 12));
-  brightHeads();
-  // Said in place, beside the button pressed: where a kept screen is found again.
-  Array.prototype.forEach.call(document.querySelectorAll('.bright-head:not([hidden])'), function (/** @type {Element} */ bar) {
-    var told = /** @type {HTMLElement | null} */ (bar.querySelector('.bright-told'));
-    if (!told) {
-      told = el('span', 'bright-told');
-      told.setAttribute('role', 'status');
-      bar.insertBefore(told, bar.firstChild);
-    }
-    var t = told;
-    // With the Kept group in the menu (`rouh/first_clear.py`, kept_menu) it is found there, by the same star.
-    t.textContent = clearOn('kept_menu')
-      ? (was ? 'No longer kept' : 'Kept: open the menu, then Kept')
-      : was ? 'No longer kept in Search' : (narrow() ? 'Kept: find it at the top of Search, in the menu' : 'Kept: it is at the top of Search, ' + brightSearchKey());
-    // It stays until the screen changes, so it is still there once anything laid over it is closed.
-    t.hidden = false;
-    t.dataset.on = BRIGHT_AT.canvas;
   });
 }
 
@@ -4812,7 +4757,7 @@ function brightCopyOld(text) {
   return ok;
 }
 
-/* recent_places and keep_screen in Search, before anything is typed. */
+/* recent_places in Search, before anything is typed. */
 
 /** @param {any[]} chats */
 function brightRows(chats) {
@@ -4824,13 +4769,6 @@ function brightRows(chats) {
       at: k.at ? Math.round(k.at / 1000) : 0, url: k.p, open: { how: 'place', path: k.p, from: from },
       actions: ['open', 'tab'] };
   }
-  var kept = brightOn('keep_screen') ? brightRead('rouh.brightKept', []) : [];
-  kept.forEach(function (/** @type {any} */ k) {
-    if (!k || !k.p || seen[k.p]) return;
-    seen[k.p] = true;
-    seen['name:' + String(k.n || k.p)] = true;
-    rows.push(row(k, 'keep_screen', 'Kept'));
-  });
   var lately = [];
   if (brightOn('recent_places')) {
     lately = brightRead('rouh.brightPlaces', []).filter(function (/** @type {any} */ k) {
@@ -4851,7 +4789,7 @@ function brightRows(chats) {
 function brightSearchHook() {
   if (typeof FIND_MORE !== 'object' || !FIND_MORE || FIND_MORE.go) return;
   FIND_MORE.rows = function (chats) {
-    if (!brightOn('keep_screen') && !brightOn('recent_places')) return chats;
+    if (!brightOn('recent_places')) return chats;
     return brightRows(chats);
   };
   FIND_MORE.go = function (row) {
@@ -4936,15 +4874,11 @@ addrWhenShown(function (want, canvas, name) {
   if (first && brightBack(canvas)) return;
   if (brightOn('canvas_back')) brightWrite('rouh.brightLast', { p: canvas, at: Date.now() });
   var bare = brightBare(canvas);
-  if (bare && (brightOn('recent_places') || brightOn('keep_screen'))) {
+  if (bare && brightOn('recent_places')) {
     var places = brightRead('rouh.brightPlaces', []).filter(function (/** @type {any} */ k) { return k && k.p !== bare; });
     places.unshift({ p: bare, n: name || bare, at: Date.now() });
     brightWrite('rouh.brightPlaces', places.slice(0, 12));
   }
-  // The kept list says the name the screen has now.
-  var kept = brightRead('rouh.brightKept', []);
-  kept.forEach(function (/** @type {any} */ k) { if (k && k.p === bare && name) k.n = name; });
-  if (kept.length) brightWrite('rouh.brightKept', kept);
   window.setTimeout(brightHeads, 60);
   if (changed) brightSpot(canvas);
   [600, 1500, 3000].forEach(function (ms) { window.setTimeout(brightUnsaved, ms); });
@@ -5430,10 +5364,6 @@ function clearKeptMenu() {
   });
 }
 window.addEventListener('storage', function (e) { if (e.key === 'rouh.brightKept') clearKeptMenu(); });
-document.addEventListener('click', function (e) {
-  // Keep pressed in a screen's head: the menu's list follows at once.
-  if (e.target instanceof Element && e.target.closest('.bright-keep')) window.setTimeout(clearKeptMenu, 50);
-});
 try { clearKeptMenu(); } catch (err) {}
 
 /* swipe_close: pull a screen down to go back to the chat, on a phone. On a phone a screen is not
