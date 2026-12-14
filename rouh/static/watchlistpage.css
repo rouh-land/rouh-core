@@ -451,6 +451,8 @@ select.wl-in { padding-right: 28px; cursor: pointer; }
 .wl-face.has-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .wl-who .wl-face { width: 36px; height: 36px; font-size: 13px; }
 .wl-who-note[hidden] { display: none; }
+.wl-who-note.is-wrong { color: var(--bad); font-weight: 600; }
+.wl-in[aria-invalid="true"] { border-color: var(--bad); }
 .wl-sheet-invite { padding-top: 4px; }
 .wl-sheet-tail { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); justify-items: start; }
 .wl-sheet-tail .wl-field { width: 100%; }

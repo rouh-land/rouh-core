@@ -1183,7 +1183,7 @@
 
   function openSheet(mode, id, from) {
     W.sheet = { mode: mode, id: id || 0, said: '', link: '', busy: false, confirmStop: false, q: '', from: from || null,
-                email: '', name: '', listName: '', named: false, role: 'edit', letter: false, bring: {},
+                email: '', name: '', listName: '', named: false, role: 'edit', letter: false, whyWho: '', bring: {},
                 who: '', picked: null, closePeople: null };
     draw();
     var f = $('wlSheetFirst') || document.querySelector('#wlSheet [data-first]');
@@ -1289,9 +1289,24 @@
   }
   function copy(text) {
     var done = function () { toast('The link is copied.'); };
+    // Where the browser keeps the clipboard from the page (an address without https), copy the old way;
+    // if even that is refused, select the link where it is shown, so only the phone's own Copy is left.
+    var fallback = function () {
+      var ok = false;
+      var t = el('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.select();
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      t.remove();
+      if (ok) { done(); return; }
+      var shown = Array.prototype.find.call(document.querySelectorAll('#watchView input'), function (i) { return i.value === text; });
+      if (shown) { shown.focus(); shown.select(); }
+      toast(shown ? 'It could not be copied by itself: the link is selected, so press Copy.' : 'It could not be copied by itself: select the link and copy it.');
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { toast('Select the link and copy it.'); });
-    } else { toast('Select the link and copy it.'); }
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
   }
 
   // The person box (step 202-08): one box that searches his own contacts as he types (name, email,
@@ -1314,7 +1329,7 @@
     var known = W.peopleKnown;  // false once Rouh said no contacts are kept here
 
     function pick(p) {
-      S.picked = p; S.email = p.email; S.name = p.name && p.name !== p.email ? p.name : ''; S.who = '';
+      S.picked = p; S.email = p.email; S.name = p.name && p.name !== p.email ? p.name : ''; S.who = ''; S.whyWho = '';
       S.said = ''; paint(); changed();
       var c = $('wlWhoChange');
       if (c) { c.focus(); }
@@ -1405,7 +1420,11 @@
         var gone = typed.length >= 2 && !rows.length && known !== false;
         note.textContent = gone && !EMAIL.test(typed) ? 'Nobody in your contacts matches "' + typed + '". Write their email to invite them.' :
           known === false && !typed ? 'Your contacts are not connected to Rouh, so write their email.' : '';
+        // What Make the invite found missing stays under the box until the person types again.
+        if (S.whyWho) { note.textContent = S.whyWho; }
         note.hidden = !note.textContent;
+        note.classList.toggle('is-wrong', !!S.whyWho);
+        if (S.whyWho) { inp.setAttribute('aria-invalid', 'true'); } else { inp.removeAttribute('aria-invalid'); }
         S.closePeople = open ? function () { rows = []; active = -1; list.hidden = true; inp.setAttribute('aria-expanded', 'false'); S.closePeople = null; } : null;
         wrap._opts = opts;
       }
@@ -1428,7 +1447,7 @@
         }, 160);
       }
       inp.addEventListener('input', function () {
-        S.who = inp.value;
+        S.who = inp.value; S.whyWho = '';
         // Typed and not picked: an address counts as it is, so Make the invite still works.
         S.email = EMAIL.test(inp.value.trim()) ? inp.value.trim() : ''; S.name = '';
         active = EMAIL.test(inp.value.trim()) && !rows.length ? 0 : active;
@@ -1445,6 +1464,17 @@
       inp.addEventListener('blur', function () { setTimeout(function () { if (S.closePeople && document.activeElement !== inp) { S.closePeople(); } }, 120); });
       inp.addEventListener('focus', function () { if (inp.value.trim().length >= 2) { search(inp.value); } });
       show();
+      // A Rouh with no contacts kept (a new install, as a rule): ask once, as the box opens, so it says
+      // from the start that it takes an email, not only after a name typed there found nobody.
+      if (known === undefined) {
+        ask(api('/people?q=')).then(function (j) {
+          if (j.contacts !== false || known === false) { return; }
+          known = W.peopleKnown = false;
+          lab.textContent = 'Their email';
+          inp.placeholder = 'name@example.com';
+          show();
+        }).catch(function () {});
+      }
     }
     paint();
     return wrap;
@@ -1452,13 +1482,20 @@
   // Make the invite with nobody picked: say what is missing in words.
   function whoMissing(S) {
     if (S.email.trim()) { return ''; }
-    return S.who.trim() ? 'Pick ' + (W.peopleKnown === false ? 'an email address' : 'someone from your contacts, or write their whole email') + ' first.'
+    return S.who.trim() ? (W.peopleKnown === false ? 'That is not an email address. Write their whole address, like name@example.com.'
+                                                   : 'Pick someone from your contacts, or write their whole email, first.')
                         : W.peopleKnown === false ? 'Write their email address first.' : 'Write a name from your contacts, or their email, first.';
   }
 
   function invite(S, id) {
     var email = S.email.trim();
-    if (!email) { S.said = whoMissing(S); S.link = ''; draw(); var f = $('wlSheetFirst'); if (f) { f.focus(); } return; }
+    if (!email) {
+      // Said right under the box it is about, where the person is looking, as well as by the button.
+      S.said = S.whyWho = whoMissing(S); S.link = ''; draw();
+      var f = $('wlSheetFirst');
+      if (f) { f.focus(); }
+      return;
+    }
     S.busy = true; draw();
     var toRouh = !!(S.rouh && S.rouhFor === email);
     var body = { email: email, name: S.name.trim(), role: S.role, notify: !toRouh };
