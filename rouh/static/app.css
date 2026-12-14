@@ -14443,17 +14443,16 @@ a.clear-kept-row { text-decoration: none; }
 .steady-head + .layer-x { margin-left: 8px; }
 .steady-btn[hidden] { display: none; }
 .steady-btn[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
-@media (max-width: 900px) { .steady-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-/* On a phone they share one line under the title with Keep and Link, at its right. */
+@media (min-width: 521px) and (max-width: 900px) { .steady-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+/* On a phone they go under the title with Keep and Link, at its right, each with its word. */
 @media (max-width: 520px) {
   .run-head:has(> .steady-head:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
   .run-head:has(> .steady-head:not([hidden]))::after { content: ''; order: 9; flex-basis: 100%; height: 0; }
   .run-head:has(> .steady-head:not([hidden])) > .bright-head { order: 10; flex-basis: auto; margin-left: auto; }
   .run-head > .steady-head { order: 11; margin-left: auto; }
   .run-head > .bright-head:not([hidden]) + .steady-head { margin-left: 6px; }
-  /* Five on one line only fit as icons: Keep and Link keep their names for a screen reader. */
-  .run-head:has(> .steady-head:not([hidden])) > .bright-head .bright-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .run-head:has(> .steady-head:not([hidden])) > .bright-head .bright-btn, .steady-btn { padding: 0 9px; }
+  /* Every button keeps its word on a phone (a tester could not tell the icons apart). */
+  .steady-btn { padding: 0 10px; }
 }
 .steady-panel {
   margin: 0 16px 10px; padding: 10px 12px; border-radius: var(--radius-s, 10px);
@@ -14520,8 +14519,19 @@ a.clear-kept-row { text-decoration: none; }
 a.steady-menu-row { display: flex; align-items: baseline; gap: 8px; text-decoration: none; }
 .steady-menu-group { font-size: 11px; color: var(--dim); margin-left: auto; }
 .steady-menu-first { background: var(--panel-2); }
-#sbGo.steady-menu-finding > :not(#steadyMenuFind) { display: none !important; }
-.steady-menu-hint { margin: 4px 12px; font-size: 11px; color: var(--dim); }
+#sbGo.steady-menu-finding > :not(#steadyMenuFind):not(#steadyMenuHint) { display: none !important; }
+.steady-menu-hint { padding: 6px 10px 2px; min-width: 0; box-sizing: border-box; }
+/* The menu's groups share one cell of its grid; the box takes a row of its own above them. */
+.sb-groups:has(> #steadyMenuHint) { grid-template-rows: auto minmax(0, 1fr); }
+.sb-groups > #steadyMenuHint { grid-area: 1 / 1; }
+.sb-groups:has(> #steadyMenuHint) > .sb-group, .sb-groups > #steadyMenuFind { grid-area: 2 / 1; }
+.steady-menu-label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line, var(--panel-2)); border-radius: 8px; background: var(--panel, transparent); color: var(--dim); cursor: text; }
+.steady-menu-label:focus-within { border-color: var(--accent); color: var(--text); }
+.steady-menu-label svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.steady-menu-input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 6px 0; }
+.steady-menu-input::placeholder { color: var(--dim); }
+.steady-menu-input::-webkit-search-cancel-button { display: none; }
+@media (pointer: coarse) { .steady-menu-label { min-height: 44px; } .steady-menu-input { font-size: 16px; } }
 @media (pointer: coarse) {
   .steady-part, .steady-size-pick, .steady-quick-ok { min-height: 44px; }
   .steady-find-q { height: 44px; }
