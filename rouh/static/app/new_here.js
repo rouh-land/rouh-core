@@ -5745,15 +5745,7 @@ function steadyLocal() {
     var why = el('button', 'steady-local-why', 'Why?');
     why.type = 'button';
     why.setAttribute('aria-expanded', 'false');
-    var more = el('span', 'steady-local-more', ' localhost and 127.0.0.1 are names every computer gives itself. So do this step in a browser on the computer Rouh runs on. Rouh shows an address that works from anywhere once it has one of its own on the internet: ');
-    var own = /** @type {HTMLAnchorElement} */ (el('a', 'steady-local-go', 'give Rouh an address of its own, in Your Rouh'));
-    own.href = '/anatomy/your-rouh';
-    own.addEventListener('click', function (ev) {
-      if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
-      ev.preventDefault();
-      goToAddress('/anatomy/your-rouh');
-    });
-    more.append(own, '.');
+    var more = el('span', 'steady-local-more', ' localhost and 127.0.0.1 are names every computer gives itself. So do this step in a browser on the computer Rouh runs on. Rouh shows an address that works from anywhere once it has one of its own on the internet (Your Rouh, in Settings).');
     more.hidden = true;
     why.addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -5922,7 +5914,7 @@ function steadyHeads() {
     if (!bar) {
       bar = el('span', 'steady-head');
       if (steadyOn('screen_parts')) {
-        var pb = steadyBtn('steady-parts', 'M4 6h10M4 12h16M4 18h12', 'Contents', 'The contents of this screen: go to one of its parts');
+        var pb = steadyBtn('steady-parts', 'M4 6h10M4 12h16M4 18h12', 'Parts', 'The parts of this screen');
         pb.addEventListener('click', steadyPartsPress);
         bar.appendChild(pb);
       }
@@ -5958,7 +5950,7 @@ function steadyPartsPress(e) {
   var layer = /** @type {HTMLElement} */ (btn.closest('.canvas-layer'));
   var hs = steadyHeadings(layer);
   var top = Math.min.apply(null, hs.map(function (x) { return x.level; }));
-  p.appendChild(el('p', 'steady-panel-head', 'The contents of ' + (STEADY_HERE.name || 'this screen').replace(/^.*\|\s*/, '') + ', ' + hs.length + ':'));
+  p.appendChild(el('p', 'steady-panel-head', 'The parts of ' + (STEADY_HERE.name || 'this screen').replace(/^.*\|\s*/, '') + ', ' + hs.length + ':'));
   var list = el('ul', 'steady-parts-list');
   hs.forEach(function (x) {
     var li = el('li');
