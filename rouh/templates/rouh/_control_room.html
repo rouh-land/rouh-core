@@ -1,12 +1,15 @@
-{% comment %} The Control room's slots (`rouh/controlslots.py`, app/controlslots.js), over its
+{% comment %} The Control room's slots (`rouh/controlslots.py`, app/controlslots.js), under its
      one link, History. The owner, 12 December 2026 (task 62, step 62-31): the work he keeps
      going right now, as slots like vertical browser tab groups, each an emoji, a colour, at
      most a word, a state and a count, and nothing in it he did not put there. A box of the
      rail since 13 December 2026, first, above the Guide: "This way we will preserve the
      navigation structure and positioning." {% endcomment %}
 <section class="crr" id="crRoom" aria-label="Active">
-  <div class="crr-head">
-    <span class="crr-sum" id="crRoomSum" aria-live="polite"></span>
+  {% comment %} History at the top right, small, where the "1 your turn · 1 working" line was:
+     Petar, 14 December 2026, crossed that line out and drew History up from under the list.
+     The counts are still on the rail's Active box. The rows are the group's genes, drawn here
+     rather than after the list (index.html). {% endcomment %}
+  <div class="crr-head">{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
   </div>
   {% comment %} No + here: Petar, 13 December 2026, "Remove the plus icon. It is very unintuitive to add stuff
      from here." A chat or a task is put in from its own page, by its Control room button. {% endcomment %}

@@ -698,12 +698,8 @@ function drawColumn() {
     }
     list.appendChild(li);
   });
-  var sum = $('crRoomSum');
-  if (sum) {
-    sum.textContent = '';
-    if (turns) sum.appendChild(el('b', 'crr-sum-turn', turns + ' your turn'));
-    if (working) sum.appendChild(document.createTextNode((turns ? ' · ' : '') + working + ' working'));
-  }
+  // No "1 your turn · 1 working" line over the list any more (Petar, 14 December 2026): the
+  // counts are on the rail's Active box (`boxCount`), and History stands where the line was.
   var empty = $('crRoomEmpty');
   if (empty) empty.hidden = ROOM.slots.length > 0;
   boxCount(turns, working);
@@ -1552,7 +1548,7 @@ function slotOf(node) {
   }
   var more = $('crRoomMore');
   if (more && list) more.addEventListener('click', function () { list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' }); });
-  // History is the gene's own link under the slots (`controlRow`), opened by address.js.
+  // History is the gene's own link, at the top right over the slots (`controlRow`), opened by address.js.
   // The chat's own three dots: open the column at Active. (Adding the chat is the bolt on its head.)
   var chatSee = $('chatRoomSeeBtn');
   if (chatSee) chatSee.addEventListener('click', function () {

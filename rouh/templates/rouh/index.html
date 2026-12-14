@@ -613,7 +613,7 @@ with {% asset %}, which gives it its hashed address.
                there and unseen (`data-off`, `inert`). {% endcomment %}
           <div class="sb-groups" id="sbGo">
             {% for g in NAV_GROUPS %}<div class="sb-does sb-group" role="tabpanel" id="navGroup-{{ g.id }}"
-                 data-group="{{ g.id }}" aria-labelledby="navTab-{{ g.id }}"{% if g.id != "control" %} data-off inert{% endif %}>{% if g.id == "control" %}{% include "rouh/_control_room.html" %}{% endif %}{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
+                 data-group="{{ g.id }}" aria-labelledby="navTab-{{ g.id }}"{% if g.id != "control" %} data-off inert{% endif %}>{% if g.id == "control" %}{% include "rouh/_control_room.html" %}{% else %}{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}{% endif %}
             </div>
             {% endfor %}
           </div>

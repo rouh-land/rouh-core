@@ -46,21 +46,23 @@
   border-bottom: 1px solid var(--line-soft);
 }
 .crr-head {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
   min-height: 36px;
   padding: 0 0 2px 8px;
 }
+/* History, the group's one link, small at the top right of the list (Petar, 14 December 2026). */
+.crr-head > .sb-row {
+  width: auto; flex: 0 0 auto;
+  min-height: 36px; padding: 4px 10px;
+  font-size: 12.5px; gap: 6px;
+}
+@media (pointer: coarse) { .crr-head > .sb-row { min-height: 44px; } }
 .crr-title {
   margin: 0;
   font-size: 11.5px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--dim);
   white-space: nowrap;
 }
-.crr-sum {
-  flex: 1 1 auto; min-width: 0;
-  font-size: 12px; line-height: 1.3; color: var(--dim);
-}
-.crr-sum-turn { color: var(--warn); font-weight: 600; }
 .crr-add {
   flex: 0 0 auto;
   width: 32px; height: 32px;
@@ -412,7 +414,6 @@
 .crr-held-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .crr-held-acts .ctl { min-height: 44px; width: auto; flex: 0 0 auto; display: inline-flex; align-items: center; padding: 0 14px; }
 .crr-held-acts .ctl[hidden] { display: none; }
-.crr-head:has(.crr-sum:empty) { display: none; }
 
 /* ---------------------------------------------------------------- what is in a slot */
 /* A slot holding more than one thing: a chevron on its row, and under it, when unfolded, each
