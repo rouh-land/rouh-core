@@ -21,7 +21,7 @@ has its own switch, and each lives in the page (the night 72 part of `rouh/stati
   on a computer, a line under its head says "Quicker next time: press G, then S", once a screen.
 - **Find on this screen** (`find_on_screen`, you ask for it). Find in a screen's head opens a box
   that marks every match on the screen, says "2 of 7" and steps through them.
-- **The parts of this screen, one press each** (`screen_parts`, you ask for it). Parts in the head
+- **The parts of this screen, one press each** (`screen_parts`, you ask for it). Contents in the head
   of a screen with three or more headings lists them; one press goes to that part.
 - **Text size for the screens beside the chat** (`screen_text_size`, changes how you work). Aa in a
   screen's head sets Normal, Bigger or Biggest for every screen beside the chat, on this device.

@@ -7173,11 +7173,11 @@
   },
   "n72-screen-parts": {
    "name": "The parts of this screen, one press each",
-   "what": "Parts in the head of a screen with three or more headings lists them; one press goes to that part.",
+   "what": "Contents in the head of a screen with three or more headings lists them; one press goes to that part.",
    "switch": "screen_parts",
    "signals": {
     "events": {
-     "jumped": "You pressed a part in a screen's Parts list and went there"
+     "jumped": "You pressed a part in a screen's Contents list and went there"
     }
    },
    "files": [
