@@ -34,6 +34,11 @@ else
   exit 1
 fi
 
+# Two of glibc's memory pools for all the threads, not one per thread: with one each, freed
+# memory stayed with the thread that freed it, and the server held 9.9 GB idle (rouh/memtrim.py).
+MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+export MALLOC_ARENA_MAX
+
 exec "$VENV/bin/python" -m uvicorn "$MODULE" \
   --host "$HOST" --port "$PORT" \
   --ws-ping-interval 20 --ws-ping-timeout 20

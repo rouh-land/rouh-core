@@ -8188,6 +8188,11 @@ async def startup() -> None:
     # to the pool when it is done, instead of its thread keeping one for ever
     # (`rouh/dbwork.py`). First, before anything hands work to a thread.
     dbwork.install()
+    # Memory the threads freed goes back to the machine every two minutes, so an idle server stays
+    # small (`rouh/memtrim.py`: 9.9 GB held after five idle hours, 0.76 GB once trimmed).
+    from rouh import memtrim
+
+    memtrim.start()
     # The keys and settings the owner set in Anatomy, Connections, Keys, taken up before anything
     # uses one: they win over the settings file's (`rouh/service_keys.py`).
     try:

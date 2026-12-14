@@ -13,6 +13,7 @@
     "rouh/apps.py",
     "rouh/project/**",
     "rouh/dbwork.py",
+    "rouh/memtrim.py",
     "rouh/restarts.py",
     "rouh/migrations/**",
     "rouh/models/__init__.py",
