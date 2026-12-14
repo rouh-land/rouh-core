@@ -1096,6 +1096,17 @@ def _build_faster(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _creator_marks(request: HttpRequest) -> dict:
+    """What only the Creator Rouh has, for its purple marks; nothing on any other Rouh (`rouh/creator_marks.py`)."""
+    from rouh import creator_marks
+
+    try:
+        return creator_marks.for_page(who(request))
+    except Exception:
+        log.warning("creator_marks: not read for the page", exc_info=True)
+        return {"on": False}
+
+
 def _first_week(request: HttpRequest) -> dict:
     """Which of night 55's four genes for somebody's first week are on here (`rouh/first_week.py`)."""
     from rouh import first_week
@@ -1588,6 +1599,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "BUILD_PROOF": _build_proof(request),
         # A ready test world, Fix it on an error, Take it back, Make it a run (`rouh/build_faster.py`).
         "BUILD_FASTER": _build_faster(request),
+        # On the Creator Rouh only: what is not on Rouh instances, marked purple (`rouh/creator_marks.py`).
+        "CREATOR_MARKS": _creator_marks(request),
         # Unsent words kept, Ask it now, Chat text size, Up arrow for the last message (`rouh/first_week.py`).
         "FIRST_WEEK": _first_week(request),
         # Latest errors in a run's brief, a broken screen, See it on a phone, Save it for the next run

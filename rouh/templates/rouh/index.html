@@ -535,7 +535,7 @@ with {% asset %}, which gives it its hashed address.
         </svg>
         <span class="sb-help-word">Help</span>
       </a>
-      <button id="demoBtn" class="sb-tool sb-demo" type="button" aria-pressed="false"
+      <button id="demoBtn" class="sb-tool sb-demo" type="button" data-creator-key="gene:demo-mode" aria-pressed="false"
               aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
               aria-label="Turn on demo mode" title="Demo mode">
         <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
@@ -632,6 +632,7 @@ with {% asset %}, which gives it its hashed address.
         {{ NEW_OWNER|json_script:"rouhNewOwner" }}
         {{ BUILD_PROOF|json_script:"rouhBuildProof" }}
         {{ BUILD_FASTER|json_script:"rouhBuildFaster" }}
+        {{ CREATOR_MARKS|json_script:"rouhCreatorMarks" }}
         {{ FIRST_WEEK|json_script:"rouhFirstWeek" }}
         {{ BUILD_FLOW|json_script:"rouhBuildFlow" }}
         {{ EASY_START|json_script:"rouhEasyStart" }}
@@ -665,15 +666,15 @@ with {% asset %}, which gives it its hashed address.
         {{ FIRST_CLEAR|json_script:"rouhFirstClear" }}
         {{ FIRST_STEADY|json_script:"rouhFirstSteady" }}
         {# Change something here, pressed by its link in the menu (`rouh/build_proof.py`, point_change). #}
-        <button id="pointChangeBtn" type="button" hidden>Change something here</button>
+        <button id="pointChangeBtn" type="button" data-creator-key="switch:point_change" hidden>Change something here</button>
         {# See it on a phone, pressed by its link in the menu (`rouh/build_flow.py`, phone_view). #}
-        <button id="phoneViewBtn" type="button" hidden>See it on a phone</button>
+        <button id="phoneViewBtn" type="button" data-creator-key="switch:phone_view" hidden>See it on a phone</button>
         {# What went wrong here, pressed by its link in the menu (`rouh/build_more.py`, screen_trouble). #}
-        <button id="screenTroubleBtn" type="button" hidden>What went wrong here</button>
+        <button id="screenTroubleBtn" type="button" data-creator-key="switch:screen_trouble" hidden>What went wrong here</button>
         {# Whose screen is this, pressed by its link in the menu (`rouh/build_quick.py`, screen_owner). #}
-        <button id="screenOwnerBtn" type="button" hidden>Whose screen is this</button>
+        <button id="screenOwnerBtn" type="button" data-creator-key="switch:screen_owner" hidden>Whose screen is this</button>
         {# When did this screen change, pressed by its link in the menu (`rouh/build_swift.py`, screen_changes). #}
-        <button id="screenChangesBtn" type="button" hidden>When did this screen change</button>
+        <button id="screenChangesBtn" type="button" data-creator-key="switch:screen_changes" hidden>When did this screen change</button>
         {{ PLAINER|json_script:"rouhPlainer" }}
         <script>
         /* The group to show before anything is painted: the one picked last here,
@@ -2157,7 +2158,7 @@ with {% asset %}, which gives it its hashed address.
           {# The files a landing took, opened from "N files changed" (`rouh/run_head.py`, run_files). #}
           <ul id="oneFiles" class="run-files" aria-label="Files this run changed" hidden></ul>
           {# The pictures it took and the screens it changed (`rouh/build_proof.py`, run_pictures and run_screens). #}
-          <div id="oneProof" class="run-proof" hidden></div>
+          <div id="oneProof" class="run-proof" data-creator-key="switch:run_pictures" hidden></div>
           {# Its twin on the other agent, the same brief, compared (`rouh/run_desk.py`, run_twin). #}
           <div id="oneTwin" class="run-twin" hidden>
             <p id="oneTwinSay"></p>
@@ -2189,7 +2190,7 @@ with {% asset %}, which gives it its hashed address.
         <button id="oneAgain" class="ctl small" type="button" hidden
                 title="Open Start a run with this run's brief, workspace and agent filled in">Start again</button>
         {# Take back what it landed: Start a run with the revert written (`rouh/build_faster.py`, run_undo). #}
-        <button id="oneUndo" class="ctl small" type="button" hidden
+        <button id="oneUndo" class="ctl small" type="button" data-creator-key="switch:run_undo" hidden
                 title="Starts a run at once that reverts what this run landed; Stop on it halts it">Take it back</button>
         {# Its title, state, commit, files and last words on the clipboard (`rouh/run_desk.py`, run_copy). #}
         <button id="oneCopyReport" class="ctl small" type="button" hidden

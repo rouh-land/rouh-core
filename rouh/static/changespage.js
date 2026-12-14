@@ -333,6 +333,8 @@
     }
     var lead = el('p', 'cu-lead' + (d.newest && !d.up_to_date && !d.makes_releases ? ' new' : ''), updatesHeadline(d));
     lead.setAttribute('role', 'status');
+    // Only the Rouh that makes the releases says so: purple there (`rouh/creator_marks.py`).
+    if (d.makes_releases) lead.setAttribute('data-creator-key', 'gate:makes_releases');
     s.appendChild(lead);
 
     var dl = el('dl', 'hb-ask-dl ch-dl cu-dl');

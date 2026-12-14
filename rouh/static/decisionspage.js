@@ -700,6 +700,7 @@
     var place = order.indexOf(g) + 1;
     var top = el('div', 'dc-card-top');
     var kind = el('span', 'dc-kind');
+    card.setAttribute('data-creator-key', 'source:' + d.source);
     if (window.RouhDecision && window.RouhDecision.sourceIcon) { kind.appendChild(window.RouhDecision.sourceIcon(d.source)); }
     kind.appendChild(el('span', null, l.kind || d.source_label || d.source));
     top.appendChild(kind);
@@ -941,6 +942,7 @@
     }
     var b = el('button', 'dc-rowbtn');
     b.type = 'button';
+    b.setAttribute('data-creator-key', 'source:' + d.source);
     if (on) { b.setAttribute('aria-current', 'true'); }
     var t = el('span', 'dc-rowtop');
     var k = el('span', 'dc-rowkind');

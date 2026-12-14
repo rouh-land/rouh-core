@@ -237,4 +237,115 @@ function anatomyMoved() {
   return /** @type {string[]} */ (REG.moved || []);
 }
 
+/* ---------- Creator only: purple marks (`rouh/creator_marks.py`) ----------
+
+   Petar, 14 December 2026: what is only on his own Creator Rouh, and never on a Rouh instance, is
+   marked purple, so he can see what goes out and what stays in and catch a mistake. The server hands
+   `#rouhCreatorMarks` only on the Creator Rouh, drawn from the very gates that keep each thing off an
+   instance; anywhere else it is `{on: false}` and nothing here runs. Marked:
+   - a link of the navigation whose gene is creator-only (`data-nav`);
+   - any link inside Rouh whose address is a creator-only page (`a[href]`);
+   - anything that says whose it is (`data-creator-key="switch:<name>"`, `lean:<job>`, `rule-scope:creator`);
+   - and the whole window, framed, while the page open is a creator-only page. */
+/** @type {{on: boolean, said?: string, switches?: string[], genes?: string[],
+    routes?: {route: string, creator: boolean}[], lean?: string[], rule_scope?: string, gates?: string[]}} */
+var CM = { on: false };
+try {
+  var cmRaw = $('rouhCreatorMarks');
+  if (cmRaw) CM = JSON.parse(cmRaw.textContent || 'null') || CM;
+} catch (err) {}
+var CM_SAID = CM.said || 'Creator only, not on instances';
+/** @type {Object<string, boolean>} */
+var CM_KEYS = {};
+(CM.switches || []).forEach(function (n) { CM_KEYS['switch:' + n] = true; });
+(CM.lean || []).forEach(function (n) { CM_KEYS['lean:' + n] = true; });
+(CM.genes || []).forEach(function (n) { CM_KEYS['gene:' + n] = true; });
+if (CM.rule_scope) CM_KEYS['rule-scope:' + CM.rule_scope] = true;
+(CM.gates || []).forEach(function (n) { CM_KEYS[n] = true; });
+/** Gene addresses, longest first, so a page is judged by the gene address it most nearly is. */
+var CM_ROUTES = (CM.routes || []).filter(function (r) { return r.route && r.route !== '/'; })
+  .sort(function (a, b) { return b.route.length - a.route.length; });
+
+/** Whether an address inside Rouh is a creator-only page. @param {string} path */
+function creatorPage(path) {
+  if (!CM.on) return false;
+  var p = String(path || '').replace(/\/+$/, '') || '/';
+  for (var i = 0; i < CM_ROUTES.length; i++) {
+    var r = CM_ROUTES[i].route;
+    if (p === r || p.indexOf(r + '/') === 0) return !!CM_ROUTES[i].creator;
+  }
+  return false;
+}
+
+/** Marks one element, once: the purple edge, and the words when the pointer rests on it.
+    @param {Element} n */
+function creatorMark(n) {
+  if (n.classList.contains('cr-only')) return;
+  n.classList.add('cr-only');
+  var t = n.getAttribute('title');
+  n.setAttribute('title', t ? t + ' (' + CM_SAID + ')' : CM_SAID);
+}
+
+/** @param {Element} n */
+function creatorOf(n) {
+  var key = n.getAttribute('data-creator-key');
+  if (key) return !!CM_KEYS[key];
+  var nav = n.getAttribute('data-nav');
+  if (nav && CM_KEYS['gene:' + nav]) return true;
+  if (n.tagName === 'A') {
+    var a = /** @type {HTMLAnchorElement} */ (n);
+    var href = a.getAttribute('href') || '';
+    if (!href || href.charAt(0) === '#' || /^[a-z]+:/i.test(href) && a.origin !== location.origin) return false;
+    return creatorPage(a.pathname);
+  }
+  return false;
+}
+
+var cmPath = '';
+/** What each element was last judged by, so a sweep looks again only at what is new or changed. */
+var cmSeen = new WeakMap();
+function creatorSweep() {
+  if (!CM.on) return;
+  var all = document.querySelectorAll('[data-creator-key], [data-nav], a[href]');
+  for (var i = 0; i < all.length; i++) {
+    var n = all[i];
+    var sig = (n.getAttribute('data-creator-key') || '') + '|' + (n.getAttribute('data-nav') || '') + '|' + (n.getAttribute('href') || '');
+    if (cmSeen.get(n) === sig) continue;
+    cmSeen.set(n, sig);
+    if (!n.classList.contains('cr-only') && creatorOf(n)) creatorMark(n);
+  }
+  if (location.pathname !== cmPath) {
+    cmPath = location.pathname;
+    document.documentElement.classList.toggle('cr-page', creatorPage(cmPath));
+  }
+}
+
+if (CM.on) {
+  var cmSoon = 0;
+  var cmLater = function () {
+    if (cmSoon) return;
+    cmSoon = window.setTimeout(function () { cmSoon = 0; creatorSweep(); }, 250);
+  };
+  document.documentElement.classList.add('cr-here');
+  var cmTag = document.createElement('div');
+  cmTag.className = 'cr-page-tag';
+  cmTag.setAttribute('aria-hidden', 'true');
+  cmTag.textContent = 'Only on your Rouh, not on other people\'s';
+  document.body.appendChild(cmTag);
+  // A phone has no pointer to rest, so the menu says once, above its links, what the purple means.
+  // Each group's list has it at its top, since only the group open is seen.
+  document.querySelectorAll('#sbGo > .sb-group').forEach(function (g) {
+    var cmKey = document.createElement('p');
+    cmKey.className = 'cr-key';
+    cmKey.innerHTML = '<span class="cr-key-swatch" aria-hidden="true"></span>';
+    cmKey.appendChild(document.createTextNode('Purple edge: only on your Rouh. Rouhs other people install never get it.'));
+    g.insertBefore(cmKey, g.firstChild);
+  });
+  new MutationObserver(cmLater).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('popstate', cmLater);
+  // An address changed by the page itself changes no markup at times: looked at once a second.
+  window.setInterval(function () { if (location.pathname !== cmPath) creatorSweep(); }, 1000);
+  creatorSweep();
+}
+
 export { anatomyGroups, anatomyMoved, geneGo, geneIcon, navGroupShow, navMark, navNowCount };

@@ -289,6 +289,7 @@ if (flowOn('run_later') && FLOW.code && !FRAMED) {
     if (!form || !actions || !dlg) return;
     var row = el('div', 'run-later');
     row.id = 'runLaterRow';
+    row.setAttribute('data-creator-key', 'switch:run_later');
     row.setAttribute('role', 'status');
     row.hidden = true;
     var say = el('p', 'run-later-say');

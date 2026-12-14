@@ -444,6 +444,8 @@ function cardFor(n, where) {
   card.setAttribute('role', 'article');
   card.setAttribute('aria-label', n.title);
   if (n.tone) card.setAttribute('data-tone', n.tone);
+  // A notice of a Creator-only gene ("says so, with Fix it") is kind its switch: purple there (`rouh/creator_marks.py`).
+  if (n.kind) card.setAttribute('data-creator-key', 'switch:' + n.kind);
   if (!NT.shown[n.id]) {
     NT.shown[n.id] = true;
     if (where === 'stack') card.classList.add('arrive');

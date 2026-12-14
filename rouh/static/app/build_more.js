@@ -890,6 +890,7 @@ if (quickOn('brief_where') && QUICK.code && !FRAMED) {
     var form = $('oneStartForm');
     if (!box || !dlg || !form) return;
     var row = el('div', 'brief-where');
+    row.setAttribute('data-creator-key', 'switch:brief_where');
     row.id = 'briefWhere';
     row.hidden = true;
     var said = el('p', 'brief-where-say');
@@ -1164,6 +1165,7 @@ if (swiftOn('brief_steps') && SWIFT.code && !FRAMED) {
       window.setTimeout(watchPath, 50);
     }, true);
     var row = el('div', 'brief-where brief-steps');
+    row.setAttribute('data-creator-key', 'switch:brief_steps');
     row.id = 'briefSteps';
     row.hidden = true;
     var said = el('p', 'brief-where-say brief-steps-say');
@@ -1539,6 +1541,7 @@ if (keenOn('point_at') && KEEN.code && !FRAMED) {
     var dlg = $('oneStartDialog');
     if (!box || !dlg) return;
     var row = el('div', 'brief-where point-at-row');
+    row.setAttribute('data-creator-key', 'switch:point_at');
     row.id = 'pointAtRow';
     row.hidden = true;
     row.appendChild(el('p', 'brief-where-say', 'Is it one part of the screen? Point at it, and it is written here.'));
@@ -1711,13 +1714,15 @@ function briskAdd(words) {
 }
 
 /** A row of Start a run's dialog, under the brief, shown only while the run is on Rouh's code.
- * @param {string} id @returns {HTMLElement | null} */
-function briskRow(id) {
+ * @param {string} id @param {string} [sw] its gene's switch, for its purple mark @returns {HTMLElement | null} */
+function briskRow(id, sw) {
   var box = $('oneStartBrief');
   var dlg = $('oneStartDialog');
   if (!box || !dlg) return null;
   var row = el('div', 'brief-where brisk-row');
   row.id = id;
+  // Every one of these is a Creator-only gene's: purple on the Creator Rouh (`rouh/creator_marks.py`).
+  if (sw) row.setAttribute('data-creator-key', 'switch:' + sw);
   row.hidden = true;
   var at = box.closest('.field, label') || box;
   if (!at.parentNode) return null;
@@ -1971,7 +1976,7 @@ function checkScreen() {
 
 if (briskOn('screen_check') && BRISK.code && !FRAMED) {
   (function () {
-    var row = briskRow('screenCheckRow');
+    var row = briskRow('screenCheckRow', 'screen_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Check the screen behind against Rouh\'s design rules, and put what is wrong in the brief.'));
     var go = el('button', 'ctl small', 'Check this screen');
@@ -2020,7 +2025,7 @@ if (briskOn('screen_check') && BRISK.code && !FRAMED) {
 
 if (briskOn('alt_fix') && BRISK.code && !FRAMED) {
   (function () {
-    var row = briskRow('altFixRow');
+    var row = briskRow('altFixRow', 'alt_fix');
     if (row && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
       row.classList.add('brisk-tip');
       row.appendChild(el('p', 'brief-where-say', 'Next time: hold ' + (/Mac/.test(navigator.platform) ? 'Option' : 'Alt')
@@ -2230,7 +2235,7 @@ function pressLook(dlg) {
 
 if (nimbleOn('press_check') && NIMBLE.code && !FRAMED) {
   (function () {
-    var row = briskRow('pressCheckRow');
+    var row = briskRow('pressCheckRow', 'press_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Find the buttons and links on the screen behind that another part covers, so a press never reaches them.'));
     var go = el('button', 'ctl small', 'What cannot be pressed here');
@@ -2285,7 +2290,7 @@ if (nimbleOn('press_check') && NIMBLE.code && !FRAMED) {
 
 if (nimbleOn('touch_fix') && NIMBLE.code && !FRAMED) {
   (function () {
-    var row = briskRow('touchFixRow');
+    var row = briskRow('touchFixRow', 'touch_fix');
     if (row && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       row.classList.add('brisk-tip');
       row.appendChild(el('p', 'brief-where-say', 'Next time: hold two fingers still on any part of a screen for a moment, and a run starts here with that part written in.'));
@@ -2522,7 +2527,7 @@ function keysLook() {
 
 if (deftOn('keys_check') && DEFT.code && !FRAMED) {
   (function () {
-    var row = briskRow('keysCheckRow');
+    var row = briskRow('keysCheckRow', 'keys_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Find what on the screen behind a mouse can press and the keyboard\'s Tab never reaches.'));
     var go = el('button', 'ctl small', 'Check with the keyboard');
@@ -2640,7 +2645,7 @@ if (deftOn('mark_many') && DEFT.code && !FRAMED) {
   (function () {
     // Tells the page's link rule (`helpers.js`) that Shift and Alt on a link is a mark, not the browser's.
     document.documentElement.classList.add('deft-marking');
-    var row = briskRow('markManyRow');
+    var row = briskRow('markManyRow', 'mark_many');
     if (row && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
       row.classList.add('brisk-tip');
       row.appendChild(el('p', 'brief-where-say', 'Several things to fix? Hold Shift and ' + (/Mac/.test(navigator.platform) ? 'Option' : 'Alt')
@@ -2890,7 +2895,7 @@ function wordsLook() {
 
 if (sureOn('words_check') && SURE.code && !FRAMED) {
   (function () {
-    var row = briskRow('wordsCheckRow');
+    var row = briskRow('wordsCheckRow', 'words_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Check the screen behind\'s own words against Rouh\'s writing rules.'));
     var go = el('button', 'ctl small', 'Check the words');
@@ -3047,7 +3052,7 @@ function editsStart() {
 
 if (sureOn('words_edit') && SURE.code && !FRAMED) {
   (function () {
-    var row = briskRow('wordsEditRow');
+    var row = briskRow('wordsEditRow', 'words_edit');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Is it the wording? Change the words on the screen where they are, and each change is written here.'));
     var go = el('button', 'ctl small', 'Change words here');
@@ -3390,7 +3395,7 @@ function focusLookAll() {
 
 if (tidyOn('focus_check') && TIDY.code && !FRAMED) {
   (function () {
-    var row = briskRow('focusCheckRow');
+    var row = briskRow('focusCheckRow', 'focus_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Find what on the screen behind shows no sign when the keyboard reaches it.'));
     var go = el('button', 'ctl small', 'Check the focus');
@@ -3659,7 +3664,7 @@ function nudgeStart() {
 
 if (tidyOn('nudge_part') && TIDY.code && !FRAMED) {
   (function () {
-    var row = briskRow('nudgePartRow');
+    var row = briskRow('nudgePartRow', 'nudge_part');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Is it the size or the space? Nudge a part where it stands, and each change is written here in pixels.'));
     var go = el('button', 'ctl small', 'Nudge a part');
@@ -3981,7 +3986,7 @@ function colourLookAll() {
 
 if (fineOn('colour_check') && FINE.code && !FRAMED) {
   (function () {
-    var row = briskRow('colourCheckRow');
+    var row = briskRow('colourCheckRow', 'colour_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'Find the colours on the screen behind that are none of its tokens.'));
     var go = el('button', 'ctl small', 'Check the colours');
@@ -4066,7 +4071,7 @@ function lineAtCaret(box) {
 
 if (fineOn('usual_lines') && FINE.code && !FRAMED) {
   (function () {
-    var row = briskRow('usualLinesRow');
+    var row = briskRow('usualLinesRow', 'usual_lines');
     var box = /** @type {HTMLTextAreaElement | null} */ ($('oneStartBrief'));
     if (!row || !box) return;
     var brief = box;
@@ -4316,7 +4321,7 @@ if (neatOn('requests_check') && NEAT.code && !FRAMED) {
   (function () {
     // The browser keeps 250 timings unless asked for more; a screen left open asks for more than that.
     try { performance.setResourceTimingBufferSize(2000); } catch (err) { /* the browser's own number holds */ }
-    var row = briskRow('requestsCheckRow');
+    var row = briskRow('requestsCheckRow', 'requests_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'See what the screen behind asked Rouh for since it opened: the slowest, the largest and what was asked again.'));
     var go = el('button', 'ctl small', 'Check the requests');
@@ -4520,13 +4525,15 @@ function crispUsed(name, event, detail) {
     body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
 }
 
-/** A row of Start a run under the brief, shown only while the run is on Rouh's code. @param {string} id */
-function crispRow(id) {
+/** A row of Start a run under the brief, shown only while the run is on Rouh's code. @param {string} id @param {string} [sw] its gene's switch */
+function crispRow(id, sw) {
   var box = $('oneStartBrief');
   var dlg = $('oneStartDialog');
   if (!box || !dlg) return null;
   var row = el('div', 'brief-where brisk-row');
   row.id = id;
+  // Every one of these is a Creator-only gene's: purple on the Creator Rouh (`rouh/creator_marks.py`).
+  if (sw) row.setAttribute('data-creator-key', 'switch:' + sw);
   row.hidden = true;
   var at = box.closest('.field, label') || box;
   if (!at.parentNode) return null;
@@ -4736,7 +4743,7 @@ function typeWhere(w) { return w.replace(/ \([^()]*\), \d+ by \d+ at -?\d+,-?\d+
 
 if (crispOn('type_check') && CRISP.code && !FRAMED) {
   (function () {
-    var row = crispRow('typeCheckRow');
+    var row = crispRow('typeCheckRow', 'type_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'See every size, weight and font of the words on the screen behind, with what is too small to read.'));
     var go = el('button', 'ctl small', 'Check the type');
@@ -4951,13 +4958,15 @@ function sharpUsed(name, event, detail) {
     body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
 }
 
-/** A row of Start a run under the brief, shown only while the run is on Rouh's code. @param {string} id */
-function sharpRow(id) {
+/** A row of Start a run under the brief, shown only while the run is on Rouh's code. @param {string} id @param {string} [sw] its gene's switch */
+function sharpRow(id, sw) {
   var box = $('oneStartBrief');
   var dlg = $('oneStartDialog');
   if (!box || !dlg) return null;
   var row = el('div', 'brief-where brisk-row');
   row.id = id;
+  // Every one of these is a Creator-only gene's: purple on the Creator Rouh (`rouh/creator_marks.py`).
+  if (sw) row.setAttribute('data-creator-key', 'switch:' + sw);
   row.hidden = true;
   var at = box.closest('.field, label') || box;
   if (!at.parentNode) return null;
@@ -5163,7 +5172,7 @@ function headingLook() {
 
 if (sharpOn('heading_check') && SHARP.code && !FRAMED) {
   (function () {
-    var row = sharpRow('headingCheckRow');
+    var row = sharpRow('headingCheckRow', 'heading_check');
     if (!row) return;
     row.appendChild(el('p', 'brief-where-say', 'See the headings of the screen behind as an outline, with a level skipped or a heading with no words.'));
     var go = el('button', 'ctl small', 'Check the headings');

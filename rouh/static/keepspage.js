@@ -259,6 +259,7 @@
   function rowOf(it, d) {
     var row = el('div', 'kp-row' + (it.changed ? ' changed' : ''));
     row.setAttribute('data-item', it.id);
+    row.setAttribute('data-creator-key', 'lean:' + it.id);
     var top = el('div', 'kp-row-top');
     var name = el('label', 'kp-name', it.name);
     var id = 'kpSel-' + it.id;

@@ -14538,3 +14538,45 @@ a.steady-menu-row { display: flex; align-items: baseline; gap: 8px; text-decorat
   .steady-find-q { height: 44px; }
   .steady-find-prev, .steady-find-next, .steady-find-shut { width: 44px; height: 44px; }
 }
+
+/* ---------- Creator only: purple marks (`rouh/creator_marks.py`, app/navgroups.js) ----------
+   Only on the Creator Rouh: what is never on a Rouh instance has a purple edge, and the window
+   is framed while the page open is one of those. A deeper violet and a thicker edge than demo
+   mode's thin lilac line round the window (`html.demo body::after`), and the frame carries its
+   words, so the two are never taken for each other. Drawn inside each thing (an outline at a
+   negative offset), so nothing moves and nothing is cut by a box that clips. */
+:root { --creator: #a78bfa; --creator-ink: #1a0f33; }
+.cr-only {
+  outline: 2px solid var(--creator) !important;
+  outline-offset: 1px;
+}
+/* The navigation's rows, notices and the run's head stand edge to edge in boxes that clip: inside them. */
+.sb-row.cr-only, .sb-pair-main.cr-only, .cr-only.sb-tab { outline-offset: -2px; }
+/* A notice's face covers the card it is drawn on (what shows under it as it is swiped): the edge goes on the face. */
+.nt-card.cr-only { outline: none !important; }
+.nt-card.cr-only > .nt-face { outline: 2px solid var(--creator); outline-offset: -2px; }
+.cr-only:focus-visible { outline-width: 3px !important; }
+/* Rows of What Rouh keeps and runs have no padding of their own. */
+.kp-row.cr-only { outline-offset: 5px; }
+/* Inside a creator-only page the frame already says it: its own links are not edged again. */
+html.cr-page .canvas a.cr-only:not([data-creator-key]) { outline: none !important; }
+.cr-page-tag { display: none; }
+html.cr-page body::before {
+  content: ""; position: fixed; inset: 0; z-index: 2147483001; pointer-events: none;
+  border: 4px solid var(--creator);
+}
+html.cr-page .cr-page-tag {
+  display: block; position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+  z-index: 2147483002; pointer-events: none;
+  padding: 0 8px 1px; border-radius: 5px 5px 0 0;
+  background: var(--creator); color: var(--creator-ink);
+  font: 600 10px/14px system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap;
+}
+.cr-key {
+  display: flex; align-items: center; gap: 8px; margin: 4px 12px 8px;
+  font-size: 12px; line-height: 1.35; color: var(--dim);
+}
+.cr-key-swatch {
+  flex: none; width: 18px; height: 12px; border-radius: 3px;
+  outline: 2px solid var(--creator); outline-offset: -2px;
+}

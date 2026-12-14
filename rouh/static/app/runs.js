@@ -16772,6 +16772,8 @@ function ruleTitle(r) {
 function ruleRow(r, bare) {
   var li = el('li', 'memory-row rule-row' + (r.on ? '' : ' off') + (bare ? ' bare' : ''));
   li.setAttribute('data-ref', r.ref);
+  // A rule for its creator alone is never sent to other Rouhs: purple on the Creator Rouh (`rouh/creator_marks.py`).
+  li.setAttribute('data-creator-key', 'rule-scope:' + (r.scope === 'instances' ? 'instances' : 'creator'));
   if (!bare && MEMORY.editing === r.ref) return ruleEdit(r, li);
   var main = el('div', 'rule-main');
   main.appendChild(ruleTitle(r));

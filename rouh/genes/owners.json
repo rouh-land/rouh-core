@@ -7247,6 +7247,13 @@
     "rouh/project/urls.py",
     "rouh/static/app.css"
    ]
+  },
+  "creator-marks": {
+   "name": "Creator-only marks",
+   "what": "On the Creator Rouh only: everything that is never on a Rouh instance (the build-Rouh-faster genes, the genes on trial, the night jobs off on a new install, the rules only for their creator) marked purple, with the page framed while it is one of those.",
+   "files": [
+    "rouh/creator_marks.py"
+   ]
   }
  }
 }

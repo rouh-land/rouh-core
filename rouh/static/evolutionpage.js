@@ -1224,6 +1224,7 @@
 
   function otherSwitch(w) {
     var li = el('li', 'evo-row evo-other');
+    li.setAttribute('data-creator-key', 'switch:' + w.name);
     var box = el('div', 'evo-other-words');
     box.appendChild(el('span', 'evo-row-name', w.title || w.name));
     var under = [w.name];
