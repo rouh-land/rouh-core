@@ -7036,25 +7036,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n71-kept-menu": {
-   "name": "Your kept screens, in the menu",
-   "what": "The screens kept with Keep are listed at the top of the menu, one press each.",
-   "switch": "kept_menu",
-   "signals": {
-    "events": {
-     "opened": "You opened a kept screen from the top of the menu"
-    }
-   },
-   "files": [
-    "rouh/first_clear.py",
-    "rouh/web/first_clear.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n71-swipe-close": {
    "name": "Pull a screen down to go back to the chat, on a phone",
    "what": "On a phone, pulling a screen's head down shows the chat again, as Back to the chat at the top right does; the screen stays open behind it.",

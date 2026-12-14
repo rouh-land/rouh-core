@@ -1,10 +1,12 @@
-"""Eight genes for somebody's first hours with Rouh (night 71 of the ledger, 13 December 2026).
+"""Seven genes for somebody's first hours with Rouh (night 71 of the ledger, 13 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance: "build features that make
 someone's first 1 hour more oriented and also features that make someone's first 10h easier,
 faster, more productive." Most come from what testers tripped on (the trial problems): floating
 buttons over a screen's last lines, a row that opened out of sight, words they did not know, a
-screen they could not find again in the menu. Each has its own switch, and each lives in the page
+screen they could not find again in the menu. An eighth, the kept screens in the menu
+(`kept_menu`), was rejected by ‹owner› and taken out on 14 December 2026. Each has its own
+switch, and each lives in the page
 (the night 71 part of `rouh/static/app/new_here.js`):
 
 - **Nothing floats over a screen's last lines** (`clear_bottom`, invisible). A screen beside the
@@ -22,8 +24,6 @@ screen they could not find again in the menu. Each has its own switch, and each 
   has Copy for help: its words, the screen, the time and Rouh's version, ready to paste.
 - **Back to the screen before** (`screen_back`, you ask for it). A screen opened from another has
   Back to that one in its head, for half an hour, where the screen has no Back of its own.
-- **Your kept screens, in the menu** (`kept_menu`, changes how you work). Screens kept with Keep
-  (`keep_screen`, `rouh/first_bright.py`) are listed at the top of the menu, one press each.
 - **Pull a screen down to go back to the chat, on a phone** (`swipe_close`, changes how you work).
   Pulling a screen's head down shows the chat again, as Back to the chat at the top right does.
 
@@ -41,7 +41,6 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "where_menu": ("Where a screen is in the menu, over it", ("found",)),
     "copy_error": ("Copy what went wrong, for whoever helps you", ("copied",)),
     "screen_back": ("Back to the screen before", ("back",)),
-    "kept_menu": ("Your kept screens, in the menu", ("opened",)),
     "swipe_close": ("Pull a screen down to go back to the chat, on a phone", ("closed",)),
 }
 
@@ -51,7 +50,7 @@ def _org(who) -> str | None:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the eight that are on for this person's organisation, for the page."""
+    """The switches of the seven that are on for this person's organisation, for the page."""
     from . import switches
 
     if who is None:
@@ -65,7 +64,7 @@ def for_page(who) -> dict:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the eight used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the seven used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -87,8 +86,6 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("copy_error", "copied", who=who, detail=detail)
     elif switch == "screen_back":
         evolution.used("screen_back", "back", who=who, detail=detail)
-    elif switch == "kept_menu":
-        evolution.used("kept_menu", "opened", who=who, detail=detail)
     else:
         evolution.used("swipe_close", "closed", who=who, detail=detail)
     return True

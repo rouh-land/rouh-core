@@ -5269,103 +5269,6 @@ function clearBackBtn() {
   head.insertBefore(b, head.firstChild);
 }
 
-/* kept_menu: your kept screens, in the menu (the ones Keep keeps, `rouh/first_bright.py`). */
-
-/* A group of the menu's own, Kept, last on its rail of groups: the rail has room for it, so it
-   takes nothing from the Control room above it on a phone. The rail's own handler picks it, as it
-   picks every group (app/navgroups.js, by its data-group). */
-function clearKeptMenu() {
-  var rail = $('sbTabs'), groups = $('sbGo');
-  if (!rail || !groups) return;
-  var tab = $('navTab-kept'), panel = $('navGroup-kept');
-  var kept = clearOn('kept_menu') ? brightRead('rouh.brightKept', []).filter(function (/** @type {any} */ k) {
-    return k && k.p;
-  }).slice(0, 8) : [];
-  if (!kept.length) {
-    if (tab && tab.getAttribute('aria-selected') === 'true') {
-      var now = $('navTab-now');
-      if (now) /** @type {HTMLElement} */ (now).click();
-    }
-    if (tab) tab.remove();
-    if (panel) panel.remove();
-    return;
-  }
-  if (!tab) {
-    tab = el('button', 'sb-tab');
-    tab.id = 'navTab-kept';
-    tab.setAttribute('type', 'button');
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('data-group', 'kept');
-    tab.setAttribute('aria-controls', 'navGroup-kept');
-    tab.setAttribute('aria-selected', 'false');
-    tab.tabIndex = -1;
-    var glyph = gentleIcon('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z');
-    glyph.setAttribute('width', '20');
-    glyph.setAttribute('height', '20');
-    glyph.setAttribute('class', 'sb-tab-glyph');
-    tab.appendChild(glyph);
-    tab.appendChild(el('span', 'sb-tab-name', 'Kept'));
-    tab.title = 'The screens you kept with Keep';
-    rail.appendChild(tab);
-  }
-  if (!panel) {
-    panel = el('div', 'sb-does sb-group clear-kept');
-    panel.id = 'navGroup-kept';
-    panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('data-group', 'kept');
-    panel.setAttribute('aria-labelledby', 'navTab-kept');
-    if (tab.getAttribute('aria-selected') !== 'true') {
-      panel.setAttribute('data-off', '');
-      panel.setAttribute('inert', '');
-    }
-    groups.appendChild(panel);
-  }
-  var sig = JSON.stringify(kept);
-  if (panel.dataset.sig === sig) return;
-  panel.dataset.sig = sig;
-  panel.textContent = '';
-  kept.forEach(function (/** @type {any} */ k) {
-    var item = el('div', 'clear-kept-item');
-    var a = /** @type {HTMLAnchorElement} */ (el('a', 'sb-row sb-do clear-kept-row'));
-    a.href = String(k.p);
-    a.title = String(k.n || k.p);
-    a.appendChild(gentleIcon('M3 5h18v14H3z|M3 9h18'));
-    var words = el('span', 'clear-kept-words');
-    words.appendChild(el('span', 'sb-row-name', String(k.n || k.p)));
-    // Where it lives in the rest of the menu, when it has a row there.
-    var home = clearMenuRow(String(k.p));
-    if (home) words.appendChild(el('span', 'clear-kept-where', home.gname + ', ' + home.rname));
-    a.appendChild(words);
-    a.addEventListener('click', function (e) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-      e.preventDefault();
-      if (SB.size !== 'wide') sbSet(false);
-      goToAddress(String(k.p));
-      clearUsed('kept_menu', 'opened', String(k.n || k.p));
-    });
-    var x = el('button', 'clear-kept-x');
-    x.type = 'button';
-    x.setAttribute('aria-label', 'Stop keeping ' + String(k.n || k.p));
-    x.title = 'Stop keeping this screen';
-    x.appendChild(gentleIcon('M6 6l12 12M18 6L6 18'));
-    x.addEventListener('click', function () {
-      brightWrite('rouh.brightKept', brightRead('rouh.brightKept', []).filter(function (/** @type {any} */ o) {
-        return o && o.p !== k.p;
-      }));
-      clearKeptMenu();
-      try { brightHeads(); } catch (err) {}
-      var left = $('navGroup-kept');
-      var first = left ? left.querySelector('a') : null;
-      if (first) /** @type {HTMLElement} */ (first).focus();
-    });
-    item.appendChild(a);
-    item.appendChild(x);
-    /** @type {HTMLElement} */ (panel).appendChild(item);
-  });
-}
-window.addEventListener('storage', function (e) { if (e.key === 'rouh.brightKept') clearKeptMenu(); });
-try { clearKeptMenu(); } catch (err) {}
-
 /* swipe_close: pull a screen down to go back to the chat, on a phone. On a phone a screen is not
    closed by a cross (it has none there) but put aside for the chat by the button at the top right
    (#canvasToggle, "Back to the chat"), which keeps it open behind; the pull presses that. */
@@ -5524,7 +5427,6 @@ addrWhenShown(function (want, canvas, name) {
   window.setTimeout(function () {
     try { clearWhere(fromMenu); } catch (err) {}
     try { clearBackBtn(); } catch (err) {}
-    try { clearKeptMenu(); } catch (err) {}
     clearSoon();
   }, 120);
 });

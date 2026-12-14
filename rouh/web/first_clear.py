@@ -1,4 +1,4 @@
-"""Night 71's eight genes for somebody's first hours, over the web (`rouh/first_clear.py`).
+"""Night 71's seven genes for somebody's first hours, over the web (`rouh/first_clear.py`).
 
 ``POST /api/first-clear`` ``{switch, event, detail}``: one of them was used, as the page saw it.
 """

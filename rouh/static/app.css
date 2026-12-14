@@ -14382,9 +14382,8 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 @media (pointer: coarse) { .bright-undo-btn { min-height: 44px; } }
 
 /* Night 71 (`rouh/first_clear.py`): a word's meaning under it (plain_terms), where a screen is in
-   the menu (where_menu), Back to the screen before (screen_back), the kept screens at the top of the
-   menu (kept_menu), and Copy for help on an error notice (copy_error). The same quiet pills as
-   night 70's Link; on a touch screen each is a 44 px target. */
+   the menu (where_menu), Back to the screen before (screen_back), and Copy for help on an error notice
+   (copy_error). The same quiet pills as night 70's Link; on a touch screen each is a 44 px target. */
 .clear-term {
   appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
   cursor: help; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;
@@ -14411,20 +14410,6 @@ body.chat-free .crumb #incogBtn { display: none !important; }
 .clear-copy { margin-top: 8px; }
 @media (pointer: coarse) { .clear-where-btn, .clear-back, .clear-copy { min-height: 44px; } }
 @media (max-width: 520px) { .clear-back-name { max-width: 8em; } }
-/* The Kept group's rows are the menu's own rows (.sb-row); on a touch screen, 44 px each. */
-a.clear-kept-row { text-decoration: none; }
-.clear-kept-item { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.clear-kept-item > .clear-kept-row { flex: 1 1 auto; }
-.clear-kept-words { display: flex; flex-direction: column; min-width: 0; }
-.clear-kept-where { font-size: 11px; color: var(--dimmer, var(--dim)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.clear-kept-x {
-  appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer;
-}
-.clear-kept-x:hover { background: var(--panel-2); color: var(--text); }
-.clear-kept-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (pointer: coarse) { .clear-kept-x { width: 44px; height: 44px; } }
-@media (pointer: coarse) { .clear-kept-row { min-height: 44px; } }
 .clear-lit { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--panel-2); }
 @media (prefers-reduced-motion: reduce) { .clear-where-btn, .clear-back, .clear-copy { transition: none; } }
 
