@@ -14572,11 +14572,3 @@ html.cr-page .cr-page-tag {
   background: var(--creator); color: var(--creator-ink);
   font: 600 10px/14px system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap;
 }
-.cr-key {
-  display: flex; align-items: center; gap: 8px; margin: 4px 12px 8px;
-  font-size: 12px; line-height: 1.35; color: var(--dim);
-}
-.cr-key-swatch {
-  flex: none; width: 18px; height: 12px; border-radius: 3px;
-  outline: 2px solid var(--creator); outline-offset: -2px;
-}

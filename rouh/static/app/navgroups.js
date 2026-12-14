@@ -332,15 +332,6 @@ if (CM.on) {
   cmTag.setAttribute('aria-hidden', 'true');
   cmTag.textContent = 'Only on your Rouh, not on other people\'s';
   document.body.appendChild(cmTag);
-  // A phone has no pointer to rest, so the menu says once, above its links, what the purple means.
-  // Each group's list has it at its top, since only the group open is seen.
-  document.querySelectorAll('#sbGo > .sb-group').forEach(function (g) {
-    var cmKey = document.createElement('p');
-    cmKey.className = 'cr-key';
-    cmKey.innerHTML = '<span class="cr-key-swatch" aria-hidden="true"></span>';
-    cmKey.appendChild(document.createTextNode('Purple edge: only on your Rouh. Rouhs other people install never get it.'));
-    g.insertBefore(cmKey, g.firstChild);
-  });
   new MutationObserver(cmLater).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('popstate', cmLater);
   // An address changed by the page itself changes no markup at times: looked at once a second.
