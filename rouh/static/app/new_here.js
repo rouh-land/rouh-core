@@ -4682,64 +4682,15 @@ function brightUnsaved() {
   if (dirty) brightWrite('rouh.brightUnsaved', all);
 }
 
-/* screen_link: Link in the head of the screen beside the chat. */
-
 /* keep_screen (Keep in a screen's head, its screens at the top of Search) was taken out on
-   14 December 2026, rejected by the owner. What it kept on this device goes with it. */
+   14 December 2026, rejected by the owner. What it kept on this device goes with it. screen_link
+   (Link beside it, copying the screen's address) was taken out the same day, rejected too, and with
+   it the bar of buttons in a screen's head that held them. */
 try { localStorage.removeItem('rouh.brightKept'); } catch (err) { /* nothing kept */ }
 
 /** The address of a screen without the chat that was open beside it. @param {string} p */
 function brightBare(p) {
   return String(p || '').replace(/([?&])chat=[^&]*&?/, '$1').replace(/[?&]$/, '');
-}
-
-function brightHeads() {
-  var want = brightOn('screen_link');
-  var heads = document.querySelectorAll('.canvas-layer .run-head');
-  Array.prototype.forEach.call(heads, function (/** @type {HTMLElement} */ head) {
-    var x = head.querySelector(':scope > .layer-x');
-    var bar = /** @type {HTMLElement | null} */ (head.querySelector(':scope > .bright-head'));
-    if (!want || !x) { if (bar) bar.hidden = true; return; }
-    if (!bar) {
-      bar = el('span', 'bright-head');
-      if (brightOn('screen_link')) {
-        var link = el('button', 'bright-btn bright-link');
-        link.type = 'button';
-        link.title = 'Copy a link to this screen, to send to someone';
-        link.setAttribute('aria-label', 'Copy a link to this screen');
-        link.appendChild(gentleIcon('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1|M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'));
-        link.appendChild(el('span', 'bright-said', 'Link'));
-        link.addEventListener('click', brightLinkPress);
-        bar.appendChild(link);
-      }
-      head.insertBefore(bar, x);
-    }
-    bar.hidden = !BRIGHT_AT.canvas;
-  });
-}
-
-/** @param {Event} e */
-function brightLinkPress(e) {
-  var b = /** @type {HTMLElement} */ (e.currentTarget);
-  var p = brightBare(BRIGHT_AT.canvas);
-  if (!p) return;
-  var url = location.origin + p;
-  var said = b.querySelector('.bright-said');
-  /** @param {boolean} ok */
-  function done(ok) {
-    if (said) said.textContent = ok ? 'Copied' : 'Not copied';
-    b.setAttribute('aria-label', ok ? 'Link copied: ' + url : 'The link could not be copied: ' + url);
-    b.title = ok ? 'Copied: ' + url : 'Your browser did not let Rouh copy it. The link is ' + url;
-    if (ok) brightUsed('screen_link', 'copied', BRIGHT_AT.name || p);
-    window.setTimeout(function () {
-      if (said) said.textContent = 'Link';
-      b.setAttribute('aria-label', 'Copy a link to this screen');
-      b.title = 'Copy a link to this screen, to send to someone';
-    }, 2500);
-  }
-  try {
-    navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(brightCopyOld(url)); });
-  } catch (err) { done(brightCopyOld(url)); }
 }
 
 /** @param {string} text */
@@ -4879,7 +4830,6 @@ addrWhenShown(function (want, canvas, name) {
     places.unshift({ p: bare, n: name || bare, at: Date.now() });
     brightWrite('rouh.brightPlaces', places.slice(0, 12));
   }
-  window.setTimeout(brightHeads, 60);
   if (changed) brightSpot(canvas);
   [600, 1500, 3000].forEach(function (ms) { window.setTimeout(brightUnsaved, ms); });
 });

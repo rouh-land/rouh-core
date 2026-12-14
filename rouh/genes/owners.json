@@ -6860,26 +6860,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n70-screen-link": {
-   "name": "Copy a link to this screen",
-   "what": "Link in the head of a screen beside the chat copies its address, to send to whoever set Rouh up.",
-   "switch": "screen_link",
-   "signals": {
-    "events": {
-     "copied": "You pressed Link in the head of a screen and its address was copied"
-    }
-   },
-   "files": [
-    "rouh/first_bright.py",
-    "rouh/web/first_bright.py",
-    "rouh/static/app/new_here.js",
-    "rouh/static/app/address.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n70-recent-places": {
    "name": "Places you opened lately, in Search",
    "what": "Search, before anything is typed, lists the screens you opened lately on this device, under the latest chats.",
