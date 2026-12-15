@@ -32,12 +32,20 @@ def _off():
     return refuse("Free Chat is switched off in this Rouh.", 404)
 
 
+def _here(me) -> bool:
+    """Free Chat is on in this installation and, as a gene on trial, on for this organisation
+    (`genes.here`; 185-07, item 5: until 15 December 2026 it was only left out of the menu)."""
+    from rouh import genes
+
+    return freechat.enabled() and genes.here("free-chat", getattr(me, "org_id", None) or None)
+
+
 @only("GET")
 async def page(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return HttpResponseRedirect("/login?next=/free")
-    if not freechat.enabled():
+    if not await sync_to_async(_here)(me):
         return render(request, "rouh/free_off.html", status=404)
     chat = await sync_to_async(freechat.latest)(me.org_id, me.user_id)
     if not chat:
@@ -50,7 +58,7 @@ async def chats(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("sign in", 401)
-    if not freechat.enabled():
+    if not await sync_to_async(_here)(me):
         return _off()
     if request.method == "POST":
         if not body_of(request).get("start"):
@@ -71,7 +79,7 @@ async def account(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("sign in", 401)
-    if not freechat.enabled():
+    if not await sync_to_async(_here)(me):
         return _off()
     if request.method == "GET":
         return answer(await freechat.account(me.user_id, "status"))
@@ -88,8 +96,9 @@ async def one(request: HttpRequest, chat: str):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("sign in", 401)
-    if not freechat.enabled():
-        return _off()
+    if not await sync_to_async(_here)(me):
+        # Asked of every chat the page opens: where Free Chat is not on, no chat is a free chat.
+        return answer({"chat": chat, "free": False}) if request.method == "GET" else _off()
     if request.method == "POST":
         got = await sync_to_async(freechat.change)(me.org_id, me.user_id, chat, body_of(request))
     else:

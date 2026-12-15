@@ -132,6 +132,11 @@
 .pool-modes { margin: 0; padding: 10px 14px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 6px;
   background: var(--panel); min-width: 0; }
 .pool-modes legend { padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--text); }
+/* The one question about the usage bands (185-07, item 11), and its answer's line after. */
+.pool-usage h3 { margin: 0; font-size: 14px; }
+.pool-usage .one-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pool-usage .ctl, .pool-usage-line .ctl { min-height: 44px; }
+.pool-usage-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pool-modes legend .tc-info { margin-left: 8px; vertical-align: middle; }
 .pool-about { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); }
 .pool-about p { margin: 0; font-size: 13px; color: var(--text); }
