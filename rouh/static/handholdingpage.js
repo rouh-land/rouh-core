@@ -771,6 +771,12 @@
       draw();
       var again = $('hh-find-box');
       if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(at, at); } catch (e) { /* a search box may refuse */ } }
+      // The box goes to the top, so the results are under it rather than below the fold (search_stays).
+      var held = document.querySelector('#hh-path .hh-stays'), body = $('handholdingBody');
+      if (held && body && H.find.trim()) {
+        var gap = held.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        if (gap > 8) { body.scrollTop += gap; STAYS.top = body.scrollTop; }
+      }
     });
     // Enter opens the tip at the top of the results (`rouh/first_found.py`, guide_enter).
     box.addEventListener('keydown', function (e) {
@@ -786,7 +792,7 @@
     box.addEventListener('input', function () {
       if (!fon('search_stays') || STAYS.said) { return; }
       var body = $('handholdingBody');
-      if (body && body.scrollTop > 120 && H.find.trim()) {
+      if (body && body.scrollTop > STAYS.top + 200 && H.find.trim()) {
         STAYS.said = true;
         fused('search_stays', 'searched_again', H.find.trim().slice(0, 60));
       }
@@ -794,7 +800,7 @@
     wrap.appendChild(box);
     return wrap;
   }
-  var STAYS = { said: false };
+  var STAYS = { said: false, top: 0 };
 
   /** Where the person stands, above the stages (review 50, problem 346, Petar: "open up guide at the main page
       where you see a good overview of what has been completed and what not. Maybe some slightly different
