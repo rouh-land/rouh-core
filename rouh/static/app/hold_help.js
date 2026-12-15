@@ -121,13 +121,23 @@ function hitOf(t, own) {
       var said = shown && shown.length <= 40 ? shown : ownName(h);
       if (!said) return null;
       var tip = h.dataset.tipTouch || h.dataset.tip || h.getAttribute('title') || (label !== said ? label : '');
-      var say = tip && tip !== said ? tip : 'Rouh has no explanation of this one yet.';
+      var say = tip && saysMore(tip, said) ? tip : 'Rouh has no explanation of this one yet.';
       return { key: 'own:' + said.slice(0, 60), e: { name: said, say: say }, el: h };
     }
     // Words that are read, not pressed, are the browser's: selecting them, looking them up.
     if (h.matches('p, li, td, pre, code, blockquote, label')) return null;
   }
   return null;
+}
+/** Whether a control's own label says more than its name: "Settings, You" for You does not, so it is not
+    shown as if it were an explanation. @param {string} tip @param {string} name */
+function saysMore(tip, name) {
+  var own = /** @type {string[]} */ (String(name).toLowerCase().match(/[a-z0-9']+/g) || []);
+  var plain = ['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'it', 'is', 'this', 'settings', 'menu', 'open', 'opens', 'press', 'button'];
+  var extra = (/** @type {string[]} */ (String(tip).toLowerCase().match(/[a-z0-9']+/g) || [])).filter(function (w) {
+    return own.indexOf(w) < 0 && plain.indexOf(w) < 0;
+  });
+  return extra.length >= 3;
 }
 /** @param {HoldEntry} e */
 function lineOf(e) {
@@ -228,8 +238,9 @@ function show(hit, byKey) {
   helpShow(false);
   $('hlName').textContent = hit.e.name;
   $('hlSay').textContent = hit.e.say;
-  // On a (?) icon's card, and the first few times anywhere, the tip about holding.
-  /** @type {HTMLElement} */ ($('hlTip')).hidden = !(hit.el.closest('.help-spot, .page-what') || !S.learned && S.days.length < 2);
+  // The tip about holding only where it teaches: on a (?) icon's card, opened by a press. A card opened
+  // by holding something needs no tip to hold things (the owner, 15 December 2026: "It is post-factum").
+  /** @type {HTMLElement} */ ($('hlTip')).hidden = !hit.el.closest('.help-spot, .page-what');
   var more = /** @type {HTMLAnchorElement} */ ($('hlMore'));
   more.hidden = !hit.e.route;
   if (hit.e.route) {
@@ -765,6 +776,17 @@ drawCard();
 /** Whether hold for help is on: the older ways of helping step aside for it. */
 function holdHelpOn() { return S.on; }
 
-window.RouhHoldHelp = { on: S.on, explain: function (/** @type {Element} */ t) { var hit = hitOf(t, true); if (hit) show(hit, true); } };
+window.RouhHoldHelp = {
+  on: S.on,
+  explain: function (/** @type {Element} */ t) { var hit = hitOf(t, true); if (hit) show(hit, true); },
+  /* The owner's own words from Help texts (`helptextspage.js`), on the cards of this page at once;
+     every other page reads them from the server when it opens. */
+  words: function (/** @type {string} */ key, /** @type {{say?: string, line?: string}} */ got) {
+    var e = S.entries[key];
+    if (!e) return;
+    if (got.say) e.say = got.say;
+    if (got.line) e.line = got.line;
+  },
+};
 
 export { holdHelpOn };

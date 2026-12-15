@@ -754,6 +754,10 @@ urlpatterns = [
     path("api/first-help", first_help_web.used),
     path("api/help-spots", help_spots_web.act),
     path("api/hold-help", hold_help_web.act),
+    # Help texts: the owner's own words for each, and every correction (`rouh/web/hold_help.py`).
+    path("api/hold-help/texts", hold_help_web.texts),
+    path("api/hold-help/corrections", hold_help_web.corrections),
+    path("api/hold-help/export", hold_help_web.export),
     path("api/new-owner", new_owner_web.used),
     path("api/build-proof", build_proof_web.used),
     path("api/build-faster", build_faster_web.used),

@@ -1,0 +1,39 @@
+{
+  "id": "help-texts",
+  "name": "Help texts",
+  "title": "Help texts: every hold-for-help explanation by area, each editable by the owner and saved by itself, and every correction kept beside Rouh's own words, to download",
+  "aliases": [
+    "help texts",
+    "hold for help",
+    "explanations",
+    "clarifications",
+    "help cards",
+    "edit help",
+    "my corrections",
+    "tooltips"
+  ],
+  "group": "machine",
+  "route": "/anatomy/behaviour/help-texts",
+  "anatomy": {
+    "order": 61
+  },
+  "icon": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.7 9.6a2.4 2.4 0 0 1 4.6 1c0 1.6-2.3 2-2.3 3.4\"/><path d=\"M12 17h.01\"/>",
+  "attaches_to": [],
+  "maturity": "accepted",
+  "nav": {
+    "place": "none",
+    "opens": "address"
+  },
+  "touches": {
+    "permissions": [
+      "lets the owner change the words a hold-for-help card shows for everyone of the organisation, and keeps every change with the words before it and Rouh's own words, to read and download; nothing else is changed"
+    ],
+    "accounts": [],
+    "tables": [
+      "hold_help_text",
+      "hold_help_edit"
+    ],
+    "jobs": [],
+    "remove": "Revert the commit that added it (rouh/models/holdhelp.py and migration 0314, the texts, corrections and export addresses in rouh/web/hold_help.py and urls.py, helptextspage.js and helptextspage.css, the help-texts section in index.html and settingsPages in app/runs.js, and this manifest), and drop the tables hold_help_text and hold_help_edit. The hold cards then show Rouh's own words again."
+  }
+}

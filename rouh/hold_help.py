@@ -57,6 +57,11 @@ def _org(who) -> str | None:
     return (getattr(who, "org_id", None) or None) if who is not None else None
 
 
+def _orgkey(who) -> str:
+    """The organisation as its rows are keyed: "" for a person with none."""
+    return str(getattr(who, "org_id", "") or "")
+
+
 def on(who) -> bool:
     from . import switches
 
@@ -81,9 +86,28 @@ def registry() -> dict:
     return got
 
 
-def entries() -> dict[str, dict]:
+def own_words(org) -> dict[str, dict]:
+    """The organisation's own words over Rouh's: {key: {say, line}}, only what was changed."""
+    from .models import HoldHelpText
+
+    if org is None:
+        return {}
+    out: dict[str, dict] = {}
+    for key, say, line in HoldHelpText.objects.filter(org_id=str(org or "")).values_list("key", "say", "line"):
+        got = {}
+        if say.strip():
+            got["say"] = say.strip()
+        if line.strip():
+            got["line"] = line.strip()
+        if got:
+            out[key] = got
+    return out
+
+
+def entries(org=None) -> dict[str, dict]:
     """Every entry the page is handed: {key: {name, say, line, route, title, at, heading}}, with its Guide
-    lesson made into the lesson's address and title. One with no words is left out."""
+    lesson made into the lesson's address and title, and the organisation's own words (`org`, from the
+    Help texts page) over Rouh's. One with no words is left out."""
     from . import handholding
 
     try:
@@ -92,10 +116,17 @@ def entries() -> dict[str, dict]:
     except Exception:  # noqa: BLE001 - the help works without its Guide links
         log.exception("hold_help: the Guide's lessons could not be read")
         titles = {}
+    try:
+        mine = own_words(org)
+    except Exception:  # noqa: BLE001 - Rouh's own words still show
+        log.exception("hold_help: the organisation's own words could not be read")
+        mine = {}
     out: dict[str, dict] = {}
     for key, raw in (registry().get("entries") or {}).items():
         if not isinstance(raw, dict):
             continue
+        if key in mine:
+            raw = {**raw, **mine[key]}
         name, say = str(raw.get("name") or "").strip(), str(raw.get("say") or "").strip()
         if not name or not say:
             continue
@@ -177,7 +208,7 @@ def state(who) -> dict:
         held["first"] = time.time()
         _keep(who, held)
     mine = _owner(who)
-    return {"on": True, "entries": entries(), "learned": learned(held), "days": held["days"],
+    return {"on": True, "entries": entries(_orgkey(who)), "learned": learned(held), "days": held["days"],
             "reminded": held["reminded"], "lost": held["lost"], "practised": bool(held["practised"]),
             "first": held["first"], "gaps": list(GAPS), "need": LEARNED_DAYS,
             "owner": mine, "most": most(who) if mine else []}
@@ -237,7 +268,7 @@ def most(who, limit: int = 12) -> list[dict]:
     """The things held most, over everyone of the person's organisation: [{key, name, holds, people}]."""
     from .models import UserSetting
 
-    every = entries()
+    every = entries(_orgkey(who))
     total: dict[str, int] = {}
     people: dict[str, int] = {}
     for value in UserSetting.objects.filter(org_id=str(who.org_id or ""), name=NAME).values_list("value", flat=True):
@@ -267,6 +298,157 @@ def for_page(who) -> dict:
         return {"on": False}
 
 
+# --- the owner's own words: Help texts -----------------------------------------------------------
+
+#: Typing that saves itself while the same person changes the same words within this many seconds is
+#: one correction, not one for every pause.
+EDIT_JOIN = 600
+#: The longest words kept for an explanation and for its short line.
+SAY_MAX = 1200
+LINE_MAX = 200
+#: The areas the page groups the entries in, in this order (each entry's `area`).
+AREAS = (
+    ("menu", "The menu"),
+    ("chat", "The chat and its box"),
+    ("pictures", "Pictures"),
+    ("canvas", "The canvas and its pages"),
+    ("top", "The top bar, search and notices"),
+    ("runs", "Runs and Active"),
+    ("people", "Mail, messages and contacts"),
+    ("settings", "Settings and you"),
+    ("pages", "Pages from the menu"),
+    ("live", "Live and the live browser"),
+)
+
+
+def may_edit(who) -> bool:
+    """Only the owner changes what everyone of the organisation is shown."""
+    return who is not None and _owner(who)
+
+
+def _first(raw: dict) -> dict:
+    return raw.get("first") if isinstance(raw.get("first"), dict) else {}
+
+
+def texts(who) -> dict:
+    """The Help texts page: every entry, grouped by area, with Rouh's words, the owner's own where they
+    changed them, and Rouh's first words where Rouh rewrote them; and how many were corrected."""
+    from .models import HoldHelpEdit
+
+    org = _orgkey(who)
+    mine = own_words(org)
+    names = dict(AREAS)
+    groups: dict[str, list] = {a: [] for a, _ in AREAS}
+    for key, raw in sorted((registry().get("entries") or {}).items(), key=lambda kv: (str(kv[1].get("name") or "").lower(),
+                                                                                    str(kv[1].get("where") or ""))):
+        if not isinstance(raw, dict) or not str(raw.get("say") or "").strip():
+            continue
+        area = str(raw.get("area") or "pages")
+        row = {"key": key, "name": str(raw.get("name") or ""), "rouh": {"say": str(raw.get("say") or "")},
+               "yours": mine.get(key, {})}
+        if raw.get("where"):
+            row["where"] = str(raw["where"])
+        if raw.get("line"):
+            row["rouh"]["line"] = str(raw["line"])
+        if _first(raw):
+            row["first"] = _first(raw)
+        groups.setdefault(area, []).append(row)
+    edits = HoldHelpEdit.objects.filter(org_id=org)
+    return {"on": on(who), "may_edit": may_edit(who),
+            "areas": [{"id": a, "name": names.get(a, a), "entries": groups[a]} for a in groups if groups[a]],
+            "changed": len(mine), "corrections": edits.count(),
+            "keys": edits.values("key").distinct().count()}
+
+
+class Refused(Exception):
+    """Something the Help texts page may not do, in words for the person."""
+
+
+def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
+    """The owner's words for one entry's `say` or `line`; their correction is written down. Words equal
+    to Rouh's own (or `how` = `reset`) put Rouh's words back. Answers the entry's words now."""
+    from .models import HoldHelpEdit, HoldHelpText
+
+    if not may_edit(who):
+        raise Refused("Only the owner of this Rouh changes the help texts.")
+    raw = (registry().get("entries") or {}).get(key)
+    if not isinstance(raw, dict):
+        raise Refused("There is no help text by that name.")
+    if field not in ("say", "line") or (field == "line" and not raw.get("line")):
+        raise Refused("Only an explanation, or a short line where there is one, can be changed.")
+    rouh = str(raw.get(field) or "").strip()
+    words = re.sub(r"[ \t]+", " ", str(words or "")).strip()
+    if how == "reset":
+        words = rouh
+    if not words:
+        raise Refused("An explanation cannot be empty: put Rouh's words back instead.")
+    if len(words) > (SAY_MAX if field == "say" else LINE_MAX):
+        raise Refused(f"That is too long: at most {SAY_MAX if field == 'say' else LINE_MAX} letters.")
+    org, now = _orgkey(who), time.time()
+    row = HoldHelpText.objects.filter(org_id=org, key=key).first()
+    was = (getattr(row, field) if row else "") or rouh
+    if words == was:
+        return _now_words(org, key, raw)
+    mine = "" if words == rouh else words
+    if row is None:
+        row = HoldHelpText(org_id=org, key=key)
+    setattr(row, field, mine)
+    row.updated_at, row.updated_by = now, str(who.user_id)
+    if row.pk and not row.say and not row.line:
+        row.delete()
+    elif row.say or row.line:
+        row.save()
+    last = (HoldHelpEdit.objects.filter(org_id=org, key=key, field=field).order_by("-at").first())
+    if (last and last.user_id == str(who.user_id) and how == "typed" and last.how == "typed"
+            and now - last.at < EDIT_JOIN):
+        last.now, last.at = words, now
+        if last.now == last.was:
+            last.delete()
+        else:
+            last.save(update_fields=["now", "at"])
+    else:
+        HoldHelpEdit.objects.create(org_id=org, user_id=str(who.user_id), key=key, field=field, was=was, now=words,
+                                    rouh=rouh, first=str(_first(raw).get(field) or ""), how=how,
+                                    started_at=now, at=now)
+    from . import evolution
+
+    evolution.used(SWITCH, "edited", who=who, detail=key)
+    return _now_words(org, key, raw)
+
+
+def _now_words(org: str, key: str, raw: dict) -> dict:
+    yours = own_words(org).get(key, {})
+    return {"key": key, "yours": yours, "say": yours.get("say") or raw.get("say"),
+            "line": yours.get("line") or raw.get("line") or ""}
+
+
+def history(who, limit: int = 0) -> list[dict]:
+    """Every correction, newest first: {id, key, name, field, was, now, rouh, first, how, started_at, at, by}."""
+    from .models import HoldHelpEdit
+
+    every = registry().get("entries") or {}
+    rows = HoldHelpEdit.objects.filter(org_id=_orgkey(who)).order_by("-at", "-id")
+    if limit:
+        rows = rows[:limit]
+    return [{"id": r.id, "key": r.key, "name": str((every.get(r.key) or {}).get("name") or r.key),
+             "area": str((every.get(r.key) or {}).get("area") or ""), "field": r.field, "was": r.was,
+             "now": r.now, "rouh": r.rouh, "first": r.first, "how": r.how, "started_at": r.started_at,
+             "at": r.at, "by": r.user_id} for r in rows]
+
+
+def export(who) -> dict:
+    """Everything for analysis: each entry's first, Rouh's and the owner's words, and every correction."""
+    org = _orgkey(who)
+    mine = own_words(org)
+    out = []
+    for key, raw in sorted((registry().get("entries") or {}).items()):
+        if not isinstance(raw, dict):
+            continue
+        out.append({"key": key, "name": raw.get("name"), "area": raw.get("area"), "first": _first(raw),
+                    "rouh": {k: raw[k] for k in ("say", "line") if raw.get(k)}, "yours": mine.get(key, {})})
+    return {"exported_at": time.time(), "entries": out, "corrections": history(who)}
+
+
 # --- Rouh in the chat -----------------------------------------------------------------------------
 
 _WORD = re.compile(r"[a-z0-9]+")
@@ -275,14 +457,14 @@ _SMALL = {"the", "a", "an", "is", "what", "whats", "this", "that", "does", "do",
           "where", "which", "why", "there", "called", "about"}
 
 
-def answer(question: str, limit: int = 3) -> list[dict]:
+def answer(question: str, limit: int = 3, org=None) -> list[dict]:
     """The entries that best match a question such as "what's the Fork button?": [{name, say, route, title}].
     The words of the question are matched against each entry's name first, then its sentences."""
     words = [w for w in _WORD.findall(str(question or "").lower()) if w not in _SMALL]
     if not words:
         return []
     scored = []
-    for key, e in entries().items():
+    for key, e in entries(org).items():
         name = set(_WORD.findall(e["name"].lower())) | set(_WORD.findall(str(e.get("heading") or "").lower()))
         say = set(_WORD.findall(e["say"].lower()))
         hits = sum(3 for w in words if w in name) + sum(1 for w in words if w in say)
@@ -308,9 +490,55 @@ _CONTROL = re.compile(r"<(button|a|summary|select)\b([^>]*)>", re.I)
 _ID = re.compile(r"\bid=\"([^\"{}%]+)\"")
 
 
+#: The owner's two tests for every explanation, 15 December 2026: someone who reads only the words can say
+#: what they will find there, and the words say more than the name. These numbers are the floor a check can
+#: hold: at least this many words, and this many that are neither the name's nor small words.
+SAY_WORDS = 14
+SAY_NEW = 7
+LINE_WORDS = 4
+_PLAIN = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "it", "its", "is", "are", "you", "your",
+          "this", "that", "with", "here", "there", "from", "by", "at", "as", "be", "can", "rouh", "rouh's", "page",
+          "button", "menu", "settings", "opens", "open", "shows", "show", "list", "lists", "what", "which", "where"}
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", str(text or "").lower())
+
+
+# Names inside Rouh's code that no screen shows a person.
+INNER = ("anatomy",)
+
+
+def quality(key: str, e: dict) -> list[str]:
+    """What fails the owner's two tests in one entry, as far as a check can tell: too short, only its
+    name said again, a short line that is its name, no area, or a long dash."""
+    name, say, line = str(e.get("name") or ""), str(e.get("say") or ""), str(e.get("line") or "")
+    out = []
+    words = _words(say)
+    own = set(_words(name)) | set(_words(e.get("heading") or ""))
+    new = {w for w in words if w not in own and w not in _PLAIN}
+    if len(words) < SAY_WORDS:
+        out.append(f"{key}: its explanation has {len(words)} words; at least {SAY_WORDS} say what is there")
+    if len(new) < SAY_NEW:
+        out.append(f"{key}: its explanation says little beyond its name \"{name}\" ({len(new)} new words, at least {SAY_NEW})")
+    if line:
+        lw = _words(line)
+        if len(lw) < LINE_WORDS or not {w for w in lw if w not in own and w not in _PLAIN}:
+            out.append(f"{key}: its short line \"{line}\" only says its name again")
+    if str(e.get("area") or "") not in {a for a, _ in AREAS}:
+        out.append(f"{key}: no area of the Help texts page (one of {', '.join(a for a, _ in AREAS)})")
+    inner = [w for w in INNER if w in set(_words(say + " " + line))]
+    if inner:
+        out.append(f"{key}: says {', '.join(inner)}, a name no screen shows; use the name on the screen")
+    if "\u2014" in say + line or "\u2013" in say + line:
+        out.append(f"{key}: a long dash; use a plain hyphen or a comma")
+    return out
+
+
 def check(root: str | os.PathLike = ".") -> list[str]:
     """What has no entry: every button, link, summary and list box with an id in the main page's
-    template, and every gene with a navigation row. [] when everything is covered."""
+    template, every gene with a navigation row, every group of Settings; and every entry that fails the
+    owner's two tests as far as `quality` can tell. [] when everything is covered and written."""
     root = Path(root)
     try:
         data = json.loads((root / "rouh" / "hold_help.json").read_text(encoding="utf-8"))
@@ -351,6 +579,28 @@ def check(root: str | os.PathLike = ".") -> list[str]:
     for g in groups:
         if f"#navTab-{g}" not in covered:
             missing.append(f"the rail's group {g} has no entry with #navTab-{g} in rouh/hold_help.json")
+    # Settings' own groups, drawn in the navigation as #nav-anatomy-<group>.
+    try:
+        anatomy = re.findall(r'^\s*\("([\w-]+)", "[^"]+"\),', genes_src.split("ANATOMY: tuple", 1)[1].split(")\n)", 1)[0], re.M)
+    except (IndexError, NameError):
+        anatomy = []
+    for g in anatomy:
+        if f"#nav-anatomy-{g}" not in covered:
+            missing.append(f"Settings' group {g} has no entry with #nav-anatomy-{g} in rouh/hold_help.json")
+    shared: dict[str, list] = {}
+    for key, e in sorted((data.get("entries") or {}).items()):
+        if isinstance(e, dict):
+            missing.extend(quality(key, e))
+            shared.setdefault(str(e.get("name") or "").strip().lower(), []).append((key, str(e.get("where") or "").strip()))
+    # A name several controls share ("Cancel", "Close") is told apart on the Help texts page by where each sits.
+    for name, rows in sorted(shared.items()):
+        if len(rows) > 1:
+            wheres = [w for _, w in rows]
+            for key, w in rows:
+                if not w:
+                    missing.append(f"{key}: \"{name}\" names {len(rows)} controls; give it a `where`, a few words on where it sits")
+                elif wheres.count(w) > 1:
+                    missing.append(f"{key}: another \"{name}\" has the same `where` \"{w}\"")
     return missing
 
 
@@ -360,5 +610,6 @@ if __name__ == "__main__":  # python -m rouh.hold_help: the coverage check
     gaps = check(Path(__file__).resolve().parent.parent)
     for g in gaps:
         print("FAIL", g)
-    print(f"{len(gaps)} without an entry" if gaps else "Every control of the main page and every navigation row has an entry.")
+    print(f"{len(gaps)} without an entry, or not saying enough" if gaps
+          else "Every control of the main page and every navigation row has an entry that says what is there.")
     sys.exit(1 if gaps else 0)

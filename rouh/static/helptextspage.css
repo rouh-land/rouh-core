@@ -1,0 +1,108 @@
+/* Settings, Behaviour, Help texts (`helptextspage.js`, `rouh/hold_help.py`). Designed in
+   `designs/help-texts/` (full tier): one quiet list of areas, each opening into explanations that are
+   their own boxes, saved by themselves; and the owner's corrections beside Rouh's words. */
+
+#helpTextsBody { display: grid; gap: 0; min-width: 0; padding-bottom: 120px; }  /* room past the menu button that floats over the page's foot */
+.ht-head { margin: 0 0 14px; color: var(--dim); line-height: 1.5; }
+.ht-head b { color: var(--text); font-weight: 600; }
+.ht-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
+.ht-tab {
+  appearance: none; min-height: 44px; padding: 0 14px; border: 0; background: none; cursor: pointer;
+  color: var(--dim); font: inherit; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.ht-tab:hover { color: var(--text); }
+.ht-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.ht-tab .ht-n {
+  display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--text); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center;
+}
+.ht-tab .ht-n:empty { display: none; }
+.ht-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
+.ht-search {
+  flex: 1 1 240px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 14px;
+}
+.ht-only { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; color: var(--dim); font-size: 14px; }
+.ht-only input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.ht-say { margin: 0 0 12px; color: var(--dim); font-size: 13px; }
+.ht-say[hidden] { display: none; }
+.ht-areas { display: grid; gap: 10px; }
+.ht-area { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
+.ht-area > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  min-height: 52px; padding: 0 16px;
+}
+.ht-area > summary::-webkit-details-marker { display: none; }
+.ht-area > summary::before {
+  content: ""; align-self: center; margin-top: -3px; width: 8px; height: 8px; flex: none;
+  border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(-45deg); transition: transform .15s;
+}
+.ht-area[open] > summary::before { transform: rotate(45deg); margin-top: -6px; }
+.ht-area-name { font-weight: 600; font-size: 14px; }
+.ht-area-n { color: var(--dimmer); font-size: 13px; margin-left: auto; text-align: right; }
+.ht-list { list-style: none; margin: 0; padding: 0 16px 6px; display: grid; }
+.ht-entry { padding: 14px 0; border-top: 1px solid var(--line-soft); display: grid; gap: 6px; min-width: 0; }
+.ht-name { font-weight: 600; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.ht-mine { font-size: 12px; font-weight: 500; color: var(--accent); }
+.ht-mine[hidden] { display: none; }
+.ht-label { font-size: 12px; color: var(--dimmer); }
+.ht-where { font-size: 12px; font-weight: 400; color: var(--dim); }
+.ht-box {
+  width: 100%; min-height: 44px; resize: vertical; padding: 8px 10px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px;
+  line-height: 1.45; overflow: hidden;
+}
+.ht-box[readonly] { border-color: transparent; background: none; padding-left: 0; resize: none; }
+.ht-line { min-height: 40px; }
+.ht-kept { font-size: 13px; color: var(--dim); margin: 0; overflow-wrap: anywhere; }
+.ht-kept[hidden] { display: none; }
+.ht-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 12px; }
+.ht-row > .ht-state { grid-column: 2; }
+.ht-row > .ht-save { grid-column: 3; }
+.ht-row .ctl { width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
+.ht-row .ctl[hidden] { display: none; }
+/* Save now keeps its place while the row says something, so Put back never slides into it. */
+.ht-row:has(.ht-back:not([hidden])) .ht-save[hidden],
+.ht-row:has(.ht-state:not(:empty)) .ht-save[hidden] { display: inline-flex; visibility: hidden; }
+.ht-how { display: block; margin-top: 6px; }
+.ht-state { font-size: 13px; color: var(--dim); margin-left: auto; text-align: right; }
+.ht-state:empty { visibility: hidden; }
+.ht-state.ok { color: var(--good); }
+.ht-state.bad { color: var(--bad); }
+.ht-state.ok::before {
+  content: ""; display: inline-block; width: 5px; height: 9px; margin: 0 7px 2px 2px; vertical-align: middle;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg);
+}
+.ht-state.bad::before { content: "!\00a0"; font-weight: 700; }
+.ht-rouh { font-size: 13px; color: var(--dim); }
+.ht-rouh[hidden] { display: none; }
+.ht-rouh > summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
+.ht-rouh p { margin: 4px 0 0; }
+.ht-empty { padding: 18px 16px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--dim); display: grid; gap: 8px; justify-items: start; }
+.ht-empty b { color: var(--text); }
+.ht-empty .ctl { width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; margin-top: 4px; }
+
+.ht-sum { display: grid; gap: 8px; margin: 0 0 12px; }
+.ht-sum p { margin: 0; color: var(--dim); }
+.ht-dls { display: flex; flex-wrap: wrap; gap: 8px; }
+.ht-dl { width: auto; min-height: 44px; padding: 0 14px; text-decoration: none; color: var(--accent); display: inline-flex; font-size: 13px; }
+.ht-fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ht-fix { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 12px 16px; display: grid; gap: 6px; min-width: 0; }
+.ht-fix-top { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.ht-fix-top b { font-weight: 600; }
+.ht-fix-top span { font-size: 12.5px; color: var(--dimmer); }
+.ht-side { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 13.5px; line-height: 1.45; }
+.ht-who { font-size: 12px; color: var(--dimmer); }
+.ht-side del, .ht-side ins { text-decoration: none; overflow-wrap: anywhere; }
+.ht-was del, .ht-then del { color: var(--dim); }
+.ht-now ins { background: var(--accent-soft); border-radius: 3px; padding: 0 2px; color: var(--text); }
+.ht-first { font-size: 13px; color: var(--dim); }
+.ht-first > summary { cursor: pointer; }
+.ht-first p { margin: 4px 0 0; }
+
+@media (max-width: 480px) {
+  .ht-side { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ht-area-n { font-size: 12px; }
+  .ht-list { padding: 0 12px 6px; }
+  .ht-area > summary { padding: 0 12px; }
+}

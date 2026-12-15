@@ -9876,7 +9876,7 @@ function settingsPages(section) {
                 cloudflare: window.RouhCloudflare, keys: window.RouhKeys, slack: window.RouhSlack,
                 discord: (window.RouhChatApps || {}).discord, signal: (window.RouhChatApps || {}).signal,
                 whatsapp: (window.RouhChatApps || {}).whatsapp, imessage: (window.RouhChatApps || {}).imessage, hue: window.RouhHue, teams: window.RouhTeams, calls: window.RouhCalls, dreame: window.RouhDreame, devices: window.RouhDevices, mcp: window.RouhMcp, skills: window.RouhSkills,
-                'draft-edits': window.RouhDraftEdits,
+                'draft-edits': window.RouhDraftEdits, 'help-texts': window.RouhHelpTexts,
                 'gene-pool': window.RouhGenes, changes: window.RouhChanges, silos: window.RouhSilos,
                 stats: window.RouhStats, keeps: window.RouhKeeps, backups: window.RouhBackups, gates: window.RouhGates, permissions: window.RouhPermissions, offline: window.RouhOfflinePanel, 'this-rouh': window.RouhBirth,
                 account: window.RouhSignIn };

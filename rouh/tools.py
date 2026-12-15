@@ -19184,7 +19184,7 @@ class ToolRegistry:
         if who is not None and not await asyncio.to_thread(hold_help.on, who):
             return untrusted.ours("Hold for help is switched off on this Rouh (Hold anything for help, in "
                                   "Evolution, Mutations).")
-        found = await asyncio.to_thread(hold_help.answer, thing)
+        found = await asyncio.to_thread(hold_help.answer, thing, 3, None if who is None else str(getattr(who, "org_id", "") or ""))
         if not found:
             return untrusted.ours(f"Nothing on Rouh's screen is known by the words \"{thing[:80]}\". Ask the "
                                   "person what it says on the screen, or suggest they hold it to see.")

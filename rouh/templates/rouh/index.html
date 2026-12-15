@@ -215,6 +215,7 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "mcppage.css" %}">
 <link rel="stylesheet" href="{% asset "skillspage.css" %}">
 <link rel="stylesheet" href="{% asset "draftedits.css" %}">
+<link rel="stylesheet" href="{% asset "helptextspage.css" %}">
 <link rel="stylesheet" href="{% asset "silospage.css" %}">
 <link rel="stylesheet" href="{% asset "genespage.css" %}">
 <link rel="stylesheet" href="{% asset "servicespage.css" %}">
@@ -3705,7 +3706,7 @@ with {% asset %}, which gives it its hashed address.
               <div class="models-bar">
                 <label for="modelsBar">Only when the router is at least <b class="mono" id="modelsBarVal">90%</b> sure the message is easy</label>
                 <input type="range" id="modelsBar" min="50" max="100" step="1" value="90">
-                <button type="button" id="modelsBarService" class="ctl small" hidden>Use the service's</button>
+                <button type="button" id="modelsBarService" class="ctl small" hidden>Use the service's value</button>
               </div>
             </section>
             {% comment %} Which model each use of a model asks (`rouh/modeldefaults.py`).
@@ -3913,6 +3914,15 @@ with {% asset %}, which gives it its hashed address.
                  newest first: what Rouh wrote and what he sent. Read only. draftedits.js
                  draws it from /api/settings/draft-edits. {% endcomment %}
             <div id="draftEditsBody" class="hb-body" aria-busy="false"></div>
+          </div>
+          <div class="settings-section" data-section="help-texts" hidden>
+            {% comment %} Help texts (`rouh/hold_help.py`). The owner, 15 December 2026: "a page that
+                 lists every single clarification grouped and I want to be able to freely read and
+                 edit them and save either with a button or automatically ... remember the old
+                 sentences you wrote and save my corrections". Every hold-for-help explanation by
+                 area, each a box that saves by itself, and every correction beside Rouh's words.
+                 helptextspage.js draws it from /api/hold-help/texts. {% endcomment %}
+            <div id="helpTextsBody" aria-busy="false"></div>
           </div>
           <div class="settings-section" data-section="cloudflare" hidden>
             {% comment %} Cloudflare's API tokens, one a zone (`rouh/cloudflare.py`). Petar,
@@ -6340,6 +6350,7 @@ with {% asset %}, which gives it its hashed address.
 <script defer src="{% asset "mcppage.js" %}"></script>
 <script defer src="{% asset "skillspage.js" %}"></script>
 <script defer src="{% asset "draftedits.js" %}"></script>
+<script defer src="{% asset "helptextspage.js" %}"></script>
 <script defer src="{% asset "silospage.js" %}"></script>
 <script defer src="{% asset "genespage.js" %}"></script>
 <script defer src="{% asset "servicespage.js" %}"></script>

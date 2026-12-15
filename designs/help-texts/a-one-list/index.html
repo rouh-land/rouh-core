@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help texts</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --panel: #12161c; --panel-2: #171c24; --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #8d9aac; --dimmer: #7a8696;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94, 194, 255, 0.14);
+  --good: #57d9a3; --bad: #ff7a70;
+  --radius: 14px; --radius-s: 9px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f6f7f9; --panel: #ffffff; --panel-2: #f9fafb; --line: #d5dbe3; --line-soft: #e4e8ee;
+    --text: #141a22; --dim: #4d5967; --dimmer: #56616f;
+    --accent: #0a6fb8; --accent-ink: #ffffff; --accent-soft: rgba(10, 111, 184, 0.1);
+    --good: #11734a; --bad: #b3261e;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9; --panel: #ffffff; --panel-2: #f9fafb; --line: #d5dbe3; --line-soft: #e4e8ee;
+  --text: #141a22; --dim: #4d5967; --dimmer: #56616f;
+  --accent: #0a6fb8; --accent-ink: #ffffff; --accent-soft: rgba(10, 111, 184, 0.1);
+  --good: #11734a; --bad: #b3261e;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+button, input, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* A stand-in for the Settings page around the section: made-up data only. */
+.wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; }
+.crumb { color: var(--dim); font-size: 13px; margin: 0 0 4px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+
+/* ---- the section (the real one is rouh/static/helptextspage.css, prefix ht-) ---- */
+.ht-head { margin: 0 0 14px; color: var(--dim); }
+.ht-head b { color: var(--text); font-weight: 600; }
+.ht-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 14px; }
+.ht-tab { min-height: 44px; padding: 0 14px; border: 0; background: none; cursor: pointer; color: var(--dim);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ht-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.ht-tab .ht-n { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 12px; font-weight: 600; line-height: 20px; }
+.ht-tab .ht-n:empty { display: none; }
+.ht-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; }
+.ht-search { flex: 1 1 240px; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--panel); }
+.ht-only { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; color: var(--dim); }
+.ht-only input { width: 18px; height: 18px; accent-color: var(--accent); }
+.ht-say { margin: 0 0 12px; color: var(--dim); }
+.ht-areas { display: grid; gap: 10px; }
+.ht-area { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.ht-area > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  min-height: 52px; padding: 0 16px; }
+.ht-area > summary::-webkit-details-marker { display: none; }
+.ht-area > summary::before { content: ""; align-self: center; margin-top: -3px; width: 8px; height: 8px; border-right: 2px solid var(--dim);
+  border-bottom: 2px solid var(--dim); transform: rotate(-45deg); transition: transform .15s; flex: none; }
+.ht-area[open] > summary::before { transform: rotate(45deg); margin-top: -6px; }
+.ht-area-name { font-weight: 600; }
+.ht-area-n { color: var(--dimmer); font-size: 13px; margin-left: auto; text-align: right; }
+.ht-list { list-style: none; margin: 0; padding: 0 16px 6px; display: grid; }
+.ht-entry { padding: 14px 0; border-top: 1px solid var(--line-soft); display: grid; gap: 6px; min-width: 0; }
+.ht-name { font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.ht-mine { font-size: 12px; font-weight: 500; color: var(--accent); }
+.ht-label { font-size: 12px; color: var(--dimmer); }
+.ht-box { width: 100%; min-height: 44px; resize: vertical; padding: 8px 10px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--panel-2); line-height: 1.45; overflow: hidden; }
+.ht-box[readonly] { border-color: transparent; background: none; padding-left: 0; resize: none; }
+.ht-line { min-height: 40px; }
+.ht-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ht-state { font-size: 13px; color: var(--dimmer); margin-left: auto; text-align: right; }
+.ht-state:empty { display: none; }
+.ht-kept { font-size: 13px; color: var(--dim); margin: 0; }
+.ht-kept[hidden] { display: none; }
+.ht-state.ok { color: var(--good); }
+.ht-state.bad { color: var(--bad); }
+.ht-state.ok::before { content: ""; display: inline-block; width: 5px; height: 9px; margin: 0 7px 2px 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); vertical-align: middle; }
+.ht-state.bad::before { content: "!\00a0"; font-weight: 700; }
+.ctl { min-height: 44px; padding: 0 14px; border-radius: var(--radius-s); border: 1px solid var(--line);
+  background: var(--panel-2); cursor: pointer; }
+.ctl:hover:not(:disabled) { border-color: var(--dim); }
+.ctl:disabled { opacity: .45; cursor: default; }
+.ctl.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.ctl.link { border-color: transparent; background: none; color: var(--accent); padding: 0 6px; }
+.ht-rouh { font-size: 13px; color: var(--dim); }
+.ht-rouh > summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
+.ht-rouh p { margin: 4px 0 0; }
+.ht-empty { padding: 18px 16px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--dim); }
+.ht-empty b { display: block; color: var(--text); margin-bottom: 2px; }
+
+/* Your corrections */
+.ht-sum { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px; }
+.ht-sum { display: grid; }
+.ht-sum p { margin: 0; }
+.ht-dls { display: flex; flex-wrap: wrap; gap: 8px; }
+.ht-fixes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ht-fix { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 12px 16px; display: grid; gap: 6px; min-width: 0; }
+.ht-fix-top { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.ht-fix-top b { font-weight: 600; }
+.ht-fix-top span { font-size: 12.5px; color: var(--dimmer); }
+.ht-side { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 13.5px; line-height: 1.45; }
+.ht-who { font-size: 12px; color: var(--dimmer); }
+.ht-side del, .ht-side ins { text-decoration: none; overflow-wrap: anywhere; }
+.ht-was del, .ht-then del { color: var(--dim); }
+.ht-now ins { background: var(--accent-soft); border-radius: 3px; padding: 0 2px; }
+.ht-first { font-size: 13px; color: var(--dim); }
+.ht-first > summary { cursor: pointer; }
+@media (max-width: 480px) {
+  .ht-side { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ht-area-n { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="crumb">Settings &rsaquo; Behaviour</p>
+  <h1>Help texts</h1>
+  <section id="ht" aria-labelledby="htTitle">
+    <h2 id="htTitle" hidden>Help texts</h2>
+    <p class="ht-head" id="htHead"></p>
+    <div class="ht-tabs" role="tablist" aria-label="Help texts">
+      <button class="ht-tab" role="tab" id="htTabTexts" aria-selected="true" aria-controls="htTexts" type="button">Texts</button>
+      <button class="ht-tab" role="tab" id="htTabFixes" aria-selected="false" aria-controls="htFixes" type="button">Your corrections<span class="ht-n" id="htFixN"></span></button>
+    </div>
+    <div id="htTexts" role="tabpanel" aria-labelledby="htTabTexts">
+      <div class="ht-tools">
+        <label class="ht-search-l" for="htSearch" hidden>Find a help text</label>
+        <input class="ht-search" id="htSearch" type="search" placeholder="Find a help text, by name or words" autocomplete="off">
+        <label class="ht-only"><input type="checkbox" id="htOnly"> Changed by you</label>
+      </div>
+      <p class="ht-say" id="htSay" role="status"></p>
+      <div class="ht-areas" id="htAreas"></div>
+    </div>
+    <div id="htFixes" role="tabpanel" aria-labelledby="htTabFixes" hidden></div>
+  </section>
+</div>
+<script>
+/* Made-up data, in the shape GET /api/hold-help/texts gives. */
+var DATA = {
+  may_edit: true,
+  areas: [
+    { id: 'menu', name: 'The menu', entries: [
+      { key: 'anatomy:you', name: 'You', rouh: { say: 'Opens your own page of settings: About You (name, nickname, pronouns and your contact card), Your account (the email you sign in with, passkeys, a backup password and signing out), Location and time zone, and Silos.' },
+        first: { say: 'Settings, You' }, yours: {} },
+      { key: 'nav:decisions', name: 'Decisions', rouh: { say: 'Lists every question that waits for your answer, each with the choices and Rouh’s pick. Answer one and the work it held carries on.' }, yours: {} },
+      { key: 'group:now', name: 'Now', rouh: { say: 'Shows what is happening today: your schedule, the decisions that wait on you, your mail and what Rouh is doing for you at the moment.', line: 'Today: schedule, decisions, mail and work in progress.' }, yours: {} },
+    ] },
+    { id: 'chat', name: 'The chat and its box', entries: [
+      { key: 's1-send', name: 'Send', rouh: { say: 'Sends what you typed, with any files attached, to Rouh in this chat. Enter does the same; Shift+Enter starts a new line instead.' }, yours: { say: 'Sends your message and attached files to Rouh. Enter sends; Shift+Enter makes a new line.' } },
+      { key: 's1-dictate', name: 'Dictate', rouh: { say: 'Turns what you say into text in the box, without sending it, so you can read and change it first. Press again to stop listening.' }, yours: {} },
+      { key: 's1-fork', name: 'Fork this chat', rouh: { say: 'Starts a new chat that knows everything said here so far, so you can try another direction without changing this one. A line links the two.' }, yours: {} },
+    ] },
+    { id: 'settings', name: 'Settings and you', entries: [
+      { key: 's1-sign-out', name: 'Sign out', rouh: { say: 'Signs you out of Rouh in this browser and deletes the offline copy kept on this device. You need your email and password or passkey to come back.' }, yours: {} },
+      { key: 's2-profile-save', name: 'Save', rouh: { say: 'Keeps the name, nickname and pronouns you typed, so Rouh addresses you by them from the next message on.' }, yours: {} },
+    ] },
+  ],
+  corrections: [
+    { key: 's1-send', name: 'Send', area: 'The chat and its box', field: 'say', at: 1765800000, how: 'typed',
+      was: 'Sends what you typed, with any files attached, to Rouh in this chat. Enter does the same; Shift+Enter starts a new line instead.',
+      now: 'Sends your message and attached files to Rouh. Enter sends; Shift+Enter makes a new line.',
+      first: 'Sends your message.', rouh: 'Sends what you typed, with any files attached, to Rouh in this chat. Enter does the same; Shift+Enter starts a new line instead.' },
+    { key: 's1-send', name: 'Send', area: 'The chat and its box', field: 'say', at: 1765810000, how: 'typed',
+      was: 'Sends your message and attached files to Rouh. Enter sends; Shift+Enter makes a new line.',
+      now: 'Sends your message and any attached files to Rouh. Enter sends; Shift+Enter makes a new line.',
+      first: 'Sends your message.', rouh: 'Sends what you typed, with any files attached, to Rouh in this chat. Enter does the same; Shift+Enter starts a new line instead.' },
+  ],
+};
+var ST = { tab: 'texts', q: '', only: false, open: {}, offline: false };
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function words(e, f) { return (e.yours && e.yours[f || 'say']) || e.rouh[f || 'say'] || ''; }
+function every() { var out = []; DATA.areas.forEach(function (a) { a.entries.forEach(function (e) { out.push(e); }); }); return out; }
+function changed(e) { return !!(e.yours && (e.yours.say || e.yours.line)); }
+function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+function head() {
+  var all = every(), mine = all.filter(changed).length;
+  var h = $('htHead'); h.textContent = '';
+  h.appendChild(el('b', null, plural(all.length, 'help text', 'help texts')));
+  h.appendChild(document.createTextNode(' in ' + DATA.areas.length + ' areas: the words a card shows when you hold a button, a menu row or a page name. '));
+  h.appendChild(document.createTextNode(DATA.may_edit ? (mine ? 'You changed ' + plural(mine, 'of them', 'of them') + '. ' : 'You have changed none yet. ') + 'Edit any of them: it saves by itself.'
+    : 'Only the owner of this Rouh changes these words.'));
+  $('htFixN').textContent = DATA.corrections.length ? String(DATA.corrections.length) : '';
+  $('htFixN').setAttribute('aria-label', plural(DATA.corrections.length, 'correction', 'corrections'));
+}
+
+function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+
+function entryRow(e) {
+  var li = el('li', 'ht-entry');
+  var name = el('div', 'ht-name', e.name);
+  var mark = el('span', 'ht-mine', 'Your words'); mark.hidden = !changed(e); name.appendChild(mark);
+  li.appendChild(name);
+  var eds = [];
+  [['say', 'What a hold on ' + e.name + ' says']].concat(e.rouh.line ? [['line', 'Its short line']] : []).forEach(function (f) {
+    if (f[0] === 'line') li.appendChild(el('div', 'ht-label', 'Short line, shown when the pointer rests on it'));
+    var t = el('textarea', 'ht-box' + (f[0] === 'line' ? ' ht-line' : ''));
+    t.value = words(e, f[0]); t.rows = f[0] === 'line' ? 1 : 2;
+    t.setAttribute('aria-label', f[1]); t.readOnly = !DATA.may_edit;
+    li.appendChild(t);
+    eds.push({ f: f[0], box: t, saved: t.value, timer: 0 });
+  });
+  var kept = el('p', 'ht-kept'); kept.hidden = true; li.appendChild(kept);
+  var fold = el('details', 'ht-rouh'); fold.appendChild(el('summary', null, 'Rouh’s words')); fold.appendChild(el('p', null, e.rouh.say));
+  if (e.rouh.line) fold.appendChild(el('p', null, 'Short line: ' + e.rouh.line));
+  fold.hidden = !changed(e);
+  if (!DATA.may_edit) { li.appendChild(fold); requestAnimationFrame(function () { eds.forEach(function (x) { grow(x.box); }); }); return li; }
+  var row = el('div', 'ht-row');
+  var state = el('span', 'ht-state', ''); state.setAttribute('role', 'status');
+  var back = el('button', 'ctl link', 'Put back Rouh’s words'); back.type = 'button'; back.hidden = !changed(e);
+  var save = el('button', 'ctl primary', 'Save'); save.type = 'button'; save.hidden = true;
+  row.appendChild(back); row.appendChild(state); row.appendChild(save);
+  li.appendChild(row); li.appendChild(fold);
+  function dirty() { return eds.some(function (x) { return x.box.value.trim() !== x.saved; }); }
+  function said(c, w) { state.className = 'ht-state' + (c ? ' ' + c : ''); state.textContent = w; }
+  function after() { mark.hidden = back.hidden = fold.hidden = !changed(e); save.hidden = !dirty(); head(); }
+  function go(x, how) {
+    clearTimeout(x.timer);
+    var v = how === 'reset' ? e.rouh[x.f] : x.box.value.trim();
+    if (how !== 'reset' && v === x.saved) return;
+    if (!v) {
+      said('bad', 'Not saved: an explanation cannot be empty.');
+      kept.hidden = false; kept.textContent = 'Kept for now: ' + x.saved;
+      save.hidden = false; return;
+    }
+    kept.hidden = true;
+    said('', 'Saving…');
+    setTimeout(function () {
+      if (ST.offline) { said('bad', 'Not saved: Rouh could not be reached. Your words are still here; press Save to try again.'); save.hidden = false; return; }
+      e.yours = e.yours || {};
+      if (v === e.rouh[x.f]) delete e.yours[x.f]; else e.yours[x.f] = v;
+      DATA.corrections.unshift({ key: e.key, name: e.name, area: '', field: x.f, at: Date.now() / 1000, how: how || 'typed', was: x.saved, now: v, rouh: e.rouh[x.f] });
+      x.saved = v; x.box.value = v; grow(x.box);
+      said('ok', how === 'reset' ? 'Rouh’s words are back, on the card now' : 'Saved, on the card now'); after();
+    }, 300);
+  }
+  eds.forEach(function (x) {
+    x.box.addEventListener('input', function () { grow(x.box); save.hidden = !dirty(); said('', dirty() ? 'Not saved yet. Ctrl+Enter saves now.' : ''); clearTimeout(x.timer); x.timer = setTimeout(function () { go(x); }, 1500); });
+    x.box.addEventListener('blur', function () { if (x.box.value.trim() !== x.saved) go(x); });
+    x.box.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); eds.forEach(function (y) { go(y); }); } });
+  });
+  save.addEventListener('click', function () { eds.forEach(function (y) { go(y); }); });
+  back.addEventListener('click', function () { eds.forEach(function (y) { if (e.yours && e.yours[y.f]) go(y, 'reset'); }); });
+  requestAnimationFrame(function () { eds.forEach(function (x) { grow(x.box); }); });
+  return li;
+}
+
+function group(id, title, rows, total, open) {
+  var d = el('details', 'ht-area');
+  d.open = open;
+  d.addEventListener('toggle', function () { if (!ST.q && !ST.only) ST.open[id] = d.open; if (d.open) d.querySelectorAll('textarea').forEach(grow); });
+  var s = el('summary');
+  s.appendChild(el('span', 'ht-area-name', title));
+  s.appendChild(el('span', 'ht-area-n', total));
+  d.appendChild(s);
+  var list = el('ul', 'ht-list');
+  rows.forEach(function (e) { list.appendChild(entryRow(e)); });
+  d.appendChild(list);
+  return d;
+}
+
+function texts() {
+  var box = $('htAreas'); box.textContent = '';
+  var q = ST.q.toLowerCase(), found = 0, named = [];
+  // Names first: a search for "You" finds the thing called You, not every text with "you" in it.
+  if (q) every().forEach(function (e) { if ((!ST.only || changed(e)) && e.name.toLowerCase().indexOf(q) >= 0) named.push(e); });
+  named.sort(function (a, b) { return (a.name.toLowerCase() === q ? 0 : 1) - (b.name.toLowerCase() === q ? 0 : 1); });
+  if (named.length) { found += named.length; box.appendChild(group('named', 'Named “' + ST.q + '”', named, plural(named.length, 'text', 'texts'), true)); }
+  DATA.areas.forEach(function (a) {
+    var rows = a.entries.filter(function (e) {
+      if (ST.only && !changed(e)) return false;
+      if (named.indexOf(e) >= 0) return false;
+      return !q || (words(e, 'say') + ' ' + words(e, 'line')).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!rows.length) return;
+    found += rows.length;
+    var mine = a.entries.filter(changed).length;
+    var total = (q || ST.only ? rows.length + ' of ' : '') + plural(a.entries.length, 'text', 'texts') + (mine ? ', ' + mine + ' yours' : '');
+    box.appendChild(group(a.id, a.name, rows, total, !!((ST.only && !q) || ST.open[a.id] || (q && !named.length))));
+  });
+  var say = $('htSay');
+  say.textContent = q || ST.only ? (found ? (named.length ? plural(named.length, 'name matches', 'names match') + (found > named.length ? ', and ' + plural(found - named.length, 'more text has', 'more texts have') + ' those words.' : '.') : plural(found, 'help text has', 'help texts have') + (q ? ' those words.' : ' your words.')) : '') : '';
+  say.hidden = !say.textContent;
+  if (!found) {
+    var empty = el('div', 'ht-empty');
+    empty.appendChild(el('b', null, ST.only && !q ? 'You have changed none yet.' : 'No help text has those words.'));
+    var clear = el('button', 'ctl', 'Show all help texts'); clear.type = 'button';
+    clear.addEventListener('click', function () { ST.q = ''; ST.only = false; $('htSearch').value = ''; $('htOnly').checked = false; texts(); });
+    empty.appendChild(clear);
+    box.appendChild(empty);
+  }
+}
+
+function fixes() {
+  var box = $('htFixes'); box.textContent = '';
+  var sum = el('div', 'ht-sum');
+  var keys = {}; DATA.corrections.forEach(function (c) { keys[c.key] = 1; });
+  sum.appendChild(el('p', null, DATA.corrections.length ? plural(DATA.corrections.length, 'correction', 'corrections') + ' on ' + plural(Object.keys(keys).length, 'help text', 'help texts') + ', newest first.' : 'Nothing corrected yet. Download keeps Rouh’s words for every text.'));
+  var dls = el('div', 'ht-dls');
+  ['Download all (JSON)', 'Corrections as a spreadsheet (CSV)'].forEach(function (w) {
+    var a = el('a', 'ctl', w); a.href = '#'; a.style.display = 'inline-flex'; a.style.alignItems = 'center'; a.style.textDecoration = 'none'; dls.appendChild(a);
+  });
+  sum.appendChild(dls);
+  box.appendChild(sum);
+  if (!DATA.corrections.length) {
+    var empty = el('div', 'ht-empty');
+    empty.appendChild(el('b', null, 'No corrections yet.'));
+    empty.appendChild(document.createTextNode('Change any help text under Texts and it is kept here, with Rouh’s words beside yours.'));
+    box.appendChild(empty);
+    return;
+  }
+  var list = el('ol', 'ht-fixes');
+  DATA.corrections.sort(function (a, b) { return b.at - a.at; });
+  DATA.corrections.forEach(function (c) {
+    var li = el('li', 'ht-fix');
+    var top = el('div', 'ht-fix-top');
+    top.appendChild(el('b', null, c.name + (c.field === 'line' ? ', short line' : '')));
+    top.appendChild(el('span', null, (c.area ? c.area + ' · ' : '') + new Date(c.at * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+    li.appendChild(top);
+    function side(cls, who, text, tag) { var d = el('div', 'ht-side ' + cls); d.appendChild(el('span', 'ht-who', who)); d.appendChild(el(tag, null, text)); li.appendChild(d); }
+    if (c.rouh && c.rouh !== c.was) side('ht-then', 'Rouh’s words', c.rouh, 'del');
+    side('ht-was', c.rouh === c.was ? 'Rouh’s words' : 'Before', c.was, 'del');
+    side('ht-now', c.how === 'reset' ? 'Back to' : 'You wrote', c.now, 'ins');
+    if (c.first) { var f = el('details', 'ht-first'); f.appendChild(el('summary', null, 'Rouh’s first words, before its own rewrite')); f.appendChild(el('p', null, c.first)); li.appendChild(f); }
+    list.appendChild(li);
+  });
+  box.appendChild(list);
+}
+
+function tab(which) {
+  ST.tab = which;
+  $('htTabTexts').setAttribute('aria-selected', which === 'texts' ? 'true' : 'false');
+  $('htTabFixes').setAttribute('aria-selected', which === 'fixes' ? 'true' : 'false');
+  $('htTexts').hidden = which !== 'texts';
+  $('htFixes').hidden = which !== 'fixes';
+  if (which === 'fixes') fixes(); else texts();
+}
+$('htTabTexts').addEventListener('click', function () { tab('texts'); });
+$('htTabFixes').addEventListener('click', function () { tab('fixes'); });
+$('htSearch').addEventListener('input', function () { ST.q = this.value.trim(); texts(); });
+$('htOnly').addEventListener('change', function () { ST.only = this.checked; texts(); });
+/* For the state shots: ?offline makes every save fail, ?reader is someone who is not the owner, ?none has no corrections. */
+if (/offline/.test(location.search)) ST.offline = true;
+if (/reader/.test(location.search)) { DATA.may_edit = false; $('htTabFixes').firstChild.textContent = 'Corrections'; $('htOnly').parentNode.lastChild.textContent = ' Changed by the owner'; }
+if (/none/.test(location.search)) { DATA.corrections = []; every().forEach(function (e) { e.yours = {}; }); }
+head(); tab('texts');
+/* Hold for help switched off: the cards show nothing until it is on again. */
+if (/off/.test(location.search)) { var off = el('p', 'ht-say', 'Hold for help is switched off on this Rouh, so no card shows these words until it is on again.'); $('htHead').after(off); }
+</script>
+</body>
+</html>

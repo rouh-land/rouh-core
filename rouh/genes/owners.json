@@ -4347,7 +4347,8 @@
      "help_opened": "You opened Help in the navigation",
      "practised": "You held the practice button in Help or in the first run",
      "reminder_closed": "You closed the reminder that you can hold anything for help",
-     "explain": "You pressed ? to have the next thing you click explained"
+     "explain": "You pressed ? to have the next thing you click explained",
+     "edited": "You changed the words of a help text on the Help texts page"
     },
     "runs": {
      "reminded": "Rouh reminded you, in one small line, that you can hold anything for help",
@@ -7483,6 +7484,14 @@
     "rouh/web/views.py",
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py"
+   ]
+  },
+  "help-texts": {
+   "files": [
+    "rouh/models/holdhelp.py",
+    "rouh/migrations/0314_hold_help_texts.py",
+    "rouh/static/helptextspage.*",
+    "designs/help-texts/**"
    ]
   }
  }
