@@ -15887,6 +15887,8 @@ function memoryDrawn() {
   });
   // With My rules on and none made yet, the line under My rules has said so and how to add one.
   if (!any && !(MEMORY.mine && !d.rows.some(ruleMine))) body.appendChild(el('p', 'settings-note rules-none', 'No rule matches.'));
+  // Where the built-in rules come from: rouh.land on a Connected Rouh, nowhere on an Independent one (185-07).
+  if (d.defaults_said && !alone) body.appendChild(el('p', 'settings-note rules-from', d.defaults_said));
   if (scroller) scroller.scrollTop = top;
   memorySpy();
 }

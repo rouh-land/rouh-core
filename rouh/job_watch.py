@@ -207,6 +207,13 @@ def _rule_defaults(now: float) -> dict:
     from .config import config
 
     title = "Rouh's shared rules from rouh.land"
+    try:
+        from . import code_update
+
+        if code_update.on_its_own():
+            return _entry("rules.defaults", title, None, "this Rouh is Independent: it fetches nothing from rouh.land")
+    except Exception:  # noqa: BLE001 - checked as for a Connected Rouh
+        log.exception("whether this Rouh is Independent could not be told")
     url = getattr(config, "rule_defaults_url", "") or ""
     if not url:
         return _entry("rules.defaults", title, None, "no address is set (ROUH_RULE_DEFAULTS_URL is empty)")

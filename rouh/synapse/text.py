@@ -209,7 +209,7 @@ def question_stems(text: str) -> set:
 
 #: Words too common to tell one claim from another.
 _COMMON = {"that", "this", "with", "from", "have", "what", "which", "when", "where", "about", "does", "were",
-           "been", "will", "they", "them", "their", "there", "into", "than", "then", "also", "only", "petar",
+           "been", "will", "they", "them", "their", "there", "into", "than", "then", "also", "only",
            "rouh"}
 
 

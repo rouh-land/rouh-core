@@ -751,12 +751,29 @@ def tick(cfg=None) -> None:
     from . import modeldefaults, modelstandard
 
     cfg = cfg or _config
-    if modelstandard.due():
+    # An Independent Rouh (`code_update.on_its_own`) asks rouh.land for nothing by itself: it keeps the
+    # standard built in, or the last one it fetched while Connected, and sends no counts (15 December 2026,
+    # task 185, step 185-07).
+    alone = _on_its_own()
+    if not alone and modelstandard.due():
         before = modelstandard.current().get("revision")
         modelstandard.fetch(cfg)
         if modelstandard.current().get("revision") != before:
             modeldefaults.publish_merge_pick(None, cfg)
     settle()
+    if alone:
+        return
     for org in orgs():
         if due(org):
             send(org, cfg)
+
+
+def _on_its_own() -> bool:
+    """Whether this Rouh chose Independent (no rouh.land). Never raises: one that cannot tell is not."""
+    try:
+        from . import code_update
+
+        return code_update.on_its_own()
+    except Exception:  # noqa: BLE001 - as before
+        log.exception("whether this Rouh is Independent could not be told")
+        return False

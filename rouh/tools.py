@@ -3971,7 +3971,7 @@ class ToolRegistry:
         self._own(
             "music",
             "‹Owner›'s Spotify (Premium), played on any Spotify Connect speaker on the account; the home speaker is called "
-            "\"Rouh\" (the Raspberry Pi behind the projector, its sound through the projector). Changes happen at once and "
+            "\"Rouh\" (a small computer that plays through the room's speakers). Changes happen at once and "
             "need no confirmation; say back only what changed, in a few words. status: what is playing, where, and every "
             "speaker. play: with query (and kind track, album, artist or playlist), find it and play it; for a mood or a "
             "genre ('something calm', 'jazz for dinner') use kind playlist, which tries ‹his› own playlists first, then "
@@ -4013,7 +4013,7 @@ class ToolRegistry:
         # debugs the robot with. Only the layout of his own wall: changed at once, said back in a few words.
         self._own(
             "projector",
-            "How ‹Owner›'s projector wall (the Raspberry Pi behind the projector, showing the Robot chat) is laid "
+            "How ‹Owner›'s projector wall (a small computer that shows Rouh on a projector) is laid "
             "out. Changes happen at once and need no confirmation; say back only what changed. show_orb / "
             "hide_orb: the orb on the wall on or off. live_on: the live view of the voice (the status of every "
             "part of the robot's voice and of Rouh top left, the orb small top right, the chat of every turn with "
@@ -18254,7 +18254,7 @@ class ToolRegistry:
         # `rouh bluetooth`). Like the lights: done at once, and the answer is one sentence to say.
         self._own(
             "robot_bluetooth",
-            "Bluetooth on ‹owner›'s robot (the Waveshare UGV Beast Rouh lives in): turn it on, see what is "
+            "Bluetooth on ‹owner›'s robot (the small computer on wheels Rouh lives in): turn it on, see what is "
             "nearby, and pair and connect a device by the name ‹he› says ('my phone', 'the JBL speaker', "
             "'my headphones'). status: on or off, and what is paired and connected. on: turn it on; the "
             "very first time it needs one restart of the robot, about a minute: ask ‹him› once, and on a "
@@ -18288,9 +18288,9 @@ class ToolRegistry:
         # `rouh volume` (`one/robot.py`). Like the lights: done at once, one sentence to say.
         self._own(
             "robot_volume",
-            "How loud Rouh's voice is on ‹owner›'s robot (the Waveshare UGV Beast Rouh lives in), on what "
+            "How loud Rouh's voice is on ‹owner›'s robot (the small computer on wheels Rouh lives in), on what "
             "the voice comes out of now: the robot's own speaker, or a connected Bluetooth speaker such as "
-            "‹his› Echo, which has its own, gentler level. up: louder, 10 points. down: quieter, 10 points. "
+            "an Echo, which has its own, gentler level. up: louder, 10 points. down: quieter, 10 points. "
             "set (level): that level, 5 to 100 percent. status: where the voice comes out and how loud. "
             "which: 'speaker' or 'bluetooth' only when ‹he› names the other one than the voice is on now. "
             "Call it at once when ‹he› asks you to speak louder, quieter, or at a level, without asking "

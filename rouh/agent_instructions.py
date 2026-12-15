@@ -206,20 +206,6 @@ A task with the tag Goal (`"tags": ["goal"]` in its meta) is one of the goals of
 - Set the status of a step with `rouh-task status <its two numbers> <status>`, for example `rouh-task status 67-03 done`."""),
     )),
     ("Sharing outside Rouh", False, (
-        ("Publish to briefings.page", """\
-`./bin/publish`, in the workspace, puts a page online at briefings.page, with its Ask AI drawer.
-
-```bash
-./bin/publish work/acme/19.pricing/19-01.research/index.html       # publish or update
-./bin/publish list                                                  # what is online
-./bin/publish rm <id>                                               # take one down
-./bin/publish whoami                                                # which account, how many pages are live
-```
-
-- A published page is public. Anyone with the link can read the page and the `.md` notes of its step and task. An `AGENTS.md` is never sent. Never publish client material, credentials or personal data. If you are not sure, ask first.
-- When you publish the same step again, the same address changes.
-- The free plan limits how many pages are live at the same time. If `publish` says that the limit is reached, show `./bin/publish list` and offer to take an old page down.
-- `./bin/publish mirror on` keeps a private copy of the whole workspace on briefings.page. Turn it on only when the person asks: it sends each task folder, with its `AGENTS.md`, off this machine. `./bin/publish mirror` shows its state, and `./bin/publish mirror off` stops it."""),
         ("Share files with R2", """\
 Use this only where `bin/r2` exists. If it does not exist, say that file sharing is not set up, and do nothing.
 - Big binaries and files for a colleague go to Cloudflare R2 with `./bin/r2`. Never use `aws s3` directly. R2 keeps no versions, so you cannot undo an overwrite or a delete.
@@ -233,6 +219,28 @@ Use this only where `bin/r2` exists. If it does not exist, say that file sharing
 
 SEEDED_BY = "Rouh, from the two workspace files it replaced"
 
+#: Statements of the first set taken back from every organisation, each once, where its words are still the
+#: ones it was given: (its heading, its title, the words it was given, why). A statement the person reworded
+#: is theirs and stays. Petar, 15 December 2026 (task 185, step 185-07), of the first: "We no longer have
+#: briefings page. We have pages that are created for the tasks and if someone wants something more
+#: sophisticated, they need a server".
+TAKEN_BACK: tuple[tuple[str, str, str, str], ...] = (
+    ("Sharing outside Rouh", "Publish to briefings.page", """\
+`./bin/publish`, in the workspace, puts a page online at briefings.page, with its Ask AI drawer.
+
+```bash
+./bin/publish work/acme/19.pricing/19-01.research/index.html       # publish or update
+./bin/publish list                                                  # what is online
+./bin/publish rm <id>                                               # take one down
+./bin/publish whoami                                                # which account, how many pages are live
+```
+
+- A published page is public. Anyone with the link can read the page and the `.md` notes of its step and task. An `AGENTS.md` is never sent. Never publish client material, credentials or personal data. If you are not sure, ask first.
+- When you publish the same step again, the same address changes.
+- The free plan limits how many pages are live at the same time. If `publish` says that the limit is reached, show `./bin/publish list` and offer to take an old page down.
+- `./bin/publish mirror on` keeps a private copy of the whole workspace on briefings.page. Turn it on only when the person asks: it sends each task folder, with its `AGENTS.md`, off this machine. `./bin/publish mirror` shows its state, and `./bin/publish mirror off` stops it.""", "Rouh, taking back a built-in instruction for a service Rouh no longer has"),
+)
+
 #: Statements written here after the first set, each given once to every organisation: to one
 #: that already has the first set, the next time its instructions are read, and to a new one
 #: straight after it. (who added it, group, title, text). Who added it is written down as the
@@ -244,9 +252,9 @@ ADDED: tuple[tuple[str, str, str, str], ...] = (
     # it comes back as a task or sub task, not card/widget in the canvas. Also whenever I ask for
     # purchase comparison or research of objects, include the images so I can see them".
     # Rouh's own half, handing research to a job, is `RESEARCH` in `rouh/brain.py`.
-    ("Rouh, from Petar's request fr_ca09476b2109 (research as a task)", "Research and writing",
+    ("Rouh's built-in instruction (research as a task)", "Research and writing",
      "Research comes back as a task", _RESEARCH),
-    ("Rouh, from Petar's request fr_ca09476b2109 (pictures of things)", "Research and writing",
+    ("Rouh's built-in instruction (pictures of things)", "Research and writing",
      "Pictures of the things compared", """\
 When the research compares things to buy, or is about other physical objects, show a picture of each item next to its details.
 - Take each picture from a page that you used for the item. The product page of the shop or of the maker is best: its main product photo, or its `og:image`.
@@ -255,6 +263,14 @@ When the research compares things to buy, or is about other physical objects, sh
 - If you cannot get a picture of an item, show the item without one. Never show a broken image or an empty frame.
 - Before you commit, look at a screenshot of the page and make sure that each picture shows the correct item."""),
 )
+
+#: What a statement of `ADDED` was given as before its label was made neutral (15 December 2026, task 185,
+#: step 185-07: the old one named whose request it was, in every organisation's history). An organisation
+#: given it under the old label has been given it.
+_GIVEN_BEFORE: dict[str, tuple[str, ...]] = {
+    "Rouh's built-in instruction (research as a task)": ("Rouh, from Petar's request fr_ca09476b2109 (research as a task)",),
+    "Rouh's built-in instruction (pictures of things)": ("Rouh, from Petar's request fr_ca09476b2109 (pictures of things)",),
+}
 
 
 #: Statements of the first set or of `ADDED` written again here, each changed once in every
@@ -369,12 +385,13 @@ def _give_added(org: str) -> None:
 
     Statement, Change, Group, _ = _models()
     for by, group, title, text in ADDED:
-        if Change.objects.filter(org_id=org, action="seed", by=by).exists():
+        given_as = [by, *_GIVEN_BEFORE.get(by, ())]
+        if Change.objects.filter(org_id=org, action="seed", by__in=given_as).exists():
             continue
         with transaction.atomic():
             # The group's row is the lock: two runs starting at once give it once.
             g = Group.objects.select_for_update().filter(org_id=org, name=group).order_by("id").first()
-            if Change.objects.filter(org_id=org, action="seed", by=by).exists():
+            if Change.objects.filter(org_id=org, action="seed", by__in=given_as).exists():
                 continue
             now = time.time()
             if g is None:
@@ -512,6 +529,7 @@ def move_to_rules(org: str) -> int:
 
     ensure_seeded(org)
     if not _statements(org):
+        _take_back(org)
         return 0
     ds = owner_master(org)
     if not ds:
@@ -547,7 +565,40 @@ def move_to_rules(org: str) -> int:
             _log(org, "delete", by=MOVED_BY, instruction=ident, group=before["group_id"], before=before)
             moved += 1
     log.info("moved %d agent instructions of organisation %s to the Rules page", moved, org)
+    _take_back(org)
     return moved
+
+
+#: The organisations this process has taken `TAKEN_BACK` from, so the Master is read for it once.
+_taken_back_for: set[str] = set()
+
+
+def _take_back(org: str) -> int:
+    """Each statement in `TAKEN_BACK` deleted from the owner's rules, where it was moved there with the words it
+    was given (or the marks filled in). One the person reworded is theirs and stays. Never raises; how many."""
+    if org in _taken_back_for or not TAKEN_BACK:
+        return 0
+    from . import rules
+
+    gone = 0
+    try:
+        ds = owner_master(org)
+        if not ds:
+            return 0
+        for r in rules.rules(ds, every=True):
+            moved = r.get("agent") or {}
+            if not moved or not str(r.get("key") or "").startswith("agent-instruction:"):
+                continue
+            for heading, title, words, by in TAKEN_BACK:
+                if (moved.get("heading") == heading and r.get("title") == title
+                        and _clean(r.get("text") or "", MOST_TEXT) in _as_given(words)):
+                    if rules.delete_rule(ds, r["id"], by=by):
+                        gone += 1
+                        log.info("took the agent rule %r back from organisation %s", title, org)
+        _taken_back_for.add(org)
+    except Exception:  # noqa: BLE001 - the rules it has are still told; tried again next process
+        log.exception("the built-in instructions taken back could not be taken from organisation %s", org)
+    return gone
 
 
 # --- what an agent is told ----------------------------------------------------------------

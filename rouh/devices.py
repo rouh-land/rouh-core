@@ -34,9 +34,9 @@ mostly a repeat of what Rouh said aloud on that device in the last `ECHO_S` seco
 before it reaches the model (`Session.ask` in `rouh/runtime.py`).
 
 **An Echo hears for Rouh through Alexa.** Petar, 27 November 2026 (task 122, step 122-30): "Rouh, is it possible
-to use the microphone of Alexa? ... Yes, please, build that." His Echo cannot lend its microphone, so a private
-Alexa skill of his own does the hearing: Amazon turns what he said into words and sends them to the skill's small
-server (on contabo-50), which checks Amazon's signature, the skill and his Amazon account, and passes the words here
+to use the microphone of Alexa? ... Yes, please, build that." An Echo cannot lend its microphone, so a private
+Alexa skill of the owner's own does the hearing: Amazon turns what they said into words and sends them to the skill's small
+server (on a server of the owner's), which checks Amazon's signature, the skill and their Amazon account, and passes the words here
 on a device key of the kind `echo`. Such a device sends words, not sound: one more message, ``heard`` with its
 ``text``, which only an `echo` may send. It is answered in the same Robot chat, marked `HEARD` like the robot's, and
 never with Rouh's voice (`voice_replies` is held off): Alexa says the answer in its own voice.
@@ -62,7 +62,7 @@ TOKEN_PREFIX = "rouhdev_"
 #: A device's name: a short word the person can say.
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 #: What a device is: a voice (the robot: talks in its chat) or a display (a projector: only reads it).
-#: Or an echo: an Amazon Echo through Petar's Alexa skill, sending the words Alexa heard (`heard`).
+#: Or an echo: an Amazon Echo through the owner's own Alexa skill, sending the words Alexa heard (`heard`).
 KINDS = ("voice", "display", "echo")
 #: Seconds between two writes of when a key was last used: a display asks every two seconds.
 USED_EVERY = 60

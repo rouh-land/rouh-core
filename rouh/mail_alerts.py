@@ -877,7 +877,7 @@ PUBLIC_MAIL = frozenset({
 def _google_default_key(signer: str, domain: str) -> bool:
     """Whether a DKIM signer is the key Google Workspace signs a domain's mail with until the domain sets up a
     key of its own: `<the domain, dots made dashes>.<selector>.gappssmtp.com`, such as
-    mgpepe-com.20230601.gappssmtp.com for mgpepe.com. Google signs with it only for a domain its Workspace
+    example-com.20230601.gappssmtp.com for example.com. Google signs with it only for a domain its Workspace
     customer proved is theirs, so it vouches for that domain as its own key would."""
     signer = (signer or "").lstrip("@").rpartition("@")[2].strip(".").lower()
     return bool(domain) and re.fullmatch(
@@ -895,7 +895,7 @@ def gmail_confirmed(header: str, address: str, mailbox: str, own=()) -> tuple[bo
     what tells the two apart.
 
     Two more DKIM signatures vouch for the From address (Petar, 10 December 2026, after his own mail from
-    p@mgpepe.com was refused as "not certain who really wrote" with dkim=pass on it): Google Workspace's
+    his own Workspace address was refused as "not certain who really wrote" with dkim=pass on it): Google Workspace's
     own key for the From domain (`_google_default_key`), which is what a Workspace domain that never set up a
     key of its own signs with; and, when the From address is one of the owner's own (`own`, from
     `my_card.own_addresses`), a signature of the domain of another of their own addresses, such as their

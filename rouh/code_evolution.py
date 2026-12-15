@@ -449,9 +449,9 @@ def caught_up(doc: dict, b: dict, repo: Path) -> None:
 
 # --- The whole release at once, the normal way (13 December 2026) -------------------------------------
 #
-# Petar, 12 December 2026, of Ilina's Rouh, 541 changes behind and 15 hours into its walk: "It is way too
+# Petar, 12 December 2026, of a second Rouh, 541 changes behind and 15 hours into its walk: "It is way too
 # slow, for a system that needs to get directly the code from the new version. Being on one commit and
-# pulling latest commits is almost immediate. Ilina's Rouh has never been edited manually. If it ever did
+# pulling latest commits is almost immediate. a second Rouh has never been edited manually. If it ever did
 # a feature or two those might be small differences to merge." The walk took every released change as a
 # commit of its own, file by file, so this Rouh's code never shared a commit with main again; once one
 # change had been adapted the files drifted, and most later changes went to a model.
@@ -742,7 +742,7 @@ def _names_only(merged: bytes, here_file: bytes = b"", base_file: bytes = b"", t
 
     Shared main's history was rewritten on 25 November 2026 to take real people's names out ("Maria"
     became "Irena" in every commit), and a Rouh installed before keeps the old words: not an edit of
-    its own, yet every later change of those lines clashed (eecf222e on Ilina's Rouh, which takes
+    its own, yet every later change of those lines clashed (eecf222e on a second Rouh, which takes
     them out altogether: "a family member's")."""
     import difflib
 
@@ -789,7 +789,7 @@ def _merge_json(blobs: list, name: str) -> bytes | None:
     each with its own "key" (a rule) item by item, and anything else only where one side alone
     changed it; None when both changed the same value, but for a version stamp (STAMPS), where the
     release's is taken. Written back in the release's own layout, or None when that layout cannot
-    be told. rouh/rule_defaults_fallback.json is the reason (Ilina's Rouh, 12 December 2026): a rule's
+    be told. rouh/rule_defaults_fallback.json is the reason (a second Rouh, 12 December 2026): a rule's
     sentence of her own gene beside the release's new rules, and "revision" changed on both sides."""
     here, base, theirs = (json.loads(b.replace(FINE_MARK, b"")) for b in blobs)
     raw = blobs[2].replace(FINE_MARK, b"").decode("utf-8")
@@ -957,7 +957,7 @@ def expand_migration(text: str) -> str | None:
     Django adds a column with a default and then drops that default from the database, so code from
     before the column, still running while the new undo point is checked and until it starts, cannot
     insert a row any more: "null value in column ... violates not-null constraint". The protected core
-    rehearses exactly that (its "expand and contract" check), and on Ilina's Rouh, 12 December 2026,
+    rehearses exactly that (its "expand and contract" check), and on a second Rouh, 12 December 2026,
     it refused 5039cb52's `kind` of trial_requests for that reason, as it would every released
     migration written the same way. Each such AddField, of a constant default and no db_default, is
     made a SeparateDatabaseAndState: Django's state gets the release's own AddField, untouched, so the
@@ -1023,7 +1023,7 @@ def fitted_migrations() -> dict:
     """{path: the released blob} of every migration this Rouh took fitted (`expand_migration`,
     `keep_migration`) or adapted from a released change of the same name.
 
-    An adapted one counts too: on Ilina's Rouh, 12 December 2026, the adapting job took b0f268de by
+    An adapted one counts too: on a second Rouh, 12 December 2026, the adapting job took b0f268de by
     writing 0297_trial_outside_screens its own way, and from then on every later database change was
     read as meeting a schema of this Rouh's own (`own_schema`) and sent to the adapting job, though its
     migrations were shared main's next ones. The protected core still rehearses each of them on a copy
@@ -1072,7 +1072,7 @@ def keep_migration(text: str, tables: list[str], number: str) -> tuple[str, dict
     The protected core takes a migration only when every row of every table is still somewhere
     afterwards ("Never discard existing data: preserve an old representation in an archive column or
     table when transforming it"), so a released data migration that rewrites values is refused on a
-    Rouh that has such rows: 0297_trial_outside_screens rewrote trial_problems.screen on Ilina's Rouh,
+    Rouh that has such rows: 0297_trial_outside_screens rewrote trial_problems.screen on a second Rouh,
     12 December 2026. The copy is that archive, named in the plan as where the old rows went; Django's
     schema is unchanged (a RunSQL), and the table itself goes on as the release has it."""
     import ast
@@ -1185,7 +1185,7 @@ def sort_files(row: dict, work: Path) -> dict:
     out: dict = {"exact": [], "merged": {}, "clash": [], "whole": [], "already": [], "older": []}
     # A database change whose migration, copied exactly, did not pass the protected rehearsal on this
     # very code (`exact_db_refused`) must be fitted by the adapting job too: locked as a copy, the job
-    # that is asked to make it pass may not touch it (Ilina's Rouh, 11 December 2026: "The adapting
+    # that is asked to make it pass may not touch it (a second Rouh, 11 December 2026: "The adapting
     # job changed rouh/migrations/0274_trial_request_kind.py, which was copied exactly from the
     # release; nothing was taken", on every try).
     own = bool(row.get("database")) and (own_schema(row, work) or
@@ -1219,7 +1219,7 @@ def sort_files(row: dict, work: Path) -> dict:
             out["already"].append(f)
         elif not here and base and theirs and not database_file(f):
             # A file this Rouh does not have at all, which the change only edits: brought in as the
-            # release has it (Ilina's Rouh has rouh/synapse/seeds/irena.json only under its name from
+            # release has it (a second Rouh has rouh/synapse/seeds/irena.json only under its name from
             # before shared main's history was rewritten, maria.json; eecf222e edits it).
             out["exact"].append(f)
         elif f in (row.get("opaque") or []) or opaque(work, "HEAD", f):
@@ -1231,7 +1231,7 @@ def sort_files(row: dict, work: Path) -> dict:
             elif _text(work, here.split()[2]) and _text(master, theirs.split()[2]):
                 # Text with long lines (rouh/rule_defaults_fallback.json, whose rules are a line each), not
                 # a library or a picture: its clash is the adapting job's, as any other file's. Until 12
-                # December 2026 it waited for good (Ilina's Rouh, a rule of its own gene beside the
+                # December 2026 it waited for good (a second Rouh, a rule of its own gene beside the
                 # release's: "revision" changed on both sides).
                 out["clash"].append(f)
             else:
@@ -1385,7 +1385,7 @@ def brief(row: dict, work: Path) -> dict:
             "already_in_place": {"copied_exactly_from_the_release": row.get("in_place_exact", []),
                                  "merged_by_git": row.get("in_place_merged", []),
                                  "copied_whole_never_shown_as_text": sorted(whole),
-                                 # Ilina's Rouh, 12 December 2026: three adapting jobs for 1a83d796 read
+                                 # a second Rouh, 12 December 2026: three adapting jobs for 1a83d796 read
                                  # "already in place" as already in the code before, marked its security
                                  # part not applicable, and every proof failed on the code before it.
                                  "what_this_means": (
@@ -1435,7 +1435,7 @@ def inspect_code(row: dict, work: Path, requests: list) -> list[dict]:
 def read_plan(text: str) -> dict | None:
     """The adapting job's JSON plan out of its answer: the whole answer, a fenced block, or the last
     object the answer holds. The model often says a sentence first ("Navigation now has Chat ...")
-    and then gives the plan in a ```json block, which went unread on Ilina's Rouh on 12 December 2026."""
+    and then gives the plan in a ```json block, which went unread on a second Rouh on 12 December 2026."""
     text = (text or "").strip()
     tries = [text]
     tries += [m.group(1) for m in re.finditer(r"```(?:json)?[ \t]*\n(.*?)\n```", text, re.S)][::-1]
@@ -1743,7 +1743,7 @@ def split_graph(sha: str) -> bool:
     """Whether shared main at `sha` has a migrations folder with more than one last migration: two
     changes each added their own next number and a later change renumbered one. Shared main had
     that from e00939c5 (Apps' 0283_apps_hosting beside the watch list's 0283_watch_items) to
-    3ae2e6e4 (Apps' made 0284), and Ilina's Rouh could not take the first on its own on
+    3ae2e6e4 (Apps' made 0284), and a second Rouh could not take the first on its own on
     12 December 2026: "Conflicting migrations detected; multiple leaf nodes". Such a change is taken
     together with the changes after it until the graph has one end again (`batch`)."""
     repo = master_repo()
@@ -1770,7 +1770,7 @@ def joins(row: dict, sort: dict, work: Path) -> bool:
     group with a database change is rehearsed in full on a copy of the database (`_propose`).
 
     Until 12 December 2026 a change read as security (by its words, `classify`: 223 of the 541
-    Ilina's Rouh had to take) or one changing the database was always taken alone, one restart each,
+    a second Rouh had to take) or one changing the database was always taken alone, one restart each,
     though the protected core runs its own checks and this Rouh's on every undo point, and rehearses
     every migration of a group."""
     if was_put_back(row) or sort["whole"] or sort["clash"]:
@@ -1909,7 +1909,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
         no_proof = exact_only and bool(row["files"]) and core_features().get("exact_copies") == 1
         # Every file the release's own (checked as above) or merged by git beside this Rouh's own lines,
         # with nothing for a model to write. Until 12 December 2026 a merge made a model necessary for a
-        # database or security change, though git, not a model, wrote it: on Ilina's Rouh, 541 changes
+        # database or security change, though git, not a model, wrote it: on a second Rouh, 541 changes
         # behind with genes of its own in shared files (rouh/genes/owners.json, rouh/project/urls.py,
         # app.css), 163 of them would each have waited on an adapting job, which had nothing to adapt
         # and wrote a proof of its own that failed for two weeks on the first of them (5039cb52).
@@ -1926,7 +1926,7 @@ def advance(rel: dict, by: str, work: Path) -> None:
         needs_model = bool(sort["clash"]) or (row["database"] and not exact_db) or \
             (row["security"] and not git_only)
         # The mark is the code it was refused on (until 12 December 2026 it was True for good, so a
-        # change once taken alone never led a group again: Ilina's Rouh's e00939c5, which can only go
+        # change once taken alone never led a group again: a second Rouh's e00939c5, which can only go
         # in together with 3ae2e6e4 that mends shared main's migrations, `split_graph`).
         if git_only and (exact_db or not row["database"]) and not was_put_back(row) \
                 and row.get("batch_refused") != start:

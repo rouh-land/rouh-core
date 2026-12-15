@@ -630,13 +630,16 @@ async def _model_standard_loop() -> None:
 async def _rule_defaults_loop() -> None:
     """The defaults every Rouh starts with fetched from rouh.land soon after a start and then once a day
     (`rouh/ruledefaults.py`); each Master takes in a new revision on its next turn or Rules page. A failure is
-    in the log, and the last good defaults are kept."""
-    from . import ruledefaults
+    in the log, and the last good defaults are kept. An Independent Rouh fetches nothing (`code_update.on_its_own`):
+    it keeps the rules it has (15 December 2026, task 185, step 185-07)."""
+    from . import code_update, ruledefaults
 
     await asyncio.sleep(5)
     while True:
         try:
-            if await asyncio.to_thread(ruledefaults.due):
+            if await asyncio.to_thread(code_update.on_its_own):
+                pass
+            elif await asyncio.to_thread(ruledefaults.due):
                 await asyncio.to_thread(ruledefaults.fetch, config)
         except Exception:  # noqa: BLE001 - tried again on the next beat
             log.exception("the rule defaults' beat failed")

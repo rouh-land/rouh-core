@@ -1,6 +1,6 @@
 """Written delegate grants between Rouhs (phase 3): what another Rouh may decide for this one's person.
 
-A person writes a grant to a connection they trust as Delegate ("Ilina's Rouh may agree meetings
+A person writes a grant to a connection they trust as Delegate ("Maya's Rouh may agree meetings
 for me: up to an hour, weekdays, 9 to 18, at most five a week"). It is:
 
 - **written**: kept here with its limits and its words, signed by this Rouh, and its id;

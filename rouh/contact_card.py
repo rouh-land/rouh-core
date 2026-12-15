@@ -48,7 +48,7 @@ LEFT_OUT = {"NOTE": "the notes", "BDAY": "the birthday", "PHOTO": "the photo", "
 
 DESCRIPTION = (
     "Makes one of the person's contacts into a card file (.vcf), to attach to an email so the other "
-    "side saves it on their phone in one tap: for 'send Ilina Dana's contact', 'introduce them and "
+    "side saves it on their phone in one tap: for 'send Maya Dana's contact', 'introduce them and "
     "attach his card', 'pass on the supplier's details'. Give contact_id (from search_contacts) or "
     "name. Only the name, company, job title, phone numbers, email and web addresses go on it: the "
     "contact's notes, birthday, photo and postal addresses are left out. It sends nothing: name the "

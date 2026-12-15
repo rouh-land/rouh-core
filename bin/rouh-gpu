@@ -5,8 +5,8 @@ Task 191, step 191-04 (Petar, 25 November 2026): under Unrestricted his own runs
 hardware rather than stop at "the container can't access it". The machine puts the card in the
 worker (`deploy/container/linux_stack.py`, `hardware`), and only the owner's own runs may open it
 (`one/hardware.py`). What is left is the software, and for some cards that is the hard part: the
-RX 5500 on mozart (gfx1012, RDNA1) is on no list of ROCm's, today's PyTorch for ROCm faults on it
-even with the usual override, and Ubuntu's own build crashes on it. What works, proved on mozart
+RX 5500 on the office PC (gfx1012, RDNA1) is on no list of ROCm's, today's PyTorch for ROCm faults on it
+even with the usual override, and Ubuntu's own build crashes on it. What works, proved on the office PC
 on 25 November 2026, is PyTorch 1.13.1 for ROCm 5.2 on Python 3.10, its HIP library's
 executable-stack flag cleared for today's glibc, with ``HSA_OVERRIDE_GFX_VERSION=10.3.0``.
 

@@ -76,7 +76,23 @@ def _page(me) -> dict:
             r["text_shown"] = prompting.fill(r["text"], values)
             r["title_shown"] = prompting.fill(r["title"], values)
     return {"rows": rows, "groups": groups, "sections": rule_groups.sections(), "old": rules.old_facts(),
-            "master": ds["name"], "silos": [s.chip() for s in silos.of(me.user_id, me.org_id)]}
+            "master": ds["name"], "silos": [s.chip() for s in silos.of(me.user_id, me.org_id)],
+            "defaults_said": _defaults_said()}
+
+
+def _defaults_said() -> str:
+    """Where Rouh's built-in rules come from, in one line under the rules (task 185, step 185-07): rouh.land
+    once a day on a Connected Rouh, nowhere on an Independent one."""
+    from rouh import code_update
+
+    try:
+        alone = code_update.on_its_own()
+    except Exception:  # noqa: BLE001 - said as for a Connected Rouh
+        alone = False
+    if alone:
+        return ("This Rouh is Independent: it takes no built-in rules from rouh.land, and keeps the ones it has.")
+    return ("Rouh's built-in rules come from rouh.land once a day. A rule you reworded or deleted stays "
+            "as you left it.")
 
 
 def _shown_values(me) -> dict:
