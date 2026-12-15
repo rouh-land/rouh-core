@@ -2760,17 +2760,21 @@ function costPlace() {
   if (!b || !box || !layer) return;
   var lim = COST.lim;
   var any = !!lim && (lim.today > 0 || lim.daily > 0);
-  var r = box.getBoundingClientRect();
   var shown = any && COST.watching && layer.getAttribute('data-orb') === 'corner' &&
-    r.width > 0 && !box.classList.contains('moving');
+    box.offsetWidth > 0 && !box.classList.contains('moving');
   b.hidden = !shown;
   if (!shown) return;
-  // Below the circle's middle, so the help icon and the plug keep its upper edge, and
-  // on the side of the screen, so it never hangs off the window.
-  var w = b.offsetWidth;
-  var left = (r.left + r.width / 2 < window.innerWidth / 2) ? r.right + 4 : r.left - 4 - w;
-  b.style.left = Math.round(Math.max(4, Math.min(left, window.innerWidth - 4 - w))) + 'px';
-  b.style.top = Math.round(r.bottom - b.offsetHeight - 2) + 'px';
+  // In the orb's own layer, placed in the layer's terms, the ones the box is set in, the
+  // way the red dot and the plug are (orbDotPlace, plugPlace): whatever slides the layer,
+  // Safari's keyboard included, carries the pill with the circle. Window measurements were
+  // off by the layer's offset under the keyboard, and the pill floated up over the chat's
+  // head (Petar, 15 December 2026). Below the circle's middle, so the help icon and the
+  // plug keep its upper edge, and on the side of the screen, so it never hangs off it.
+  var w = b.offsetWidth, lw = layer.clientWidth || window.innerWidth;
+  var bl = box.offsetLeft, bw = box.offsetWidth;
+  var left = (bl + bw / 2 < lw / 2) ? bl + bw + 4 : bl - 4 - w;
+  b.style.left = Math.round(Math.max(4, Math.min(left, lw - 4 - w))) + 'px';
+  b.style.top = Math.round(box.offsetTop + box.offsetHeight - b.offsetHeight - 2) + 'px';
 }
 
 function costWatch(on) {

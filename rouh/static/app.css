@@ -911,7 +911,7 @@ button { font: inherit; color: inherit; }
    amber near the spending limit and red at it, never the accent. The press area is a
    finger's worth though the pill is small. */
 .orb-cost {
-  position: fixed; z-index: 49; cursor: pointer;
+  position: absolute; z-index: 2; pointer-events: auto; cursor: pointer;
   margin: 0; padding: 2px 8px; border-radius: 999px;
   font: 500 12px/18px var(--sans); color: var(--dim); white-space: nowrap;
   background: var(--bg); border: 1px solid var(--line-soft);
@@ -10336,7 +10336,7 @@ a.att-name:hover { text-decoration: underline; }
 @media (max-width: 899px) {
   body { z-index: -1; }
   .orb-layer { visibility: hidden; }
-  .orb-box, .orb-layer > .nt-orb-dot, .orb-layer > .orb-plug-corner { visibility: visible; }
+  .orb-box, .orb-layer > .nt-orb-dot, .orb-layer > .orb-plug-corner, .orb-layer > .orb-cost { visibility: visible; }
   .gt-drawer { visibility: hidden; }
 }
 
