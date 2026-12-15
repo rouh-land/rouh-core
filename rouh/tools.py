@@ -1950,9 +1950,11 @@ class ToolRegistry:
             "does not want it, with their reason. Use it whenever they say they do not like or do not want "
             "a feature Rouh gained and say why, instead of improve_myself: it does exactly what Mutations' "
             "Reject button does - switches the gene off now, keeps their reason word for word as its "
-            "Rejected verdict so every later night is told it, and starts the run that takes its code out. "
+            "Rejected verdict so every later night is told it, and queues its code to be taken out: every "
+            "gene rejected within a few minutes goes out in one run together. "
             "Name the gene by its number when you know it, or else in 'describe' by what they said or "
-            "showed (its name, what it does, what a screenshot of it shows). If the answer lists more than "
+            "showed (its name, what it does, what a screenshot of it shows). To reject several at once, "
+            "give 'genes', a list of {gene or describe, reason}, in one call. If the answer lists more than "
             "one candidate, name them to the person in a line each and ask which; call again with its "
             "number. 'reason' is their own words, as they said them; if they gave none, ask why first.",
             {
@@ -1963,8 +1965,21 @@ class ToolRegistry:
                                  "description": "Which gene, in words: its name, or what it does or looks like."},
                     "reason": {"type": "string",
                                "description": "Why the person rejects it, in their own words, word for word."},
+                    "genes": {
+                        "type": "array",
+                        "description": "Several genes rejected at once, each with its own reason; instead of "
+                                       "gene, describe and reason.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "gene": {"type": "integer"},
+                                "describe": {"type": "string"},
+                                "reason": {"type": "string"},
+                            },
+                            "required": ["reason"],
+                        },
+                    },
                 },
-                "required": ["reason"],
             },
             self._reject_gene,
             brief="Reject a gene the person does not want, with their reason",
@@ -15493,13 +15508,29 @@ class ToolRegistry:
 
     async def _reject_gene(self, args, emit):
         """A gene rejected from the chat, with the person's reason: found by its number or by what they
-        said of it (`evolution.find_to_reject`), then `evolution.reject`, as the Reject button does."""
-        from . import evolution
+        said of it (`evolution.find_to_reject`), then `evolution.reject`, as the Reject button does.
+        Several at once with `genes`, each with its own reason; their code goes out in one run
+        (`evolution.start_removals`)."""
         from .tenancy import speaker
 
         who = speaker()
         if who is None:
             return "There is no person in this turn whose genes could be rejected."
+        many = args.get("genes")
+        if isinstance(many, list) and many:
+            said = []
+            for i, one in enumerate(many[:20], 1):
+                got = await self._reject_one(who, one if isinstance(one, dict) else {})
+                said.append(f"{i}. {got}")
+            return ("\n".join(said) + "\nTell them in a line per gene; every one rejected now goes out in one "
+                    "run together.")
+        got = await self._reject_one(who, args)
+        return got if got.startswith(("Not rejected", "Ask them", "Say which", "No gene", "More than one")) \
+            else f"{got} Tell them this in one short line."
+
+    async def _reject_one(self, who, args) -> str:
+        from . import evolution
+
         reason = " ".join(str(args.get("reason") or "").split())
         if len(reason.split()) < 2:
             return "Ask them in a few words why they reject it, then call reject_gene again with their words."
@@ -15524,7 +15555,7 @@ class ToolRegistry:
             got = await evolution.reject(who, gene, reason, channel="chat")
         except evolution.Refused as exc:
             return f"Not rejected: {exc}"
-        return f"{got.get('said') or 'Rejected.'} Tell them this in one short line."
+        return got.get("said") or "Rejected."
 
     async def _gene_draft(self, args, emit):
         """A gene drafted on the fly, shaped, grown, left for the night or dropped (`genedraft`)."""

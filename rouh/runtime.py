@@ -439,6 +439,8 @@ async def _evolution_loop() -> None:
             owner = await asyncio.to_thread(telegram.phone_owner, tenancy)
             if owner is not None and await asyncio.to_thread(lean.runs, "mutations", str(owner.org_id)):
                 await asyncio.to_thread(evolution.tick, owner)
+                # Rejected genes queued for the one removal run, picked up again after a restart.
+                evolution.schedule_removals(owner)
         except Exception:  # noqa: BLE001 - tried again on the next beat
             log.exception("Mutations' beat failed")
         try:

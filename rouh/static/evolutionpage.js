@@ -1606,7 +1606,7 @@
       no.setAttribute('role', 'note');
       no.appendChild(el('strong', null, 'Rejected' + (c.answered_words ? ', ' + c.answered_words : '')));
       no.appendChild(el('p', null, c.verdict.replace(/^Rejected: /, '')));
-      no.appendChild(el('p', 'evo-rejected-code', c.state === 'removing' ? 'Its code is being taken out of Rouh, then deployed.'
+      no.appendChild(el('p', 'evo-rejected-code', c.state === 'removing' ? (c.removal_said || 'Its code is being taken out of Rouh; then Rouh goes live without it.')
         : c.state === 'removed' ? 'Its code was taken out of Rouh.'
         : 'Its code is still in: the run that takes it out did not start. Reject again to try once more.'));
       box.appendChild(no);
@@ -1756,7 +1756,7 @@
     if (!acts.firstChild && (c.state === 'removed' || c.state === 'removing')) {
       wrap.appendChild(el('p', 'evo-hint', c.state === 'removed'
         ? 'Its code was taken out of Rouh, so it cannot be turned on again. To have something like it, ask for it in a chat or the Incubator (Ideas).'
-        : 'Its code is being taken out of Rouh. Nothing can be done with it until that run ends.'));
+        : 'Nothing can be done with it until its code is out of Rouh.'));
       return wrap;
     }
     wrap.appendChild(acts);
@@ -1851,8 +1851,9 @@
     if (c.state === 'rejected' && c.verdict) { ta.value = c.verdict.replace(/^Rejected: /, ''); }
     box.appendChild(lab);
     box.appendChild(ta);
-    box.appendChild(el('p', 'evo-hint', 'Rejecting switches it off and starts a run that takes its code out of Rouh and deploys' +
-      ', cancelling any outside service it brought in. Its card and your words stay here.'));
+    box.appendChild(el('p', 'evo-hint', 'Rejecting switches it off now. A few minutes later its code is taken out of Rouh in one ' +
+      'update, together with every other feature you reject by then, and any outside service it brought in is cancelled. ' +
+      'Your reason is kept, so the nightly builds of new features are told it. Its card and your words stay here.'));
     var err = el('p', 'evo-error');
     var acts = el('div', 'evo-acts');
     var save = button('ctl small danger', 'Reject it');
@@ -1861,7 +1862,7 @@
       save.disabled = true;
       call('/genes/' + c.id + '/answer', { answer: 'reject', reason: ta.value.trim() }).then(function (j) {
         if (how && how.done) { how.done(c, j); return; }
-        R.said = j.said;
+        R.said = j.page_said || j.said;
         load();
       }, function (e) { save.disabled = false; err.textContent = String((e && e.message) || e); });
     });

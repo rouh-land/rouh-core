@@ -168,7 +168,7 @@ def is_rejected(g) -> bool:
 DECIDING = ("built", "brought_in", "released", "kept", "kept_mutation", "kept_original",
             "turned_off", "rejected", "turned_on", "later", "mutation_requested", "mutation_started",
             "mutation_changed", "mutation_withdrawn", "mutation_built", "mutation_landed", "mutation_failed",
-            "booked", "keep_anyway", "removal_started", "removed", "replaced", "verdict",
+            "booked", "keep_anyway", "removal_queued", "removal_started", "removed", "replaced", "verdict",
             "night_answered", "trial_started", "trial_ended", "trial_changed", "seen", "kept_in_trial")
 #: `day_question` and `day_answer` are the retired day-2/day-7 quiz's, kept so its history reads.
 USING = ("offered", "taken", "declined", "never_offer", "used", "ran", "tried",
@@ -829,6 +829,7 @@ def card_of(g, who) -> dict:
         "request": pending_request(g, who),
         "built_version": built_version(g) if g.state == "mutation" else None,
         "kept_reason": kept_reason(g, who),
+        "removal_said": removal_words(g, who),
     })
     return out
 
@@ -929,7 +930,8 @@ EVENT_WORDS = {
     "mutation_changed": "Mutation request changed",
     "mutation_withdrawn": "Mutation request withdrawn", "mutation_built": "Mutation built",
     "mutation_landed": "Mutation landed", "mutation_failed": "Mutation could not be built",
-    "booked": "Booked to try", "keep_anyway": "Keep anyway", "removal_started": "Taking its code out",
+    "booked": "Booked to try", "keep_anyway": "Keep anyway", "removal_queued": "Waiting to be taken out",
+    "removal_started": "Taking its code out",
     "removed": "Removed", "replaced": "Replaced by a newer version", "verdict": "Verdict",
     "night_answered": "Night answered", "trial_started": "Trial started",
     "trial_ended": "Trial ended", "trial_changed": "Trial settings changed",
@@ -1837,7 +1839,8 @@ async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> di
     be considered when deciding what to build next." fr_5654dc340c44: "the 'take code out' option
     should be deleted. Reject should delete the code." So the code goes as the night's Reject and
     undo always did for a gene brought in from a night, or by a run that reverts this gene's
-    commits for one a run registered. Through being taken out and removed it keeps its verdict,
+    commits for one a run registered. Since 15 December 2026 that run is not its own: the gene is
+    queued, and one run takes out every gene rejected in a burst (`start_removals`). Through being taken out and removed it keeps its verdict,
     "Rejected: <why>", so it stays in the Rejected view. A run that cannot start leaves it rejected
     and off, its code still in, and Reject again tries once more.
 
@@ -1885,49 +1888,301 @@ async def reject(who, gene_id, reason: str, *, channel: str = "mutations") -> di
                                        use=nightly_feature.USE)
         with contextlib.suppress(Exception):
             await asyncio.to_thread(counted)
-    try:
-        if g.source == "night" and g.night_id:
-            night = await asyncio.to_thread(
-                lambda: m.NightlyFeatureNight.objects.filter(**_whose(who), id=g.night_id).first())
-            if night is None:
-                raise RuntimeError("its night is gone, so there is nothing to undo from")
-            said = await nightly_feature.undo(who, night)
-            await asyncio.to_thread(nightly_feature.decide, who, night, "rejected",
-                                    f"Rejected {CHANNEL_IN.get(channel, 'in Mutations (Changes)')}, because: {why}")
-            run = (await asyncio.to_thread(lambda: m.NightlyFeatureNight.objects.get(id=night.id))).undo_run_id
-            if not run:
-                raise RuntimeError("Rouh's runs are not ready")
-        else:
-            if nightly_feature.hooks.start is None:
-                raise RuntimeError("Rouh's runs are not ready")
-            agent = await asyncio.to_thread(nightly_feature.engine, who)
-            brought = await asyncio.to_thread(services_of, who, g)
-            got = await nightly_feature.hooks.start(
-                brief=owner.say(removal_brief(g, brought, why), who), title=f"Take out the gene {g.name}", preset="improve_myself",
-                agent=agent, use=nightly_feature.USE, org_id=str(who.org_id),
-                one_fields={"browser_port": nightly_feature._free_port()})
-            run = str(got.get("id") or "")
-            said = f"Run {run} is taking its code out, then deploying."
-    except Exception as exc:  # noqa: BLE001 - it is rejected and off; said, not hidden
-        log.exception("taking rejected gene %s out could not start", g.id)
-        why_not = str(exc).strip().rstrip(".")
-        await asyncio.to_thread(record, g, "verdict", by="rouh",
-                                detail=f"Rejected and switched off, but the run that takes its code out "
-                                       f"could not be started ({why_not}).")
-        _poke(who)
-        again = "press Reject again later" if channel == "mutations" else "reject it again later"
-        return {"ok": True, "said": f"{g.name} is rejected and off, and your reason is kept. But the run "
-                                    f"that takes its code out could not be started: {why_not}. Its code "
-                                    f"is still in; {again} to try once more.",
-                "gene": card_of(await asyncio.to_thread(m.MutationsGene.objects.get, id=g.id), who)}
-    await asyncio.to_thread(lambda: m.MutationsGene.objects.filter(id=g.id).update(
-        state="removing", removal_run=run or "", updated_at=_now()))
-    await asyncio.to_thread(record, g, "removal_started", by="person", detail=said, data={"run": run})
-    after = await asyncio.to_thread(m.MutationsGene.objects.get, id=g.id)
-    await asyncio.to_thread(_logged, who, after)
+    if g.source == "night" and g.night_id:
+        # Its night is answered now, as the night's own Reject always did; its code goes with the batch.
+        def answered() -> None:
+            night = m.NightlyFeatureNight.objects.filter(**_whose(who), id=g.night_id).first()
+            if night is not None:
+                nightly_feature.decide(who, night, "rejected",
+                                       f"Rejected {CHANNEL_IN.get(channel, 'in Mutations (Changes)')}, because: {why}")
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(answered)
+    # Its code is not taken out by a run of its own: it joins the batch (`start_removals`), so a
+    # burst of rejections is one run, one line in the list of running work.
+    going = await asyncio.to_thread(removal_going, who)
+    said = (f"Its code goes out in the next batch, once the run taking out the ones before it ({going}) ends."
+            if going else "Its code goes out in one run, together with any other feature rejected in the "
+                          "next few minutes.")
+
+    def queued() -> None:
+        m.MutationsGene.objects.filter(id=g.id).update(
+            state="removing", removal_run=f"{REMOVAL_QUEUED}{_now():.0f}", updated_at=_now())
+        record(g, "removal_queued", by="person", detail=said)
+        _logged(who, m.MutationsGene.objects.get(id=g.id))
+    await asyncio.to_thread(queued)
     _poke(who)
+    schedule_removals(who)
+    after = await asyncio.to_thread(m.MutationsGene.objects.get, id=g.id)
     return {"ok": True, "gene": await asyncio.to_thread(card_of, after, who),
-            "said": f"{g.name} is rejected and off, and your reason is kept for every night. {said}"}
+            "said": f"{g.name} is rejected and off, and your reason is kept for every night. {said}",
+            # The page's own line: its card says when the code goes out, so this does not say it again.
+            "page_said": f"{g.name} is rejected and switched off."}
+
+
+# --- rejected genes' code, taken out in one run ----------------------------------------------------
+#
+# Petar, 15 December 2026, after five rejections in one go started five runs of 30 to 50 minutes,
+# all editing the same files at once: "So how would we set it up so that one code run can
+# reject/remove multiple things? That way we would have status in the active". So a rejection only
+# queues its gene (state "removing", `removal_run` "queued@<when>"), and one run takes out every
+# gene queued: it starts once no rejection has come for REMOVAL_SETTLE seconds (or the first has
+# waited REMOVAL_WAIT_MOST), and never while an earlier removal run is still going, so rejections
+# that come while one works go into the next batch, not into a run beside it.
+
+#: What a queued gene's `removal_run` starts with, followed by when it was queued.
+REMOVAL_QUEUED = "queued@"
+#: Seconds after the last rejection before the batch starts, so a burst lands together.
+REMOVAL_SETTLE = 150
+#: The longest the first gene of a batch waits for more to come.
+REMOVAL_WAIT_MOST = 10 * 60
+#: How often a waiting batch looks again while a removal run is still going.
+REMOVAL_RECHECK = 60
+_removal_lock: dict = {}
+_removal_waiters: dict = {}
+
+
+def _queued_at(g) -> float | None:
+    run = str(g.removal_run or "")
+    if not run.startswith(REMOVAL_QUEUED):
+        return None
+    try:
+        return float(run[len(REMOVAL_QUEUED):])
+    except ValueError:
+        return 0.0
+
+
+def queued_removals(who) -> list:
+    """The genes rejected and waiting for the next removal run, oldest first."""
+    rows = _models().MutationsGene.objects.filter(**_whose(who), state="removing",
+                                                  removal_run__startswith=REMOVAL_QUEUED).order_by("id")
+    return sorted(rows, key=lambda g: (_queued_at(g) or 0.0, g.id))
+
+
+def removal_going(who) -> str:
+    """The run taking rejected genes' code out right now, or ""."""
+    from . import nightly_feature
+
+    runs = (_models().MutationsGene.objects.filter(**_whose(who), state="removing")
+            .exclude(removal_run="").exclude(removal_run__startswith=REMOVAL_QUEUED)
+            .values_list("removal_run", flat=True))
+    for run in dict.fromkeys(runs):
+        state = nightly_feature.run_state(run)
+        if state and state not in nightly_feature.ENDED:
+            return run
+    return ""
+
+
+def schedule_removals(who) -> None:
+    """Make sure something waits to start the next removal run while genes are queued. Called by
+    a rejection, and by Mutations' beat so a queue left by a restart is picked up."""
+    import asyncio
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    key = _whose(who)
+    key = (key["org_id"], key["user_id"])
+    waiting = _removal_waiters.get(key)
+    if waiting is not None and not waiting.done():
+        return
+    _removal_waiters[key] = loop.create_task(_wait_and_start(who))
+
+
+async def _wait_and_start(who) -> None:
+    import asyncio
+
+    while True:
+        try:
+            wait = await start_removals(who)
+        except Exception:  # noqa: BLE001 - looked at again on the next round
+            log.exception("the removal batch could not be started")
+            wait = REMOVAL_RECHECK
+        if wait is None:
+            return
+        await asyncio.sleep(max(5.0, min(float(wait), REMOVAL_RECHECK)))
+
+
+async def start_removals(who, *, now: float | None = None) -> float | None:
+    """Start the one run that takes every queued gene's code out, when it is due. Returns how many
+    seconds to look again in, or None when nothing is left waiting."""
+    import asyncio
+
+    from . import nightly_feature
+
+    key = _whose(who)
+    lock = _removal_lock.setdefault((key["org_id"], key["user_id"]), asyncio.Lock())
+    async with lock:
+        genes = await asyncio.to_thread(queued_removals, who)
+        if not genes:
+            return None
+        now = _now() if now is None else now
+        times = [_queued_at(g) or 0.0 for g in genes]
+        due = min(max(times) + REMOVAL_SETTLE, min(times) + REMOVAL_WAIT_MOST)
+        if now < due:
+            return due - now
+        if await asyncio.to_thread(removal_going, who):
+            return REMOVAL_RECHECK
+        if nightly_feature.hooks.start is None:
+            return REMOVAL_RECHECK
+        try:
+            parts = []
+            for g in genes:
+                parts.append((g, await asyncio.to_thread(services_of, who, g), _rejected_why(g)))
+            agent = await asyncio.to_thread(nightly_feature.engine, who)
+            title = removal_title(genes)
+            got = await nightly_feature.hooks.start(
+                brief=owner.say(batch_removal_brief(parts), who), title=title, preset="improve_myself",
+                agent=agent, use=nightly_feature.USE, org_id=str(who.org_id),
+                one_fields={"browser_port": nightly_feature._free_port(),
+                            **({"signups": True} if any(s for _, s, _ in parts) else {})})
+            run = str(got.get("id") or "")
+            if not run:
+                raise RuntimeError("the run was not given a number")
+        except Exception as exc:  # noqa: BLE001 - they stay rejected and off; said, not hidden
+            log.exception("the run taking rejected genes out could not start")
+            why_not = str(exc).strip().rstrip(".") or type(exc).__name__
+
+            def back() -> None:
+                m = _models()
+                for g in genes:
+                    m.MutationsGene.objects.filter(id=g.id).update(state="rejected", removal_run="",
+                                                                   updated_at=_now())
+                    record(g, "verdict", by="rouh",
+                           detail=f"Rejected and switched off, but the run that takes its code out could "
+                                  f"not be started ({why_not}). Its code is still in; reject it again to try once more.")
+            await asyncio.to_thread(back)
+            names = ", ".join(g.name for g in genes)
+            await asyncio.to_thread(_tell, who, title="Rejected genes' code is still in",
+                                    body=f"The run that takes out {names} could not be started: {why_not}. They "
+                                         "are rejected and off; reject them again to try once more.",
+                                    link="/evolution/mutations", key=f"removal-failed-{int(now)}")
+            _poke(who)
+            return None
+
+        def started() -> None:
+            m = _models()
+            names = ", ".join(g.name for g in genes)
+            for g in genes:
+                m.MutationsGene.objects.filter(id=g.id).update(removal_run=run, updated_at=_now())
+                record(g, "removal_started", by="rouh",
+                       detail=(f"Run {run} is taking its code out, with {len(genes) - 1} other rejected "
+                               f"gene{'s' if len(genes) > 2 else ''} ({names}), then deploying."
+                               if len(genes) > 1 else f"Run {run} is taking its code out, then deploying."),
+                       data={"run": run, "genes": [x.id for x in genes]})
+                if g.source == "night" and g.night_id and services_of(who, g):
+                    # The night's own tools (its logins, its mail) answer the run that cancels for it.
+                    m.NightlyFeatureNight.objects.filter(id=g.night_id).update(undo_run_id=run)
+                _logged(who, m.MutationsGene.objects.get(id=g.id))
+        await asyncio.to_thread(started)
+        _poke(who)
+        left = await asyncio.to_thread(queued_removals, who)
+        return REMOVAL_RECHECK if left else None
+
+
+#: What a removal run usually takes, as a rejected gene's card says it.
+REMOVAL_TAKES = "That usually takes under an hour; after it, the Rouh you use no longer has it."
+
+
+def removal_words(g, who) -> str:
+    """Where taking a rejected gene's code out stands, for its card: waiting for the batch, with
+    about when it starts, or in the run, with when it started and how many it takes out with it."""
+    if g.state != "removing":
+        return ""
+    clock = lambda at: when_words(at, who).split(", ")[-1]  # noqa: E731
+    at = _queued_at(g)
+    if at is not None:
+        if removal_going(who):
+            return ("Its code is taken out of Rouh in the next update, together with any other feature you "
+                    "reject until then. That update starts once the one taking out the features rejected before "
+                    f"it ends. {REMOVAL_TAKES}")
+        return ("Its code is taken out of Rouh in one update, together with any other feature you reject before "
+                f"then, starting at about {clock(at + REMOVAL_SETTLE)}. {REMOVAL_TAKES}")
+    ev = (_models().MutationsGeneEvent.objects.filter(org_id=g.org_id, user_id=g.user_id, gene_id=g.id,
+                                                       kind="removal_started").order_by("-at").first())
+    if ev is None:
+        return f"Its code is being taken out of Rouh now. {REMOVAL_TAKES}"
+    others = max(0, len((ev.data or {}).get("genes") or []) - 1)
+    also = f", together with {others} other rejected feature{'s' if others != 1 else ''}" if others else ""
+    return f"Its code is being taken out of Rouh now{also}, in an update started at {clock(ev.at)}. {REMOVAL_TAKES}"
+
+
+def _rejected_why(g) -> str:
+    verdict = str(g.verdict or "")
+    return verdict[len(REJECTED_SAID):] if verdict.startswith(REJECTED_SAID) else ""
+
+
+#: The most of a run's title the list of running work shows whole.
+REMOVAL_TITLE_MOST = 190
+
+
+def removal_title(genes: list) -> str:
+    """The batch run's title, naming every gene it takes out, so its one line in the list of
+    running work says what it is."""
+    if len(genes) == 1:
+        return f"Take out the gene {genes[0].name}"[:REMOVAL_TITLE_MOST]
+    head = f"Take out {len(genes)} rejected genes: "
+    names = [g.name.rstrip(" .") for g in genes]
+    title = head + "; ".join(names)
+    if len(title) <= REMOVAL_TITLE_MOST:
+        return title
+    kept: list[str] = []
+    for i, n in enumerate(names):
+        more = f"; and {len(names) - i} more"
+        if len(head + "; ".join(kept + [n]) + more) > REMOVAL_TITLE_MOST:
+            return head + "; ".join(kept) + f"; and {len(names) - i} more"
+        kept.append(n)
+    return title[:REMOVAL_TITLE_MOST]
+
+
+def batch_removal_brief(parts: list) -> str:
+    """One run's brief for every queued gene: [(gene, its services, the person's reason)]. One gene
+    alone is the brief a single rejection always had."""
+    if len(parts) == 1:
+        g, services, why = parts[0]
+        return removal_brief(g, services, why)
+    lines = [f"‹Owner› rejected {len(parts)} genes in Mutations (or from a chat), and rejecting takes each "
+             "of them out of Rouh's code. Take them all out in this one run, one after another. Every "
+             "switch named below is already off.", ""]
+    cancel: list[str] = []
+    for i, (g, services, why) in enumerate(parts, 1):
+        commits = ", ".join(g.commits or []) or (
+            f"the commits night {g.night}'s ledger lists for it" if g.night else "the commits whose `Gene:` line names it")
+        lines.append(f"{i}. “{g.name}” (key {g.key}, version {g.version}, gene {g.id} in Mutations"
+                     + (f", built by night {g.night}" if g.night else "") + ")"
+                     + (f". ‹His› reason: “{why.rstrip('.')}”" if why else "")
+                     + (f". Switch `{g.switch}`" if g.switch else ". No switch")
+                     + f". Its commits: {commits}.")
+        cancel += [f"   - {r['service']} (for {g.name})" + (f", signed up as {r['address']}" if r.get("address") else "")
+                   + (f": {r['cancel']}" if r.get("cancel") else "")
+                   for r in services or [] if not re.search(r"cancel", r.get("status", ""), re.I)]
+    n = 1
+    steps = [
+        "Keep a to-do list with one item per gene, \"Take out <its name>\", and mark each done as soon as it is "
+        "out, so the one line this run has in the list of running work shows how far it is.",
+        "For each gene in turn, revert exactly its own commits with git revert, and nothing else; where two "
+        "touched the same files, take the newer out first and reconcile by hand. If one cannot be taken out "
+        "cleanly without breaking another part of Rouh, put back only its changes, leave it in, and carry on "
+        "with the rest.",
+        "Prove in one test world that Rouh still starts and that every gene you took out is gone. Commit, one "
+        "commit per gene, each ending with the line `Gene-removed: <its key>`, so Mutations marks each gene "
+        "out as it lands. Land them all with one ./land.sh, which deploys them, and read its last sentence.",
+    ]
+    if cancel:
+        steps.append("Cancel every outside service these genes brought in, as the nightly feature run's "
+                     "services.md says under each one's How to cancel, and mark each cancelled there with the "
+                     "date. A step that needs a login or ‹owner› (a code, a card check) is handed over with "
+                     "LIVE BROWSER NEEDED. They are:\n" + "\n".join(cancel))
+    steps.append("Write a line in task 94's ledger.md, under today's date, saying what was reverted"
+                 + (" and cancelled" if cancel else "") + " and what land.sh said, and rebuild the task's pages "
+                 "as its run.md says.")
+    steps.append("End your report with one line per gene: out and live, or not taken out and why.")
+    lines += ["", "What to do:"]
+    for step in steps:
+        lines.append(f"Step {n}. {step}")
+        n += 1
+    lines.append("Do nothing else: no sign-ups, no payments, nothing sent.")
+    return "\n".join(lines)
 
 
 #: Where a rejection was said, as a switch's history and a night's answer name it.
