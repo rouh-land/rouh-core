@@ -10889,6 +10889,17 @@ a.att-name:hover { text-decoration: underline; }
     border-left: 1px solid var(--line); border-right: 1px solid var(--line);
     overflow: hidden;
   }
+  /* The side chat being talked in is cut off only sideways, as an ordinary chat's conversation is
+     (`.panel-transcript`), never up and down. Petar, 15 December 2026, on his iPhone in a side chat:
+     its title gone from the head and the words cut off square under the chips, blinking as he
+     scrolled; "Both of those problems don't happen on all chats, just on some". Side chats were the
+     some: only their card clipped all round, and inside that clip are the head fixed to the window,
+     with its own sideways line for the title, and the conversation, which scrolls and runs up under
+     the clock. Safari on an iPhone places the clip of a scroller inside a fixed head inside a clipping
+     card wrongly, so the title's line was cut away whole and the conversation's top left unpainted.
+     The card still clips whole while it slides (`.strip-sized`). */
+  .col-chat.stripped .chat-self { overflow-x: clip; overflow-y: visible; }
+  .col-chat.stripped .chat-self.strip-sized { overflow: hidden; }
   .fork-look .crumb { display: none; }
   /* A card beside another is narrower than the glass, and a line that would
      squeeze the model's name to "Sonn..." breaks instead, the way it already
@@ -13942,7 +13953,7 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
   }
   /* The head's pills nearly solid, so the words passing under them never read through the title (his
      screenshot: the chat's words over "Native app safe-area fixes"); the blur stays for the edges. */
-  .crumb .crumb-project, .crumb .crumb-act, #canvasToggle, .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn,
+  .crumb .crumb-project, .crumb .crumb-title, .crumb .crumb-act, #canvasToggle, .col-chat:has(#chatTabs[hidden]) .calm-myq > .warm-find-btn,
   .col-chat:has(#chatTabs[hidden]) .reading-strip-pill, .col-chat.stripped:has(#chatTabs[hidden]) .chat-self > .fork-x {
     background: color-mix(in srgb, var(--panel-2) 97%, transparent);
   }
