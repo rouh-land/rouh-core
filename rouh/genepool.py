@@ -564,6 +564,22 @@ def scrub(text: str, names_re) -> str:
     return text
 
 
+def _unnamed(text, names_re) -> str:
+    """Words that leave for the Pool with the owner said as "the owner" and anyone else as ‹someone›,
+    and the old name of the owner's tool (notify_petar) as its name now."""
+    text = str(text or "").replace("notify_petar", "notify_owner")
+    try:
+        from . import owner as owner_mod
+
+        found = owner_mod.resolve(None)
+        mine = [x for x in ((found.full_name, found.name) if found is not None else ()) if x and len(x) >= 3]
+    except Exception:  # noqa: BLE001 - the people's names below still go
+        mine = []
+    for x in mine:
+        text = re.sub(r"(?<![\w‹])" + re.escape(x) + r"(?![\w›])", "the owner", text)
+    return scrub(text, names_re) if names_re is not None else text
+
+
 def brief_of(n, root, family, names_re=None) -> str:
     """What a Rouh that installs it is handed: the gene in its giver's words and contract, and what
     was built on it, with people taken out of the notes. Never a chat, a message, code or anything private."""
@@ -589,9 +605,13 @@ def body(n, root, family, names_re=None) -> dict:
     """Exactly what this node would send to the Pool: the log's own words, or the person's edits."""
     edit = n.pool_edit or {}
     by_id = {x.id: x for x in family}
+    # The owner's name and the other people's are taken out of every word that leaves, not only out of
+    # the revision notes: until 15 December 2026 a gene's own sentence and contract went as they were, and
+    # four genes in the Pool named the Creator Rouh's owner (185-09, reading rouh.land).
     out = {"key": n.key, "name": _cut(edit.get("name") or n.name, 160),
-           "sentence": _cut(edit.get("sentence") or n.sentence, 600), "contract": n.contract or {},
-           "brief": str(edit.get("brief") or brief_of(n, root, family, names_re))[:4000], "revisions": n.revisions}
+           "sentence": _cut(_unnamed(edit.get("sentence") or n.sentence, names_re), 600), "contract": n.contract or {},
+           "brief": _unnamed(str(edit.get("brief") or brief_of(n, root, family, names_re)), names_re)[:4000],
+           "revisions": n.revisions}
     parent = by_id.get(n.parent_id)
     if parent is not None:
         out["parent_key"] = parent.key
@@ -801,7 +821,29 @@ def eligible(root) -> tuple[bool, str]:
         return False, why
     if genelog.is_core(root.manifest or root.key):
         return False, "It is part of Rouh's core: every Rouh already has it."
+    if _creator_only_gene(root.manifest or root.key):
+        return False, "It works only on the Rouh that makes Rouh's releases, so no other Rouh could use it."
     return True, ""
+
+
+#: Genes that work only on the Rouh that makes Rouh's releases, with no manifest flag of their own:
+#: the hosted Rouhs on rouh.land (its calls take only a release maker's key, `tools.RELEASE_MAKER_ONLY`)
+#: and the purple creator-only marks. Found in the Pool's catalogue on 15 December 2026 (185-09, reading
+#: rouh.land): every Rouh was offered them.
+CREATOR_ONLY_GENES = frozenset({"hosted-rouhs", "creator-marks"})
+
+
+def _creator_only_gene(key) -> bool:
+    """Whether a gene is only the Creator Rouh's: listed above, or `creator_only` in its manifest."""
+    key = str(key or "")
+    if key in CREATOR_ONLY_GENES:
+        return True
+    try:
+        from . import genes
+
+        return any(m.get("id") == key and m.get("creator_only") for m in genes.GENES)
+    except Exception:  # noqa: BLE001 - not told: the other checks decide
+        return False
 
 
 def asks(node, parent) -> str:
@@ -1177,7 +1219,8 @@ def sync(org: str, *, only: int | None = None) -> dict:
         roots = roots.filter(id=only)
     names_re = _people_re(people(org))
     for root in roots:
-        if root.share in ("stopped", "declined"):
+        # A gene only the Creator Rouh can use is taken back out of the Pool if it was ever sent (185-09).
+        if root.share in ("stopped", "declined") or _creator_only_gene(root.manifest or root.key):
             for x in G.objects.filter(org_id=org, root_id=root.id).exclude(pool_node=""):
                 try:
                     call(mem, "POST", "api/withdraw", {"key": x.key})
