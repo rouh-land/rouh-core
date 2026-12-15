@@ -251,6 +251,20 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "boxpage.css" %}">
 <link rel="stylesheet" href="{% asset "watchlistpage.css" %}">
 <link rel="stylesheet" href="{% asset "offline.css" %}">
+<!-- A switch for finding what stops Safari on an iPhone painting a side chat (15 December 2026):
+     the side chat's title gone from its head and its words cut off square under the pills, on Petar's
+     iPhone only and never in the Simulator. An address ending in #repro=<name> turns one suspect off
+     for that page, so the phone itself says which one it is; without it nothing here applies.
+     nomask: the fades on the conversation and the title's line. novert: the strips' names read
+     sideways. nobd: the head's blurred grounds. all: the three. Remove once the cause is fixed. -->
+<script>(function(){var m=/[#&]repro=([a-z-]+)/.exec(location.hash||'');if(m)document.documentElement.setAttribute('data-repro',m[1]);})();</script>
+<style>
+html[data-repro="nomask"] #transcript, html[data-repro="nomask"] .transcript, html[data-repro="nomask"] .crumb-line,
+html[data-repro="all"] #transcript, html[data-repro="all"] .transcript, html[data-repro="all"] .crumb-line { -webkit-mask-image: none !important; mask-image: none !important; }
+html[data-repro="novert"] .fork-strip-name, html[data-repro="novert"] .panel-rail-name,
+html[data-repro="all"] .fork-strip-name, html[data-repro="all"] .panel-rail-name { writing-mode: horizontal-tb !important; transform: none !important; }
+html[data-repro="nobd"] *, html[data-repro="all"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+</style>
 </head>
 <body data-voice="{% if VOICE_READY %}on{% else %}off{% endif %}">
 
