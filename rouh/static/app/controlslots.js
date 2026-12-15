@@ -312,7 +312,8 @@ function slotNow(slot) {
   if (ended) flag = '';
   // One word for one state, the headline word of the run's card; where it stopped is the red of its
   // stage line (trial 1555: "Stopped" and "Stopped at Changing" read as two states).
-  else if (stopped) flag = items.length > 1 ? stopped + ' stopped' : 'Stopped';
+  // A group's words count the same things the red count on Active does: each one stopped or asking.
+  else if (stopped) flag = items.length > 1 ? stopped + ' stopped' + (turn > stopped ? ' · ' + (turn - stopped) + ' need you' : '') : 'Stopped';
   else if (turn) flag = items.length > 1 ? turn + ' need you' : 'Needs you';
   else if (working) flag = 'Working';
   else if (!working && items.length && items.every(function (x) { return x.now.done; })) flag = 'Done';
@@ -682,11 +683,15 @@ function drawColumn() {
   var turns = 0, working = 0;
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
-    if (now.state === 'turn' || now.state === 'stopped') turns++;
-    else if (now.state === 'working') working++;
+    // The things that need him, one by one, never the groups that hold them: a group with two
+    // asks counts two, and its own dot, which only rolls theirs up, counts nothing. Petar, 15
+    // December 2026: the Active box said 1 over a group saying "2 need you".
+    turns += now.count;
+    working += now.items.filter(function (x) { return x.now.working; }).length;
     var li = el('li', 'crr-slot');
     li.setAttribute('data-id', String(slot.id));
     li.setAttribute('data-state', now.state);
+    li.setAttribute('data-turns', String(now.count));
     li.draggable = true;
     var several = now.items.length > 1, open1 = several && unfolded(slot.id);
     // The whole row is its one action: a slot with one thing in it opens it, a slot with several
@@ -755,8 +760,10 @@ function drawColumn() {
   moreBelow();
 }
 
-/* The count on the Control room's box in the rail: the slots on his turn, in red, else the
-   number working, else none. Petar, 13 December 2026. */
+/* The count on the Control room's box in the rail: the things on his turn (each one asking or
+   stopped, inside whichever group holds it), in red, else the number working, else none. Petar,
+   13 December 2026; counted by thing and not by group since 15 December 2026, so the count is
+   always the sum of the "N need you" the groups say and of the red dots on the things in them. */
 function boxCount(turns, working) {
   var badge = $('navControlCount'), tab = $('navTab-control');
   var n = turns || working;
@@ -796,7 +803,7 @@ function moreBelow() {
     var r = li.getBoundingClientRect();
     if (r.top + r.height / 2 > box.bottom) {
       hidden++;
-      if (/^(turn|stopped)$/.test(li.getAttribute('data-state') || '')) turn++;
+      turn += Number(li.getAttribute('data-turns')) || 0;
     }
   });
   more.hidden = !hidden;
@@ -824,6 +831,7 @@ function drawStrip() {
     b.setAttribute('data-id', String(slot.id));
     b.setAttribute('data-act', 'open');
     b.setAttribute('data-state', now.state);
+    b.setAttribute('data-turns', String(now.count));
     if (here && here.id === slot.id) b.setAttribute('aria-current', 'true');
     var label = (now.name || 'Slot') + ', ' + (now.ended ? 'ended' : now.said)
       + (now.stage ? ', ' + now.stage.name + ', step ' + now.stage.n + ' of 4' : '')
@@ -853,7 +861,7 @@ function stripMore() {
     var r = b.getBoundingClientRect();
     if (r.bottom > box.bottom - 34 || r.top < box.top) {
       hidden++;
-      if (/^(turn|stopped)$/.test(b.getAttribute('data-state') || '')) turn++;
+      turn += Number(b.getAttribute('data-turns')) || 0;
     }
   });
   if (!hidden) return;
