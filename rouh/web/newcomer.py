@@ -1,8 +1,7 @@
-"""Four genes for a first-time user, over the web (`rouh/newcomer.py`, night 51's `nav_plain`,
+"""Three genes for a first-time user, over the web (`rouh/newcomer.py`, night 51's
 `search_typos`, `search_lessons` and `keys_list`).
 
-``POST /api/newcomer`` ``{switch, detail}``: one of them was used. It says so, and for the plain
-line under a navigation group keeps that group as read.
+``POST /api/newcomer`` ``{switch, detail}``: one of them was used, and it says so.
 """
 from __future__ import annotations
 

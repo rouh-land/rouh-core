@@ -1,10 +1,9 @@
-/* Rouh's page, four genes for somebody using Rouh for the first time (`rouh/newcomer.py`, night 51).
+/* Rouh's page, three genes for somebody using Rouh for the first time (`rouh/newcomer.py`, night 51).
  *
  * Outside the chain, like app/tips.js, and imported by app.js after it. The page is told which are
- * on, and the plain lines still to show, in `#rouhNewcomer`:
+ * on in `#rouhNewcomer`. (nav_plain, a plain line atop each navigation group, was taken out on
+ * 15 December 2026.)
  *
- * - nav_plain: the column of each navigation group's links starts with one plain sentence of what
- *   is in it, with Got it, which puts it away for this person on every device (POST /api/newcomer).
  * - keys_list: ? pressed outside a text box, a terminal or a dialog lists every key Rouh answers
  *   to, and what each does.
  * - search_typos and search_lessons are Search's (`app/search.js`): it reports their use with
@@ -12,46 +11,24 @@
  */
 import { $, el } from 'app/helpers.js';
 
-/** @type {{on: string[], plain?: Record<string, string>}} */
+/** @type {{on: string[]}} */
 var NEW = (function () {
   try {
     var node = document.getElementById('rouhNewcomer');
     var got = node ? JSON.parse(node.textContent || '{}') : {};
-    return { on: Array.isArray(got.on) ? got.on : [], plain: got.plain || {} };
-  } catch (err) { return { on: [], plain: {} }; }
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
 }());
 
 /** @param {string} name */
 function newcomerOn(name) { return NEW.on.indexOf(name) >= 0; }
 
-/** One of the four used: counted by the server. @param {string} name @param {string} [detail] */
+/** One of them used: counted by the server. @param {string} name @param {string} [detail] */
 function newcomerUsed(name, detail) {
   fetch('/api/newcomer', { method: 'POST', keepalive: true, credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ switch: name, detail: String(detail || '') }) }).catch(function () {});
 }
-
-/* nav_plain: one plain line at the top of each group's links, until Got it. */
-(function () {
-  if (!newcomerOn('nav_plain')) return;
-  var lines = NEW.plain || {};
-  Object.keys(lines).forEach(function (group) {
-    var panel = $('navGroup-' + group);
-    if (!panel) return;
-    var box = el('div', 'nav-plain');
-    box.id = 'navPlain-' + group;
-    box.appendChild(el('p', 'nav-plain-text', lines[group]));
-    var ok = el('button', 'nav-plain-ok', 'Got it');
-    ok.type = 'button';
-    ok.setAttribute('aria-label', 'Got it: hide this line about ' + (panel.getAttribute('aria-label') || group));
-    ok.addEventListener('click', function () {
-      box.remove();
-      newcomerUsed('nav_plain', group);
-    });
-    box.appendChild(ok);
-    panel.insertBefore(box, panel.firstChild);
-  });
-}());
 
 /* keys_list: ? lists the keys Rouh answers to. */
 var MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');

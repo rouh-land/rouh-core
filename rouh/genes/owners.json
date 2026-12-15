@@ -4038,21 +4038,6 @@
    },
    "files": []
   },
-  "n51-nav-plain": {
-   "name": "A plain line under each part of the navigation",
-   "what": "Each group of the navigation (Guide, Now, Work, Memory, Evolution, Anatomy) starts its links with one plain sentence of what is in it, with Got it, which puts it away on every device.",
-   "switch": "nav_plain",
-   "signals": {
-    "events": {
-     "got_it": "You read the plain line under a navigation group and pressed Got it"
-    }
-   },
-   "files": [
-    "rouh/newcomer.py",
-    "rouh/web/newcomer.py",
-    "rouh/static/app/newcomer.js"
-   ]
-  },
   "n51-search-typos": {
    "name": "Search forgives a misspelt word",
    "what": "When nothing matches what was typed exactly, Search offers Rouh's own pages a letter or two from it, marked Close match, so calender finds Calendar and setings finds Settings.",
@@ -4062,7 +4047,10 @@
      "opened": "You opened a page Search found from a misspelt word"
     }
    },
-   "files": []
+   "files": [
+    "rouh/newcomer.py",
+    "rouh/web/newcomer.py"
+   ]
   },
   "n51-search-lessons": {
    "name": "Search finds the lesson that teaches it",
@@ -4073,7 +4061,10 @@
      "opened": "You opened a Guide lesson Search found for what you typed"
     }
    },
-   "files": []
+   "files": [
+    "rouh/newcomer.py",
+    "rouh/web/newcomer.py"
+   ]
   },
   "n51-keys-list": {
    "name": "? lists Rouh's keys",
@@ -4084,7 +4075,10 @@
      "opened": "You pressed ? and read the keys Rouh answers to"
     }
    },
-   "files": []
+   "files": [
+    "rouh/newcomer.py",
+    "rouh/web/newcomer.py"
+   ]
   },
   "n52-run-twin": {
    "name": "Its twin, compared",

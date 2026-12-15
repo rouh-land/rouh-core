@@ -12670,23 +12670,6 @@ body.cot-open { overflow: hidden; }
    21 November 2026: "Orb became transparent in background ... Return it back to opaque dark
    background". app/orb3d.js still clears to nothing if `--orb-disc` is ever made transparent. */
 
-/* Night 51 (`rouh/newcomer.py`). The plain line at the top of a navigation group's links, for
-   somebody who has never seen Rouh (nav_plain): quiet, in the panel's own colours, with Got it. */
-.nav-plain {
-  display: flex; align-items: flex-start; gap: 8px;
-  margin: 2px 0 6px; padding: 8px 8px 8px 10px;
-  background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: 8px;
-}
-.nav-plain-text { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
-.nav-plain-ok {
-  flex: 0 0 auto; appearance: none; cursor: pointer; min-height: 28px; padding: 3px 9px;
-  font: inherit; font-size: 12px; font-weight: 600; color: var(--accent);
-  background: transparent; border: 1px solid var(--line); border-radius: 7px;
-}
-.nav-plain-ok:hover { border-color: var(--accent); }
-.nav-plain-ok:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-@media (pointer: coarse) { .nav-plain-ok { min-height: 44px; } }
-
 /* ? lists the keys Rouh answers to (keys_list): the key in its cap, what it does beside it. */
 .keys-form { display: grid; gap: 12px; padding: 18px; }
 .keys-form h2 { font-size: 16px; margin: 0; }
