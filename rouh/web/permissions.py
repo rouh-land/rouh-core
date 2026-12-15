@@ -58,13 +58,25 @@ def _browser(me) -> list[dict]:
         return []
 
 
+def _preset() -> str:
+    """The Rouh's kind (`rouh/lean.py`): an Installed one folds away what only builders use."""
+    try:
+        from rouh import lean
+
+        return str(lean.preset() or "")
+    except Exception:  # noqa: BLE001 - the page draws as it always did
+        log.exception("the preset could not be read for Permissions")
+        return ""
+
+
 def _page(me, most: int = 100) -> dict:
     from rouh import unrestricted
 
     mode = unrestricted.current(me)
     return {"mode": mode.as_dict(), "flips": unrestricted.flips(me),
             "did": unrestricted.feed(me, most), "did_total": unrestricted.feed_total(me),
-            "still_asks": list(unrestricted.STILL_ASKS.values()),
+            "still_asks": list(unrestricted.STILL_ASKS_PAGE.values()),
+            "preset": _preset(),
             "grants": unrestricted.grants_open(), "access": _access(me),
             "browser": _browser(me),
             "most_hours": unrestricted.MOST_HOURS, "offered_hours": list(unrestricted.OFFERED_HOURS),

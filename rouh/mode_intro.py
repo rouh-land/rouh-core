@@ -52,8 +52,8 @@ WORDS = {
     "title": "How freely may Rouh act for you?",
     "lede": "Rouh can work in two ways. Unrestricted: it carries out what you ask straight through, "
             "without stopping for your yes at each step. Restricted: it asks you first before it sends, "
-            "shares, changes a service or runs a command. Every new Rouh starts Unrestricted. Rouh "
-            "asks you this once, and you can change it any time in Permissions, under Behaviour in the menu.",
+            "shares, changes a service or runs a command. Every new Rouh starts Unrestricted. "
+            "Rouh asks you this once, and you can change it later.",
     "why": "Why most people keep it on: Rouh is very capable and will take a great deal of work off your "
            "hands, from mail and your calendar to files, research and jobs that run for hours. If it had "
            "to stop and ask before every one of those steps, answering it would become a full-time job "
@@ -74,12 +74,13 @@ WORDS = {
     "restricted": "Choose Restricted if you would rather approve each send, share, service change and "
                   "command yourself, for example while you get to know Rouh: each one then waits for your yes in "
                   "Decisions, Rouh's list of what needs your answer.",
-    "later": "Either way, you can change it any time in Permissions.",
+    # Where Permissions is, said each time (trials 1569-1571, 15 December 2026: "named but not located").
+    "later": "Either way, you can change it any time in the menu: Settings, Behaviour, Permissions.",
     "keep": "Keep Unrestricted",
     "switch": "Switch to Restricted",
-    "guide": "Read the lesson",
-    "done_restricted": "Restricted is on. Rouh asks you first. Change it in Permissions.",
-    "done_kept": "Unrestricted stays on. Change it any time in Permissions.",
+    "guide": "Read more about the two modes",
+    "done_restricted": "Saved: Restricted is on. Rouh now asks you first. Change it any time in Settings, Behaviour, Permissions.",
+    "done_kept": "Saved: Unrestricted stays on. Change it any time in Settings, Behaviour, Permissions.",
 }
 
 

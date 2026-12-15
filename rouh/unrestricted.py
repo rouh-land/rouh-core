@@ -116,6 +116,15 @@ STILL_ASKS = {
     OUTSIDER_ACCESS: "it gives credentials or access to an account to somebody outside",
 }
 
+#: The same three as Permissions says them to a person, in plain words (trials 1569-1571, 15 December
+#: 2026: "checked in code" told them about code, not about what they get). STILL_ASKS stays as the
+#: tools and the runs' briefs say it.
+STILL_ASKS_PAGE = {
+    MONEY_ABOVE_CAPS: "spending money above the limits you set under Money (a purchase within them goes through)",
+    DELETES_FOR_GOOD: "deleting your data for good",
+    OUTSIDER_ACCESS: "giving somebody outside your Rouh a password or access to one of your accounts",
+}
+
 #: Tools that spend money only after checking the owner's caps in code, refusing above them
 #: (`payments.check_purchase`): these run in Unrestricted; any other money call is asked.
 CAPPED_IN_CODE = frozenset({"place_order"})

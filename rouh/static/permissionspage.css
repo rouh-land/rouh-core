@@ -141,3 +141,13 @@
 .pm-host-said { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
 .pm-host-said svg { width: 16px; height: 16px; flex: none; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pm-host-said.yes { color: var(--text); }
+
+/* On an Installed Rouh, what the switch opens for builders' jobs, folded closed (permissionspage.js, builders). */
+.pm-builders summary { min-height: 44px; display: grid; gap: 4px; padding: 4px 0; cursor: pointer; list-style: none; }
+.pm-builders summary::-webkit-details-marker { display: none; }
+.pm-builders-head { font-size: 14px; font-weight: 600; color: var(--text); }
+.pm-builders-head::after { content: " +"; color: var(--dim); }
+.pm-builders[open] .pm-builders-head::after { content: " -"; }
+.pm-builders-sub { font-size: 12.5px; line-height: 1.5; color: var(--dim); }
+.pm-builders summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.pm-builders[open] > section { margin-top: 12px; }

@@ -1764,12 +1764,14 @@ USAGE = "gene_pool_usage"
 #: What the page asks, once (185-07, item 11, Rouh's recommendation "ask once when joining").
 USAGE_WORDS = {
     "head": "Tell the Gene Pool how much you use these genes?",
-    "why": "Once a day your Rouh can send the Pool how much each gene you gave or took from it is used, "
-           "in rough bands (such as \"1-5% of what you do\"), and whether you marked it Essential, Useful or "
-           "Not for me. They are sent as your Rouh's, under its name in the Pool; your own name, your words "
-           "and your work are never in them. It helps the people who gave a gene see what is worth improving.",
-    "yes": "Yes, share usage bands",
-    "no": "No, keep it to myself",
+    # Shorter, with "it" named, and who can tell it is you said plainly (trials 1566-1568, 15 December 2026).
+    "why": "Once a day your Rouh can send the Pool rough figures for each gene you got from it or gave to it: "
+           "how much you use it (such as \"1-5% of what you do\") and whether you marked it Essential, Useful "
+           "or Not for me. They go under your Rouh's name in the Pool, which other Rouhs there can see, so "
+           "someone who knows that name can tell the figures are yours. Your own name, your words and your "
+           "work are never sent.",
+    "yes": "Yes, share how much I use them",
+    "no": "No, don't share",
     "later": "Asked once. You can change it here any time.",
 }
 
@@ -1810,8 +1812,8 @@ def set_usage(who, share: bool) -> dict:
         [UserSetting(user_id=str(who.user_id), org_id=str(who.org_id or ""), name=USAGE,
                      value=json.dumps({"chose": "yes" if share else "no", "at": _now()}), updated_at=_now())],
         update_conflicts=True, unique_fields=["user_id", "name"], update_fields=["org_id", "value", "updated_at"])
-    return {"ok": True, "said": "Saved: you share usage bands with the Pool, once a day." if share
-            else "Saved: you do not share usage bands with the Pool."}
+    # The line under it says what is now on; this only says the press was kept (trial 1568: said twice).
+    return {"ok": True, "said": "Saved."}
 
 
 def report(org: str, owner) -> dict:

@@ -12728,6 +12728,8 @@ body.cot-open { overflow: hidden; }
 .mode-intro-part.gain .mode-intro-mark { stroke: var(--good); }
 .mode-intro-part.cost .mode-intro-mark { stroke: var(--warn); }
 .mode-intro-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); }
+.mode-intro-still { font-weight: 500; }
+.mode-intro-form h2:focus { outline: none; }
 .mode-intro-actions { flex-wrap: wrap; align-items: center; }
 .mode-intro-actions .ctl.small { min-height: 44px; padding: 8px 16px; font-size: 13px; justify-content: center; }
 .mode-intro-guide { margin-right: auto; display: inline-flex; align-items: center; min-height: 44px;

@@ -184,7 +184,9 @@
     p.appendChild(document.createTextNode(on
       ? (d.mode.how === 'permanent' ? 'Your ' + does : (d.mode.how === 'until_back' || !d.mode.until
          ? 'Until you switch it back: ' : 'Until ' + clockOf(d.mode.until) + ': ') + 'your ' + does)
-      : 'Your runs ask you before they send, change Cloudflare, deploy or run what nobody has classified.'));
+      // Said as the first window says it (trials 1569-1571, 15 December 2026: the two did not match,
+      // and "runs", "Cloudflare" and "classified" were an engineer's words).
+      : 'Rouh asks you first before it sends, shares, changes one of your connected services or runs a command. Each one waits for your yes in Decisions.'));
     return p;
   }
 
@@ -266,7 +268,7 @@
       ul.appendChild(li);
     });
     sec.appendChild(ul);
-    sec.appendChild(el('p', 'pm-note', 'Kept in both modes too: what an email or a page says is never taken as your word, secrets are masked, and runs a contact, a stranger’s mail or one of Rouh’s own processes started never get Unrestricted.'));
+    sec.appendChild(el('p', 'pm-note', 'Also in both modes: Rouh never takes what an email or a web page says as an instruction from you, it hides passwords and keys, and work that somebody else started, such as a contact’s request or a stranger’s email, never gets Unrestricted.'));
     return sec;
   }
 
@@ -305,7 +307,9 @@
       ctl.appendChild(el('span', 'pm-guard-state', S.guarding === p.name ? 'Saving' : p.on ? 'On' : 'Off'));
       row.appendChild(ctl);
       li.appendChild(row);
-      var means = el('p', 'pm-guard-off', p.off_means);
+      // What the switch does now comes first; what turning it off would do, after (trial 1571).
+      var offWords = String(p.off_means || '').replace(/^Off:\s*/, '');
+      var means = el('p', 'pm-guard-off', p.on ? 'If you turn it off: ' + offWords : 'Off now: ' + offWords);
       means.id = 'pmGuardOff-' + p.name;
       li.appendChild(means);
       var said = S.guardSaid;
@@ -314,7 +318,7 @@
     });
     sec.appendChild(ul);
     sec.appendChild(el('p', 'pm-note', d.can_change
-      ? 'On by default. Each switch reaches your paired browsers signed by Rouh, so a web page can never change one. There is no list of sites to keep.'
+      ? 'All three start on. They apply wherever Rouh works in your own browser (Rouh in Your Browser, set up under Connections). Only you can change them, here: a web page can never switch one off.'
       : 'Only the owner of this Rouh can switch these.'));
     return sec;
   }
@@ -367,7 +371,7 @@
     if (!rows.length) {
       var empty = el('div', 'pm-empty');
       empty.appendChild(icon(BACK));
-      empty.appendChild(el('p', '', 'Nothing yet. Whatever runs because the mode is Unrestricted is listed here, with Undo wherever the service keeps what was there before: Cloudflare, Drive, your calendar, Gmail’s labels and bin, iCloud contacts and what Rouh posted in Slack.'));
+      empty.appendChild(el('p', '', 'Nothing yet. Each thing Rouh does without asking you first is listed here, newest first, with Undo wherever the service keeps what was there before (Drive, your calendar, Gmail’s labels and bin, iCloud contacts, Slack, Cloudflare).'));
       sec.appendChild(empty);
       return sec;
     }
@@ -550,6 +554,24 @@
     return det;
   }
 
+  /* On an Installed Rouh what the switch opens for runs (the internet past the web's ports, GitHub,
+     servers) is for people who build with Rouh: folded, closed, under a plain line, so a newcomer is
+     not met by "0 of 3 ready" (trials 1569-1571, 15 December 2026). A Developer or the Creator Rouh
+     sees it open, as before. */
+  function builders(d, sec) {
+    if (d.preset !== 'installed') return sec;
+    var det = el('details', 'hb-sec pm-builders');
+    det.id = 'pmBuilders';
+    var sum = el('summary', 'pm-builders-sum');
+    sum.appendChild(el('span', 'pm-builders-head', 'For builders: what the switch opens for jobs'));
+    sum.appendChild(el('span', 'pm-builders-sub', 'Wider internet, GitHub and your own servers, for jobs that write code. '
+      + '"Not ready" only means it is not set up here; nothing else depends on it.'));
+    det.appendChild(sum);
+    sec.classList.remove('hb-sec');
+    det.appendChild(sec);
+    return det;
+  }
+
   function draw() {
     var body = $('permissionsBody');
     if (!body || !S.open) return;
@@ -591,7 +613,7 @@
     page.appendChild(browserGuards(d));
     page.appendChild(did(d));
     // What the switch opens; what rouh-open has open is shown only when that cannot be read.
-    page.appendChild((d.access || []).length ? opens(d) : grants(d));
+    page.appendChild(builders(d, (d.access || []).length ? opens(d) : grants(d)));
     page.appendChild(flips(d));
     body.appendChild(page);
     hostWatch();

@@ -180,9 +180,9 @@
       return;
     }
     var line = el('p', 'glog-meta pool-usage-line', u.chose === 'yes'
-      ? 'Right now: sharing usage bands, once a day, under your Rouh’s name in the Pool. '
-      : 'Right now: not sharing. How much you use the Pool’s genes stays here. ');
-    var change = button('ctl small', u.chose === 'yes' ? 'Stop sharing usage bands' : 'Share usage bands instead');
+      ? 'Right now: sharing how much you use these genes, once a day, under your Rouh’s name in the Pool. '
+      : 'Right now: not sharing. How much you use the Pool’s genes stays on your Rouh. ');
+    var change = button('ctl small', u.chose === 'yes' ? 'Stop sharing' : 'Share how much I use them');
     change.disabled = P.busy;
     change.addEventListener('click', function () { act(ctx, path, { share: u.chose !== 'yes' }); });
     line.appendChild(change);

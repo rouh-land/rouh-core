@@ -112,10 +112,30 @@ function onPhone() {
 /** An iPhone or an iPod, where only the steps can be offered. */
 function onIphone() { return /iPhone|iPod/i.test(navigator.userAgent || ''); }
 
-var HOME = { prompt: /** @type {any} */ (null), offered: false };
+var HOME = { prompt: /** @type {any} */ (null), offered: false, pressed: 0, closed: 0 };
+
+/* A calm moment, not the middle of a choice (trials 1568 and 1571, 15 December 2026: the offer came
+   over the page just after a privacy choice, and just after the window on how freely Rouh may act).
+   It waits while a window is open, for a minute after one closed, and for twenty seconds after the
+   last press or key. */
+document.addEventListener('pointerdown', function () { HOME.pressed = Date.now(); }, true);
+document.addEventListener('keydown', function () { HOME.pressed = Date.now(); }, true);
+document.addEventListener('close', function (e) {
+  if (e.target instanceof HTMLDialogElement) HOME.closed = Date.now();
+}, true);
+
+/** @returns {number} how long to wait before offering, 0 when now is calm */
+function homeCalm() {
+  var now = Date.now();
+  if (document.hidden || document.querySelector('dialog[open]')) return 5000;
+  var after = Math.max(HOME.closed + 60000, HOME.pressed + 20000) - now;
+  return after > 0 ? after + 250 : 0;
+}
 
 function homeOffer() {
   if (HOME.offered) return;
+  var wait = homeCalm();
+  if (wait) { window.setTimeout(homeOffer, wait); return; }
   HOME.offered = true;
   keep('home', 'offered');
   if (HOME.prompt) {

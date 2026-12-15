@@ -967,7 +967,7 @@
    "at": [
     "#ntAll"
    ],
-   "name": "See All",
+   "name": "All notifications",
    "say": "Goes to the Notifications page: every notification ever kept, with search, filters by date, kind and task, sorting, and ways to mark read, clear in bulk or restore cleared ones.",
    "first": {
     "say": "Opens the Notifications page with every notification ever kept, with search and filters."
@@ -18408,6 +18408,20 @@
    "first": {
     "say": "On a Rouh that Rouh for Mac looks after, lets your runs work on that Mac itself. Your press is written for the Mac, which takes it at its next look; until then the switch says Waiting.",
     "line": "Let runs use the Mac Rouh runs on"
+   }
+  },
+  "d-pm-builders": {
+   "at": [
+    "#pmBuilders > summary"
+   ],
+   "name": "For builders: what the switch opens for jobs",
+   "say": "Opens, on a Rouh someone installed, what Unrestricted also lets the jobs that write code reach: the wider internet past ordinary web ports, GitHub as you, and your own servers. Each says what it allows in Restricted and in Unrestricted, and whether it is set up here. Not ready only means it is not set up on this Rouh; chats and everything else work without it.",
+   "line": "What Unrestricted opens for coding jobs",
+   "area": "settings",
+   "where": "near the foot of the Permissions page",
+   "first": {
+    "say": "Opens, on a Rouh someone installed, what Unrestricted also lets the jobs that write code reach: the wider internet past ordinary web ports, GitHub as you, and your own servers. Each says what it allows in Restricted and in Unrestricted, and whether it is set up here. Not ready only means it is not set up on this Rouh; chats and everything else work without it.",
+    "line": "What Unrestricted opens for coding jobs"
    }
   },
   "d-pm-flips": {

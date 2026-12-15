@@ -87,7 +87,10 @@ function answer(act, dlg, said) {
         return;
       }
       if (dlg.open) dlg.close('answered');
-      if (act !== 'closed' && j && j.said) notify(j.said, { tone: act === 'restricted' ? 'info' : 'success' });
+      // The answer said back, long enough to be read, with the way to the page it names (trials
+      // 1569-1571: no confirmation was seen after switching).
+      if (act !== 'closed' && j && j.said) notify(j.said, { tone: 'success', for: 15000,
+        link: { label: 'Open Permissions', url: String(INTRO.permissions || '/anatomy/behaviour/permissions') } });
     });
   }).catch(function () {
     sent = false;
@@ -116,7 +119,8 @@ function build() {
   parts.appendChild(list(w.pros_head, w.pros, true));
   parts.appendChild(list(w.cons_head, w.cons, false));
   form.appendChild(parts);
-  form.appendChild(el('p', 'mode-intro-note', w.still));
+  // What every mode still asks is the reassurance: said in the text's own colour, not as fine print.
+  form.appendChild(el('p', 'mode-intro-lede mode-intro-still', w.still));
   form.appendChild(el('p', 'mode-intro-note', w.restricted + ' ' + w.later));
   var said = el('p', 'error');
   said.setAttribute('role', 'alert');
@@ -164,7 +168,10 @@ function tryOpen() {
   shown = true;
   var made = build();
   made.dlg.showModal();
-  made.keep.focus();
+  // Neither answer is pressed for the person: the window opens on its question (trial 1571, the
+  // riskier button was pre-focused and read as the chosen one).
+  var top = /** @type {HTMLElement|null} */ (made.dlg.querySelector('#modeIntroHead'));
+  if (top) { top.tabIndex = -1; top.focus(); }
 }
 
 function check() {
