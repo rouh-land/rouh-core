@@ -100,6 +100,8 @@
     /** The row the keyboard is on, by id. */
     /** Ids that arrived while the page was open, marked for a moment. */
     fresh: {}, known: {},
+    /** The notification a push's tap asked to open, until it is opened. */
+    want: 0,
     /** The filters' sheet, on a narrow page. */
     sheet: false,
     /** Every task in the Task filter, rather than the eight most. */
@@ -295,6 +297,41 @@
     P.totals = j.totals || null;
     if (P.opened && !everyLoaded().some(function (n) { return n.id === P.opened; })) P.opened = 0;
     draw();
+    if (P.want) openWanted();
+  }
+
+  /** The one a push's tap asked for (`/notifications?open=<id>`, Rouh Mobile): opened in place,
+   *  read, and in view; fetched on its own and put at the top when the view does not list it. */
+  function openWanted() {
+    var id = P.want;
+    P.want = 0;
+    var n = everyLoaded().filter(function (m) { return m.id === id; })[0];
+    if (n) { showWanted(n); return; }
+    getJSON('/api/notifications/one?id=' + id).then(function (j) {
+      if (!P.open || !j.item) return;
+      P.items = [j.item].concat(P.items.filter(function (m) { return m.id !== id; }));
+      showWanted(j.item);
+    }).catch(function (err) { toast(String(err && err.message || err), null); });
+  }
+  /** @param {any} n */
+  function showWanted(n) {
+    // Lying under a stack's top card, its stack is opened so it can be seen.
+    P.items.forEach(function (top) {
+      if (stackRest(top).some(function (m) { return m.id === n.id; })) P.stacksOpen[top.stack.key] = true;
+    });
+    P.fresh[n.id] = Date.now();
+    if (hasMore(n)) {
+      P.opened = 0;
+      toggle(n, true);
+      return;
+    }
+    if (n.state === 'new' || n.state === 'later') {
+      n.state = 'read';
+      postJSON('/api/notifications/act', { act: 'read', ids: [n.id] }).catch(function () {});
+    }
+    draw();
+    var row = rowNode(n.id);
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
   }
 
   /* ---------- doing ---------- */
@@ -372,8 +409,9 @@
     bulk('read', { match: { show: 'unread', today: dayStart(Date.now()) }, n: n }, 'Marked read');
   }
 
-  /** Opened in place, or closed. Opening one reads it. @param {any} n */
-  function toggle(n) {
+  /** Opened in place, or closed. Opening one reads it. Opened from the address (a push's tap), the
+   *  focus stays where the page put it. @param {any} n @param {boolean} [fromAddress] */
+  function toggle(n, fromAddress) {
     if (!hasMore(n)) return;
     P.opened = P.opened === n.id ? 0 : n.id;
     if (P.opened && (n.state === 'new' || n.state === 'later')) {
@@ -388,7 +426,7 @@
     if (row) {
       if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
       var strip = row.querySelector('.nf-open');
-      if (strip) strip.focus({ preventScroll: true });
+      if (strip && !fromAddress) strip.focus({ preventScroll: true });
     }
   }
   /** Going where it leads, in this tab. It is marked read, never cleared: Petar, 26 November
@@ -1337,13 +1375,15 @@
 
   /** The page is on the screen, with this view. @param {string} q the address's query */
   function shown(q) {
+    var asked = Number(new URLSearchParams(String(q || '').replace(/^\?/, '')).get('open') || 0);
+    if (asked > 0 && asked === Math.floor(asked)) P.want = asked;
     var v = readQuery(q);
     var same = P.open && KEYS.every(function (k) { return P.v[k] === v[k]; });
     P.v = v;
     var was = P.open;
     P.open = true;
     if (!was) window.dispatchEvent(new Event('rouh:notices-page'));
-    if (same && was) return;
+    if (same && was) { if (P.want && !P.loading) openWanted(); return; }
     unpick();
     P.opened = 0;
     load(false);

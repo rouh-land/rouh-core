@@ -1,0 +1,399 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Every notification to the person's phones, as a push of Rouh Mobile (task 218).
+
+Petar, 15 December 2026, in the chat "Push notification design": "I would love it if all the
+notifications come to push too", and of what Rouh proposed for it, "do all of those things. Don't
+make wave 2 and 'later'. One shot - everything". What was agreed there: **the push is the doorbell,
+and the Notifications page is the room.**
+
+- **Words.** A push says the notice's title and its short overview (`notices.as_dict`, "body"), never
+  its details. A plain tap opens Rouh Mobile on the Notifications page with that notice open
+  (`/notifications?open=<id>`), where every word and every place it leads are; on an iPhone a press
+  and hold shows the whole of it in the notification itself (the app's content extension asks for it
+  with `card`).
+- **Buttons, by what it is** (`actions_of`), at most three: a finished job, *Open result* and
+  *Dismiss*; a decision, its two or three answers themselves (each signed with Face ID on the phone,
+  as an approval always was), or *Open* when it has more or asks for words; a job waiting on him or a
+  message, *Open chat* and *Reply*, written in the notification and said in that chat (`reply`);
+  anything else, *Open* where it leads and *Dismiss*.
+- **Two-way.** Dismissed or read on the phone, it is so on the page (`act`, through
+  `notices.act`); dismissed or read on the page, the phones are told to take it away (`withdraw`, a
+  silent push), and the app sweeps away any the page settled when it opens (`still_open`).
+- **Piles.** Each push names its pile (`thread_of`): its job's, else its task's, else its chat's, so
+  ten from one job are one stack on the lock screen, as they are one card on the page.
+- **Loudness** (`loud`): a decision that waits on him and anything said to him directly come through
+  Focus with a sound ("time_sensitive"); everything else lands in the list quietly ("passive").
+
+Everything here travels inside the sealed envelope (`rouh/mobile.py`, `seal`): the relay and Apple see
+"Rouh needs you" and nothing of this. PROTOCOL.md section 5 of rouh-mobile has the fields.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from urllib.parse import unquote
+
+log = logging.getLogger("rouh.notice_push")
+
+#: Kinds said to him directly, which come through with a sound: a message or a call for him, a step
+#: in the live browser only he can do, a payment that needs him, an alarm, his reminder, a note before
+#: his meeting. A decision, and a job that says it needs him, are loud whatever their kind.
+LOUD_KINDS = frozenset({"message", "phone", "handoff", "browser", "payment", "alarm", "reminder",
+                        "meeting"})
+#: Kinds that are a conversation with him, so a reply belongs in their chat.
+CHAT_KINDS = frozenset({"message", "phone"})
+#: The most buttons one push carries: Android shows three, a browser's push two; an iPhone shows four.
+MOST_ACTIONS = 3
+#: A decision's answers become buttons only for these kinds of question, and only up to this many.
+ANSWERABLE = frozenset({"choice", "yes_no", "approval", ""})
+MOST_ANSWERS = 3
+#: How many notices one silent "take these away" push names.
+WITHDRAW_MOST = 150
+#: Room the plaintext leaves under `mobile.PLAIN_MOST`.
+ROOM = 60
+LEVEL_LOUD, LEVEL_QUIET = "time_sensitive", "passive"
+
+
+def _notices():
+    from . import notices
+
+    return notices
+
+
+def _who(user_id, org_id):
+    return type("Who", (), {"user_id": str(user_id), "org_id": str(org_id)})()
+
+
+def _hrefs(row) -> list[str]:
+    out = [str(row.link or "")]
+    for one in row.links or ():
+        if isinstance(one, dict):
+            out.append(str(one.get("href") or ""))
+    return [h for h in out if h]
+
+
+def chat_of(row) -> str:
+    """The chat a notice is about: the first /chat/ it leads to, else the chat that started the run
+    it leads to; "" for none."""
+    for href in _hrefs(row):
+        if href.startswith("/chat/"):
+            return unquote(href[len("/chat/"):].split("?", 1)[0].split("#", 1)[0]).strip("/")
+    for href in _hrefs(row):
+        if href.startswith("/run/"):
+            run = unquote(href[len("/run/"):].split("?", 1)[0].split("/", 1)[0])
+            try:
+                from . import runs
+
+                chat = runs.report_chat(run)
+            except Exception:  # noqa: BLE001
+                chat = ""
+            if chat:
+                return chat
+    return ""
+
+
+def thread_of(row) -> str:
+    """The pile a notice's push goes on: the page's card for it (`notices._stack_of`), else its chat,
+    else its kind."""
+    n = _notices()
+    if row.kind == "job":
+        job = n.job_of(row.key)[0]
+        if job:
+            return "job:" + job
+    _, tasks = n._leads({"link": row.link, "links": row.links, "decision_id": row.decision_id})
+    if tasks:
+        return "task:" + next(iter(tasks))
+    chat = chat_of(row)
+    if chat:
+        return "chat:" + chat
+    return "kind:" + (row.kind or "rouh")
+
+
+def needs_him(row) -> bool:
+    return bool(row.decision_id) or (row.kind == "job" and _notices()._needs_him(row.title))
+
+
+def loud(row, at_once: bool = False) -> bool:
+    """Whether this one comes through Focus with a sound: a decision waiting on him, a job that says
+    it needs him, anything said to him directly (`LOUD_KINDS`), and what cannot wait (`at_once`)."""
+    return bool(at_once or needs_him(row) or (row.kind or "") in LOUD_KINDS)
+
+
+def shape_of(row) -> str:
+    """Which buttons it gets: "decision", "chat" (Open chat, Reply), "job" (Open result, Dismiss) or
+    "notice" (Open, Dismiss)."""
+    if row.decision_id:
+        return "decision"
+    if (row.kind in CHAT_KINDS or (row.kind == "job" and needs_him(row))) and chat_of(row):
+        return "chat"
+    if row.kind == "job":
+        return "job"
+    return "notice"
+
+
+def open_path(row) -> str:
+    """A plain tap: the notice itself on the Notifications page, open, with every word and place."""
+    return f"/notifications?open={int(row.id)}"
+
+
+def _result_place(row) -> str:
+    """Where a finished job's result is: the page it made, else the task, else where it leads."""
+    links = [one for one in (row.links or ()) if isinstance(one, dict)]
+    for want in ("page", "task"):
+        for one in links:
+            if one.get("to") == want and str(one.get("href") or "").startswith("/"):
+                return str(one["href"])
+    return str(row.link or "")
+
+
+def _local(href: str) -> str:
+    from . import mobile
+
+    href = str(href or "")
+    return mobile.safe_path(href) if href.startswith("/") else ""
+
+
+def actions_of(row, decision: dict | None = None) -> list[dict]:
+    """The buttons of one push, by what it is (at most `MOST_ACTIONS`). Each is
+    {"id": open | dismiss | reply | answer, "label", "path"? (open), "choice"? (answer)}."""
+    shape = shape_of(row)
+    out: list[dict] = []
+    if shape == "decision":
+        options = (decision or {}).get("options") or []
+        kind = str((decision or {}).get("answer_type") or "")
+        if decision and kind in ANSWERABLE and 1 < len(options) <= MOST_ANSWERS:
+            for o in options:
+                out.append({"id": "answer", "choice": str(o.get("id")),
+                            "label": str(o.get("label") or o.get("id"))[:40]})
+        else:
+            path = _local(row.link) or "/decisions"
+            out.append({"id": "open", "label": "Open", "path": path})
+        return out[:MOST_ACTIONS]
+    if shape == "chat":
+        chat = chat_of(row)
+        out.append({"id": "open", "label": "Open chat", "path": _local(f"/chat/{chat}") or "/"})
+        out.append({"id": "reply", "label": "Reply"})
+        return out
+    place = _local(_result_place(row) if shape == "job" else row.link)
+    if place:
+        label = "Open result" if shape == "job" else (row.link_label or "Open")[:40]
+        out.append({"id": "open", "label": label, "path": place})
+    out.append({"id": "dismiss", "label": "Dismiss"})
+    return out[:MOST_ACTIONS]
+
+
+#: A notice's kind, as Rouh Mobile names it (`mobile.KINDS`); every app build knows these.
+APP_KINDS = {"decision": "approval", "job": "job", "reminder": "reminder", "message": "message",
+             "phone": "message", "mail": "message"}
+
+
+def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> dict:
+    """The plaintext of one notice's push: what PROTOCOL.md section 5 says, with this notice's
+    number, its pile, its loudness and its buttons, made to fit the sealed envelope."""
+    from . import decisions as decisions_mod
+    from . import mobile
+
+    n = _notices()
+    who = _who(row.user_id, row.org_id)
+    if row.decision_id and decision is None:
+        decision = decisions_mod.get(who, row.decision_id)
+    short = n.as_dict(row)["body"]
+    title = row.title or "Rouh"
+    kind = APP_KINDS.get(row.kind or "", "needs_you")
+    if row.decision_id and decision is not None:
+        title, short = mobile.decision_words(decision)
+        kind = "approval"
+    elif shape_of(row) == "chat":
+        kind = "message"
+    plain = mobile.plain_of(kind, title, short, open_path(row),
+                            decision=decision if kind == "approval" else None,
+                            notification_id=f"notice-{int(row.id)}")
+    plain.update({
+        "notice": int(row.id),
+        "thread": thread_of(row)[:200],
+        "level": LEVEL_LOUD if loud(row, at_once) else LEVEL_QUIET,
+        "actions": actions_of(row, decision),
+    })
+    if row.decision_id and decision is not None:
+        plain["answer_type"] = str(decision.get("answer_type") or "")
+    # Fit the envelope: the overview is what gives way, a whole sentence at a time where it can.
+    most = mobile.PLAIN_MOST - ROOM
+    while len(mobile.canonical(plain)) > most and plain["body"]:
+        body = plain["body"]
+        cut = max(0, len(body) - max(80, len(mobile.canonical(plain)) - most))
+        stop = body.rfind(". ", 0, cut)
+        plain["body"] = (body[:stop + 1] if stop > cut // 2 else body[:cut].rstrip() + "...").strip() \
+            if cut else ""
+    return plain
+
+
+def send(row, *, at_once: bool = False) -> int:
+    """One notice to each of its person's paired phones, now. How many took it."""
+    from . import mobile, mobile_relay
+
+    phones = mobile.paired_phones(str(row.user_id), str(row.org_id))
+    if not phones:
+        return 0
+    plain = plain_for(row, at_once=at_once)
+    return sum(1 for rec in phones if mobile_relay.send(rec, plain))
+
+
+async def send_async(row, *, at_once: bool = False) -> int:
+    try:
+        return await asyncio.to_thread(send, row, at_once=at_once)
+    except Exception:  # noqa: BLE001 - never in the way of the other channel
+        log.exception("notice %s could not go to the phones", getattr(row, "id", "?"))
+        return 0
+
+
+def has_phone(user_id, org_id) -> bool:
+    """Whether a push has anywhere to go: a paired phone with notifications on."""
+    try:
+        from . import mobile
+
+        return bool(mobile.paired_phones(str(user_id), str(org_id)))
+    except Exception:  # noqa: BLE001
+        log.exception("could not read the paired phones")
+        return False
+
+
+def withdraw(user_id, org_id, ids) -> int:
+    """Tell each paired phone to take these notices away: they were read or dismissed elsewhere.
+    A silent push (Apple's background push, Android's data message): nothing shows. How many
+    phones took it."""
+    from . import mobile, mobile_relay
+
+    ids = sorted({int(i) for i in ids or ()})
+    if not ids:
+        return 0
+    phones = mobile.paired_phones(str(user_id), str(org_id))
+    took = 0
+    for start in range(0, len(ids), WITHDRAW_MOST):
+        chunk = ids[start:start + WITHDRAW_MOST]
+        plain = {"v": 1, "id": mobile.b64u(__import__("secrets").token_bytes(9)), "kind": "withdraw",
+                 "title": "Rouh", "body": "", "path": "/", "at": int(time.time()), "withdraw": chunk}
+        for rec in phones:
+            took += 1 if mobile_relay.send(rec, plain, wake=True) else 0
+    if phones:
+        log.info("told %d phones to take away %d notices", len(phones), len(ids))
+    return took
+
+
+def withdraw_later(user_id, org_id, ids) -> None:
+    """`withdraw`, beside the request that settled them, so the page never waits on the relay."""
+    ids = list(ids or ())
+    if not ids:
+        return
+    from . import mobile_relay
+
+    mobile_relay._later(withdraw, str(user_id), str(org_id), ids)
+
+
+# --- what the phone asks ---------------------------------------------------------------------------
+
+
+def _row_of(rec: dict, notice_id):
+    from . import mobile
+
+    try:
+        ident = int(str(notice_id))
+    except (TypeError, ValueError):
+        raise mobile.Refused("There is no such notification.", 404) from None
+    row = _notices()._model().objects.filter(user_id=rec["user_id"], org_id=rec["org_id"],
+                                             id=ident).first()
+    if row is None:
+        raise mobile.Refused("There is no such notification.", 404)
+    return row
+
+
+def card(rec: dict, notice_id) -> dict:
+    """One notice whole, for the phone's own view of it (the iPhone's press and hold): its overview,
+    its details, where it leads, its buttons, and the decision it asks, as the phone shows one."""
+    from . import decisions as decisions_mod
+    from . import mobile
+
+    row = _row_of(rec, notice_id)
+    n = _notices()
+    who = _who(rec["user_id"], rec["org_id"])
+    one = n.as_dict(row)
+    decision = decisions_mod.get(who, row.decision_id) if row.decision_id else None
+    out = {"id": row.id, "kind": row.kind or "rouh", "kind_name": n.kind_name(row.kind),
+           "title": one["title"], "body": one["body"], "details": one["details"],
+           "state": row.state, "at": row.created_at,
+           "links": [{"label": x["label"], "path": _local(x["href"])} for x in one["links"]
+                     if _local(x.get("href"))],
+           "actions": actions_of(row, decision), "path": open_path(row)}
+    if not out["links"] and _local(row.link):
+        out["links"] = [{"label": row.link_label or "Open", "path": _local(row.link)}]
+    if decision is not None:
+        out["decision"] = mobile.decision_for_phone(decision)
+        out["decision"]["answer_type"] = str(decision.get("answer_type") or "")
+    return out
+
+
+def act(rec: dict, notice_id, what: str) -> dict:
+    """Dismissed or read on the phone: so on the page too, and every other phone told."""
+    from . import mobile
+
+    if what not in ("dismiss", "read"):
+        raise mobile.Refused("That is not something a notification can have done to it.", 400)
+    row = _row_of(rec, notice_id)
+    changed = _notices().act(_who(rec["user_id"], rec["org_id"]), [row.id], what)
+    return {"ok": True, "changed": changed}
+
+
+def still_open(rec: dict, ids) -> dict:
+    """Of these notices, the ones still waiting to be read: the phone takes the rest away."""
+    try:
+        wanted = [int(i) for i in (ids or [])][:500]
+    except (TypeError, ValueError):
+        wanted = []
+    n = _notices()
+    open_ids = list(n._model().objects.filter(
+        user_id=rec["user_id"], org_id=rec["org_id"], id__in=wanted,
+        state__in=(n.NEW, n.LATER)).values_list("id", flat=True)) if wanted else []
+    return {"open": sorted(open_ids)}
+
+
+#: Replies being answered, kept so a finished one is let go and none is collected half way.
+_REPLIES: set = set()
+REPLY_MOST = 4000
+
+
+def reply_target(rec: dict, notice_id, text: str) -> tuple:
+    """Check a reply written in a push: (who, chat, text, row). Refused when there is no chat."""
+    from . import mobile
+
+    text = str(text or "").strip()[:REPLY_MOST]
+    if not text:
+        raise mobile.Refused("There is nothing to send.", 400)
+    row = _row_of(rec, notice_id)
+    chat = chat_of(row)
+    if not chat:
+        raise mobile.Refused("This notification has no chat to reply in. Open it in Rouh.", 409)
+    return _who(rec["user_id"], rec["org_id"]), chat, text, row
+
+
+async def reply(rec: dict, notice_id, text: str) -> dict:
+    """A reply written in the push: said in that notice's chat as the person, answered there now, and
+    the notice read. The answer comes back to the phone as a notice of its own (`runtime`)."""
+    n = _notices()
+    who, chat, text, row = await asyncio.to_thread(reply_target, rec, notice_id, text)
+    if n.hooks.reply is None:
+        from . import mobile
+
+        raise mobile.Refused("Rouh cannot take a reply right now. Open the chat in Rouh.", 503)
+    task = asyncio.create_task(n.hooks.reply(who, chat, text), name=f"push-reply-{chat}")
+    _REPLIES.add(task)
+    task.add_done_callback(_REPLIES.discard)
+    await asyncio.to_thread(n.act, who, [row.id], "read")
+    with contextlib.suppress(Exception):
+        await n.tell(who)
+    log.info("phone %s replied to notice %s in chat %s", rec.get("id"), row.id, chat)
+    return {"ok": True, "chat": chat, "said": "Sent. Rouh answers in the chat."}
+
+
+__all__ = ["LOUD_KINDS", "act", "actions_of", "card", "chat_of", "loud", "plain_for", "reply",
+           "send", "still_open", "thread_of", "withdraw", "withdraw_later"]

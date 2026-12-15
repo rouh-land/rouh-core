@@ -114,6 +114,9 @@ class Hooks:
     telegram: Any = None
     #: async (who, decision id) -> bool: a decision's own phone message, with its buttons.
     phone_decision: Callable[[Any, int], Awaitable[bool]] | None = None
+    #: async (who, chat, text): a reply written in a push on their phone, said in that chat as
+    #: them and answered there (`rouh/notice_push.py`, `reply`).
+    reply: Callable[[Any, str, str], Awaitable] | None = None
     public_url: str = ""
 
 
@@ -397,11 +400,37 @@ def post(who, *, title: str, body: str = "", link: str = "", link_label: str = "
                 links=_links(links),
                 decision_id=decision_id, deployed=str(deployed or "")[:40],
                 state=LATER if quiet else NEW,
-                phone_text=str(phone_text or "").strip(), phone=DUE if phone_text or decision_id
-                else "", created_at=now or time.time())
+                phone_text=str(phone_text or "").strip(),
+                # Every notice goes to the person's phones too, when they have one paired (Rouh
+                # Mobile, 15 December 2026); Telegram only ever gets the ones with phone words.
+                phone=DUE if phone_text or decision_id or _has_phone(user_id, org_id) else "",
+                created_at=now or time.time())
     except IntegrityError:
         return None
     return as_dict(row)
+
+
+def _has_phone(user_id, org_id) -> bool:
+    from . import notice_push
+
+    return notice_push.has_phone(user_id, org_id)
+
+
+def _withdraw(user_id, org_id, ids) -> None:
+    """These notices were read or dismissed here: the phones that were sent them take them away
+    (`notice_push.withdraw`). Only the ones that went to a phone at all."""
+    ids = list(ids or ())
+    if not ids:
+        return
+    try:
+        sent = list(_model().objects.filter(user_id=user_id, org_id=org_id, id__in=ids,
+                                            phone=SENT).values_list("id", flat=True))
+        if sent:
+            from . import notice_push
+
+            notice_push.withdraw_later(user_id, org_id, sent)
+    except Exception:  # noqa: BLE001 - the phone's copy stays until the app sweeps it
+        log.exception("could not tell the phones to take %d notices away", len(ids))
 
 
 def _settle_decisions(who, rows) -> list:
@@ -421,9 +450,20 @@ def _settle_decisions(who, rows) -> list:
         stamp = time.time()
         _model().objects.filter(id__in=gone, phone=DUE).update(phone=SKIPPED)
         _model().objects.filter(id__in=gone).update(state=READ, handled_at=stamp)
+        _withdraw(*_ids(who), gone)
         rows = list(_model().objects.filter(id__in=[r.id for r in rows]).order_by("-created_at",
                                                                                    "-id"))
     return rows
+
+
+def settle_decision(who, decision_id) -> int:
+    """The notices asking this decision, read once it is answered, and taken off the phones."""
+    user_id, org_id = _ids(who)
+    rows = list(_model().objects.filter(user_id=user_id, org_id=org_id, decision_id=decision_id,
+                                        state__in=(NEW, LATER)))
+    if not rows:
+        return 0
+    return sum(1 for r in _settle_decisions(who, rows) if r.state == READ)
 
 
 def settle_link(who, *, kind: str, link: str) -> int:
@@ -437,7 +477,10 @@ def settle_link(who, *, kind: str, link: str) -> int:
     rows = _model().objects.filter(user_id=user_id, org_id=org_id, kind=kind, link__in=links,
                                    state__in=(NEW, LATER))
     rows.filter(phone=DUE).update(phone=SKIPPED)
-    return rows.update(state=READ, handled_at=time.time())
+    settled_ids = list(rows.values_list("id", flat=True))
+    n = rows.update(state=READ, handled_at=time.time())
+    _withdraw(user_id, org_id, settled_ids)
+    return n
 
 
 async def settled(who, *, kind: str, link: str) -> int:
@@ -503,24 +546,34 @@ def act(who, ids, what: str) -> int:
     if what == "later":
         return rows.filter(state=NEW).update(state=LATER, handled_at=stamp)
     if what == "read":
-        return rows.filter(state__in=(NEW, LATER)).update(state=READ, handled_at=stamp)
-    return rows.exclude(state=DISMISSED).update(state=DISMISSED, handled_at=stamp)
+        moving = rows.filter(state__in=(NEW, LATER))
+    else:
+        moving = rows.exclude(state=DISMISSED)
+    moved = list(moving.values_list("id", flat=True))
+    n = moving.update(state=READ if what == "read" else DISMISSED, handled_at=stamp)
+    # Read or dismissed here: gone from the phones too (Petar, 15 December 2026, two-way).
+    _withdraw(user_id, org_id, moved)
+    return n
 
 
 def due(now: float | None = None) -> list:
     """The notices whose phone copy is to go now: still on the screen untouched past `GRACE`,
-    or never drawn by any screen past `GLANCE`."""
+    or never drawn by any screen past `GLANCE`. One written put away (`quiet`) never drops in
+    over the page, so it goes past `GLANCE`, quietly (`notice_push.loud`)."""
     from django.db.models import Q
 
     now = now or time.time()
-    return list(_model().objects.filter(phone=DUE, state=NEW).filter(
-        Q(created_at__lte=now - GRACE) | Q(seen_at__isnull=True, created_at__lte=now - GLANCE))
+    return list(_model().objects.filter(phone=DUE).filter(
+        Q(state=NEW, created_at__lte=now - GRACE)
+        | Q(state=NEW, seen_at__isnull=True, created_at__lte=now - GLANCE)
+        | Q(state=LATER, seen_at__isnull=True, created_at__lte=now - GLANCE))
         .order_by("created_at")[:20])
 
 
 def claim(row_id: int) -> bool:
     """Take one phone copy to send. True once only, whoever asks."""
-    return _model().objects.filter(id=row_id, phone=DUE, state=NEW).update(phone=SENDING) == 1
+    return _model().objects.filter(id=row_id, phone=DUE, state__in=(NEW, LATER)).update(
+        phone=SENDING) == 1
 
 
 def phoned(row_id: int, outcome: str) -> None:
@@ -1051,6 +1104,25 @@ def browse(who, raw: dict | None = None, now: float | None = None) -> dict:
     }
 
 
+def one(who, ident) -> dict | None:
+    """One notice of the person's, whole, as the page draws a card: what a push's tap opens on the
+    Notifications page (`/notifications?open=<id>`) when the view does not list it."""
+    try:
+        ident = int(ident)
+    except (TypeError, ValueError):
+        return None
+    user_id, org_id = _ids(who)
+    row = _model().objects.filter(user_id=user_id, org_id=org_id, id=ident).first()
+    if row is None:
+        return None
+    got = as_dict(row)
+    got["kind_name"] = kind_name(row.kind)
+    places, tasks = _leads({"link": row.link, "links": row.links, "decision_id": row.decision_id})
+    got["to"] = sorted(places)
+    got["tasks"] = [{"id": f, "name": n} for f, n in tasks.items()]
+    return without_gone_items(who, [got])[0]
+
+
 #: What a press on the page may do to many at once, and the states each moves from and to.
 BULK = {
     "read": ((NEW, LATER), READ),
@@ -1096,6 +1168,8 @@ def bulk(who, what: str, *, ids=None, match: dict | None = None,
         rows.filter(phone=DUE).update(phone=SKIPPED)
         rows.filter(seen_at__isnull=True).update(seen_at=now)
     n = rows.update(state=to, handled_at=now)
+    if what in ("read", "clear"):
+        _withdraw(user_id, org_id, ids_now)
     return {"count": n, "changed": changed}
 
 
@@ -1177,7 +1251,7 @@ async def notify(*, title: str, body: str = "", link: str = "", link_label: str 
     if said is None:
         return None
     log.info("notice %s (%s): %s", said["id"], kind or "rouh", _cut(title, 80))
-    if at_once and phone_text:
+    if at_once and said.get("phone") == DUE:
         await _phone_now(who, said["id"], phone_text, title=title, link=link, kind=kind)
     await tell(who)
     return said
@@ -1206,12 +1280,21 @@ def step_told_lately(who, site: str, now: float | None = None) -> bool:
 
 async def _phone_now(who, row_id: int, text: str, *, title: str = "", link: str = "",
                      kind: str = "") -> str:
-    """A notice's phone copy sent now, claimed first so the sweeper never sends it again.
-    Only the owner's: the bot reaches their phone and nobody else's."""
+    """A notice's phone copy sent now, claimed first so the sweeper never sends it again: to the
+    person's Rouh Mobile phones, loud, and else to Telegram, only the owner's (the bot reaches
+    their phone and nobody else's)."""
     owner = await _owner()
-    if not _same(who, owner) or not await asyncio.to_thread(claim, row_id):
+    if not await asyncio.to_thread(claim, row_id):
         return SKIPPED
-    outcome = await _send(text, who=owner, title=title, link=link, kind=kind)
+    row = await asyncio.to_thread(lambda: _model().objects.filter(id=row_id).first())
+    from . import notice_push
+
+    if row is not None and await notice_push.send_async(row, at_once=True):
+        outcome = SENT
+    elif not _same(who, owner) or not text:
+        outcome = SKIPPED
+    else:
+        outcome = await _send(text, who=None, title=title, link=link, kind=kind)
     await asyncio.to_thread(phoned, row_id, outcome)
     if outcome == SENT:
         log.info("notice %s went to the phone at once", row_id)
@@ -1291,16 +1374,6 @@ async def _to_phones(who, text: str, *, title: str = "", link: str = "", kind: s
         return False
 
 
-async def _decision_to_phones(who, ident: int) -> bool:
-    try:
-        from . import mobile_relay
-
-        return await mobile_relay.push_decision(who, ident) > 0
-    except Exception:  # noqa: BLE001
-        log.exception("a decision could not go to the phones")
-        return False
-
-
 class Sweeper:
     """Sends the phone copies that are due, once each, across restarts."""
 
@@ -1337,11 +1410,15 @@ class Sweeper:
             if not await asyncio.to_thread(claim, row.id):
                 continue
             who = type("Who", (), {"user_id": row.user_id, "org_id": row.org_id})()
-            if not _same(who, owner):
+            from . import notice_push
+
+            if await notice_push.send_async(row):
+                # Every notice to their Rouh Mobile phones, with its buttons, its pile and its
+                # loudness (`rouh/notice_push.py`).
+                outcome = SENT
+            elif not _same(who, owner):
                 # The bot reaches the owner's phone and nobody else's.
                 outcome = SKIPPED
-            elif row.decision_id and await _decision_to_phones(owner, row.decision_id):
-                outcome = SENT
             elif row.decision_id and hooks.phone_decision is not None:
                 try:
                     outcome = SENT if await hooks.phone_decision(owner, row.decision_id) \
@@ -1350,7 +1427,9 @@ class Sweeper:
                     log.exception("notice %s: its decision could not go to the phone", row.id)
                     outcome = FAILED
             elif row.phone_text:
-                outcome = await _send(row.phone_text, who=owner, title=row.title or "",
+                # No phone took it: Telegram, as before (`_send` without a person skips the phones,
+                # which were just tried).
+                outcome = await _send(row.phone_text, who=None, title=row.title or "",
                                       link=row.link or "", kind=row.kind or "")
             else:
                 outcome = SKIPPED

@@ -5898,6 +5898,7 @@
    "files": [
     "rouh/mobile.py",
     "rouh/mobile_relay.py",
+    "rouh/notice_push.py",
     "rouh/mobile_commands.py",
     "rouh/device_socket.py",
     "rouh/panel_chats.py",

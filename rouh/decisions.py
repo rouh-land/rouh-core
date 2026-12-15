@@ -1423,6 +1423,13 @@ def answer(who, ident, *, choice=None, text: str = "", confirm: str = "", channe
                 duration_ms=(now - row.created_at) * 1000 if getattr(row, "created_at", None) else None,
                 props={"channel": channel, "picked_n": len(picked or []), "from": str(row.source or "")[:40]})
     answered_in_chat.answered(who, row.id, picked)
+    try:
+        from . import notices
+
+        # Its notification is read now, wherever it was answered, and taken off the phones.
+        notices.settle_decision(who, row.id)
+    except Exception:  # noqa: BLE001 - the next look at the list settles it
+        log.exception("decision %s: its notification could not be settled", row.id)
     return {"ok": True, "said": f"Answered: {said}. It goes in {int(UNDO_SECONDS)} seconds; "
                                 "Undo until then.", "decision": as_dict(row)}
 

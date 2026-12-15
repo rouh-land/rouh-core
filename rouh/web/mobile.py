@@ -24,6 +24,10 @@ signature itself, and answers nothing without it (PROTOCOL.md, sections 2, 3 and
     GET  /api/mobile/decisions/<id>            signed: a decision as the phone shows it, with its digest
     POST /api/mobile/decisions/<id>/answer     signed, with the Face ID signature of the approval key
     POST /api/mobile/unpair                    signed
+    GET  /api/mobile/notices/<id>              signed: one notification whole, for the phone's own view of it
+    POST /api/mobile/notices/<id>/act          signed, {act: dismiss | read}: so on the page too
+    POST /api/mobile/notices/<id>/reply        signed, {text}: said in that notification's chat, answered there
+    POST /api/mobile/notices/still             signed, {ids}: which of these still wait to be read
     GET  /m/enter?t=<token>                    the one-time address: signs the web view in, bound to the phone
 """
 from __future__ import annotations
@@ -285,6 +289,57 @@ async def decision(request: HttpRequest, ident: str):
             raise mobile.Refused("There is no such question.", 404)
         return mobile.decision_for_phone(d)
     return await _phone(request, fn)
+
+
+@csrf_exempt
+@from_the_app
+@only("GET")
+async def notice(request: HttpRequest, ident: str):
+    from rouh import notice_push
+
+    return await _phone(request, lambda rec: notice_push.card(rec, ident))
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def notice_act(request: HttpRequest, ident: str):
+    from rouh import mobile, notice_push, notices
+
+    what = str(body_of(request).get("act") or "")
+    try:
+        rec = await asyncio.to_thread(_signed, request)
+        got = await asyncio.to_thread(notice_push.act, rec, ident, what)
+    except mobile.Refused as exc:
+        return _refused(exc)
+    if got.get("changed"):
+        # Every open tab of theirs: gone from the page as it went from the phone.
+        await notices.tell(type("Who", (), {"user_id": rec["user_id"], "org_id": rec["org_id"]})())
+    return answer(got, headers=NO_STORE)
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def notice_reply(request: HttpRequest, ident: str):
+    from rouh import mobile, notice_push
+
+    text = str(body_of(request).get("text") or "")
+    try:
+        rec = await asyncio.to_thread(_signed, request)
+        return answer(await notice_push.reply(rec, ident, text), status=202, headers=NO_STORE)
+    except mobile.Refused as exc:
+        return _refused(exc)
+
+
+@csrf_exempt
+@from_the_app
+@only("POST")
+async def notices_still(request: HttpRequest):
+    from rouh import notice_push
+
+    ids = body_of(request).get("ids")
+    return await _phone(request, lambda rec: notice_push.still_open(rec, ids if isinstance(ids, list) else []))
 
 
 @csrf_exempt

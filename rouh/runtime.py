@@ -1209,6 +1209,45 @@ notices.hooks.push = _decisions_push
 notices.hooks.telegram = tools.telegram
 notices.hooks.public_url = config.public_url
 notices.hooks.phone_decision = desk.phone_decision
+
+
+async def _push_reply(who, chat: str, text: str) -> None:
+    """A reply the person wrote in a push on their phone (Rouh Mobile, `rouh/notice_push.py`): their
+    words in that chat, as if typed into its box, answered now, and the answer sent back to the phone
+    as a notice of its own, since they are not at the screen that would show it."""
+    from .tenancy import SPEAKER
+
+    waited = 0.0
+    while Turns.busy(chat) and waited < 120:
+        await asyncio.sleep(1.0)
+        waited += 1.0
+    there = await asyncio.to_thread(memory.chat, chat)
+    if there is None:
+        log.info("a reply from the phone for chat %s, which is gone", chat)
+        return
+    with contextlib.suppress(Exception):
+        await Hub.mirror(None, "user", text, [], chat=chat)
+    heard = telegram_chat.Heard()
+    speaker_was = SPEAKER.set(who)
+    how_was = thoughts.HOW.set("phone_push")
+    try:
+        turn = await Turns.start(chat, text, asked_by=None, speak=False, answer_now=True, also=heard)
+    finally:
+        thoughts.HOW.reset(how_was)
+        SPEAKER.reset(speaker_was)
+    task = getattr(turn, "task", None)
+    if task is not None:
+        await asyncio.wait({task})
+    words = heard.words()[0].strip()
+    if not words:
+        return
+    name = str(there.get("title") or "")
+    await notices.notify(who=who, kind="message", key=f"push-reply:{chat}:{int(time.time())}",
+                         title=f"Rouh answered{' in ' + name if name else ''}"[:140], body=words,
+                         link=addressing.url_for("chat", chat), link_label="Open the chat")
+
+
+notices.hooks.reply = _push_reply
 notice_sweeper = notices.Sweeper()
 #: The gene lab's look at the registry it is pointed at: the blocklist, and what is new
 #: (`rouh/genelab.py`). Asks nobody while no registry is set.

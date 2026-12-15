@@ -17,6 +17,8 @@ follow and clear (`rouh/notices.py`, `noticespage.js`).
                                      or on every one a view shows; answers what each changed one
                                      was before, `changed`, for Undo
     POST /api/notifications/undo     {changed: [[id, state], ...]}: puts them back
+    GET  /api/notifications/one      ?id=: one notification whole, for a push's tap that opens it
+                                     on the page when the view does not list it
 
 Only the signed-in person's own, always asked for by their organisation and account together
 (`who`), and every open tab of theirs is told the list moved (`notices.tell`), so the bell and
@@ -49,6 +51,19 @@ async def listing(request: HttpRequest):
         "offset", "limit")}
     got = await asyncio.to_thread(notices.browse, me, asked)
     return answer(got, headers=NO_STORE)
+
+
+@only("GET")
+async def one(request: HttpRequest):
+    from rouh import notices
+
+    me = await _me(request)
+    if me is None:
+        return refuse("Sign in first.", 401)
+    got = await asyncio.to_thread(notices.one, me, request.GET.get("id", ""))
+    if got is None:
+        return refuse("There is no such notification.", 404)
+    return answer({"item": got}, headers=NO_STORE)
 
 
 @only("POST")
