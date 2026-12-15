@@ -14444,3 +14444,73 @@ body.light-aside .help-spot-orb { opacity: 0; pointer-events: none; }
 .light-last.ok::before { content: "\2713  "; color: var(--good); font-weight: 700; }
 .light-last.bad { color: var(--text); }
 .light-last.bad::before { content: "!  "; color: var(--warn); font-weight: 700; }
+
+/* Night 72 (`rouh/first_steady.py`): the line under an address only this computer can open
+   (this_computer_only); the quicker way, said once (quicker_way); and the menu narrowed by what is
+   typed in its Find a screen box (menu_type_find). Find, Contents and Text size in a screen's head
+   were rejected by the owner on 14 December 2026 and are not here. */
+.steady-local {
+  margin: 6px 0 8px; padding: 6px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45;
+  color: var(--text); background: var(--panel-2); border: 1px dashed var(--line);
+}
+.steady-local-why {
+  appearance: none; cursor: pointer; padding: 0 2px; font: inherit; font-weight: 600; color: var(--accent);
+  background: none; border: 0; text-decoration: underline; text-underline-offset: 3px;
+}
+.steady-local-go { color: var(--accent); }
+.steady-local-why:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.steady-local-more[hidden] { display: none; }
+.steady-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 16px 8px; font-size: 13px; color: var(--dim); }
+.steady-quick kbd {
+  display: inline-block; min-width: 1.6em; padding: 0 5px; text-align: center; font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+}
+.steady-quick-ok {
+  appearance: none; cursor: pointer; min-height: 26px; padding: 0 10px; border-radius: 13px; font: inherit; font-size: 12px;
+  color: var(--dim); background: var(--panel-2); border: 1px solid var(--line);
+}
+.steady-quick-ok:hover { color: var(--text); }
+.steady-quick-ok:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.steady-menu-find { padding: 8px 10px 4px; }
+.steady-menu-q { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
+.steady-menu-q b { color: var(--text); }
+.steady-menu-list { list-style: none; margin: 0; padding: 0; }
+a.steady-menu-row { display: flex; align-items: baseline; gap: 8px; text-decoration: none; }
+.steady-menu-group { font-size: 11px; color: var(--dim); margin-left: auto; }
+.steady-menu-first { background: var(--panel-2); }
+#sbGo.steady-menu-finding > :not(#steadyMenuFind):not(#steadyMenuHint) { display: none !important; }
+.steady-menu-hint { padding: 6px 10px 2px; min-width: 0; box-sizing: border-box; }
+/* The menu's groups share one cell of its grid; the box takes a row of its own above them. */
+.sb-groups:has(> #steadyMenuHint) { grid-template-rows: auto minmax(0, 1fr); }
+.sb-groups > #steadyMenuHint { grid-area: 1 / 1; }
+.sb-groups:has(> #steadyMenuHint) > .sb-group, .sb-groups > #steadyMenuFind { grid-area: 2 / 1; }
+.steady-menu-label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line, var(--panel-2)); border-radius: 8px; background: var(--panel, transparent); color: var(--dim); cursor: text; }
+.steady-menu-label:focus-within { border-color: var(--accent); color: var(--text); }
+.steady-menu-label svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.steady-menu-input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 6px 0; }
+.steady-menu-input::placeholder { color: var(--dim); }
+.steady-menu-input::-webkit-search-cancel-button { display: none; }
+@media (pointer: coarse) { .steady-menu-label { min-height: 44px; } .steady-menu-input { font-size: 16px; } }
+/* On a phone the box leaves the column of links and is one slim line across the whole drawer,
+   straight under its top row (Petar, 14 December 2026: "a thin line under the main line"), so it
+   takes no room from either column. No box round it: a hairline under the row, the press area
+   still 44 pixels tall. */
+.sidebar > .steady-menu-hint {
+  flex: 0 0 auto; width: 100%; padding: 0 var(--sb-pad);
+  border-bottom: 1px solid var(--line-soft);
+}
+.sidebar > .steady-menu-hint .steady-menu-label {
+  min-height: 34px; padding: 0 2px; border: 0; border-radius: 0; background: transparent;
+}
+.sidebar > .steady-menu-hint .steady-menu-label:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+.sidebar > .steady-menu-hint .steady-menu-input { padding: 4px 0; }
+@media (pointer: coarse) { .sidebar > .steady-menu-hint .steady-menu-label { min-height: 44px; } }
+/* The links sit low in the drawer, near the thumb; while it is finding, the matches come up
+   straight under the box instead, so a short list is not taken for nothing found. */
+@media (max-width: 899px) { .sb-nav:has(#steadyMenuFind) { margin-top: 0; } }
+@media (pointer: coarse) { .steady-quick-ok { min-height: 44px; } }
+/* A notice waiting at the top of a phone lands on that line and hid it from a tester (trial 1536):
+   while the menu is open over the page it steps aside, and is back the moment the menu shuts. */
+@media (max-width: 899px) {
+  body:has(.app[data-sb="over"] #steadyMenuHint) .notices[data-mode="stack"] { visibility: hidden; }
+}

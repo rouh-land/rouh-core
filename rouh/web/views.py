@@ -1470,6 +1470,17 @@ def _first_clear(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_steady(request: HttpRequest) -> dict:
+    """Which of night 72's five genes for somebody's first hours are on here (`rouh/first_steady.py`)."""
+    from rouh import first_steady
+
+    try:
+        return first_steady.for_page(who(request))
+    except Exception:
+        log.warning("first_steady: not read for the page", exc_info=True)
+        return {"on": []}
+
+
 def _newcomer(request: HttpRequest) -> dict:
     """Which of night 51's four genes for a newcomer are on here, and what they need (`rouh/newcomer.py`)."""
     from rouh import newcomer
@@ -1647,6 +1658,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_GENTLE": _first_gentle(request),
         "FIRST_BRIGHT": _first_bright(request),
         "FIRST_CLEAR": _first_clear(request),
+        "FIRST_STEADY": _first_steady(request),
         "FIRST_LIGHT": _first_light(request),
         "FIRST_FOUND": _first_found(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
