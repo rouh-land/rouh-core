@@ -1748,7 +1748,8 @@
     var said = marks ? (lastOfStage ? 'Done, finish topic' : 'Done, next') : 'Next';
     var title = nx ? nx.lesson.title : 'Back to the guide';
     if (trail) {
-      said = (marks ? 'Done, next' : 'Next') + ' with “' + trail + '”';
+      // Where you are in the search's tips, said with it (trial 1531, problem 18782).
+      said = (marks ? 'Done, next' : 'Next') + ' with “' + trail + '”, ' + (at + 2) + ' of ' + TRAIL.ids.length;
       if (!nx) { said = marks ? 'Done, the last with “' + trail + '”' : 'The last with “' + trail + '”'; title = 'Back to your search'; }
     }
     var b = k(button('', 'hh-tipbar-next', function () {
