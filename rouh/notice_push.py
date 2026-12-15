@@ -32,10 +32,46 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import time
 from urllib.parse import unquote
 
 log = logging.getLogger("rouh.notice_push")
+
+_FENCE = re.compile(r"^\s*(```|~~~).*$")
+_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+")
+_QUOTE = re.compile(r"^\s{0,3}>\s?")
+_BULLET = re.compile(r"^(\s*)[-*+]\s+")
+_IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_AUTOLINK = re.compile(r"<(https?://[^>\s]+)>")
+_STRONG = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
+_EM = re.compile(r"(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])")
+_CODE = re.compile(r"`([^`]*)`")
+_STRIKE = re.compile(r"~~(.+?)~~")
+
+
+def plain_words(text) -> str:
+    """Rouh's Markdown as the plain words a push shows: no asterisks, hashes, backticks or link
+    syntax (Petar, 15 December 2026: the body said "**Needs you:**" with the asterisks). A list item
+    keeps a bullet, a link keeps its words, and the lines stay lines."""
+    out = []
+    for line in str(text or "").replace("\r\n", "\n").split("\n"):
+        if _FENCE.match(line):
+            continue
+        line = _HEADING.sub("", line)
+        line = _QUOTE.sub("", line)
+        line = _BULLET.sub(lambda m: m.group(1) + "\u2022 ", line)
+        line = _IMAGE.sub(lambda m: m.group(1), line)
+        line = _LINK.sub(lambda m: m.group(1), line)
+        line = _AUTOLINK.sub(lambda m: m.group(1), line)
+        line = _CODE.sub(lambda m: m.group(1), line)
+        for _ in range(2):
+            line = _STRONG.sub(lambda m: m.group(2), line)
+        line = _EM.sub(lambda m: m.group(2), line)
+        line = _STRIKE.sub(lambda m: m.group(1), line)
+        out.append(line.rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 #: Kinds said to him directly, which come through with a sound: a message or a call for him, a step
 #: in the live browser only he can do, a payment that needs him, an alarm, his reminder, a note before
@@ -184,6 +220,57 @@ def actions_of(row, decision: dict | None = None) -> list[dict]:
     return out[:MOST_ACTIONS]
 
 
+def _run_of(row) -> str:
+    """The run a notice leads to: its first /run/ address, else the run of its job."""
+    for href in _hrefs(row):
+        if href.startswith("/run/"):
+            return href.split("?", 1)[0].split("#", 1)[0]
+    if row.kind == "job":
+        job = _notices().job_of(row.key)[0]
+        if job:
+            return f"/run/{job}"
+    return ""
+
+
+#: The most buttons the iPhone's press and hold carries (`buttons_of`); its native menu and the
+#: buttons inside the view both show them.
+MOST_BUTTONS = 6
+
+
+def buttons_of(row, decision: dict | None = None) -> list[dict]:
+    """Every button of a notice's press and hold, in Petar's order (15 December 2026): Open (the
+    notice itself) - Open its page or result - Open its run - Open its chat - Reply - Dismiss, each only
+    where that notice has one; a decision's answers come first. Same shape as `actions_of`."""
+    out: list[dict] = []
+    seen: set[str] = set()
+
+    def place(label: str, path: str) -> None:
+        path = _local(path)
+        if path and path not in seen:
+            seen.add(path)
+            out.append({"id": "open", "label": label[:40], "path": path})
+
+    if row.decision_id:
+        out += [a for a in actions_of(row, decision) if a["id"] == "answer"]
+    place("Open", open_path(row))
+    if row.decision_id:
+        place("Open decision", row.link or "/decisions")
+    else:
+        result = _result_place(row) if row.kind == "job" else str(row.link or "")
+        if result and not result.startswith(("/chat/", "/run/", "/notifications")):
+            place("Open result" if row.kind == "job" else (row.link_label or "Open page"), result)
+    run = _run_of(row)
+    if run:
+        place("Open run", run)
+    chat = chat_of(row)
+    if chat:
+        place("Open chat", f"/chat/{chat}")
+        out.append({"id": "reply", "label": "Reply"})
+    if not row.decision_id:
+        out.append({"id": "dismiss", "label": "Dismiss"})
+    return out[:MOST_BUTTONS]
+
+
 #: A notice's kind, as Rouh Mobile names it (`mobile.KINDS`); every app build knows these.
 APP_KINDS = {"decision": "approval", "job": "job", "reminder": "reminder", "message": "message",
              "phone": "message", "mail": "message"}
@@ -207,6 +294,7 @@ def plain_for(row, *, at_once: bool = False, decision: dict | None = None) -> di
         kind = "approval"
     elif shape_of(row) == "chat":
         kind = "message"
+    title, short = plain_words(title) or "Rouh", plain_words(short)
     plain = mobile.plain_of(kind, title, short, open_path(row),
                             decision=decision if kind == "approval" else None,
                             notification_id=f"notice-{int(row.id)}")
@@ -324,12 +412,16 @@ def card(rec: dict, notice_id) -> dict:
            "state": row.state, "at": row.created_at,
            "links": [{"label": x["label"], "path": _local(x["href"])} for x in one["links"]
                      if _local(x.get("href"))],
-           "actions": actions_of(row, decision), "path": open_path(row)}
+           "actions": actions_of(row, decision), "buttons": buttons_of(row, decision),
+           "path": open_path(row)}
     if not out["links"] and _local(row.link):
         out["links"] = [{"label": row.link_label or "Open", "path": _local(row.link)}]
     if decision is not None:
         out["decision"] = mobile.decision_for_phone(decision)
         out["decision"]["answer_type"] = str(decision.get("answer_type") or "")
+    # The one sign from a real phone that its press-and-hold view ran (Petar, 15 December 2026: "nothing
+    # appears"): which phone, which build, which notice.
+    log.info("phone %s (app %s) read notice %s whole", rec.get("id"), rec.get("app_version") or "?", row.id)
     return out
 
 
@@ -395,5 +487,5 @@ async def reply(rec: dict, notice_id, text: str) -> dict:
     return {"ok": True, "chat": chat, "said": "Sent. Rouh answers in the chat."}
 
 
-__all__ = ["LOUD_KINDS", "act", "actions_of", "card", "chat_of", "loud", "plain_for", "reply",
-           "send", "still_open", "thread_of", "withdraw", "withdraw_later"]
+__all__ = ["LOUD_KINDS", "act", "actions_of", "buttons_of", "card", "chat_of", "loud", "plain_for", "reply",
+           "plain_words", "send", "still_open", "thread_of", "withdraw", "withdraw_later"]

@@ -564,7 +564,14 @@ def check_request(method: str, path: str, headers, body: bytes, *, waiting_ok: b
         raise Refused("Confirm this phone on your computer first.", 403)
     if not _fresh_nonce(device_id, nonce, now):
         raise Refused("This request was already used.", 401)
-    if now - float(rec.get("last_seen_at") or 0) >= SEEN_EVERY:
+    # The app's version and build, which Rouh Mobile says on every signed request (`Rouh-App`, not
+    # signed: only shown), so the Devices page and the log say which build a phone really runs.
+    app = _short(headers.get("Rouh-App"), 20)
+    app = app if re.fullmatch(r"[0-9][0-9A-Za-z .()_-]{0,19}", app or "") else ""
+    changed = bool(app) and rec.get("app_version") != app
+    if changed:
+        rec["app_version"] = app
+    if changed or now - float(rec.get("last_seen_at") or 0) >= SEEN_EVERY:
         rec["last_seen_at"] = now
         _save(rec)
     return rec

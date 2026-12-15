@@ -22264,6 +22264,132 @@
     "say": "Downloads one zip of every receipt file of this month, each named by date and sender, with a spreadsheet list of them all, ready to hand to an accountant.",
     "line": "One zip of the month's receipts"
    }
+  },
+  "s4-devices-test": {
+   "at": [
+    ".dv-phone-actions .dv-test-btn"
+   ],
+   "name": "Send a test",
+   "say": "Sends one test notification to this phone now, through the push relay, and says here whether it got there. Greyed when notifications are off in Rouh Mobile on the phone.",
+   "line": "Send this phone a test notification",
+   "area": "settings",
+   "where": "in Settings, Devices, on each device's card",
+   "own_name": true,
+   "first": {
+    "say": "Sends a test notification to this phone, so you can see that Rouh's notifications reach it."
+   }
+  },
+  "s4-devices-rename": {
+   "at": [
+    ".dv-phone-actions .dv-rename-btn"
+   ],
+   "name": "Rename",
+   "say": "Lets you type a new name for this device, the name Rouh shows here and uses when it says which device did something. Save keeps it, Cancel leaves the old name.",
+   "line": "Change this device's name",
+   "area": "settings",
+   "where": "in Settings, Devices, on each device's card",
+   "own_name": true,
+   "first": {
+    "say": "Gives this device a name of your choice, such as My iPhone."
+   }
+  },
+  "s4-devices-remove": {
+   "at": [
+    ".dv-phone-actions .dv-remove-btn"
+   ],
+   "name": "Remove",
+   "say": "Asks once, then takes this device's access away: Rouh on it signs out at its next request and its notifications stop. To use it again you pair it again with Add device.",
+   "line": "Take this device off Rouh",
+   "area": "settings",
+   "where": "in Settings, Devices, on each device's card",
+   "own_name": true,
+   "first": {
+    "say": "Takes this device off your Rouh, after asking you once. Its notifications stop."
+   }
+  },
+  "s4-devices-status": {
+   "at": [
+    ".dv-ask-row > button"
+   ],
+   "name": "Ask for its status now",
+   "say": "Asks the device straight away for its battery, network and app version, and shows its answer beside the button. A phone with notifications off only answers once Rouh is opened on it.",
+   "line": "Ask this device how it is now",
+   "area": "settings",
+   "where": "in Settings, Devices, on each device's card",
+   "own_name": true,
+   "first": {
+    "say": "Asks this device how it is right now: battery, network and app version."
+   }
+  },
+  "s4-devices-may-ask": {
+   "at": [
+    ".dv-cmds > summary"
+   ],
+   "name": "What Rouh may ask",
+   "say": "Opens or folds the list of things Rouh may ask this device to do, such as read its location or take a photo, each set to Off, Ask each time or Allowed. The count says how many are set each way.",
+   "line": "Open the list of what Rouh may ask this device",
+   "area": "settings",
+   "where": "in Settings, Devices, on each device's card",
+   "own_name": true,
+   "first": {
+    "say": "The list of things Rouh may ask this device for, and whether each is off, asks you each time, or is allowed."
+   }
+  },
+  "s4-devices-asked": {
+   "at": [
+    ".dv-acts > summary"
+   ],
+   "name": "What Rouh asked lately",
+   "say": "Opens or folds what Rouh asked this device recently, newest first, with what each request was, whether it was done, refused or waiting, and in which chat it was asked.",
+   "line": "Open what Rouh asked this device lately",
+   "area": "settings",
+   "where": "in Settings, Devices, on each device's card",
+   "own_name": true,
+   "first": {
+    "say": "What Rouh asked this device lately, and what became of each request."
+   }
+  },
+  "s4-devices-place-add": {
+   "at": [
+    ".dv-place-form > button"
+   ],
+   "name": "Add place",
+   "say": "Saves the place you named, at the latitude and longitude typed beside it and within the radius in metres. The phone then tells Rouh when you arrive there or leave, once you send it the places.",
+   "line": "Keep a named spot the phone watches for",
+   "area": "settings",
+   "where": "in Settings, Devices, under Saved places",
+   "own_name": true,
+   "first": {
+    "say": "Saves a named place, such as Home or Gym, so the phone can tell Rouh when you arrive or leave."
+   }
+  },
+  "s4-devices-place-remove": {
+   "at": [
+    ".dv-place .dv-quiet-btn"
+   ],
+   "name": "Remove place",
+   "say": "Deletes this saved place from Rouh. The phone stops saying when you arrive or leave it once you send it the places again.",
+   "line": "Delete this saved place",
+   "area": "settings",
+   "where": "in Settings, Devices, under Saved places",
+   "own_name": true,
+   "first": {
+    "say": "Deletes this saved place."
+   }
+  },
+  "s4-devices-place-send": {
+   "at": [
+    ".dv-send-places"
+   ],
+   "name": "Send places",
+   "say": "Sends your saved places, up to 20, to your iPhone, which then tells Rouh when you arrive at one or leave it, even with the app closed. It needs Location: Always on the phone.",
+   "line": "Send the saved places to the iPhone",
+   "area": "settings",
+   "where": "in Settings, Devices, under Saved places",
+   "own_name": true,
+   "first": {
+    "say": "Sends your saved places to your iPhone so it can say when you arrive or leave."
+   }
   }
  },
  "aside": {

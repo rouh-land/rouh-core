@@ -58,7 +58,7 @@ BACKEND = "rouh.accounts.CaseInsensitiveBackend"
 #: Nothing here rides on a cookie: every call carries its own one-time secret or the device key's
 #: signature, so credentials are never allowed and no other page gains anything from this.
 APP_ORIGINS = frozenset({"capacitor://localhost", "ionic://localhost", "https://localhost", "http://localhost"})
-APP_HEADERS = "Content-Type, Rouh-Device, Rouh-Time, Rouh-Nonce, Rouh-Signature"
+APP_HEADERS = "Content-Type, Rouh-Device, Rouh-Time, Rouh-Nonce, Rouh-Signature, Rouh-App"
 
 
 def from_the_app(view):

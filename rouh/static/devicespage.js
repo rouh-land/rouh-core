@@ -308,12 +308,22 @@
       el("dl", { class: "dv-lines" },
         el("dt", { text: "Notifications" }), el("dd", {}, notifLine(p)),
         el("dt", { text: "Last seen" }), el("dd", { text: ago(p.last_seen_at) }),
+        el("dt", { text: "App" }), el("dd", { text: appLine(p.app_version) }),
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
       renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
-        el("button", { class: "dv-secondary", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
-        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
-        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+        el("button", { class: "dv-secondary dv-test-btn", type: "button", disabled: !p.push, title: p.push ? null : "Turn notifications on in Rouh Mobile first", onclick: () => test(p) }, "Send a test"),
+        el("button", { class: "dv-quiet-btn dv-rename-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn dv-remove-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
       perms);
+  }
+
+  // Which Rouh Mobile the phone runs, as it says on every request ("0.3.0 (27)"): the TestFlight build is the
+  // number in brackets (Petar, 15 December 2026: which build is he on?). A phone on an app from before that says
+  // only the version it paired with.
+  function appLine(v) {
+    const m = /^(\S+) \((\d+)\)$/.exec(String(v || ""));
+    if (m) return `Rouh Mobile ${m[1]}, build ${m[2]}`;
+    return v ? `Rouh Mobile ${v} (an older build, which does not say its number)` : "Not said yet";
   }
 
   // A Mac (or another device that keeps a line open to Rouh): no push, no phone permissions. Its
@@ -343,8 +353,8 @@
         el("dt", { text: "Last seen" }), el("dd", { text: p.online ? "now, connected" : ago(p.last_seen_at) }),
         el("dt", { text: "Paired" }), el("dd", { text: p.paired_at ? day(p.paired_at) : "" })),
       renaming === p.id ? null : el("div", { class: "dv-phone-actions" },
-        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
-        el("button", { class: "dv-quiet-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
+        el("button", { class: "dv-quiet-btn dv-rename-btn", type: "button", onclick: () => { renaming = p.id; draw(); $(`#dv-name-${p.id}`).focus(); } }, "Rename"),
+        el("button", { class: "dv-quiet-btn dv-remove-btn", type: "button", onclick: () => askRemove(p) }, "Remove")),
       // Its own commands (a Mac's folders and files), what Rouh asked it lately: devicecommands.js, from its catalog.
       el("div", { class: "dv-cmds-slot", "data-phone": p.id }));
   }
