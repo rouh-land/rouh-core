@@ -612,6 +612,7 @@ function opening(n) {
     } else {
       go = el('button', goCls, goWord(n));
       go.type = 'button';
+      go.dataset.help = 's6-notice-do';
       go.addEventListener('click', function (e) { e.stopPropagation(); follow(n); });
     }
     row.appendChild(go);
@@ -619,6 +620,7 @@ function opening(n) {
   // Apart from a row of places, at its far end, so it is not read as one more of them.
   var x = el('button', 'nt-btn' + (many.length ? ' nt-btn-end' : ''), 'Dismiss');
   x.type = 'button';
+  x.dataset.help = 's6-notice-dismiss-word';
   x.addEventListener('click', function (e) { e.stopPropagation(); dismiss(n); });
   row.appendChild(x);
   box.appendChild(row);

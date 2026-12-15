@@ -170,6 +170,7 @@
   function toggle(label, on, act, disabled) {
     var b = el('button', 'gn-toggle');
     b.type = 'button';
+    b.dataset.help = 's6-gp-toggle';
     b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', on ? 'true' : 'false');
     b.setAttribute('aria-label', label);
@@ -261,6 +262,7 @@
     var acts = el('div', 'hb-actions');
     var save = el('button', 'ctl small primary', 'Save and check');
     save.type = 'submit';
+    save.dataset.help = 's6-gp-registry-save';
     save.disabled = G.busy;
     acts.appendChild(save);
     if (r.url) {

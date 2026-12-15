@@ -150,6 +150,7 @@
         navigator.clipboard.writeText(value).then(function () { said('Copied'); }, function () { said('Select it to copy'); });
       } catch (err) { said('Select it to copy'); }
     }, 'Copy ' + label);
+    b.dataset.help = 's6-calls-copy';
     row.appendChild(dt); row.appendChild(dd); row.appendChild(b);
     return row;
   }
@@ -212,7 +213,11 @@
     box.addEventListener('change', function () { post('/api/settings/calls/setup', { answering: box.checked }, 'line'); });
     sw.appendChild(box); sw.appendChild(el('span', 'pcl-switch-ui')); sw.appendChild(el('span', '', 'Rouh answers calls'));
     row.appendChild(sw);
-    if (d.admin) row.appendChild(button('Check now', d.keys_set && s.number ? '' : 'quiet', function () { post('/api/settings/calls/check', {}, 'line'); }));
+    if (d.admin) {
+      var check = button('Check now', d.keys_set && s.number ? '' : 'quiet', function () { post('/api/settings/calls/check', {}, 'line'); });
+      check.dataset.help = 's6-calls-check';
+      row.appendChild(check);
+    }
     c.appendChild(row);
     if (!s.number) c.appendChild(el('p', 'pcl-help', 'The switch waits for a number that rings Rouh.'));
     note(c, 'line');
@@ -451,7 +456,9 @@
       var det = el('details', 'pcl-fold');
       det.open = S.fold;
       det.addEventListener('toggle', function () { S.fold = det.open; });
-      det.appendChild(el('summary', '', plural(fold.children.length, 'more milestone', 'more milestones')));
+      var more = el('summary', '', plural(fold.children.length, 'more milestone', 'more milestones'));
+      more.dataset.help = 's6-calls-milestones';
+      det.appendChild(more);
       det.appendChild(fold);
       c.appendChild(det);
     }
@@ -472,6 +479,7 @@
         var before = d.lab.calls.length;
         post('/api/settings/calls/lab', { scenario: S.scenario }, 'lab').then(function (j) { if (j && j.ok) watchLab(before, 0); });
       });
+      runB.dataset.help = 's6-calls-lab-run';
       if (!ready) runB.disabled = true;
       run.appendChild(runB);
       c.appendChild(run);
@@ -557,6 +565,7 @@
         Array.prototype.forEach.call(f.elements, function (x) { if (x.name) body[x.name] = x.value; });
         post('/api/settings/calls/setup', body, 'setup');
       });
+      save.dataset.help = 's6-calls-save';
       f.appendChild(save);
     }
     f.addEventListener('submit', function (e) { e.preventDefault(); });

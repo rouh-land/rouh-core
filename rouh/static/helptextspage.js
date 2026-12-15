@@ -231,21 +231,41 @@
     if (which === 'fixes') { drawFixes(); loadFixes(); } else drawTexts();
   }
 
+  /** How many texts a group draws at a time. */
+  var PAGE = 40;
+
   function group(id, title, rows, total, open) {
     var d = el('details', 'ht-area');
     d.open = open;
-    d.addEventListener('toggle', function () {
-      if (!D.q && !D.only) D.opened[id] = d.open;
-      if (d.open) d.querySelectorAll('textarea').forEach(function (t) { grow(/** @type {HTMLTextAreaElement} */ (t)); });
-    });
     var s = el('summary');
     s.appendChild(el('span', 'ht-area-name', title));
     s.appendChild(el('span', 'ht-area-n', total));
     d.appendChild(s);
     var list = el('ul', 'ht-list');
-    // Among names from every area, each says where it is: its own place, or its area.
-    rows.forEach(function (e) { list.appendChild(entryRow(e, id === 'named' ? areaOf(e) : '')); });
     d.appendChild(list);
+    // Drawn only once its group is open, and PAGE at a time: with every control of Rouh explained (about 1,800
+    // texts, 15 December 2026) the whole list at once was tens of thousands of parts, too heavy for a phone.
+    var shown = 0;
+    var more = el('button', 'ctl small ht-more');
+    more.type = 'button';
+    more.dataset.help = 's6-ht-more';
+    more.addEventListener('click', function () { fill(); });
+    function fill() {
+      // Among names from every area, each says where it is: its own place, or its area.
+      rows.slice(shown, shown + PAGE).forEach(function (e) { list.appendChild(entryRow(e, id === 'named' ? areaOf(e) : '')); });
+      shown = Math.min(rows.length, shown + PAGE);
+      list.querySelectorAll('textarea').forEach(function (t) { grow(/** @type {HTMLTextAreaElement} */ (t)); });
+      var left = rows.length - shown;
+      if (left > 0) {
+        more.textContent = 'Show the next ' + Math.min(PAGE, left) + ' of ' + left + ' more';
+        d.appendChild(more);
+      } else if (more.parentNode) more.remove();
+    }
+    d.addEventListener('toggle', function () {
+      if (!D.q && !D.only) D.opened[id] = d.open;
+      if (d.open && !shown) fill();
+    });
+    if (open) fill();
     return d;
   }
 

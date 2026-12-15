@@ -22090,6 +22090,150 @@
     "say": "Empties the search box and the Changed by you filter, so the whole list of explanations is shown again after a search found nothing.",
     "line": "Clear the search and the filter"
    }
+  },
+  "s6-ht-more": {
+   "name": "Show the next texts",
+   "say": "Draws the next texts of this group, forty at a time, so a long group stays quick to open on a phone. Search finds any text at once, whether it is drawn yet or not.",
+   "line": "Draw more texts of this group",
+   "area": "settings",
+   "where": "at the foot of a group on Help texts",
+   "first": {
+    "say": "Draws the next texts of this group, forty at a time, so a long group stays quick to open on a phone. Search finds any text at once, whether it is drawn yet or not.",
+    "line": "Draw more texts of this group"
+   }
+  },
+  "s6-notice-dismiss-word": {
+   "name": "Dismiss",
+   "say": "Takes this notice off your list now. It is kept under Dismissed in Notifications for thirty days, so you can still find it there later if you need it.",
+   "line": "Take this notice off the list",
+   "area": "top",
+   "where": "on a notice in the list",
+   "first": {
+    "say": "Takes this notice off your list now. It is kept under Dismissed in Notifications for thirty days, so you can still find it there later if you need it.",
+    "line": "Take this notice off the list"
+   }
+  },
+  "s6-calls-check": {
+   "name": "Check now",
+   "say": "Asks the phone vendor at once whether your number, its keys and the address calls come to are set up right, and shows the answer on the line card. Nothing is called and nothing is paid.",
+   "line": "Test the phone set-up now",
+   "area": "settings",
+   "where": "on Phone calls",
+   "first": {
+    "say": "Asks the phone vendor at once whether your number, its keys and the address calls come to are set up right, and shows the answer on the line card. Nothing is called and nothing is paid.",
+    "line": "Test the phone set-up now"
+   }
+  },
+  "s6-calls-milestones": {
+   "name": "More milestones",
+   "say": "Unfolds the rest of the plan for phone calls: the steps still to come after the ones shown, such as handing calls over to your mobile, each with whether it is done.",
+   "line": "Show the rest of the plan",
+   "area": "settings",
+   "where": "on Phone calls",
+   "first": {
+    "say": "Unfolds the rest of the plan for phone calls: the steps still to come after the ones shown, such as handing calls over to your mobile, each with whether it is done.",
+    "line": "Show the rest of the plan"
+   }
+  },
+  "s6-calls-lab-run": {
+   "name": "Run a lab call",
+   "say": "Makes a real test call from the lab's test number to Rouh's number, playing the scenario you picked, then shows the transcript and whether it passed. A lab call costs the vendor's usual price a minute.",
+   "line": "Make a test call with this scenario",
+   "area": "settings",
+   "where": "on Phone calls, in the call lab",
+   "first": {
+    "say": "Makes a real test call from the lab's test number to Rouh's number, playing the scenario you picked, then shows the transcript and whether it passed. A lab call costs the vendor's usual price a minute.",
+    "line": "Make a test call with this scenario"
+   }
+  },
+  "s6-calls-save": {
+   "name": "Save",
+   "say": "Keeps what you typed in the set-up form: your own numbers, where urgent calls are handed over, what Rouh says first, how long calls are kept and the lab's test number.",
+   "line": "Keep these phone settings",
+   "area": "settings",
+   "where": "on Phone calls, under Setup",
+   "first": {
+    "say": "Keeps what you typed in the set-up form: your own numbers, where urgent calls are handed over, what Rouh says first, how long calls are kept and the lab's test number.",
+    "line": "Keep these phone settings"
+   }
+  },
+  "s6-calls-copy": {
+   "name": "Copy an address",
+   "say": "Copies this address to the clipboard, so you can paste it into the voice vendor's own settings, where it tells the vendor where to send your calls and their messages.",
+   "line": "Copy this address for the vendor",
+   "area": "settings",
+   "where": "on Phone calls, under Setup",
+   "first": {
+    "say": "Copies this address to the clipboard, so you can paste it into the voice vendor's own settings, where it tells the vendor where to send your calls and their messages.",
+    "line": "Copy this address for the vendor"
+   }
+  },
+  "s6-gp-toggle": {
+   "name": "On or off",
+   "say": "Turns this on or off for your Rouh straight away. Off, its screens and jobs stop and nothing of it is deleted, so turning it on again brings it back as it was.",
+   "line": "Turn this on or off",
+   "area": "settings",
+   "where": "on the Gene Pool page",
+   "first": {
+    "say": "Turns this on or off for your Rouh straight away. Off, its screens and jobs stop and nothing of it is deleted, so turning it on again brings it back as it was.",
+    "line": "Turn this on or off"
+   },
+   "own_name": true
+  },
+  "s6-gp-registry-save": {
+   "name": "Save and check",
+   "say": "Keeps the registry address and its public key, then fetches the registry once and checks its signature with that key, so a wrong address or key is shown at once rather than on the next update.",
+   "line": "Keep the registry and test it",
+   "area": "settings",
+   "where": "on the Gene Pool page",
+   "first": {
+    "say": "Keeps the registry address and its public key, then fetches the registry once and checks its signature with that key, so a wrong address or key is shown at once rather than on the next update.",
+    "line": "Keep the registry and test it"
+   }
+  },
+  "s6-rc-older": {
+   "name": "The month before",
+   "say": "Shows the receipts and invoices of the month before the one on screen, read from your mail, with what each says was paid and its files.",
+   "line": "Show the previous month",
+   "area": "people",
+   "where": "on Receipts",
+   "first": {
+    "say": "Shows the receipts and invoices of the month before the one on screen, read from your mail, with what each says was paid and its files.",
+    "line": "Show the previous month"
+   }
+  },
+  "s6-rc-newer": {
+   "name": "The month after",
+   "say": "Shows the receipts and invoices of the month after the one on screen, read from your mail, with what each says was paid and its files.",
+   "line": "Show the next month",
+   "area": "people",
+   "where": "on Receipts",
+   "first": {
+    "say": "Shows the receipts and invoices of the month after the one on screen, read from your mail, with what each says was paid and its files.",
+    "line": "Show the next month"
+   }
+  },
+  "s6-rc-again": {
+   "name": "Read again",
+   "say": "Reads your mail for this month again, to find receipts that arrived since or that were missed, and redraws the list with what it finds.",
+   "line": "Look through this month's mail again",
+   "area": "people",
+   "where": "on Receipts",
+   "first": {
+    "say": "Reads your mail for this month again, to find receipts that arrived since or that were missed, and redraws the list with what it finds.",
+    "line": "Look through this month's mail again"
+   }
+  },
+  "s6-rc-zip": {
+   "name": "Download for the accountant",
+   "say": "Downloads one zip of every receipt file of this month, each named by date and sender, with a spreadsheet list of them all, ready to hand to an accountant.",
+   "line": "One zip of the month's receipts",
+   "area": "people",
+   "where": "on Receipts",
+   "first": {
+    "say": "Downloads one zip of every receipt file of this month, each named by date and sender, with a spreadsheet list of them all, ready to hand to an accountant.",
+    "line": "One zip of the month's receipts"
+   }
   }
  },
  "aside": {

@@ -134,6 +134,8 @@
 .pcl-field.inline select { width: auto; }
 .pcl-hooks { display: grid; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .pcl-copy { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.pcl-copy > .pcl-btn { min-width: max-content; }
+.pcl-copy-v { min-width: 0; overflow-wrap: anywhere; }
 .pcl-copy-k { font-size: 13px; color: var(--dim); }
 
 @media (max-width: 640px) {

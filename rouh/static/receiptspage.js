@@ -137,6 +137,7 @@
     var at = months.indexOf(R.month);
     var older = el('button', 'ctl small rc-step', '‹');
     older.type = 'button';
+    older.dataset.help = 's6-rc-older';
     older.title = 'The month before';
     older.setAttribute('aria-label', 'The month before');
     older.disabled = at < 0 || at >= months.length - 1;
@@ -157,17 +158,20 @@
     choose.addEventListener('change', function () { pick(choose.value); });
     var newer = el('button', 'ctl small rc-step', '›');
     newer.type = 'button';
+    newer.dataset.help = 's6-rc-newer';
     newer.title = 'The month after';
     newer.setAttribute('aria-label', 'The month after');
     newer.disabled = at <= 0;
     newer.addEventListener('click', function () { pick(months[at - 1]); });
     var again = el('button', 'ctl small rc-again', 'Read again');
     again.type = 'button';
+    again.dataset.help = 's6-rc-again';
     again.title = 'Read the mail again for this month';
     again.disabled = R.loading;
     again.addEventListener('click', function () { load(true); });
     var zip = el('button', 'ctl rc-zip', R.zipping ? 'Making the zip…' : 'Download for the accountant');
     zip.type = 'button';
+    zip.dataset.help = 's6-rc-zip';
     zip.title = 'Every file of the month, named by date and sender, with a list as receipts.csv';
     zip.disabled = R.zipping || R.loading || !(d && d.rows && d.rows.length);
     zip.addEventListener('click', download);
