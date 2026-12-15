@@ -762,7 +762,7 @@
     var box = k(el('input', 'hh-find-box'), 'find');
     box.id = 'hh-find-box';
     box.type = 'search';
-    box.placeholder = 'Search tips: rules, email, 30-06';
+    box.placeholder = fon('guide_slash') ? 'Search tips (press /): rules, email, 30-06' : 'Search tips: rules, email, 30-06';
     box.autocomplete = 'off';
     box.value = H.find;
     box.addEventListener('input', function () {
@@ -779,15 +779,7 @@
       }
     });
     // Enter opens the tip at the top of the results (`rouh/first_found.py`, guide_enter).
-    box.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter' || e.isComposing || !fon('guide_enter') || !H.find.trim()) { return; }
-      var first = document.querySelector('#hh-path .hh-cards a.hh-card');
-      if (!first) { return; }
-      e.preventDefault();
-      var t = first.querySelector('.hh-card-t');
-      fused('guide_enter', 'opened', H.find.trim().slice(0, 50) + ': ' + (t ? t.textContent : ''));
-      first.click();
-    });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterOpens(e); } });
     // Typing into the search while it is held at the top (`rouh/first_found.py`, search_stays).
     box.addEventListener('input', function () {
       if (!fon('search_stays') || STAYS.said) { return; }
@@ -801,6 +793,24 @@
     return wrap;
   }
   var STAYS = { said: false, top: 0 };
+  /** Enter opens the tip at the top of a search's results (`rouh/first_found.py`, guide_enter). */
+  function enterOpens(e) {
+    if (e.defaultPrevented || e.isComposing || !fon('guide_enter') || !H.open || H.lesson || !H.find.trim()) { return; }
+    var first = document.querySelector('#hh-path .hh-cards a.hh-card');
+    if (!first) { return; }
+    e.preventDefault();
+    var t = first.querySelector('.hh-card-t');
+    fused('guide_enter', 'opened', H.find.trim().slice(0, 50) + ': ' + (t ? t.textContent : ''));
+    first.click();
+  }
+  /* Enter on the results with nothing else focused opens the first too: the box is drawn again as each
+     letter is typed, so a key can arrive while the page itself has the focus (trials 1526, 1527). */
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) { return; }
+    var t = e.target;
+    var free = !t || t === document.body || t === document.documentElement || (t.id === 'hh-find-box');
+    if (free) { enterOpens(e); }
+  }, true);
 
   /** Where the person stands, above the stages (review 50, problem 346, Petar: "open up guide at the main page
       where you see a good overview of what has been completed and what not. Maybe some slightly different
@@ -875,14 +885,18 @@
     if (q) {
       var got = found(q);
       var said = el('p', 'hh-count', got.length ? got.length + ' ' + plural(got.length, 'tip', 'tips') + ' with “' +
-        (SOUGHT.used || q) + '”' + (SOUGHT.used ? ' (you typed “' + SOUGHT.typed + '”)' : '')
+        (SOUGHT.used || q) + '”' + (SOUGHT.used ? ' (you typed “' + SOUGHT.typed + '”)' : '') +
+        (fon('guide_enter') ? '. Press Enter to open the first.' : '')
         : 'No tip has “' + q + '”. Try another word, such as rules, email or task.');
       said.setAttribute('aria-live', 'polite');
       (stays || sec).appendChild(said);
       var ul = el('ul', 'hh-cards');
-      got.forEach(function (y) {
+      got.forEach(function (y, i) {
         var item = el('li');
-        item.appendChild(card(y, 'path', true));
+        var c = card(y, 'path', true);
+        // The one Enter opens is the one that looks chosen (guide_enter); not the next tip's outline.
+        if (fon('guide_enter')) { c.classList.remove('next'); if (!i) { c.classList.add('hh-card-first'); } }
+        item.appendChild(c);
         ul.appendChild(item);
       });
       sec.appendChild(ul);

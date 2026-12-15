@@ -761,3 +761,5 @@ p.hh-end { padding-top: 0; }
 .hh-end-next:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 /* topic_time: the minutes a topic's tips take, in the text's own colour beside the count. */
 .hh-stage-min { color: var(--text); }
+/* guide_enter: the first result, the one Enter opens, looks chosen. */
+.hh-card.hh-card-first { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
