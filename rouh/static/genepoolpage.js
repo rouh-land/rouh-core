@@ -132,6 +132,7 @@
     if (!j.on) { wrap.appendChild(el('p', 'glog-off', 'The ' + j.name + ' is switched off here (gene_pool, under Other switches in Evolution, Mutations (Changes)).')); }
     said(wrap);
     drawStanding(wrap, j);
+    drawUsage(wrap, j, ctx);
     var r = j.review || { review: 0, approved: 0, sent: 0 };
     var outBits = [];
     if (r.review) { outBits.push(r.review + ' to review'); }
@@ -147,6 +148,45 @@
     ways.appendChild(wayCard('Incoming genes', 'Genes of other Rouhs, into yours', (j.incoming_names || {})[j.incoming] || 'Manual',
       (j.incomings || {})[j.incoming] || '', inBits.join(' · '), '/evolution/pool/incoming', function () { ctx.go('pool/incoming'); }));
     wrap.appendChild(ways);
+  }
+
+  /* The one question about what leaves on its own (185-07, item 11): the daily usage bands go to the
+     Pool only after the owner's yes. Asked once, while this Rouh is in the Pool; after that one line
+     says the answer, with the other answer one press away. The Creator Rouh, which always sent them,
+     is not asked. */
+  function drawUsage(wrap, j, ctx) {
+    var u = j.usage || {}, w = u.words || {};
+    if (!j.joined || !j.admin || !w.head) { return; }
+    var path = API + '/usage';
+    if (!u.chose) {
+      if (u.shared) { return; }
+      var box = el('section', 'pool-modes pool-usage');
+      box.setAttribute('aria-labelledby', 'poolUsageHead');
+      var h = el('h3', 'pool-way-h', w.head);
+      h.id = 'poolUsageHead';
+      box.appendChild(h);
+      box.appendChild(el('p', 'evo-hint', w.why));
+      var acts = el('div', 'one-actions');
+      var no = button('ctl small', w.no);
+      no.disabled = P.busy;
+      no.addEventListener('click', function () { act(ctx, path, { share: false }); });
+      var yes = button('ctl small primary', w.yes);
+      yes.disabled = P.busy;
+      yes.addEventListener('click', function () { act(ctx, path, { share: true }); });
+      acts.appendChild(no); acts.appendChild(yes);
+      box.appendChild(acts);
+      box.appendChild(el('p', 'evo-hint', w.later));
+      wrap.appendChild(box);
+      return;
+    }
+    var line = el('p', 'glog-meta pool-usage-line', u.chose === 'yes'
+      ? 'How much you use these genes goes to the Pool, in bands, once a day. '
+      : 'How much you use these genes stays here: nothing about it goes to the Pool. ');
+    var change = button('ctl small', u.chose === 'yes' ? 'Stop sharing' : 'Share the bands');
+    change.disabled = P.busy;
+    change.addEventListener('click', function () { act(ctx, path, { share: u.chose !== 'yes' }); });
+    line.appendChild(change);
+    wrap.appendChild(line);
   }
 
   /* Where this Rouh stands with the Pool: joined at its birth, by itself, or why not yet. */

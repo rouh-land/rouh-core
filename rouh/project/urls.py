@@ -547,6 +547,7 @@ urlpatterns = [
     path("api/genes/pool/update", genepool_web.update),
     path("api/genes/pool/mode", genepool_web.mode),
     path("api/genes/pool/incoming", genepool_web.incoming),
+    path("api/genes/pool/usage", genepool_web.usage),
     path("api/genes/pool/out", genepool_web.out),
     path("api/genes/pool/out/<int:gene_id>", genepool_web.out),
     path("api/genes/pool/out/<int:gene_id>/approve", genepool_web.approve),

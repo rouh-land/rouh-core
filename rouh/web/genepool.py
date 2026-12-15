@@ -112,6 +112,13 @@ async def incoming(request: HttpRequest):
     return await _post(request, act)
 
 
+async def usage(request: HttpRequest):
+    """The owner's one answer: may the daily usage bands go to the Pool (`genepool.set_usage`)."""
+    async def act(me, body):
+        return await sync_to_async(genepool.set_usage)(me, body.get("share") is True)
+    return await _post(request, act)
+
+
 async def out(request: HttpRequest, gene_id: int | None = None):
     me = await _me(request)
     if me is None:

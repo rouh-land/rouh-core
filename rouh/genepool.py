@@ -1759,6 +1759,60 @@ def _band(value, bands) -> str:
     return bands[-1][1]
 
 
+#: The owner's one answer to "tell the Pool how much you use these genes?", in `user_settings`.
+USAGE = "gene_pool_usage"
+#: What the page asks, once (185-07, item 11, Rouh's recommendation "ask once when joining").
+USAGE_WORDS = {
+    "head": "Tell the Gene Pool how much you use these genes?",
+    "why": "Once a day your Rouh can send the Pool how much each gene you gave or took from it is used, "
+           "in rough bands (such as \"1-5% of what you do\"), with your own mark on it. It helps the "
+           "givers see what is worth improving. Nothing else about you or your work is in it.",
+    "yes": "Yes, share the bands",
+    "no": "No, keep it to myself",
+    "later": "Asked once. You can change it here any time.",
+}
+
+
+def usage_choice(who) -> str:
+    """"yes", "no", or "" when the owner was never asked. Never raises."""
+    from .models import UserSetting
+
+    try:
+        value = (UserSetting.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id or ""), name=USAGE)
+                 .values_list("value", flat=True).first())
+        got = json.loads(value) if value else {}
+    except Exception:  # noqa: BLE001 - not chosen
+        log.exception("the gene pool's usage answer could not be read")
+        return ""
+    chose = got.get("chose") if isinstance(got, dict) else ""
+    return chose if chose in ("yes", "no") else ""
+
+
+def usage_shared(org: str, owner) -> bool:
+    """Whether the daily usage report may leave: the owner's yes, else only on the Creator Rouh,
+    where it went before this was asked (185-07, item 11, 15 December 2026)."""
+    chose = usage_choice(owner)
+    if chose:
+        return chose == "yes"
+    try:
+        from . import lean
+
+        return lean.preset(org) == "creator"
+    except Exception:  # noqa: BLE001 - cannot be told: it waits
+        return False
+
+
+def set_usage(who, share: bool) -> dict:
+    from .models import UserSetting
+
+    UserSetting.objects.bulk_create(
+        [UserSetting(user_id=str(who.user_id), org_id=str(who.org_id or ""), name=USAGE,
+                     value=json.dumps({"chose": "yes" if share else "no", "at": _now()}), updated_at=_now())],
+        update_conflicts=True, unique_fields=["user_id", "name"], update_fields=["org_id", "value", "updated_at"])
+    return {"ok": True, "said": "The Pool is told how much you use its genes, in bands, once a day." if share
+            else "Nothing about how much you use the genes goes to the Pool."}
+
+
 def report(org: str, owner) -> dict:
     """This month's relative use of every gene this Rouh gave or installed, banded, with its owner's
     mark and the model's score: all that leaves about use. One voice a Rouh: the owner's."""
@@ -1767,6 +1821,8 @@ def report(org: str, owner) -> dict:
     mem = membership(org)
     if mem is None or mem.status != "member" or not on(org):
         return {"kept": 0}
+    if not usage_shared(org, owner):
+        return {"kept": 0, "waiting": "the owner has not said yes"}
     month = geneuse.month_of(owner)
     t = geneuse.totals(owner)
     marks = dict(_m().GeneMark.objects.filter(org_id=org, user_id=str(owner.user_id)).values_list("gene_key", "mark"))
@@ -1880,6 +1936,7 @@ def public(who) -> dict:
                         "catalogue_words": _when(mem.catalogue_at, who), "error": mem.error,
                         "usage_month": mem.usage_month} if mem else None),
         "born": _born(org), "join": _join_state(org, mem, who),
+        "usage": {"chose": usage_choice(who), "shared": usage_shared(org, who), "words": USAGE_WORDS},
         "review": review, "mode": mode(org), "modes": MODES, "mode_names": MODE_NAMES,
         "incoming": take, "incomings": INCOMING, "incoming_names": INCOMING_NAMES,
         "incoming_by": getattr(mem, "incoming_mode_by", "") if mem and take != "manual" else "",
