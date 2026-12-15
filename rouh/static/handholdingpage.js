@@ -1683,6 +1683,11 @@
   function stored(key) { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } }
   function orbNote() {
     if (stored(ORB_SIDE) === 'right' || stored(ORB_NOTE)) { return null; }
+    // While hold for help is on, holding the orb's place says it (`rouh/hold_help.json`, s5-orb-open).
+    try {
+      var hold = document.getElementById('rouhHoldHelp');
+      if (hold && JSON.parse(hold.textContent || '{}').on) { return null; }
+    } catch (e) { /* no hold for help here */ }
     var box = el('div', 'hh-orbnote');
     var mark = el('span', 'hh-orbnote-mark');
     mark.setAttribute('aria-hidden', 'true');

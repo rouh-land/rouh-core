@@ -247,4 +247,13 @@ function scrollerUnsettled(box) {
   return box.clientHeight > window.innerHeight + 2 && box.scrollHeight <= box.clientHeight + 2;
 }
 
-export { $, browserTakes, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+/** Whether hold for help is on (`rouh/hold_help.py`, app/hold_help.js): then the older one-off tips
+    and Got it lines step aside for it. */
+function holdHelpLive() {
+  try {
+    var node = document.getElementById('rouhHoldHelp');
+    return !!(node && JSON.parse(node.textContent || '{}').on);
+  } catch (err) { return false; }
+}
+
+export { $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };

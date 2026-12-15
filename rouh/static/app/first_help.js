@@ -12,7 +12,7 @@
  *   which has Ask AI, and never the conversation) offer Ask Rouh, which asks what they mean there.
  * - guide_search is the Guide's own search (`handholdingpage.js`), which reads `#rouhFirstHelp` itself.
  */
-import { $, el } from 'app/helpers.js';
+import { $, el, holdHelpLive } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, growInput, narrow, sendTyped, setPane } from 'app/controls.js';
 
@@ -98,7 +98,7 @@ function whatSync(h3, button, said) {
   var name = String(h3.textContent || '').trim();
   button.title = 'What is ' + name + '?';
   button.setAttribute('aria-label', 'What is ' + name + '?');
-  if (!said.hidden) said.textContent = plain;
+  if (!said.hidden) whatSay(said, plain);
 }
 
 /** Whether the help icons are on (`rouh/help_spots.py`): then a page's name has its ? from them, with
@@ -108,6 +108,13 @@ function helpSpotsOn() {
     var node = document.getElementById('rouhHelpSpots');
     return !!(node && JSON.parse(node.textContent || '{}').on);
   } catch (err) { return false; }
+}
+
+/** A page's plain line, and while hold for help is on, that anything can be held (app/hold_help.js).
+    @param {HTMLElement} said @param {string} plain */
+function whatSay(said, plain) {
+  said.textContent = plain;
+  if (holdHelpLive()) said.appendChild(el('span', 'page-what-tip', ' Tip: hold anything to see what it does.'));
 }
 
 function whatSetUp() {
@@ -136,7 +143,7 @@ function whatSetUp() {
       e.stopPropagation();
       if (WHAT_OPEN && WHAT_OPEN.button === button) { whatClose(); return; }
       whatClose();
-      said.textContent = plainOf(h3);
+      whatSay(said, plainOf(h3));
       said.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       WHAT_OPEN = { button: button, said: said };

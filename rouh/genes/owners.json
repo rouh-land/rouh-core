@@ -4336,6 +4336,32 @@
     "rouh/static/app/help_spots.js"
    ]
   },
+  "hold-help": {
+   "name": "Hold anything for help",
+   "what": "Hold any button, icon, menu row or page name (a long click, a resting pointer or ? then a click at a desk) and a short card says in plain words what it is, why it is there and how to use it, with the Guide's lesson about it. Help in the navigation says how, with a button to try it; a small line reminds you a few times until you have held things on three days, and the owner sees what people hold most in About you.",
+   "switch": "hold_help",
+   "signals": {
+    "events": {
+     "held": "You held something on the screen and read what it is",
+     "guide": "You followed a help card to the Guide's lesson about it",
+     "help_opened": "You opened Help in the navigation",
+     "practised": "You held the practice button in Help or in the first run",
+     "reminder_closed": "You closed the reminder that you can hold anything for help",
+     "explain": "You pressed ? to have the next thing you click explained"
+    },
+    "runs": {
+     "reminded": "Rouh reminded you, in one small line, that you can hold anything for help",
+     "lost": "Rouh noticed you going back and forth and said you can hold a name to see what it is"
+    }
+   },
+   "files": [
+    "rouh/hold_help.py",
+    "rouh/hold_help.json",
+    "rouh/web/hold_help.py",
+    "rouh/static/app/hold_help.js",
+    "designs/hold-help/**"
+   ]
+  },
   "n54-key-clean": {
    "name": "A pasted key is cleaned",
    "what": "An AI key pasted with its quotes, its name, export or Bearer is taken out of them, and an Anthropic or OpenAI key pasted in the other company's box is kept as its own company's, saying so, on the Models page and the first run's key screen.",

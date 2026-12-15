@@ -1,0 +1,770 @@
+/* Hold for help: hold anything on the screen to see what it is (`rouh/hold_help.py`).
+ *
+ * The owner, 15 December 2026: long press or long click on everything shows a simple-English card -
+ * what this button, element or page is, why it is there and how to use it - with a link to the right
+ * part of the Guide; Help in the navigation is a popup that tells people to hold for info, with the
+ * Guide below; and people try it more than once. Designed in `designs/hold-help/` (full tier).
+ *
+ * One registry (`#rouhHoldHelp`, `rouh/hold_help.json`) and several ways in, each ending at one card:
+ * - A hold (finger, pen or mouse) of HOLD_MS without moving MOVE pixels: a ripple fills the thing from
+ *   the press, then the card. The release is not a press. Holding the same thing again closes it.
+ * - At a desk, a pointer resting WAIT_HINT ms: one line, beside the thing.
+ * - ? outside a box: explain mode, a bar at the top; the next click (or Enter on the focused thing) is
+ *   explained instead of pressed. Its bar opens the list of keys (app/newcomer.js), which ? used to.
+ * - The keyboard and screen readers: a thing's line is its description when it takes the focus.
+ * - Help in the navigation (#helpBtn): how help works on this device, a button to practise on, and the
+ *   Guide below. Ctrl or Cmd still opens the Guide in a tab of its own.
+ *
+ * Holds that already do something are left alone (OWN): typing, text and links in what is read,
+ * pictures, rows that drag, and the orb, whose hold opens it full screen. Those are still explained by
+ * a resting pointer and by ? at a desk.
+ *
+ * Learning it: what is held is told to the server with the person's own date, and once they have held
+ * things on `need` (3) different days it is learned. Until then one small line reminds them, spaced
+ * by `gaps` days and never on a day they held something, and once a day at most a hint when they go
+ * back and forth between the same screens. Never a dialog. The owner's list of what is held most is in
+ * About you (#holdHelpCard).
+ *
+ * Outside the chain, like app/help_spots.js, and imported by app.js after it.
+ */
+import { $, el } from 'app/helpers.js';
+import { goToAddress } from 'app/cards.js';
+import { keysShow, newcomerOn } from 'app/newcomer.js';
+
+/** @typedef {{name: string, say: string, line?: string, route?: string, title?: string, at?: string[], heading?: string}} HoldEntry */
+/** @typedef {{on: boolean, entries: Record<string, HoldEntry>, learned: boolean, days: string[], reminded: string[],
+ *             lost: string, practised: boolean, first: number, gaps: number[], need: number, owner: boolean,
+ *             most: {key: string, name: string, holds: number, people: number}[]}} HoldState */
+/** @typedef {{key: string, e: HoldEntry, el: HTMLElement}} Hit */
+
+/** @type {HoldState} */
+var S = (function () {
+  /** @type {HoldState} */
+  var none = { on: false, entries: {}, learned: true, days: [], reminded: [], lost: '', practised: false, first: 0,
+               gaps: [], need: 3, owner: false, most: [] };
+  try {
+    var node = document.getElementById('rouhHoldHelp');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    if (!got || !got.on) return none;
+    return { on: true, entries: got.entries || {}, learned: !!got.learned, days: got.days || [],
+             reminded: got.reminded || [], lost: String(got.lost || ''), practised: !!got.practised,
+             first: Number(got.first) || 0, gaps: got.gaps || [0, 1, 2, 4, 7], need: Number(got.need) || 3,
+             owner: !!got.owner, most: Array.isArray(got.most) ? got.most : [] };
+  } catch (err) { return none; }
+}());
+
+var HOLD_MS = 480;
+var MOVE = 10;
+var WAIT_HINT = 1000;
+/* What owns its own hold, or is read rather than pressed. */
+var OWN = '[draggable="true"], textarea, input, select, [contenteditable=""], [contenteditable="true"], img, video, canvas,'
+  + ' iframe, #orbOpen, #orbBox, .orb-layer, .transcript a, .msg a, .md a, .one-term-wrap, .web-screen';
+/* What a hold may be about when it has no entry of its own: a control that names itself. */
+var CONTROL = 'button, [role="button"], a[data-inapp], summary, [role="tab"], [role="menuitem"]';
+/* Its own layer: never explained, but the practice button is held. */
+var MINE = '.hl-card, .hl-hint, .hl-bar, .hl-line, .hl-help';
+
+/* ---------- what a thing is ---------- */
+
+var BY_ID = /** @type {Record<string, string>} */ ({});
+var BY_SEL = /** @type {{sel: string, key: string}[]} */ ([]);
+var BY_HEAD = /** @type {Record<string, string>} */ ({});
+Object.keys(S.entries).forEach(function (key) {
+  var e = S.entries[key];
+  (e.at || []).forEach(function (sel) {
+    if (/^#[\w-]+$/.test(sel)) BY_ID[sel.slice(1)] = key;
+    else BY_SEL.push({ sel: sel, key: key });
+  });
+  if (key.indexOf('nav:') === 0) {
+    BY_HEAD[e.name.toLowerCase()] = key;
+    if (e.heading) BY_HEAD[e.heading.toLowerCase()] = key;
+  }
+});
+
+/** The words a control says of itself. @param {HTMLElement} n */
+function ownName(n) {
+  var said = n.getAttribute('aria-label') || n.dataset.tip || n.innerText || n.textContent || n.getAttribute('title') || '';
+  said = String(said).replace(/\s+/g, ' ').trim();
+  return said.length > 60 ? said.slice(0, 60).replace(/\s+\S*$/, '') + '…' : said;
+}
+
+/** The entry a node stands for, walking up a few parents. `own` lets a thing that owns its hold be
+    explained (a resting pointer, ? then a click). @param {EventTarget | null} t @param {boolean} [own]
+    @returns {Hit | null} */
+function hitOf(t, own) {
+  var start = t instanceof Element ? t : null;
+  if (!start || !S.on) return null;
+  if (start.closest(MINE)) {
+    var practice = /** @type {HTMLElement | null} */ (start.closest('[data-practice]'));
+    return practice ? { key: 'practice', e: { name: 'Practice', say: '' }, el: practice } : null;
+  }
+  if (!own && start.closest(OWN)) return null;
+  for (var n = /** @type {Element | null} */ (start), i = 0; n && i < 6; n = n.parentElement, i++) {
+    var h = /** @type {HTMLElement} */ (n);
+    var key = (h.id && BY_ID[h.id]) || '';
+    if (!key && h.dataset && h.dataset.help) key = h.dataset.help;
+    if (!key && h.dataset && h.dataset.nav && S.entries['nav:' + h.dataset.nav]) key = 'nav:' + h.dataset.nav;
+    if (!key && h.matches('.run-heading > h3, .run-heading > h2')) {
+      var name = String(h.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      key = BY_HEAD[name] || BY_HEAD[name.replace(/^.*\(([^()]+)\)$/, '$1')] || BY_HEAD[name.replace(/\s*\(.*\)$/, '')] || '';
+    }
+    if (!key) {
+      for (var j = 0; j < BY_SEL.length; j++) {
+        try { if (h.matches(BY_SEL[j].sel)) { key = BY_SEL[j].key; break; } } catch (err) { /* a selector this browser cannot read */ }
+      }
+    }
+    if (key && S.entries[key]) return { key: key, e: S.entries[key], el: h };
+    if (h.matches(CONTROL)) {
+      // Its own words: the name it shows, and its longer label or tooltip as what it does.
+      var shown = String(h.innerText || '').replace(/\s+/g, ' ').trim();
+      var label = String(h.getAttribute('aria-label') || '').trim();
+      var said = shown && shown.length <= 40 ? shown : ownName(h);
+      if (!said) return null;
+      var tip = h.dataset.tipTouch || h.dataset.tip || h.getAttribute('title') || (label !== said ? label : '');
+      var say = tip && tip !== said ? tip : 'Rouh has no explanation of this one yet.';
+      return { key: 'own:' + said.slice(0, 60), e: { name: said, say: say }, el: h };
+    }
+    // Words that are read, not pressed, are the browser's: selecting them, looking them up.
+    if (h.matches('p, li, td, pre, code, blockquote, label')) return null;
+  }
+  return null;
+}
+/** @param {HoldEntry} e */
+function lineOf(e) {
+  if (e.line) return e.line;
+  var m = /^(.+?[.!?])(\s|$)/.exec(e.say);
+  return m ? m[1] : e.say;
+}
+
+/* ---------- telling the server ---------- */
+
+function today() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+/** @param {string} act @param {string} [key] */
+function tell(act, key) {
+  return fetch('/api/hold-help', { method: 'POST', credentials: 'same-origin', keepalive: true,
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ act: act, key: key || '', day: today() }) })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (got) {
+      if (!got) return;
+      S.learned = !!got.learned;
+      S.days = got.days || S.days;
+      S.reminded = got.reminded || S.reminded;
+      S.lost = String(got.lost || S.lost);
+      drawCard();
+    })
+    .catch(function () { /* counted next time, on this device's own record below */ });
+}
+
+/* ---------- the card ---------- */
+
+var card = el('div', 'hl-card');
+card.id = 'hlCard';
+card.setAttribute('role', 'dialog');
+card.setAttribute('aria-modal', 'false');
+card.setAttribute('aria-labelledby', 'hlName');
+card.setAttribute('aria-describedby', 'hlSay');
+card.hidden = true;
+card.innerHTML = '<p class="hl-name" id="hlName"></p><p class="hl-say" id="hlSay"></p>'
+  + '<p class="hl-tip" id="hlTip" hidden>Tip: hold anything to see what it does.</p>'
+  + '<div class="hl-acts"><a class="hl-more" id="hlMore" href="/guide"></a>'
+  + '<button type="button" class="ctl small hl-close" id="hlClose">Close</button></div>';
+var ring = el('div', 'hl-ring');
+ring.hidden = true;
+ring.setAttribute('aria-hidden', 'true');
+ring.appendChild(el('i'));
+var hint = el('div', 'hl-hint');
+hint.id = 'hlHint';
+hint.setAttribute('role', 'tooltip');
+hint.hidden = true;
+var bar = el('div', 'hl-bar');
+bar.id = 'hlBar';
+bar.setAttribute('role', 'status');
+bar.hidden = true;
+bar.innerHTML = '<span>Click anything to see what it is.</span>'
+  + '<button type="button" class="ctl small" id="hlKeysBtn">All keys</button>'
+  + '<button type="button" class="ctl small" id="hlBarStop">Stop <kbd>Esc</kbd></button>';
+var line = el('div', 'hl-line');
+line.id = 'hlLine';
+line.setAttribute('role', 'note');
+line.hidden = true;
+line.innerHTML = '<p id="hlLineSay"></p><button type="button" class="hl-line-close" id="hlLineClose" aria-label="Close the tip">'
+  + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+  + '<path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+var help = el('div', 'hl-help');
+help.id = 'hlHelp';
+help.setAttribute('role', 'dialog');
+help.setAttribute('aria-modal', 'false');
+help.setAttribute('aria-labelledby', 'hlHelpHead');
+help.hidden = true;
+help.innerHTML = '<h2 id="hlHelpHead">Hold anything to learn what it is</h2><ul class="hl-ways" id="hlWays"></ul>'
+  + '<div class="hl-try" id="hlTry"><button type="button" class="ctl small primary hl-try-btn" id="hlTryBtn" data-practice>Hold me</button>'
+  + '<p id="hlTrySay">Try it here: hold this button until it fills.</p></div>'
+  + '<div class="hl-acts"><a class="hl-more" id="hlGuide" href="/guide">Open the Guide</a>'
+  + '<button type="button" class="ctl small hl-close" id="hlHelpClose">Close</button></div>';
+if (S.on) {
+  [card, ring, hint, bar, line, help].forEach(function (n) { document.body.appendChild(n); });
+  document.body.classList.add('hl-on');
+  if (touchFirst()) document.body.classList.add('hl-touch');
+}
+
+function touchFirst() {
+  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+function phone() {
+  return !!(window.matchMedia && window.matchMedia('(max-width: 600px)').matches);
+}
+function canHover() {
+  return !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+}
+
+var OPEN = { hit: /** @type {Hit | null} */ (null), back: /** @type {HTMLElement | null} */ (null) };
+
+/** @param {Hit} hit @param {boolean} [byKey] */
+function show(hit, byKey) {
+  hideHint();
+  helpShow(false);
+  $('hlName').textContent = hit.e.name;
+  $('hlSay').textContent = hit.e.say;
+  // On a (?) icon's card, and the first few times anywhere, the tip about holding.
+  /** @type {HTMLElement} */ ($('hlTip')).hidden = !(hit.el.closest('.help-spot, .page-what') || !S.learned && S.days.length < 2);
+  var more = /** @type {HTMLAnchorElement} */ ($('hlMore'));
+  more.hidden = !hit.e.route;
+  if (hit.e.route) {
+    more.href = hit.e.route;
+    more.textContent = hit.e.title ? 'Read more in the Guide: ' + hit.e.title : 'Read more in the Guide';
+  }
+  card.hidden = false;
+  place(card, hit.el);
+  OPEN.hit = hit;
+  OPEN.back = byKey ? hit.el : null;
+  if (byKey) /** @type {HTMLElement} */ ($('hlClose')).focus({ preventScroll: true });
+  if (hit.key !== 'practice-card') held(hit.key);
+}
+
+/** Beside the thing at a desk, above it when it is low on the screen; just above the message box on a
+    phone. @param {HTMLElement} box @param {HTMLElement} by */
+function place(box, by) {
+  box.style.left = box.style.top = box.style.bottom = '';
+  if (phone()) {
+    box.style.bottom = aboveComposer() + 'px';
+    return;
+  }
+  var r = by.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  var left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+  var top = r.top > window.innerHeight * 0.55 ? r.top - h - 8 : r.bottom + 8;
+  var compose = $('composer');
+  if (compose && compose.getClientRects().length) {
+    var c = compose.getBoundingClientRect();
+    // Never lying over the message box.
+    if (top + h > c.top && top < c.bottom && left + w > c.left && left < c.right) top = c.top - h - 8;
+  }
+  top = Math.max(8, Math.min(top, window.innerHeight - h - 8));
+  box.style.left = Math.round(left) + 'px';
+  box.style.top = Math.round(top) + 'px';
+}
+/** How far from the foot of the window the message box's top is, or 8 when it is not on screen. */
+function aboveComposer() {
+  var box = $('composer');
+  if (!box || !box.getClientRects().length) return 8;
+  var r = box.getBoundingClientRect();
+  if (r.top < window.innerHeight / 2 || r.top > window.innerHeight) return 8;
+  return Math.max(8, Math.round(window.innerHeight - r.top + 8));
+}
+
+/** @param {boolean} [back] put the focus back on the thing explained */
+function closeCard(back) {
+  if (card.hidden) return;
+  card.hidden = true;
+  var was = OPEN.back;
+  OPEN.hit = null;
+  OPEN.back = null;
+  if (back && was && was.isConnected) was.focus({ preventScroll: true });
+}
+$('hlClose') && /** @type {HTMLElement} */ ($('hlClose')).addEventListener('click', function () { closeCard(true); });
+$('hlMore') && /** @type {HTMLElement} */ ($('hlMore')).addEventListener('click', function (e) {
+  var me = /** @type {MouseEvent} */ (e);
+  var hit = OPEN.hit;
+  if (hit) tell('guide', hit.key);
+  if (me.ctrlKey || me.metaKey || me.shiftKey || me.button) return;
+  e.preventDefault();
+  var to = /** @type {HTMLAnchorElement} */ ($('hlMore')).getAttribute('href') || '/guide';
+  closeCard();
+  goToAddress(to);
+});
+
+/* ---------- the hold ---------- */
+
+var H = { hit: /** @type {Hit | null} */ (null), x: 0, y: 0, timer: 0, soon: 0, shown: 0, id: -1 };
+
+/** @param {HTMLElement} on @param {number} x @param {number} y */
+function ripple(on, x, y) {
+  var r = on.getBoundingClientRect();
+  ring.style.left = r.left + 'px';
+  ring.style.top = r.top + 'px';
+  ring.style.width = r.width + 'px';
+  ring.style.height = r.height + 'px';
+  ring.style.borderRadius = getComputedStyle(on).borderRadius || '10px';
+  var dot = /** @type {HTMLElement} */ (ring.firstChild);
+  dot.style.left = (x - r.left) + 'px';
+  dot.style.top = (y - r.top) + 'px';
+  ring.style.setProperty('--hl-grow', String(Math.ceil(Math.hypot(r.width, r.height) / 10) + 1));
+  ring.classList.remove('go');
+  ring.hidden = false;
+  void ring.offsetWidth;
+  ring.classList.add('go');
+}
+function rippleStop() {
+  ring.hidden = true;
+  ring.classList.remove('go');
+}
+function holdCancel() {
+  clearTimeout(H.soon);
+  clearTimeout(H.timer);
+  H.timer = 0;
+  if (!H.shown) H.hit = null;
+  rippleStop();
+}
+
+window.addEventListener('pointerdown', function (e) {
+  if (!S.on || e.button || !e.isPrimary) return;
+  H.shown = 0;
+  var hit = hitOf(e.target);
+  if (!hit) { H.hit = null; return; }
+  hideHint();
+  H.hit = hit;
+  H.x = e.clientX;
+  H.y = e.clientY;
+  H.id = e.pointerId;
+  // The ripple starts only once it is plainly a hold, so a quick press does not flicker.
+  clearTimeout(H.soon);
+  H.soon = window.setTimeout(function () { if (H.hit === hit) ripple(hit.el, H.x, H.y); }, 140);
+  clearTimeout(H.timer);
+  H.timer = window.setTimeout(function () {
+    H.timer = 0;
+    H.shown = Date.now();
+    rippleStop();
+    if (!H.hit) return;
+    if (H.hit.key === 'practice') { practised(H.hit.el); return; }
+    // The same thing held again closes its card.
+    if (OPEN.hit && OPEN.hit.key === H.hit.key && !card.hidden) { closeCard(); return; }
+    show(H.hit);
+  }, HOLD_MS);
+}, true);
+window.addEventListener('pointermove', function (e) {
+  if (!H.timer || e.pointerId !== H.id) return;
+  if (Math.abs(e.clientX - H.x) > MOVE || Math.abs(e.clientY - H.y) > MOVE) holdCancel();
+}, true);
+window.addEventListener('pointerup', function () { if (H.timer) holdCancel(); }, true);
+// A cancelled press after the card came keeps its mark: the next press forgets it (pointerdown above).
+window.addEventListener('pointercancel', function () { holdCancel(); }, true);
+window.addEventListener('scroll', function () { if (H.timer) holdCancel(); hideHint(); }, true);
+// Letting go after the card came is not a press, and a held press opens no menu of the phone's.
+window.addEventListener('click', function (e) {
+  if (H.shown && Date.now() - H.shown < 2500) {
+    H.shown = 0;
+    H.hit = null;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+  if (EXPLAIN.on) {
+    var t = /** @type {Element} */ (e.target);
+    if (t && t.closest && t.closest('.hl-bar')) return;
+    var hit = hitOf(e.target, true);
+    if (!hit || hit.key === 'practice') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    explain(false);
+    show(hit, true);
+    tell('explain', hit.key);
+  }
+}, true);
+window.addEventListener('contextmenu', function (e) {
+  if (H.timer || (H.shown && Date.now() - H.shown < 2500)) e.preventDefault();
+}, true);
+// A press outside an open card or Help closes it.
+document.addEventListener('pointerdown', function (e) {
+  var t = /** @type {Element} */ (e.target);
+  if (!t || !t.closest) return;
+  if (!card.hidden && !t.closest('.hl-card') && !(H.hit && OPEN.hit && H.hit.key === OPEN.hit.key)) closeCard();
+  if (!help.hidden && !t.closest('.hl-help, #helpBtn')) helpShow(false);
+}, true);
+
+/* ---------- a resting pointer: one line ---------- */
+
+var HINT = { timer: 0, on: /** @type {HTMLElement | null} */ (null), title: '' };
+function hideHint() {
+  clearTimeout(HINT.timer);
+  HINT.timer = 0;
+  hint.hidden = true;
+  if (HINT.on) {
+    HINT.on.removeAttribute('aria-describedby');
+    if (HINT.title) HINT.on.setAttribute('title', HINT.title);
+  }
+  HINT.on = null;
+  HINT.title = '';
+}
+document.addEventListener('pointerover', function (e) {
+  if (!S.on || e.pointerType !== 'mouse' || !canHover()) return;
+  var hit = hitOf(e.target, true);
+  if (hit && HINT.on === hit.el) return;
+  hideHint();
+  if (!hit || hit.key === 'practice' || hit.key.indexOf('own:') === 0 || !card.hidden || H.timer || EXPLAIN.on) return;
+  // The chat box's own buttons have their own tooltips (app/tips.js), and a new button its first-use tip.
+  if (hit.el.closest('#composerControls')) return;
+  if (window.RouhFirstTips && window.RouhFirstTips.own(hit.el)) return;
+  var on = hit.el;
+  HINT.timer = window.setTimeout(function () {
+    if (!on.isConnected || !on.matches(':hover')) return;
+    hint.textContent = lineOf(hit.e) + ' ';
+    hint.appendChild(el('em', null, on.closest(OWN) ? 'Press ? then click it for more.' : 'Hold it for more.'));
+    // The browser's own tooltip is not drawn over this one.
+    var title = on.getAttribute('title');
+    if (title) { HINT.title = title; on.removeAttribute('title'); }
+    HINT.on = on;
+    on.setAttribute('aria-describedby', 'hlHint');
+    hint.hidden = false;
+    var r = on.getBoundingClientRect();
+    hint.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - hint.offsetWidth - 8, r.left))) + 'px';
+    hint.style.top = Math.round(r.bottom + 6 + hint.offsetHeight > window.innerHeight - 8
+      ? r.top - hint.offsetHeight - 6 : r.bottom + 6) + 'px';
+  }, WAIT_HINT);
+});
+document.addEventListener('pointerdown', hideHint, true);
+window.addEventListener('blur', hideHint);
+
+/* ---------- the keyboard and screen readers ---------- */
+
+document.addEventListener('focusin', function (e) {
+  var hit = hitOf(e.target, true);
+  if (!hit || hit.key === 'practice' || hit.key.indexOf('own:') === 0) return;
+  if (!hit.el.hasAttribute('aria-description')) hit.el.setAttribute('aria-description', lineOf(hit.e));
+});
+
+/* ? then a click: explain mode. */
+var EXPLAIN = { on: false };
+/** @param {boolean} on */
+function explain(on) {
+  EXPLAIN.on = on;
+  document.body.classList.toggle('hl-explaining', on);
+  bar.hidden = !on;
+  if (on) { closeCard(); helpShow(false); hideHint(); line.hidden = true; }
+}
+/** Whether the keys go to something being typed in. @param {EventTarget | null} t */
+function typing(t) {
+  var where = t instanceof Element ? t : null;
+  return !!(where && where.closest && where.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], .one-term-wrap, .web-screen.mine'));
+}
+window.addEventListener('keydown', function (e) {
+  if (!S.on) return;
+  if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target)) {
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    explain(!EXPLAIN.on);
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (EXPLAIN.on) { e.preventDefault(); e.stopImmediatePropagation(); explain(false); return; }
+    if (!card.hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeCard(true); return; }
+    if (!help.hidden) { e.preventDefault(); e.stopImmediatePropagation(); helpShow(false); /** @type {HTMLElement} */ ($('helpBtn')).focus(); return; }
+  }
+  if (EXPLAIN.on && (e.key === 'Enter' || e.key === ' ') && !typing(e.target)) {
+    var hit = hitOf(document.activeElement, true);
+    if (hit && hit.key !== 'practice') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      explain(false);
+      show(hit, true);
+      tell('explain', hit.key);
+    }
+  }
+}, true);
+var keysBtn = /** @type {HTMLButtonElement | null} */ ($('hlKeysBtn'));
+if (keysBtn) {
+  keysBtn.hidden = !newcomerOn('keys_list');
+  keysBtn.addEventListener('click', function () { explain(false); keysShow(); });
+}
+var stop = $('hlBarStop');
+if (stop) stop.addEventListener('click', function () { explain(false); });
+
+/* ---------- Help in the navigation ---------- */
+
+var ICONS = /** @type {Record<string, string>} */ ({
+  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 5 15.5V13a1.5 1.5 0 0 1 3 0"/>',
+  pointer: '<path d="M6 3l12 7-5 1.5L10.5 17z"/><path d="M13.5 12.5L18 19"/>',
+  key: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>'
+});
+function ways() {
+  var list = touchFirst()
+    ? [['hand', 'Hold your finger on any button, icon or name for a moment. A card says what it is, why it is there and how to use it.']]
+    : [['hand', 'Hold the mouse button down on anything for a moment.'], ['pointer', 'Or rest the pointer on it for a one-line hint.'],
+       ['key', 'Or press ?, then click it, or Tab to it and press Enter.']];
+  var ul = $('hlWays');
+  if (!ul) return;
+  ul.textContent = '';
+  list.forEach(function (w) {
+    var li = el('li');
+    li.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"'
+      + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[w[0]] + '</svg>';
+    li.appendChild(document.createTextNode(w[1]));
+    ul.appendChild(li);
+  });
+}
+/** @param {boolean} on */
+function helpShow(on) {
+  if (help.hidden === !on) return;
+  help.hidden = !on;
+  var b = $('helpBtn');
+  if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (!on) return;
+  ways();
+  closeCard();
+  line.hidden = true;
+  var t = $('hlTry');
+  if (t) t.classList.remove('done');
+  var said = $('hlTrySay');
+  if (said) said.textContent = 'Try it here: hold this button until it fills.';
+  help.style.left = help.style.top = '';
+  if (!phone() && b) {
+    var r = b.getBoundingClientRect();
+    help.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - help.offsetWidth - 8))) + 'px';
+    help.style.top = Math.round(r.bottom + 8) + 'px';
+  }
+  /** @type {HTMLElement} */ ($('hlTryBtn')).focus({ preventScroll: true });
+  tell('help_opened');
+}
+if (S.on) {
+  var helpBtn = $('helpBtn');
+  if (helpBtn) {
+    helpBtn.setAttribute('aria-haspopup', 'dialog');
+    helpBtn.setAttribute('aria-controls', 'hlHelp');
+    helpBtn.setAttribute('aria-expanded', 'false');
+    helpBtn.setAttribute('title', 'Help: how to see what anything is, and the Guide');
+  }
+  // Before the Guide's own handlers (app/runs.js, the link's own in app/address.js): Help is the popup.
+  window.addEventListener('click', function (e) {
+    var t = /** @type {Element} */ (e.target);
+    if (!t || !t.closest || !t.closest('#helpBtn')) return;
+    var me = /** @type {MouseEvent} */ (e);
+    if (me.ctrlKey || me.metaKey || me.shiftKey || me.button) return;
+    if (H.shown) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    helpShow(help.hidden);
+  }, true);
+}
+var helpClose = $('hlHelpClose');
+if (helpClose) helpClose.addEventListener('click', function () {
+  helpShow(false);
+  var b = $('helpBtn');
+  if (b) b.focus({ preventScroll: true });
+});
+var guide = $('hlGuide');
+if (guide) guide.addEventListener('click', function (e) {
+  var me = /** @type {MouseEvent} */ (e);
+  tell('guide', 'help');
+  if (me.ctrlKey || me.metaKey || me.shiftKey || me.button) return;
+  e.preventDefault();
+  helpShow(false);
+  goToAddress('/guide');
+});
+/* Its practice button, held. @param {HTMLElement} btn */
+function practised(btn) {
+  var box = btn.closest('.hl-try');
+  if (box) {
+    box.classList.add('done');
+    var p = box.querySelector('p');
+    if (p) p.textContent = 'That is it. Hold anything else the same way.';
+  }
+  if (S.days.indexOf(today()) < 0) S.days = S.days.concat([today()]);
+  line.hidden = true;
+  tell('practised', 'help');
+  // The real card, so the first one is seen here.
+  helpShow(false);
+  show({ key: 'practice-card', el: /** @type {HTMLElement} */ ($('helpBtn')) || btn, e: { name: 'Hold me',
+    say: 'This is the card holding shows. Hold any button, icon or name in Rouh the same way to see what it is, why it is there and how to use it.',
+    // The Guide stays one press away, as it was in Help.
+    route: '/guide', title: '' } });
+}
+/* Pressed rather than held: say how. */
+var tryBtn = $('hlTryBtn');
+if (tryBtn) tryBtn.addEventListener('click', function (e) {
+  var box = $('hlTry'), said = $('hlTrySay');
+  if (!box || !said || box.classList.contains('done')) return;
+  // A keyboard has no hold: Enter here is its practice, and its card says its own way.
+  if (/** @type {MouseEvent} */ (e).detail === 0) {
+    practised(/** @type {HTMLElement} */ (tryBtn));
+    $('hlSay').textContent = 'On a keyboard: press ? outside a box, then Tab to anything and press Enter, and this card says what it is.';
+    /** @type {HTMLElement} */ ($('hlClose')).focus({ preventScroll: true });
+    return;
+  }
+  said.textContent = (touchFirst() ? 'Keep your finger on it until it fills.' : 'Keep the mouse button down until it fills.');
+});
+
+/* ---------- learned, reminded, lost ---------- */
+
+/** Something held: counted, and today is a day it was used. @param {string} key */
+function held(key) {
+  if (S.days.indexOf(today()) < 0) S.days = S.days.concat([today()]);
+  S.learned = S.learned || new Set(S.days).size >= S.need;
+  line.hidden = true;
+  tell('held', key);
+}
+/** @param {string} a @param {string} b */
+function daysBetween(a, b) {
+  return Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5);
+}
+/** @param {number} when */
+function dayOf(when) {
+  var d = new Date(when * 1000);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+/* A reminder is due when it is not learned, nothing was held today, fewer than `gaps` were shown, none
+   today, and its gap has passed since the first visit or the last reminder. */
+function remindDue() {
+  var now = today();
+  if (S.learned || S.days.indexOf(now) >= 0 || S.reminded.indexOf(now) >= 0) return false;
+  var n = S.reminded.length;
+  if (n >= S.gaps.length) return false;
+  var from = n ? S.reminded[n - 1] : (S.first ? dayOf(S.first) : now);
+  return daysBetween(from, now) >= S.gaps[n];
+}
+/** Whether the screen is quiet enough for a small line. */
+function quiet() {
+  // The menu's own tip says it already (one tip on the screen at a time).
+  var menuSays = typeof menuTipDraw === 'function' && menuTip && !menuTip.hidden && menuTip.getClientRects().length > 0;
+  return !menuSays && card.hidden && help.hidden && !EXPLAIN.on && !document.querySelector('dialog[open]')
+    && !document.querySelector('.help-card:not([hidden])');
+}
+/** @param {string} words */
+function lineShow(words) {
+  var say = $('hlLineSay');
+  if (say) say.textContent = words;
+  line.hidden = false;
+  linePlace();
+}
+function linePlace() {
+  if (line.hidden) return;
+  line.style.bottom = aboveComposer() + 'px';
+  var box = $('composer');
+  line.style.left = '';
+  line.style.right = '';
+  if (!phone() && box && box.getClientRects().length) {
+    var r = box.getBoundingClientRect();
+    line.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - line.offsetWidth - 8))) + 'px';
+  }
+}
+var lineClose = $('hlLineClose');
+if (lineClose) lineClose.addEventListener('click', function () {
+  line.hidden = true;
+  tell('reminder_closed');
+});
+window.addEventListener('resize', function () { linePlace(); if (OPEN.hit && !card.hidden) place(card, OPEN.hit.el); });
+
+if (S.on) {
+  // The reminder waits a little after the page opens, and for a quiet screen.
+  window.setTimeout(function remind() {
+    if (!remindDue()) return;
+    if (!quiet() || document.hidden) { window.setTimeout(remind, 15000); return; }
+    S.reminded = S.reminded.concat([today()]);
+    lineShow('Tip: hold anything to see what it does.');
+    tell('reminded');
+  }, 20000);
+  // Back and forth between the same screens within a minute: one hint, once a day, until learned.
+  var TRAIL = /** @type {[string, number][]} */ ([]);
+  var where = location.pathname + location.search;
+  window.setInterval(function () {
+    var now = location.pathname + location.search;
+    if (now === where) return;
+    where = now;
+    var t = Date.now();
+    TRAIL = TRAIL.filter(function (p) { return t - p[1] < 60000; }).concat([[now, t]]);
+    var v = TRAIL.map(function (p) { return p[0]; }), n = v.length;
+    if (n < 4 || v[n - 1] !== v[n - 3] || v[n - 2] !== v[n - 4] || v[n - 1] === v[n - 2]) return;
+    if (S.learned || S.lost === today() || !line.hidden || !quiet()) return;
+    S.lost = today();
+    TRAIL = [];
+    lineShow(touchFirst() ? 'Looking for something? Hold any name in the menu to see what is behind it.'
+      : 'Looking for something? Rest the pointer on any name in the menu, or hold it, to see what is behind it.');
+    tell('lost');
+  }, 1000);
+}
+
+/* ---------- in the menu: where people look for a thing's meaning ---------- */
+
+/* Until it is learned, one closable line at the top of the navigation (trial 1545: a tester looked for
+   what Evolution is in the menu, and the reminder at the foot of the screen was under three layers). */
+var menuTip = el('div', 'hl-menu-tip');
+menuTip.id = 'hlMenuTip';
+menuTip.setAttribute('role', 'note');
+menuTip.innerHTML = '<p></p><button type="button" class="hl-line-close" aria-label="Close the tip">'
+  + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+  + '<path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+/** @type {HTMLElement} */ (menuTip.querySelector('p')).textContent = touchFirst()
+  ? 'Tip: hold any name here to see what it is.' : 'Tip: rest the pointer on any name here, or hold it, to see what it is.';
+var MENU = { closed: false };
+try { MENU.closed = sessionStorage.getItem('rouh.holdHelp.menuTip') === '1'; } catch (err) { /* shown this visit */ }
+function menuTipDraw() {
+  var nav = $('sbNav');
+  if (!S.on || !nav) return;
+  if (!menuTip.isConnected) nav.insertBefore(menuTip, nav.firstChild);
+  menuTip.hidden = S.learned || MENU.closed || S.days.indexOf(today()) >= 0;
+}
+/** @type {HTMLElement} */ (menuTip.querySelector('button')).addEventListener('click', function () {
+  MENU.closed = true;
+  try { sessionStorage.setItem('rouh.holdHelp.menuTip', '1'); } catch (err) { /* this visit only */ }
+  menuTipDraw();
+  tell('reminder_closed');
+});
+menuTipDraw();
+
+/* ---------- About you: Hold for help, and what people hold most ---------- */
+
+function drawCard() {
+  if (typeof menuTipDraw === 'function' && menuTip) menuTipDraw();
+  var box = $('holdHelpCard');
+  if (!box) return;
+  box.hidden = !S.on;
+  if (!S.on) return;
+  var days = Math.min(new Set(S.days).size, S.need);
+  var count = $('holdHelpDays');
+  if (count) count.textContent = S.learned ? 'You have learned it: no more reminders.'
+    : 'You have held things on ' + days + ' of ' + S.need + ' days. Until then a small tip reminds you now and then.';
+  var most = $('holdMost');
+  if (!most) return;
+  most.hidden = !S.owner;
+  if (!S.owner) return;
+  var list = $('holdMostList');
+  if (!list) return;
+  list.textContent = '';
+  if (!S.most.length) {
+    list.appendChild(el('li', 'hl-most-empty', 'Nothing held yet. What people hold most shows here.'));
+    return;
+  }
+  var top = S.most[0].holds || 1;
+  S.most.forEach(function (m) {
+    var li = el('li');
+    li.appendChild(el('b', null, m.name));
+    li.appendChild(el('span', null, m.holds + (m.holds === 1 ? ' hold' : ' holds')
+      + (m.people > 1 ? ', ' + m.people + ' people' : '')));
+    var bar = el('div', 'hl-most-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    var fill = el('i');
+    fill.style.width = Math.max(4, Math.round(m.holds / top * 100)) + '%';
+    bar.appendChild(fill);
+    li.appendChild(bar);
+    list.appendChild(li);
+  });
+}
+drawCard();
+
+/** Whether hold for help is on: the older ways of helping step aside for it. */
+function holdHelpOn() { return S.on; }
+
+window.RouhHoldHelp = { on: S.on, explain: function (/** @type {Element} */ t) { var hit = hitOf(t, true); if (hit) show(hit, true); } };
+
+export { holdHelpOn };

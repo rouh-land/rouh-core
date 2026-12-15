@@ -119,6 +119,7 @@ interface Window {
   RouhFirstTips?: { own(b: Element | null): boolean };
   /** The help icons beside Rouh's own words (app/help_spots.js): whether they are on, and drawing them again. */
   RouhHelpSpots?: { on: boolean; sync(): void };
+  RouhHoldHelp?: { on: boolean; explain(t: Element): void };
   /** The Receipts page (receiptspage.js). */
   RouhReceipts?: any;
   /** The Watch list page (watchlistpage.js). */

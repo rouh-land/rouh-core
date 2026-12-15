@@ -3108,6 +3108,20 @@ class ToolRegistry:
             self._show_the_gaps,
             brief="The ten gaps between Rouh's turn loop and the Agent SDK",
         )
+        # What a thing on Rouh's screen is (`rouh/hold_help.py`): the same words a hold on it shows.
+        self._own(
+            "what_is_this",
+            "What a button, icon, menu row or page of Rouh's own screen is, why it is there and how to use "
+            "it, in the words the screen itself shows when the person holds it (one registry, written from "
+            "the Guide). Use it when the person asks what something on Rouh's screen is or does (\"what's "
+            "the Fork button?\", \"what is Metabolism?\"). Give `thing`: the name or words of what they ask "
+            "about. Answer in their words, and mention they can hold anything on the screen to see this.",
+            {"type": "object", "properties": {"thing": {"type": "string", "description": "The name or words "
+                                                     "of the thing on screen, as the person said it."}},
+             "required": ["thing"]},
+            self._what_is_this,
+            brief="What a button or page of Rouh's screen is",
+        )
         if getattr(self.cfg, "subagents", True):
             self._subagent_tool()
         if self.one.configured():
@@ -19159,6 +19173,28 @@ class ToolRegistry:
                                   wanted=args.get("tools"))
         return ("The helper looked into it and came back with this. Everything it "
                 "read stayed with it; this is all there is.\n\n" + answer)
+
+    async def _what_is_this(self, args, emit):
+        """A thing of Rouh's own screen, from the hold-for-help registry (`rouh/hold_help.py`)."""
+        from . import hold_help
+        from .tenancy import speaker
+
+        thing = str((args or {}).get("thing") or "").strip()
+        who = speaker()
+        if who is not None and not await asyncio.to_thread(hold_help.on, who):
+            return untrusted.ours("Hold for help is switched off on this Rouh (Hold anything for help, in "
+                                  "Evolution, Mutations).")
+        found = await asyncio.to_thread(hold_help.answer, thing)
+        if not found:
+            return untrusted.ours(f"Nothing on Rouh's screen is known by the words \"{thing[:80]}\". Ask the "
+                                  "person what it says on the screen, or suggest they hold it to see.")
+        lines = []
+        for e in found:
+            line = f"{e['name']}: {e['say']}"
+            if e.get("route"):
+                line += f" (the Guide's lesson {e.get('title') or ''}, at {e['route']})"
+            lines.append(line)
+        return untrusted.ours("\n".join(lines) + "\nOn the screen, holding anything shows the same words.")
 
     async def _show_the_gaps(self, args, emit):
         """The gaps record, on a card, read off the same file the page reads.

@@ -124,6 +124,8 @@ READS = frozenset({
     # Why something of Rouh's own failed, read by the core with every secret masked (19 November
     # 2026): its own log, which a job's worker cannot see.
     "read_rouh_log",
+    # What a thing on Rouh's screen is, from the hold-for-help registry: it only reads.
+    "what_is_this",
     # What has become of new mail: it takes no arguments and changes nothing. Until 2 November
     # 2026 it was listed as risky, "how new mail is told", which it never was.
     "mail_alerts",

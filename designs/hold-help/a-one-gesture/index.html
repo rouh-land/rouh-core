@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold for help</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --sb-bg: #06080c; --panel: #12161c; --panel-2: #171c24; --line: #232a34;
+  --text: #e7ecf3; --dim: #8d9aac; --dimmer: #7a8696;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94, 194, 255, 0.14); --accent-fill: rgba(94, 194, 255, 0.24);
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.35);
+  --radius: 14px; --radius-s: 9px; --composer-h: 128px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f6f7f9; --sb-bg: #eceff3; --panel: #ffffff; --panel-2: #ffffff; --line: #d5dbe3;
+    --text: #141a22; --dim: #4d5967; --dimmer: #56616f;
+    --accent: #0a6fb8; --accent-ink: #ffffff; --accent-soft: rgba(10,111,184,.1); --accent-fill: rgba(10,111,184,.2);
+    --shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 30px rgba(0,0,0,.12);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+button { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The shell around the help layer: a stand-in for Rouh's page, made-up data only. */
+.app { display: grid; grid-template-columns: 232px 1fr 380px; height: 100vh; }
+.rail { background: var(--sb-bg); border-right: 1px solid var(--line); padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.tools { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.brand { font-weight: 700; margin-right: auto; padding-left: 6px; }
+.tool { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px;
+  border: 1px solid transparent; background: none; cursor: pointer; color: var(--dim); text-decoration: none; }
+.tool:hover, .tool[aria-expanded="true"] { background: var(--panel-2); color: var(--text); border-color: var(--line); }
+.row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 9px; color: var(--text); text-decoration: none; }
+.row:hover, .row[aria-current="page"] { background: var(--panel); }
+.group { margin: 12px 0 2px 10px; color: var(--dimmer); font-size: 12px; font-weight: 600; }
+.canvas { padding: 22px 28px calc(var(--composer-h) + 24px); overflow: auto; }
+.view[hidden] { display: none; }
+.run-heading { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; }
+.run-heading h3 { margin: 0; font-size: 22px; }
+.help-spot { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border: 1px solid var(--dimmer);
+  border-radius: 50%; background: none; color: var(--dim); font: 600 11px/1 var(--sans); cursor: help; position: relative; }
+.help-spot::before { content: ""; position: absolute; inset: -14px; }
+.lead { color: var(--dim); margin: 0 0 18px; max-width: 60ch; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.card h4 { margin: 0 0 4px; font-size: 15px; }
+.card p { margin: 0 0 10px; color: var(--dim); }
+.ctl { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; text-decoration: none; color: var(--text); }
+.ctl.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.chat { border-left: 1px solid var(--line); display: grid; grid-template-rows: 1fr auto; min-width: 0; }
+.transcript { padding: 18px; overflow: auto; color: var(--dim); }
+.bubble { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; color: var(--text); }
+.composer { padding: 10px 12px 14px; border-top: 1px solid var(--line); background: var(--bg); }
+.composer label { position: absolute; left: -9999px; }
+.composer textarea { width: 100%; min-height: 56px; resize: none; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); padding: 10px 12px; font: inherit; }
+.composer-line { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.composer-line .grow { flex: 1; }
+.icon-btn { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 10px; border: 0; background: none; color: var(--dim); cursor: pointer; }
+.icon-btn:hover { background: var(--panel-2); color: var(--text); }
+.send { background: var(--accent); color: var(--accent-ink); }
+.send:hover { background: var(--accent); color: var(--accent-ink); filter: brightness(1.08); }
+.sortable { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 6px; max-width: 420px; }
+.sortable li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); cursor: grab; }
+.setup { max-width: 460px; margin: 10px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+.setup h2 { margin: 0 0 6px; font-size: 20px; }
+.setup .step { color: var(--dim); font-size: 13px; margin: 0 0 14px; }
+.setup .go { width: 100%; margin-top: 14px; }
+.settings-card h4 { margin: 0 0 2px; font-size: 15px; }
+.settings-card .hint { margin: 0 0 12px; color: var(--dim); }
+.mine { font-size: 12.5px; color: var(--dim); margin: 10px 0 0; }
+
+/* ---------- the help layer ---------- */
+body.hl-touch [data-nav], body.hl-touch button, body.hl-touch .run-heading h3 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.hl-ring { position: fixed; z-index: 430; pointer-events: none; overflow: hidden; border-radius: 10px; }
+.hl-ring[hidden] { display: none; }
+.hl-ring i { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent-fill); transform: scale(0); }
+.hl-ring.go i { transform: scale(var(--hl-grow, 12)); transition: transform 340ms cubic-bezier(.2,.7,.3,1); }
+.hl-ring.go { box-shadow: inset 0 0 0 1.5px var(--accent); transition: box-shadow 340ms; }
+@media (prefers-reduced-motion: reduce) {
+  .hl-ring i { transform: none; width: 100%; height: 100%; margin: 0; left: 0 !important; top: 0 !important; border-radius: 0; opacity: 0; }
+  .hl-ring.go i { opacity: 1; transform: none; transition: opacity 480ms; }
+}
+.hl-card, .hl-help { position: fixed; z-index: 440; width: min(340px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 14px 16px 8px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.hl-help { width: min(372px, calc(100vw - 24px)); padding: 16px 18px 10px; max-height: 80vh; }
+.hl-card [hidden], .hl-help [hidden], .hl-card[hidden], .hl-hint[hidden], .hl-bar[hidden], .hl-line[hidden], .hl-help[hidden], .hl-keys[hidden] { display: none; }
+.hl-name { margin: 0 0 4px; font-weight: 600; font-size: 15px; }
+.hl-say { margin: 0 0 4px; }
+.hl-tip { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
+.hl-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.hl-more { display: inline-flex; align-items: center; min-height: 44px; }
+.hl-close { min-height: 44px; padding: 0 16px; margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .hl-card:not([hidden]), .hl-help:not([hidden]), .hl-line:not([hidden]) { animation: hl-in 160ms ease-out; }
+}
+@keyframes hl-in { from { opacity: 0; transform: translateY(4px); } }
+.hl-hint { position: fixed; z-index: 435; max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.4; pointer-events: none; }
+.hl-hint em { font-style: normal; color: var(--dim); }
+.hl-bar { position: fixed; z-index: 445; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 12px;
+  border: 1px solid var(--accent); background: var(--panel-2); box-shadow: var(--shadow); white-space: nowrap; }
+.hl-bar .ctl { min-height: 40px; }
+body.hl-explaining, body.hl-explaining * { cursor: help !important; }
+.hl-line { position: fixed; z-index: 425; left: 252px; bottom: 16px; max-width: min(480px, calc(100vw - 24px));
+  display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow); }
+.hl-line p { margin: 0; }
+.hl-ways { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.hl-ways li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.hl-ways svg { margin-top: 2px; color: var(--accent); }
+.hl-try { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); margin: 0 0 6px; }
+.hl-try p { margin: 0; color: var(--dim); font-size: 13px; }
+.hl-try-btn { flex: none; min-width: 112px; }
+.hl-try.done { border-style: solid; border-color: var(--accent); }
+.hl-try.done p { color: var(--text); }
+.hl-keys { position: fixed; z-index: 450; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.5); }
+.hl-keys > div { width: min(420px, calc(100vw - 24px)); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.hl-keys h2 { margin: 0 0 8px; font-size: 17px; }
+.hl-keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 10px; }
+.hl-keys dd { margin: 0; }
+kbd { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.most { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 460px; }
+.most li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.most .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.most .bar i { display: block; height: 100%; background: var(--accent); }
+.most b { font-weight: 600; }
+.most span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.most-empty { color: var(--dim); margin: 0; }
+
+@media (max-width: 600px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
+  .rail { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+  .rail .group { display: none; }
+  .tools { width: 100%; margin: 0; }
+  .chat { border-left: 0; border-top: 1px solid var(--line); }
+  .transcript { padding-bottom: calc(var(--composer-h) + 12px); }
+  .composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 420; }
+  .canvas { padding: 18px 16px 24px; }
+  /* Just above the message box, never over it. */
+  .hl-line { left: 12px; right: 12px; bottom: calc(var(--composer-h) + 8px); max-width: none; }
+  .hl-card { left: 8px !important; right: 8px; width: auto; top: auto !important; bottom: calc(var(--composer-h) + 8px); }
+  /* Help is a sheet at the foot. */
+  .hl-bar { white-space: normal; flex-wrap: wrap; left: 12px; right: 12px; transform: none; }
+  .hl-help { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 85vh;
+    border-radius: 18px 18px 0 0; padding: 18px 18px calc(12px + env(safe-area-inset-bottom)); z-index: 446; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <nav class="rail" aria-label="Navigation">
+    <div class="tools">
+      <span class="brand">Rouh</span>
+      <button class="tool" type="button" id="reloadBtn" aria-label="Reload">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.8 4.5v4.2h-4.2"/></svg>
+      </button>
+      <button class="tool" type="button" id="helpBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="hlHelp">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17.2h.01"/></svg>
+        <span>Help</span>
+      </button>
+    </div>
+    <span class="group">Now</span>
+    <a class="row" href="#clockwork" data-nav="clockwork" data-view="clockwork" aria-current="page"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>Schedule</a>
+    <a class="row" href="#decisions" data-nav="decisions" data-view="decisions"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>Decisions</a>
+    <span class="group">Work</span>
+    <a class="row" href="#metabolism" data-nav="runs" data-view="runs"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h4l2-5 4 10 2-5h4"/></svg>Runs</a>
+    <a class="row" href="#about" data-nav="profile" data-view="about"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>About you</a>
+  </nav>
+
+  <main class="canvas" id="canvas">
+    <section class="view" id="view-clockwork">
+      <div class="run-heading"><h3 id="pageName">Schedule (Clockwork)</h3><button class="help-spot" type="button" id="pageSpot" aria-label="What is Clockwork?">?</button></div>
+      <p class="lead">Everything Rouh does on a schedule, and every reminder you asked for.</p>
+      <div class="cards">
+        <div class="card"><h4>Morning brief</h4><p>Every day at 07:30</p><button class="ctl" type="button" id="runNow">Run now</button></div>
+        <div class="card"><h4>Water the plants</h4><p>Reminder, Thursday 18:00</p><button class="ctl" type="button" id="snooze">Snooze</button></div>
+      </div>
+      <ul class="sortable" aria-label="Order of the morning brief">
+        <li draggable="true">Weather</li><li draggable="true">Calendar</li>
+      </ul>
+    </section>
+    <section class="view" id="view-decisions" hidden>
+      <div class="run-heading"><h3>Decisions</h3></div>
+      <p class="lead">Questions only you can answer. Nothing waits on you now.</p>
+    </section>
+    <section class="view" id="view-runs" hidden>
+      <div class="run-heading"><h3>Runs (Metabolism)</h3></div>
+      <p class="lead">Nothing is running now.</p>
+    </section>
+    <section class="view" id="view-about" hidden>
+      <div class="run-heading"><h3>About you</h3></div>
+      <div class="card settings-card">
+        <h4 id="mostHead">What people hold most</h4>
+        <p class="hint">A thing held often may need a clearer name. Counted for everyone who uses this Rouh.</p>
+        <ol class="most" id="mostList" aria-labelledby="mostHead"></ol>
+        <p class="mine">Only you, the owner, see this list.</p>
+      </div>
+    </section>
+    <section class="view" id="view-setup" hidden>
+      <div class="setup">
+        <p class="step">Step 4 of 4</p>
+        <h2>Your Anthropic key works</h2>
+        <p class="lead">Rouh can think with Claude now. One last thing before you start.</p>
+        <div class="hl-try" id="setupTry">
+          <button class="ctl primary hl-try-btn" type="button" id="setupTryBtn" data-practice>Hold me</button>
+          <p id="setupTrySay">Hold this button until it fills. Anything in Rouh you hold the same way says what it is.</p>
+        </div>
+        <button class="ctl go" type="button" id="startTalking">Start talking</button>
+      </div>
+    </section>
+  </main>
+
+  <section class="chat" aria-label="Conversation">
+    <div class="transcript">
+      <p class="bubble">Here is today's plan. Open <a href="#plan">the plan</a> when you are ready.</p>
+    </div>
+    <form class="composer" id="composer" onsubmit="return false">
+      <label for="input">Message</label>
+      <textarea id="input" placeholder="Message Rouh"></textarea>
+      <div class="composer-line">
+        <button class="icon-btn" type="button" id="talkBtn" aria-label="Hold to talk" data-hold-own><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="icon-btn" type="button" id="forkBtn" aria-label="Fork"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v3a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 13v4"/></svg></button>
+        <button class="icon-btn" type="button" id="modelBtn">Auto</button>
+        <button class="icon-btn" type="button" id="newThing" aria-label="Attach">+</button>
+        <span class="grow"></span>
+        <button class="icon-btn send" type="button" id="sendBtn" aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<!-- The help layer: one card for every way in. -->
+<div class="hl-card" id="hlCard" role="dialog" aria-modal="false" aria-labelledby="hlName" aria-describedby="hlSay" hidden>
+  <p class="hl-name" id="hlName"></p>
+  <p class="hl-say" id="hlSay"></p>
+  <p class="hl-tip" id="hlTip" hidden>Tip: hold anything to see what it does.</p>
+  <div class="hl-acts">
+    <a class="hl-more" id="hlMore" href="#guide">Read more in the Guide</a>
+    <button class="ctl hl-close" type="button" id="hlClose">Close</button>
+  </div>
+</div>
+<div class="hl-hint" id="hlHint" role="tooltip" hidden></div>
+<div class="hl-bar" id="hlBar" role="status" hidden>
+  <span>Click anything to see what it is.</span>
+  <button class="ctl" type="button" id="hlKeysBtn">All keys</button>
+  <button class="ctl" type="button" id="hlBarStop">Stop <kbd>Esc</kbd></button>
+</div>
+<div class="hl-line" id="hlLine" role="note" hidden>
+  <p id="hlLineSay">Tip: hold anything to see what it does.</p>
+  <button class="icon-btn" type="button" id="hlLineClose" aria-label="Close the tip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="hl-help" id="hlHelp" role="dialog" aria-modal="false" aria-labelledby="hlHelpHead" hidden>
+  <h2 id="hlHelpHead">Hold anything to learn what it is</h2>
+  <ul class="hl-ways" id="hlWays"></ul>
+  <div class="hl-try" id="hlTry">
+    <button class="ctl primary hl-try-btn" type="button" id="hlTryBtn" data-practice>Hold me</button>
+    <p id="hlTrySay">Try it here: hold this button until it fills.</p>
+  </div>
+  <div class="hl-acts">
+    <a class="hl-more" id="hlGuide" href="#guide">Open the Guide</a>
+    <button class="ctl hl-close" type="button" id="hlHelpClose">Close</button>
+  </div>
+</div>
+<div class="hl-keys" id="hlKeys" role="dialog" aria-modal="true" aria-labelledby="hlKeysHead" hidden>
+  <div>
+    <h2 id="hlKeysHead">Keys Rouh answers to</h2>
+    <dl><dt><kbd>?</kbd></dt><dd>Explain the next thing you click</dd><dt><kbd>Ctrl+K</kbd></dt><dd>Search everything</dd><dt><kbd>Esc</kbd></dt><dd>Close what is open</dd></dl>
+    <button class="ctl" type="button" id="hlKeysClose">Close</button>
+  </div>
+</div>
+
+<script>
+/* Made-up data: the registry, what was held, and this person's days. */
+var DATA = {
+  entries: {
+    help: { at: ['#helpBtn'], name: 'Help', say: 'Says how to get help anywhere in Rouh: hold any button, icon or name for a moment to see what it is. The Guide is one link below.' },
+    reload: { at: ['#reloadBtn'], name: 'Reload', say: 'Loads this page again, the way the browser\'s reload does. Use it if something looks stuck.' },
+    'nav:clockwork': { name: 'Schedule', heading: 'Schedule (Clockwork)', say: 'Clockwork is Rouh\'s schedule: everything it does at set times, and the reminders you asked for. Open it to see what is coming and change when things happen.', route: '#guide/reminders' },
+    'nav:decisions': { name: 'Decisions', say: 'Questions only you can answer, such as spending money or sending something in your name. Rouh waits here until you say yes or no.', route: '#guide/decisions' },
+    'nav:runs': { name: 'Runs', say: 'Metabolism is the list of runs: jobs Rouh does in the background on its own computer. Open one to watch it work or read what it did.', route: '#guide/runs' },
+    'nav:profile': { name: 'About you', say: 'What Rouh knows about you, and your own settings: your name, your addresses and how help shows on the screen.' },
+    runnow: { at: ['#runNow'], name: 'Run now', say: 'Does this scheduled job right away instead of waiting for its time. Its usual time stays as it was.' },
+    snooze: { at: ['#snooze'], name: 'Snooze', say: 'Moves this reminder later. Choose how long, and Rouh reminds you again then.' },
+    talk: { at: ['#talkBtn'], name: 'Hold to talk', say: 'Hold it and speak; let go and Rouh hears what you said. Holding it talks, so its explanation comes from resting the pointer or ? at a desk.' },
+    fork: { at: ['#forkBtn'], name: 'Fork this chat', say: 'Sends what you typed into a side chat: a new chat that has read this one, so a side question does not mix in here.', route: '#guide/chat-fork' },
+    model: { at: ['#modelBtn'], name: 'Model', say: 'Which AI answers this chat: Cheap, Smart or Auto, which picks for each message. Use Smart for hard work.' },
+    send: { at: ['#sendBtn'], name: 'Send', say: 'Sends what you typed to Rouh. Enter does the same.', route: '#guide/talk' },
+    start: { at: ['#startTalking'], name: 'Start talking', say: 'Finishes setting up and opens your chat with Rouh.' },
+    pagespot: { at: ['#pageSpot'], name: 'Schedule (Clockwork)', say: 'Clockwork is Rouh\'s schedule: everything it does at set times, and the reminders you asked for.', tip: true, route: '#guide/reminders' }
+  },
+  most: [['Fork this chat', 41], ['Runs', 33], ['Decisions', 27], ['Model', 12], ['Schedule', 6]],
+  /* The person's own record: days with a hold, days reminded, the last lost hint. */
+  me: { days: ['2026-12-14'], reminded: ['2026-12-14'], lost: '', first: '2026-12-14' },
+  need: 3, gaps: [0, 1, 2, 4, 7], today: '2026-12-15'
+};
+var TOUCH = matchMedia('(pointer: coarse)').matches;
+var HOLD_MS = 480, MOVE = 10;
+var OWN = '[draggable="true"], [data-hold-own], textarea, input, select, [contenteditable], img, video, p a, li a';
+var $ = function (id) { return document.getElementById(id); };
+if (TOUCH) document.body.classList.add('hl-touch');
+
+/* Which entry a thing is: its own selectors, its navigation row, or the page's name; a button with
+   no entry still says its own name. Things that own their hold are never ours. */
+function entryOf(t) {
+  if (!t || !t.closest) return null;
+  if (t.closest(OWN) && !t.closest('[data-practice]')) return null;
+  if (t.closest('.hl-card, .hl-hint, .hl-bar, .hl-line, .hl-keys')) return null;
+  if (t.closest('.hl-help') && !t.closest('[data-practice]')) return null;
+  for (var n = t, i = 0; n && n.nodeType === 1 && i < 6; n = n.parentElement, i++) {
+    if (n.matches('[data-practice]')) return { key: 'practice', e: { name: 'Practice' }, el: n };
+    for (var k in DATA.entries) {
+      var e = DATA.entries[k];
+      if (e.at && e.at.some(function (s) { return n.matches(s); })) return { key: k, e: e, el: n };
+    }
+    if (n.dataset && n.dataset.nav && DATA.entries['nav:' + n.dataset.nav]) return { key: 'nav:' + n.dataset.nav, e: DATA.entries['nav:' + n.dataset.nav], el: n };
+    if (n.matches('.run-heading h3')) {
+      var said = n.textContent.trim();
+      for (var k2 in DATA.entries) if (DATA.entries[k2].heading === said || DATA.entries[k2].name === said) return { key: k2, e: DATA.entries[k2], el: n };
+    }
+    if (n.matches('button, [role="button"]')) {
+      var name = n.getAttribute('aria-label') || n.textContent.trim();
+      if (name) return { key: 'own:' + name, e: { name: name, say: (n.title ? n.title + ' ' : '') + 'Rouh has no explanation of this yet.' }, el: n };
+    }
+  }
+  return null;
+}
+function lineOf(e) { return e.line || e.say.split(/(?<=\.)\s/)[0]; }
+
+/* ---- the card ---- */
+var OPEN = null;
+function show(hit, from) {
+  hideHint();
+  helpShow(false);
+  var c = $('hlCard');
+  $('hlName').textContent = hit.e.name;
+  $('hlSay').textContent = hit.e.say;
+  $('hlTip').hidden = !hit.e.tip;
+  $('hlMore').hidden = !hit.e.route;
+  if (hit.e.route) $('hlMore').href = hit.e.route;
+  c.hidden = false;
+  place(c, hit.el);
+  OPEN = hit;
+  held(hit);
+  if (from === 'key') $('hlClose').focus();
+}
+function place(c, el) {
+  c.style.left = c.style.top = '';
+  if (innerWidth <= 600) return;
+  var r = el.getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
+  var left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+  // Low on the screen it opens above, so it never lies over the message box.
+  var top = r.top > innerHeight * 0.55 ? r.top - h - 8 : r.bottom + 8;
+  var cb = $('composer').getBoundingClientRect();
+  if (top + h > cb.top && top < cb.bottom && left + w > cb.left && left < cb.right) top = cb.top - h - 8;
+  if (top < 8) top = 8;
+  if (top + h > innerHeight - 8) top = innerHeight - h - 8;
+  c.style.left = left + 'px'; c.style.top = top + 'px';
+}
+function closeCard() { $('hlCard').hidden = true; OPEN = null; }
+$('hlClose').addEventListener('click', closeCard);
+
+/* ---- the hold, with its ripple ---- */
+var H = null;
+var ring = document.createElement('div'); ring.className = 'hl-ring'; ring.hidden = true; ring.appendChild(document.createElement('i'));
+document.body.appendChild(ring);
+function ripple(el, x, y) {
+  var r = el.getBoundingClientRect();
+  ring.style.left = r.left + 'px'; ring.style.top = r.top + 'px'; ring.style.width = r.width + 'px'; ring.style.height = r.height + 'px';
+  ring.style.borderRadius = getComputedStyle(el).borderRadius || '10px';
+  var dot = ring.firstChild; dot.style.left = (x - r.left) + 'px'; dot.style.top = (y - r.top) + 'px';
+  ring.style.setProperty('--hl-grow', String(Math.ceil(Math.hypot(r.width, r.height) / 10) + 1));
+  ring.classList.remove('go'); ring.hidden = false; void ring.offsetWidth; ring.classList.add('go');
+}
+function stopRipple() { ring.hidden = true; ring.classList.remove('go'); }
+document.addEventListener('pointerdown', function (e) {
+  // A phone often sends no click after a long press: a new press forgets the last hold.
+  if (H && H.shown) H = null;
+  if (e.button) return;
+  var hit = entryOf(e.target);
+  if (!hit) return;
+  hideHint();
+  H = { hit: hit, x: e.clientX, y: e.clientY, shown: 0 };
+  // The ripple starts only once it is plainly a hold, so a quick press does not flicker.
+  H.soon = setTimeout(function () { if (H) ripple(hit.el, H.x, H.y); }, 140);
+  H.timer = setTimeout(function () {
+    H.shown = Date.now(); stopRipple();
+    if (hit.key === 'practice') { practised(hit.el); return; }
+    // The same thing held again closes its card.
+    if (OPEN && OPEN.key === hit.key) { closeCard(); return; }
+    show(hit);
+  }, HOLD_MS);
+}, true);
+function cancel() { if (H) { clearTimeout(H.timer); clearTimeout(H.soon); if (!H.shown) H = null; } stopRipple(); }
+document.addEventListener('pointermove', function (e) { if (H && !H.shown && Math.hypot(e.clientX - H.x, e.clientY - H.y) > MOVE) { clearTimeout(H.timer); clearTimeout(H.soon); H = null; stopRipple(); } }, true);
+document.addEventListener('pointerup', cancel, true);
+document.addEventListener('pointercancel', cancel, true);
+document.addEventListener('click', function (e) {
+  // Letting go after a hold is not a press.
+  if (H && H.shown) { e.preventDefault(); e.stopPropagation(); H = null; return; }
+  if (document.body.classList.contains('hl-explaining')) {
+    if (e.target.closest('.hl-bar')) return;
+    var hit = entryOf(e.target) || explainOwn(e.target);
+    if (hit) { e.preventDefault(); e.stopPropagation(); explain(false); show(hit, 'key'); }
+    return;
+  }
+  if (OPEN && !e.target.closest('.hl-card')) closeCard();
+  if (!$('hlHelp').hidden && !e.target.closest('.hl-help, #helpBtn')) helpShow(false);
+}, true);
+document.addEventListener('contextmenu', function (e) { if (H) e.preventDefault(); }, true);
+/* In explain mode a thing that owns its hold is explained too: a click is not its hold. */
+function explainOwn(t) {
+  var b = t.closest && t.closest('[data-hold-own]');
+  if (!b) return null;
+  for (var k in DATA.entries) { var e = DATA.entries[k]; if (e.at && e.at.some(function (s) { return b.matches(s); })) return { key: k, e: e, el: b }; }
+  return null;
+}
+
+/* ---- a resting pointer: one line ---- */
+var HINT = 0;
+function hideHint() { clearTimeout(HINT); $('hlHint').hidden = true; }
+document.addEventListener('pointerover', function (e) {
+  if (e.pointerType !== 'mouse' || TOUCH) return;
+  hideHint();
+  var hit = entryOf(e.target) || explainOwn(e.target);
+  if (!hit || hit.key === 'practice' || OPEN || H) return;
+  HINT = setTimeout(function () {
+    var h = $('hlHint'); h.textContent = lineOf(hit.e) + ' ';
+    var em = document.createElement('em'); em.textContent = hit.el.matches('[data-hold-own]') ? 'Press ? then click it for more.' : 'Hold it for more.'; h.appendChild(em);
+    h.hidden = false;
+    var r = hit.el.getBoundingClientRect();
+    h.style.left = Math.max(8, Math.min(innerWidth - h.offsetWidth - 8, r.left)) + 'px';
+    h.style.top = (r.bottom + 6 + h.offsetHeight > innerHeight ? r.top - h.offsetHeight - 6 : r.bottom + 6) + 'px';
+  }, 1000);
+});
+document.addEventListener('pointerout', function () { hideHint(); });
+
+/* ---- the keyboard and screen readers: each thing's line is its description ---- */
+document.addEventListener('focusin', function (e) {
+  var hit = entryOf(e.target) || explainOwn(e.target);
+  if (hit && hit.e.say && !hit.el.hasAttribute('aria-description')) hit.el.setAttribute('aria-description', lineOf(hit.e));
+});
+
+document.querySelectorAll('button, [data-nav], .run-heading h3').forEach(function (n) {
+  var hit = entryOf(n) || explainOwn(n);
+  if (hit && hit.e.say && hit.key.indexOf('own:') !== 0 && hit.key !== 'practice') n.setAttribute('aria-description', lineOf(hit.e));
+});
+
+/* ---- ? then click ---- */
+function explain(on) { document.body.classList.toggle('hl-explaining', on); $('hlBar').hidden = !on; if (on) { closeCard(); helpShow(false); } }
+document.addEventListener('keydown', function (e) {
+  var typing = e.target.closest && e.target.closest('textarea, input');
+  if (e.key === '?' && !typing) { e.preventDefault(); explain(!document.body.classList.contains('hl-explaining')); return; }
+  if (e.key === 'Escape') { explain(false); closeCard(); helpShow(false); $('hlKeys').hidden = true; }
+  if (e.key === 'Enter' && document.body.classList.contains('hl-explaining')) {
+    var hit = entryOf(document.activeElement) || explainOwn(document.activeElement);
+    if (hit) { e.preventDefault(); explain(false); show(hit, 'key'); }
+  }
+});
+$('hlBarStop').addEventListener('click', function () { explain(false); });
+$('hlKeysBtn').addEventListener('click', function () { explain(false); $('hlKeys').hidden = false; $('hlKeysClose').focus(); });
+$('hlKeysClose').addEventListener('click', function () { $('hlKeys').hidden = true; });
+
+/* ---- Help in the navigation ---- */
+var ICONS = {
+  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5A5.5 5.5 0 0 1 5 15.5V13a1.5 1.5 0 0 1 3 0"/>',
+  pointer: '<path d="M6 3l12 7-5 1.5L10.5 17z"/><path d="M13.5 12.5L18 19"/>',
+  key: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>'
+};
+function ways() {
+  var list = TOUCH
+    ? [['hand', 'Hold your finger on any button, icon or name for a moment. A card says what it is, why it is there and how to use it.']]
+    : [['hand', 'Hold the mouse button down on anything for a moment.'], ['pointer', 'Or rest the pointer on it for a one-line hint.'], ['key', 'Or press ?, then click it, or Tab to it and press Enter.']];
+  var ul = $('hlWays'); ul.textContent = '';
+  list.forEach(function (w) {
+    var li = document.createElement('li');
+    li.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[w[0]] + '</svg>';
+    li.appendChild(document.createTextNode(w[1]));
+    ul.appendChild(li);
+  });
+}
+function helpShow(on) {
+  var p = $('hlHelp');
+  if (p.hidden === !on) return;
+  p.hidden = !on;
+  $('helpBtn').setAttribute('aria-expanded', String(on));
+  if (!on) { remindMaybe(); return; }
+  ways();
+  closeCard();
+  $('hlLine').hidden = true;
+  if (innerWidth > 600) { var r = $('helpBtn').getBoundingClientRect(); p.style.left = r.left + 'px'; p.style.top = (r.bottom + 8) + 'px'; }
+  $('hlTryBtn').focus();
+}
+$('helpBtn').addEventListener('click', function () { helpShow($('hlHelp').hidden); });
+$('hlHelpClose').addEventListener('click', function () { helpShow(false); $('helpBtn').focus(); });
+function practised(btn) {
+  var box = btn.closest('.hl-try');
+  box.classList.add('done');
+  box.querySelector('p').textContent = 'That is it. Hold anything else the same way.';
+  held({ key: 'practice' });
+  // The real card, so the first one is seen here.
+  show({ key: 'practice-card', e: { name: 'Hold me', say: 'This is the card holding shows. Hold any button, icon or name in Rouh the same way to see what it is, why it is there and how to use it.', route: '/guide' },
+    // In Help, which closes for it, the card stands by the Help button, which stays where it is.
+    el: btn.closest('.hl-help') ? $('helpBtn') : btn });
+}
+document.querySelectorAll('[data-practice]').forEach(function (btn) {
+  btn.addEventListener('click', function (e) {
+    var p = btn.closest('.hl-try').querySelector('p');
+    if (btn.closest('.hl-try').classList.contains('done')) return;
+    // A keyboard has no hold: Enter here is its practice, and says its own way.
+    if (e.detail === 0) { practised(btn); $('hlTip').hidden = false; $('hlSay').textContent = 'On a keyboard: press ? outside a box, then Tab to anything and press Enter, and this card says what it is.'; $('hlClose').focus(); return; }
+    p.textContent = (TOUCH ? 'Keep your finger on it until it fills.' : 'Keep the mouse button down until it fills.');
+  });
+});
+
+/* ---- learned, reminded, lost ---- */
+function learned() { return new Set(DATA.me.days).size >= DATA.need; }
+function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function held(hit) {
+  if (DATA.me.days.indexOf(DATA.today) < 0) DATA.me.days.push(DATA.today);
+  if (hit.key.indexOf('practice') !== 0) count(hit.e.name);
+  $('hlLine').hidden = true;
+}
+/* A reminder is due when not learned, nothing was held today, fewer than five were shown, and its gap
+   has passed since the first visit or the last reminder. */
+function remindDue() {
+  var me = DATA.me;
+  if (learned() || me.days.indexOf(DATA.today) >= 0) return false;
+  var n = me.reminded.length;
+  if (n >= DATA.gaps.length || me.reminded.indexOf(DATA.today) >= 0) return false;
+  var from = n ? me.reminded[n - 1] : me.first;
+  return daysBetween(from, DATA.today) >= DATA.gaps[n];
+}
+function line(words) { $('hlLineSay').textContent = words; $('hlLine').hidden = false; }
+function remindMaybe() { if (remindDue()) { line('Tip: hold anything to see what it does.'); DATA.me.reminded.push(DATA.today); } }
+$('hlLineClose').addEventListener('click', function () { $('hlLine').hidden = true; });
+/* Back and forth between the same pages within a minute: one hint, once a day, until learned. */
+var TRAIL = [];
+function visited(view) {
+  var now = Date.now();
+  TRAIL = TRAIL.filter(function (t) { return now - t[1] < 60000; }).concat([[view, now]]);
+  var v = TRAIL.map(function (t) { return t[0]; });
+  var n = v.length;
+  if (n >= 4 && v[n - 1] === v[n - 3] && v[n - 2] === v[n - 4] && v[n - 1] !== v[n - 2]
+      && !learned() && DATA.me.lost !== DATA.today && $('hlLine').hidden) {
+    DATA.me.lost = DATA.today;
+    line('Looking for something? Hold any name in the menu to see what is behind it.');
+  }
+}
+
+/* ---- the shell's own pages ---- */
+function go(view) {
+  document.querySelectorAll('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + view; });
+  document.querySelectorAll('[data-view]').forEach(function (a) { if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  visited(view);
+}
+document.querySelectorAll('[data-view]').forEach(function (a) {
+  a.addEventListener('click', function (e) { e.preventDefault(); go(a.dataset.view); });
+});
+
+/* ---- what people hold most (the owner's, in About you) ---- */
+function drawMost() {
+  var ul = $('mostList');
+  ul.textContent = '';
+  if (!DATA.most.length) { var p = document.createElement('p'); p.className = 'most-empty'; p.textContent = 'Nothing held yet. What people hold most shows here.'; ul.appendChild(p); return; }
+  var top = DATA.most[0][1];
+  DATA.most.forEach(function (m) {
+    var li = document.createElement('li');
+    li.innerHTML = '<b></b><span></span><div class="bar"><i></i></div>';
+    li.querySelector('b').textContent = m[0];
+    li.querySelector('span').textContent = m[1] + (m[1] === 1 ? ' hold' : ' holds');
+    li.querySelector('i').style.width = Math.round(m[1] / top * 100) + '%';
+    ul.appendChild(li);
+  });
+}
+function count(name) {
+  var row = DATA.most.find(function (m) { return m[0] === name; });
+  if (row) row[1] += 1; else DATA.most.push([name, 1]);
+  DATA.most.sort(function (a, b) { return b[1] - a[1]; });
+  DATA.most = DATA.most.slice(0, 5);
+  drawMost();
+}
+drawMost();
+$('pageSpot').addEventListener('click', function () { show({ key: 'pagespot', e: DATA.entries.pagespot, el: $('pageSpot') }, 'key'); });
+
+/* States to look at, by the address's end. */
+var at = location.hash.slice(1);
+if (at === 'learned') DATA.me.days = ['2026-12-12', '2026-12-13', '2026-12-14'];
+if (at === 'empty') { DATA.most = []; drawMost(); }
+if (at === 'about' || at === 'empty') go('about');
+if (at === 'setup') go('setup');
+if (at !== 'setup') remindMaybe();
+if (at === 'help') helpShow(true);
+if (at === 'explain') explain(true);
+if (at === 'card') show({ key: 'fork', e: DATA.entries.fork, el: $('forkBtn') });
+if (at === 'spot') $('pageSpot').click();
+if (at === 'lost') { $('hlLine').hidden = true; ['clockwork', 'decisions', 'clockwork', 'decisions'].forEach(go); }
+</script>
+</body>
+</html>

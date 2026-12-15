@@ -11,14 +11,14 @@
  *   basic first (`rank`); a page's own heading and a run's head always have theirs. Put one away and the
  *   next appears.
  * - Hover at a desk, or the keyboard, shows the card beside the icon; a press pins it; on a phone a tap
- *   opens it just above the message box. Got it puts that spot away for the person on every device; it
+ *   opens it just above the message box. Done (Got it until hold for help) puts that spot away for the person on every device; it
  *   also goes by itself once the thing it sits on was pressed `uses` (5) times in this browser, or once
  *   its tip is ticked in the Guide (the server's). Hide all help, with Undo; Show help again in About you.
  * - What the server could not be told (offline) is kept in this browser and told on the next chance.
  *
  * Outside the chain, like app/first_help.js, and imported by app.js after it.
  */
-import { $ } from 'app/helpers.js';
+import { $, holdHelpLive } from 'app/helpers.js';
 
 /** @typedef {{name: string, say: string, lesson: string, title: string, route: string, section: string,
  *             rank: number, heading: string}} HelpSpot */
@@ -147,8 +147,10 @@ card.setAttribute('aria-describedby', 'helpCardSay');
 card.hidden = true;
 card.innerHTML = '<p class="help-card-name" id="helpCardName"></p><p class="help-card-say" id="helpCardSay"></p>'
   + '<a class="help-card-more" id="helpCardMore" href="/guide"></a>'
+  // Every (?) also says that anything can be held (app/hold_help.js).
+  + (holdHelpLive() ? '<p class="help-card-tip">Tip: hold anything to see what it does.</p>' : '')
   + '<div class="help-card-acts"><button type="button" class="help-card-all" id="helpCardAll">Hide all help</button>'
-  + '<button type="button" class="ctl small primary help-card-done" id="helpCardDone">Got it</button></div>';
+  + '<button type="button" class="ctl small primary help-card-done" id="helpCardDone">Done</button></div>';
 var toast = document.createElement('div');
 toast.className = 'help-toast';
 toast.setAttribute('role', 'status');

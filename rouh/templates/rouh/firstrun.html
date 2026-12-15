@@ -537,6 +537,57 @@
   <a class="tile{% if keys.google == 'ok' %} ok{% endif %}" href="/setup/brain/google">{% if keys.google == 'ok' %}<span class="ck" role="img" aria-label="Works"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>{% endif %}
    <b>Google</b><span>Gemini</span>{% if keys.google == 'no_credit' %}<small class="wait">Key right · no credit yet</small>{% elif ends.google %}<small>Key saved, ends {{ ends.google }}</small>{% else %}<small>Chat</small>{% endif %}</a>
  </div>{% if keys.anthropic == 'ok' or keys.openai == 'ok' or keys.google == 'ok' %}
+ {% if hold_help %}{% comment %} Practise hold for help once before the first chat (`rouh/hold_help.py`,
+      designs/hold-help/): every button, icon and name in Rouh says what it is when held. {% endcomment %}
+ <div class="hold-try" id="holdTry">
+  <p><b>One thing to know first.</b> Hold any button, icon or name in <span class="rn">{{ name }}</span> for a moment and it says what it is. Try it:</p>
+  <div class="hold-row"><button type="button" class="hold-btn" id="holdBtn"><span>Hold me</span></button>
+  <p class="small" id="holdSay" role="status">Keep your finger, or the mouse button, on it until it fills.</p></div>
+ </div>
+ <style>
+  .hold-try{border:1px dashed #2a323d;border-radius:14px;padding:12px 14px;margin:18px 0 6px}
+  .hold-try.done{border-style:solid;border-color:#5ec2ff}
+  .hold-try>p{margin:0 0 10px}
+  .hold-row{display:flex;align-items:center;gap:12px}
+  .hold-row p{margin:0}
+  .hold-btn{position:relative;overflow:hidden;flex:none;min-width:112px;min-height:44px;margin:0;background:none;border:1px solid #5ec2ff;color:#e6edf3;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  .hold-btn:hover{background:rgba(94,194,255,.08)}
+  .hold-btn span{position:relative}
+  .hold-btn::before{content:"";position:absolute;inset:0;background:rgba(94,194,255,.28);transform:scaleX(0);transform-origin:left}
+  .hold-btn.go::before{transform:scaleX(1);transition:transform 480ms linear}
+  @media (prefers-reduced-motion:reduce){.hold-btn.go::before{transition:none}}
+ </style>
+ <script>
+  (function () {
+    var btn = document.getElementById("holdBtn"), say = document.getElementById("holdSay"), box = document.getElementById("holdTry");
+    var timer = 0, x = 0, y = 0, done = false;
+    function stop() { clearTimeout(timer); timer = 0; if (!done) btn.classList.remove("go"); }
+    btn.addEventListener("pointerdown", function (e) {
+      if (e.button || done) return;
+      x = e.clientX; y = e.clientY;
+      btn.classList.add("go");
+      timer = setTimeout(function () {
+        timer = 0; done = true;
+        box.classList.add("done");
+        say.textContent = "That is it: it says what it is. Hold anything in Rouh the same way.";
+        var d = new Date(), day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        var cookie = /(?:^|;\s*)rouh_csrftoken=([^;]+)/.exec(document.cookie || ""), form = document.querySelector("input[name=csrfmiddlewaretoken]");
+        fetch("/api/hold-help", {method: "POST", credentials: "same-origin",
+          headers: {"Content-Type": "application/json", "X-CSRFToken": cookie ? decodeURIComponent(cookie[1]) : (form ? form.value : "")},
+          body: JSON.stringify({act: "practised", key: "setup", day: day})}).catch(function () {});
+      }, 480);
+    });
+    btn.addEventListener("pointermove", function (e) { if (timer && (Math.abs(e.clientX - x) > 10 || Math.abs(e.clientY - y) > 10)) stop(); });
+    btn.addEventListener("pointerup", stop);
+    btn.addEventListener("pointercancel", stop);
+    btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    btn.addEventListener("click", function (e) {
+      if (done) return;
+      say.textContent = e.detail === 0 ? "On a keyboard, press ? in Rouh and then Enter on anything to hear what it is."
+        : "Keep holding it until it fills.";
+    });
+  }());
+ </script>{% endif %}
  <form method="post" action="/setup/brain">
   {% csrf_token %}<input type="hidden" name="do" value="done">
   <button type="submit">Start talking</button>

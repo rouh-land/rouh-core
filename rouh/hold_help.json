@@ -1,0 +1,3186 @@
+{
+ "about": "Hold for help (`rouh/hold_help.py`): one entry for each control of Rouh's main page, each navigation row and each page of Rouh's own, in plain words, from the Guide's own text. Holding a thing, a long click, a resting pointer, ? then a click, and Rouh in the chat all read this one file. `at` is the CSS selectors an entry stands for; a `nav:<gene>` entry stands for that gene's navigation row (`data-nav`) and its page's heading (`heading`, else `name`). `aside` is an element of the page a person never sees or presses, with why. The `help` build check (`rouh/buildchecks.py`) fails when a control of the main page has neither.",
+ "entries": {
+  "nav:apps": {
+   "name": "Apps",
+   "say": "Your own apps that Rouh builds and keeps running for you, such as a game, a watch list or a work helper. Say what you want in the chat; here you see each app, its address and its server.",
+   "lesson": "apps"
+  },
+  "nav:box": {
+   "name": "Secrets",
+   "say": "Boxes are safes for secrets, such as a password or a key. What you type into a box is sealed and the AI never sees it. Open one here, or ask Rouh to give you a box instead of typing a secret in the chat.",
+   "heading": "Secrets (Boxes)",
+   "lesson": "box"
+  },
+  "nav:brief": {
+   "name": "Morning brief",
+   "say": "Your morning brief: the weather, your calendar, a few news stories, unread mail and reminders, on one page. Open it each morning to see your day at a glance.",
+   "lesson": "brief"
+  },
+  "nav:browser": {
+   "name": "Live browser",
+   "say": "The real web browser Rouh uses for errands on websites. Watch what it does, and take it over when a login or a payment needs you, then hand it back.",
+   "lesson": "browser"
+  },
+  "nav:built-for-you": {
+   "name": "Built for you",
+   "say": "One month of what Rouh built for you, with what you asked for in your own words beside each thing it built. You can share the month on rouh.land, but only after you say yes."
+  },
+  "nav:clockwork": {
+   "name": "Schedule",
+   "say": "Clockwork is your schedule: your reminders and the work Rouh does at a set time or on repeat. Add one by asking in the chat, such as remind me at 5; see, change or stop them here.",
+   "heading": "Schedule (Clockwork)",
+   "lesson": "reminder"
+  },
+  "nav:control": {
+   "name": "History",
+   "say": "Every group of work you had in Active, the ones still going and the ones taken out, so you can find where you left off and pick it up again."
+  },
+  "nav:decisions": {
+   "name": "Decisions",
+   "say": "Everything that waits for your answer, in one list. Answer one and Rouh carries on with that work.",
+   "lesson": "decision"
+  },
+  "nav:evolution-parameters": {
+   "name": "Nightly build settings",
+   "say": "Settings for the nightly run, Rouh's work at night that builds new abilities (genes) for you: how many it builds a night, of which kinds, or pause it.",
+   "heading": "Nightly build settings (Tuning)"
+  },
+  "nav:feedback": {
+   "name": "Feedback",
+   "say": "Tell the makers of Rouh what you think: what you like, what is broken or what you wish it did. Write it here and send it."
+  },
+  "nav:gene-pool": {
+   "name": "Shared abilities",
+   "say": "Abilities (genes) other Rouhs share, picked for how you use yours. Install one as it is or changed for you, and choose whether your own abilities are shared out and others come in.",
+   "heading": "Shared abilities (Gene Pool)",
+   "lesson": "evolution"
+  },
+  "nav:goals": {
+   "name": "Goals",
+   "say": "What you want to reach, and the plan to get there. Set a goal and Rouh breaks it into steps and keeps working towards it with you.",
+   "lesson": "goal"
+  },
+  "nav:handholding": {
+   "name": "Help",
+   "say": "The Guide: short lessons that take you through everything Rouh can do, one step at a time. Help in the navigation opens a card about holding things for help, with the Guide one link below.",
+   "heading": "Help (Guide)",
+   "lesson": "what-is-rouh"
+  },
+  "nav:heartbeat": {
+   "name": "Background checks",
+   "say": "The heartbeat is Rouh's own check that nobody asked for: every half hour in working hours it looks at its duties. It does only safe things by itself; anything else comes to you as a decision.",
+   "heading": "Background checks (Heartbeat)",
+   "lesson": "heartbeat"
+  },
+  "nav:home": {
+   "name": "Home",
+   "say": "Your home: the lights in every room and zone, and the house's other devices. Switch them here, or ask Rouh to do it by chat or voice.",
+   "lesson": "lights"
+  },
+  "nav:incubator": {
+   "name": "Ideas",
+   "say": "Ideas for new abilities (genes) and changes, yours and Rouh's, kept in the words they were written in and scored, until one is worth building.",
+   "heading": "Ideas (Incubator)",
+   "lesson": "incubator"
+  },
+  "nav:mail-approvals": {
+   "name": "Approvals",
+   "say": "Emails and messages from your trusted contacts that wait for your OK before Rouh answers or acts. Read each one and approve, change or refuse it.",
+   "lesson": "trusted"
+  },
+  "nav:mobile": {
+   "name": "Devices",
+   "say": "Your phones with the Rouh Mobile app, and other devices such as Rouh for Mac. Pair one here to get Rouh's notifications on it and approve things with Face ID.",
+   "lesson": "mobile-pair"
+  },
+  "nav:music": {
+   "name": "Music",
+   "say": "Your Spotify on any speaker, Rouh's home speaker included. Pick what plays here, or ask Rouh by voice."
+  },
+  "nav:mutations": {
+   "name": "Changes",
+   "say": "Mutations are every change made to Rouh, whatever started it, and each new ability (gene) the nightly run built for you. Try each one, keep it, turn it off or say how to change it.",
+   "heading": "Changes (Mutations)",
+   "lesson": "evolution"
+  },
+  "nav:n54-point-change": {
+   "name": "Change something here",
+   "say": "Press this, then press the thing on Rouh's screen you want changed. A run, a piece of background work on Rouh's own code, opens with that spot already in its brief, ready to start.",
+   "lesson": "gene-therapy"
+  },
+  "nav:n56-phone-view": {
+   "name": "See it on a phone",
+   "say": "Shows the screen you are on, live, in a phone-sized frame beside it, so you can see how it looks on a phone without picking one up."
+  },
+  "nav:n57-screen-trouble": {
+   "name": "What went wrong here",
+   "say": "Lists every script error and failed request the screen you are on had, so you can see what went wrong. Fix them starts one run, a piece of background work, to repair them."
+  },
+  "nav:n58-screen-owner": {
+   "name": "Whose screen is this",
+   "say": "Shows which ability (gene) and which files make the screen you are on. Start a run from there to change it, a run being a piece of background work."
+  },
+  "nav:n59-screen-changes": {
+   "name": "When did this screen change",
+   "say": "Shows the newest changes to the files of the screen you are on, so you can see what changed and when. Start a run from there to change it again."
+  },
+  "nav:nightly-run": {
+   "name": "Nightly run",
+   "say": "The nightly run is the work Rouh does at night to build new abilities for you. See its schedule and its switch, its rules, and what each night built.",
+   "lesson": "evolution"
+  },
+  "nav:notifications": {
+   "name": "Notifications",
+   "say": "Every notification Rouh ever kept: what it finished, noticed or needs from you. Search, filter, read and clear them here.",
+   "lesson": "running"
+  },
+  "nav:profile": {
+   "name": "About You",
+   "say": "About you: your name, nickname and pronouns, your sign-in details, and the contact card that is you, with who you are and your company. Rouh uses it to address you right."
+  },
+  "nav:quests": {
+   "name": "Long-running work",
+   "say": "Quests are long-running work that Rouh's heartbeat, its own regular check, carries on bit by bit over days. Start one by asking in the chat; see and steer each one here.",
+   "heading": "Long-running work (Quests)",
+   "lesson": "quest"
+  },
+  "nav:receipts": {
+   "name": "Receipts",
+   "say": "Every receipt and invoice found in your mail, sorted by month, so expenses and your accountant's needs are easy to find."
+  },
+  "nav:robot": {
+   "name": "Robot",
+   "say": "The chat with Rouh's robot body, with the rules it keeps. Talk to the robot here as you would in the main chat."
+  },
+  "nav:rouh": {
+   "name": "Rouh",
+   "say": "Rouh, your main chat that is always there. Talk or type to Rouh here, the way you would to a person.",
+   "lesson": "talk"
+  },
+  "nav:rouh-link": {
+   "name": "Live",
+   "say": "Live spaces where you work together with other people's Rouhs. See the Rouhs you are connected to and how far you trust each one."
+  },
+  "nav:rules": {
+   "name": "Rules",
+   "say": "How Rouh behaves, in your own words, and the notes it keeps about you. Each rule is followed in every chat; add, change or switch one off here.",
+   "lesson": "rule"
+  },
+  "nav:runs": {
+   "name": "Runs",
+   "say": "Metabolism is the list of runs, the work Rouh does in the background for you. Open a run to watch it, tell it something or stop it, or start a new one.",
+   "heading": "Runs (Metabolism)",
+   "lesson": "running"
+  },
+  "nav:search": {
+   "name": "Search",
+   "say": "Search everything in Rouh: chats, tasks, pages, people and Rouh's own pages. Type a few words and open what comes back."
+  },
+  "nav:settings": {
+   "name": "Settings",
+   "say": "Anatomy is how your Rouh is set up: your account, connections such as Google, how it behaves, its models and what it costs. Open a group and change a setting.",
+   "heading": "Settings (Anatomy)",
+   "lesson": "models"
+  },
+  "nav:synapse": {
+   "name": "Memory",
+   "say": "Synapse is Rouh's memory: what it knows about people, places and your work, each fact with where it came from. Look inside to see or correct what it knows.",
+   "heading": "Memory (Synapse)",
+   "lesson": "synapse"
+  },
+  "nav:tasks": {
+   "name": "Task browser",
+   "say": "Every project and every task in your workspace, in one tree. Browse, open a task to see its steps, or move it to another project.",
+   "lesson": "task"
+  },
+  "nav:thoughts": {
+   "name": "Thoughts",
+   "say": "Your own thoughts, kept in your words, each researched by Rouh into a fuller version. Start a chat message with Thought: to keep one.",
+   "lesson": "thought"
+  },
+  "nav:trials": {
+   "name": "Testing",
+   "say": "Made-up testers try each change to Rouh on a phone before it ships. Every problem they hit is kept here to read, discuss and decide on."
+  },
+  "nav:trusted-contacts": {
+   "name": "Trusted contacts",
+   "say": "The people Rouh may answer and act for, and what each of them may ask. Add someone and choose what they are allowed.",
+   "lesson": "trusted"
+  },
+  "nav:vocabulary": {
+   "name": "Vocabulary",
+   "say": "Your own words and nicknames, and what you mean by them. Rouh finds them whenever you use them, so it understands you. Teach it one by saying what a word means.",
+   "lesson": "vocab"
+  },
+  "nav:watch-list": {
+   "name": "Watch list",
+   "say": "Films and shows you want to watch, are watching and have watched, with a pick for tonight. Add one by telling Rouh about it."
+  },
+  "nav:your-part": {
+   "name": "Your part",
+   "say": "Hands-on things only you can do, such as signing in somewhere, that some of Rouh's work is waiting for. Do one and that work carries on.",
+   "lesson": "yourpart"
+  },
+  "s1-account": {
+   "at": [
+    "#accountRow"
+   ],
+   "name": "Your account",
+   "say": "Your name, at the foot of the sidebar. Press it for a menu to edit your profile or sign out."
+  },
+  "s1-attach": {
+   "at": [
+    "#attachBtn"
+   ],
+   "name": "Attach files",
+   "say": "Adds files, photos or a screenshot to your message for Rouh to read. You can also drop files on the conversation or paste a screenshot.",
+   "lesson": "chat-files"
+  },
+  "s1-bell": {
+   "at": [
+    "#noticeBell"
+   ],
+   "name": "Notifications",
+   "say": "Opens your notifications: what Rouh finished, noticed or needs from you while you were elsewhere. The number says how many are still to read."
+  },
+  "s1-canvas-toggle": {
+   "at": [
+    "#canvasToggle"
+   ],
+   "name": "Canvas or chat",
+   "say": "On a phone the chat and the canvas, the space where pages appear, take turns. Press this to switch between them; whatever is open on the canvas stays there.",
+   "lesson": "chat-phone"
+  },
+  "s1-cc-edge": {
+   "at": [
+    "#ccEdgeBtn"
+   ],
+   "name": "How full this chat is",
+   "say": "The thin line on top of the message box fills as this chat's Claude Code session fills up. Point at it or tap it to see how full; when nearly full it offers Shorten, which keeps a summary.",
+   "lesson": "chat-claude-code"
+  },
+  "s1-chat-copy-link": {
+   "at": [
+    "#copyChatLinkBtn"
+   ],
+   "name": "Copy link",
+   "say": "Copies this chat's address. Paste it into another chat and Rouh reads the chat it names before it answers."
+  },
+  "s1-chat-delete": {
+   "at": [
+    "#deleteChatBtn"
+   ],
+   "name": "Delete",
+   "say": "Deletes this chat. A dialog first shows what goes with it, and asks you to confirm. General can never be deleted."
+  },
+  "s1-chat-find": {
+   "at": [
+    "#chatFindMenuBtn"
+   ],
+   "name": "Find in this chat",
+   "say": "Searches for words in this chat's messages and takes you to each place they appear."
+  },
+  "s1-chat-hide": {
+   "at": [
+    "#chatHide"
+   ],
+   "name": "Hide the chat",
+   "say": "Puts the chat away so the canvas, the space where pages appear, gets the whole width. A narrow strip at the side brings the chat back.",
+   "lesson": "layout"
+  },
+  "s1-chat-make-task": {
+   "at": [
+    "#promoteChatBtn"
+   ],
+   "name": "Make it a task",
+   "say": "Turns this chat into a numbered task, keeping every message. A task is a home for one piece of work: its steps, pages and conversation.",
+   "lesson": "task"
+  },
+  "s1-chat-menu": {
+   "at": [
+    "#chatMenuBtn"
+   ],
+   "name": "Chat menu",
+   "say": "The three dots open what you can do with this chat: rename, copy its link, move it, pin it, make it a task or delete it."
+  },
+  "s1-chat-move": {
+   "at": [
+    "#ownChatBtn"
+   ],
+   "name": "Move",
+   "say": "Moves this chat into a project or a task, or out of one, so it is kept with the work it is about."
+  },
+  "s1-chat-open-active": {
+   "at": [
+    "#chatRoomSeeBtn"
+   ],
+   "name": "Open Active",
+   "say": "Opens the sidebar at Active, the group of chats and work you keep close at hand, so you can see and switch between them."
+  },
+  "s1-chat-pin": {
+   "at": [
+    "#pinChatBtn"
+   ],
+   "name": "Pin",
+   "say": "Pins this chat to the top of your chats so it stays in view. It is only your own mark; nothing is deleted either way."
+  },
+  "s1-chat-rename": {
+   "at": [
+    "#renameChatBtn"
+   ],
+   "name": "Rename",
+   "say": "Gives this chat a new name, so you can find it later in the lists and in Search.",
+   "lesson": "chat-threads"
+  },
+  "s1-chat-settings": {
+   "at": [
+    "#readingBtn"
+   ],
+   "name": "Chat Settings",
+   "say": "This chat's settings: who answers it, and how much of Rouh it uses, such as memory, your rules and its tools. Press to change them with sliders.",
+   "lesson": "chat-options"
+  },
+  "s1-chat-setup-go": {
+   "at": [
+    "#chatSetupGo"
+   ],
+   "name": "Set up chat",
+   "say": "Chat needs an AI service before Rouh can answer. Press this to connect one; the lines above say whether it costs money.",
+   "lesson": "chat-setup"
+  },
+  "s1-chat-tab-page": {
+   "at": [
+    "#chatTabPage"
+   ],
+   "name": "This page",
+   "say": "Ask questions about the page open beside the chat, or ask for a change to it. Only shown while a page from your workspace is open."
+  },
+  "s1-chat-tab-rouh": {
+   "at": [
+    "#chatTabRouh"
+   ],
+   "name": "Rouh",
+   "say": "Talk to the whole of Rouh, with everything it can do, for anything bigger than the page you are reading."
+  },
+  "s1-chat-unlink": {
+   "at": [
+    "#unlinkChatBtn"
+   ],
+   "name": "Unlink",
+   "say": "On a fork (a side chat), detaches it from the chat it came off and makes it a chat of a task you pick.",
+   "lesson": "chat-fork"
+  },
+  "s1-crumb-fork": {
+   "at": [
+    "#crumbFork"
+   ],
+   "name": "Forked from",
+   "say": "Shows this chat is a fork, a side chat that came off another one. Point at it to see which chat; press it to go back there.",
+   "lesson": "chat-fork"
+  },
+  "s1-crumb-parent": {
+   "at": [
+    "#crumbParent"
+   ],
+   "name": "Parent task",
+   "say": "The task this subtask is part of. Press it to go up a level and open that task's page."
+  },
+  "s1-crumb-project": {
+   "at": [
+    "#crumbProject"
+   ],
+   "name": "Where this chat belongs",
+   "say": "The project or task this chat belongs to. Press it to open that project's or task's own page.",
+   "lesson": "task"
+  },
+  "s1-demo": {
+   "at": [
+    "#demoBtn"
+   ],
+   "name": "Demo mode",
+   "say": "Blurs your own content everywhere, on every device, so you can show or record Rouh safely. Press to turn it on; while on, press it for its menu, where you turn it off."
+  },
+  "s1-dictate-cancel": {
+   "at": [
+    "#dictateCancelBtn"
+   ],
+   "name": "Cancel dictation",
+   "say": "Stops dictating and throws away what you said, so nothing goes into the message box. Press Stop instead to keep it.",
+   "lesson": "voice"
+  },
+  "s1-feedback": {
+   "at": [
+    "#feedbackBtn"
+   ],
+   "name": "Feedback",
+   "say": "Opens a side panel to say what you think of Rouh. The page stays beside it, so you can write about what you see."
+  },
+  "s1-focus-chip": {
+   "at": [
+    "#focusChip"
+   ],
+   "name": "Today's focus",
+   "say": "The one thing you picked to focus on today in the morning brief. Press it to open that task, or the brief, where you can change or clear it.",
+   "lesson": "brief"
+  },
+  "s1-fork-count": {
+   "at": [
+    "#forkCount"
+   ],
+   "name": "Fork path",
+   "say": "Says where this chat stands among its forks (side chats that branch off a conversation) and how many there are. Press it to see the whole path and jump to any of them.",
+   "lesson": "chat-fork"
+  },
+  "s1-fork-next": {
+   "at": [
+    "#forkNext"
+   ],
+   "name": "On to the fork",
+   "say": "Goes on to the fork made from this chat. A fork is a side chat that branches off a conversation without changing it.",
+   "lesson": "chat-fork"
+  },
+  "s1-fork-prev": {
+   "at": [
+    "#forkPrev"
+   ],
+   "name": "Back to the parent chat",
+   "say": "Goes back to the chat this fork came off. A fork is a side chat that branches off a conversation without changing it.",
+   "lesson": "chat-fork"
+  },
+  "s1-free-connect": {
+   "at": [
+    "#freeConnectBtn"
+   ],
+   "name": "Connect",
+   "say": "Connects your own Claude subscription so this free chat can be answered by Claude Code on your plan. Shown while yours is not connected.",
+   "lesson": "cost-plans"
+  },
+  "s1-free-list": {
+   "at": [
+    "#freeListBtn"
+   ],
+   "name": "Free chats",
+   "say": "Lists your free chats, which Claude Code answers directly. Press one to open it."
+  },
+  "s1-free-new": {
+   "at": [
+    "#freeNewBtn"
+   ],
+   "name": "New",
+   "say": "Starts a new free chat, answered by Claude Code, with a fresh conversation."
+  },
+  "s1-general-chat": {
+   "at": [
+    "#generalRow"
+   ],
+   "name": "Chat",
+   "say": "Opens General, your main chat with Rouh that is always there. A red dot means something new is in it.",
+   "lesson": "chat-threads"
+  },
+  "s1-help": {
+   "at": [
+    "#helpBtn"
+   ],
+   "name": "Help",
+   "say": "Says how to get help anywhere in Rouh: hold any button, icon or name for a moment to see what it is. Rouh's Guide, its lessons, is one link below.",
+   "line": "How to get help: hold anything to see what it is"
+  },
+  "s1-home": {
+   "at": [
+    "#homeBtn"
+   ],
+   "name": "Home",
+   "say": "Opens the Home page, with your house's lights and devices, room by room.",
+   "lesson": "lights"
+  },
+  "s1-incognito": {
+   "at": [
+    "#incogBtn"
+   ],
+   "name": "Incognito",
+   "say": "Starts a private chat where nothing is kept, not even in Rouh's memory. It is deleted when you leave it.",
+   "lesson": "chat-incognito"
+  },
+  "s1-incognito-close": {
+   "at": [
+    "#incogClose"
+   ],
+   "name": "Close incognito chat",
+   "say": "Ends this incognito chat, which deletes it, and takes you back to the chat you were in. If it has messages, you are asked first.",
+   "lesson": "chat-incognito"
+  },
+  "s1-incognito-delete": {
+   "at": [
+    "#incogAskGo"
+   ],
+   "name": "Delete and close",
+   "say": "Deletes this incognito chat for good and closes it. Nothing said in it is kept.",
+   "lesson": "chat-incognito"
+  },
+  "s1-incognito-keep": {
+   "at": [
+    "#incogAskKeep"
+   ],
+   "name": "Keep chatting",
+   "say": "Stays in the incognito chat, so nothing is deleted yet.",
+   "lesson": "chat-incognito"
+  },
+  "s1-jump-latest": {
+   "at": [
+    "#jumpLatest"
+   ],
+   "name": "Latest",
+   "say": "You have scrolled up. Press this to jump back to the newest message at the bottom."
+  },
+  "s1-model": {
+   "at": [
+    "#modelBtn"
+   ],
+   "name": "Model for this chat",
+   "say": "Picks which AI model answers in this chat: Cheap, Smart or Auto, where Rouh chooses for each message. Shown only when the chat is answered through the API.",
+   "lesson": "chat-model"
+  },
+  "s1-notices-clear-all": {
+   "at": [
+    "#ntClear"
+   ],
+   "name": "Clear all",
+   "say": "Dismisses every notification in this list at once and closes it. Use it when you have read them all and want a clean list."
+  },
+  "s1-notices-close": {
+   "at": [
+    "#ntDone"
+   ],
+   "name": "Close notifications",
+   "say": "Closes the list of notifications. Nothing is dismissed, they wait under the bell until you look again."
+  },
+  "s1-notices-later": {
+   "at": [
+    "#ntGrip"
+   ],
+   "name": "Later",
+   "say": "Puts the notifications on screen away under the bell for later, without dismissing them. You can also swipe the stack up."
+  },
+  "s1-notices-list-recent": {
+   "at": [
+    "#ntMore"
+   ],
+   "name": "List recent",
+   "say": "Opens the stacked notifications as a list, so you can read each one. Shown when more than one notification is waiting."
+  },
+  "s1-notices-see-all": {
+   "at": [
+    "#ntAll"
+   ],
+   "name": "See All",
+   "say": "Opens the Notifications page with every notification ever kept, with search and filters."
+  },
+  "s1-notices-see-every-one": {
+   "at": [
+    "#ntPage"
+   ],
+   "name": "See every one",
+   "say": "Opens the Notifications page, with every notification Rouh has kept. Use it to search or filter for an older one that is no longer in this list."
+  },
+  "s1-offline-pill": {
+   "at": [
+    "#offPill"
+   ],
+   "name": "Connection status",
+   "say": "Shows when Rouh's page has lost its link to Rouh's machine, is reconnecting or updating, and how many things you did offline are waiting to be sent. Press it to open the Offline page.",
+   "line": "Says when Rouh is offline or reconnecting. Press for the Offline page."
+  },
+  "s1-page-about-x": {
+   "at": [
+    "#pageAboutX"
+   ],
+   "name": "Let it go",
+   "say": "Your next message is about the part of the page shown here. Press the cross to drop it and ask about the whole page instead.",
+   "lesson": "chat-point"
+  },
+  "s1-page-point": {
+   "at": [
+    "#pagePointBtn"
+   ],
+   "name": "Point at the page",
+   "say": "Lets you click the part of the page beside the chat you mean, then say what should change there. Only shown while a page is open.",
+   "lesson": "chat-point"
+  },
+  "s1-pair-phone": {
+   "at": [
+    "#pairBarGo"
+   ],
+   "name": "Pair this phone",
+   "say": "Starts pairing this phone with your Rouh. A paired phone stays signed in, gets Rouh's notifications and can approve things with Face ID.",
+   "lesson": "mobile-pair"
+  },
+  "s1-pair-phone-later": {
+   "at": [
+    "#pairBarLater"
+   ],
+   "name": "Not now",
+   "say": "Hides the offer to pair this phone for this visit. You can pair it later from Devices in Settings."
+  },
+  "s1-pic-background": {
+   "at": [
+    "#picBackground"
+   ],
+   "name": "Background",
+   "say": "Picks the picture's background, for example see-through instead of filled, where the model can do it.",
+   "lesson": "chat-pictures"
+  },
+  "s1-pic-count": {
+   "at": [
+    "#picCount"
+   ],
+   "name": "How many pictures",
+   "say": "Picks how many versions of the picture to draw at once, so you can choose the one you like.",
+   "lesson": "chat-pictures"
+  },
+  "s1-pic-model": {
+   "at": [
+    "#picModel"
+   ],
+   "name": "Which model draws it",
+   "say": "Picks the AI model that draws your picture. Each model has its own choices of shape, quality and more.",
+   "lesson": "chat-pictures"
+  },
+  "s1-pic-quality": {
+   "at": [
+    "#picQuality"
+   ],
+   "name": "Quality",
+   "say": "Picks how detailed the picture is. Higher quality takes longer and costs more.",
+   "lesson": "chat-pictures"
+  },
+  "s1-pic-shape": {
+   "at": [
+    "#picShape"
+   ],
+   "name": "Shape",
+   "say": "Picks the shape of the picture, such as square, wide or tall.",
+   "lesson": "chat-pictures"
+  },
+  "s1-picture": {
+   "at": [
+    "#pictureBtn"
+   ],
+   "name": "Make a picture",
+   "say": "Switches the box to picture mode: describe the picture and send, and Rouh draws it. Press again to go back to talking.",
+   "lesson": "chat-pictures"
+  },
+  "s1-picture-off": {
+   "at": [
+    "#pictureOff"
+   ],
+   "name": "Stop making a picture",
+   "say": "Leaves picture mode, so your next message gets an answer from Rouh instead of a drawing.",
+   "lesson": "chat-pictures"
+  },
+  "s1-profile-edit": {
+   "at": [
+    "#profileBtn"
+   ],
+   "name": "Edit",
+   "say": "Opens About You, where you change your name, nickname, email and password."
+  },
+  "s1-rail-canvas": {
+   "at": [
+    "#railCanvas"
+   ],
+   "name": "Show the canvas",
+   "say": "The canvas, the space where pages appear, was put away so the chat has the whole width. Press this strip to bring it back.",
+   "lesson": "layout"
+  },
+  "s1-rail-chat": {
+   "at": [
+    "#railChat"
+   ],
+   "name": "Show the chat",
+   "say": "The chat was put away to give the canvas, the space where pages appear, the whole width. Press this strip to bring the chat back.",
+   "lesson": "layout"
+  },
+  "s1-reading-strip": {
+   "at": [
+    "#readingStrip"
+   ],
+   "name": "What this chat reads",
+   "say": "Says in a few words what this chat knows, such as a task's pages or the chat it forked from. Press it to see the details and change what is included.",
+   "lesson": "chat-options"
+  },
+  "s1-reload": {
+   "at": [
+    "#reloadBtn"
+   ],
+   "name": "Reload",
+   "say": "Loads the page again as the newest version Rouh is serving. Useful in the phone app, which has no reload of its own, or after Rouh was updated."
+  },
+  "s1-robot-chat": {
+   "at": [
+    "#robotRow"
+   ],
+   "name": "Robot",
+   "say": "Opens your Robot Chat, where you talk to Rouh's robot body. It is made the first time you press this and opened again after."
+  },
+  "s1-search": {
+   "at": [
+    "#searchBtn"
+   ],
+   "name": "Search",
+   "say": "Searches everything in Rouh: chats, tasks and more. With nothing typed it lists your latest chats, so it is also the quick way back to one.",
+   "lesson": "chat-threads"
+  },
+  "s1-send-to-task": {
+   "at": [
+    "#crumbToParent",
+    "#toParentBtn"
+   ],
+   "name": "Send to the task",
+   "say": "In a subtask's chat, sends a decision or note from here up to the task it is part of. It is listed on the task's page and known in the task's chats."
+  },
+  "s1-sidebar-toggle": {
+   "at": [
+    "#sidebarToggle"
+   ],
+   "name": "Hide or show the sidebar",
+   "say": "Folds the sidebar, the navigation column on the left, away or brings it back. Cmd+B or Ctrl+B does the same, and you can drag its edge to make it wider or narrower.",
+   "lesson": "layout"
+  },
+  "s1-sign-out": {
+   "at": [
+    "#sbSignOut"
+   ],
+   "name": "Sign out",
+   "say": "Signs you out of Rouh in this browser. You will need your password to come back in."
+  },
+  "s1-told-close": {
+   "at": [
+    "#toldClose"
+   ],
+   "name": "Close",
+   "say": "Closes the full view of everything this chat is told. Your changes are kept."
+  },
+  "s1-told-reset": {
+   "at": [
+    "#toldReset"
+   ],
+   "name": "Reset to defaults",
+   "say": "Puts back every switch for what this chat is told, its rules and context, to how it was at the start.",
+   "lesson": "chat-options"
+  },
+  "s2-ask-drop-picked": {
+   "at": [
+    "#askPickedX"
+   ],
+   "name": "Stop pointing at it",
+   "say": "Your next question or change is about the part of the page you pointed at. Press the cross to let it go and ask about the whole page.",
+   "line": "Stop pointing at this part of the page",
+   "lesson": "chat-point"
+  },
+  "s2-ask-drop-quote": {
+   "at": [
+    "#askQuoteX"
+   ],
+   "name": "Drop the passage",
+   "say": "Your question is about the passage you selected. Press the cross to drop it, so you ask about the whole page instead.",
+   "line": "Ask about the whole page instead"
+  },
+  "s2-ask-new": {
+   "at": [
+    "#askNew"
+   ],
+   "name": "New topic",
+   "say": "Starts a fresh conversation about the page open on the canvas, leaving the earlier ones under Topics.",
+   "line": "Start a new topic about this page"
+  },
+  "s2-ask-point": {
+   "at": [
+    "#askPoint"
+   ],
+   "name": "Point",
+   "say": "Shows Rouh which part of the page you mean. Press it, click a heading or block on the page, then say what should change. Press again or Escape to stop.",
+   "line": "Point at the part of the page to change",
+   "lesson": "chat-point"
+  },
+  "s2-ask-send": {
+   "at": [
+    "#askSend"
+   ],
+   "name": "Ask",
+   "say": "Sends your question or change about the page open beside the chat. Rouh answers from the page, or changes the page itself if you asked it to. Enter does the same.",
+   "line": "Ask about this page, or have it changed"
+  },
+  "s2-ask-stop": {
+   "at": [
+    "#askStop"
+   ],
+   "name": "Stop this answer",
+   "say": "Ends the answer about this page right now. Your question stays, so you can ask again.",
+   "line": "End this answer now"
+  },
+  "s2-ask-topics": {
+   "at": [
+    "#askTopics"
+   ],
+   "name": "Topics",
+   "say": "Lists everything already asked about the page open on the canvas (the space beside the chat where pages appear). Press one to read that conversation again.",
+   "line": "Everything asked about this page before"
+  },
+  "s2-canvas-hide": {
+   "at": [
+    "#canvasHide"
+   ],
+   "name": "Hide the canvas",
+   "say": "Folds away the canvas, the space beside the chat where pages, tables and pictures appear, so the chat gets the room. Press it again to bring the canvas back.",
+   "line": "Fold the canvas away to give the chat more room",
+   "lesson": "canvas"
+  },
+  "s2-card-about-save": {
+   "at": [
+    "#meCardAboutSave"
+   ],
+   "name": "Save on my card",
+   "say": "Saves your company and the lines about who you are on your contact. Who you are stays with Rouh and never goes to iCloud.",
+   "line": "Save your company and who you are"
+  },
+  "s2-card-add-email": {
+   "at": [
+    "#meCardAddBtn"
+   ],
+   "name": "Add",
+   "say": "Adds the email address you typed to your contact card, so mail from it counts as yours.",
+   "line": "Add this email to your card"
+  },
+  "s2-card-close": {
+   "at": [
+    "#cardViewClose"
+   ],
+   "name": "Close",
+   "say": "Closes this card and takes you back to where you opened it from. Escape does the same.",
+   "line": "Close this card (Esc)"
+  },
+  "s2-card-forget": {
+   "at": [
+    "#meCardForget"
+   ],
+   "name": "Forget this card",
+   "say": "Stops treating this contact card as you. Your profile no longer follows it. The card itself stays in iCloud.",
+   "line": "Stop using this card as yours"
+  },
+  "s2-card-pick": {
+   "at": [
+    "#meCardConnect"
+   ],
+   "name": "Pick my contact card",
+   "say": "Optional. Choose the card that is you in your iCloud contacts. Your name can follow it, and mail from any email on it counts as yours.",
+   "line": "Choose your own card from your iCloud contacts",
+   "lesson": "icloud-contacts"
+  },
+  "s2-card-pick-again": {
+   "at": [
+    "#meCardPickAgain"
+   ],
+   "name": "Pick another card",
+   "say": "Lets you search your iCloud contacts again and choose a different card as yours.",
+   "line": "Choose a different contact card as yours",
+   "lesson": "icloud-contacts"
+  },
+  "s2-card-pick-cancel": {
+   "at": [
+    "#meCardPickCancel"
+   ],
+   "name": "Cancel",
+   "say": "Stops picking a card and leaves your contact card as it was.",
+   "line": "Stop picking a card"
+  },
+  "s2-dictate": {
+   "at": [
+    "#dictateBtn"
+   ],
+   "name": "Dictate",
+   "say": "Speak a message instead of typing it. Press, say the whole message, then press again (it shows Stop meanwhile) and Rouh writes it into the box. Pauses never end it. Ctrl+Shift+Space does the same.",
+   "line": "Say your message and Rouh types it into the box",
+   "lesson": "voice"
+  },
+  "s2-drawn-close": {
+   "at": [
+    "#drawnClose"
+   ],
+   "name": "Close",
+   "say": "Closes this view of every card the chat drew and gives the canvas back as it was. Escape does the same.",
+   "line": "Close the cards (Esc)"
+  },
+  "s2-fork": {
+   "at": [
+    "#forkBtn"
+   ],
+   "name": "Fork this chat",
+   "say": "Sends what you typed into a fork, a new side chat that has read this whole conversation. Use it for a side question so this chat stays as it is. Cmd+Enter or Ctrl+Enter does the same.",
+   "line": "Ask what you typed in a new side chat",
+   "lesson": "chat-fork"
+  },
+  "s2-gdoc-make": {
+   "at": [
+    "#gdocMake"
+   ],
+   "name": "Make a Google Doc",
+   "say": "Turns this page into a Google Doc in your Google Drive. Press it again later to bring the Doc up to date with the page.",
+   "line": "Copy this page into a Google Doc in your Drive"
+  },
+  "s2-gdoc-open": {
+   "at": [
+    "#gdocOpen"
+   ],
+   "name": "Open the Google Doc",
+   "say": "Opens the Google Doc already made from this page, in a new tab.",
+   "line": "Open this page's Google Doc"
+  },
+  "s2-help-again": {
+   "at": [
+    "#helpSpotsAgain"
+   ],
+   "name": "Show help again",
+   "say": "Brings back every small ? help mark you put away with Got it, on every device.",
+   "line": "Bring back every help mark"
+  },
+  "s2-help-hide": {
+   "at": [
+    "#helpSpotsHide"
+   ],
+   "name": "Hide all help",
+   "say": "Puts away every small ? help mark at once. Show help again brings them back.",
+   "line": "Put away every help mark"
+  },
+  "s2-job-close": {
+   "at": [
+    "#jobClose"
+   ],
+   "name": "Close",
+   "say": "Closes this job's view and takes you back to the canvas. Escape does the same.",
+   "line": "Close this job's view (Esc)"
+  },
+  "s2-job-restart": {
+   "at": [
+    "#jobRestart"
+   ],
+   "name": "Restart",
+   "say": "This background job stopped before it finished. Press to start it again as a new job with the same instructions.",
+   "line": "Start this job again with the same brief",
+   "lesson": "running"
+  },
+  "s2-loc-forget": {
+   "at": [
+    "#locForget"
+   ],
+   "name": "Forget my location",
+   "say": "Deletes the location Rouh kept for you. You can share it again at any time.",
+   "line": "Delete the location Rouh kept"
+  },
+  "s2-loc-share": {
+   "at": [
+    "#locShare"
+   ],
+   "name": "Share my location",
+   "say": "Lets Rouh read where you are from your browser. Rouh uses it for your time zone, so times are right where you are. Your browser asks first.",
+   "line": "Let Rouh know where you are, for your time zone"
+  },
+  "s2-page-run": {
+   "at": [
+    "#pageRunGo"
+   ],
+   "name": "Start a run on this page",
+   "say": "Opens Start a run with a brief about this page already written. A run is a longer piece of work an agent does in the background. Add what you want done and start it.",
+   "line": "Start background work about this page",
+   "lesson": "job"
+  },
+  "s2-pdf-download": {
+   "at": [
+    "#pdfMade"
+   ],
+   "name": "Download the one made",
+   "say": "Downloads the PDF of this page that Rouh already made.",
+   "line": "Download the PDF already made"
+  },
+  "s2-pdf-paper": {
+   "at": [
+    "#pdfLetter",
+    "#pdfA4"
+   ],
+   "name": "PDF paper size",
+   "say": "Makes a printable PDF of this page on Letter or A4 paper. It is made in the background; Rouh tells you when it is ready to download.",
+   "line": "Make a printable PDF of this page"
+  },
+  "s2-profile-save": {
+   "at": [
+    "#profSave"
+   ],
+   "name": "Save",
+   "say": "Saves your first name, last name, nickname and pronouns.",
+   "line": "Save your name"
+  },
+  "s2-pronouns": {
+   "at": [
+    "#profPronouns"
+   ],
+   "name": "Pronouns",
+   "say": "How Rouh speaks of you when it is not talking to you: he, she, or your name again with Use my name. Press Save after you choose.",
+   "line": "How Rouh speaks of you"
+  },
+  "s2-run-again": {
+   "at": [
+    "#oneAgain"
+   ],
+   "name": "Start again",
+   "say": "Opens Start a run with this run's brief, workspace and agent already filled in, so you can run it again, changed if you like.",
+   "line": "Run this again with the same brief"
+  },
+  "s2-run-close": {
+   "at": [
+    "#oneBack"
+   ],
+   "name": "Close",
+   "say": "Closes this run's view and takes you back to the canvas. The run itself keeps going. Escape does the same.",
+   "line": "Close this view; the run keeps going (Esc)"
+  },
+  "s2-run-copy-cmd": {
+   "at": [
+    "#oneCopyCmd"
+   ],
+   "name": "Copy the take-over command",
+   "say": "Copies a command that opens this same run in a terminal on your own computer, so you can type to it directly.",
+   "line": "Copy the command to take this run over in your terminal",
+   "lesson": "pro-drive"
+  },
+  "s2-run-copy-report": {
+   "at": [
+    "#oneCopyReport"
+   ],
+   "name": "Copy report",
+   "say": "Copies this run's title, state, commit, changed files and last words, ready to paste into a note or a message.",
+   "line": "Copy a short report of this run"
+  },
+  "s2-run-file-task": {
+   "at": [
+    "#oneBriefTaskGo"
+   ],
+   "name": "File it there",
+   "say": "This run belongs to no task yet, but its brief names one. Press to file the run under that task or step, so it is found with the rest of that work.",
+   "line": "File this run under the task its brief names"
+  },
+  "s2-run-finish": {
+   "at": [
+    "#oneFinish"
+   ],
+   "name": "Finish it",
+   "say": "This run ended with work left over, or not yet live. Press to send it one message telling it to save what is left, land it and check it is live.",
+   "line": "Tell the run to save, land and put its work live"
+  },
+  "s2-run-fix": {
+   "at": [
+    "#oneFixGo"
+   ],
+   "name": "Fix it",
+   "say": "Sends the run what stopped its work from landing and what fixes it, just as if you typed it to the run yourself.",
+   "line": "Tell the run what stopped it and how to fix it"
+  },
+  "s2-run-latest": {
+   "at": [
+    "#oneLatest"
+   ],
+   "name": "Latest",
+   "say": "Jumps back to the newest part of the run's conversation after you scrolled up.",
+   "line": "Jump to the newest part"
+  },
+  "s2-run-stop": {
+   "at": [
+    "#oneStop"
+   ],
+   "name": "Stop",
+   "say": "Stops this run, the piece of work an agent is doing in the background. What it already saved is kept.",
+   "line": "Stop this run",
+   "lesson": "running"
+  },
+  "s2-run-tabs": {
+   "at": [
+    "#oneTabRead",
+    "#oneTabTerm"
+   ],
+   "name": "Read or Terminal",
+   "say": "Read shows the run's conversation as a page: what it was asked, what it answered and each tool it used. Terminal shows its live screen, where you can type to it.",
+   "line": "Read the run as a page, or watch its terminal"
+  },
+  "s2-run-twin": {
+   "at": [
+    "#oneTwinGo"
+   ],
+   "name": "Open its twin",
+   "say": "This run has a twin: the same brief given to the other agent. Press to open it and compare what each did.",
+   "line": "Open the same brief run on the other agent"
+  },
+  "s2-run-undo": {
+   "at": [
+    "#oneUndo"
+   ],
+   "name": "Take it back",
+   "say": "Starts a new run straight away that undoes what this run landed. Press Stop on that new run if you change your mind.",
+   "line": "Start a run that undoes what this one landed"
+  },
+  "s2-run-waits": {
+   "at": [
+    "#oneWaitsGo"
+   ],
+   "name": "Open the terminal",
+   "say": "The run is asking something on its own screen that only the terminal can answer. Press to open its terminal and answer there.",
+   "line": "The run is asking: answer it in the terminal"
+  },
+  "s2-send": {
+   "at": [
+    "#sendBtn"
+   ],
+   "name": "Send",
+   "say": "Sends what you typed to Rouh. Enter does the same. You can send again while Rouh is still answering: it reads your new message and takes it in.",
+   "line": "Send your message (Enter)",
+   "lesson": "talk"
+  },
+  "s2-settings-back": {
+   "at": [
+    "#settingsBack"
+   ],
+   "name": "Back to Settings",
+   "say": "Goes back one level in Settings: from a section to its group, and from a group to the start of Settings.",
+   "line": "Back one level in Settings"
+  },
+  "s2-settings-close": {
+   "at": [
+    "#settingsClose"
+   ],
+   "name": "Close Settings",
+   "say": "Closes Anatomy, Rouh's settings, and takes you back to the canvas. Escape does the same.",
+   "line": "Close Settings (Esc)"
+  },
+  "s2-share-access": {
+   "at": [
+    "#shareAccess"
+   ],
+   "name": "Who has access",
+   "say": "Chooses who can open the page: only you and the people you invite, or anyone who has the link. Press Save to apply it.",
+   "line": "Private, or anyone with the link",
+   "lesson": "share"
+  },
+  "s2-share-all": {
+   "at": [
+    "#shareAllBtn"
+   ],
+   "name": "See everything that is public",
+   "say": "Lists every page and task of yours that anyone with the link can open, so you can take down the ones that no longer need to be public.",
+   "line": "List all your public pages, to take some down",
+   "lesson": "shared"
+  },
+  "s2-share-back": {
+   "at": [
+    "#shareBack",
+    "#shareCancel"
+   ],
+   "name": "Back",
+   "say": "Goes back to the main sharing panel without saving what you changed here.",
+   "line": "Back to the sharing panel, without saving"
+  },
+  "s2-share-chat-link": {
+   "at": [
+    "#shareChatLink"
+   ],
+   "name": "Copy the chat's link",
+   "say": "Copies the address of the chat open beside the page, so you can come back to that conversation or keep it with your notes.",
+   "line": "Copy the address of this chat"
+  },
+  "s2-share-close": {
+   "at": [
+    "#shareClose",
+    "#shareClose2"
+   ],
+   "name": "Close",
+   "say": "Closes the sharing panel. Nothing changes unless you already sent or saved it. Escape does the same.",
+   "line": "Close the sharing panel (Esc)"
+  },
+  "s2-share-copy": {
+   "at": [
+    "#shareCopy"
+   ],
+   "name": "Copy link",
+   "say": "Copies this page's link. It is always the same link: only people you invited can open it, unless you made it public.",
+   "line": "Copy this page's link"
+  },
+  "s2-share-gear": {
+   "at": [
+    "#shareGear"
+   ],
+   "name": "Share settings",
+   "say": "Opens the sharing settings, where you choose whether this page is private or open to anyone with the link, and what link visitors may do.",
+   "line": "Make the page public or private"
+  },
+  "s2-share-invite": {
+   "at": [
+    "#shareInvite"
+   ],
+   "name": "Send",
+   "say": "Shares this page with the email address you typed and, if Notify is ticked, emails them the link. They open it by signing in as that address.",
+   "line": "Share with that address and email them the link",
+   "lesson": "share"
+  },
+  "s2-share-link-role": {
+   "at": [
+    "#shareLinkRole"
+   ],
+   "name": "People with the link can",
+   "say": "Chooses what visitors with the public link may do: only read the page, or also change it with Ask AI. Keep Read it unless they really need to edit.",
+   "line": "Read only, or also change it with Ask AI"
+  },
+  "s2-share-menu": {
+   "at": [
+    "#shareBtn"
+   ],
+   "name": "Share",
+   "say": "Opens the menu to share this page or task, make a PDF or a Google Doc of it, or start a run on it. Pick what you need from the list.",
+   "line": "Share, a PDF or a Google Doc of this page",
+   "lesson": "share"
+  },
+  "s2-share-open": {
+   "at": [
+    "#shareOpenItem"
+   ],
+   "name": "Share this page",
+   "say": "Opens the sharing panel, where you invite people by email or make the page public with a link.",
+   "line": "Invite people, or make a public link",
+   "lesson": "share"
+  },
+  "s2-share-role": {
+   "at": [
+    "#shareRole"
+   ],
+   "name": "What they can do",
+   "say": "Chooses what the person you invite may do: Read it, Edit it, or, on a task or goal, Decide for you. Only a trusted contact can be given Decide.",
+   "line": "Choose whether they can read, edit or decide",
+   "lesson": "share"
+  },
+  "s2-share-save": {
+   "at": [
+    "#shareSave"
+   ],
+   "name": "Save",
+   "say": "Saves who has access and what link visitors may do. Until you press it, nothing about the page's sharing changes.",
+   "line": "Save these sharing settings"
+  },
+  "s2-share-theme": {
+   "at": [
+    "#shareTheme"
+   ],
+   "name": "Theme",
+   "say": "Shows the look of the shared page. Rouh is dark only, so there is nothing to choose yet.",
+   "line": "Shared pages are dark, like Rouh"
+  },
+  "s2-share-who": {
+   "at": [
+    "#shareWho"
+   ],
+   "name": "Who has access",
+   "say": "Says who can open this page now, such as Only you or Anyone with the link. Press it to change that.",
+   "line": "Who can open this page; press to change it",
+   "lesson": "share"
+  },
+  "s2-shares-close": {
+   "at": [
+    "#sharesClose"
+   ],
+   "name": "Close",
+   "say": "Closes the list of your public pages and tasks and takes you back to where you opened it. Escape does the same.",
+   "line": "Close this list (Esc)"
+  },
+  "s2-stop": {
+   "at": [
+    "#stopBtn"
+   ],
+   "name": "Stop this answer",
+   "say": "Ends Rouh's answer right now: its words, its thinking and its voice. Work Rouh already started on its own in the background keeps going. Escape does the same.",
+   "line": "End this answer now (Esc)",
+   "lesson": "stop"
+  },
+  "s2-voice-setup": {
+   "at": [
+    "#voiceSetupGo"
+   ],
+   "name": "Set up voice",
+   "say": "Voice needs an ElevenLabs key, the service that hears you and reads answers aloud. Press to open the page in Settings where you add the key. Typing always works without one.",
+   "line": "Add the key that voice needs",
+   "lesson": "voice"
+  },
+  "s2-voice-talk": {
+   "at": [
+    "#micBtn"
+   ],
+   "name": "Voice conversation",
+   "say": "Talk with Rouh out loud: it listens, answers at each pause and speaks back. Press once to start and again to stop. Nothing listens until you press it.",
+   "line": "Talk with Rouh out loud, and hear it answer",
+   "lesson": "voice"
+  },
+  "s2-web-back": {
+   "at": [
+    "#webBack"
+   ],
+   "name": "Back a page",
+   "say": "Goes back one page in Rouh's live browser, like the back button of your own browser.",
+   "line": "Back one page"
+  },
+  "s2-web-close": {
+   "at": [
+    "#webClose"
+   ],
+   "name": "Close",
+   "say": "Closes this view and takes you back to the canvas. The browser keeps going. Escape does the same.",
+   "line": "Close this view; the browser goes on (Esc)"
+  },
+  "s2-web-enter": {
+   "at": [
+    "#webEnter"
+   ],
+   "name": "Enter",
+   "say": "Presses the Enter key on the page in Rouh's browser, for example to submit a search after typing.",
+   "line": "Press Enter on the page"
+  },
+  "s2-web-forget": {
+   "at": [
+    "#webForget"
+   ],
+   "name": "Forget them",
+   "say": "Deletes every login Rouh's browser has kept. Next time Rouh uses one of those sites, you will have to log in again.",
+   "line": "Delete the logins the browser kept"
+  },
+  "s2-web-stop": {
+   "at": [
+    "#webStop"
+   ],
+   "name": "Stop",
+   "say": "Closes Rouh's live browser. The logins it keeps stay saved for the next errand.",
+   "line": "Close the browser; its logins are kept",
+   "lesson": "browser"
+  },
+  "s2-web-take": {
+   "at": [
+    "#webTake"
+   ],
+   "name": "Take control / Hand back",
+   "say": "Take control pauses Rouh so you use its live browser yourself, for a login for example. Then press Hand back to return it to Rouh, which carries on from that page.",
+   "line": "Use Rouh's browser yourself, then hand it back",
+   "lesson": "browser"
+  },
+  "s2-what-changed": {
+   "at": [
+    "#whatChangedBtn"
+   ],
+   "name": "What changed",
+   "say": "Appears only when this page changed since you last saw it. Press it and Rouh tells you, beside the page, what is different.",
+   "line": "This page changed since you last saw it"
+  },
+  "s3-agent-codex-open": {
+   "at": [
+    "#agentCodexOpen"
+   ],
+   "name": "Open Codex sign-in",
+   "say": "Opens the Codex sign-in page to see or carry on its sign-in. Codex is one of the agents that does Rouh's longer work.",
+   "lesson": "cost-plans"
+  },
+  "s3-agent-codex-start": {
+   "at": [
+    "#agentCodexStart"
+   ],
+   "name": "Sign in Codex with ChatGPT",
+   "say": "Starts signing Codex in with your ChatGPT plan, with no terminal. Codex is one of the agents that does Rouh's longer work, called runs. Press it and follow the page it opens.",
+   "lesson": "cost-plans"
+  },
+  "s3-apple-cancel": {
+   "at": [
+    "#appleCancel"
+   ],
+   "name": "Cancel",
+   "say": "Stops entering a new iCloud password and keeps the connection as it was."
+  },
+  "s3-apple-connect": {
+   "at": [
+    "#appleConnect"
+   ],
+   "name": "Connect iCloud contacts",
+   "say": "Connects your iCloud contacts with your Apple ID and an app-specific password. Rouh checks it with iCloud before keeping it, then can look people up and add or change a contact when you ask.",
+   "lesson": "icloud-contacts"
+  },
+  "s3-apple-disconnect": {
+   "at": [
+    "#appleDisconnect"
+   ],
+   "name": "Disconnect iCloud",
+   "say": "Takes away Rouh's access to your iCloud contacts. To be sure, you can also delete the password named Rouh at account.apple.com.",
+   "lesson": "icloud-contacts"
+  },
+  "s3-apple-replace": {
+   "at": [
+    "#appleReplace"
+   ],
+   "name": "Enter a new password",
+   "say": "Lets you type a new app-specific password for iCloud, for example after you changed your Apple ID password, which stops the old one working.",
+   "lesson": "icloud-contacts"
+  },
+  "s3-apple-sync": {
+   "at": [
+    "#appleSync"
+   ],
+   "name": "Sync now",
+   "say": "Reads your iCloud contacts again right away, so Rouh has the newest names and numbers without waiting.",
+   "lesson": "icloud-contacts"
+  },
+  "s3-brief-save": {
+   "at": [
+    "#briefSave"
+   ],
+   "name": "Save morning brief",
+   "say": "Saves your morning brief settings: whether it is made every morning, at what time, and which YouTube channels its AI news comes from.",
+   "lesson": "switch-brief"
+  },
+  "s3-google-calendar-add": {
+   "at": [
+    "#googleCalendarAdd"
+   ],
+   "name": "Add calendar",
+   "say": "Adds a calendar someone shared with your Google account to the calendars Rouh can see. Type the calendar's id, which for a person is their email address, then press this.",
+   "lesson": "calendar"
+  },
+  "s3-google-cancel-client": {
+   "at": [
+    "#googleCancelClient"
+   ],
+   "name": "Cancel",
+   "say": "Stops replacing the Google app's client id and secret and keeps the ones already saved. Nothing changes."
+  },
+  "s3-google-connect": {
+   "at": [
+    "#googleConnect"
+   ],
+   "name": "Connect Google",
+   "say": "Connects your own Google account, so Rouh can use your Gmail, Calendar, Drive and Docs when you ask in a chat. Press it, pick your account at Google and allow what it asks.",
+   "lesson": "google"
+  },
+  "s3-google-copy-redirect": {
+   "at": [
+    "#googleCopyRedirect"
+   ],
+   "name": "Copy redirect address",
+   "say": "Copies the address Google needs as the redirect URI of your organisation's Google app. Press it, then paste the address into Authorised redirect URIs in the Google Cloud console, exactly as it is.",
+   "line": "Copies the redirect address for the Google Cloud console.",
+   "lesson": "google"
+  },
+  "s3-google-disconnect": {
+   "at": [
+    "#googleDisconnect"
+   ],
+   "name": "Disconnect Google",
+   "say": "Takes away Rouh's access to your Google account. Rouh can then no longer read or send your mail, or see your calendar and Drive. You can connect again at any time.",
+   "lesson": "connections"
+  },
+  "s3-google-remove-client": {
+   "at": [
+    "#googleRemoveClient"
+   ],
+   "name": "Remove Google app",
+   "say": "Removes your organisation's Google app from Rouh. Without it nobody here can connect a Google account until an administrator enters one again.",
+   "lesson": "google"
+  },
+  "s3-google-replace-client": {
+   "at": [
+    "#googleReplaceClient"
+   ],
+   "name": "Replace Google app",
+   "say": "Opens the boxes again so you can enter a new client id and secret for your organisation's Google app, for example after you made a new client in the Google Cloud console.",
+   "lesson": "google"
+  },
+  "s3-google-save-client": {
+   "at": [
+    "#googleSaveClient"
+   ],
+   "name": "Save Google app",
+   "say": "Saves the client id and client secret of your organisation's Google app, so people can connect their Google accounts. Paste both from the Google Cloud console into the boxes, then press Save. The secret is kept locked and never shown again.",
+   "lesson": "google"
+  },
+  "s3-loc-second-zone": {
+   "at": [
+    "#locSecond"
+   ],
+   "name": "Second time zone",
+   "say": "Pick a second time zone to read times on, for example where your team is. The morning brief then shows your calendar's times in this zone too. It never changes the clock Rouh keeps for you; choose None to turn it off."
+  },
+  "s3-loc-typed-go": {
+   "at": [
+    "#locTypedGo"
+   ],
+   "name": "Use this place",
+   "say": "Saves the town or airport you typed as where you are, when your device cannot share its location. Rouh finds the place on a map and sets your time zone from it. Type a place in the box first, then press this."
+  },
+  "s3-mail-cancel-topic": {
+   "at": [
+    "#mailCancelTopic"
+   ],
+   "name": "Cancel",
+   "say": "Stops changing the topic and keeps the one already saved. Nothing changes."
+  },
+  "s3-mail-change-topic": {
+   "at": [
+    "#mailChangeTopic"
+   ],
+   "name": "Change the topic",
+   "say": "Opens the box again so you can enter a different Pub/Sub topic name for your organisation's Gmail push.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-copy-account": {
+   "at": [
+    "#mailCopyAccount"
+   ],
+   "name": "Copy Gmail's account",
+   "say": "Copies Gmail's own service account. Give it the Pub/Sub Publisher role on your topic in the Google Cloud console, so Gmail can announce new mail.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-copy-address": {
+   "at": [
+    "#mailCopyAddress"
+   ],
+   "name": "Copy push address",
+   "say": "Copies the secret address Google posts new mail to. Paste it as the Endpoint URL of a Push subscription on your topic, and keep it to yourself: it is what lets Google in.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-log": {
+   "at": [
+    "#mailLog"
+   ],
+   "name": "Open the log",
+   "say": "Opens a page with every email Rouh has read as it arrived, what it did about each one, and the note it sent to your phone.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-remove-topic": {
+   "at": [
+    "#mailRemoveTopic"
+   ],
+   "name": "Remove topic",
+   "say": "Removes your organisation's Pub/Sub topic. Without it Gmail cannot tell Rouh about new mail, so new mail is no longer handled as it arrives.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-save-topic": {
+   "at": [
+    "#mailSaveTopic"
+   ],
+   "name": "Save topic",
+   "say": "Saves your organisation's Pub/Sub topic name, so Gmail can tell Rouh the moment new mail arrives. Copy the full Topic name from the Google Cloud console into the box, then press Save.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-show-guide": {
+   "at": [
+    "#mailShowGuide"
+   ],
+   "name": "Show the steps",
+   "say": "Shows again the steps for setting up Gmail push in the Google Cloud console, with the addresses to copy.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-turn-off": {
+   "at": [
+    "#mailTurnOff"
+   ],
+   "name": "Turn off new mail",
+   "say": "Stops Rouh reading and handling new mail as it arrives. Your inbox is untouched, and you can turn it back on at any time.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mail-turn-on": {
+   "at": [
+    "#mailTurnOn"
+   ],
+   "name": "Turn on new mail",
+   "say": "Starts Rouh reading each new email in your Gmail inbox the moment it arrives. It answers ordinary mail by itself and asks you first on Telegram about anything sensitive.",
+   "lesson": "switch-mail-alerts"
+  },
+  "s3-mbox-connect": {
+   "at": [
+    "#mboxConnect"
+   ],
+   "name": "Connect a mailbox",
+   "say": "Connects one of your own mailboxes for reading only. The morning brief then shows its unread mail and the emails you sent that were never answered. Press it and pick the account at Google; Rouh cannot change or send anything there.",
+   "lesson": "brief"
+  },
+  "s3-media-info": {
+   "at": [
+    "#mediaInfo"
+   ],
+   "name": "About pictures and video",
+   "say": "Shows how Rouh picks the model for pictures and video: fal's one key gives many companies' models, and Rouh uses the first model on its list that has a key.",
+   "lesson": "chat-pictures"
+  },
+  "s3-models-auto-tiers": {
+   "at": [
+    "#modelsAutoTiers"
+   ],
+   "name": "Auto for the two tiers",
+   "say": "When on, the two tiers, Cheaper and Smart, follow the Rouh model service's daily choice of models. Turn it off to pick the models yourself; your own picks come back whenever Auto is off.",
+   "lesson": "models"
+  },
+  "s3-models-auto-uses": {
+   "at": [
+    "#modelsAutoUses"
+   ],
+   "name": "Auto for each use",
+   "say": "When on, every use of a model, such as chats or titles, is put on the tier the Rouh model service picks. Turn it off to choose each use's model yourself.",
+   "lesson": "models"
+  },
+  "s3-models-bar-service": {
+   "at": [
+    "#modelsBarService"
+   ],
+   "name": "Use the service's",
+   "say": "Puts the router's bar back to the value the Rouh model service suggests. The bar is how sure Rouh must be that a message is easy before Balanced mode answers it with the cheaper model.",
+   "lesson": "models"
+  },
+  "s3-models-info-tiers": {
+   "at": [
+    "#modelsInfoTiers"
+   ],
+   "name": "What Auto does for the tiers",
+   "say": "Explains Auto for the two tiers, Sync, Reset to defaults and double calls, and shows what would be sent to rouh.land now.",
+   "lesson": "models"
+  },
+  "s3-models-info-uses": {
+   "at": [
+    "#modelsInfoUses"
+   ],
+   "name": "What Auto does for each use",
+   "say": "Explains what Auto does for each use: on, the service picks each use's tier and order of models; off, your own choices apply.",
+   "lesson": "models"
+  },
+  "s3-models-reset-tiers": {
+   "at": [
+    "#modelsResetTiers"
+   ],
+   "name": "Reset tiers to defaults",
+   "say": "Puts the two tiers back to the models this Rouh came with. Locked tiers stay as they are, and you can undo it right after.",
+   "lesson": "models"
+  },
+  "s3-models-reset-uses": {
+   "at": [
+    "#modelsResetUses"
+   ],
+   "name": "Reset uses to defaults",
+   "say": "Puts every use back on the model or tier this Rouh came with. Locked uses stay as they are, and you can undo it right after.",
+   "lesson": "models"
+  },
+  "s3-models-sync-tiers": {
+   "at": [
+    "#modelsSyncTiers"
+   ],
+   "name": "Sync the tiers",
+   "say": "Makes the two tiers what the Rouh model service says now, once, while Auto is off. Locked tiers stay as they are, and you can undo it right after.",
+   "lesson": "models"
+  },
+  "s3-models-sync-uses": {
+   "at": [
+    "#modelsSyncUses"
+   ],
+   "name": "Sync each use",
+   "say": "Puts every use where the Rouh model service says now, once, while Auto is off. Locked uses stay as they are, and you can undo it right after.",
+   "lesson": "models"
+  },
+  "s3-providers-info": {
+   "at": [
+    "#providersInfo"
+   ],
+   "name": "About the providers",
+   "say": "Shows how providers work: Rouh asks the first model on a list whose provider has a key here. It also explains OpenRouter, your own model server and your own picture server.",
+   "lesson": "models"
+  },
+  "s3-rmail-check": {
+   "at": [
+    "#rmailCheck"
+   ],
+   "name": "Check for mail now",
+   "say": "Asks rouh.land right away whether new mail has come to Rouh's own address, instead of waiting for the next regular look. New mail appears in the list below."
+  },
+  "s3-rmail-close": {
+   "at": [
+    "#rmailClose"
+   ],
+   "name": "Close email",
+   "say": "Closes the email you opened from Rouh's own address and goes back to the list. Nothing is sent."
+  },
+  "s3-rmail-copy": {
+   "at": [
+    "#rmailCopy"
+   ],
+   "name": "Copy Rouh's address",
+   "say": "Copies Rouh's own email address on rouhmail.com, so you can give it to people. Mail sent there reaches Rouh, without any Google account."
+  },
+  "s3-rmail-send": {
+   "at": [
+    "#rmailSend"
+   ],
+   "name": "Send reply",
+   "say": "Sends your reply to the person who wrote to Rouh's own address. Type it in the box above, then press this. Rouh only replies to someone who wrote first."
+  },
+  "s3-share-compare": {
+   "at": [
+    "#shareCompare"
+   ],
+   "name": "Compare answers blind",
+   "say": "When on, now and then your request also goes to a second model provider, and you are shown both answers without names to pick the better one. Ignore it and nothing happens. Press to switch it."
+  },
+  "s3-share-compare-day": {
+   "at": [
+    "#shareCompareDay"
+   ],
+   "name": "How often to compare",
+   "say": "Chooses how many times a day at most you are asked to compare two answers blind, from once to 10 times a day."
+  },
+  "s3-share-sent-link": {
+   "at": [
+    "#shareSentLink"
+   ],
+   "name": "See exactly what was sent",
+   "say": "Opens the exact totals your Rouh sent to rouh.land, so you can check nothing private went out."
+  },
+  "s3-share-totals": {
+   "at": [
+    "#shareTotals"
+   ],
+   "name": "Share anonymous totals",
+   "say": "When on, once a day Rouh sends rouh.land counts for each model, like how many calls, retries, failures and costs. Never anything you or Rouh said, and nothing that says whose Rouh it is. Press to switch it.",
+   "line": "Sends rouh.land daily anonymous counts of how each model did."
+  },
+  "s3-share-totals-info": {
+   "at": [
+    "#shareTotalsInfo"
+   ],
+   "name": "What the totals are",
+   "say": "Shows exactly what the anonymous daily totals contain, and that rouh.land uses a model's numbers only once 20 different Rouhs sent them."
+  },
+  "s3-sig-save": {
+   "at": [
+    "#sigSave"
+   ],
+   "name": "Save signatures",
+   "say": "Saves both your email signatures at once. Rouh puts them under the closing line of every email it sends for you. Leave a box empty for no signature."
+  },
+  "s3-tc-add": {
+   "at": [
+    "#tcAddBtn"
+   ],
+   "name": "Add a contact",
+   "say": "Opens the form to add a trusted contact: someone who gets more from Rouh by email than a plain answer. Find them in your contacts or type their exact address.",
+   "lesson": "trusted"
+  },
+  "s3-tc-back": {
+   "at": [
+    "#tcBack",
+    "#tcGBack"
+   ],
+   "name": "All trusted contacts",
+   "say": "Goes back to the list of all your trusted contacts."
+  },
+  "s3-tc-cancel": {
+   "at": [
+    "#tcCancel"
+   ],
+   "name": "Cancel",
+   "say": "Leaves this contact's page without saving your changes and goes back to the list."
+  },
+  "s3-tc-find": {
+   "at": [
+    "#tcFindGo"
+   ],
+   "name": "Find",
+   "say": "Searches your contacts for the name or address you typed, so you can pick the person to trust.",
+   "lesson": "trusted"
+  },
+  "s3-tc-grants": {
+   "at": [
+    "#tcGrantsBtn"
+   ],
+   "name": "Grants",
+   "say": "Opens the list of grants: the things you can give a trusted contact, each with what it lets Rouh do for them. You can rename, reword or move a grant there, and put back an earlier version.",
+   "lesson": "trusted"
+  },
+  "s3-tc-group": {
+   "at": [
+    "#tcGroup"
+   ],
+   "name": "Approvals queue",
+   "say": "Puts this contact in a queue, so their approvals are listed together under Approvals. It only sorts the list: it never changes what they may do."
+  },
+  "s3-tc-lately": {
+   "at": [
+    "#tcLatelyHead"
+   ],
+   "name": "What they did lately",
+   "say": "Opens a short list of what this contact did where you let them decide, each with Undo if you want to take it back.",
+   "lesson": "pro-delegate"
+  },
+  "s3-tc-new-inbox": {
+   "at": [
+    "#tcNewInbox"
+   ],
+   "name": "Your inbox - how far",
+   "say": "Chooses how much of your inbox Rouh may read for this new contact. Pick a level from the list before you add them; you can change it later on their page."
+  },
+  "s3-tc-new-save": {
+   "at": [
+    "#tcNewSave"
+   ],
+   "name": "Add and trust them",
+   "say": "Adds the person with the name and exact address you typed as a trusted contact. They start with Communication only; open them in the list to grant more.",
+   "lesson": "trusted"
+  },
+  "s3-tc-queue-add": {
+   "at": [
+    "#tcQueueAdd"
+   ],
+   "name": "Add queue",
+   "say": "Makes a new approvals queue with the name you typed, such as Family or Clients. Put contacts in it to see their approvals together; it gives nobody any permission."
+  },
+  "s3-tc-remove": {
+   "at": [
+    "#tcRemove"
+   ],
+   "name": "Remove contact",
+   "say": "Removes this person from your trusted contacts. After that Rouh answers them with Communication only, like anybody else.",
+   "lesson": "trusted"
+  },
+  "s3-tc-save": {
+   "at": [
+    "#tcSave"
+   ],
+   "name": "Save contact",
+   "say": "Saves everything you changed for this trusted contact, such as their addresses, levels and grants, and goes back to the list.",
+   "lesson": "trusted"
+  },
+  "s3-tc-tg-link": {
+   "at": [
+    "#tcTgLink"
+   ],
+   "name": "Telegram link code",
+   "say": "A one-time link for this contact to open on their own phone, which links their Telegram to Rouh's bot. Send it to them; it works once, until the time shown, and you confirm the account here after.",
+   "lesson": "telegram"
+  },
+  "s3-tc-timing-save": {
+   "at": [
+    "#tcTimingSave"
+   ],
+   "name": "Save reminder time",
+   "say": "Saves how many hours a decision may wait before Rouh reminds you of it once on Telegram. 0 means never remind.",
+   "lesson": "decision"
+  },
+  "s3-tc-toggle": {
+   "at": [
+    "#tcToggle"
+   ],
+   "name": "Stop trusting or trust again",
+   "say": "Stops trusting this contact, or trusts them again. While not trusted, everything from them waits for you, whatever is ticked above. Their settings are kept.",
+   "lesson": "trusted"
+  },
+  "s3-tc-tree-info": {
+   "at": [
+    "#tcTreeInfo"
+   ],
+   "name": "What the levels mean",
+   "say": "Shows what each level means for this contact on your tasks, quests and goals: None, Read, Edit or Decide, and what they can never do whatever you tick.",
+   "lesson": "pro-delegate"
+  },
+  "s3-tcg-close": {
+   "at": [
+    "#tcGClose"
+   ],
+   "name": "Close",
+   "say": "Closes this grant without saving and goes back to the list of grants."
+  },
+  "s3-tcg-parent": {
+   "at": [
+    "#tcGParent"
+   ],
+   "name": "Sits under",
+   "say": "Chooses which grant this one sits under. Whoever holds the grant above also gets this one, and this one can still be given on its own."
+  },
+  "s3-tcg-save": {
+   "at": [
+    "#tcGSave"
+   ],
+   "name": "Save grant",
+   "say": "Saves the grant's new name, title, description or place. The old wording is kept as a version you can put back."
+  },
+  "s3-tg-bot-cancel": {
+   "at": [
+    "#tgBotCancel"
+   ],
+   "name": "Cancel",
+   "say": "Stops changing the bot and keeps the one already set."
+  },
+  "s3-tg-bot-change": {
+   "at": [
+    "#tgBotChange"
+   ],
+   "name": "Change bot",
+   "say": "Opens the form to set a different Telegram bot, the one Rouh writes to your phone with and you write to Rouh through.",
+   "lesson": "telegram"
+  },
+  "s3-tg-bot-remove": {
+   "at": [
+    "#tgBotRemove"
+   ],
+   "name": "Remove bot",
+   "say": "Removes Rouh's Telegram bot. Nothing reaches your phone on Telegram until you set a bot again.",
+   "lesson": "telegram"
+  },
+  "s3-tg-bot-save": {
+   "at": [
+    "#tgBotSave"
+   ],
+   "name": "Save bot",
+   "say": "Saves the bot token from BotFather, and the chat id if you typed one. Rouh checks both with Telegram, finds your chat by itself and keeps the token where only it can read it.",
+   "lesson": "telegram"
+  },
+  "s3-tg-connect": {
+   "at": [
+    "#tgConnect",
+    "#tgPasswordGo"
+   ],
+   "name": "Connect Telegram account",
+   "say": "Finishes signing Rouh in to your own Telegram account, with the code Telegram sent or your two-step password. Rouh uses it only to open a new group for each fork, a side chat, and reads none of your chats.",
+   "lesson": "telegram"
+  },
+  "s3-tg-disconnect": {
+   "at": [
+    "#tgDisconnect"
+   ],
+   "name": "Disconnect Telegram account",
+   "say": "Signs Rouh out of your own Telegram account. Forks you make on Telegram then no longer open a group of their own. A fork is a side chat that branches off a conversation.",
+   "lesson": "telegram"
+  },
+  "s3-tg-send-code": {
+   "at": [
+    "#tgSend"
+   ],
+   "name": "Send code",
+   "say": "Asks Telegram to send a sign-in code to your Telegram app. Enter your app api_id, api_hash and phone number first, then press this.",
+   "lesson": "telegram"
+  },
+  "s4-actions-close": {
+   "at": [
+    "#actionsClose"
+   ],
+   "name": "Close Your part",
+   "say": "Closes Your part (things only you can do) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Your part and go back"
+  },
+  "s4-approvals-close": {
+   "at": [
+    "#approvalsClose"
+   ],
+   "name": "Close Approvals",
+   "say": "Closes Approvals (mail and messages waiting for your okay) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Approvals and go back"
+  },
+  "s4-apps-build": {
+   "at": [
+    "#appsBuild"
+   ],
+   "name": "Build a new app",
+   "say": "Starts a message to Rouh saying Build me an app that... in the message box. Finish the sentence with what you want and send it, and Rouh builds the app.",
+   "line": "Tell Rouh what app to build",
+   "lesson": "apps"
+  },
+  "s4-apps-close": {
+   "at": [
+    "#appsClose"
+   ],
+   "name": "Close Apps",
+   "say": "Closes Apps and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Apps and go back"
+  },
+  "s4-box-close": {
+   "at": [
+    "#boxClose"
+   ],
+   "name": "Close Secrets",
+   "say": "Closes Secrets (Boxes, where you keep things the AI never sees) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Secrets and go back"
+  },
+  "s4-brief-close": {
+   "at": [
+    "#briefClose"
+   ],
+   "name": "Close the brief",
+   "say": "Closes the morning brief and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close the brief and go back"
+  },
+  "s4-brief-print": {
+   "at": [
+    "#briefPrint"
+   ],
+   "name": "Print",
+   "say": "Prints the whole morning brief, or saves it as a PDF from the print window."
+  },
+  "s4-brief-update": {
+   "at": [
+    "#briefRefresh"
+   ],
+   "name": "Update",
+   "say": "Reads every part of the brief again and redoes only what changed since it was made, such as new mail or a moved meeting.",
+   "line": "Refresh the brief with what changed",
+   "lesson": "brief"
+  },
+  "s4-clock-cancel": {
+   "at": [
+    "#remindersCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the form without saving. Nothing is scheduled."
+  },
+  "s4-clock-close": {
+   "at": [
+    "#remindersClose"
+   ],
+   "name": "Close Schedule",
+   "say": "Closes Schedule (Clockwork, the list of everything Rouh will say or do at a time) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Schedule and go back"
+  },
+  "s4-clock-new": {
+   "at": [
+    "#remindersNew"
+   ],
+   "name": "Schedule something",
+   "say": "Opens a form to set a reminder, or a job Rouh does at a time, once or on a repeat. Type what and when in your own words and the fields fill themselves in.",
+   "line": "Set a reminder or a job for a time",
+   "lesson": "reminder"
+  },
+  "s4-clock-repeat": {
+   "at": [
+    "#remindersRepeat"
+   ],
+   "name": "Repeat",
+   "say": "Chooses how often this happens: once, every day, every weekday, every week or every month. Pick Once for a single reminder.",
+   "line": "How often it happens",
+   "lesson": "repeat"
+  },
+  "s4-clock-save": {
+   "at": [
+    "#remindersSave"
+   ],
+   "name": "Save",
+   "say": "Saves this to Schedule (Clockwork). At its time Rouh reminds you or does the job, in the chat where you asked."
+  },
+  "s4-decisions-close": {
+   "at": [
+    "#decisionsClose"
+   ],
+   "name": "Close Decisions",
+   "say": "Closes Decisions (everything waiting on your answer) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Decisions and go back"
+  },
+  "s4-devices-add": {
+   "at": [
+    "#dvAddPhone"
+   ],
+   "name": "Add device",
+   "say": "Starts pairing a new phone, Mac or Chrome extension with your Rouh. It shows a code that works once for a few minutes: scan it with Rouh Mobile, open it in Rouh for Mac, or copy it into the extension.",
+   "line": "Pair a new phone, Mac or browser extension",
+   "lesson": "mobile-pair"
+  },
+  "s4-devices-remove-cancel": {
+   "at": [
+    "#dvRemoveCancel"
+   ],
+   "name": "Cancel",
+   "say": "Keeps the phone paired and closes this question. Nothing changes."
+  },
+  "s4-devices-remove-go": {
+   "at": [
+    "#dvRemoveGo"
+   ],
+   "name": "Remove phone",
+   "say": "Takes away this phone's access. Rouh on it signs out at its next request and its notifications stop. This cannot be undone: to use the phone again, pair it again."
+  },
+  "s4-devices-removed": {
+   "at": [
+    "#dvRemovedCount"
+   ],
+   "name": "Removed devices",
+   "say": "A list of devices you removed earlier. Press it to open or fold the list. A removed device has no access; to use it again, pair it again with Add device."
+  },
+  "s4-evolution-close": {
+   "at": [
+    "#evolutionClose"
+   ],
+   "name": "Close Changes",
+   "say": "Closes Changes (Mutations, the new abilities Rouh tries out for you) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Changes and go back"
+  },
+  "s4-feedback-all": {
+   "at": [
+    "#gtAll"
+   ],
+   "name": "All feedback",
+   "say": "Shows all the feedback you have sent, with what became of each one."
+  },
+  "s4-goals-back": {
+   "at": [
+    "#goalsBack"
+   ],
+   "name": "All goals",
+   "say": "Takes you back from one goal, or the new goal form, to the list of all your goals."
+  },
+  "s4-goals-cancel": {
+   "at": [
+    "#goalsCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the new goal form without saving anything."
+  },
+  "s4-goals-close": {
+   "at": [
+    "#goalsClose"
+   ],
+   "name": "Close goals",
+   "say": "Closes Goals and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close goals and go back"
+  },
+  "s4-goals-new": {
+   "at": [
+    "#goalsNew"
+   ],
+   "name": "New goal",
+   "say": "Starts a new goal: something you want to reach and want help planning. Give it a name and everything you know, and Rouh asks what it needs and lays out the plan.",
+   "line": "Start a goal Rouh helps you plan and reach",
+   "lesson": "goal"
+  },
+  "s4-goals-save": {
+   "at": [
+    "#goalsSave"
+   ],
+   "name": "Save goal",
+   "say": "Saves the goal. Rouh reads what you wrote, asks you what it needs in the goal's own chat, then lays out the plan as steps on the goal's task page.",
+   "lesson": "goal"
+  },
+  "s4-guide-close": {
+   "at": [
+    "#handholdingClose"
+   ],
+   "name": "Close the Guide",
+   "say": "Closes the Guide and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close the Guide and go back"
+  },
+  "s4-history-close": {
+   "at": [
+    "#crClose"
+   ],
+   "name": "Close History",
+   "say": "Closes History and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close History and go back"
+  },
+  "s4-history-decisions": {
+   "at": [
+    "#crDecisions"
+   ],
+   "name": "Waiting on your answer",
+   "say": "Counts everything waiting on your answer. Press it to open Decisions, where each one waits with Rouh's recommendation ready.",
+   "line": "Open everything waiting on your answer",
+   "lesson": "decision"
+  },
+  "s4-home-close": {
+   "at": [
+    "#homeClose"
+   ],
+   "name": "Close Home",
+   "say": "Closes Home (your lights and devices) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Home and go back"
+  },
+  "s4-live-back": {
+   "at": [
+    "#liveBack"
+   ],
+   "name": "Back to Live",
+   "say": "Leaves this live space and takes you back to the main Live page with all your spaces and connections."
+  },
+  "s4-live-brief-budget": {
+   "at": [
+    "#lv-briefBudget"
+   ],
+   "name": "Budget",
+   "say": "Says roughly how big the budget is for this brief: small, medium, large, or ask me. No Rouh pays anything by itself."
+  },
+  "s4-live-brief-to": {
+   "at": [
+    "#lv-briefTo"
+   ],
+   "name": "Hand a brief to",
+   "say": "Picks which connected Rouh you hand this brief to. A brief is a short written request for help, for its owner to read."
+  },
+  "s4-live-bring-go": {
+   "at": [
+    "#lv-bringGo"
+   ],
+   "name": "Connect",
+   "say": "Connects your Rouh to theirs using the connect link they sent you, with what you allowed their Rouh to do here."
+  },
+  "s4-live-close": {
+   "at": [
+    "#liveClose"
+   ],
+   "name": "Close Live",
+   "say": "Closes Live, the page where your Rouh works with other people's Rouhs, and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Live and go back"
+  },
+  "s4-live-invite": {
+   "at": [
+    "#lv-inviteOpen"
+   ],
+   "name": "Invite",
+   "say": "Opens a panel to invite another person's Rouh to connect with yours. You choose who it is for, what their Rouh may do, and how long the link works.",
+   "line": "Invite another person's Rouh to connect"
+  },
+  "s4-live-log-close": {
+   "at": [
+    "#lv-logClose"
+   ],
+   "name": "Close",
+   "say": "Closes the log of this live space's signed messages and changes."
+  },
+  "s4-live-make-for": {
+   "at": [
+    "#lv-makeFor"
+   ],
+   "name": "Ask its Rouh directly",
+   "say": "Asks the Rouh you picked to connect, straight away and without an email or link. It waits in Invites sent until its owner answers."
+  },
+  "s4-live-make-link": {
+   "at": [
+    "#lv-makeLink"
+   ],
+   "name": "Invite",
+   "say": "Makes the invite. With Send invite by email on, it is emailed to them; off, you get a link to send yourself. It lets their Rouh do only what you ticked, for as long as you chose."
+  },
+  "s4-live-most-members": {
+   "at": [
+    "#lv-mostMembers"
+   ],
+   "name": "Most Rouhs in a live space",
+   "say": "Sets the largest number of Rouhs that may join one live space: 5, 10, 25 or 50."
+  },
+  "s4-live-sheet-close": {
+   "at": [
+    "#lv-sheetClose"
+   ],
+   "name": "Close",
+   "say": "Closes the invite panel without making an invite."
+  },
+  "s4-live-show-cut": {
+   "at": [
+    "#lv-cutToggle"
+   ],
+   "name": "Show cut",
+   "say": "Shows connections to other Rouhs that were cut. Press again to hide them."
+  },
+  "s4-live-show-ended-invites": {
+   "at": [
+    "#lv-sentToggle"
+   ],
+   "name": "Show ended invites",
+   "say": "Shows invites that were used, withdrawn or ran out. Press again to hide them."
+  },
+  "s4-live-show-ended-spaces": {
+   "at": [
+    "#lv-endedToggle"
+   ],
+   "name": "Show ended spaces",
+   "say": "Shows the live spaces that have ended, under the current ones. Press again to hide them."
+  },
+  "s4-live-space-kind": {
+   "at": [
+    "#lv-spaceKind"
+   ],
+   "name": "Kind of live space",
+   "say": "Chooses what the new live space will be: a task page, a document, a page, a trip, research, a calendar proposal, a list or a live page. A live space is shared work with other Rouhs."
+  },
+  "s4-live-space-silo": {
+   "at": [
+    "#lv-spaceSide"
+   ],
+   "name": "Silo",
+   "say": "Chooses which part of your life the new space belongs to: Work, Personal or none. A silo keeps parts of your life apart.",
+   "lesson": "silos"
+  },
+  "s4-live-start": {
+   "at": [
+    "#lv-start"
+   ],
+   "name": "Start",
+   "say": "Starts a new live space with the name, kind and silo you chose. You can then bring other Rouhs into it to work on it together."
+  },
+  "s4-music-close": {
+   "at": [
+    "#musicClose"
+   ],
+   "name": "Close Music",
+   "say": "Closes Music and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Music and go back"
+  },
+  "s4-notifications-all-read": {
+   "at": [
+    "#nfAllRead"
+   ],
+   "name": "Mark all read",
+   "say": "Marks every notification here as read, so nothing is left counted as new. They stay in the list."
+  },
+  "s4-notifications-close": {
+   "at": [
+    "#nfClose"
+   ],
+   "name": "Close Notifications",
+   "say": "Closes Notifications and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Notifications and go back"
+  },
+  "s4-offline-close": {
+   "at": [
+    "#offlineClose"
+   ],
+   "name": "Close Offline",
+   "say": "Closes Offline and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Offline and go back"
+  },
+  "s4-password-save": {
+   "at": [
+    "#pwSave"
+   ],
+   "name": "Change password",
+   "say": "Saves the new password you typed twice. You stay signed in here, and every other sign-in must use the new password. It needs at least 10 characters and not a common one."
+  },
+  "s4-projects-close": {
+   "at": [
+    "#projectsClose"
+   ],
+   "name": "Close projects",
+   "say": "Closes Projects and gives back exactly what was on the screen before. Escape does the same.",
+   "line": "Close projects and go back"
+  },
+  "s4-projects-new": {
+   "at": [
+    "#projectsNew"
+   ],
+   "name": "New project",
+   "say": "Makes a new project, a folder for keeping related chats together. Give it a name, then put chats in it."
+  },
+  "s4-quests-back": {
+   "at": [
+    "#questsBack"
+   ],
+   "name": "All quests",
+   "say": "Takes you back from one quest to the list of every quest."
+  },
+  "s4-quests-close": {
+   "at": [
+    "#workClose"
+   ],
+   "name": "Close Quests",
+   "say": "Closes the Quests page (long-running work) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Quests and go back"
+  },
+  "s4-quests-new": {
+   "at": [
+    "#questsNew"
+   ],
+   "name": "New quest",
+   "say": "Starts a new quest: a long-running question Rouh keeps working on at each heartbeat (its regular check every half hour). It gets its own task, chat and record.",
+   "line": "Start a long-running question Rouh keeps working on",
+   "lesson": "quest"
+  },
+  "s4-quests-pause": {
+   "at": [
+    "#workPause"
+   ],
+   "name": "Pause or Resume",
+   "say": "Pauses this quest, so no heartbeat (Rouh's regular half-hour check) works on it until you resume. When paused it says Resume: press it to let work carry on.",
+   "line": "Stop or restart work on this quest"
+  },
+  "s4-receipts-close": {
+   "at": [
+    "#receiptsClose"
+   ],
+   "name": "Close Receipts",
+   "say": "Closes Receipts and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Receipts and go back"
+  },
+  "s4-rules-add": {
+   "at": [
+    "#rulesAddRound",
+    "#rulesAddBtn"
+   ],
+   "name": "Add a rule",
+   "say": "Writes a new rule Rouh will follow, like always this or never that. Rules shape how Rouh answers and works for you. You can also just say a rule in the chat.",
+   "line": "Write a new rule for Rouh to follow",
+   "lesson": "rule"
+  },
+  "s4-rules-close": {
+   "at": [
+    "#memoryClose"
+   ],
+   "name": "Close rules",
+   "say": "Closes the Rules page and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close rules and go back"
+  },
+  "s4-rules-search": {
+   "at": [
+    "#rulesFindBtn"
+   ],
+   "name": "Search rules",
+   "say": "Opens a search box to find a rule by its words. Handy when you have many rules and want to check or change one."
+  },
+  "s4-rules-topics": {
+   "at": [
+    "#rulesTopicsBtn"
+   ],
+   "name": "Topics",
+   "say": "Shows the list of topics your rules are grouped by, such as mail or tasks. Press a topic to see only its rules."
+  },
+  "s4-rules-vocab": {
+   "at": [
+    "#rulesVocab"
+   ],
+   "name": "Vocabulary",
+   "say": "Opens your own words and what you mean by them, kept in Synapse, Rouh's memory. Teach a word once and Rouh understands it from then on, by voice too.",
+   "line": "Your own words and what they mean, in Rouh's memory",
+   "lesson": "vocab"
+  },
+  "s4-runs-close": {
+   "at": [
+    "#runsClose"
+   ],
+   "name": "Close Runs",
+   "say": "Closes Runs (Metabolism, the list of work Rouh is doing in the background) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Runs and go back"
+  },
+  "s4-runs-new": {
+   "at": [
+    "#oneStart"
+   ],
+   "name": "New run",
+   "say": "Starts a new run on its own: a run is a piece of background work done by an AI coder. It does not belong to any chat or task unless you say so later.",
+   "line": "Start a piece of background work on its own",
+   "lesson": "job"
+  },
+  "s4-runs-pinned": {
+   "at": [
+    "#sbPinsFold"
+   ],
+   "name": "Pinned",
+   "say": "The runs and projects you pinned, kept above the rest. Press the heading to fold the list away or open it again."
+  },
+  "s4-runs-tab-chats": {
+   "at": [
+    "#runsTabChats"
+   ],
+   "name": "Chats",
+   "say": "Shows the Claude Code sessions behind your chats, with their model and turns. Press one to open its chat."
+  },
+  "s4-runs-tab-everyday": {
+   "at": [
+    "#runsTabEveryday"
+   ],
+   "name": "Everyday work",
+   "say": "Shows your own background work: errands, research and jobs in your workspace. The number is how many there are.",
+   "lesson": "running"
+  },
+  "s4-runs-tab-mutations": {
+   "at": [
+    "#runsTabMutation"
+   ],
+   "name": "Mutations (Changes)",
+   "say": "Shows the runs that change Rouh itself, building new abilities for it. The number is how many there are."
+  },
+  "s4-sign-out": {
+   "at": [
+    "#signOutBtn"
+   ],
+   "name": "Sign out",
+   "say": "Ends your sign-in on this browser, so the next person here cannot use your Rouh. Your work is kept. Sign in again to come back."
+  },
+  "s4-sources-close": {
+   "at": [
+    "#sourcesClose"
+   ],
+   "name": "Close Sources",
+   "say": "Closes Sources and takes you back to the task it came from. Escape does the same.",
+   "line": "Close Sources and go back"
+  },
+  "s4-synapse-close": {
+   "at": [
+    "#synClose"
+   ],
+   "name": "Close Memory",
+   "say": "Closes Synapse (Memory, what Rouh knows) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Memory and go back"
+  },
+  "s4-thoughts-close": {
+   "at": [
+    "#thoughtsClose"
+   ],
+   "name": "Close Thoughts",
+   "say": "Closes Thoughts and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Thoughts and go back"
+  },
+  "s4-trace-switch": {
+   "at": [
+    "#traceSwitch"
+   ],
+   "name": "Time, cost and memory on each reply",
+   "say": "A switch for debugging. On, every reply starts with a grey line saying how long it took, what it cost, which model answered and what Rouh looked up in its memory. Press the line to see each step's timing. Only you see it.",
+   "line": "Show time, cost and memory at the top of each reply"
+  },
+  "s4-url-info": {
+   "at": [
+    "#yrUrlInfoBtn"
+   ],
+   "name": "What kind of URL is this?",
+   "say": "Opens a short note about your Rouh's web address. It works through a relay, a small server on rouh.land that passes your connection along locked, so you can reach Rouh from anywhere. Press again to hide it.",
+   "line": "What this web address is and how the relay works",
+   "lesson": "relay"
+  },
+  "s4-voice-reset": {
+   "at": [
+    "#resetSettings"
+   ],
+   "name": "Reset to defaults",
+   "say": "Puts the voice detection sliders back to how Rouh came: when it hears you start, when it hears you stop, how much quiet ends your turn and how much audio it keeps from before. Press it if voice feels worse after changes.",
+   "line": "Put the voice detection sliders back as they came",
+   "lesson": "voice"
+  },
+  "s4-watch-close": {
+   "at": [
+    "#watchClose"
+   ],
+   "name": "Close Watch list",
+   "say": "Closes the Watch list and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+   "line": "Close Watch list and go back"
+  },
+  "s5-active-edit-cancel": {
+   "at": [
+    "#crEditCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the box and keeps the slot as it was."
+  },
+  "s5-active-edit-emoji": {
+   "at": [
+    "#crEditEmoji"
+   ],
+   "name": "Emoji",
+   "say": "Changes the emoji this slot shows in Active. Press it to open the emoji picker; the preview above shows how it will look."
+  },
+  "s5-active-edit-save": {
+   "at": [
+    "#crEditGo"
+   ],
+   "name": "Save",
+   "say": "Saves the new emoji, colour and name for this slot in Active, as the preview shows."
+  },
+  "s5-active-held-done": {
+   "at": [
+    "#crPutHeldDone"
+   ],
+   "name": "Done",
+   "say": "Marks this slot finished and takes it out of Active, the work you are on now. It moves to History, and Undo puts it back."
+  },
+  "s5-active-held-dropped": {
+   "at": [
+    "#crPutHeldDropped"
+   ],
+   "name": "Dropped",
+   "say": "Takes this slot out of Active, the work you are on now, as given up rather than finished. It moves to History, and Undo puts it back."
+  },
+  "s5-active-held-edit": {
+   "at": [
+    "#crPutHeldEdit"
+   ],
+   "name": "Change it",
+   "say": "Opens the slot's emoji, colour and name, so you can change how it looks in Active, the slots for work you are on now."
+  },
+  "s5-active-held-open": {
+   "at": [
+    "#crPutHeldOpen"
+   ],
+   "name": "Open the slot",
+   "say": "This is already in Active, the slots at the top of the left column for work you are on now. Press to open that slot."
+  },
+  "s5-active-held-out": {
+   "at": [
+    "#crPutHeldOut"
+   ],
+   "name": "Take it out",
+   "say": "Takes just this one out of its slot in Active, leaving the slot's other chats and runs in place. Undo puts it back."
+  },
+  "s5-active-put-add": {
+   "at": [
+    "#crPutGo"
+   ],
+   "name": "Add",
+   "say": "Adds this chat or run to Active, the slots at the top of the left column for the work you are keeping going now, with the emoji, colour and name you picked."
+  },
+  "s5-active-put-cancel": {
+   "at": [
+    "#crPutCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the box without adding anything to Active."
+  },
+  "s5-active-put-emoji": {
+   "at": [
+    "#crPutEmoji"
+   ],
+   "name": "Emoji",
+   "say": "Picks the emoji the new slot shows in Active, so you can tell it apart at a glance. Press it to open the emoji picker."
+  },
+  "s5-all-feedback-close": {
+   "at": [
+    "#gtBoardClose"
+   ],
+   "name": "Close All feedback",
+   "say": "Closes the list of your feedback and takes you back to the conversation. Esc does the same."
+  },
+  "s5-battery": {
+   "at": [
+    "#orbPlugOpen",
+    "#orbPlug"
+   ],
+   "name": "On battery power",
+   "say": "A red plug means the machine Rouh runs on has lost mains power and is running on its backup battery. Press it to read how things stand. It goes away when power is back."
+  },
+  "s5-cost-today": {
+   "at": [
+    "#orbCost"
+   ],
+   "name": "Spent today",
+   "say": "What Rouh spent on AI models today. It turns a warning colour near your daily limit. Press it to see what the money went on, model by model.",
+   "lesson": "cost-screen"
+  },
+  "s5-delete-cancel": {
+   "at": [
+    "#delCancel"
+   ],
+   "name": "Cancel",
+   "say": "Keeps it. Closes the box and nothing is deleted."
+  },
+  "s5-delete-go": {
+   "at": [
+    "#delGo"
+   ],
+   "name": "Delete",
+   "say": "Deletes it for good, with everything the box lists as going with it. This cannot be undone. It stays grey until Rouh has counted what else would go."
+  },
+  "s5-detach-close": {
+   "at": [
+    "#detachClose"
+   ],
+   "name": "Cancel detach",
+   "say": "Stops detaching. The side chat (a fork off your conversation) stays where it was, and nothing is moved. Esc does the same.",
+   "lesson": "chat-fork"
+  },
+  "s5-feedback-attach": {
+   "at": [
+    "#gtAttach"
+   ],
+   "name": "Attach",
+   "say": "Adds screenshots or other files to your feedback, so we can see what you mean. Press it to pick files, or just drop them on the panel or paste a screenshot.",
+   "lesson": "chat-files"
+  },
+  "s5-feedback-close": {
+   "at": [
+    "#gtClose"
+   ],
+   "name": "Close feedback",
+   "say": "Closes the Feedback panel and gives the room back to the chat and the canvas. Anything you typed but did not send is not sent. Press it or Esc."
+  },
+  "s5-feedback-send": {
+   "at": [
+    "#gtSend"
+   ],
+   "name": "Send feedback",
+   "say": "Sends what you wrote, with any files attached, to the people who build Rouh. You get a short thank you, and you can follow it later in All feedback."
+  },
+  "s5-feedback-send-more": {
+   "at": [
+    "#gtAnother"
+   ],
+   "name": "Send more",
+   "say": "Opens a fresh, empty feedback form right after you sent one, so you can tell us something else without closing and reopening the panel."
+  },
+  "s5-feedback-write": {
+   "at": [
+    "#fbWrite"
+   ],
+   "name": "Write some feedback",
+   "say": "Shown when you have not sent any feedback yet. Press it to open the Feedback panel and tell us what is good, broken or missing."
+  },
+  "s5-lightbox-close": {
+   "at": [
+    "#lightboxClose"
+   ],
+   "name": "Close",
+   "say": "Closes the full-size picture and takes you back to the conversation. Esc or a click on the picture does the same."
+  },
+  "s5-lightbox-download": {
+   "at": [
+    "#lightboxSave"
+   ],
+   "name": "Download",
+   "say": "Saves this picture to your device."
+  },
+  "s5-lightbox-edit": {
+   "at": [
+    "#lightboxEdit"
+   ],
+   "name": "Change an area",
+   "say": "Opens an editor where you paint over part of the picture and say what should be there instead. The new picture comes back beside the original, which is kept.",
+   "lesson": "chat-pictures"
+  },
+  "s5-lightbox-more": {
+   "at": [
+    "#lightboxMore"
+   ],
+   "name": "More like this",
+   "say": "Asks for two new pictures in the same spirit as this one. They appear in the chat.",
+   "lesson": "chat-pictures"
+  },
+  "s5-lightbox-next": {
+   "at": [
+    "#lightboxNext"
+   ],
+   "name": "Next picture",
+   "say": "Shows the next picture in the set."
+  },
+  "s5-lightbox-prev": {
+   "at": [
+    "#lightboxPrev"
+   ],
+   "name": "Previous picture",
+   "say": "Shows the picture before this one in the set."
+  },
+  "s5-lightbox-use": {
+   "at": [
+    "#lightboxUse"
+   ],
+   "name": "Use in a new picture",
+   "say": "Attaches this picture to your next message, so the new picture you ask for keeps what is in it, such as a face, a logo or a product.",
+   "lesson": "chat-pictures"
+  },
+  "s5-move-cancel": {
+   "at": [
+    "#moveCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the Move box. Nothing is moved."
+  },
+  "s5-move-go": {
+   "at": [
+    "#moveGo"
+   ],
+   "name": "Move",
+   "say": "Moves the task to the project or task you picked. The line above says what it will become there. It stays grey until you pick a place."
+  },
+  "s5-name-cancel": {
+   "at": [
+    "#nameCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the box without making a new task. Nothing is moved."
+  },
+  "s5-name-make": {
+   "at": [
+    "#nameGo"
+   ],
+   "name": "Make task",
+   "say": "Makes a new task with the name you typed and moves this into it.",
+   "lesson": "task"
+  },
+  "s5-node-card-close": {
+   "at": [
+    "#nodeCardClose"
+   ],
+   "name": "Close",
+   "say": "Closes the card that says what this part of the orb is, and takes you back to the orb."
+  },
+  "s5-orb-close": {
+   "at": [
+    "#orbClose"
+   ],
+   "name": "Close the orb",
+   "say": "Puts the orb, the live picture of Rouh's work, back in its small corner and shows the canvas again. Esc does the same."
+  },
+  "s5-orb-costs": {
+   "at": [
+    "#orbUsage"
+   ],
+   "name": "What the models cost",
+   "say": "Swaps the orb for a screen of what the AI models have cost, by day and by model. Press any chart or row to go one level deeper. Press again or Back to the orb to return.",
+   "lesson": "cost-screen"
+  },
+  "s5-orb-costs-back": {
+   "at": [
+    "#orbUsageBack"
+   ],
+   "name": "Back to the orb",
+   "say": "Leaves What the models cost and shows the orb, the live picture of Rouh's work, again. Esc does the same."
+  },
+  "s5-orb-menu-close": {
+   "at": [
+    "#orbMenuClose"
+   ],
+   "name": "Close menu",
+   "say": "On a phone, closes the open menu. It sits where the orb was, so the same finger that opened the menu can close it."
+  },
+  "s5-orb-open": {
+   "at": [
+    "#orbOpen"
+   ],
+   "name": "The orb",
+   "say": "The orb is the round live picture of everything Rouh is doing. Press it to open it full screen, where each piece of work is a branch you can press. If it covers words, drag it to the right side.",
+   "line": "The live picture of everything Rouh is doing. Press to open it full screen.",
+   "lesson": "orb"
+  },
+  "s5-orb-reset-all": {
+   "at": [
+    "#orbResetAll"
+   ],
+   "name": "Put everything back",
+   "say": "Shows once you have moved any orb setting. Press it to put every slider back to the orb's standard design in one go."
+  },
+  "s5-orb-row": {
+   "at": [
+    "#orbRow"
+   ],
+   "name": "The orb row",
+   "say": "On a phone, the orb (the live picture of everything Rouh is doing) sits as a row under the open menu. Press it to open the orb over the whole screen.",
+   "lesson": "orb"
+  },
+  "s5-orb-settings": {
+   "at": [
+    "#orbCog"
+   ],
+   "name": "Orb settings",
+   "say": "Opens sliders for every number the orb is drawn with, such as speed, size and colour. The orb changes as you move them, and what you change is kept."
+  },
+  "s5-orb-settings-close": {
+   "at": [
+    "#orbPanelClose"
+   ],
+   "name": "Close orb settings",
+   "say": "Closes the orb settings panel. Your changes stay. Esc does the same."
+  },
+  "s5-orb-show-config": {
+   "at": [
+    "#orbDump"
+   ],
+   "name": "Show config",
+   "say": "Shows the orb's settings as they are now, as text you can copy. It is mainly for whoever builds Rouh, to make a look you like the new default. Press again to hide it."
+  },
+  "s5-orb-sound": {
+   "at": [
+    "#orbSound"
+   ],
+   "name": "Sound",
+   "say": "Turns the open orb's sound on or off in this browser: a soft note for each new thing that appears, with quiet music under it. The speaker shows waves when it is on and a cross when it is off."
+  },
+  "s5-owner-cancel": {
+   "at": [
+    "#ownerCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the Move box and leaves the thing where it is."
+  },
+  "s5-pe-clear": {
+   "at": [
+    "#peClear"
+   ],
+   "name": "Clear",
+   "say": "Takes all the paint off the picture, so you can mark the area again from scratch."
+  },
+  "s5-pe-close": {
+   "at": [
+    "#peClose"
+   ],
+   "name": "Close editor",
+   "say": "Closes the editor without changing the picture."
+  },
+  "s5-pe-go": {
+   "at": [
+    "#peGo"
+   ],
+   "name": "Change it",
+   "say": "Sends the painted area and your words to the model. The changed picture comes back beside the original, which is kept.",
+   "lesson": "chat-pictures"
+  },
+  "s5-pe-model": {
+   "at": [
+    "#peModel"
+   ],
+   "name": "Model",
+   "say": "Which AI model makes the change to your picture. Different models give different results and cost different amounts.",
+   "lesson": "chat-pictures"
+  },
+  "s5-pe-quality": {
+   "at": [
+    "#peQuality"
+   ],
+   "name": "Quality",
+   "say": "How detailed the changed picture is. Higher quality looks better but takes longer and costs more."
+  },
+  "s5-pe-undo": {
+   "at": [
+    "#peUndo"
+   ],
+   "name": "Undo",
+   "say": "Takes back your last brush stroke or box. Ctrl+Z does the same."
+  },
+  "s5-row-active": {
+   "at": [
+    "#rowMenuRoom"
+   ],
+   "name": "Add to Active",
+   "say": "Puts this chat or run into Active, the slots at the top of the left column for the work you are keeping going now. You pick an emoji, a colour and a name."
+  },
+  "s5-row-cards": {
+   "at": [
+    "#rowMenuCards"
+   ],
+   "name": "Cards",
+   "say": "Shows every card this chat has made, side by side on the canvas, the space beside the chat where pages appear.",
+   "lesson": "chat-cards"
+  },
+  "s5-row-link": {
+   "at": [
+    "#rowMenuLink"
+   ],
+   "name": "Copy link",
+   "say": "Copies this chat's own web address, so you can paste it somewhere and come straight back to it."
+  },
+  "s5-row-pin": {
+   "at": [
+    "#rowMenuPin"
+   ],
+   "name": "Pin",
+   "say": "Pins this row so it stays at the top of its list. Press again to un-pin it.",
+   "lesson": "pin"
+  },
+  "s5-row-project": {
+   "at": [
+    "#rowMenuProject"
+   ],
+   "name": "Change project",
+   "say": "Opens a list of projects beside the menu. Pick one to file this chat in it. The one it is in now has a tick."
+  },
+  "s5-row-under": {
+   "at": [
+    "#rowMenuUnder"
+   ],
+   "name": "What is under it",
+   "say": "Shows everything this task holds, such as its chats and runs, and where it belongs. From there you can move or delete it."
+  },
+  "s5-row-unproject": {
+   "at": [
+    "#rowMenuUnproject"
+   ],
+   "name": "Remove from project",
+   "say": "Takes this chat out of its project. The chat itself is kept."
+  },
+  "s5-run-agent": {
+   "at": [
+    "#oneStartAgent"
+   ],
+   "name": "Agent",
+   "say": "Which coding assistant does the run: Claude Code or Codex. Only offered under the one program's own rules, the only place Codex runs."
+  },
+  "s5-run-billing": {
+   "at": [
+    "#oneStartBilling"
+   ],
+   "name": "Billed to",
+   "say": "Who pays for a Codex run: your ChatGPT subscription, or the OpenAI API key, which is billed per token. This choice is for this run only.",
+   "lesson": "cost-plans"
+  },
+  "s5-run-cancel": {
+   "at": [
+    "#oneStartCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes the Start a run box without starting anything."
+  },
+  "s5-run-policy": {
+   "at": [
+    "#oneStartPolicy"
+   ],
+   "name": "Policy",
+   "say": "The rules the run works under: for example unattended, where the riskiest steps stop and ask you first. The line below it says what the one you picked means."
+  },
+  "s5-run-start": {
+   "at": [
+    "#oneStartGo"
+   ],
+   "name": "Start",
+   "say": "Starts the run: a piece of work done in the background, following what you wrote. You can watch it, steer it and see its result in Metabolism, the page of every run. Ctrl+Enter does the same.",
+   "lesson": "job"
+  },
+  "s5-run-twice-anyway": {
+   "at": [
+    "#oneStartTwiceAnyway"
+   ],
+   "name": "Start anyway",
+   "say": "The same brief is already running. Press this if you really want a second, separate run of it."
+  },
+  "s5-run-twice-open": {
+   "at": [
+    "#oneStartTwiceOpen"
+   ],
+   "name": "Open it",
+   "say": "The same brief is already running, so nothing new was started. Press this to open the run that is already going instead."
+  },
+  "s5-run-workspace": {
+   "at": [
+    "#oneStartSpace"
+   ],
+   "name": "Workspace",
+   "say": "Where the new run, a piece of work done in the background, will happen: your own workspace, another space, or a folder or code repository you add here.",
+   "lesson": "job"
+  },
+  "s5-search-ask": {
+   "at": [
+    "#findAskRouh"
+   ],
+   "name": "Ask Rouh",
+   "say": "Shows when Search finds nothing. Press it, or Enter, to close Search and ask Rouh the same words in the conversation instead."
+  },
+  "s5-search-close": {
+   "at": [
+    "#findClose"
+   ],
+   "name": "Close search",
+   "say": "Closes Search and takes you back to where you were. Esc does the same."
+  },
+  "s5-search-pin": {
+   "at": [
+    "#findPin"
+   ],
+   "name": "Pin",
+   "say": "Pins this result so it stays at the top of your lists and is easy to come back to. If it is already pinned, this says Un-pin. Key 3 does the same.",
+   "lesson": "pin"
+  },
+  "s5-task-note-cancel": {
+   "at": [
+    "#parentNoteCancel"
+   ],
+   "name": "Cancel",
+   "say": "Closes Send to the task without sending anything. This chat stays as it is."
+  },
+  "s5-task-note-send": {
+   "at": [
+    "#parentNoteGo"
+   ],
+   "name": "Send to the task",
+   "say": "Sends this decision or note up to the parent task's page, with a link back to this chat, so Rouh knows it in the task's other chats too."
+  },
+  "s5-tier-done": {
+   "at": [
+    "#tierCancel"
+   ],
+   "name": "Done",
+   "say": "Closes the model chooser. Each pick is saved the moment you press it, so there is nothing more to save."
+  },
+  "s5-tier-info": {
+   "at": [
+    "#tierInfo"
+   ],
+   "name": "What the marks mean",
+   "say": "Opens a short note on how this list works: models are asked in order and the first one with a key answers. It also says what the dot and other marks beside each model mean.",
+   "lesson": "models"
+  },
+  "s5-under-close": {
+   "at": [
+    "#underClose"
+   ],
+   "name": "Close",
+   "say": "Closes What is under it, the list of everything this thing holds."
+  },
+  "s5-under-delete": {
+   "at": [
+    "#underDelete"
+   ],
+   "name": "Delete...",
+   "say": "Starts deleting this thing. A second box first tells you what else would go with it, and you confirm there."
+  },
+  "s5-under-move": {
+   "at": [
+    "#underOwn"
+   ],
+   "name": "Move...",
+   "say": "Opens a box to choose where this belongs: inside a project, a task or nowhere. Moving it brings everything under it along."
+  },
+  "group:control": {
+   "at": [
+    "#navTab-control"
+   ],
+   "name": "Active",
+   "say": "The chats and tasks you are working on now, kept at the top so you can go back to them in one press. Make a chat or task active from its own page or its menu.",
+   "line": "The chats and tasks you are working on now, kept at the top so you can go back to them in one press."
+  },
+  "group:now": {
+   "at": [
+    "#navTab-now"
+   ],
+   "name": "Now",
+   "say": "What is happening today: your schedule, the decisions that wait on you, your mail and what Rouh is doing for you at the moment.",
+   "line": "What is happening today: your schedule, the decisions that wait on you, your mail and what Rouh is doing for you at the moment."
+  },
+  "group:work": {
+   "at": [
+    "#navTab-work"
+   ],
+   "name": "Work",
+   "say": "Your projects, tasks and the jobs Rouh runs for them: where work is planned, done and kept.",
+   "line": "Your projects, tasks and the jobs Rouh runs for them: where work is planned, done and kept."
+  },
+  "group:memory": {
+   "at": [
+    "#navTab-memory"
+   ],
+   "name": "Knowledge",
+   "say": "What Rouh knows and remembers: its memory, your contacts, meetings and files. Rouh reads from here when it answers you.",
+   "line": "What Rouh knows and remembers: its memory, your contacts, meetings and files."
+  },
+  "group:evolution": {
+   "at": [
+    "#navTab-evolution"
+   ],
+   "name": "Evolution",
+   "say": "How Rouh grows: the new abilities it tries each night, the ones you keep or reject, and the runs that do its work.",
+   "line": "How Rouh grows: the new abilities it tries each night, the ones you keep or reject, and the runs that do its work."
+  },
+  "group:machine": {
+   "at": [
+    "#navTab-machine"
+   ],
+   "name": "Settings",
+   "say": "Rouh itself: your account, connections, models, money and every setting of this Rouh.",
+   "line": "Rouh itself: your account, connections, models, money and every setting of this Rouh."
+  }
+ },
+ "aside": {
+  "#pointChangeBtn": "Always hidden; pressed only by its link in the menu (or a key), never seen itself.",
+  "#phoneViewBtn": "Always hidden; pressed only by its link in the menu.",
+  "#screenTroubleBtn": "Always hidden; pressed only by its link in the menu.",
+  "#screenOwnerBtn": "Always hidden; pressed only by its link in the menu.",
+  "#screenChangesBtn": "Always hidden; pressed only by its link in the menu.",
+  "#voiceBtn": "Never drawn: a hidden button that only keeps the Voice replies state; the switch under each answer and Chat Settings press it."
+ }
+}

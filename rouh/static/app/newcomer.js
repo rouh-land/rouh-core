@@ -9,7 +9,7 @@
  * - search_typos and search_lessons are Search's (`app/search.js`): it reports their use with
  *   `newcomerUsed` from here.
  */
-import { $, el } from 'app/helpers.js';
+import { $, el, holdHelpLive } from 'app/helpers.js';
 
 /** @type {{on: string[]}} */
 var NEW = (function () {
@@ -68,7 +68,7 @@ function keysAll() {
     ['Escape', 'Close what is open over the canvas, one step at a time; while Rouh is answering, stop the answer'],
     ['1 to 4', 'Answer a conflict card with the choice of that number'],
     ['Arrow keys', 'Move between the navigation’s groups, and between the rows of Search'],
-    ['?', 'This list'],
+    ['?', holdHelpLive() ? 'Explain the next thing you click' : 'This list'],
   ];
 }
 

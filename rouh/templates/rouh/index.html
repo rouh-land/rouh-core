@@ -628,6 +628,7 @@ with {% asset %}, which gives it its hashed address.
         {{ RUN_BRIEF|json_script:"rouhRunBrief" }}
         {{ FIRST_HELP|json_script:"rouhFirstHelp" }}
         {{ HELP_SPOTS|json_script:"rouhHelpSpots" }}
+        {{ HOLD_HELP|json_script:"rouhHoldHelp" }}
         {{ MODE_INTRO|json_script:"rouhModeIntro" }}
         {{ NEW_OWNER|json_script:"rouhNewOwner" }}
         {{ BUILD_PROOF|json_script:"rouhBuildProof" }}
@@ -2658,12 +2659,25 @@ with {% asset %}, which gives it its hashed address.
                  all away or bring them all back. Shown only while help icons are on. {% endcomment %}
             <section class="setting-card" id="helpSpotsCard" aria-labelledby="helpSpotsHead" hidden>
               <h4 id="helpSpotsHead">Help on the screen</h4>
-              <p class="settings-help">A small ? beside Rouh's own words says what each is, with a link to the Guide. Got it puts that one away, on every device.</p>
+              <p class="settings-help">A small ? beside Rouh's own words says what each is, with a link to the Guide. Done puts that one away, on every device.</p>
               <p id="helpSpotsCount" class="help-spots-count" role="status"></p>
               <div class="help-spots-bar" aria-hidden="true"><i id="helpSpotsBar"></i></div>
               <div class="setting-actions">
                 <button type="button" id="helpSpotsAgain" class="ctl small">Show help again</button>
                 <button type="button" id="helpSpotsHide" class="ctl small">Hide all help</button>
+              </div>
+            </section>
+            {% comment %} Hold for help (`rouh/hold_help.py`, app/hold_help.js): how far this person has
+                 got with learning it, and for the owner, what people hold most: a thing held often may
+                 need a clearer name. {% endcomment %}
+            <section class="setting-card" id="holdHelpCard" aria-labelledby="holdHelpHead" hidden>
+              <h4 id="holdHelpHead">Hold for help</h4>
+              <p class="settings-help">Hold any button, icon or name to see what it is. At a desk a long click works too, or rest the pointer on it, or press ? and then click it.</p>
+              <p id="holdHelpDays" class="help-spots-count" role="status"></p>
+              <div id="holdMost" hidden>
+                <h4>What people hold most</h4>
+                <p class="settings-help">A thing held often may need a clearer name. Counted for everyone who uses this Rouh; only you, the owner, see this list.</p>
+                <ul id="holdMostList" class="hold-help-most"></ul>
               </div>
             </section>
           </div>

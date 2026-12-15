@@ -1078,6 +1078,13 @@ def _mode_intro(request: HttpRequest) -> dict:
     return mode_intro.for_page(who(request))
 
 
+def _hold_help(request: HttpRequest) -> dict:
+    """Hold for help: the registry, and what this person has held (`rouh/hold_help.py`)."""
+    from rouh import hold_help
+
+    return hold_help.for_page(who(request))
+
+
 def _help_spots(request: HttpRequest) -> dict:
     """The help icons beside Rouh's own words, and which this person put away (`rouh/help_spots.py`)."""
     from rouh import help_spots
@@ -1615,6 +1622,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "MODE_INTRO": _mode_intro(request),
         # Help icons beside Rouh's own words, put away once read (`rouh/help_spots.py`).
         "HELP_SPOTS": _help_spots(request),
+        # Hold anything to see what it is (`rouh/hold_help.py`, app/hold_help.js).
+        "HOLD_HELP": _hold_help(request),
         # A pasted key cleaned, how to get a key, Show me around, page names as links (`rouh/new_owner.py`).
         "NEW_OWNER": _new_owner(request),
         # A run's pictures and screens, Change something here (`rouh/build_proof.py`).

@@ -25,7 +25,7 @@
  */
 import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, setPane } from 'app/controls.js';
-import { $, el } from 'app/helpers.js';
+import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrWhenShown } from 'app/address.js';
 import { FIND_MORE } from 'app/search.js';
@@ -909,7 +909,8 @@ if (easeOn('why_disabled')) {
 var HOLD = { timer: 0, shown: 0, x: 0, y: 0 };
 var HOLD_MS = 500;
 
-if (easeOn('hold_tip')) {
+// Hold for help covers every button now, the composer's included (app/hold_help.js).
+if (easeOn('hold_tip') && !holdHelpLive()) {
   (function () {
     var line = $('composerControls') || document.querySelector('.composer-box');
     if (!line) return;
@@ -3801,7 +3802,8 @@ function forkToldKeep() {
   if (window.rouhSeenOnce) window.rouhSeenOnce.tell();
 }
 
-if (cosyOn('fork_told') && !forkToldSeen()) {
+// Its words are what holding Fork says while hold for help is on (app/hold_help.js).
+if (cosyOn('fork_told') && !forkToldSeen() && !holdHelpLive()) {
   (function () {
     var form = $('composer');
     var inBox = $('composerBox');
@@ -4233,7 +4235,8 @@ function costToldKeep() {
   if (window.rouhSeenOnce) window.rouhSeenOnce.tell();
 }
 
-if (gentleOn('cost_told') && !costToldSeen()) {
+// Its words are what holding the cost says while hold for help is on (app/hold_help.js).
+if (gentleOn('cost_told') && !costToldSeen() && !holdHelpLive()) {
   (function () {
     var pill = $('orbCost');
     if (!pill) return;
@@ -5900,7 +5903,8 @@ function steadyQuicker(fromMenu, changed) {
   Array.prototype.forEach.call(document.querySelectorAll('.steady-quick'), function (/** @type {HTMLElement} */ q) {
     if (q.dataset.on !== STEADY_HERE.canvas) q.remove();
   });
-  if (!steadyOn('quicker_way') || !brightOn('go_keys') || !changed || narrow() || !STEADY_HERE.canvas) return;
+  // While hold for help is on, the quicker way is in what holding a menu row says, and in ? then All keys.
+  if (!steadyOn('quicker_way') || holdHelpLive() || !brightOn('go_keys') || !changed || narrow() || !STEADY_HERE.canvas) return;
   var k = steadyKeyFor(STEADY_HERE.canvas);
   if (!k) return;
   var told = brightRead('rouh.steadyQuick', {});

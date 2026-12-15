@@ -14535,3 +14535,75 @@ a.steady-menu-row { display: flex; align-items: baseline; gap: 8px; text-decorat
    straight under the box instead, so a short list is not taken for nothing found. */
 @media (max-width: 899px) { .sb-nav:has(#steadyMenuFind) { margin-top: 0; } }
 @media (pointer: coarse) { .steady-part, .steady-quick-ok { min-height: 44px; } }
+
+/* Hold for help (app/hold_help.js, `rouh/hold_help.py`, designs/hold-help/): hold anything to see what
+   it is. The ripple fills the thing from under the finger, then one card says what it is. */
+body.hl-touch.hl-on [data-nav], body.hl-touch.hl-on button, body.hl-touch.hl-on .run-heading h3 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.hl-ring { position: fixed; z-index: 1430; pointer-events: none; overflow: hidden; border-radius: 10px; }
+.hl-ring[hidden] { display: none; }
+.hl-ring i { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent-soft); transform: scale(0); }
+.hl-ring.go i { transform: scale(var(--hl-grow, 12)); transition: transform 340ms cubic-bezier(.2, .7, .3, 1); }
+.hl-ring.go { box-shadow: inset 0 0 0 1.5px var(--accent); transition: box-shadow 340ms; }
+@media (prefers-reduced-motion: reduce) {
+  .hl-ring i { transform: none; width: 100%; height: 100%; margin: 0; left: 0 !important; top: 0 !important; border-radius: 0; opacity: 0; }
+  .hl-ring.go i { opacity: 1; transform: none; transition: opacity 340ms; }
+}
+.hl-card, .hl-help { position: fixed; z-index: 1440; width: min(340px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 14px 16px 8px;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.hl-help { width: min(372px, calc(100vw - 24px)); padding: 16px 18px 10px; max-height: 80vh; }
+.hl-card[hidden], .hl-card [hidden], .hl-help[hidden], .hl-help [hidden], .hl-hint[hidden], .hl-bar[hidden], .hl-bar [hidden], .hl-line[hidden] { display: none; }
+.hl-name { margin: 0 0 4px; font-weight: 600; font-size: 15px; }
+.hl-say { margin: 0 0 4px; line-height: 1.45; }
+.hl-tip { margin: 8px 0 0; color: var(--dim); font-size: 13px; }
+.hl-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.hl-more { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
+.ctl.hl-close { width: auto; min-height: 44px; padding: 0 16px; margin-left: auto; font-size: 13px; color: var(--text); }
+.hl-bar .ctl { width: auto; color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .hl-card:not([hidden]), .hl-help:not([hidden]), .hl-line:not([hidden]) { animation: hl-in 160ms ease-out; }
+}
+@keyframes hl-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.hl-hint { position: fixed; z-index: 1435; max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px; border-radius: 8px; color: var(--text);
+  border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.4; pointer-events: none; }
+.hl-hint em { font-style: normal; color: var(--dim); }
+.hl-bar { position: fixed; z-index: 1445; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); color: var(--text);
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 12px;
+  border: 1px solid var(--accent); background: var(--panel-2); box-shadow: var(--shadow); white-space: nowrap; }
+.hl-bar .ctl { min-height: 40px; }
+.hl-bar kbd { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+body.hl-explaining, body.hl-explaining * { cursor: help !important; }
+.hl-line { position: fixed; z-index: 1425; left: 252px; bottom: 16px; max-width: min(480px, calc(100vw - 24px)); color: var(--text);
+  display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--panel-2); box-shadow: var(--shadow); }
+.hl-line p { margin: 0; }
+.hl-line-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; }
+.hl-line-close:hover { color: var(--text); background: var(--accent-soft); }
+.hl-help h2 { margin: 0 0 10px; font-size: 17px; }
+.hl-ways { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.hl-ways li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.hl-ways svg { margin-top: 2px; color: var(--accent); }
+.hl-try { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); margin: 0 0 6px; }
+.hl-try p { margin: 0; color: var(--dim); font-size: 13px; }
+.hl-try p { flex: 1; min-width: 0; }
+.ctl.hl-try-btn { flex: none; width: auto; min-width: 112px; min-height: 44px; justify-content: center; font-size: 14px; }
+.hl-try.done { border-style: solid; border-color: var(--accent); }
+.hl-try.done p { color: var(--text); }
+.hold-help-most { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.hold-help-most li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.hold-help-most li span { color: var(--dim); font-size: 13px; }
+.hl-most-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.hl-most-bar i { display: block; height: 100%; background: var(--accent); }
+.hold-help-most .hl-most-empty { display: block; color: var(--dim); }
+@media (max-width: 600px) {
+  .hl-line { left: 12px; right: 12px; max-width: none; }
+  .hl-card { left: 8px !important; right: 8px; width: auto; top: auto !important; }
+  .hl-bar { white-space: normal; flex-wrap: wrap; left: 12px; right: 12px; transform: none; }
+  .hl-help { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 85vh;
+    border-radius: 18px 18px 0 0; padding: 18px 18px calc(12px + env(safe-area-inset-bottom)); z-index: 1446; }
+}
+.help-card-tip { margin: 6px 0 0; color: var(--dim); font-size: 13px; }
+.page-what-tip { color: var(--dim); }
+#holdMost h4 { margin: 16px 0 2px; }
+.hl-menu-tip { display: flex; align-items: center; gap: 6px; margin: 4px 8px 8px; padding: 2px 2px 2px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--text); font-size: 13px; line-height: 1.35; }
+.hl-menu-tip[hidden] { display: none; }
+.hl-menu-tip p { margin: 0; flex: 1; }

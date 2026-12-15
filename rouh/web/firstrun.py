@@ -1414,7 +1414,23 @@ def _brain_values(user, works: str = "") -> dict:
             # The company whose key was just checked and kept: the page says so, once (trial 1198:
             # "I tapped Check it and got sent back with no 'Key works'").
             "works": COMPANIES[works] if works in COMPANIES and states.get(works) == "ok" else None,
-            "claude_later": claude_signin.enabled()}
+            "claude_later": claude_signin.enabled(), "hold_help": _hold_help_on(user)}
+
+
+def _hold_help_on(user) -> bool:
+    """Whether the last step practises hold for help (`rouh/hold_help.py`): "Hold this button"."""
+    from rouh import switches
+
+    try:
+        return switches.on(hold_help_switch(), str(user.org_id))
+    except Exception:  # a first run never fails over a practice button
+        return False
+
+
+def hold_help_switch() -> str:
+    from rouh import hold_help
+
+    return hold_help.SWITCH
 
 
 def _greet(user) -> None:
