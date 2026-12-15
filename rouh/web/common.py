@@ -182,6 +182,46 @@ def only(*allowed: str):
     return wrap
 
 
+#: What an address of a gene that is not on here answers (`gene_here`).
+NOT_HERE = "This is not on this Rouh: it is a gene on trial, on only where its owner turned it on."
+
+
+def gene_here(gene_id: str, *, reads: bool = False, page: bool = False):
+    """A view of a gene on trial that answers only where the gene is on (`genes.here`): 404 with
+    `NOT_HERE` elsewhere, or for a page, the main page. `reads=True` lets GET and HEAD through,
+    for a gene whose state every page reads (demo mode says it is off).
+
+    185-07, item 5: until 15 December 2026 these genes were only left out of the menu."""
+    def wrap(handler):
+        from asgiref.sync import iscoroutinefunction, sync_to_async
+
+        call = handler if iscoroutinefunction(handler) else sync_to_async(handler)
+
+        @wraps(handler)
+        async def view(request, *args, **kwargs):
+            if not (reads and request.method in ("GET", "HEAD")):
+                import asyncio
+
+                from rouh import genes
+
+                def on() -> bool:
+                    try:
+                        org = getattr(who(request), "org_id", None) or None
+                    except Exception:  # noqa: BLE001 - a caller with no account: this Rouh's own
+                        org = None
+                    return genes.here(gene_id, org)
+
+                if not await asyncio.to_thread(on):
+                    if page:
+                        from django.http import HttpResponseRedirect
+
+                        return HttpResponseRedirect("/")
+                    return refuse(NOT_HERE, 404)
+            return await call(request, *args, **kwargs)
+        return view
+    return wrap
+
+
 def file_response(path: str, content_type: str, *, chunk: int = 1 << 20):
     """A file off disk, streamed without holding the event loop or all of it.
 

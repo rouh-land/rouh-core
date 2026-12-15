@@ -58,6 +58,7 @@ from rouh.web import signin as signin_web
 from rouh.web import relay as relay_web
 from rouh.web import slack as slack_web
 from rouh.web import notifications as notifications_web
+from rouh.web.common import gene_here
 from rouh.web import synapse as synapse_web
 from rouh.web import actions as actions_web
 from rouh.web import handholding as handholding_web
@@ -267,12 +268,12 @@ urlpatterns = [
     path("static/<path:path>", assets.static_file),
 
     # --- demo mode: one switch that blurs the person's content everywhere (`rouh/web/demo.py`) ---
-    path("api/demo", demo_web.state),
-    path("api/demo/dots", demo_web.dots),
-    path("api/demo/preview", demo_web.preview),
-    path("api/demo/approvals", demo_web.approvals),
-    path("api/demo/approve", demo_web.approve),
-    path("api/demo/copy", demo_web.copy),
+    path("api/demo", gene_here("demo-mode", reads=True)(demo_web.state)),
+    path("api/demo/dots", gene_here("demo-mode")(demo_web.dots)),
+    path("api/demo/preview", gene_here("demo-mode")(demo_web.preview)),
+    path("api/demo/approvals", gene_here("demo-mode", reads=True)(demo_web.approvals)),
+    path("api/demo/approve", gene_here("demo-mode")(demo_web.approve)),
+    path("api/demo/copy", gene_here("demo-mode")(demo_web.copy)),
     path("api/demo/history", demo_web.history),
 
     # --- the machine, the spend, the stop --------------------------------------
@@ -413,7 +414,7 @@ urlpatterns = [
     path("api/devices/phones/<str:device_id>/commands", mobile_web.phone_commands),
     path("api/devices/phones/<str:device_id>/command", mobile_web.phone_command_grant),
     path("api/devices/phones/<str:device_id>/ask", mobile_web.phone_ask),
-    path("api/devices/phones/<str:device_id>/apps", mobile_web.mac_apps),
+    path("api/devices/phones/<str:device_id>/apps", gene_here("computer-use", reads=True)(mobile_web.mac_apps)),
     path("api/devices/places", mobile_web.places_edit),
     path("api/devices/phones/<str:device_id>/<str:what>", mobile_web.act),
     path("api/mobile/pair", mobile_web.pair),
@@ -626,10 +627,10 @@ urlpatterns = [
     path("api/reading", reading.reading_api),
     path("api/incognito", reading.incognito_api),
     # Free Chat: chats answered by a Claude Code session, a demo feature (`rouh/freechat.py`).
-    path("free", freechat_web.page),
-    path("api/freechat", freechat_web.chats),
-    path("api/freechat/account", freechat_web.account),
-    path("api/freechat/<str:chat>", freechat_web.one),
+    path("free", gene_here("free-chat", page=True)(freechat_web.page)),
+    path("api/freechat", gene_here("free-chat")(freechat_web.chats)),
+    path("api/freechat/account", gene_here("free-chat")(freechat_web.account)),
+    path("api/freechat/<str:chat>", gene_here("free-chat")(freechat_web.one)),
     path("api/settings/location", location.settings_location),
     path("api/settings/location/forget", location.forget),
     path("api/settings/location/place", location.typed_place),
@@ -1045,18 +1046,18 @@ urlpatterns = [
     path("auth/teams/callback", teams_web.callback),
     # Rouh Phone: rented voice from several vendors, the call brain Rouh's own (`rouh/calls/`,
     # `rouh/web/calls.py`). The hooks check the vendor's signature; the brain its own secret.
-    path("api/settings/calls", calls_web.settings_page),
-    path("api/settings/calls/call", calls_web.call),
-    path("api/settings/calls/recording", calls_web.recording),
-    path("api/settings/calls/setup", calls_web.save),
-    path("api/settings/calls/check", calls_web.check),
-    path("api/settings/calls/number", calls_web.number),
-    path("api/settings/calls/lab", calls_web.lab_call),
-    path("hooks/phone/twilio/voice", calls_web.twilio_voice),
-    path("hooks/phone/twilio/status", calls_web.twilio_status),
-    path("hooks/phone/twilio/relay-end", calls_web.twilio_relay_end),
-    path("hooks/phone/twilio/whisper", calls_web.twilio_whisper),
-    path("phone/brain/v1/chat/completions", calls_web.brain_completions),
+    path("api/settings/calls", gene_here("phone-calls")(calls_web.settings_page)),
+    path("api/settings/calls/call", gene_here("phone-calls")(calls_web.call)),
+    path("api/settings/calls/recording", gene_here("phone-calls")(calls_web.recording)),
+    path("api/settings/calls/setup", gene_here("phone-calls")(calls_web.save)),
+    path("api/settings/calls/check", gene_here("phone-calls")(calls_web.check)),
+    path("api/settings/calls/number", gene_here("phone-calls")(calls_web.number)),
+    path("api/settings/calls/lab", gene_here("phone-calls")(calls_web.lab_call)),
+    path("hooks/phone/twilio/voice", gene_here("phone-calls")(calls_web.twilio_voice)),
+    path("hooks/phone/twilio/status", gene_here("phone-calls")(calls_web.twilio_status)),
+    path("hooks/phone/twilio/relay-end", gene_here("phone-calls")(calls_web.twilio_relay_end)),
+    path("hooks/phone/twilio/whisper", gene_here("phone-calls")(calls_web.twilio_whisper)),
+    path("phone/brain/v1/chat/completions", gene_here("phone-calls")(calls_web.brain_completions)),
     # A Dreame robot vacuum through the Dreamehome cloud: each person's own Dreamehome account, and
     # the robot for the Home page (`rouh/web/dreame.py`).
     path("api/settings/dreame", dreame_web.page),
@@ -1118,13 +1119,13 @@ urlpatterns = [
     path("api/settings/silos/rule", silos_web.rule),
     # Shared genes from a registry, and the lab they arrive in (`rouh/web/genes.py`).
     path("api/settings/genes", genes_web.page),
-    path("api/settings/genes/registry", genes_web.registry),
-    path("api/settings/genes/registry/forget", genes_web.registry_forget),
-    path("api/settings/genes/check", genes_web.check),
-    path("api/settings/genes/install", genes_web.install),
-    path("api/settings/genes/switch", genes_web.switch),
-    path("api/settings/genes/update", genes_web.update),
-    path("api/settings/genes/remove", genes_web.remove),
+    path("api/settings/genes/registry", gene_here("genes", reads=True)(genes_web.registry)),
+    path("api/settings/genes/registry/forget", gene_here("genes")(genes_web.registry_forget)),
+    path("api/settings/genes/check", gene_here("genes")(genes_web.check)),
+    path("api/settings/genes/install", gene_here("genes")(genes_web.install)),
+    path("api/settings/genes/switch", gene_here("genes")(genes_web.switch)),
+    path("api/settings/genes/update", gene_here("genes")(genes_web.update)),
+    path("api/settings/genes/remove", gene_here("genes")(genes_web.remove)),
     path("api/settings/genes/lab", genes_web.lab),
     path("api/settings/genes/file", genes_web.file),
     path("api/settings/genes/nav", genes_web.nav),

@@ -712,6 +712,24 @@ def trial_switch(m: dict) -> str:
     return m.get("switch") or TRIAL_PREFIX + m["id"].replace("-", "_")
 
 
+def here(gene_id: str, org_id: str | None = None) -> bool:
+    """Whether a gene is on for this organisation, asked where it starts, not only by the menu.
+
+    185-07, item 5 (15 December 2026): six genes on trial were only hidden from the menu on an
+    instance and still worked at their address. A gene with no switch of its own, and every
+    accepted one, is always here. Never raises: a switch that cannot be read reads as
+    `switches.on` says."""
+    m = BY_ID.get(gene_id)
+    if m is None:
+        return True
+    sw = m.get("switch") or trial_switch(m)
+    if not sw:
+        return True
+    from .. import switches
+
+    return switches.on(sw, org_id)
+
+
 def trial_switches() -> dict[str, str]:
     """Every gene on trial's switch, with its name, for `switches.creator_only`."""
     return {sw: m["name"] for m in GENES if (sw := trial_switch(m))}

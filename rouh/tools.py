@@ -19424,6 +19424,13 @@ class ToolRegistry:
         if who is None:
             return untrusted.ours("Whose Mac? Nobody is signed in.")
         args = dict(args or {})
+        if args.get("action") in ("do", "apps", "grant"):
+            # Computer use is a gene on trial, asked here where it starts, not only by the menu (185-07, item 5).
+            from . import genes
+
+            if not await asyncio.to_thread(genes.here, "computer-use", getattr(who, "org_id", None) or None):
+                return untrusted.ours("Computer use is not on this Rouh: it is a gene on trial, on only where "
+                                      "its owner turned it on. Say so plainly and do not try another way.")
         if args.get("action") == "do":
             # Computer use (`rouh/computer_use.py`, task 219): a run on one app, to its end. What it says
             # quotes the app's window, which is whoever wrote what is in it: boxed.
