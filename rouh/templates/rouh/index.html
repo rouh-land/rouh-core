@@ -6109,7 +6109,8 @@ with {% asset %}, which gives it its hashed address.
       <label class="crr-field crr-field-word"><span>Group name <em>(optional, up to 50 letters)</em></span>
         <input id="crPutWord" type="text" maxlength="50" autocomplete="off" enterkeyhint="done"></label>
     </div>
-    <fieldset class="crr-colours"><legend>Colour <span class="crr-colour-name" id="crPutColourName"></span></legend>
+    <fieldset class="crr-colours"><legend>Colour <span class="crr-colour-name" id="crPutColourName"></span>
+      <span class="crr-colour-hint" id="crPutColourHint">picked for you, tap another to change</span></legend>
       <div id="crPutColours" class="crr-swatches"></div></fieldset>
     <p class="crr-box-error" id="crPutError" role="alert"></p>
     {% comment %} The groups it can join, at the very bottom (Petar, 13 December 2026: "Rename the long

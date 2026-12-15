@@ -977,10 +977,20 @@ function leadingEmoji(text) {
   return /\p{Extended_Pictographic}/u.test(first) ? first : '';
 }
 
+/* A new slot's colour, already picked when the box opens so Add works at once (the owner, 15
+   December 2026: "When I add something to active, can you make sure a random color is already
+   selected for me?"): a random one of those no slot has yet, so neighbours differ; with every
+   colour taken, a random one of the least used, never the newest slot's own. */
 function freeColour() {
-  var used = ROOM.slots.map(function (s) { return s.colour; });
-  for (var i = 0; i < COLOURS.length; i++) if (used.indexOf(COLOURS[i]) < 0) return COLOURS[i];
-  return COLOURS[ROOM.slots.length % COLOURS.length];
+  /** @type {Record<string, number>} */
+  var count = {};
+  COLOURS.forEach(function (c) { count[c] = 0; });
+  ROOM.slots.forEach(function (s) { if (s.colour in count) count[s.colour]++; });
+  var least = Math.min.apply(null, COLOURS.map(function (c) { return count[c]; }));
+  var last = ROOM.slots.length ? ROOM.slots[ROOM.slots.length - 1].colour : '';
+  var pool = COLOURS.filter(function (c) { return count[c] === least; });
+  if (pool.length > 1) pool = pool.filter(function (c) { return c !== last; });
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /** A task's slot starts with the task's own icon when it is an emoji, else a clipboard. */
@@ -1090,7 +1100,11 @@ function putOpen(what) {
   // the slot takes this very suggestion as its title.
   word.placeholder = suggestWord(what.kind, title);
   PUT.colour = freeColour();
-  drawSwatches($('crPutColours'), PUT.colour, function (c) { PUT.colour = c; putPreview(); });
+  // Said as picked for them until they pick one themselves.
+  $('crPutColourHint').hidden = false;
+  drawSwatches($('crPutColours'), PUT.colour, function (c) {
+    PUT.colour = c; $('crPutColourHint').hidden = true; putPreview();
+  });
   putPreview();
   $('crPutError').textContent = '';
   box.showModal();

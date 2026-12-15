@@ -290,6 +290,8 @@
 .crr-emoji-btn:hover { border-color: var(--dim); }
 .crr-emoji-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .crr-colour-name { margin-left: 6px; font-weight: 400; color: var(--text); }
+.crr-colour-hint { margin-left: 6px; color: var(--dim); }
+.crr-colour-hint[hidden] { display: none; }
 .crr-into-now { cursor: default; border-style: dashed; }
 .crr-into-now:hover { border-color: var(--line); }
 .crr-into-tag { font-size: 11.5px; color: var(--dim); }
@@ -325,6 +327,12 @@
   box-shadow: inset 0 0 0 1.5px var(--c);
 }
 .crr-swatch input:checked + .crr-chip { box-shadow: inset 0 0 0 1.5px var(--c), 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+/* The picked colour also carries a tick, so the choice is not said by a ring alone. */
+.crr-chip { display: inline-flex; align-items: center; justify-content: center; }
+.crr-swatch input:checked + .crr-chip::after {
+  content: ''; width: 12px; height: 7px; margin-top: -3px;
+  border: solid var(--text); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg);
+}
 .crr-swatch input:focus-visible + .crr-chip { outline: 2px solid var(--accent); outline-offset: 4px; }
 .crr-into-wrap { display: flex; flex-direction: column; gap: 6px; }
 /* "Add to group", under Cancel and Add: the groups it can join, set off by a line. */
