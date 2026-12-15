@@ -14445,10 +14445,53 @@ body.light-aside .help-spot-orb { opacity: 0; pointer-events: none; }
 .light-last.bad { color: var(--text); }
 .light-last.bad::before { content: "!  "; color: var(--warn); font-weight: 700; }
 
-/* Night 72 (`rouh/first_steady.py`): the line under an address only this computer can open
-   (this_computer_only); the quicker way, said once (quicker_way); and the menu narrowed by what is
-   typed in its Find a screen box (menu_type_find). Find, Contents and Text size in a screen's head
-   were rejected by the owner on 14 December 2026 and are not here. */
+/* Night 72 (`rouh/first_steady.py`): Contents in a screen's head (screen_parts) with its panel
+   under the head (Find and Text size beside it were rejected by the owner and are gone); the line
+   under an address only this computer can open (this_computer_only); the quicker way, said once (quicker_way); and
+   the menu narrowed by what is typed (menu_type_find). The same quiet pills as nights 70 and 71. */
+.steady-head { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.steady-head[hidden] { display: none; }
+.bright-head:not([hidden]) + .steady-head { margin-left: 6px; }
+.steady-head + .layer-x { margin-left: 8px; }
+/* Contents looks as it did beside night 70's Link, whose pill style left with it. */
+.steady-btn {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px; border-radius: 14px; font: inherit; font-size: 13px; line-height: 1;
+  color: var(--dim); background: var(--panel-2); border: 1px solid var(--line);
+  transition: color .15s ease, border-color .15s ease;
+}
+.steady-btn:hover { color: var(--text); border-color: var(--dim); }
+.steady-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .steady-btn { min-height: 44px; min-width: 44px; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .steady-btn { transition: none; } }
+.steady-btn[hidden] { display: none; }
+.steady-btn[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+@media (min-width: 521px) and (max-width: 900px) { .steady-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+/* On a phone they go under the title with Keep and Link, at its right, each with its word. */
+@media (max-width: 520px) {
+  .run-head:has(> .steady-head:not([hidden])) { flex-wrap: wrap; row-gap: 6px; }
+  .run-head:has(> .steady-head:not([hidden]))::after { content: ''; order: 9; flex-basis: 100%; height: 0; }
+  .run-head:has(> .steady-head:not([hidden])) > .bright-head { order: 10; flex-basis: auto; margin-left: auto; }
+  .run-head > .steady-head { order: 11; margin-left: auto; }
+  .run-head > .bright-head:not([hidden]) + .steady-head { margin-left: 6px; }
+  /* Every button keeps its word on a phone (a tester could not tell the icons apart). */
+  .steady-btn { padding: 0 10px; }
+}
+.steady-panel {
+  margin: 0 16px 10px; padding: 10px 12px; border-radius: var(--radius-s, 10px);
+  background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 14px; line-height: 1.45;
+  max-height: 46vh; overflow: auto; flex: 0 0 auto;
+}
+.steady-panel-head { margin: 0 0 6px; color: var(--dim); font-size: 13px; }
+.steady-panel-note { margin: 8px 0 0; color: var(--dim); font-size: 12px; }
+.steady-parts-list { list-style: none; margin: 0; padding: 0; }
+.steady-part {
+  appearance: none; display: block; width: 100%; text-align: left; cursor: pointer; padding: 6px 8px; min-height: 32px;
+  font: inherit; color: var(--text); background: none; border: 0; border-radius: 8px;
+}
+.steady-part:hover { background: var(--panel-2); }
+.steady-part:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.steady-lit { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .steady-local {
   margin: 6px 0 8px; padding: 6px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45;
   color: var(--text); background: var(--panel-2); border: 1px dashed var(--line);
@@ -14508,9 +14551,4 @@ a.steady-menu-row { display: flex; align-items: baseline; gap: 8px; text-decorat
 /* The links sit low in the drawer, near the thumb; while it is finding, the matches come up
    straight under the box instead, so a short list is not taken for nothing found. */
 @media (max-width: 899px) { .sb-nav:has(#steadyMenuFind) { margin-top: 0; } }
-@media (pointer: coarse) { .steady-quick-ok { min-height: 44px; } }
-/* A notice waiting at the top of a phone lands on that line and hid it from a tester (trial 1536):
-   while the menu is open over the page it steps aside, and is back the moment the menu shuts. */
-@media (max-width: 899px) {
-  body:has(.app[data-sb="over"] #steadyMenuHint) .notices[data-mode="stack"] { visibility: hidden; }
-}
+@media (pointer: coarse) { .steady-part, .steady-quick-ok { min-height: 44px; } }

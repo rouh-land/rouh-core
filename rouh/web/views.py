@@ -1471,7 +1471,7 @@ def _first_clear(request: HttpRequest) -> dict:
 
 
 def _first_steady(request: HttpRequest) -> dict:
-    """Which of night 72's five genes for somebody's first hours are on here (`rouh/first_steady.py`)."""
+    """Which of night 72's six genes for somebody's first hours are on here (`rouh/first_steady.py`)."""
     from rouh import first_steady
 
     try:

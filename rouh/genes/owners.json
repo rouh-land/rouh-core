@@ -7099,6 +7099,25 @@
     "rouh/static/app.css"
    ]
   },
+  "n72-screen-parts": {
+   "name": "The parts of this screen, one press each",
+   "what": "Contents in the head of a screen with three or more headings lists them; one press goes to that part.",
+   "switch": "screen_parts",
+   "signals": {
+    "events": {
+     "jumped": "You pressed a part in a screen's Contents list and went there"
+    }
+   },
+   "files": [
+    "rouh/first_steady.py",
+    "rouh/web/first_steady.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
   "n72-menu-type-find": {
    "name": "Type in the open menu to find a screen",
    "what": "With the menu open, letters typed narrow it to the screens whose names have them, from every group; Enter opens the first.",

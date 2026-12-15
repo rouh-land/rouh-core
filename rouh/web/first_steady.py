@@ -1,4 +1,4 @@
-"""Night 72's five genes for somebody's first hours, over the web (`rouh/first_steady.py`).
+"""Night 72's six genes for somebody's first hours, over the web (`rouh/first_steady.py`).
 
 ``POST /api/first-steady`` ``{switch, event, detail}``: one of them was used, as the page saw it.
 """

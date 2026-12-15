@@ -1,11 +1,11 @@
-"""Five genes for somebody's first hours with Rouh (night 72 of the ledger, 14 December 2026).
+"""Six genes for somebody's first hours with Rouh (night 72 of the ledger, 14 December 2026).
 
 Built by the nightly feature run, task 94, for the person's guidance: "build features that make
 someone's first 1 hour more oriented and also features that make someone's first 10h easier,
 faster, more productive." Most come from what testers tripped on (the trial problems): a press
 that opened another tab and seemed to do nothing, a pasted key with a space round it, an
-address only this computer can open, a menu hunted through. Each has its own switch, and each
-lives in the page (the night 72 part of `rouh/static/app/new_here.js`):
+address only this computer can open, a long screen with no way to its parts, a menu hunted
+through. Each has its own switch, and each lives in the page (the night 72 part of `rouh/static/app/new_here.js`):
 
 - **A press that opens another tab says so** (`new_tab_said`, invisible). A link or a button that
   opens another browser tab says beside it "Opened in a new tab: <site>", and if the browser
@@ -19,15 +19,18 @@ lives in the page (the night 72 part of `rouh/static/app/new_here.js`):
 - **The quicker way to a screen, said once** (`quicker_way`, shows up by itself). The second time a
   screen that G and a letter reaches (`go_keys`, `rouh/first_bright.py`) is opened from the menu,
   on a computer, a line under its head says "Quicker next time: press G, then S", once a screen.
+- **The parts of this screen, one press each** (`screen_parts`, you ask for it). Contents in the head
+  of a screen with three or more headings lists them; one press goes to that part.
 - **Type in the open menu to find a screen** (`menu_type_find`, changes how you work). With the
   menu open, letters typed narrow it to the screens whose names have them, from every group; Enter
   opens the first.
 
-The night built three more, in a screen's head: Find on this screen (`find_on_screen`), its
-Contents (`screen_parts`) and Text size (`screen_text_size`). The owner rejected them on 14 December
-2026 ("please remove all the other buttons in that ai slop line: link, find, text size. I don't want
-to see any of them anywhere"), and they were taken out. A whole revert of the night's commits took
-these five with them; they were put back on 15 December 2026, without the three.
+The night built two more, in a screen's head beside Contents: Find on this screen (`find_on_screen`)
+and Text size (`screen_text_size`). The owner rejected them on 14 December 2026 ("please remove all
+the other buttons in that ai slop line: link, find, text size. I don't want to see any of them
+anywhere"), and they were taken out. A whole revert of the night's commits took these six with them;
+they were put back on 15 December 2026, as they were, without the two ("I just want things that I
+asked specifically to be gone to be gone indeed and nothing else").
 
 What they remember is kept in the browser of the device, never in the database. The page is told
 which are on in `#rouhFirstSteady` (`for_page`) and reports each use through ``POST /api/first-steady``
@@ -41,6 +44,7 @@ GENES: dict[str, tuple[str, tuple[str, ...]]] = {
     "paste_trim": ("A pasted code or address loses the spaces around it", ("trimmed",)),
     "this_computer_only": ("An address only this computer can open says so", ("why",)),
     "quicker_way": ("The quicker way to a screen, said once", ("took",)),
+    "screen_parts": ("The parts of this screen, one press each", ("jumped",)),
     "menu_type_find": ("Type in the open menu to find a screen", ("opened",)),
 }
 
@@ -50,7 +54,7 @@ def _org(who) -> str | None:
 
 
 def on_for(who) -> list[str]:
-    """The switches of the five that are on for this person's organisation, for the page."""
+    """The switches of the six that are on for this person's organisation, for the page."""
     from . import switches
 
     if who is None:
@@ -64,7 +68,7 @@ def for_page(who) -> dict:
 
 
 def used(who, switch: str, event: str, detail: str = "") -> bool:
-    """One of the five used, as the page saw it: counted, nothing else. False for one not known, an
+    """One of the six used, as the page saw it: counted, nothing else. False for one not known, an
     event the page does not report, or a switch that is off."""
     from . import evolution, switches
 
@@ -82,6 +86,8 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
         evolution.used("this_computer_only", "why", who=who, detail=detail)
     elif switch == "quicker_way":
         evolution.used("quicker_way", "took", who=who, detail=detail)
+    elif switch == "screen_parts":
+        evolution.used("screen_parts", "jumped", who=who, detail=detail)
     else:
         evolution.used("menu_type_find", "opened", who=who, detail=detail)
     return True

@@ -5019,7 +5019,7 @@ var CLEAR_TERMS = [
 
 /** Where a word is never underlined: what is pressed or typed, code, and Rouh's own heads. */
 var CLEAR_SKIP = 'a, button, input, textarea, select, option, label, summary, code, pre, kbd, samp, script, style, svg, '
-  + '[contenteditable], .run-head, .clear-term, .clear-meaning, .steady-local, .nt-card, .cm-editor, .ProseMirror, dialog, [role="button"], [role="menu"]';
+  + '[contenteditable], .run-head, .clear-term, .clear-meaning, .steady-local, .steady-panel, .nt-card, .cm-editor, .ProseMirror, dialog, [role="button"], [role="menu"]';
 
 function clearTerms() {
   if (!clearOn('plain_terms')) return;
@@ -5702,12 +5702,12 @@ if (lightOn('jobs_how')) {
 
 /* ---------- night 72: rouh/first_steady.py ----------
 
-   Five more genes for somebody's first hours, from where testers stopped: a press that opened
+   Six more genes for somebody's first hours, from where testers stopped: a press that opened
    another tab and seemed to do nothing, a pasted key with a space round it, an address only this
-   computer can open, a screen they could have reached quicker, and a menu they hunted through.
-   Night 72 built three more, Find, Contents and Text size in a screen's head: the owner rejected
-   them on 14 December 2026 and they are not here. What they remember is kept in this device's
-   browser (localStorage), never in the database, and every read and write is wrapped. */
+   computer can open, a long screen with no way to its parts, and a menu they hunted through. Find on
+   this screen and Text size, built the same night, were rejected by the owner and are not here.
+   What they remember is kept in this device's browser (localStorage), never in the database, and
+   every read and write is wrapped. */
 
 /** @type {{on: string[]}} */
 var STEADY = (function () {
@@ -5756,7 +5756,7 @@ function steadyTabSaid(by, href, blocked) {
   if (!by.isConnected) return;
   var site = steadySite(href);
   // The link's own words, and the site, when they differ: "BotFather (t.me)".
-  var named = buttonName(by).replace(/^@/, '').replace(/…$/, '').replace(/^open\s+(?=\S)/i, '');
+  var named = buttonName(by).replace(/^@/, '').replace(/…$/, '');
   if (named && named.length < 30 && named.toLowerCase().indexOf(site.toLowerCase()) < 0 && !/^open$|new tab/i.test(named)) site = named + ' (' + site + ')';
   if (blocked) {
     bubbleSay(by, 'Your browser stopped the new tab for ' + site + '. Press the same button again, or allow pop-ups for Rouh in your browser.', 'Not opened.');
@@ -5787,7 +5787,7 @@ document.addEventListener('click', function (e) {
       var by = STEADY_PRESS.el;
       var name = arguments.length > 1 ? String(arguments[1] || '') : '';
       if (steadyOn('new_tab_said') && by && Date.now() - STEADY_PRESS.at < 1500 && url && name !== '_self'
-          && !by.closest('.ease-bubble')) {
+          && !by.closest('.steady-panel, .ease-bubble')) {
         var target = by.closest('button, a, [role="button"]') || by;
         var href = String(url);
         window.setTimeout(function () { steadyTabSaid(target, href, !w); }, 60);
@@ -5836,7 +5836,7 @@ function steadyLocal() {
     var t = /** @type {Text} */ (n);
     var parent = t.parentElement;
     if (!parent || !STEADY_LOCAL.test(t.data)) continue;
-    if (parent.closest('.run-head, .steady-local, .clear-meaning, script, style, textarea')) continue;
+    if (parent.closest('.run-head, .steady-local, .clear-meaning, .steady-panel, script, style, textarea')) continue;
     if (!parent.getClientRects().length) continue;
     var block = /** @type {Element | null} */ (parent);
     while (block && block !== layer && !/^(block|list-item|table-cell|flex|grid)$/.test(getComputedStyle(block).display)) block = block.parentElement;
@@ -5934,6 +5934,138 @@ function steadyQuicker(fromMenu, changed) {
   after.after(line);
 }
 
+/* The head's own button: Contents (screen_parts), opening one small panel under the head. Find
+   (find_on_screen) and Text size (screen_text_size) were beside it until the owner rejected them on
+   14 December 2026. */
+
+/** @param {HTMLElement} layer @returns {{h: HTMLElement, name: string, level: number}[]} */
+function steadyHeadings(layer) {
+  var out = /** @type {{h: HTMLElement, name: string, level: number}[]} */ ([]);
+  Array.prototype.forEach.call(layer.querySelectorAll('h2, h3, h4'), function (/** @type {HTMLElement} */ h) {
+    if (out.length >= 40 || h.closest('.run-head, .steady-panel, dialog, .clear-meaning, [hidden]') || !h.getClientRects().length) return;
+    var lines = String(h.innerText || h.textContent || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!lines.length) return;
+    var name = lines.length > 1 && lines[0].length <= 12 ? lines[0] + ': ' + lines[1] : lines[0];
+    name = name.length > 64 ? name.slice(0, 64).replace(/\s+\S*$/, '') + '…' : name;
+    out.push({ h: h, name: name, level: Number(h.tagName.slice(1)) });
+  });
+  return out;
+}
+
+function steadyPanelClose() {
+  Array.prototype.forEach.call(document.querySelectorAll('.steady-panel'), function (/** @type {HTMLElement} */ p) { p.remove(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.steady-btn[aria-expanded="true"]'), function (/** @type {HTMLElement} */ b) {
+    b.setAttribute('aria-expanded', 'false');
+  });
+}
+
+/** @param {HTMLElement} btn @param {string} kind @returns {HTMLElement | null} */
+function steadyPanelOpen(btn, kind) {
+  var was = btn.getAttribute('aria-expanded') === 'true';
+  steadyPanelClose();
+  if (was) return null;
+  var layer = /** @type {HTMLElement | null} */ (btn.closest('.canvas-layer'));
+  var head = layer ? layer.querySelector('.run-head') : null;
+  if (!layer || !head) return null;
+  var p = el('div', 'steady-panel steady-panel-' + kind);
+  p.id = 'steadyPanel';
+  p.dataset.on = STEADY_HERE.canvas;
+  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-controls', p.id);
+  var after = /** @type {Element} */ (head);
+  while (after.nextElementSibling && /\b(clear-where|steady-quick)\b/.test(after.nextElementSibling.className)) after = after.nextElementSibling;
+  after.after(p);
+  return p;
+}
+
+/** @param {string} cls @param {string} icon @param {string} word @param {string} label */
+function steadyBtn(cls, icon, word, label) {
+  var b = el('button', 'bright-btn steady-btn ' + cls);
+  b.type = 'button';
+  b.setAttribute('aria-expanded', 'false');
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  b.appendChild(gentleIcon(icon));
+  b.appendChild(el('span', 'steady-said', word));
+  return b;
+}
+
+function steadyHeads() {
+  var heads = document.querySelectorAll('.canvas-layer .run-head');
+  Array.prototype.forEach.call(heads, function (/** @type {HTMLElement} */ head) {
+    var layer = /** @type {HTMLElement | null} */ (head.closest('.canvas-layer'));
+    var x = head.querySelector(':scope > .layer-x');
+    var bar = /** @type {HTMLElement | null} */ (head.querySelector(':scope > .steady-head'));
+    var parts = layer && steadyOn('screen_parts') ? steadyHeadings(layer).length >= 3 : false;
+    if (!parts || !x || !layer || !layer.getClientRects().length) { if (bar) bar.hidden = true; return; }
+    if (!bar) {
+      bar = el('span', 'steady-head');
+      if (steadyOn('screen_parts')) {
+        var pb = steadyBtn('steady-parts', 'M4 6h10M4 12h16M4 18h12', 'Contents', 'The contents of this screen: go to one of its parts');
+        pb.addEventListener('click', steadyPartsPress);
+        bar.appendChild(pb);
+      }
+      head.insertBefore(bar, x);
+    }
+    // Always last before the close cross, so it stands in the same place on every screen.
+    if (bar.nextElementSibling !== x) head.insertBefore(bar, x);
+    bar.hidden = false;
+    var pbn = /** @type {HTMLElement | null} */ (bar.querySelector('.steady-parts'));
+    if (pbn) pbn.hidden = !parts;
+  });
+  var open = /** @type {HTMLElement | null} */ ($('steadyPanel'));
+  if (open && (open.dataset.on !== STEADY_HERE.canvas || !open.closest('.canvas-layer') || !/** @type {HTMLElement} */ (open.closest('.canvas-layer')).getClientRects().length)) steadyPanelClose();
+}
+
+/* screen_parts: the parts of this screen, one press each. */
+
+/** @param {Event} e */
+function steadyPartsPress(e) {
+  var btn = /** @type {HTMLElement} */ (e.currentTarget);
+  var p = steadyPanelOpen(btn, 'parts');
+  if (!p) return;
+  var layer = /** @type {HTMLElement} */ (btn.closest('.canvas-layer'));
+  var hs = steadyHeadings(layer);
+  var top = Math.min.apply(null, hs.map(function (x) { return x.level; }));
+  p.appendChild(el('p', 'steady-panel-head', 'The contents of ' + (STEADY_HERE.name || 'this screen').replace(/^.*\|\s*/, '') + ', ' + hs.length + ':'));
+  var list = el('ul', 'steady-parts-list');
+  hs.forEach(function (x) {
+    var li = el('li');
+    li.style.paddingLeft = ((x.level - top) * 14) + 'px';
+    var b = el('button', 'steady-part', x.name);
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      steadyPanelClose();
+      var still = /** @type {HTMLElement} */ (x.h);
+      if (!still.isConnected) return;
+      for (var d = still.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) /** @type {HTMLDetailsElement} */ (d).open = true;
+      still.style.scrollMarginTop = '14px';
+      still.scrollIntoView({ block: 'start', behavior: 'auto' });
+      still.classList.add('steady-lit');
+      window.setTimeout(function () { still.classList.remove('steady-lit'); }, 2000);
+      if (!still.hasAttribute('tabindex')) still.setAttribute('tabindex', '-1');
+      try { still.focus({ preventScroll: true }); } catch (err) {}
+      steadyUsed('screen_parts', 'jumped', x.name);
+    });
+    li.appendChild(b);
+    list.appendChild(li);
+  });
+  p.appendChild(list);
+  var first = /** @type {HTMLElement | null} */ (list.querySelector('button'));
+  if (first) first.focus();
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  var p = $('steadyPanel');
+  if (!p) return;
+  e.preventDefault();
+  e.stopPropagation();
+  var btn = /** @type {HTMLElement | null} */ (document.querySelector('.steady-btn[aria-expanded="true"]'));
+  steadyPanelClose();
+  if (btn) btn.focus();
+}, true);
+
 /* menu_type_find: type in the open menu to find a screen. While the menu is open over the page, or
    has the cursor, letters typed narrow it to the screens whose names have them; Enter opens the
    first, Escape (or emptying it) gives the menu back as it was. */
@@ -6014,9 +6146,6 @@ function steadyMenuDraw() {
 /** @param {{a: HTMLAnchorElement, name: string, group: string}} r */
 function steadyMenuGo(r) {
   var href = r.a.getAttribute('href') || '';
-  // The box empties with the list, so the menu opened again starts clean.
-  var box = steadyMenuInput();
-  if (box) box.value = '';
   STEADY_MENU.q = '';
   steadyMenuDraw();
   // Opened from the menu, as a press on its row would be (where_menu, `rouh/first_clear.py`).
@@ -6129,6 +6258,7 @@ function steadySoon() {
   if (STEADY_TICK || !STEADY.on.length) return;
   STEADY_TICK = window.setTimeout(function () {
     STEADY_TICK = 0;
+    try { steadyHeads(); } catch (err) {}
     try { steadyLocal(); } catch (err) {}
     try { steadyMenuHint(); } catch (err) {}
   }, 250);
@@ -6139,7 +6269,7 @@ if (STEADY.on.length && window.MutationObserver) {
     for (var i = 0; i < list.length; i++) {
       var t = list[i].target;
       // Its own words, put in or taken out, are not a change to answer.
-      if (t instanceof Element && t.closest('.steady-local, .steady-quick, #steadyMenuFind, #steadyMenuHint, .ease-bubble')) continue;
+      if (t instanceof Element && t.closest('.steady-head, .steady-panel, .steady-local, .steady-quick, #steadyMenuFind, #steadyMenuHint, .ease-bubble')) continue;
       if (t instanceof Element && (t.id === 'sbGo' || t.id === 'tasksPanel') && Array.prototype.every.call(list[i].addedNodes, function (/** @type {Node} */ a) {
         return a instanceof Element && (a.id === 'steadyMenuHint' || a.id === 'steadyMenuFind');
       }) && Array.prototype.every.call(list[i].removedNodes, function (/** @type {Node} */ a) {
@@ -6157,6 +6287,7 @@ addrWhenShown(function (want, canvas, name) {
   var changed = canvas !== STEADY_HERE.canvas;
   STEADY_HERE = { canvas: canvas, name: name };
   var fromMenu = Date.now() - CLEAR_MENU_AT < 2500;
+  if (changed) steadyPanelClose();
   window.setTimeout(function () {
     try { steadyQuicker(fromMenu, changed); } catch (err) {}
     steadySoon();
