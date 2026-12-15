@@ -280,6 +280,8 @@ NAV_KEYS = {"place", "order", "opens", "row", "press", "controls", "class", "mar
 #: `under`: a link of Anatomy's that stands inside one of Anatomy's groups in the navigation, drawn
 #: indented right after that group's link (Petar, 21 November 2026: "move synapse to anatomy >
 #: behavior"). Only a plain link of the `machine` group may have one, and its value is the group's id.
+#: Synapse left Behaviour for the top of Knowledge on 15 December 2026 (Petar: "this memory item
+#: I don't think should be there"), so no gene uses it now; the key stays for the next that needs it.
 #: What a link may be drawn as, in its own place and instead of one link of its own: `anatomy`
 #: is Anatomy's groups (`ANATOMY`), each with its glyph and opening its page. Petar, 14
 #: October 2026 (fr_d9e20791f108): "all the 5 groups under anatomy should be in the navigation

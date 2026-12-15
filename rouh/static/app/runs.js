@@ -19302,11 +19302,13 @@ window.RouhSynapseHost = {
     ADDR.forChat = id;
     send({ type: 'open_chat', id: id });
     if (!narrow()) { chatIsWanted(); return; }
-    // On a phone the dataset stays on the screen: the chat is opened in the
+    // On a phone Memory stays on the screen, its overview as much as a dataset
+    // (the overview used to give way to the chat, a page the press never asked
+    // for, Petar, 15 December 2026): the chat is opened in the
     // other pane, a press away, unless the press was for the chat itself.
     if (show) return;
     [250, 900].forEach(function (ms) {
-      setTimeout(function () { if (synapseViewing() && SYNAPSE.ds) setPane('canvas'); }, ms);
+      setTimeout(function () { if (synapseViewing()) setPane('canvas'); }, ms);
     });
   },
   activeChat: function () { return (CHATS && CHATS.active) || ''; },
@@ -19318,9 +19320,10 @@ window.RouhSynapseHost = {
 (function () {
   var row = $('synapseRow');
   if (row) {
-    row.addEventListener('click', function () {
-      if (synapseViewing() && !SYNAPSE.ds) synapseClose(); else synapseOpen('');
-    });
+    // A link in the menu always opens its page: pressed while Memory is already open it stays
+    // open, rather than closing it and showing whatever was under it (Petar, 15 December 2026:
+    // "where you tap it, it actually goes to random page"). The layer's own close button closes it.
+    row.addEventListener('click', function () { synapseOpen(''); });
   }
   var x = $('synClose');
   if (x) x.addEventListener('click', synapseClose);
