@@ -68,7 +68,19 @@ textarea.th-in { resize: vertical; }
 .th-when { font-variant-numeric: tabular-nums; }
 .th-status { font-size: 11.5px; font-weight: 650; padding: 0 8px; border-radius: 999px; background: var(--line-soft); }
 .th-status-developed { color: var(--good); }
-.th-words { margin: 0; font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.th-words { margin: 0; font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
+.th-words.th-plain { white-space: pre-wrap; }
+/* Its words as Markdown (`words` in thoughtspage.js): paragraphs, bold headings, lists. */
+.th-md > :first-child { margin-top: 0; }
+.th-md > :last-child { margin-bottom: 0; }
+.th-md p { margin: 0 0 .75em; }
+.th-md h3, .th-md h4, .th-md h5, .th-md h6 { margin: 1.1em 0 .4em; font-size: 1em; font-weight: 700; line-height: 1.4; }
+.th-md ul, .th-md ol { margin: 0 0 .75em; padding-left: 1.4em; }
+.th-md li + li { margin-top: .2em; }
+.th-md hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
+.th-md a { color: var(--accent); }
+.th-md .md-table, .th-md table { display: block; max-width: 100%; overflow-x: auto; }
+.th-md pre { max-width: 100%; overflow-x: auto; }
 
 /* Where a line of thinking came from, and where it went. */
 .th-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
@@ -126,6 +138,11 @@ textarea.th-in { resize: vertical; }
 .th-empty-p { margin: 0 auto; max-width: 52ch; color: var(--dim); font-size: 14px; line-height: 1.5; }
 
 @media (max-width: 560px) {
+  /* The list reads to the foot of the screen: the layer is not lifted off the
+     home indicator, as other layers are; the list's own end is, so the last
+     words can still be scrolled clear of it. */
+  .th-view.canvas-layer { bottom: 0; }
+  .th-body { padding-bottom: calc(48px + var(--sa-b, env(safe-area-inset-bottom, 0px))); }
   .th-new { grid-template-columns: minmax(0, 1fr); }
   .th-new .th-primary.ctl { min-height: 42px; }
   .th-card, .th-card-big { padding: 12px; }

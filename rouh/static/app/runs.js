@@ -20418,6 +20418,8 @@ window.RouhThoughtsHost = {
   close: thoughtsClose,
   focus: function (id) { thoughtsOpen(id); },
   go: function (href) { return goToAddress(href); },
+  // A thought's words are drawn as the Markdown they are written in.
+  markdown: function (text) { return renderMarkdown(text); },
   counted: function (kept) {
     THOUGHTS.kept = kept;
     thoughtsRow();

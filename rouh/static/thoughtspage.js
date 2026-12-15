@@ -31,7 +31,10 @@
             q: '', tag: '', archived: false,
             // The thought being edited or followed up, and what is half written in it.
             editing: '', following: '', flash: '', busy: '', said: '',
-            draft: '', searchTimer: 0 };
+            draft: '', searchTimer: 0,
+            // Whether a finger is on the list, when it last moved, and a
+            // drawing waiting for it to stop (`draw`).
+            touching: false, scrolledAt: 0, drawLater: 0, refocus: false };
 
   function host() { return window.RouhThoughtsHost || {}; }
   function $(id) { return document.getElementById(id); }
@@ -409,6 +412,19 @@
 
   /* ---- one thought ---- */
 
+  // A thought's words as the Markdown they are written in: a model's answer
+  // kept as a thought has its bold headings and lists, which came out with
+  // their asterisks until 15 December 2026. Rouh's own renderer, borrowed
+  // from the page (`renderMarkdown`, which escapes everything first); plain
+  // text, as it was, if the page has not lent it.
+  function words(text) {
+    var md = host().markdown;
+    if (!md) { return el('p', 'th-words th-plain', text); }
+    var d = el('div', 'th-words th-md');
+    d.innerHTML = md(text || '');
+    return d;
+  }
+
   function card(t, big) {
     var id = String(t.id);
     var li = el('li', 'th-card' + (t.status === 'developed' ? ' is-developed' : '') +
@@ -468,7 +484,7 @@
     if (T.editing === id) {
       li.appendChild(editForm(t));
     } else {
-      li.appendChild(el('p', 'th-words', t.words));
+      li.appendChild(words(t.words));
       if ((t.tags || []).length) { li.appendChild(chips(t.tags)); }
       var enr = enrichedPart(t, big);
       if (enr) { li.appendChild(enr); }
@@ -599,26 +615,47 @@
     T.refocus = false;
   }
 
+  /* The page is drawn whole, off the screen, and put in place in one step,
+     and only when it says something the screen does not already say. Every
+     time the phone's connection to Rouh comes back the server says how many
+     thoughts there are (`runtime.py`), which reads the list again; until
+     15 December 2026 that threw every card away and drew it again, even
+     unchanged, and an iPhone doing it in the middle of a scroll left whole
+     parts of the list unpainted, black, until the next touch ("Sometimes as
+     I scroll the content gets cut off"). A change that does arrive while a
+     finger or the scroll's glide is moving the list waits for it to stop. */
+  var SETTLE_MS = 350;
+  function scrolling() {
+    return T.touching || Date.now() - (T.scrolledAt || 0) < SETTLE_MS;
+  }
   function draw() {
     var body = $('thoughtsBody');
     var meta = $('thoughtsMeta');
     if (!body) { return; }
-    var active = document.activeElement;
-    T.refocus = !!(active && active.classList && active.classList.contains('th-search') && body.contains(active));
-    var scroll = body.scrollTop;
+    clearTimeout(T.drawLater);
     body.setAttribute('aria-busy', T.loading ? 'true' : 'false');
-    body.textContent = '';
     var d = T.data;
-    var page = el('div', 'th-page');
-    body.appendChild(page);
     if (meta) {
       var c = d && d.counts;
       meta.textContent = c ? counted(c.kept, 'thought', 'thoughts') + ' kept' +
         (c.developed ? ', ' + c.developed + ' developed' : '') : '';
     }
+    var page = el('div', 'th-page');
+    fill(page, d);
+    var shown = body.childElementCount === 1 ? body.firstElementChild : null;
+    if (shown && shown.outerHTML === page.outerHTML) { return; }
+    if (shown && scrolling()) {
+      T.drawLater = setTimeout(draw, SETTLE_MS);
+      return;
+    }
+    var active = document.activeElement;
+    T.refocus = !!(active && active.classList && active.classList.contains('th-search') && body.contains(active));
+    var scroll = body.scrollTop;
+    body.replaceChildren(page);
+  }
+  function fill(page, d) {
     if (T.focus) {
       drawOne(page);
-      body.scrollTop = scroll;
       return;
     }
     if (!T.archived) { page.appendChild(composer()); }
@@ -629,8 +666,6 @@
     if (T.error) { page.appendChild(el('p', 'th-error', T.error)); }
     if (!d) {
       if (T.loading) { page.appendChild(el('p', 'th-loading', 'Reading your thoughts…')); }
-      body.scrollTop = scroll;
-      refocus();
       return;
     }
     var list = d.thoughts || [];
@@ -653,8 +688,6 @@
           'with when and how it came.'));
       }
       page.appendChild(none);
-      body.scrollTop = scroll;
-      refocus();
       return;
     }
     var month = '';
@@ -675,8 +708,6 @@
       }
       ul.appendChild(card(t));
     });
-    body.scrollTop = scroll;
-    refocus();
   }
 
   // One thought on its own page: the whole of it, its enriched version as a
@@ -760,6 +791,16 @@
 
   window.RouhThoughts = { shown: shown, hidden: hidden, moved: moved, flash: flash, find: find,
                           reload: function () { return load(); } };
+
+  var list = $('thoughtsBody');
+  if (list) {
+    var moving = function () { T.scrolledAt = Date.now(); };
+    list.addEventListener('scroll', moving, { passive: true });
+    list.addEventListener('touchstart', function () { T.touching = true; moving(); }, { passive: true });
+    ['touchend', 'touchcancel'].forEach(function (k) {
+      list.addEventListener(k, function () { T.touching = false; moving(); }, { passive: true });
+    });
+  }
 
   var x = $('thoughtsClose');
   if (x) { x.addEventListener('click', function () { if (host().close) { host().close(); } }); }
