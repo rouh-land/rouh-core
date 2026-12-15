@@ -18410,6 +18410,22 @@
     "line": "Let runs use the Mac Rouh runs on"
    }
   },
+  "d-pool-usage": {
+   "at": [
+    "#evolutionBody .pool-usage-line > button",
+    "#evolutionBody .pool-usage .one-actions > button"
+   ],
+   "own_name": true,
+   "name": "Share how much you use the Pool's genes",
+   "say": "Your one answer to whether your Rouh sends the Gene Pool, once a day, rough figures of how much you use each gene you got from it or gave to it, and how you marked it. They carry your Rouh's name in the Pool; your own name, words and work never go. Nothing is sent until you say yes, and this changes it either way, at once.",
+   "line": "Whether the Pool gets your usage figures",
+   "area": "pages",
+   "where": "on the Gene Pool page",
+   "first": {
+    "say": "Your one answer to whether your Rouh sends the Gene Pool, once a day, rough figures of how much you use each gene you got from it or gave to it, and how you marked it. They carry your Rouh's name in the Pool; your own name, words and work never go. Nothing is sent until you say yes, and this changes it either way, at once.",
+    "line": "Whether the Pool gets your usage figures"
+   }
+  },
   "d-pm-builders": {
    "at": [
     "#pmBuilders > summary"
