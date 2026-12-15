@@ -1,7 +1,7 @@
 {
   "id": "control",
   "name": "History",
-  "title": "Every group in Active, active now and taken out, and the old map until 12 January 2027",
+  "title": "Every group in Active, active now and taken out",
   "aliases": [
     "history",
     "control room",
@@ -10,7 +10,6 @@
     "done",
     "dropped",
     "taken out",
-    "old map",
     "in flight",
     "where i left off"
   ],
@@ -37,14 +36,10 @@
       "task",
       "app_state"
     ],
-    "jobs": [
-      "the Control Room's nightly naming, on Clockwork (control_room_names)"
-    ],
-    "remove": "Delete rouh/controlslots.py, rouh/models/controlroom.py (with a migration dropping control_slot and control_item), rouh/static/app/controlslots.js and controlslots.css, the Control room section in index.html, rouh/controlroom.py, rouh/web/control.py, controlroom.js/.css, its server job in rouh/runtime.py and this manifest."
+    "jobs": [],
+    "remove": "Delete rouh/controlslots.py, rouh/models/controlroom.py (with a migration dropping control_slot and control_item), rouh/static/app/controlslots.js and controlslots.css, the Control room section in index.html, rouh/web/control.py, controlroom.js/.css and this manifest."
   },
   "uses": {
-    "jobs": [
-      "control_room_names"
-    ]
+    "jobs": []
   }
 }

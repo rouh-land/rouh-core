@@ -8,11 +8,11 @@ him when there is no internet. This is phase one of that plan, the part Rouh rec
   here in parts (`PARTS`) and fetched one part at a time, so a part that fails costs that part
   and nothing else. Petar said what it holds, 12 October 2026, and it is the same on the laptop
   and the phone: the calendar a month either side of today, thirty days of both inboxes, every
-  chat of the last two weeks whole with all its forks, every task the Control Room ranks above
-  its quiet edge whole (and every pinned one), the decisions, and the contacts. A device short
+  chat of the last two weeks whole with all its forks, every task in Active (the Control room's
+  groups) whole, and every pinned one, the decisions, and the contacts. A device short
   of room leaves out the last kinds first, in his order (app/offline.js). What is in it is read
   through the code that already reads it for the page and the tools: the task rows and their
-  notes (`steps`), the Control Room's own score (`controlroom.room`), the decisions
+  notes (`steps`), Active's groups (`controlslots.state`), the decisions
   (`decisions.listing`), the calendar and both inboxes (`google_api` over Rouh's own connection
   and the person's read-only mailboxes, `inboxes`), the contacts (`synapse.contacts`) and the
   chats with their cards (`artifacts`). Clockwork, the goals and the quests are kept as their
@@ -149,13 +149,12 @@ def _root() -> Path:
 
 
 def pack_tasks(who) -> dict:
-    """Every task's row; the whole of every task the Control Room ranks above quiet.
+    """Every task's row; the whole of every task in Active, and every pinned one.
 
     Every task is listed with its name, its status and its project, so the task browser and
     the Offline page can say what is there with no connection. The ones the device keeps whole
-    are the tasks of every cluster the Control Room draws larger than its quiet edge
-    (`controlroom.room`, its own score, read afresh every time the copy is made), and every
-    pinned task whatever its cluster. Whole is the task's notes (its AGENTS.md first), every
+    are the tasks in Active (`_ranked`, read afresh every time the copy is made), and every
+    pinned task. Whole is the task's notes (its AGENTS.md first), every
     step with its own notes and its page's words, and what the device reads to open each of
     them on the canvas (`pages`, the built pages of the task and its steps), whose pictures and
     styles come inside each page (`pages.with_files`).
@@ -200,29 +199,25 @@ def pack_tasks(who) -> dict:
 
 
 def _ranked(who) -> tuple[dict[str, dict], str]:
-    """The tasks of every Control Room cluster above its quiet edge, by folder.
+    """The tasks in Active (the Control room's groups at the top of the left column), by folder.
 
-    Read with `remember=False`: the copy being made is not him looking at the room, so it moves
-    neither "since you last looked" nor a card's size."""
-    from urllib.parse import unquote
-
-    from . import controlroom
+    Until 15 December 2026 these were the tasks of the old map's clusters above its quiet edge; the
+    map was taken out on the owner's word ("I removed control room. We shouldn't have that feature
+    anymore. If anything is left, delete it."), and what he keeps going now is what is in Active."""
+    from . import controlslots
 
     try:
-        got = controlroom.room(who, remember=False)
+        got = controlslots.state(who)
     except Exception as exc:  # noqa: BLE001 - the pinned tasks still come
-        log.exception("offline: the Control Room could not be read")
-        return {}, f"The Control Room could not be read, so only pinned tasks are whole: {exc}"
+        log.exception("offline: Active could not be read")
+        return {}, f"Active could not be read, so only pinned tasks are whole: {exc}"
     out: dict[str, dict] = {}
-    for cluster in got.get("clusters") or []:
-        size = str(cluster.get("size") or "")
-        if size in ("", "quiet"):
-            continue
-        for task in cluster.get("tasks") or []:
-            href = str(task.get("href") or "")
-            if href.startswith("/task/"):
-                out.setdefault(unquote(href[len("/task/"):]).strip("/"),
-                               {"cluster": str(cluster.get("name") or ""), "size": size})
+    for slot in got.get("slots") or []:
+        name = " ".join(x for x in (str(slot.get("emoji") or ""), str(slot.get("word") or "")) if x) or "Active"
+        for item in slot.get("items") or []:
+            folder = str(item.get("folder") or "").strip("/")
+            if item.get("kind") == "task" and folder:
+                out.setdefault(folder, {"cluster": name, "size": "active"})
     return out, ""
 
 

@@ -1121,13 +1121,13 @@
   },
   "control": {
    "files": [
-    "rouh/controlroom.py",
     "rouh/one_thing.py",
     "rouh/web/control.py",
     "rouh/static/controlroom.*",
     "rouh/controlslots.py",
     "rouh/models/controlroom.py",
     "rouh/migrations/0313_control_room.py",
+    "rouh/migrations/0315_old_map_gone.py",
     "rouh/static/app/controlslots.js",
     "rouh/static/controlslots.css",
     "rouh/templates/rouh/_control_room.html",

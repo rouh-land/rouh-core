@@ -1454,8 +1454,8 @@ function when(t) {
 
 var HIST = { q: '', show: 'all' };
 
-/** History: every slot, in the room now and taken out, newest first. @param {HTMLElement} host @param {() => void} showMap */
-function drawHistory(host, showMap) {
+/** History: every slot, in the room now and taken out, newest first. @param {HTMLElement} host */
+function drawHistory(host) {
   host.textContent = '';
   var wrap = el('div', 'crh');
   var inRoom = ROOM.slots.length, out = ROOM.history.length;
@@ -1477,7 +1477,7 @@ function drawHistory(host, showMap) {
     var b = el('button', 'crh-segb', p[1]);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(HIST.show === p[0]));
-    b.addEventListener('click', function () { HIST.show = p[0]; drawHistory(host, showMap); });
+    b.addEventListener('click', function () { HIST.show = p[0]; drawHistory(host); });
     seg.appendChild(b);
   });
   tools.appendChild(seg);
@@ -1536,13 +1536,6 @@ function drawHistory(host, showMap) {
   }
   q.addEventListener('input', function () { HIST.q = q.value; fill(); });
   fill();
-  var foot = el('div', 'crh-foot');
-  foot.appendChild(el('p', null, 'The old map of clusters, which was the Control room until 12 December 2026, stays here until 12 January 2027.'));
-  var map = el('button', 'ctl small', 'Open the old map');
-  map.type = 'button';
-  map.addEventListener('click', function () { showMap(); });
-  foot.appendChild(map);
-  wrap.appendChild(foot);
   host.appendChild(wrap);
 }
 

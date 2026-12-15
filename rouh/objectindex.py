@@ -397,8 +397,8 @@ def project_colors(tree, picked: dict[str, str] | None = None) -> dict[str, str]
     hand in Manage projects (`project.color`) when there is one, and otherwise
     the one its place in its column gives it, from `PALETTE`. Each is a name
     from `PALETTE` or `#rrggbb`, the two forms `_coloured` lets through. This
-    is the one place a project's colour is worked out, so the task browser and
-    the Control Room (`rouh/controlroom.py`) always draw a project the same.
+    is the one place a project's colour is worked out, so everything that
+    draws a project draws it the same.
     A column (Work, Personal) has none, and is not in it."""
     if picked is None:
         picked = {}

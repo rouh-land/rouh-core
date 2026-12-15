@@ -4,9 +4,9 @@ Petar, 29 September 2026, by voice: there are far too many tasks and subtasks,
 and the Control Room flooded him, so from 30 September the room showed only
 what he pinned. On 9 October 2026 he turned that down - his work moves too
 fast to pin - and the room became a map of clusters sized by what he does
-(`controlroom.py`). A pin is still his, everywhere it was, and on the map it
-lifts the cluster its task is in a little (`controlroom.PIN_BOOST`), never so
-much that it overrides everything else or keeps a quiet cluster on the map.
+(`controlroom.py`), and that map was taken out on 15 December 2026 ("I removed
+control room. We shouldn't have that feature anymore."). A pin is still his,
+everywhere it was: the rail's Pinned section, and a whole task in the offline copy.
 
 **A pin is the `pinned` mark every task row already has** (`owning.pin`), the
 one the rail's Pinned section is drawn from, so pinning 19 from the Control

@@ -91,7 +91,6 @@ WHOLE_LISTS: dict[str, tuple[str, ...]] = {
     "/api/quests": ("questspage.js",),
     "/api/thoughts": ("thoughtspage.js",),
     "/api/incubator": ("incubatorpage.js",),
-    "/api/control": ("controlroom.js",),
     "/api/settings/genes": ("genespage.js",),
     "/api/watch": ("watchlistpage.js",),
     "/api/notifications": ("noticespage.js",),

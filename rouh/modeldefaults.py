@@ -659,12 +659,6 @@ USES: tuple[Use, ...] = (
     Use("action_ask", "Goals and the brief", "Questions about something you have to do",
         "Answers a question you ask on an action's page, in place, from what Rouh knows of the "
         "action and the work it holds up.", purposes=("action_ask",)),
-    # Petar, 9 October 2026: the Control Room's clusters are named, and their headlines
-    # written, by a model of their own (`rouh/clusters.py`). Never at the moment the room opens: a pass
-    # after it, and each night, so the room always opens on what was written last.
-    Use("control_room", "Control Room", "Cluster names and headlines",
-        "Names each cluster on the Control Room's map, decides which groups are one piece of "
-        "work, and writes each card's headline and key numbers.", purposes=("control_room",)),
     # Petar, the evening of 18 October 2026: "No exceptions", Synapse included. Its lab picked
     # its own models per dataset until then (`rouh/synapse/numbers.py`); now each model job is a
     # use here. Its embeddings are not: a dataset's vectors are all one embedding model's, and a

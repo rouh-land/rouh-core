@@ -144,7 +144,7 @@ def opened(rel: str, root=None) -> None:
 
     What lets the Control Room say "You haven't opened it yet" about a page
     Rouh made, and offer Read for it, only when that is so
-    (`controlroom._results`). A path that is not a page inside an object's
+    (the old map's `_results`, taken out on 15 December 2026). A path that is not a page inside an object's
     folder is not written down, like everywhere else here.
     """
     from .models import PagePlace

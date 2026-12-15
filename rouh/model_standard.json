@@ -1276,24 +1276,6 @@
         ]
       }
     },
-    "control_room": {
-      "tier": "smart",
-      "why": "Names the Control Room's clusters and writes their headlines, which you read.",
-      "order": {
-        "cheaper": [
-          "openai",
-          "anthropic",
-          "google",
-          "xai"
-        ],
-        "smart": [
-          "anthropic",
-          "openai",
-          "google",
-          "xai"
-        ]
-      }
-    },
     "synapse_helper": {
       "tier": "cheaper",
       "why": "Many small reading jobs on every item Synapse keeps: they have to be cheap.",

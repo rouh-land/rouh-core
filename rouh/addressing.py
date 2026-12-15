@@ -224,8 +224,8 @@ GOALS = "/goals"
 FEEDBACK = "/feedback"
 FEEDBACK_MINE = "/feedback/mine"
 GENE_THERAPY_OLD = "/gene-therapy"
-#: The Control Room (`rouh/controlroom.py`): the foundational work in flight,
-#: and where each piece stands. A place like the two
+#: History (`controlroom.js`, `rouh/controlslots.py`): every group of Active, in it
+#: now and taken out. A place like the two
 #: above: every line on it has an address of its own, and it is none of them.
 CONTROL = "/control"
 #: Synapse's lab (`rouh/synapse/`): its homepage at `/synapse`, and one

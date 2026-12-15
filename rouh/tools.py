@@ -1369,7 +1369,7 @@ class ToolRegistry:
             "cases (the part after # names the step: #approval-2 is the second decision "
             "the case asked for), the mail approvals, decisions, tasks and their steps "
             "and files, projects, chats, runs, cards, workspace pages and public links, "
-            "reminders, goals, quests, the Control Room, the brief and Synapse. Give the "
+            "reminders, goals, quests, History (the groups of Active), the brief and Synapse. Give the "
             "address whole, with its # part. A kind of page it cannot read yet is said "
             "to be not supported yet: say so in one sentence and never guess what the "
             "page shows.",
@@ -1494,9 +1494,8 @@ class ToolRegistry:
             "pin",
             "Pin a task or a step, unpin one, or say what is pinned, because they have "
             "just asked: 'pin 58', 'prioritise 62 dash 18', 'unpin 19', 'pin this', "
-            "'what have I pinned'. The Control Room is a map of clusters sized by what "
-            "they do; a pin lifts the cluster it is in a little, and never keeps it on "
-            "the map by itself.\n\n"
+            "'what have I pinned'. A pin marks the task in the rail's Pinned section and "
+            "keeps it whole in the offline copy.\n\n"
             "A pin is on exactly the one thing named, at any depth: a task (58), a step "
             "(62-18), or a step inside a step (19-4-1). Pinning a step never needs its "
             "task pinned, and unpinning a task never unpins a step pinned inside it, so "
@@ -1773,7 +1772,7 @@ class ToolRegistry:
             "the heartbeat's wake-up check (which may also be 'off') and decision, code runs, Codex "
             "runs, the nightly runs, background workers, run summaries, "
             "helpers, Ask AI and page comments, source checks, the gene log, mail cases, Slack, "
-            "goals, the morning brief, meetings and the Control Room. The mode moves only what "
+            "goals, the morning brief and meetings. The mode moves only what "
             "nobody set by hand: a locked use keeps its own. Nobody picks how deeply a model "
             "thinks: each model comes with its own level, from its benchmarks. "
             "There are two boxes, each with its own Auto toggle: 'tiers' (the two tiers, the "
@@ -15331,8 +15330,7 @@ class ToolRegistry:
         return ""
 
     async def _pin(self, args, emit):
-        """Pin, unpin, or list the pins, which lift their clusters a little on the
-        Control Room's map (`rouh/pinning.py`, `controlroom.PIN_BOOST`). Every tab is told at once, so the room, the rail's
+        """Pin, unpin, or list the pins (`rouh/pinning.py`). Every tab is told at once, so the rail's
         Pinned section and the task browser all draw the pin as it now is."""
         from . import pinning
         from .runtime import Hub, _announce_workspace, announce_objects, task_list

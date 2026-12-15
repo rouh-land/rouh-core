@@ -292,7 +292,7 @@ async def _route(tools, who, path: str, query: dict, fragment: str) -> Got | Non
     if found:
         return await _testing_run(tools, who, int(found.group(1)))
     if path.rstrip("/") == addressing.CONTROL:
-        return await _api(who, "/api/control", "control", title="the Control Room")
+        return await _api(who, "/api/control/slots", "control", title="History, every group of Active")
     if path.rstrip("/") == addressing.BRIEF:
         return await _api(who, "/api/brief", "brief", title="today's brief")
     if path.rstrip("/") == addressing.BRIEF + "/past":

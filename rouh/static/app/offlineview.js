@@ -173,7 +173,7 @@ function statusCard() {
   var left = KINDS.filter(function (k) { return (OFF.meta.parts[k.id] || {}).left; });
   card.appendChild(el('p', 'off-line', 'This ' + OFF.device.name + ' keeps a copy for when there is no '
     + 'connection: the calendar a month either side of today, thirty days of email, two weeks of chats with all '
-    + 'their forks, every task the old map ranks above quiet but not the archived ones, the decisions, and '
+    + 'their forks, every task in Active and every pinned one, but not the archived ones, the decisions, and '
     + 'all of Clockwork (Schedule), the goals and the quests. It is made only when you press Make the copy now.'));
   var last = el('p', 'off-line off-last');
   if (OFF.refreshing) {
@@ -401,8 +401,8 @@ function tasksTab() {
   browse.addEventListener('click', function () { offlineClose(); goToAddress('/tasks'); });
   acts.appendChild(browse);
   var whole = tasks.filter(function (x) { return x.whole; }).length;
-  acts.appendChild(el('span', 'off-hint', whole + ' of ' + tasks.length + ' tasks whole on this device: every one the '
-    + 'old map ranks above quiet, and every pinned one.'));
+  acts.appendChild(el('span', 'off-hint', whole + ' of ' + tasks.length + ' tasks whole on this device: every one in '
+    + 'Active, and every pinned one.'));
   wrap.appendChild(acts);
   if (part.why) wrap.appendChild(el('p', 'off-hint', part.why));
   if (OFFV.composing) wrap.appendChild(newTaskForm());
@@ -456,7 +456,7 @@ function taskOne(t) {
   wrap.appendChild(el('p', 'off-line', [t.project, t.status, t.said].filter(Boolean).join(' · ')));
   if (!t.whole) {
     wrap.appendChild(empty('Not available offline. Only its name, status and project are on this device: it is '
-      + 'not in a cluster of the old map above quiet, and it is not pinned.'));
+      + 'not in Active, and it is not pinned.'));
     return wrap;
   }
   var acts = el('div', 'off-acts');
@@ -464,7 +464,7 @@ function taskOne(t) {
   open.type = 'button';
   open.addEventListener('click', function () { offlineClose(); goToAddress('/task/' + t.rel); });
   acts.appendChild(open);
-  if (t.cluster) acts.appendChild(el('span', 'off-hint', 'In the old map’s ' + t.cluster + ' (' + t.size + ')'));
+  if (t.cluster) acts.appendChild(el('span', 'off-hint', 'In Active: ' + t.cluster));
   wrap.appendChild(acts);
   var where = (t.number != null ? t.number + '. ' : '') + t.name;
   (t.notes || []).forEach(function (n) { wrap.appendChild(noteBlock(n, where)); });

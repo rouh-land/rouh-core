@@ -757,7 +757,7 @@ function pageHref(rel) { return '/workspace/' + relPath(rel); }
 function warmTasks(part, room, before) {
   // An archived task is not kept, nor an archived step of a live one (the server leaves them out too).
   var tasks = ((part && part.tasks) || []).filter(function (t) { return t.whole && !t.archived; });
-  var urls = [framed('/workspace/'), '/api/workspace/index', '/api/control', '/api/decisions'];
+  var urls = [framed('/workspace/'), '/api/workspace/index', '/api/decisions'];
   var was = OFF.meta.warmed || {};
   var now = {};
   // What was kept before this copy began: the part's record is made new before its pages are

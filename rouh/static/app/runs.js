@@ -6452,13 +6452,13 @@ function canvasLost(at, got) {
   body.className = 'tasks-body blocks';
   body.textContent = '';
   var box = el('div', 'lost');
-  // No connection, and the page is not in this device's copy: a task outside the Control
-  // Room's active clusters, or one never opened since the copy was made (app/offline.js).
+  // No connection, and the page is not in this device's copy: a task not in Active
+  // and not pinned, or one never opened since the copy was made (app/offline.js).
   var away = !status && window.RouhOffline && !window.RouhOffline.online();
   if (away) {
     box.appendChild(el('h2', null, 'Not available offline'));
-    box.appendChild(el('p', 'lost-why', 'This page is not in this device’s copy. The copy keeps every task the '
-      + 'old map ranks above quiet, and every pinned one, whole; this one opens again once you are back online.'));
+    box.appendChild(el('p', 'lost-why', 'This page is not in this device’s copy. The copy keeps every task in '
+      + 'Active, and every pinned one, whole; this one opens again once you are back online.'));
   }
   if (!away) box.appendChild(el('h2', null, status === 404
     ? 'That page is not here any more'
@@ -19187,12 +19187,10 @@ function goalsSave(e) {
 
 /* ---------------------------------------------------------------- control
 
-   The Control Room, at `/control` (`rouh/controlroom.py`): the map of what
-   is on Petar's mind, drawn by `controlroom.js`, which reads `/api/control` and
-   keeps nothing of its own. This is only the layer's side of it: opening
-   and closing it like any other page on the canvas, its row in the
-   sidebar and its address. It reads the work once, when it is opened, and
-   is never told to read again (Petar, 1 October 2026). It only reads; every line on it opens its own page. */
+   History, at `/control`: every group of Active, in it now and taken out, drawn by
+   `controlroom.js` with `RouhRoom.drawHistory` (`app/controlslots.js`). The old map of clusters
+   that was here was taken out on 15 December 2026. This is only the layer's side of it: opening
+   and closing it like any other page on the canvas, its row in the sidebar and its address. */
 
 var CONTROL = { open: false };
 

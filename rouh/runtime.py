@@ -835,14 +835,6 @@ async def _nightly_refactor_ready() -> None:
         log.exception("the nightly refactoring run could not be scheduled; Rouh carries on without it")
 
 
-async def _control_room_names(who, trying: bool) -> str:
-    """The Control Room's nightly naming pass, at its time on the Reminders page
-    (`rouh/controlroom.py`): Opus 5.5 names the clusters and writes their headlines."""
-    from . import controlroom
-
-    return await controlroom.nightly(who, trying)
-
-
 async def _base_patch(who, trying: bool) -> str:
     """The nightly base patch check, at its time on Clockwork (`rouh/base_patches.py`): patch-level
     fixes to what every Rouh runs on, found here and built, checked and published by base.yml."""
@@ -896,25 +888,6 @@ async def _disk_cleanup_ready() -> None:
         log.exception("the nightly clean-up could not be scheduled; Rouh carries on without it")
 
 
-async def _control_room_ready() -> None:
-    """The install owner's nightly Control Room naming on their Reminders page. Once at
-    start-up; quiet when it is there already."""
-    from . import controlroom
-
-    def ready() -> bool:
-        owner = telegram.phone_owner(tenancy)
-        if owner is None:
-            return False
-        had = reminders.server_row(owner, controlroom.JOB) is not None
-        return controlroom.ensure(owner) is not None and not had
-
-    try:
-        if await asyncio.to_thread(ready):
-            timekeeper.clock.poke()
-    except Exception:
-        log.exception("the control room's nightly naming could not be scheduled; Rouh carries on without it")
-
-
 async def _synapse_nightly_ready() -> None:
     """Every person with a Synapse Master has the nightly row on their Reminders page, and the attempts
     table holds what task 85 already tried (`improvements.backfill`). Once at start-up; quiet when done."""
@@ -962,7 +935,6 @@ async def _own_work_ready(every: float = 600.0) -> None:
         await _nightly_feature_ready()
         # The nightly refactoring run at 03:00, after it (`rouh/nightly_refactor.py`).
         await _nightly_refactor_ready()
-        await _control_room_ready()
         await _base_patch_ready()
         # The nightly clean-up at 06:00 (`rouh/disk_cleanup.py`).
         await _disk_cleanup_ready()
@@ -1012,7 +984,6 @@ timekeeper = Timekeeper(
                  "synapse_dream": lambda who, trying: _synapse_dream(who, trying),
                  "nightly_feature": lambda who, trying: _nightly_feature(who, trying),
                  "nightly_refactor": lambda who, trying: _nightly_refactor(who, trying),
-                 "control_room_names": lambda who, trying: _control_room_names(who, trying),
                  "base_patch": lambda who, trying: _base_patch(who, trying),
                  "disk_cleanup": lambda who, trying: _disk_cleanup(who, trying)},
     changed=lambda: announce_chats())

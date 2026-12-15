@@ -103,7 +103,7 @@ WHAT: list[tuple[re.Pattern, str]] = [
         (r"^/api/decisions/\d", "a decision"),
         (r"^/api/decisions", "the decisions waiting on you"),
         (r"^/api/actions", "Your part"),
-        (r"^/api/control", "the Control Room"),
+        (r"^/api/control", "Active and History"),
         (r"^/api/comments", "comments"),
         (r"^/api/usage|^/api/spend", "usage and costs"),
         (r"^/api/job/", "a run"),

@@ -300,9 +300,6 @@ urlpatterns = [
     path("api/job/<str:job_id>", views.job_page),
     path("api/job/<str:job_id>/restart", views.job_restart),
     path("api/workspace/index", views.workspace_index),
-    # The Control Room: the work in flight, read only (`rouh/controlroom.py`).
-    path("api/control", control.control_room),
-    path("api/control/others", control.control_others),
     # The Control room's slots at the top of the left column (`rouh/controlslots.py`).
     path("api/control/slots", control.control_slots),
     # Synapse's lab: the new memory, its datasets and its debugger (`rouh/synapse/`).
