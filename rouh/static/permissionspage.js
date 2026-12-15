@@ -561,6 +561,7 @@
         var f = el('p', 'pm-fail', S.fail);
         var again = el('button', 'ctl small', 'Try again');
         again.type = 'button';
+        again.dataset.help = 'd-try-again';
         again.addEventListener('click', function () { S.fail = ''; draw(); load(); });
         f.appendChild(again);
         page.appendChild(f);
@@ -577,6 +578,7 @@
       var stale = el('p', 'pm-fail', 'This may be out of date: ' + S.fail);
       var retry = el('button', 'ctl small', 'Try again');
       retry.type = 'button';
+      retry.dataset.help = 'd-try-again';
       retry.addEventListener('click', function () { S.fail = ''; load(); });
       stale.appendChild(retry);
       page.appendChild(stale);

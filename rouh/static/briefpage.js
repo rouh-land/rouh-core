@@ -1140,10 +1140,12 @@
     var row = el('div', 'bf-pick-row');
     var go = el('button', 'bf-btn primary', fix.busy ? 'Making it again…' : 'Make it again');
     go.type = 'submit';
+    go.dataset.help = 'd-bf-fix-go';
     go.disabled = fix.busy;
     row.appendChild(go);
     var cancel = el('button', 'bf-btn', 'Cancel');
     cancel.type = 'button';
+    cancel.dataset.help = 'd-bf-fix-cancel';
     cancel.disabled = fix.busy;
     cancel.addEventListener('click', function () {
       EV.fix = null;
@@ -1586,6 +1588,7 @@
     if (ev.link) acts.appendChild(out(ev.link, 'bf-btn', 'Open in Google Calendar'));
     var close = el('button', 'bf-btn', 'Close');
     close.type = 'button';
+    close.dataset.help = 'd-bf-ev-close';
     close.addEventListener('click', evClose);
     acts.appendChild(close);
     box.appendChild(acts);
@@ -1858,6 +1861,7 @@
       var chase = el('button', 'bf-btn', open ? 'Hide the follow-up'
                                               : (one.chased ? 'Follow up again' : 'Draft a follow-up'));
       chase.type = 'button';
+      chase.dataset.help = 'd-bf-owed-draft';
       chase.setAttribute('aria-expanded', open ? 'true' : 'false');
       chase.addEventListener('click', function () {
         B.owed.open[one.key] = !open;
@@ -1867,10 +1871,12 @@
       acts.appendChild(chase);
       var came = el('button', 'bf-btn', 'It came');
       came.type = 'button';
+      came.dataset.help = 'd-bf-put-away';
       came.addEventListener('click', function () { owedPut(o, one, 'came', 'Marked as come: '); });
       acts.appendChild(came);
       var dismiss = el('button', 'bf-btn', 'Dismiss');
       dismiss.type = 'button';
+      dismiss.dataset.help = 'd-bf-put-away';
       dismiss.addEventListener('click', function () { owedPut(o, one, 'dismiss', 'Dismissed: '); });
       acts.appendChild(dismiss);
       li.appendChild(acts);
@@ -1985,6 +1991,7 @@
     var row = el('div', 'bf-pick-row');
     var send = el('button', 'bf-btn primary', 'Send');
     send.type = 'button';
+    send.dataset.help = 'd-bf-owed-send';
     var said = el('span', 'bf-note bf-nudge-said');
     said.setAttribute('role', 'status');
     send.addEventListener('click', function () { owedSend(o, one, text, send, said); });
@@ -2122,6 +2129,7 @@
       var acts = el('div', 'bf-ghost-acts');
       var none = el('button', 'bf-btn', 'Not recorded');
       none.type = 'button';
+      none.dataset.help = 'd-bf-put-away';
       none.title = 'It was not meant to be recorded: put it away';
       none.addEventListener('click', function () { noNotesPut(n, one); });
       acts.appendChild(none);
@@ -2229,6 +2237,7 @@
       acts.appendChild(open);
       var seen = el('button', 'bf-btn', 'Seen');
       seen.type = 'button';
+      seen.dataset.help = 'd-bf-put-away';
       seen.title = 'Put it away until somebody changes it again';
       seen.addEventListener('click', function () { othersPut(n, one); });
       acts.appendChild(seen);
@@ -2335,6 +2344,7 @@
         var add = el('button', 'bf-btn', tasks.length > 1 ? 'Add'
           : 'Add to task ' + picked.number + ' · ' + picked.title);
         add.type = 'button';
+        add.dataset.help = 'd-bf-shared-add';
         add.disabled = B.shared.busy === one.key;
         add.addEventListener('click', function () { sharedAdd(n, one, picked); });
         if (tasks.length > 1) {
@@ -2358,6 +2368,7 @@
       }
       var seen = el('button', 'bf-btn', 'Got it');
       seen.type = 'button';
+      seen.dataset.help = 'd-bf-put-away';
       seen.title = 'Put it away';
       seen.addEventListener('click', function () { sharedPut(n, one); });
       acts.appendChild(seen);
@@ -2479,6 +2490,7 @@
       acts.appendChild(open);
       var seen = el('button', 'bf-btn', 'Let it be');
       seen.type = 'button';
+      seen.dataset.help = 'd-bf-put-away';
       seen.title = 'Put it away';
       seen.addEventListener('click', function () { notOpenedPut(n, one); });
       acts.appendChild(seen);
@@ -2590,6 +2602,7 @@
       }
       var seen = el('button', 'bf-btn', 'Let it be');
       seen.type = 'button';
+      seen.dataset.help = 'd-bf-put-away';
       seen.title = 'Put it away';
       seen.addEventListener('click', function () { newCommentsPut(n, one); });
       acts.appendChild(seen);
@@ -2712,6 +2725,7 @@
       acts.appendChild(deck);
       var seen = el('button', 'bf-btn', 'Let it be');
       seen.type = 'button';
+      seen.dataset.help = 'd-bf-put-away';
       seen.title = 'Put it away until the deck changes again';
       seen.addEventListener('click', function () { talkDeckPut(n, one); });
       acts.appendChild(seen);
@@ -2816,6 +2830,7 @@
       acts.appendChild(task);
       var handed = el('button', 'bf-btn', 'Handed over');
       handed.type = 'button';
+      handed.dataset.help = 'd-bf-put-away';
       handed.title = 'It went another way, by email or in a meeting: put it away';
       handed.addEventListener('click', function () { notHandedPut(n, one); });
       acts.appendChild(handed);
@@ -2935,6 +2950,7 @@
       acts.appendChild(task);
       var done = el('button', 'bf-btn', 'Done');
       done.type = 'button';
+      done.dataset.help = 'd-bf-put-away';
       done.title = 'It was met, or nothing waits on it any more: put it away';
       done.addEventListener('click', function () { taskDatesPut(n, one); });
       acts.appendChild(done);
@@ -3050,6 +3066,7 @@
       acts.appendChild(open);
       var done = el('button', 'bf-btn', 'Mark as done');
       done.type = 'button';
+      done.dataset.help = 'd-bf-put-away';
       done.title = 'You kept it, or it is not needed any more: take it off this list (you can undo it)';
       done.addEventListener('click', function () { myWordPut(n, one); });
       acts.appendChild(done);
@@ -3163,6 +3180,7 @@
       acts.appendChild(open);
       var put = el('button', 'bf-btn', 'No answer needed');
       put.type = 'button';
+      put.dataset.help = 'd-bf-put-away';
       put.title = 'Takes it off this list only: the email stays in your inbox, and nobody is told (you can undo it)';
       put.addEventListener('click', function () { answerWaitingPut(n, one); });
       acts.appendChild(put);
@@ -3286,12 +3304,14 @@
       } else {
         var block = el('button', 'bf-btn', one.busy ? 'Blocking...' : 'Block it as out of office');
         block.type = 'button';
+        block.dataset.help = 'd-bf-flight-block';
         block.disabled = !!one.busy;
         block.title = 'Google declines new invitations for that time, with a short note';
         block.addEventListener('click', function () { flightOpenBlock(n, one); });
         acts.appendChild(block);
         var none = el('button', 'bf-btn', 'Not needed');
         none.type = 'button';
+        none.dataset.help = 'd-bf-put-away';
         none.title = 'Leave the main calendar as it is: put this line away';
         none.addEventListener('click', function () { flightOpenPut(n, one); });
         acts.appendChild(none);
@@ -3427,12 +3447,14 @@
         var acts = el('div', 'bf-ghost-acts');
         var add = el('button', 'bf-btn', one.busy ? 'Putting it in...' : 'Put it in my calendar');
         add.type = 'button';
+        add.dataset.help = 'd-bf-invite-add';
         add.disabled = !!one.busy;
         add.title = 'Adds it to your main calendar as the same meeting, so a later change from them finds it. Nobody is emailed.';
         add.addEventListener('click', function () { inviteMissingAdd(n, one); });
         acts.appendChild(add);
         var none = el('button', 'bf-btn', 'Not needed');
         none.type = 'button';
+        none.dataset.help = 'd-bf-put-away';
         none.title = 'Leave it out of the calendar: put this line away';
         none.addEventListener('click', function () { inviteMissingPut(n, one); });
         acts.appendChild(none);
@@ -3555,12 +3577,14 @@
         var acts = el('div', 'bf-ghost-acts');
         var add = el('button', 'bf-btn', one.busy ? 'Adding...' : 'Add a Meet link');
         add.type = 'button';
+        add.dataset.help = 'd-bf-meet-add';
         add.disabled = !!one.busy;
         add.title = 'Google adds a Meet link to the meeting and tells the guests';
         add.addEventListener('click', function () { noPlaceAdd(n, one); });
         acts.appendChild(add);
         var none = el('button', 'bf-btn', 'Not needed');
         none.type = 'button';
+        none.dataset.help = 'd-bf-put-away';
         none.title = 'Everybody knows where it is: put this line away';
         none.addEventListener('click', function () { noPlacePut(n, one); });
         acts.appendChild(none);
@@ -3688,6 +3712,7 @@
       [['accepted', 'Yes'], ['tentative', 'Maybe'], ['declined', 'No']].forEach(function (pair) {
         var b = el('button', 'bf-btn', pair[1]);
         b.type = 'button';
+        b.dataset.help = 'd-bf-answer-invite';
         b.disabled = !!B.notAnswered.busy;
         b.title = 'Answer ' + pair[1] + ' in your calendar; Google tells ' + (one.organiser || 'the organiser');
         b.addEventListener('click', function () { notAnsweredAnswer(n, one, pair[0], pair[1]); });
@@ -3695,6 +3720,7 @@
       });
       var later = el('button', 'bf-btn', 'Not now');
       later.type = 'button';
+      later.dataset.help = 'd-bf-put-away';
       later.disabled = !!B.notAnswered.busy;
       later.title = 'Put this line away without answering';
       later.addEventListener('click', function () { notAnsweredPut(n, one); });
@@ -3834,6 +3860,7 @@
       }
       var later = el('button', 'bf-btn', 'Not now');
       later.type = 'button';
+      later.dataset.help = 'd-bf-put-away';
       later.title = 'Put this line away until you meet them again';
       later.addEventListener('click', function () { goneQuietPut(n, one); });
       acts.appendChild(later);
@@ -3950,6 +3977,7 @@
       }
       var none = el('button', 'bf-btn', 'Not needed');
       none.type = 'button';
+      none.dataset.help = 'd-bf-put-away';
       none.title = 'You know they are coming: put this line away';
       none.addEventListener('click', function () { notSaidYesPut(n, one); });
       acts.appendChild(none);
@@ -4073,6 +4101,7 @@
       var busy = B.nextMeeting.busy === one.key;
       var book = el('button', 'bf-btn', busy ? 'Booking…' : 'Book it');
       book.type = 'button';
+      book.dataset.help = 'd-bf-book';
       book.disabled = busy;
       book.title = 'Put it in your calendar for ' + (one.timed ? fullWhen(one.at) : dayWords(one.at) + ' at ' + clock(one.at)) +
         ', ' + one.minutes + ' minutes, and invite ' + one['with'].join(', ');
@@ -4080,6 +4109,7 @@
       acts.appendChild(book);
       var none = el('button', 'bf-btn', 'Not needed');
       none.type = 'button';
+      none.dataset.help = 'd-bf-put-away';
       none.title = 'It will not happen, or is booked some other way: put it away';
       none.addEventListener('click', function () { nextMeetingPut(n, one); });
       acts.appendChild(none);
@@ -4361,12 +4391,15 @@
       var row = el('div', 'bf-gene-picks');
       var undo = el('button', 'bf-gene-pick', 'Undo night ' + r.number + '\u2019s refactors');
       undo.type = 'button';
+      undo.dataset.help = 'd-bf-rf-undo';
       undo.addEventListener('click', function () {
         row.textContent = '';
         said.textContent = 'Revert its ' + n + (n === 1 ? ' commit' : ' commits') + ' and deploy?';
         var yes = el('button', 'bf-gene-pick', 'Yes, undo them');
         var no = el('button', 'bf-gene-pick', 'Keep them');
+        no.dataset.help = 'd-bf-rf-no';
         yes.type = no.type = 'button';
+        yes.dataset.help = 'd-bf-rf-yes';
         no.addEventListener('click', function () { row.textContent = ''; row.appendChild(undo); said.textContent = ''; });
         yes.addEventListener('click', function () {
           yes.disabled = no.disabled = true;
@@ -4657,10 +4690,12 @@
     var row = el('div', 'bf-pick-row');
     var save = el('button', 'bf-btn primary', wait ? 'Picking events for your topics…' : 'Save');
     save.type = 'button';
+    save.dataset.help = 'd-bf-topics-save';
     save.disabled = wait;
     save.addEventListener('click', topicsSave);
     var cancel = el('button', 'bf-btn', 'Cancel');
     cancel.type = 'button';
+    cancel.dataset.help = 'd-bf-topics-cancel';
     cancel.disabled = wait;
     cancel.addEventListener('click', topicsClose);
     row.appendChild(save);
@@ -5217,11 +5252,13 @@
     if (sends) {
       var send = el('button', 'bf-btn primary', 'Send');
       send.type = 'button';
+      send.dataset.help = 'd-bf-nudge-send';
       send.addEventListener('click', function () { nudgeSend(m, one, text, send, said); });
       row.appendChild(send);
     } else {
       var copy = el('button', 'bf-btn primary', 'Copy');
       copy.type = 'button';
+      copy.dataset.help = 'd-bf-nudge-copy';
       copy.addEventListener('click', function () {
         function done() { said.textContent = 'Copied. Paste it into a reply in Gmail.'; }
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -5302,6 +5339,7 @@
       acts.appendChild(el('span', 'bf-read-mark', markWords(one)));
       var back = el('button', 'bf-btn', 'Bring back');
       back.type = 'button';
+      back.dataset.help = 'd-bf-mail-back';
       back.addEventListener('click', function () { ghostMark(m, one, 'restore'); });
       acts.appendChild(back);
       acts.appendChild(gmailOut(one, m));
@@ -5310,6 +5348,7 @@
     if (one.kind === 'ask') {
       var nudge = el('button', 'bf-btn', G.open[key] ? 'Hide the nudge' : 'Draft a nudge');
       nudge.type = 'button';
+      nudge.dataset.help = 'd-bf-mail-nudge';
       nudge.setAttribute('aria-expanded', G.open[key] ? 'true' : 'false');
       nudge.addEventListener('click', function () { G.open[key] = !G.open[key]; draw(); });
       acts.appendChild(nudge);
@@ -5317,12 +5356,14 @@
     DEFERS.forEach(function (a) {
       var b = el('button', 'bf-btn', a[0]);
       b.type = 'button';
+      b.dataset.help = 'd-bf-mail-defer';
       b.addEventListener('click', function () { ghostMark(m, one, 'defer', a[1]); });
       acts.appendChild(b);
     });
     var last = one.kind === 'ask' ? ['Dismiss', 'dismiss'] : ['Handled', 'handled'];
     var b = el('button', 'bf-btn', last[0]);
     b.type = 'button';
+    b.dataset.help = 'd-bf-mail-done';
     b.addEventListener('click', function () { ghostMark(m, one, last[1]); });
     acts.appendChild(b);
     acts.appendChild(gmailOut(one, m));
@@ -5484,6 +5525,7 @@
       box.appendChild(el('p', 'bf-note bad', r.error));
       var again = el('button', 'bf-btn', 'Try again');
       again.type = 'button';
+      again.dataset.help = 'd-bf-try';
       again.addEventListener('click', function () { readFetch(r); draw(); });
       var row = el('div', 'bf-pick-row');
       row.appendChild(again);
@@ -5545,6 +5587,7 @@
       li.appendChild(main);
       var back = el('button', 'bf-btn', 'Bring back');
       back.type = 'button';
+      back.dataset.help = 'd-bf-mail-back';
       back.addEventListener('click', function () { ghostMark(m, one, 'restore'); });
       // Open, Bring back is under the whole email with the rest.
       if (reading(m, one)) drawReading(li, m, one); else li.appendChild(back);
@@ -5688,6 +5731,7 @@
       sec.appendChild(el('p', 'bf-note bad', G.error));
       var again = el('button', 'bf-btn', 'Try again');
       again.type = 'button';
+      again.dataset.help = 'd-bf-try';
       again.addEventListener('click', function () { ghostsLoad(false); });
       var r = el('div', 'bf-pick-row');
       r.appendChild(again);
@@ -5707,6 +5751,7 @@
     var row = el('div', 'bf-pick-row');
     var go = goLink(el('a', 'bf-btn primary', d.can_connect ? 'Connect a mailbox' : 'Open Settings'),
                     '/settings/email');
+    go.dataset.help = 'd-bf-connect-mail';
     go.addEventListener('click', function () {
       if (host().mailboxes) host().mailboxes(); else if (host().settings) host().settings();
     });
@@ -6054,11 +6099,13 @@
     var row = el('div', 'bf-pick-row');
     var back = el('button', 'bf-btn', first ? 'Cancel' : 'Back');
     back.type = 'button';
+    back.dataset.help = 'd-bf-pick-back';
     back.addEventListener('click', pickBack);
     row.appendChild(back);
     if (p.level === 'task') {
       var only = el('button', 'bf-btn', 'Just the category');
       only.type = 'button';
+      only.dataset.help = 'd-bf-pick-category';
       only.disabled = p.saving;
       only.addEventListener('click', function () { pickSave({ category: p.category }); });
       row.appendChild(only);
@@ -6066,6 +6113,7 @@
     if (p.level === 'sub') {
       var none = el('button', 'bf-btn primary', 'No sub task, just the task');
       none.type = 'button';
+      none.dataset.help = 'd-bf-pick-nosub';
       none.disabled = p.saving;
       none.addEventListener('click', function () { pickSaveHere(null); });
       row.appendChild(none);
@@ -6092,6 +6140,7 @@
       sec.appendChild(el('p', 'bf-empty', 'Nothing chosen for today yet.'));
       var pick = el('button', 'bf-btn primary', 'Pick the one thing');
       pick.type = 'button';
+      pick.dataset.help = 'd-bf-pick';
       pick.addEventListener('click', pickStart);
       row.appendChild(pick);
       sec.appendChild(row);
@@ -6114,9 +6163,11 @@
     }
     var change = el('button', 'bf-btn', 'Change');
     change.type = 'button';
+    change.dataset.help = 'd-bf-one-change';
     change.addEventListener('click', pickStart);
     var clear = el('button', 'bf-btn', 'Clear');
     clear.type = 'button';
+    clear.dataset.help = 'd-bf-one-clear';
     clear.addEventListener('click', oneThingClear);
     row.appendChild(change);
     row.appendChild(clear);

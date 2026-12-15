@@ -36,10 +36,17 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  /* Each kind of button its own hold-for-help entry (`rouh/hold_help.json`). */
+  var HELP = /** @type {Record<string, string>} */ ({ 'Rebuild': 'd-skills-rebuild', 'Check': 'd-skills-check',
+    'Checking…': 'd-skills-check', 'Hide the check': 'd-skills-check', 'Report': 'd-skills-report',
+    'Cancel the report': 'd-skills-report', 'Build it': 'd-skills-build', 'Install': 'd-skills-install',
+    'Install anyway…': 'd-skills-anyway', 'Cancel': 'd-skills-anyway-cancel', 'Offer as a gene': 'd-skills-offer',
+    'Remove': 'd-skills-remove', 'Undo': 'd-skills-undo' });
   function button(text, cls, act, label) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (label) b.setAttribute('aria-label', label);
+    if (HELP[text]) b.dataset.help = HELP[text];
     b.disabled = !!S.busy;
     b.addEventListener('click', act);
     return b;
@@ -360,6 +367,7 @@
     var acts = el('div', 'sk-acts');
     var send = el('button', 'ctl small', 'Send the report');
     send.type = 'submit';
+    send.dataset.help = 'd-skills-send-report';
     send.disabled = S.report.trim().length < 4 || !!S.busy;
     t.addEventListener('input', function () { S.report = t.value; send.disabled = S.report.trim().length < 4 || !!S.busy; });
     acts.appendChild(send);
@@ -497,6 +505,7 @@
     var acts = el('div', 'sk-acts');
     var go = el('button', 'ctl small primary', 'Install anyway');
     go.type = 'submit';
+    go.dataset.help = 'd-skills-anyway-go';
     go.disabled = S.reason.trim().length < 4 || !!S.busy;
     acts.appendChild(go);
     acts.appendChild(button('Cancel', '', function () { S.anyway = ''; S.reason = ''; draw(); }));

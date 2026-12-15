@@ -98,6 +98,7 @@
       body.appendChild(bad);
       var again = el('button', 'ctl small', 'Try again');
       again.type = 'button';
+      again.dataset.help = 's6-ht-again';
       again.addEventListener('click', function () { D.error = ''; draw(); load(); });
       body.appendChild(again);
       return;
@@ -288,6 +289,7 @@
       empty.appendChild(el('b', null, D.only && !q ? (D.data.may_edit ? 'You have changed none yet.' : 'The owner has changed none yet.') : 'No help text has those words.'));
       var clear = el('button', 'ctl small', 'Show all help texts');
       clear.type = 'button';
+      clear.dataset.help = 's6-ht-show-all';
       clear.addEventListener('click', function () {
         D.q = '';
         D.only = false;

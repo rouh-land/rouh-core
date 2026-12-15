@@ -53,10 +53,15 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  /* Each kind of button its own hold-for-help entry (`rouh/hold_help.json`). */
+  var HELP = /** @type {Record<string, string>} */ ({ 'Try again': 'd-yr-try', 'Asking rouh.land…': 'd-yr-try',
+    'Disconnect…': 'd-yr-disconnect', 'Connect now': 'd-yr-connect-now', 'Connecting…': 'd-yr-connect-now',
+    'Cancel': 'd-yr-code-cancel', 'Change what you call it': 'd-yr-names' });
   function button(text, cls, act, label) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (label) b.setAttribute('aria-label', label);
+    if (HELP[text]) b.dataset.help = HELP[text];
     b.disabled = G.busy;
     b.addEventListener('click', act);
     return b;

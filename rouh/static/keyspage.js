@@ -25,10 +25,13 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  /* Each kind of button its own hold-for-help entry (`rouh/hold_help.json`). */
+  var HELP = /** @type {Record<string, string>} */ ({ 'Set up': 'd-keys-setup', 'Change': 'd-keys-change', 'Check again': 'd-keys-check', 'Remove': 'd-keys-remove', 'Cancel': 'd-keys-cancel' });
   function button(text, cls, act, title) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (title) b.title = title;
+    if (HELP[text]) b.dataset.help = HELP[text];
     b.addEventListener('click', act);
     return b;
   }

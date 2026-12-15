@@ -5444,6 +5444,7 @@ function projectCard(project, depth) {
     var inside = el('button', 'icon-btn tiny', '+');
     inside.type = 'button';
     inside.title = 'Make a project inside ' + parts.name;
+    inside.dataset.help = 'a-project-inside';
     inside.setAttribute('aria-label', inside.title);
     inside.addEventListener('click', function () {
       askNewProject(project.id, parts.name);
@@ -5456,6 +5457,7 @@ function projectCard(project, depth) {
   var ren = el('button', 'icon-btn tiny', '✎');
   ren.type = 'button';
   ren.title = 'Rename this project';
+  ren.dataset.help = 'a-project-rename';
   ren.setAttribute('aria-label', 'Rename the project ' + parts.name);
   ren.addEventListener('click', function () { askRenameProject(project); });
   row.appendChild(ren);
@@ -5492,6 +5494,7 @@ function wsProjectCard(project, depth) {
   });
   open.title = 'Open ' + project.name + ' in the canvas (' + project.folder + ')';
   open.setAttribute('aria-label', open.title);
+  open.dataset.help = 'a-project-open';
   open.addEventListener('click', function () {
     projectsClose();
     canvasTask(project.folder);
@@ -7553,6 +7556,7 @@ function askEditLine(id, summary, undone, keep, keepable, show) {
     var undo = el('button', 'ctl small', 'Undo');
     undo.type = 'button';
     undo.title = 'Put the page back as it was before this change';
+    undo.dataset.help = 'a-ask-undo';
     undo.addEventListener('click', function () { askUndo(Number(id), line, undo); });
     acts.appendChild(undo);
   }
@@ -7587,6 +7591,7 @@ function askKeepRow(line, id, keep, keepable) {
   var no = el('button', 'ctl small', 'No, final');
   no.type = 'button';
   no.title = 'Keep this change as it is, with no switch';
+  no.dataset.help = 'a-ask-keep-final';
   yes.addEventListener('click', function () { askKeep(id, 'option', line, yes, no); });
   no.addEventListener('click', function () { askKeep(id, 'final', line, yes, no); });
   row.appendChild(yes);

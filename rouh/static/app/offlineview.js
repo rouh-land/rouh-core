@@ -194,12 +194,14 @@ function statusCard() {
   if (OFF.meta.why) card.appendChild(el('p', 'off-line', OFF.meta.why));
   var acts = el('div', 'off-acts');
   var again = el('button', 'ctl small off-primary', OFF.refreshing ? 'Making the copy…' : 'Make the copy now');
+  again.dataset.help = 'b2-off-make-copy';
   again.type = 'button';
   again.disabled = OFF.refreshing || !on;
   again.addEventListener('click', function () { packRefresh().then(draw); });
   acts.appendChild(again);
   if (n && on) {
     var send = el('button', 'ctl small', 'Send the outbox now');
+    send.dataset.help = 'b2-off-send-outbox';
     send.type = 'button';
     send.addEventListener('click', function () { outboxFlush(); });
     acts.appendChild(send);
@@ -393,10 +395,12 @@ function tasksTab() {
   }
   var acts = el('div', 'off-acts');
   var add = el('button', 'ctl small', 'New task');
+  add.dataset.help = 'b2-off-new-task';
   add.type = 'button';
   add.addEventListener('click', function () { OFFV.composing = !OFFV.composing; drawTab(); });
   acts.appendChild(add);
   var browse = el('button', 'ctl small', 'Open the task browser');
+  browse.dataset.help = 'b2-off-task-browser';
   browse.type = 'button';
   browse.addEventListener('click', function () { offlineClose(); goToAddress('/tasks'); });
   acts.appendChild(browse);
@@ -435,6 +439,7 @@ function newTaskForm() {
   var title = field(f, 'Name of the task', 'input', '');
   var note = field(f, 'What it is about (optional)', 'textarea', '');
   var go = el('button', 'ctl small off-primary', 'Make it');
+  go.dataset.help = 'b2-off-make-task';
   go.type = 'submit';
   f.appendChild(go);
   f.addEventListener('submit', function (e) {
@@ -461,6 +466,7 @@ function taskOne(t) {
   }
   var acts = el('div', 'off-acts');
   var open = el('button', 'ctl small', 'Open its page');
+  open.dataset.help = 'b2-off-task-page';
   open.type = 'button';
   open.addEventListener('click', function () { offlineClose(); goToAddress('/task/' + t.rel); });
   acts.appendChild(open);
@@ -477,6 +483,7 @@ function taskOne(t) {
       d.appendChild(sum);
       var at = where + ', ' + (s.number || s.title || '');
       var go = el('button', 'ctl small', 'Open the step');
+      go.dataset.help = 'b2-off-open-step';
       go.type = 'button';
       go.addEventListener('click', function () { offlineClose(); goToAddress('/task/' + s.rel); });
       d.appendChild(go);
@@ -503,6 +510,7 @@ function noteBlock(n, where) {
   if (queued.length) head.appendChild(el('span', 'off-badge', 'Edited offline, waiting to send'));
   if (n.editable && OFFV.editing !== n.path) {
     var edit = el('button', 'ctl small', 'Edit');
+    edit.dataset.help = 'b2-off-note-edit';
     edit.type = 'button';
     edit.addEventListener('click', function () { OFFV.editing = n.path; drawTab(); });
     head.appendChild(edit);
@@ -517,8 +525,10 @@ function noteBlock(n, where) {
     f.appendChild(ta);
     var acts = el('div', 'off-acts');
     var save = el('button', 'ctl small off-primary', 'Save');
+    save.dataset.help = 'b2-off-note-save';
     save.type = 'submit';
     var cancel = el('button', 'ctl small', 'Cancel');
+    cancel.dataset.help = 'b2-off-note-cancel';
     cancel.type = 'button';
     cancel.addEventListener('click', function () { OFFV.editing = ''; drawTab(); });
     acts.appendChild(save);
@@ -557,6 +567,7 @@ function mailTab() {
   var wrap = el('div', 'off-sec');
   var acts = el('div', 'off-acts');
   var write = el('button', 'ctl small', 'New email');
+  write.dataset.help = 'b2-off-new-email';
   write.type = 'button';
   write.addEventListener('click', function () { OFFV.composing = !OFFV.composing; drawTab(); });
   acts.appendChild(write);
@@ -572,6 +583,7 @@ function mailTab() {
   acts.appendChild(pick);
   if (OFFV.mailDay) {
     var newest = el('button', 'ctl small', 'Newest');
+    newest.dataset.help = 'b2-off-mail-newest';
     newest.type = 'button';
     newest.addEventListener('click', function () { OFFV.mailDay = ''; OFFV.shown = LIST_STEP; drawTab(); });
     acts.appendChild(newest);
@@ -615,6 +627,7 @@ function mailTab() {
   if (shown.length > OFFV.shown) {
     var more = el('button', 'ctl small', 'Show ' + Math.min(LIST_STEP, shown.length - OFFV.shown) + ' older of '
       + (shown.length - OFFV.shown));
+    more.dataset.help = 'b2-off-mail-older';
     more.type = 'button';
     more.addEventListener('click', function () { OFFV.shown += LIST_STEP; drawTab(); });
     wrap.appendChild(more);
@@ -658,6 +671,7 @@ function mailOne(m) {
   if (m.cut) wrap.appendChild(el('p', 'off-hint', 'Cut short on this device.'));
   var acts = el('div', 'off-acts');
   var reply = el('button', 'ctl small off-primary', 'Reply');
+  reply.dataset.help = 'b2-off-reply';
   reply.type = 'button';
   reply.addEventListener('click', function () { OFFV.replying = m.id; drawTab(); });
   acts.appendChild(reply);
@@ -689,6 +703,7 @@ function composeForm(m) {
   f.appendChild(sendLine);
   var acts = el('div', 'off-acts');
   var go = el('button', 'ctl small off-primary', 'Save');
+  go.dataset.help = 'b2-off-mail-save';
   go.type = 'submit';
   send.addEventListener('change', function () { go.textContent = send.checked ? 'Send when back online' : 'Save as a draft'; });
   go.textContent = 'Save as a draft';
@@ -764,15 +779,18 @@ function calendarTab() {
   var copyTo = part.to ? part.to * 1000 : Infinity;
   var nav = el('div', 'off-acts off-weeknav');
   var earlier = el('button', 'ctl small', '‹ Earlier');
+  earlier.dataset.help = 'b2-off-week-earlier';
   earlier.type = 'button';
   earlier.setAttribute('aria-label', 'The week before');
   earlier.disabled = first.getTime() <= copyFrom;
   earlier.addEventListener('click', function () { OFFV.week -= 1; drawTab(); });
   var today = el('button', 'ctl small', 'Today');
+  today.dataset.help = 'b2-off-week-today';
   today.type = 'button';
   today.disabled = OFFV.week === 0;
   today.addEventListener('click', function () { OFFV.week = 0; drawTab(); });
   var later = el('button', 'ctl small', 'Later ›');
+  later.dataset.help = 'b2-off-week-later';
   later.type = 'button';
   later.setAttribute('aria-label', 'The week after');
   later.disabled = last.getTime() >= copyTo;
@@ -1003,6 +1021,7 @@ function chatsTab() {
   wrap.appendChild(list);
   if (chats.length > OFFV.shown) {
     var more = el('button', 'ctl small', 'Show ' + Math.min(LIST_STEP, chats.length - OFFV.shown) + ' more');
+    more.dataset.help = 'b2-off-chats-more';
     more.type = 'button';
     more.addEventListener('click', function () { OFFV.shown += LIST_STEP; drawTab(); });
     wrap.appendChild(more);
@@ -1103,6 +1122,7 @@ function notesTab() {
   text.rows = 4;
   var acts = el('div', 'off-acts');
   var go = el('button', 'ctl small off-primary', 'Give it to Rouh');
+  go.dataset.help = 'b2-off-note-give';
   go.type = 'submit';
   acts.appendChild(go);
   f.appendChild(acts);
@@ -1125,11 +1145,13 @@ function notesTab() {
   voice.appendChild(line);
   var vacts = el('div', 'off-acts');
   var start = el('button', 'ctl small' + (rec ? '' : ' off-primary'), rec ? 'Stop and keep it' : 'Record');
+  start.dataset.help = 'b2-off-record';
   start.type = 'button';
   start.addEventListener('click', function () { if (OFFV.rec) stopRecording(true); else startRecording(); });
   vacts.appendChild(start);
   if (rec) {
     var cancel = el('button', 'ctl small', 'Throw it away');
+    cancel.dataset.help = 'b2-off-record-drop';
     cancel.type = 'button';
     cancel.addEventListener('click', function () { stopRecording(false); });
     vacts.appendChild(cancel);
@@ -1151,6 +1173,7 @@ function notesTab() {
   time.type = 'time';
   var racts = el('div', 'off-acts');
   var rgo = el('button', 'ctl small off-primary', 'Make the reminder');
+  rgo.dataset.help = 'b2-off-reminder';
   rgo.type = 'submit';
   racts.appendChild(rgo);
   rf.appendChild(racts);
@@ -1268,6 +1291,7 @@ function boxRow(label, status, result, at, device, kind) {
   li.appendChild(el('span', 'off-day', (device ? device + ' · ' : '') + whenSaid(at)));
   if (status === 'clash' || status === 'held') {
     var go = el('button', 'ctl small', 'Open in Decisions');
+    go.dataset.help = 'b2-off-open-decisions';
     go.type = 'button';
     go.addEventListener('click', function () { offlineClose(); goToAddress('/decisions'); });
     li.appendChild(go);

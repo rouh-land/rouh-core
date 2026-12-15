@@ -171,6 +171,7 @@
       var row = el('div', 'hb-actions');
       var b = el('button', 'ctl small primary', words || saveWords || 'Save');
       b.type = 'submit';
+      b.dataset.help = 'd-hb-save';
       row.appendChild(b);
       f.appendChild(row);
       return b;
@@ -253,12 +254,14 @@
     // Each as tall as its words, once it is on the page and has a width.
     requestAnimationFrame(function () { ul.querySelectorAll('textarea').forEach(fit); });
     var addRow = el('div', 'hb-actions');
-    addRow.appendChild(button('Add a duty', '', function () {
+    var addDuty = button('Add a duty', '', function () {
       H.editing = 'duties';
       add({ id: '', text: '', on: true });
       var last = /** @type {HTMLTextAreaElement} */ (ul.querySelector('li:last-child textarea'));
       if (last) last.focus();
-    }));
+    });
+    addDuty.dataset.help = 'd-hb-add-duty';
+    addRow.appendChild(addDuty);
     f.appendChild(addRow);
     var lab = el('label', 'hb-field wide hb-extra');
     lab.appendChild(el('span', '', 'Anything else, in your words'));
@@ -1075,6 +1078,7 @@
     });
     acts.appendChild(goLink('Open this beat', '/anatomy/behaviour/beats?beat=' + b.id, 'ctl small hb2-open'));
     var close = button('Close', '', function () { H.beat = 0; draw(); });
+    close.dataset.help = 'd-hb-beat-close';
     acts.appendChild(close);
     p.appendChild(acts);
     return p;

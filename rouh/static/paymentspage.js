@@ -70,10 +70,12 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function button(text, cls, act, title) {
+  /** help: the key of its hold-for-help entry (`rouh/hold_help.json`). */
+  function button(text, cls, act, title, help) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (title) b.title = title;
+    if (help) b.dataset.help = help;
     b.addEventListener('click', act);
     return b;
   }
@@ -348,13 +350,13 @@
       draw();
       var first = $('payEntLabel');
       if (first) first.focus();
-    }, 'Change what ' + e.label + '’s invoices carry');
+    }, 'Change what ' + e.label + '’s invoices carry', 'd-pay-entity-edit');
     edit.setAttribute('aria-label', 'Edit ' + e.label);
     acts.appendChild(edit);
     var gone = button('Remove', 'danger', function () {
       if (!window.confirm('Remove the billing entity ' + e.label + '?')) return;
       post('/api/payments/entity/delete', { id: e.id });
-    }, mine.length ? 'Move or remove its cards first' : 'Take ' + e.label + ' out');
+    }, mine.length ? 'Move or remove its cards first' : 'Take ' + e.label + ' out', 'd-pay-entity-remove');
     gone.setAttribute('aria-label', 'Remove ' + e.label);
     acts.appendChild(gone);
     head.appendChild(acts);
@@ -385,7 +387,7 @@
         draw();
         var first = $('payNumber');
         if (first) first.focus();
-      }, 'Type in a new card billed to ' + e.label);
+      }, 'Type in a new card billed to ' + e.label, 'd-pay-add-card');
       add.setAttribute('aria-label', 'Add a card to ' + e.label);
       more.appendChild(add);
       b.appendChild(more);
@@ -440,7 +442,7 @@
       var gone = button('Remove', 'danger', function () {
         if (!window.confirm('Remove the ' + c.brand + ' ending ' + c.last4 + ' from the vault?')) return;
         post('/api/payments/card/delete', { id: c.id });
-      }, 'Take the ' + c.brand + ' ending ' + c.last4 + ' out of the vault');
+      }, 'Take the ' + c.brand + ' ending ' + c.last4 + ' out of the vault', 'd-pay-card-remove');
       gone.setAttribute('aria-label', 'Remove the ' + c.brand + ' ending ' + c.last4);
       li.appendChild(gone);
       list.appendChild(li);
@@ -494,7 +496,7 @@
       draw();
       var first = $('payCapsPurchase');
       if (first) first.focus();
-    }, 'The most ' + cardNamed(c) + ' may be charged in one purchase, a day and a month');
+    }, 'The most ' + cardNamed(c) + ' may be charged in one purchase, a day and a month', 'd-pay-caps');
     change.setAttribute('aria-label', 'Change the caps of ' + cardNamed(c));
     line.appendChild(change);
     return line;
@@ -526,7 +528,7 @@
       P.capsDraft = null;
       P.wrong = { form: '', errs: {} };
       draw();
-    }));
+    }, '', 'd-pay-caps-cancel'));
     f.appendChild(acts);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -620,7 +622,7 @@
       P.entityError = '';
       P.wrong = { form: '', errs: {} };
       draw();
-    }));
+    }, '', 'd-pay-entity-cancel'));
     f.appendChild(acts);
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -771,7 +773,7 @@
       P.cardError = '';
       P.wrong = { form: '', errs: {} };
       draw();
-    }));
+    }, '', 'd-pay-card-cancel'));
     f.appendChild(acts2);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -831,7 +833,7 @@
       acts.appendChild(button('Delete key', 'danger', function () {
         if (!window.confirm('Delete the Stripe key? Its webhook is forgotten with it.')) return;
         post('/api/payments/stripe/delete', {});
-      }));
+      }, '', 'd-pay-delete-key'));
       left.appendChild(acts);
       left.appendChild(el('h5', 'hb-h5', 'Webhook'));
       if (d.webhook) {
@@ -847,7 +849,7 @@
       var hookActs = el('div', 'hb-actions');
       var make = button(d.webhook ? 'Make it again' : 'Make the webhook', d.webhook ? '' : 'primary', function () {
         post('/api/payments/webhook', {});
-      });
+      }, '', 'd-pay-webhook');
       make.id = 'payWebhook';
       hookActs.appendChild(make);
       left.appendChild(hookActs);
@@ -916,13 +918,13 @@
     }
     var acts = el('div', 'hb-actions');
     if (i.on) {
-      acts.appendChild(button('Switch off', '', function () { post('/api/payments/issuing', { on: false }); }));
+      acts.appendChild(button('Switch off', '', function () { post('/api/payments/issuing', { on: false }); }, '', 'd-pay-issuing'));
     } else {
       acts.appendChild(button('Switch on', ready ? 'primary' : '', function () {
         post('/api/payments/issuing', { on: true });
-      }));
+      }, '', 'd-pay-issuing'));
     }
-    acts.appendChild(button('Check with Stripe', '', function () { post('/api/payments/issuing', { check: true }); }));
+    acts.appendChild(button('Check with Stripe', '', function () { post('/api/payments/issuing', { check: true }); }, '', 'd-pay-issuing-check'));
     box.appendChild(acts);
     return box;
   }
@@ -995,11 +997,11 @@
         if (waiting) {
           acts.appendChild(button('It was paid', '', function () {
             post('/api/payments/charge/paid', { id: c.id });
-          }, 'The shop or your bank shows it went through'));
+          }, 'The shop or your bank shows it went through', 'd-pay-paid'));
         }
         acts.appendChild(button('It never went through', '', function () {
           post('/api/payments/charge/void', { id: c.id });
-        }, 'Take it off the caps and out of its work’s ledger'));
+        }, 'Take it off the caps and out of its work’s ledger', 'd-pay-void'));
         li.appendChild(acts);
       }
       list.appendChild(li);

@@ -49,10 +49,12 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function button(text, cls, act, title) {
+  /** help: the key of its hold-for-help entry (`rouh/hold_help.json`). */
+  function button(text, cls, act, title, help) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (title) b.title = title;
+    if (help) b.dataset.help = help;
     b.addEventListener('click', act);
     return b;
   }
@@ -362,19 +364,19 @@
         draw();
         var first = $('shipLabel');
         if (first) first.focus();
-      });
+      }, '', 'd-ship-edit');
       ed.setAttribute('aria-label', 'Edit ' + o.label);
       acts.appendChild(ed);
       var del = button('Delete', 'danger', function () {
         if (!window.confirm('Delete ' + o.label + '? It goes from every situation too.')) return;
         post('/api/shipping/option/delete', { id: o.id });
-      });
+      }, '', 'd-ship-delete');
       del.setAttribute('aria-label', 'Delete ' + o.label);
       acts.appendChild(del);
     } else {
       var out = button('Remove', '', function () {
         post('/api/shipping/order', { situation: sit.id, order: sit.options.filter(function (x) { return x !== o.id; }) });
-      }, 'Take it out of ' + sit.name + '; it stays in your options');
+      }, 'Take it out of ' + sit.name + '; it stays in your options', 'd-ship-out');
       out.setAttribute('aria-label', 'Remove ' + o.label + ' from ' + sit.name);
       acts.appendChild(out);
     }
@@ -516,7 +518,7 @@
         draw();
         var first = $('shipLabel');
         if (first) first.focus();
-      }));
+      }, '', 'd-ship-add'));
       s.appendChild(acts);
     }
     return s;
@@ -690,7 +692,7 @@
       S.formError = '';
       S.wrong = { form: '', errs: {} };
       draw();
-    }));
+    }, '', 'd-ship-cancel'));
     f.appendChild(acts);
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -768,13 +770,13 @@
         draw();
         var i = $('shipSitName');
         if (i) i.focus();
-      });
+      }, '', 'd-ship-rename');
       rn.setAttribute('aria-label', 'Rename ' + x.name);
       acts.appendChild(rn);
       var del = button('Delete', 'danger', function () {
         if (!window.confirm('Delete the situation ' + x.name + '? The options in it stay.')) return;
         post('/api/shipping/situation/delete', { id: x.id });
-      });
+      }, '', 'd-ship-sit-delete');
       del.setAttribute('aria-label', 'Delete the situation ' + x.name);
       acts.appendChild(del);
       head.appendChild(acts);
@@ -819,7 +821,7 @@
         S.editing = '';
         S.wrong = { form: '', errs: {} };
         draw();
-      }));
+      }, '', 'd-ship-sit-cancel'));
     }
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();

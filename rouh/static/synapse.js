@@ -91,6 +91,8 @@
     if (onClick) a.addEventListener('click', onClick);
     return a;
   }
+  // Which hold-for-help entry a control stands for (`hitOf` in app/hold_help.js reads data-help).
+  function help(node, key) { node.dataset.help = key; return node; }
   function dsHref(id) { return '/synapse/' + encodeURIComponent(id); }
   function money(n) {
     n = Number(n || 0);
@@ -521,9 +523,9 @@
     q.addEventListener('input', function () { S.vocabQ = q.value; drawVocabList(list, d); });
     add(bar, q);
     if (S.vocabEdit !== 'new') {
-      bar.appendChild(btn('Add an entry', 'primary', function () {
+      bar.appendChild(help(btn('Add an entry', 'primary', function () {
         S.vocabEdit = 'new'; S.vocabRefused = ''; S.vocabDraft = vocabDraftOf(null); draw();
-      }));
+      }), 'a-syn-vocab-add'));
     }
     wrap.appendChild(bar);
     if (S.vocabEdit === 'new') wrap.appendChild(vocabForm(null));
@@ -567,15 +569,15 @@
     var acts = el('div', 'syn-row syn-vocab-acts');
     if (S.vocabConfirm === e.id) {
       acts.appendChild(el('span', 'syn-vocab-ask', 'Delete “' + e.term + '”?'));
-      acts.appendChild(btn('Delete', 'danger', function () {
+      acts.appendChild(help(btn('Delete', 'danger', function () {
         vocabSave('/delete', { id: e.id }, 'Deleted “' + e.term + '”.');
-      }));
-      acts.appendChild(btn('Keep it', 'quiet', function () { S.vocabConfirm = ''; draw(); }));
+      }), 'a-syn-vocab-delete-go'));
+      acts.appendChild(help(btn('Keep it', 'quiet', function () { S.vocabConfirm = ''; draw(); }), 'a-syn-vocab-keep'));
     } else {
-      acts.appendChild(btn('Edit', 'quiet', function () {
+      acts.appendChild(help(btn('Edit', 'quiet', function () {
         S.vocabEdit = e.id; S.vocabConfirm = ''; S.vocabRefused = ''; S.vocabDraft = vocabDraftOf(e); draw();
-      }, 'Edit “' + e.term + '”'));
-      acts.appendChild(btn('Delete', 'quiet', function () { S.vocabConfirm = e.id; draw(); }, 'Delete “' + e.term + '”'));
+      }, 'Edit “' + e.term + '”'), 'a-syn-vocab-edit'));
+      acts.appendChild(help(btn('Delete', 'quiet', function () { S.vocabConfirm = e.id; draw(); }, 'Delete “' + e.term + '”'), 'a-syn-vocab-delete'));
     }
     li.appendChild(acts);
     return li;
@@ -635,13 +637,13 @@
     }
     if (S.vocabRefused) form.appendChild(say(S.vocabRefused, 'bad'));
     var acts = el('div', 'syn-row');
-    acts.appendChild(btn(e ? 'Save' : 'Add it', 'primary', function () {
+    acts.appendChild(help(btn(e ? 'Save' : 'Add it', 'primary', function () {
       if (!dr.term.trim() || !dr.meaning.trim()) { (dr.term.trim() ? meaning : term).focus(); return; }
       var body = { term: dr.term, meaning: dr.meaning, aliases: dr.aliases, context: dr.context, silos: dr.silos };
       if (e) body.id = e.id;
       vocabSave(e ? '/edit' : '/add', body, (e ? 'Saved “' : 'Kept “') + dr.term.trim() + '”.');
-    }));
-    acts.appendChild(btn('Cancel', 'quiet', function () { S.vocabEdit = ''; S.vocabDraft = null; S.vocabRefused = ''; draw(); }));
+    }), 'a-syn-vocab-save'));
+    acts.appendChild(help(btn('Cancel', 'quiet', function () { S.vocabEdit = ''; S.vocabDraft = null; S.vocabRefused = ''; draw(); }), 'a-syn-vocab-cancel'));
     form.appendChild(acts);
     setTimeout(function () { if (!document.activeElement || document.activeElement === document.body) term.focus(); }, 0);
     return form;
@@ -722,8 +724,8 @@
       (sched ? (sched.state === 'paused' ? 'The nightly run is paused.' : 'The next nightly run is ' + sched.when + '.')
              : 'The nightly run is not scheduled on this server.')));
     if (m.latest) add(card, el('p', 'syn-imp-latest', 'Newest: ' + m.latest));
-    card.appendChild(add(el('div', 'syn-row'), goBtn('Open Improvements' + (m.count ? ' (' + m.count + ')' : ''), 'primary',
-      '/synapse/improvements', function () { openImprovements(''); })));
+    card.appendChild(add(el('div', 'syn-row'), help(goBtn('Open Improvements' + (m.count ? ' (' + m.count + ')' : ''), 'primary',
+      '/synapse/improvements', function () { openImprovements(''); }), 'a-syn-imp-open')));
     return card;
   }
 
@@ -799,7 +801,7 @@
       : 'Next run: ' + sched.when + ' (' + sched.repeats.toLowerCase() + '). ') +
       (sched.last_said ? 'Last time, ' + String(sched.last_day).toLowerCase() + ' at ' + sched.last_time + ': ' + sched.last_said + '.' : '')
       : 'The nightly run is not scheduled on this server.'));
-    if (sched && host().go) line.appendChild(goBtn('Pause or move it in Clockwork (Schedule)', 'quiet', '/clockwork', function () { host().go('/clockwork'); }));
+    if (sched && host().go) line.appendChild(help(goBtn('Pause or move it in Clockwork (Schedule)', 'quiet', '/clockwork', function () { host().go('/clockwork'); }), 'a-syn-imp-clockwork'));
     intro.appendChild(line);
     wrap.appendChild(intro);
 
@@ -1017,22 +1019,22 @@
         + ' · ' + plural(d.links, 'link') + ' · ' + plural(d.layers, 'layer') + ' · ' + money(d.cost));
       var filling = Number(d.waiting) > 0 ? el('p', 'syn-ds-filling', 'Working: ' + plural(d.waiting, 'job') + ' on the queue') : null;
       var actions = el('div', 'syn-row');
-      actions.appendChild(goBtn('Open', 'primary', dsHref(d.id), function () { openDataset(d.id, d.name); }));
+      actions.appendChild(help(goBtn('Open', 'primary', dsHref(d.id), function () { openDataset(d.id, d.name); }), 'a-syn-ds-open'));
       if (d.master) {
         // Rouh's own memory (rouh/synapse/master.py): the server refuses to delete it, so nothing offers to.
         actions.appendChild(el('span', 'syn-note', 'Rouh\'s memory: the tools in every chat read and write it'));
       } else if (S.homeConfirm === d.id) {
-        actions.appendChild(btn('Delete it and everything in it', 'danger', function () {
+        actions.appendChild(help(btn('Delete it and everything in it', 'danger', function () {
           api('/ds/' + d.id + '/delete', { body: {} }).then(function (j) {
             S.homeConfirm = '';
             flash('Deleted ' + d.name + ': ' + (j.deleted.items || 0) + ' items, ' + (j.deleted.links || 0) + ' links, ' +
               (j.deleted.logged_requests_redacted || 0) + ' logged requests redacted.');
             loadHome();
           }).catch(function (e) { flash(e.message, 'bad'); });
-        }));
-        actions.appendChild(btn('Keep it', '', function () { S.homeConfirm = ''; renderHome($('synBody')); }));
+        }), 'a-syn-delete-go'));
+        actions.appendChild(help(btn('Keep it', '', function () { S.homeConfirm = ''; renderHome($('synBody')); }), 'a-syn-delete-keep'));
       } else {
-        actions.appendChild(btn('Delete', 'quiet', function () { S.homeConfirm = d.id; renderHome($('synBody')); }));
+        actions.appendChild(help(btn('Delete', 'quiet', function () { S.homeConfirm = d.id; renderHome($('synBody')); }), 'a-syn-delete-ask'));
       }
       add(card, title, d.about ? el('p', 'syn-ds-about', d.about) : null, counts, filling, actions);
       grid.appendChild(card);
@@ -1050,17 +1052,18 @@
         openDataset(j.dataset, nameIn.value);
       }).catch(function (e) { make.disabled = false; flash(e.message, 'bad'); });
     });
+    help(make, 'a-syn-create');
     add(form, nameIn, aboutIn, make);
     sets.appendChild(form);
     var ex = el('div', 'syn-examples');
     add(ex, el('span', 'syn-note', 'Add an example set (fictional):'));
     (h.examples || []).forEach(function (x) {
-      ex.appendChild(btn(x.name, '', function () {
+      ex.appendChild(help(btn(x.name, '', function () {
         api('/examples', { body: { key: x.key } }).then(function (j) {
           flash(x.name + ' is being filled; open it to watch every item go in.');
           loadHome();
         }).catch(function (e) { flash(e.message, 'bad'); });
-      }, x.about));
+      }, x.about), 'a-syn-example'));
     });
     sets.appendChild(ex);
 
@@ -1108,10 +1111,10 @@
     models.appendChild(tbl);
     var decRow = el('div', 'syn-row');
     add(decRow, el('span', 'syn-note', 'Decisions API: ' + (dec.said || '') + (dec.checked_at ? ' (checked ' + when(dec.checked_at) + ')' : '')),
-      btn('Check again', 'quiet', function (ev) {
+      help(btn('Check again', 'quiet', function (ev) {
         ev.target.disabled = true;
         api('/decisions/probe', { body: {} }).then(function () { loadHome(); }).catch(function (e) { flash(e.message, 'bad'); });
-      }));
+      }), 'a-syn-check-decisions'));
     models.appendChild(decRow);
 
     var nums = el('section', 'syn-card');
@@ -1154,7 +1157,7 @@
         (p.last_to_icloud ? ', last written ' + when(p.last_to_icloud) : '')]];
     card.appendChild(table(['', 'Now'], rows));
     var row = el('div', 'syn-row');
-    row.appendChild(btn('Open the contacts', 'primary', function () { S.itemFilter = { q: '', kind: 'person', origin: '' }; openDataset(p.id, p.name, 'items'); }));
+    row.appendChild(help(btn('Open the contacts', 'primary', function () { S.itemFilter = { q: '', kind: 'person', origin: '' }; openDataset(p.id, p.name, 'items'); }), 'a-syn-open-contacts'));
     card.appendChild(row);
     return card;
   }
@@ -1249,8 +1252,8 @@
       card.appendChild(ul);
     }
     var row = el('div', 'syn-row');
-    row.appendChild(btn('Open the meetings', 'primary', function () { S.itemFilter = { q: '', kind: 'meeting', origin: '' }; openDataset(m.id, '', 'items'); }));
-    row.appendChild(btn('Open its Activity', 'quiet', function () { openDataset(m.id, '', 'activity'); }));
+    row.appendChild(help(btn('Open the meetings', 'primary', function () { S.itemFilter = { q: '', kind: 'meeting', origin: '' }; openDataset(m.id, '', 'items'); }), 'a-syn-open-meetings'));
+    row.appendChild(help(btn('Open its Activity', 'quiet', function () { openDataset(m.id, '', 'activity'); }), 'a-syn-meetings-activity'));
     card.appendChild(row);
     return card;
   }
@@ -1314,16 +1317,16 @@
         [rowLabel('Cost so far'), '$' + Number(x.cost_usd || 0).toFixed(4)]];
       card.appendChild(table(['', 'Now'], rows));
       var row = el('div', 'syn-row');
-      row.appendChild(btn('Read Gmail now', '', function (ev) {
+      row.appendChild(help(btn('Read Gmail now', '', function (ev) {
         ev.target.disabled = true;
         api('/mail/read', { body: { inbox: x.inbox } }).then(function (j) { flash(j.said); loadHome(); })
           .catch(function (e) { flash(e.message, 'bad'); ev.target.disabled = false; });
-      }));
-      row.appendChild(btn('Check against Gmail now', 'quiet', function (ev) {
+      }), 'a-syn-read-gmail'));
+      row.appendChild(help(btn('Check against Gmail now', 'quiet', function (ev) {
         ev.target.disabled = true;
         api('/mail/reconcile', { body: { inbox: x.inbox } }).then(function (j) { flash(j.said); })
           .catch(function (e) { flash(e.message, 'bad'); ev.target.disabled = false; });
-      }));
+      }), 'a-syn-check-gmail'));
       card.appendChild(row);
     });
     return card;
@@ -1497,10 +1500,10 @@
           return [label, n.kind === 'table' ? 'all 1' : String(n.value), add(el('span'), badge, ' ', el('span', 'syn-note', 'moves on: ' + (n.moves || '')))];
         }
         var input = settingInput(n, draft);
-        var reset = btn('Back to ' + startText, 'quiet tiny', function () {
+        var reset = help(btn('Back to ' + startText, 'quiet tiny', function () {
           draft[n.key] = null;
           renderTab();
-        });
+        }), 'a-syn-tune-reset');
         var changed = (n.key in draft) ? draft[n.key] !== null : n.changed;
         var cell = add(el('div', 'syn-set-val'), input, changed ? reset : null);
         return [label, cell, add(el('span'), badge, changed ? el('span', 'syn-badge changed', 'changed') : null, ' ',
@@ -1610,11 +1613,13 @@
     if (waiting) chips.appendChild(chip('on the queue', waiting, 'busy'));
     var chatBtn = btn('Synapse (Memory) chat', 'quiet', function () { synapseChat(true); },
       'Open the Synapse (Memory) chat beside it');
+    help(chatBtn, 'a-syn-chat');
     var rename = btn('Rename', 'quiet', function () {
       var name = window.prompt('A new name for this dataset', d.dataset.name);
       if (!name) return;
       api(dsPath('/rename'), { body: { name: name } }).then(function () { loadDataset(); });
     });
+    help(rename, 'a-syn-rename');
     add(top, back, chips, add(el('div', 'syn-row'), chatBtn, rename));
     wrap.appendChild(top);
     if (d.dataset.about) wrap.appendChild(el('p', 'syn-about', d.dataset.about));
@@ -1655,7 +1660,7 @@
     }
     add(line, el('span', 'syn-note', 'Its people come from ' + ph.name + ': ' + plural(d.counts.people || 0, 'person', 'people') +
       ' linked here, of ' + ((o.icloud || 0) + (o.synapse || 0)) + '.'),
-      btn('Open ' + ph.name, 'quiet', function () { S.itemFilter = { q: '', kind: 'person', origin: '' }; openDataset(ph.id, ph.name, 'items'); }));
+      help(btn('Open ' + ph.name, 'quiet', function () { S.itemFilter = { q: '', kind: 'person', origin: '' }; openDataset(ph.id, ph.name, 'items'); }), 'a-syn-people-from'));
     return line;
   }
 
@@ -1777,13 +1782,13 @@
       'Replaced facts, closed asks and link moves apply by themselves, each with Undo; merges, rule fixes and sensitivity wait for you; ' +
       'contradictions are only shown.'));
     var acts = el('div', 'syn-row dr-acts');
-    var now = btn(run ? (run.status === 'queued' ? 'Starting...' : 'Dreaming...') : 'Dream now', 'primary', function () {
+    var now = help(btn(run ? (run.status === 'queued' ? 'Starting...' : 'Dreaming...') : 'Dream now', 'primary', function () {
       now.disabled = true;
       api(dsPath('/dreams/run'), { body: {} }).then(function (j) {
         flash('Night ' + j.number + ' is starting: it shows below as it runs.');
         dreamGo(j.number);
       }).catch(function (e) { flash(e.message, 'bad'); now.disabled = false; });
-    }, 'Run a night over this dataset now, on the backfill lane');
+    }, 'Run a night over this dataset now, on the backfill lane'), 'a-syn-dream-now');
     now.disabled = !!run;
     var wait = btn('Waiting for you' + (d.waiting ? ' (' + d.waiting + ')' : ''), 'dr-waitbtn' + (S.dreamView === 'waiting' ? ' on' : '') + (d.waiting ? ' has' : ''),
       function () { dreamGo(S.dreamView === 'waiting' ? '' : 'waiting'); }, 'Every change still waiting for you, across nights');
@@ -1809,12 +1814,12 @@
         el('p', 'syn-note', 'A night reads what changed since the last one, and the oldest items no night has read, with their neighbours: ' +
           'the same thread, person, task or topic, and the closest by words and meaning. Press Dream now to run the first.'));
       if (d.example && d.examples_missing) {
-        empty.appendChild(add(el('div', 'syn-row'), btn('Add the dream examples (' + d.examples_missing + ' items)', '', function (e) {
+        empty.appendChild(add(el('div', 'syn-row'), help(btn('Add the dream examples (' + d.examples_missing + ' items)', '', function (e) {
           e.target.disabled = true;
           api(dsPath('/dreams/examples'), { body: {} }).then(function () {
             flash('Adding them: they show in Activity, and a night can find each kind once they are read.');
           }).catch(function (er) { flash(er.message, 'bad'); });
-        }), el('span', 'syn-note', 'An old and a new code, a moved date, an answered ask, a receipt stored twice, a rule that is a fact, a contradiction.')));
+        }), 'a-syn-dream-examples'), el('span', 'syn-note', 'An old and a new code, a moved date, an answered ask, a receipt stored twice, a rule that is a fact, a contradiction.')));
       }
       wrap.appendChild(empty);
       pane.appendChild(wrap);
@@ -1822,11 +1827,11 @@
     }
     if (d.example && d.examples_missing) {
       wrap.appendChild(add(el('div', 'syn-row dr-examples'), el('span', 'syn-note', 'This example set was made before its dream examples.'),
-        btn('Add the dream examples (' + d.examples_missing + ')', 'quiet', function (e) {
+        help(btn('Add the dream examples (' + d.examples_missing + ')', 'quiet', function (e) {
           e.target.disabled = true;
           api(dsPath('/dreams/examples'), { body: {} }).then(function () { flash('Adding them: they show in Activity.'); })
             .catch(function (er) { flash(er.message, 'bad'); });
-        })));
+        }), 'a-syn-dream-examples')));
     }
     wrap.appendChild(dreamStrip(nights));
     wrap.appendChild(dreamHealth(nights, d.health_now));
@@ -1998,28 +2003,28 @@
     card.appendChild(facts);
     var acts = el('div', 'syn-row');
     if (n.trace_id) {
-      acts.appendChild(btn('Every step in Activity', 'quiet', function () {
+      acts.appendChild(help(btn('Every step in Activity', 'quiet', function () {
         S.traceId = n.trace_id; S.traceData = null; setTab('activity'); loadTrace(n.trace_id);
-      }, 'The night step by step, with each call, its cost and its time'));
+      }, 'The night step by step, with each call, its cost and its time'), 'a-syn-night-steps'));
     }
     var applied = n.applied_now || 0, waitingN = n.waiting_now || 0;
     if ((applied || waitingN) && n.status !== 'running') {
       if (!S.dreamConfirm) {
-        acts.appendChild(btn('Undo this night', 'danger', function () { S.dreamConfirm = true; renderTab(); }));
+        acts.appendChild(help(btn('Undo this night', 'danger', function () { S.dreamConfirm = true; renderTab(); }), 'a-syn-night-undo'));
       } else {
         var conf = el('div', 'dr-confirm');
         conf.setAttribute('role', 'alertdialog');
         conf.setAttribute('aria-label', 'Undo night ' + n.number);
         add(conf, el('p', null, 'Undo night ' + n.number + '? This reverses ' + plural(applied, 'applied change') +
           (waitingN ? ' and withdraws ' + plural(waitingN, 'change') + ' still waiting' : '') + ', putting back exactly what they touched.'),
-          add(el('div', 'syn-row'), btn('Undo ' + plural(applied + waitingN, 'change'), 'danger', function (e) {
+          add(el('div', 'syn-row'), help(btn('Undo ' + plural(applied + waitingN, 'change'), 'danger', function (e) {
             e.target.disabled = true;
             api(dsPath('/dreams/night/' + n.number + '/undo'), { body: {} }).then(function (j) {
               S.dreamConfirm = false;
               flash('Night ' + n.number + ' undone: ' + plural(j.undone, 'change') + ' put back' + (j.withdrawn ? ', ' + j.withdrawn + ' withdrawn' : '') + '.');
               loadDreamNight(n.number); loadDreams(true);
             }).catch(function (er) { flash(er.message, 'bad'); });
-          }), btn('Keep it', 'quiet', function () { S.dreamConfirm = false; renderTab(); })));
+          }), 'a-syn-night-undo-go'), help(btn('Keep it', 'quiet', function () { S.dreamConfirm = false; renderTab(); }), 'a-syn-night-keep')));
         acts.appendChild(conf);
       }
     }
@@ -2138,7 +2143,7 @@
     });
     var any = Object.keys(f.kinds).some(function (k) { return f.kinds[k]; }) || f.state || f.area || f.q;
     add(bar, kinds, add(el('div', 'dr-fsel'), stateSel, areaSel, q,
-      any ? btn('Clear', 'quiet tiny', function () { S.dreamFilter = { kinds: {}, state: '', area: '', q: '' }; renderTab(); }) : null));
+      any ? help(btn('Clear', 'quiet tiny', function () { S.dreamFilter = { kinds: {}, state: '', area: '', q: '' }; renderTab(); }), 'a-syn-dream-clear') : null));
     return bar;
   }
 
@@ -2160,8 +2165,8 @@
       h.querySelector('.dr-dot').style.background = k[2];
       if (waiting.length > 1) {
         add(h, add(el('div', 'syn-row'),
-          btn('Approve all ' + waiting.length, 'tiny', function (e) { dreamGroup(e.target, night, k[0], 'approve'); }),
-          btn('Reject all', 'tiny quiet', function (e) { dreamGroup(e.target, night, k[0], 'reject'); })));
+          help(btn('Approve all ' + waiting.length, 'tiny', function (e) { dreamGroup(e.target, night, k[0], 'approve'); }), 'a-syn-dream-approve-all'),
+          help(btn('Reject all', 'tiny quiet', function (e) { dreamGroup(e.target, night, k[0], 'reject'); }), 'a-syn-dream-reject-all')));
       }
       sec.appendChild(h);
       group.forEach(function (v) { sec.appendChild(dreamCard(v)); });
@@ -2228,7 +2233,7 @@
       head.appendChild(tag);
     }
     add(head, el('span', 'dr-kind', (DREAM_KIND[v.kind] || {}).name || v.kind), el('span', 'dr-state s-' + v.state, DREAM_STATE[v.state] || v.state),
-      v.area ? el('span', 'dr-area', v.area) : null, v.night ? btn('Night ' + v.night, 'link dr-nightlink', function () { dreamGo(v.night, v.id); }) : null);
+      v.area ? el('span', 'dr-area', v.area) : null, v.night ? help(btn('Night ' + v.night, 'link dr-nightlink', function () { dreamGo(v.night, v.id); }), 'a-syn-dream-night') : null);
     card.appendChild(head);
     card.appendChild(el('p', 'dr-reason', v.reason));
     var p = v.payload || {};
@@ -2267,12 +2272,12 @@
     }
     if ((v.left || []).length) card.appendChild(el('p', 'syn-note', 'When it was undone, ' + plural(v.left.length, 'field') + ' had changed since and ' + (v.left.length === 1 ? 'was' : 'were') + ' left as ' + (v.left.length === 1 ? 'it was' : 'they were') + '.'));
     var acts = el('div', 'syn-row dr-card-acts');
-    if (v.state === 'applied') acts.appendChild(btn('Undo', '', function (ev) { dreamDecide(ev.target, v, 'undo'); }, 'Put back exactly what this change touched'));
+    if (v.state === 'applied') acts.appendChild(help(btn('Undo', '', function (ev) { dreamDecide(ev.target, v, 'undo'); }, 'Put back exactly what this change touched'), 'a-syn-dream-undo'));
     if (v.state === 'waiting') {
-      acts.appendChild(btn('Approve', 'primary', function (ev) { dreamDecide(ev.target, v, 'approve'); }));
-      acts.appendChild(btn('Reject', '', function (ev) { dreamDecide(ev.target, v, 'reject'); }, 'It will not be proposed again'));
+      acts.appendChild(help(btn('Approve', 'primary', function (ev) { dreamDecide(ev.target, v, 'approve'); }), 'a-syn-dream-approve'));
+      acts.appendChild(help(btn('Reject', '', function (ev) { dreamDecide(ev.target, v, 'reject'); }, 'It will not be proposed again'), 'a-syn-dream-reject'));
     }
-    if (v.state === 'shown') acts.appendChild(btn('Dismiss', 'quiet', function (ev) { dreamDecide(ev.target, v, 'reject'); }, 'Read it; it will not be shown again'));
+    if (v.state === 'shown') acts.appendChild(help(btn('Dismiss', 'quiet', function (ev) { dreamDecide(ev.target, v, 'reject'); }, 'Read it; it will not be shown again'), 'a-syn-dream-dismiss'));
     if (v.decided_at && v.state !== 'waiting' && v.state !== 'shown') acts.appendChild(el('span', 'syn-note', DREAM_STATE[v.state] + ' ' + when(v.decided_at) + (v.decided_by && v.decided_by !== 'dream' ? ' by ' + ({ page: 'you', deletion: 'a deletion' }[v.decided_by] || v.decided_by) : '')));
     if (acts.childNodes.length) card.appendChild(acts);
     return card;
@@ -2305,7 +2310,7 @@
       var dot = el('span', 'dr-dot');
       dot.style.background = (DREAM_KIND[v.kind] || {}).colour || '#8d9aac';
       add(li, dot, el('span', 'dr-kind', (DREAM_KIND[v.kind] || {}).name || v.kind), el('span', 'dr-state s-' + v.state, DREAM_STATE[v.state] || v.state),
-        el('span', 'dr-itemreason', v.reason), btn('Night ' + v.night, 'link', function () { dreamGo(v.night, v.id); }, 'Open this change on its night'));
+        el('span', 'dr-itemreason', v.reason), help(btn('Night ' + v.night, 'link', function () { dreamGo(v.night, v.id); }, 'Open this change on its night'), 'a-syn-dream-night'));
       ul.appendChild(li);
     });
     card.appendChild(ul);
@@ -2447,7 +2452,7 @@
     var head = el('div', 'syn-trace-head');
     add(head, el('span', 'syn-kind k-' + t.kind, t.kind), el('h5', null, t.title),
       el('p', 'syn-note', [t.status, 'by ' + t.by, t.ms != null ? msText(t.ms) : 'running', money(t.cost_usd)].join(' · ')));
-    if (t.item_id && t.kind !== 'delete') head.appendChild(btn('Open the item', 'quiet', function () { openItem(t.item_id); }));
+    if (t.item_id && t.kind !== 'delete') head.appendChild(help(btn('Open the item', 'quiet', function () { openItem(t.item_id); }), 'a-syn-trace-item'));
     wrap.appendChild(head);
     (t.steps || []).forEach(function (st) { wrap.appendChild(stepView(st, t)); });
     if (t.status === 'queued') wrap.appendChild(say('The model\'s part is waiting on the queue; its steps appear here as it runs.', 'note'));
@@ -2517,6 +2522,7 @@
     var hm = at && !isNaN(at) ? String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') : '';
     if (hm && at.toDateString() !== new Date().toDateString()) hm = at.getDate() + ' ' + at.toLocaleString('en-GB', { month: 'short' }) + ' ' + hm;
     var b = el('button', 'syn-link', kind + (hm ? ' ' + hm : ''));
+    help(b, 'a-syn-run-link');
     b.type = 'button';
     b.title = 'Open this run, step by step, in Activity' + (c.trace_at ? ' (' + exactTime(c.trace_at) + ')' : '');
     b.addEventListener('click', function () {
@@ -3030,6 +3036,7 @@
 
   function itemLink(id, text) {
     var a = el('button', 'syn-link', text || short(id));
+    help(a, 'a-syn-item-link');
     a.type = 'button';
     a.addEventListener('click', function () { openItem(id); });
     return a;
@@ -3080,6 +3087,7 @@
     var modes = el('div', 'syn-seg');
     ADD_MODES.forEach(function (m) {
       var b = el('button', 'syn-segb' + (S.addMode === m[0] ? ' on' : ''), m[1]);
+      help(b, 'a-syn-add-kind');
       b.type = 'button';
       b.addEventListener('click', function () { S.addMode = m[0]; renderTab(); });
       modes.appendChild(b);
@@ -3089,13 +3097,13 @@
     if (S.addMode === 'files') {
       var input = el('input'); input.type = 'file'; input.multiple = true; input.accept = '.txt,.md,.markdown,.pdf,.eml,text/plain,application/pdf,message/rfc822';
       input.setAttribute('aria-label', 'Files to upload');
-      var go = btn('Upload and store', 'primary', function () {
+      var go = help(btn('Upload and store', 'primary', function () {
         if (!input.files.length) return;
         var fd = new FormData();
         for (var i = 0; i < input.files.length; i++) fd.append('files', input.files[i]);
         go.disabled = true;
         api(dsPath('/upload'), { body: fd }).then(function (j) { afterStore(j); }).catch(function (e) { go.disabled = false; flash(e.message, 'bad'); });
-      });
+      }), 'a-syn-upload');
       add(f, el('p', 'syn-note', 'Text, Markdown, PDF and email (.eml) files. Each becomes an item with its words unchanged; an email keeps its sender, recipients, date and thread.'), input, go);
       pane.appendChild(f);
       return;
@@ -3130,7 +3138,7 @@
     row.appendChild(sens);
     if (S.addMode === 'rule') row.appendChild(field('Rule for (a task, person or address)', 'rule_for', 'text'));
     f.appendChild(row);
-    var store = btn('Store it', 'primary', function () {
+    var store = help(btn('Store it', 'primary', function () {
       var text = fields.text.value;
       if (!text.trim()) { fields.text.focus(); return; }
       if (readers.problem(false)) return;
@@ -3145,7 +3153,7 @@
       if (fields.rule_for && fields.rule_for.value) payload.rule_for = fields.rule_for.value.split(',').map(function (x) { return x.trim(); });
       store.disabled = true;
       api(dsPath('/items'), { body: payload }).then(function (j) { afterStore(j); }).catch(function (e) { store.disabled = false; flash(e.message, 'bad'); });
-    });
+    }), 'a-syn-store');
     f.appendChild(store);
     pane.appendChild(f);
   }
@@ -3223,10 +3231,10 @@
     [['', 'any origin'], ['icloud', 'from contacts (icloud)'], ['synapse', 'made by Synapse (Memory)']].forEach(function (k) {
       var o = el('option', null, k[1]); o.value = k[0]; if (k[0] === (S.itemFilter.origin || '')) o.selected = true; origin.appendChild(o);
     });
-    var go = btn('Show', '', function () {
+    var go = help(btn('Show', '', function () {
       S.itemFilter = { q: q.value, kind: origin.value && !kind.value ? 'person' : kind.value, origin: origin.value };
       S.items = null; renderTab();
-    });
+    }), 'a-syn-items-show');
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
     add(bar, q, kind, origin, go);
     pane.appendChild(bar);
@@ -3316,7 +3324,7 @@
   }
 
   function renderItem(pane) {
-    var back = btn('All items', 'quiet', function () { S.item = ''; S.itemData = null; S.items = null; renderTab(); });
+    var back = help(btn('All items', 'quiet', function () { S.item = ''; S.itemData = null; S.items = null; renderTab(); }), 'a-syn-all-items');
     pane.appendChild(back);
     var d = S.itemData;
     if (!d) { pane.appendChild(el('p', 'syn-loading', 'Reading the item...')); return; }
@@ -3326,12 +3334,12 @@
       el('p', 'syn-note', [it.meta && it.meta.title_by === 'model' ? 'title by model' : null, 'version ' + it.version, it.said_at ? 'said ' + day(it.said_at) : '', 'stored ' + when(it.stored_at), it.status].filter(Boolean).join(' · ')));
     var actions = el('div', 'syn-row');
     if (it.kind === 'person' && d.person && d.person.origin) head.children[1].appendChild(originChip(d.person.origin));
-    if (it.lives_in) actions.appendChild(btn('Lives in ' + it.lives_in.name, 'quiet', function () {
+    if (it.lives_in) actions.appendChild(help(btn('Lives in ' + it.lives_in.name, 'quiet', function () {
       S.itemFilter = { q: '', kind: 'person', origin: '' }; var id = it.id; openDataset(it.lives_in.id, it.lives_in.name, 'items'); openItem(id);
-    }, 'This person belongs to the owner, not to this dataset: open them where they live'));
-    if (it.kind !== 'layer') actions.appendChild(btn(S.editing ? 'Stop editing' : 'Edit', '', function () { S.editing = !S.editing; renderTab(); }));
+    }, 'This person belongs to the owner, not to this dataset: open them where they live'), 'a-syn-lives-in'));
+    if (it.kind !== 'layer') actions.appendChild(help(btn(S.editing ? 'Stop editing' : 'Edit', '', function () { S.editing = !S.editing; renderTab(); }), 'a-syn-item-edit'));
     if (it.kind !== 'person' && it.kind !== 'layer' && it.kind !== 'topic') actions.appendChild(rerunButton(it));
-    var del = btn('Delete', 'danger', function () {
+    var del = help(btn('Delete', 'danger', function () {
       if (del.dataset.armed !== '1') {
         del.dataset.armed = '1';
         del.textContent = d.person && d.person.card ? 'Delete them here, from iCloud and from your phone' : 'Delete it, and everything made from it';
@@ -3343,7 +3351,7 @@
         S.item = ''; S.itemData = null; S.items = null;
         S.traceId = j.trace; S.traceData = null; setTab('activity'); loadTrace(j.trace); loadActivity(true);
       }).catch(function (e) { flash(e.message, 'bad'); });
-    });
+    }), 'a-syn-item-delete');
     actions.appendChild(del);
     head.appendChild(actions);
     pane.appendChild(head);
@@ -3355,9 +3363,9 @@
       var pr = el('div', 'syn-card warn');
       pr.appendChild(el('h6', null, 'Waiting for the owner: is this a standing rule? (D59)'));
       pending.forEach(function (p) {
-        pr.appendChild(add(el('div', 'syn-row'), el('span', null, p.text), btn('Make it a rule', '', function () {
+        pr.appendChild(add(el('div', 'syn-row'), el('span', null, p.text), help(btn('Make it a rule', '', function () {
           api(dsPath('/item/' + it.id + '/rule'), { body: { claim: p.claim } }).then(function () { openItem(it.id); });
-        })));
+        }), 'a-syn-make-rule')));
       });
       pane.appendChild(pr);
     }
@@ -3435,7 +3443,7 @@
   // An item's X-ray made again on the queue, as the worker reprocesses it, and the page read
   // again when it is done: how an item X-rayed before 4 October 2026 gets its people.
   function rerunButton(it) {
-    var b = btn('Re-run X-ray', '', function () {
+    var b = help(btn('Re-run X-ray', '', function () {
       b.disabled = true; b.textContent = 'Re-running the X-ray...';
       var before = (it.xray_by && it.xray_by.at) || '';
       api(dsPath('/item/' + it.id + '/rerun'), { body: {} }).then(function () {
@@ -3456,7 +3464,7 @@
           }).catch(function () { setTimeout(poll, 3000); });
         })();
       }).catch(function (e) { b.disabled = false; b.textContent = 'Re-run X-ray'; flash(e.message, 'bad'); });
-    }, 'Make this item\'s X-ray again with today\'s X-ray call: one model call, which also reads the people its text names');
+    }, 'Make this item\'s X-ray again with today\'s X-ray call: one model call, which also reads the people its text names'), 'a-syn-rerun');
     return b;
   }
 
@@ -3555,20 +3563,20 @@
         (score.names.found - score.names.matched) + ' extra; identifiers ' + score.identifiers.right + ' of ' + score.identifiers.gold + ' right, ' +
         (score.identifiers.found - score.identifiers.right) + ' wrong or extra.'));
     } else box.appendChild(el('p', 'syn-note', 'None set: Evaluate does not score this item.'));
-    var edit = btn(g ? 'Edit gold people' : 'Set gold people', 'quiet', function () {
+    var edit = help(btn(g ? 'Edit gold people' : 'Set gold people', 'quiet', function () {
       edit.remove();
       var ta = el('textarea', 'syn-in syn-mgold-in');
       ta.setAttribute('aria-label', 'Gold people, as JSON');
       ta.rows = 8;
       ta.value = JSON.stringify(g || { people: [{ name: '', emails: [], phones: [], handles: [] }], unattributed: [] }, null, 2);
-      var save = btn('Save gold people', 'primary', function () {
+      var save = help(btn('Save gold people', 'primary', function () {
         var val;
         try { val = JSON.parse(ta.value); } catch (e) { flash('That is not valid JSON: ' + e.message, 'bad'); return; }
         api(dsPath('/item/' + it.id + '/gold'), { body: { gold: val } }).then(function () { flash('Gold people saved.'); openItem(it.id); })
           .catch(function (e) { flash(e.message, 'bad'); });
-      });
+      }), 'a-syn-gold-save');
       add(box, ta, add(el('div', 'syn-row'), save));
-    });
+    }), 'a-syn-gold-edit');
     box.appendChild(edit);
     return box;
   }
@@ -3757,7 +3765,7 @@
     var phones = el('input', 'syn-in'); phones.placeholder = 'another number, or several, comma separated'; phones.setAttribute('aria-label', 'Add phone numbers');
     var known = el('input'); known.type = 'checkbox'; known.checked = !!meta.known;
     var readers = peoplePicker('Readers', it.reader_names);
-    var save = btn('Save', 'primary', function () {
+    var save = help(btn('Save', 'primary', function () {
       if (readers.problem(true)) return;
       save.disabled = true;
       api(dsPath('/item/' + it.id + '/edit'), { body: { title: name.value, relationship: rel.value, organisation: org.value,
@@ -3766,7 +3774,7 @@
         flash('Saved. Its identifiers and value are below.');
         S.editing = false; openItem(it.id);
       }).catch(function (e) { save.disabled = false; flash(e.message, 'bad'); });
-    });
+    }), 'a-syn-person-save');
     add(f, el('p', 'syn-note', p.card ? 'A contact: the name, organisation, addresses and phone numbers are written to ' +
       'iCloud when you save, and so reach your phone. Who they are to you stays in Synapse (Memory).' :
       'This person has no card in iCloud, so a change stays in Synapse (Memory) and never reaches the phone.'),
@@ -3787,7 +3795,7 @@
     var readers = peoplePicker('Readers', it.reader_names);
     var area = el('input', 'syn-in'); area.value = (it.meta && it.meta.area) || ''; area.setAttribute('aria-label', 'Area');
     area.placeholder = 'none: General';
-    var save = btn('Save, and show what changed', 'primary', function () {
+    var save = help(btn('Save, and show what changed', 'primary', function () {
       if (readers.problem(true)) return;
       save.disabled = true;
       api(dsPath('/item/' + it.id + '/edit'), { body: { title: title.value, text: text.value, area: area.value,
@@ -3797,7 +3805,7 @@
         S.editing = false; S.item = ''; S.itemData = null;
         S.traceId = j.trace; S.traceData = null; setTab('activity'); loadTrace(j.trace); loadActivity(true);
       }).catch(function (e) { save.disabled = false; flash(e.message, 'bad'); });
-    });
+    }), 'a-syn-item-save');
     add(f, add(el('label', 'syn-field'), el('span', null, 'Title'), title), add(el('label', 'syn-field'), el('span', null, 'Text'), text),
       readers.node,
       add(el('label', 'syn-field'), el('span', null, 'Area (yours is never changed by the model)'), area), save);
@@ -3847,11 +3855,11 @@
       });
     }
     if (S.items) fillCtx(); else loadItems().then(fillCtx);
-    var go = btn(label || 'Ask', 'primary', function () {
+    var go = help(btn(label || 'Ask', 'primary', function () {
       if (!q.value.trim()) { q.focus(); return; }
       go.disabled = true;
       onAsk({ question: q.value, asker: asker.value, context: ctx.value || null, mode: mode.value }, function () { go.disabled = false; });
-    });
+    }), 'a-syn-ask');
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
     add(f, q, row, go);
     return f;
@@ -3866,14 +3874,14 @@
     pane.appendChild(el('h6', null, 'Earlier questions'));
     if (!S.queries) { pane.appendChild(el('p', 'syn-loading', 'Reading...')); loadQueries(); return; }
     pane.appendChild(table(['Question', 'Asked as', 'Mode', 'By', 'Time to pack', 'Cost', 'When'], S.queries.map(function (q) {
-      var b = btn(q.question, 'linkish', function () { openQuery(q.id); renderTab(); });
+      var b = help(btn(q.question, 'linkish', function () { openQuery(q.id); renderTab(); }), 'a-syn-earlier-question');
       return [b, q.asker_name || nameOf(q.asker), q.mode + (q.label ? ' · ' + q.label : ''), q.by, msText(q.ms_pack), money(q.cost_usd), when(q.created_at)];
     })));
   }
 
   function renderQuery(pane) {
     var bar = el('div', 'syn-row');
-    add(bar, btn('Ask something else', 'quiet', function () { S.query = ''; S.queryData = null; S.queries = null; stopPlay(); renderTab(); }));
+    add(bar, help(btn('Ask something else', 'quiet', function () { S.query = ''; S.queryData = null; S.queries = null; stopPlay(); renderTab(); }), 'a-syn-ask-else'));
     pane.appendChild(bar);
     var q = S.queryData;
     if (!q) { pane.appendChild(el('p', 'syn-loading', 'Reading the question...')); return; }
@@ -3960,7 +3968,7 @@
       (S.items || []).forEach(function (i) { var o = el('option', null, i.title + ' (' + i.kind + ')'); o.value = i.id; sel.appendChild(o); });
     }
     if (S.items) fill(); else loadItems().then(fill);
-    var go = btn('Explain', '', function () {
+    var go = help(btn('Explain', '', function () {
       api(dsPath('/why'), { body: { query: q.id, item: sel.value } }).then(function (j) {
         out.replaceChildren(kv({ item: j.item, 'in the pack': j.in_pack ? 'yes, as [' + j.n + ']' : 'no', route: j.route, cited: j.cited == null ? '' : (j.cited ? 'yes' : 'no'),
           reason: j.reason }));
@@ -3968,7 +3976,7 @@
           return [s.frame, s.as, num(s.score, 5), s.kept == null ? '' : (s.kept ? 'yes' : 'no'), s.why || ''];
         })));
       });
-    });
+    }), 'a-syn-why-explain');
     add(box, add(el('div', 'syn-row'), sel, go), out);
     return box;
   }
@@ -3985,10 +3993,10 @@
     var model = walkModel(frames, walk.titles || {});
     var controls = el('div', 'syn-row syn-walk-controls');
     var counter = el('span', 'syn-note');
-    var first = btn('Start again', 'quiet', function () { stopPlay(); S.frame = 0; paint(); });
-    var prev = btn('Back', 'quiet', function () { stopPlay(); S.frame = Math.max(0, S.frame - 1); paint(); });
-    var next = btn('Next step', 'primary', function () { stopPlay(); S.frame = Math.min(frames.length - 1, S.frame + 1); paint(); });
-    var play = btn('Play', '', function () {
+    var first = help(btn('Start again', 'quiet', function () { stopPlay(); S.frame = 0; paint(); }), 'a-syn-walk-first');
+    var prev = help(btn('Back', 'quiet', function () { stopPlay(); S.frame = Math.max(0, S.frame - 1); paint(); }), 'a-syn-walk-back');
+    var next = help(btn('Next step', 'primary', function () { stopPlay(); S.frame = Math.min(frames.length - 1, S.frame + 1); paint(); }), 'a-syn-walk-next');
+    var play = help(btn('Play', '', function () {
       if (S.playing) { stopPlay(); play.textContent = 'Play'; return; }
       if (S.frame >= frames.length - 1) S.frame = 0;
       play.textContent = 'Pause';
@@ -3996,8 +4004,8 @@
         if (S.frame >= frames.length - 1) { stopPlay(); play.textContent = 'Play'; paint(); return; }
         S.frame++; paint();
       }, S.speed);
-    });
-    var end = btn('Run to the end', 'quiet', function () { stopPlay(); play.textContent = 'Play'; S.frame = frames.length - 1; paint(); });
+    }), 'a-syn-walk-play');
+    var end = help(btn('Run to the end', 'quiet', function () { stopPlay(); play.textContent = 'Play'; S.frame = frames.length - 1; paint(); }), 'a-syn-walk-end');
     var speed = el('select', 'syn-in small'); speed.setAttribute('aria-label', 'Speed');
     [[1500, 'slow'], [900, 'normal'], [350, 'fast']].forEach(function (s) { var o = el('option', null, s[1]); o.value = s[0]; if (s[0] === S.speed) o.selected = true; speed.appendChild(o); });
     speed.addEventListener('change', function () { S.speed = Number(speed.value); if (S.playing) { stopPlay(); play.click(); } });
@@ -4215,6 +4223,7 @@
     var seg = el('div', 'syn-seg');
     [['graph', 'Graph'], ['map', 'The tiny map'], ['search', 'Search'], ['layers', 'Layers and topics']].forEach(function (m) {
       var b = el('button', 'syn-segb' + (S.explore === m[0] ? ' on' : ''), m[1]);
+      help(b, 'a-syn-explore-view');
       b.type = 'button';
       b.addEventListener('click', function () { S.explore = m[0]; renderTab(); });
       seg.appendChild(b);
@@ -4250,7 +4259,7 @@
     min.addEventListener('change', function () { S.graphFilter.min = Number(min.value); renderTab(); });
     add(minLab, ' Strength from ' + num(S.graphFilter.min, 2) + ' ', min);
     filters.appendChild(minLab);
-    filters.appendChild(btn('Read it again', 'quiet', function () { S.graph = null; renderTab(); }));
+    filters.appendChild(help(btn('Read it again', 'quiet', function () { S.graph = null; renderTab(); }), 'a-syn-graph-again'));
     pane.appendChild(filters);
     var links = g.links.filter(function (l) { return S.graphFilter.types[l.type] !== false && Number(l.strength) >= S.graphFilter.min; });
     var w = 1000, h = 680;
@@ -4308,9 +4317,9 @@
     var sel = el('select', 'syn-in'); sel.setAttribute('aria-label', 'Whose map');
     (m.people || []).forEach(function (p) { var o = el('option', null, p.name + '\'s map'); o.value = p.key; if (p.key === m.viewer) o.selected = true; sel.appendChild(o); });
     sel.addEventListener('change', function () { S.mapViewer = sel.value; S.mapData = null; renderTab(); });
-    add(row, sel, btn('Rebuild now', '', function () {
+    add(row, sel, help(btn('Rebuild now', '', function () {
       api(dsPath('/map/rebuild'), { body: { viewer: m.viewer } }).then(function () { flash('Rebuilding the map; it shows in Activity.'); setTimeout(function () { S.mapData = null; if (S.tab === 'explore') renderTab(); }, 6000); });
-    }));
+    }), 'a-syn-map-rebuild'));
     pane.appendChild(row);
     pane.appendChild(el('p', 'syn-note', 'One short text that loads into every turn: the areas, what is active now, and the owner\'s own words (D14). It is built per person from only what they may see (D18), about 600 words and never over 1,200 tokens (D15).'));
     var split = el('div', 'syn-map-split');
@@ -4323,15 +4332,15 @@
     pane.appendChild(split);
     var pin = el('div', 'syn-form');
     var term = el('input', 'syn-in'); term.placeholder = '"Module A" = the onboarding flow for Lumen'; term.setAttribute('aria-label', 'A line for the owner\'s words');
-    add(pin, el('h6', null, 'Pin a line of the owner\'s words (never dropped by code, D16)'), term, btn('Pin it', '', function () {
+    add(pin, el('h6', null, 'Pin a line of the owner\'s words (never dropped by code, D16)'), term, help(btn('Pin it', '', function () {
       if (!term.value.trim()) return;
       api(dsPath('/map/pin'), { body: { section: 'words', key: term.value.split('=')[0].trim().slice(0, 40), text: term.value } }).then(function () { flash('Pinned; rebuild the map to see it.'); S.mapData = null; renderTab(); });
-    }));
+    }), 'a-syn-map-pin'));
     pane.appendChild(pin);
     if ((m.lines || []).length) pane.appendChild(table(['Section', 'Key', 'Line', 'Pinned', 'By', ''], m.lines.map(function (l) {
-      return [l.section, l.key, l.text.split('|')[0], l.pinned ? 'yes' : '', l.by, l.pinned ? btn('Unpin', 'quiet tiny', function () {
+      return [l.section, l.key, l.text.split('|')[0], l.pinned ? 'yes' : '', l.by, l.pinned ? help(btn('Unpin', 'quiet tiny', function () {
         api(dsPath('/map/unpin'), { body: { section: l.section, key: l.key } }).then(function () { S.mapData = null; renderTab(); });
-      }) : ''];
+      }), 'a-syn-map-unpin') : ''];
     }), 'small'));
     if ((m.history || []).length > 1) {
       var det = el('details', 'syn-step');
@@ -4368,12 +4377,12 @@
     var asker = el('select', 'syn-in'); asker.setAttribute('aria-label', 'Search as');
     (S.data.people || []).forEach(function (p) { var o = el('option', null, 'as ' + p.name); o.value = p.key; asker.appendChild(o); });
     if (S.search) asker.value = S.search.asker;
-    var go = btn('Search', 'primary', function () {
+    var go = help(btn('Search', 'primary', function () {
       if (!q.value.trim()) return;
       api(dsPath('/search?q=' + encodeURIComponent(q.value) + '&asker=' + encodeURIComponent(asker.value))).then(function (j) {
         S.search = { q: q.value, asker: asker.value, result: j }; renderTab();
       }).catch(function (e) { flash(e.message, 'bad'); });
-    });
+    }), 'a-syn-search');
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
     add(row, q, asker, go);
     pane.appendChild(row);
@@ -4390,9 +4399,9 @@
 
   function exploreLayers(pane) {
     pane.appendChild(add(el('div', 'syn-row'), el('p', 'syn-note', 'Layers are X-rays of many items: a thread at 4 items, a person and topic at 10, a profile at 30 (D53), updated by diff (D54). Topics are items too (D34).'),
-      btn('Merge close topics now (D34)', 'quiet', function () {
+      help(btn('Merge close topics now (D34)', 'quiet', function () {
         api(dsPath('/topics/merge'), { body: {} }).then(function (j) { flash(j.merged.length ? 'Merged ' + j.merged.length + ' topics.' : 'No topics were close enough to merge.'); });
-      })));
+      }), 'a-syn-merge-topics')));
     api(dsPath('/items?kind=layer')).then(function (j) {
       pane.appendChild(el('h6', null, 'Layers (' + j.items.length + ')'));
       pane.appendChild(table(['Layer', 'Kind', 'Claims', 'Built from (links)', 'Readers', 'Updated'], j.items.map(function (i) {
@@ -4418,13 +4427,13 @@
     var draft = S.tuneDraft;
     pane.appendChild(el('p', 'syn-note', 'Every number this dataset works by. Change any, then either save them for this dataset, or keep them unsaved and compare one question with and without them, side by side.'));
     var bar = el('div', 'syn-row');
-    add(bar, btn('Save for this dataset', 'primary', function () {
+    add(bar, help(btn('Save for this dataset', 'primary', function () {
       if (!Object.keys(draft).length) { flash('Nothing changed yet.'); return; }
       api(dsPath('/settings'), { body: { changes: draft } }).then(function (j) {
         if (j.problems && j.problems.length) flash(j.problems.join('; '), 'bad'); else flash('Saved.');
         S.tuneDraft = {}; loadDataset();
       });
-    }), btn('Forget unsaved changes', 'quiet', function () { S.tuneDraft = {}; renderTab(); }),
+    }), 'a-syn-tune-save'), help(btn('Forget unsaved changes', 'quiet', function () { S.tuneDraft = {}; renderTab(); }), 'a-syn-tune-forget'),
       el('span', 'syn-note', Object.keys(draft).length ? Object.keys(draft).length + ' unsaved' : ''));
     pane.appendChild(bar);
     var vc = el('section', 'syn-card syn-vectors');
@@ -4487,24 +4496,24 @@
     card.appendChild(kv(facts));
     var row = el('div', 'syn-row');
     if (v.model !== target && m.state !== 'moving') {
-      var go = btn(m.state === 'failed' && m.to === target ? 'Carry on moving to ' + target : 'Move to ' + target, 'primary', function () {
+      var go = help(btn(m.state === 'failed' && m.to === target ? 'Carry on moving to ' + target : 'Move to ' + target, 'primary', function () {
         go.disabled = true;
         api(dsPath('/vectors/move'), { body: { to: target } }).then(function () {
           flash('Moving to ' + target + ': search stays on ' + v.model + ' until every vector is made and checked.');
           refreshCounts();
         }).catch(function (e) { go.disabled = false; flash(e.message, 'bad'); });
-      }, keys[target] ? '' : 'This machine has no key for ' + target);
+      }, keys[target] ? '' : 'This machine has no key for ' + target), 'a-syn-vectors-move');
       if (!keys[target]) go.disabled = true;
       row.appendChild(go);
     }
     if (m.state === 'moving' || m.state === 'switched') {
-      row.appendChild(btn(m.state === 'moving' ? 'Stop the move' : 'Put back ' + m.from, 'quiet', function (ev) {
+      row.appendChild(help(btn(m.state === 'moving' ? 'Stop the move' : 'Put back ' + m.from, 'quiet', function (ev) {
         ev.target.disabled = true;
         api(dsPath('/vectors/put_back'), { body: {} }).then(function () {
           flash(m.state === 'moving' ? 'Stopped: search never left ' + m.from + '.' : 'Search is on ' + m.from + ' again.');
           refreshCounts();
         }).catch(function (e) { ev.target.disabled = false; flash(e.message, 'bad'); });
-      }));
+      }), 'a-syn-vectors-back'));
     }
     if (row.childNodes.length) card.appendChild(row);
   }
@@ -4550,7 +4559,7 @@
         ul.appendChild(li);
       });
       card.appendChild(ul);
-      card.appendChild(btn('Open this walk', 'quiet', function () { openQuery(q.id); setTab('retrieve'); }));
+      card.appendChild(help(btn('Open this walk', 'quiet', function () { openQuery(q.id); setTab('retrieve'); }), 'a-syn-open-walk'));
       cols.appendChild(card);
     });
     box.appendChild(el('p', 'syn-note', both.length + ' items in both packs, ' + (a.length - both.length) + ' only in A, ' + (b.length - both.length) + ' only in B.'));
@@ -4590,13 +4599,13 @@
       if (p.note) lab.title = p.note;
       checks.appendChild(lab);
     });
-    var go = btn('Run it', 'primary', function () {
+    var go = help(btn('Run it', 'primary', function () {
       var presets = Object.keys(chosen).filter(function (k) { return chosen[k]; });
       go.disabled = true;
       api(dsPath('/eval/run'), { body: { presets: presets } }).then(function (j) {
         S.evalRun = j.run; S.evalRunData = null; flash('Running ' + j.configs.join(' vs ') + '.'); loadEval(); loadEvalRun(j.run);
       }).catch(function (er) { go.disabled = false; flash(er.message, 'bad'); });
-    });
+    }), 'a-syn-eval-run');
     add(run, el('p', 'syn-note', 'Two configurations side by side are the with-and-without comparison of D79: a decision model may be switched on only when it lifts recall by 3 points with nothing else worse.'), checks, go);
     pane.appendChild(run);
     if (e.runs.length) {
@@ -4611,9 +4620,9 @@
     qs.appendChild(el('h6', null, 'The questions (' + e.questions.length + ')'));
     qs.appendChild(table(['Group', 'Question', 'Asked as', 'About', 'Gold items', 'Key facts', ''], e.questions.map(function (q) {
       return [q.grp, q.question + (q.forbidden ? ' (must not answer)' : ''), q.asker_name || nameOf(q.asker), q.context_title || '', (q.gold_titles || []).join('; '),
-        (q.facts || []).join('; '), btn('Remove', 'quiet tiny', function () {
+        (q.facts || []).join('; '), help(btn('Remove', 'quiet tiny', function () {
           api(dsPath('/eval/question'), { body: { 'delete': q.id } }).then(function () { S.evalData = null; renderTab(); });
-        })];
+        }), 'a-syn-eval-remove')];
     }), 'small'));
     qs.appendChild(questionForm());
     pane.appendChild(qs);
@@ -4647,12 +4656,12 @@
     }), 'small'));
     var unread = pe.per_item.filter(function (r) { return !r.read; });
     if (unread.length) {
-      var go = btn('Re-run the X-ray of the ' + (unread.length === 1 ? 'one item' : unread.length + ' items') + ' not read yet', '', function () {
+      var go = help(btn('Re-run the X-ray of the ' + (unread.length === 1 ? 'one item' : unread.length + ' items') + ' not read yet', '', function () {
         go.disabled = true;
         Promise.all(unread.map(function (r) { return api(dsPath('/item/' + r.item + '/rerun'), { body: {} }); })).then(function () {
           flash('Queued. Open Evaluate again in a minute or two.');
         }).catch(function (er) { go.disabled = false; flash(er.message, 'bad'); });
-      }, 'One X-ray call per item, the same call that makes its X-ray');
+      }, 'One X-ray call per item, the same call that makes its X-ray'), 'a-syn-eval-rerun');
       card.appendChild(go);
     }
     return card;
@@ -4672,14 +4681,14 @@
       });
     }
     if (S.items) fill(); else loadItems().then(fill);
-    var addb = btn('Add the question', 'primary', function () {
+    var addb = help(btn('Add the question', 'primary', function () {
       if (!q.value.trim()) return;
       var g = Array.prototype.filter.call(gold.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
       api(dsPath('/eval/question'), { body: { question: q.value, gold: g, asker: asker.value, forbidden: forbidden.checked,
         facts: facts.value.split(';').map(function (x) { return x.trim(); }).filter(Boolean), group: 'Added' } }).then(function () {
         S.evalData = null; renderTab();
       });
-    });
+    }), 'a-syn-eval-add');
     add(f, el('h6', null, 'Add a question'), q, add(el('div', 'syn-grid2'), asker,
       add(el('label', 'syn-check'), forbidden, ' must not be answerable (its gold items are forbidden to this asker)')),
       add(el('label', 'syn-field'), el('span', null, 'Gold items: the items a right answer needs (hold Ctrl or Cmd for several)'), gold), facts, addb);
@@ -4726,7 +4735,7 @@
     (questions || []).forEach(function (q) { byQ[q.id] = q; });
     box.appendChild(table(['Configuration', 'Question', 'Recall', 'Citations', 'Facts', 'Pack', 'Cost', 'Answer'], (run.results || []).map(function (r) {
       var q = byQ[r.question] || {};
-      var open = btn(r.text || q.question || '', 'linkish', function () { openQuery(r.query); setTab('retrieve'); });
+      var open = help(btn(r.text || q.question || '', 'linkish', function () { openQuery(r.query); setTab('retrieve'); }), 'a-syn-eval-answer');
       return [r.config, open, r.forbidden ? (r.leaked && r.leaked.length ? 'LEAKED' : 'nothing leaked') : (r.recall == null ? '' : (r.recall * 100).toFixed(0) + '%'),
         r.citation_correctness == null ? '' : (r.citation_correctness * 100).toFixed(0) + '%', r.answer_correctness == null ? '' : (r.answer_correctness * 100).toFixed(0) + '%',
         msText(r.ms_pack), money(r.cost), shortText(r.answer || r.error || '', 220, 'Answer to: ' + (r.text || q.question || ''))];

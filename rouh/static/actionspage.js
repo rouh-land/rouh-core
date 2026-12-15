@@ -43,10 +43,12 @@
     if (text != null) { n.textContent = String(text); }
     return n;
   }
-  function button(text, cls, fn) {
+  /** `help` names its hold-for-help entry (`rouh/hold_help.json`), for a button whose class is shared. */
+  function button(text, cls, fn, help) {
     var b = el('button', cls, text);
     b.type = 'button';
     b.addEventListener('click', fn);
+    if (help) { b.dataset.help = help; }
     return b;
   }
   /** A link: an address in Rouh opens in Rouh, a web address in a new tab. */
@@ -317,7 +319,7 @@
     body.appendChild(page);
     if (A.error && !A.data) {
       page.appendChild(el('p', 'ac-error', A.error));
-      page.appendChild(button('Try again', 'ac-quiet', load));
+      page.appendChild(button('Try again', 'ac-quiet', load, 'c-yp-try-again'));
       return;
     }
     if (!A.data && !A.one) {
@@ -334,7 +336,7 @@
     if (A.id && A.missing) {
       var gone = el('section', 'ac-card');
       gone.appendChild(el('p', 'ac-error', A.missing));
-      gone.appendChild(button('All of your part', 'ac-quiet', function () { if (host().open) { host().open(''); } }));
+      gone.appendChild(button('All of your part', 'ac-quiet', function () { if (host().open) { host().open(''); } }, 'c-yp-back'));
       if (wide) { desk.appendChild(drawList(null)); }
       desk.appendChild(gone);
     } else if (wide) {
@@ -426,7 +428,7 @@
             w.appendChild(el('span', 'ac-hmeta', 'Comes back ' + when(d.snoozed_until)));
           }
           r.appendChild(w);
-          r.appendChild(button('Bring back', 'ac-quiet ac-small', function () { wake(d); }));
+          r.appendChild(button('Bring back', 'ac-quiet ac-small', function () { wake(d); }, 'c-yp-wake'));
           inner.appendChild(r);
         });
       }));
@@ -442,9 +444,9 @@
           w.appendChild(el('span', 'ac-hmeta', outcome(d)));
           r.appendChild(w);
           if (d.by_itself && d.status === 'withdrawn') {
-            r.appendChild(button('Open again', 'ac-quiet ac-small', function () { reopen(d); }));
+            r.appendChild(button('Open again', 'ac-quiet ac-small', function () { reopen(d); }, 'c-yp-reopen'));
           } else {
-            r.appendChild(button('Open', 'ac-quiet ac-small', function () { if (host().open) { host().open(String(d.number)); } }));
+            r.appendChild(button('Open', 'ac-quiet ac-small', function () { if (host().open) { host().open(String(d.number)); } }, 'c-yp-open'));
           }
           inner.appendChild(r);
         });
@@ -655,7 +657,7 @@
     var a = d.answer || {};
     if (d.status === 'withdrawn') {
       box.appendChild(el('p', 'ac-state-big', d.result || 'Withdrawn: nothing asks it any more.'));
-      if ((d.action || {}).stale) { box.appendChild(button('Open again', 'ac-quiet', function () { reopen(d); })); }
+      if ((d.action || {}).stale) { box.appendChild(button('Open again', 'ac-quiet', function () { reopen(d); }, 'c-yp-reopen')); }
       return box;
     }
     box.appendChild(el('p', 'ac-state-big', 'You said: ' + said(a)));
@@ -693,7 +695,7 @@
       c.appendChild(el('p', '', A.confirm.note || 'This one needs your yes to its risk first.'));
       c.appendChild(button('Yes, ' + ({ done: 'it is done', not_doing: 'I am not doing it', another: 'do it that way' }[A.confirm.verb] || 'go on'),
         'ac-main', function () { answer(d, A.confirm.verb, A.confirm.text, A.confirm.risk); }));
-      c.appendChild(button('Cancel', 'ac-quiet', function () { A.confirm = null; draw(); }));
+      c.appendChild(button('Cancel', 'ac-quiet', function () { A.confirm = null; draw(); }, 'c-yp-confirm-cancel'));
       wrap.appendChild(c);
       return wrap;
     }
@@ -724,11 +726,12 @@
     both.appendChild(wrap);
 
     var quiet = el('div', 'ac-quietrow');
-    var later = button('Later', 'ac-quiet', function () { A.later = !A.later; A.form = ''; draw(); });
+    var later = button('Later', 'ac-quiet', function () { A.later = !A.later; A.form = ''; draw(); }, 'c-yp-later');
     later.setAttribute('aria-expanded', A.later ? 'true' : 'false');
     quiet.appendChild(later);
     [['not_doing', 'Not doing this'], ['another', 'Do it another way'], ['ask', 'Ask']].forEach(function (f) {
-      var b = button(f[1], 'ac-quiet', function () { A.form = A.form === f[0] ? '' : f[0]; A.later = false; A.words = ''; draw(); focusForm(); });
+      var b = button(f[1], 'ac-quiet', function () { A.form = A.form === f[0] ? '' : f[0]; A.later = false; A.words = ''; draw(); focusForm(); },
+        'c-yp-' + f[0].replace('_', '-'));
       b.setAttribute('aria-expanded', A.form === f[0] ? 'true' : 'false');
       quiet.appendChild(b);
     });
@@ -777,7 +780,7 @@
     var send = el('button', kind === 'ask' ? 'ac-quiet ac-send' : 'ac-quiet ac-send', A.askBusy && kind === 'ask' ? 'Asking…' : spec.send);
     send.type = 'submit';
     row.appendChild(send);
-    row.appendChild(button('Cancel', 'ac-quiet', function () { A.form = ''; A.words = ''; draw(); }));
+    row.appendChild(button('Cancel', 'ac-quiet', function () { A.form = ''; A.words = ''; draw(); }, 'c-yp-form-cancel'));
     form.appendChild(row);
     form.addEventListener('submit', function (e) {
       e.preventDefault();

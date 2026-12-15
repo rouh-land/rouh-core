@@ -29,10 +29,13 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  /* Each kind of button its own hold-for-help entry (`rouh/hold_help.json`). */
+  var HELP = /** @type {Record<string, string>} */ ({ 'Check now': 'd-dreame-check', 'Disconnect': 'd-dreame-disconnect', 'Send a new code': 'd-dreame-resend', 'Start again': 'd-dreame-restart' });
   function button(text, cls, act, title) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (title) b.title = title;
+    if (HELP[text]) b.dataset.help = HELP[text];
     b.disabled = S.busy;
     b.addEventListener('click', act);
     return b;
@@ -248,6 +251,7 @@
     var acts = el('div', 'hb-actions');
     var go = el('button', 'ctl small primary', d.lapsed ? 'Connect again' : 'Connect');
     go.type = 'submit';
+    go.dataset.help = 'd-dreame-connect';
     go.disabled = S.busy;
     acts.appendChild(go);
     f.appendChild(acts);
@@ -291,6 +295,7 @@
     var acts = el('div', 'hb-actions');
     var go = el('button', 'ctl small primary', w.step === 'code' ? 'Verify' : 'Continue');
     go.type = 'submit';
+    go.dataset.help = 'd-dreame-answer';
     go.disabled = S.busy;
     acts.appendChild(go);
     if (w.step === 'code') {

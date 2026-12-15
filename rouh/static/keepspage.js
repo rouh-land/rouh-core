@@ -25,9 +25,13 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  /* Each kind of button its own hold-for-help entry (`rouh/hold_help.json`). */
+  var HELP = /** @type {Record<string, string>} */ ({ 'Switch and remove them': 'd-kp-switch-remove', 'Cancel': 'd-kp-cancel',
+    'Remove them': 'd-kp-remove', 'Back to default': 'd-kp-default', 'Try again': 'd-try-again' });
   function button(text, cls, act, label) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
+    if (HELP[text]) b.dataset.help = HELP[text];
     b.disabled = !!S.busy;
     if (label) b.setAttribute('aria-label', label);
     b.addEventListener('click', act);
@@ -235,7 +239,9 @@
       // Copies cannot be kept forever: the alternative is to keep as many as there are (`lean._instead`).
       var instead = it.waiting.instead || { mode: 'forever', days: null, label: 'Keep forever instead' };
       var keep = instead.mode + (instead.days != null ? ':' + instead.days : '');
-      acts.appendChild(button(instead.label, '', function () { S.fromWaiting = it.id; choose(it, keep); }));
+      var other = button(instead.label, '', function () { S.fromWaiting = it.id; choose(it, keep); });
+      other.dataset.help = 'd-kp-instead';
+      acts.appendChild(other);
       row.appendChild(acts);
       if (S.error[it.id]) row.appendChild(el('p', 'kp-error', S.error[it.id]));
       sec.appendChild(row);

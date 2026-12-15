@@ -63,7 +63,7 @@ var OWN = '[draggable="true"], textarea, input, select, [contenteditable=""], [c
 /* What a hold may be about when it has no entry of its own: a control that names itself. */
 var CONTROL = 'button, [role="button"], a[data-inapp], summary, [role="tab"], [role="menuitem"]';
 /* Words someone wrote, drawn as a page: a link or button inside them is theirs, not Rouh's interface. */
-var CONTENT = '.transcript .md, .turn-body, .canvas-page .md, .card-body .md, iframe';
+var CONTENT = '.transcript a, .turn-body a, .md a, .canvas-page .md, .card-body .md, iframe';
 /* Its own layer: never explained, but the practice button is held. */
 var MINE = '.hl-card, .hl-hint, .hl-bar, .hl-line, .hl-help';
 
@@ -153,6 +153,10 @@ function fallback(h, said, tip) {
   else parts.push('A ' + kind + ' that reads "' + said + '"' + (tip && tip !== said ? ' (' + tip + ')' : '') + '.');
   var inside = partOf(h);
   if (inside) parts.push('It is part of ' + inside.name + ': ' + sentence(lineOf(inside)));
+  else {
+    var region = regionOf(h);
+    if (region) parts.push('It is in ' + region + '.');
+  }
   parts.push('Ask Rouh in the chat what "' + said + '" does here, and it will tell you.');
   return parts.join(' ');
 }
@@ -175,6 +179,19 @@ function partOf(h) {
     if (key && S.entries[key]) return S.entries[key];
   }
   return null;
+}
+/** Where on the screen a control sits, in the screen's own words: the nearest labelled part, or the heading
+    of the part it is in. @param {HTMLElement} h */
+function regionOf(h) {
+  for (var n = h.parentElement; n && n !== document.body; n = n.parentElement) {
+    var label = n.getAttribute('aria-label');
+    if (label && /^(section|article|aside|nav|main|form|dialog|div)$/i.test(n.tagName) && (n.getAttribute('role') || n.tagName !== 'DIV')) {
+      return label.replace(/\.$/, '');
+    }
+    var head = n.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > header h1, :scope > header h2');
+    if (head && head.textContent && head.textContent.trim()) return 'the part headed "' + head.textContent.replace(/\s+/g, ' ').trim().slice(0, 50) + '"';
+  }
+  return '';
 }
 /** A selector a person writing its entry can use: its id, or its tag and classes, and where it sits.
     @param {HTMLElement} h */

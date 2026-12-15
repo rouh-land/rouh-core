@@ -418,6 +418,7 @@
     sv.disabled = !!S.busy || !passed;
     acts.appendChild(sv);
     var cancel = button('Cancel', '', function () { S.connect = false; S.form = null; S.tested = null; draw(); focusOpen(); });
+    cancel.dataset.help = 'd-mcp-cancel';
     acts.appendChild(cancel);
     form.appendChild(acts);
     if (S.tested) form.appendChild(result(S.tested, f));

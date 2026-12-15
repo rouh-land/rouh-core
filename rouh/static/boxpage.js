@@ -287,7 +287,7 @@
     }
 
     var acts = el('div', 'bx-acts');
-    acts.appendChild(button('ctl small', shown ? 'Hide' : 'Show', function (e) {
+    var showBtn = button('ctl small', shown ? 'Hide' : 'Show', function (e) {
       var btn = e.currentTarget;
       if (shown) {
         delete B.shownIds[id];
@@ -302,19 +302,25 @@
         btn.disabled = false;
         say(err.message, 'error');
       });
-    }, shown ? 'Hide it again' : 'Show what is in it, here on your screen only'));
-    acts.appendChild(button('ctl small', 'Copy', function () {
+    }, shown ? 'Hide it again' : 'Show what is in it, here on your screen only');
+    showBtn.dataset.help = 'c-bx-show';
+    acts.appendChild(showBtn);
+    var copyBtn = button('ctl small', 'Copy', function () {
       contentOf(id).then(copyText).then(function () {
         say('Copied what is in ' + nameOf(b) + '.');
       }, function (err) { say(err.message, 'error'); });
-    }, 'Copy what is in it'));
+    }, 'Copy what is in it');
+    copyBtn.dataset.help = 'c-bx-copy';
+    acts.appendChild(copyBtn);
     var env = envName(b);
     if (b.kind === 'secret' && env) {
-      acts.appendChild(button('ctl small', 'Copy as ' + env + '=…', function () {
+      var envBtn = button('ctl small', 'Copy as ' + env + '=…', function () {
         contentOf(id).then(function (text) { return copyText(envLine(env, text)); }).then(function () {
           say('Copied the line for an env file: ' + env + '=…');
         }, function (err) { say(err.message, 'error'); });
-      }, 'Copy it as a line for an env file'));
+      }, 'Copy it as a line for an env file');
+      envBtn.dataset.help = 'c-bx-copy-env';
+      acts.appendChild(envBtn);
     }
     if (b.kind === 'idea') {
       acts.appendChild(button('ctl small bx-give', 'Give to Rouh', function () {
@@ -337,7 +343,9 @@
           say(err.message, 'error');
         });
       }, 'It cannot be brought back'));
-      acts.appendChild(button('ctl small', 'Keep it', function () { B.deleting = ''; draw(); }));
+      var keepBtn = button('ctl small', 'Keep it', function () { B.deleting = ''; draw(); });
+      keepBtn.dataset.help = 'c-bx-keep';
+      acts.appendChild(keepBtn);
     } else {
       acts.appendChild(button('ctl small bx-delete', 'Delete', function () { B.deleting = id; draw(); },
                               'Delete this box'));

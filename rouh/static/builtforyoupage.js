@@ -19,10 +19,12 @@
     if (text != null) { n.textContent = String(text); }
     return n;
   }
-  function button(cls, text, onclick) {
+  /* `help` names its hold-for-help entry (`rouh/hold_help.json`): `bfy-btn` is every button's class here. */
+  function button(cls, text, onclick, help) {
     var b = el('button', cls, text);
     b.type = 'button';
     if (onclick) { b.addEventListener('click', onclick); }
+    if (help) { b.dataset.help = help; }
     return b;
   }
   function svg(paths) {
@@ -126,7 +128,7 @@
       p.appendChild(el('code', '', 'I wish you chased late invoices'));
       p.appendChild(document.createTextNode('. Rouh builds it into itself, and it lands here with your words.'));
       empty.appendChild(p);
-      empty.appendChild(button('bfy-btn', 'See the month before', function () { goMonth(d.before); }));
+      empty.appendChild(button('bfy-btn', 'See the month before', function () { goMonth(d.before); }, 'c-bfy-empty-before'));
       root.appendChild(empty);
       return;
     }
@@ -207,23 +209,23 @@
     } else if (!d.connected) {
       p.appendChild(el('strong', '', 'Sharing needs this Rouh connected to rouh.land. '));
       p.appendChild(document.createTextNode('Until then, nothing here leaves Rouh.'));
-      acts.appendChild(button('bfy-btn primary', 'Connect to rouh.land', function () { go('/anatomy/your-rouh'); }));
+      acts.appendChild(button('bfy-btn primary', 'Connect to rouh.land', function () { go('/anatomy/your-rouh'); }, 'c-bfy-connect'));
     } else if (s.state === 'shared') {
       var when = s.at ? new Date(s.at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
       p.appendChild(el('strong', '', 'Shared on ' + when + ': ' + s.count + ' public on rouh.land.'));
       if (s.new_since) { p.appendChild(document.createTextNode(' ' + plural(s.new_since, 'new thing', 'new things') + ' since then, not shared.')); }
-      acts.appendChild(button('bfy-btn primary', 'Copy link', function () { copy(s.page); }));
-      acts.appendChild(button('bfy-btn', 'Update', openReview));
+      acts.appendChild(button('bfy-btn primary', 'Copy link', function () { copy(s.page); }, 'c-bfy-copy'));
+      acts.appendChild(button('bfy-btn', 'Update', openReview, 'c-bfy-update'));
       acts.appendChild(button('bfy-btn quiet', 'Take it down', function () {
         if (!window.confirm('Take ' + monthWord() + ' down from rouh.land? Its page and its things in the weekly page go.')) { return; }
         S.busy = true;
         call({ month: d.month, take_down: true }).then(function (j) { S.busy = false; took(j); toast(j.said || 'Taken down'); },
           function (e) { S.busy = false; S.error = String((e && e.message) || e); draw(); });
-      }));
+      }, 'c-bfy-take-down'));
     } else {
       p.appendChild(el('strong', '', s.state === 'down' ? 'Taken down. ' : 'Not shared. '));
       p.appendChild(document.createTextNode('Nothing here leaves Rouh until you say yes.'));
-      acts.appendChild(button('bfy-btn primary', 'Share this month', openReview));
+      acts.appendChild(button('bfy-btn primary', 'Share this month', openReview, 'c-bfy-share'));
     }
     sh.appendChild(p);
     if (acts.childNodes.length) { sh.appendChild(acts); }
@@ -315,7 +317,7 @@
       var done = el('div', 'bfy-done');
       done.appendChild(el('p', 'bfy-addr', S.page));
       var acts = el('div', 'bfy-acts');
-      acts.appendChild(button('bfy-btn primary', 'Copy link', function () { copy(S.page); }));
+      acts.appendChild(button('bfy-btn primary', 'Copy link', function () { copy(S.page); }, 'c-bfy-copy'));
       var open = el('a', 'bfy-btn', 'Open it'); open.href = S.page; open.target = '_blank'; open.rel = 'noopener';
       acts.appendChild(open);
       var x = el('a', 'bfy-btn', 'Post on X');
@@ -326,7 +328,7 @@
       box.appendChild(done);
       var foot0 = el('footer', '');
       var fa = el('div', 'bfy-acts end');
-      fa.appendChild(button('bfy-btn', 'Done', closeReview));
+      fa.appendChild(button('bfy-btn', 'Done', closeReview, 'c-bfy-shared-done'));
       foot0.appendChild(fa);
       box.appendChild(foot0);
       dlg.appendChild(box);
@@ -376,7 +378,7 @@
             if (now && now.flags.length && S.picked[e.id] && now.flags.some(function (f) { return f.level === 'block'; })) { S.picked[e.id] = false; }
             draw(); drawReview();
           }, function (er) { S.busy = false; S.reviewError = String((er && er.message) || er); drawReview(); });
-        }));
+        }, 'c-bfy-edit-done'));
         if (w) { window.setTimeout(function () { w.focus(); }, 0); }
       } else {
         body.appendChild(el('p', 'bfy-w', e.words ? '“' + e.words + '”' : 'Built overnight, nobody asked'));
@@ -388,7 +390,7 @@
             ? '. A secret never leaves Rouh: edit it out to share this one.' : '. Left out unless you tick it.')));
           body.appendChild(fl);
         });
-        body.appendChild(button('bfy-edit', 'Edit', function () { S.editing = e.id; drawReview(); }));
+        body.appendChild(button('bfy-edit', 'Edit', function () { S.editing = e.id; drawReview(); }, 'c-bfy-edit'));
       }
       row.appendChild(body);
       list.appendChild(row);
@@ -398,7 +400,7 @@
     foot.appendChild(el('p', 'bfy-note', n + ' of ' + d.entries.length + ' ticked' + (full ? ', the most one month takes.' : '.')));
     if (S.reviewError) { var er = el('p', 'bfy-err', S.reviewError); er.setAttribute('role', 'alert'); foot.appendChild(er); }
     var acts2 = el('div', 'bfy-acts end');
-    acts2.appendChild(button('bfy-btn', 'Cancel', closeReview));
+    acts2.appendChild(button('bfy-btn', 'Cancel', closeReview, 'c-bfy-review-cancel'));
     var yes = button('bfy-btn primary', S.busy ? 'Sharing…' : 'Share ' + n + ' on rouh.land', function () {
       var ids = d.entries.filter(function (e) { return S.picked[e.id]; }).map(function (e) { return e.id; });
       S.busy = true; S.reviewError = ''; drawReview();
@@ -406,7 +408,7 @@
         S.busy = false; S.page = j.page || (j.share && j.share.page) || ''; S.phase = 'done';
         S.data = j; draw(); drawReview();
       }, function (e) { S.busy = false; S.reviewError = String((e && e.message) || e); drawReview(); });
-    });
+    }, 'c-bfy-review-share');
     yes.disabled = !n || S.busy;
     acts2.appendChild(yes);
     foot.appendChild(acts2);

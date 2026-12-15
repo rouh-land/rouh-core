@@ -34,10 +34,12 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function button(text, cls, act) {
+  /* `help` names its hold-for-help entry (`rouh/hold_help.json`), since `ctl small` is every button's class. */
+  function button(text, cls, act, help) {
     var b = el('button', 'ctl small' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     b.addEventListener('click', act);
+    if (help) b.dataset.help = help;
     return b;
   }
   function csrfToken() {
@@ -148,7 +150,7 @@
     s.appendChild(el('p', '', n.said || ''));
     if (n.from && d.admin) {
       var acts = el('div', 'hb-actions');
-      acts.appendChild(button('Put the change back', '', function () { undo(n.from); }));
+      acts.appendChild(button('Put the change back', '', function () { undo(n.from); }, 'c-chg-doctor-undo'));
       s.appendChild(acts);
     }
     page.appendChild(s);
@@ -262,10 +264,10 @@
       s.appendChild(el('p', 'cu-why', 'Only an administrator of this Rouh can press Unstuck.'));
     } else if (U.ask === true) {
       acts.appendChild(el('span', 'ch-ask', 'Bring this Rouh to the newest release now? It takes a few minutes, and Rouh starts again on it.'));
-      acts.appendChild(button('Unstuck now', 'primary', unstickNow));
-      acts.appendChild(button('Cancel', '', function () { U.ask = false; draw(); }));
+      acts.appendChild(button('Unstuck now', 'primary', unstickNow, 'c-chg-unstuck-now'));
+      acts.appendChild(button('Cancel', '', function () { U.ask = false; draw(); }, 'c-chg-unstuck-cancel'));
     } else {
-      var b = button('Unstuck', 'primary', function () { U.ask = true; S.error = ''; S.said = ''; draw(); });
+      var b = button('Unstuck', 'primary', function () { U.ask = true; S.error = ''; S.said = ''; draw(); }, 'c-chg-unstuck');
       b.disabled = !!st.why_not || S.busy;
       if (st.why_not) b.setAttribute('aria-describedby', 'stWhyNot');
       acts.appendChild(b);
@@ -359,7 +361,9 @@
       var record = el('details', 'brown-toggle');
       record.open = !!U.ledgerOpen;
       record.addEventListener('toggle', function () { if (record.isConnected) U.ledgerOpen = record.open; });
-      record.appendChild(el('summary', '', 'Every change since this Rouh was installed'));
+      var recordSum = el('summary', '', 'Every change since this Rouh was installed');
+      recordSum.dataset.help = 'c-chg-ledger';
+      record.appendChild(recordSum);
       var body = el('div', 'brown-toggle-body');
       var list = el('ol', 'hb-list ch-list');
       ledger.changes.forEach(function (change) {
@@ -395,7 +399,7 @@
         updatesCall('POST', '/api/settings/updates/now', {}).then(function () {
           window.setTimeout(function () { loadUpdates(false); }, 5000);
         });
-      });
+      }, 'c-chg-update');
       go.disabled = !can;
       if (!can && d.why_not && !(d.up_to_date)) go.setAttribute('aria-describedby', 'cuWhyNot');
       if (d.newest && !d.up_to_date) acts.appendChild(go);
@@ -403,7 +407,7 @@
     var look = button(d.on_its_own ? 'Look for a newer Rouh' : 'Look again', '', function () {
       U.busy = true; draw();
       loadUpdates(true);
-    });
+    }, 'c-chg-look');
     acts.appendChild(look);
     s.appendChild(acts);
     if (d.newest && d.why_not && !d.up_to_date && !d.makes_releases && !d.busy && !d.pending) {
@@ -508,10 +512,10 @@
         var acts = el('div', 'hb-actions');
         if (C.confirm === p.n) {
           acts.appendChild(el('span', 'ch-ask', 'Put the code back to this point? Your data stays as it is.'));
-          acts.appendChild(button('Put back', 'primary', function () { undo(p.n); }));
-          acts.appendChild(button('Cancel', '', function () { C.confirm = 0; draw(); }));
+          acts.appendChild(button('Put back', 'primary', function () { undo(p.n); }, 'c-chg-point-yes'));
+          acts.appendChild(button('Cancel', '', function () { C.confirm = 0; draw(); }, 'c-chg-point-cancel'));
         } else {
-          acts.appendChild(button('Put back to this', '', function () { C.confirm = p.n; draw(); }));
+          acts.appendChild(button('Put back to this', '', function () { C.confirm = p.n; draw(); }, 'c-chg-point'));
         }
         li.appendChild(acts);
       }

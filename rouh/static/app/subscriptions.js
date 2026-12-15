@@ -19,8 +19,10 @@ function el(tag, text, cls) {
   if (cls) n.className = cls;
   return n;
 }
-function button(text, action, primary = false) {
+/** `help` names its hold-for-help entry (`rouh/hold_help.json`), read by app/hold_help.js. */
+function button(text, action, primary = false, help = '') {
   const n = el('button', text, 'ctl small' + (primary ? ' primary' : ''));
+  if (help) n.dataset.help = help;
   n.type = 'button'; n.addEventListener('click', action); return n;
 }
 function when(ts) {
@@ -81,12 +83,12 @@ function showGoogle(card, s, pressed) {
   const save = button('Check and save', () => {
     if (!key.value.trim()) { key.focus(); return; }
     act('google', {do: 'key', key: key.value});
-  }, true);
+  }, true, 'b2-subs-google-save');
   key.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   actions.append(save);
   if (s.has && s.source === 'settings') actions.append(button('Remove', () => {
     if (confirm('Remove the Google key? Rouh\'s chats stop using Gemini until a key is saved again.')) act('google', {do: 'remove', confirmed: true});
-  }));
+  }, false, 'b2-subs-google-remove'));
   body.append(actions);
 }
 function show(provider, s, pressed) {
@@ -171,10 +173,10 @@ function show(provider, s, pressed) {
     if (confirm('Sign out of ' + names[provider] + ' in the worker? New jobs will need a sign-in or key.')) {
       act(provider, {do: 'logout', confirmed: true});
     }
-  });
+  }, false, 'b2-subs-sign-out');
   signout.disabled = !s.signed_in || waiting; actions.append(signout);
   if (!waiting) {
-    const signin = button('Sign in', () => act(provider, {do: 'start'}), !s.on_plan || !!s.short_lived);
+    const signin = button('Sign in', () => act(provider, {do: 'start'}), !s.on_plan || !!s.short_lived, 'b2-subs-sign-in');
     signin.disabled = !s.installed; actions.append(signin);
   }
   body.append(actions);
@@ -192,14 +194,14 @@ function show(provider, s, pressed) {
         try { await navigator.clipboard.writeText(s.code || ''); }
         catch (_) { const note = el('p', 'Select the code above to copy it.', 'subscription-muted'); note.setAttribute('role','status'); signin.append(note); return; }
         const note = el('p', 'Code copied.', 'subscription-muted'); note.setAttribute('role','status'); signin.append(note);
-      }));
+      }, false, 'b2-subs-copy-code'));
       signin.append(el('p', 'On OpenAI’s page, pick the workspace jobs should use. Return here after approving. This code expires in 15 minutes.', 'subscription-muted'));
     } else {
       const code = el('input'); code.name = 'code'; code.autocomplete = 'off'; code.value = typed;
       signin.append(field('Code from Claude', code));
-      signin.append(button('Finish sign-in', () => act(provider, {do:'code', code:code.value.trim()}), true));
+      signin.append(button('Finish sign-in', () => act(provider, {do:'code', code:code.value.trim()}), true, 'b2-subs-finish'));
     }
-    signin.append(button('Cancel sign-in', () => act(provider, {do:'cancel'})));
+    signin.append(button('Cancel sign-in', () => act(provider, {do:'cancel'}), false, 'b2-subs-cancel'));
     body.append(signin);
   }
   if (s.adoption) body.append(el('p', s.adoption, 'subscription-muted'));

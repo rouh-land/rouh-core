@@ -51,9 +51,11 @@
     if (text != null) { n.textContent = String(text); }
     return n;
   }
-  function btn(text, cls, fn, key) {
+  /* `help` names its hold-for-help entry (`rouh/hold_help.json`), where the class is shared by unlike buttons. */
+  function btn(text, cls, fn, key, help) {
     var b = el('button', cls);
     b.type = 'button';
+    if (help) { b.dataset.help = help; }
     b.appendChild(el('span', 'dc-bt', text));
     if (key) {
       var k = el('kbd', 'dc-key', key);
@@ -621,13 +623,13 @@
     if (D.finding) {
       tools.appendChild(findBox());
     } else {
-      tools.appendChild(btn('Go to number', 'dc-tool', function () { D.finding = true; draw(); focusFind(); }, '/'));
+      tools.appendChild(btn('Go to number', 'dc-tool', function () { D.finding = true; draw(); focusFind(); }, '/', 'c-dc-goto'));
     }
     var past = folds(((D.data && D.data.going) || []).concat((D.data && D.data.history) || [])).length;
-    var lately = btn('Decided lately', 'dc-tool', function () { D.view = 'history'; draw(); top(); });
+    var lately = btn('Decided lately', 'dc-tool', function () { D.view = 'history'; draw(); top(); }, '', 'c-dc-lately');
     if (past) { lately.appendChild(el('span', 'dc-n', String(Math.min(past, 40)))); }
     tools.appendChild(lately);
-    var keys = btn('Keys', 'dc-tool dc-desk-only', function () { D.keys = !D.keys; draw(); }, '?');
+    var keys = btn('Keys', 'dc-tool dc-desk-only', function () { D.keys = !D.keys; draw(); }, '?', 'c-dc-keys');
     keys.setAttribute('aria-expanded', D.keys ? 'true' : 'false');
     tools.appendChild(keys);
     bar.appendChild(tools);
@@ -745,7 +747,7 @@
       card.appendChild(err);
     }
     if (whole) {
-      card.appendChild(btn('Show less', 'dc-q dc-less', function () { D.full = ''; draw(); focusCard(); }, 'E'));
+      card.appendChild(btn('Show less', 'dc-q dc-less', function () { D.full = ''; draw(); focusCard(); }, 'E', 'c-dc-show-everything'));
     } else {
       card.appendChild(quiet(g));
     }
@@ -780,16 +782,16 @@
       c.appendChild(el('p', 'dc-confirm-words', (d.risk_note || d.risk_words || 'This cannot be taken back.')
         + (g.items.length > 1 ? ' (' + g.items.length + ' times)' : '')));
       var yes = btn({ money: 'Yes, spend it', sending: 'Yes, send it', publishing: 'Yes, publish it' }[d.risk]
-        || 'Yes, I understand', 'dc-main dc-yes', function () { accept(g, o.id, true); }, 'Y');
+        || 'Yes, I understand', 'dc-main dc-yes', function () { accept(g, o.id, true); }, 'Y', 'c-dc-confirm-yes');
       yes.disabled = busy;
       c.appendChild(yes);
-      c.appendChild(btn('Cancel', 'dc-alt', function () { D.confirming = ''; draw(); focusCard(); }, 'Esc'));
+      c.appendChild(btn('Cancel', 'dc-alt', function () { D.confirming = ''; draw(); focusCard(); }, 'Esc', 'c-dc-confirm-cancel'));
       box.appendChild(c);
       return box;
     }
     var rec = oneTap(d) ? optionOf(d, d.recommended) : null;
     if (rec) {
-      var main = btn(rec.label, 'dc-main', function () { accept(g, rec.id); }, 'Y');
+      var main = btn(rec.label, 'dc-main', function () { accept(g, rec.id); }, 'Y', 'c-dc-pick');
       main.disabled = busy;
       var label = main.querySelector('.dc-bt');
       if (busy) { label.textContent = 'Sending…'; }
@@ -816,7 +818,7 @@
       alts.setAttribute('role', 'group');
       alts.setAttribute('aria-label', rec ? 'Other answers' : 'Answers');
       others.forEach(function (o, i) {
-        var b = btn(o.label, 'dc-alt', function () { accept(g, o.id); }, i < 9 ? String(i + 1) : '');
+        var b = btn(o.label, 'dc-alt', function () { accept(g, o.id); }, i < 9 ? String(i + 1) : '', 'c-dc-other');
         b.disabled = busy;
         if (o.detail) { b.title = o.detail; }
         alts.appendChild(b);
@@ -824,7 +826,7 @@
       if (d.answer_type === 'multi' || d.answer_type === 'text' || (d.allow_other && !others.length)
           || (d.items && d.items.length)) {
         alts.appendChild(btn(d.items && d.items.length ? 'One by one' : 'Answer in full', 'dc-alt',
-          function () { D.full = D.full === g.key ? '' : g.key; draw(); }, 'E'));
+          function () { D.full = D.full === g.key ? '' : g.key; draw(); }, 'E', 'c-dc-in-full'));
       }
       box.appendChild(alts);
     }
@@ -841,20 +843,20 @@
   function quiet(g) {
     var d = g.items[0];
     var row = el('div', 'dc-quietrow');
-    var later = btn('Later', 'dc-q', function () { D.later = !D.later; draw(); laterFocus(); }, 'S');
+    var later = btn('Later', 'dc-q', function () { D.later = !D.later; draw(); laterFocus(); }, 'S', 'c-dc-later');
     later.setAttribute('aria-expanded', D.later ? 'true' : 'false');
     later.setAttribute('aria-haspopup', 'true');
     row.appendChild(later);
     if (canDelegate(g)) {
-      var dl = btn('You decide', 'dc-q', function () { delegate([g]); }, 'D');
+      var dl = btn('You decide', 'dc-q', function () { delegate([g]); }, 'D', 'c-dc-you-decide');
       dl.title = 'Rouh answers with its pick. Only for what can be changed later.';
       row.appendChild(dl);
     }
     var href = (d.line || {}).href;
-    if (href) { row.appendChild(btn('Open', 'dc-q', function () { go(href); }, 'O')); }
+    if (href) { row.appendChild(btn('Open', 'dc-q', function () { go(href); }, 'O', 'c-dc-open')); }
     row.appendChild(btn(D.full === g.key ? 'Show less' : 'Show everything', 'dc-q',
-      function () { D.full = D.full === g.key ? '' : g.key; draw(); }, 'E'));
-    if (d.can_dismiss) { row.appendChild(btn('Dismiss', 'dc-q', function () { dismiss(g); })); }
+      function () { D.full = D.full === g.key ? '' : g.key; draw(); }, 'E', 'c-dc-show-everything'));
+    if (d.can_dismiss) { row.appendChild(btn('Dismiss', 'dc-q', function () { dismiss(g); }, '', 'c-dc-dismiss')); }
     var wrap = el('div', 'dc-quietwrap');
     wrap.appendChild(row);
     if (D.later) {
@@ -862,7 +864,7 @@
       m.setAttribute('role', 'group');
       m.setAttribute('aria-label', 'Later, until');
       laterTimes().forEach(function (t, i) {
-        m.appendChild(btn(t[0], 'dc-q dc-when', function () { snooze([g], t[1], t[0]); }, String(i + 1)));
+        m.appendChild(btn(t[0], 'dc-q dc-when', function () { snooze([g], t[1], t[0]); }, String(i + 1), 'c-dc-later-until'));
       });
       wrap.appendChild(m);
     }
@@ -880,7 +882,7 @@
       D.selecting = !D.selecting;
       D.picked = {};
       draw();
-    }, 'X');
+    }, 'X', 'c-dc-select');
     sel.setAttribute('aria-pressed', D.selecting ? 'true' : 'false');
     qh.appendChild(sel);
     q.appendChild(qh);
@@ -917,11 +919,11 @@
     var box = el('span', 'dc-lacts');
     var mine = lane.groups.filter(canDelegate);
     if (mine.length) {
-      box.appendChild(btn('Rouh decides ' + mine.length, 'dc-q dc-small', function () { delegate(mine); }));
+      box.appendChild(btn('Rouh decides ' + mine.length, 'dc-q dc-small', function () { delegate(mine); }, '', 'c-dc-rouh-decides'));
     }
     box.appendChild(btn('Later, all', 'dc-q dc-small', function () {
       snooze(lane.groups, at(9, 7), 'Next week');
-    }));
+    }, '', 'c-dc-later-all'));
     return box;
   }
 
@@ -983,18 +985,18 @@
     var all = btn('All', 'dc-q dc-small', function () {
       walk(s).forEach(function (g) { D.picked[g.key] = true; });
       draw();
-    });
+    }, '', 'c-dc-pick-all');
     bar.appendChild(all);
     if (n) {
       var mine = picked.filter(canDelegate);
       var dl = btn('Rouh decides ' + mine.length, 'dc-q dc-small',
-        function () { D.selecting = false; D.picked = {}; delegate(mine); });
+        function () { D.selecting = false; D.picked = {}; delegate(mine); }, '', 'c-dc-rouh-decides');
       dl.disabled = !mine.length;
       if (!mine.length) { dl.title = 'Rouh decides only what can be changed later and has a pick.'; }
       bar.appendChild(dl);
       bar.appendChild(btn('Later, next week', 'dc-q dc-small', function () {
         D.selecting = false; D.picked = {}; snooze(picked, at(9, 7), 'Next week');
-      }));
+      }, '', 'c-dc-later-all'));
     }
     return bar;
   }
@@ -1034,7 +1036,7 @@
         else { say({ words: (r.out && r.out.error) || 'That did not work.', ids: [], undo: '' }); }
         load();
       });
-    }));
+    }, '', 'c-dc-bring-back'));
     return li;
   }
   function theirRow(d) {
@@ -1045,7 +1047,7 @@
       + (d.number ? ' · Decision ' + d.number : '')));
     li.appendChild(main);
     var href = (d.line || {}).href;
-    if (href) { li.appendChild(btn('Open', 'dc-q dc-small', function () { go(href); })); }
+    if (href) { li.appendChild(btn('Open', 'dc-q dc-small', function () { go(href); }, '', 'c-dc-open-theirs')); }
     return li;
   }
 
@@ -1053,7 +1055,7 @@
 
   function drawHistory(page) {
     var bar = el('div', 'dc-hhead');
-    bar.appendChild(btn('Back to the queue', 'dc-tool', function () { D.view = 'desk'; draw(); top(); }, 'Esc'));
+    bar.appendChild(btn('Back to the queue', 'dc-tool', function () { D.view = 'desk'; draw(); top(); }, 'Esc', 'c-dc-back-queue'));
     page.appendChild(bar);
     say2(page);
     var meta = $('decisionsMeta');
@@ -1091,14 +1093,14 @@
           say({ words: r.ok ? 'Undone. It waits on you again.' : ((r.out && r.out.error) || 'Too late to undo.'), ids: [], undo: '' });
           load();
         });
-      }));
+      }, '', 'c-dc-hist-undo'));
     } else if (d.can_reopen) {
       acts.appendChild(btn(d.cleared ? 'Open again' : 'Undo', 'dc-q dc-small', function () {
         act(d.id, 'reopen', {}).then(function (r) {
           say({ words: r.ok ? ((r.out && r.out.said) || 'Open again.') : ((r.out && r.out.error) || 'That did not work.'), ids: [], undo: '' });
           load();
         });
-      }));
+      }, '', 'c-dc-hist-reopen'));
     }
     var href = d.number ? '/decisions/' + d.number : (d.line || {}).href;
     if (href) {
@@ -1195,6 +1197,7 @@
     form.appendChild(input);
     var goB = el('button', 'dc-tool', 'Go');
     goB.type = 'submit';
+    goB.dataset.help = 'c-dc-find-go';
     form.appendChild(goB);
     form.addEventListener('submit', function (e) { e.preventDefault(); find(input.value); });
     input.addEventListener('input', function () { D.find = input.value; });

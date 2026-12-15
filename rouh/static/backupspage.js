@@ -24,9 +24,11 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function button(text, cls, act) {
+  /** help: the key of its hold-for-help entry (`rouh/hold_help.json`). */
+  function button(text, cls, act, help) {
     var b = el('button', 'ctl small bk-btn' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
+    if (help) b.dataset.help = help;
     b.disabled = !!S.busy;
     b.addEventListener('click', act);
     return b;
@@ -137,7 +139,7 @@
       var cp = button(S.policyCopied ? 'Policy copied' : 'Copy the policy', '', function () {
         try { navigator.clipboard.writeText(chosen.policy).then(function () { S.policyCopied = true; keepTyped(); draw(); }); }
         catch (err) {}
-      });
+      }, 'd-bk-policy');
       pol.appendChild(cp);
       card.appendChild(pol);
     }
@@ -152,8 +154,8 @@
     card.appendChild(fields);
     if (S.fail) { var err = say(S.fail, 'bad', true); err.id = 'bkErr'; err.tabIndex = -1; card.appendChild(err); }
     var acts = el('div', 'hb-actions bk-acts');
-    acts.appendChild(button(S.busy === 'save' ? 'Checking the bucket…' : 'Check and turn on', 'primary', save));
-    if (S.changing) acts.appendChild(button('Cancel', 'bk-quiet', function () { S.changing = false; S.fail = ''; S.typed = null; draw(); }));
+    acts.appendChild(button(S.busy === 'save' ? 'Checking the bucket…' : 'Check and turn on', 'primary', save, 'd-bk-save'));
+    if (S.changing) acts.appendChild(button('Cancel', 'bk-quiet', function () { S.changing = false; S.fail = ''; S.typed = null; draw(); }, 'd-bk-cancel'));
     card.appendChild(acts);
     return card;
   }
@@ -197,7 +199,7 @@
       try {
         navigator.clipboard.writeText(S.password).then(done, function () { selectPw(); });
       } catch (err) { selectPw(); }
-    }));
+    }, 'd-bk-copy-pw'));
     acts.appendChild(button('I have saved it', '', function () {
       call('POST', '/api/anatomy/backups/saved', {}, 'saved').then(function (got) {
         if (!got.ok) return;
@@ -206,7 +208,7 @@
         S.said = 'The password is put away. Rouh keeps it locked here only to lock each copy with.';
         draw();
       });
-    }));
+    }, 'd-bk-saved'));
     card.appendChild(acts);
     return card;
   }
@@ -270,7 +272,7 @@
       var acts = el('div', 'hb-actions bk-acts');
       var send = button(d.sending ? 'Sending…' : 'Send a copy now', 'primary', function () {
         call('POST', '/api/anatomy/backups/send', {}, 'send');
-      });
+      }, 'd-bk-send');
       send.id = 'bkSend';
       if (d.sending) { send.disabled = true; send.setAttribute('aria-busy', 'true'); }
       acts.appendChild(send);
@@ -444,7 +446,7 @@
       item.appendChild(dd);
       var cell = el('div', 'bk-fact-act');
       if (copyable) {
-        var c = button(S.copiedWhat === label ? 'Copied' : 'Copy', 'bk-quiet bk-copy', function () { copyText(value, label); });
+        var c = button(S.copiedWhat === label ? 'Copied' : 'Copy', 'bk-quiet bk-copy', function () { copyText(value, label); }, 'd-bk-copy');
         c.setAttribute('aria-label', 'Copy the ' + label.toLowerCase());
         cell.appendChild(c);
       }
@@ -463,7 +465,7 @@
       : 'The copies’ password, never shown again after it was saved.', 'bk-fact-hidden', false);
     card.appendChild(dl);
     var acts = el('div', 'hb-actions bk-acts');
-    var copy = button(S.copiedWhat === 'all' ? 'Copied, as one note' : 'Copy all, as one note', '', function () { copyText(needText(d), 'all'); });
+    var copy = button(S.copiedWhat === 'all' ? 'Copied, as one note' : 'Copy all, as one note', '', function () { copyText(needText(d), 'all'); }, 'd-bk-copy-all');
     copy.id = 'bkNeedCopy';
     acts.appendChild(copy);
     if (d.admin) {
@@ -472,7 +474,7 @@
         call('POST', '/api/anatomy/backups/secret', {}, 'secret').then(function (got) {
           if (got && got.ok && got.body.secret) { S.secret = got.body.secret; S.copiedWhat = ''; S.focus = 'bkSecretVal'; draw(); }
         });
-      });
+      }, 'd-bk-secret');
       show.id = 'bkShowSecret';
       acts.appendChild(show);
     }
@@ -551,19 +553,19 @@
             S.said = which === 'stop' ? 'The copies are stopped. Those already in the bucket are still there.' : '';
             draw();
           });
-      });
+      }, 'd-bk-confirm');
       go.id = 'bkConfirmGo';
       acts.appendChild(go);
-      acts.appendChild(button('Cancel', 'bk-quiet', function () { S.confirm = ''; draw(); }));
+      acts.appendChild(button('Cancel', 'bk-quiet', function () { S.confirm = ''; draw(); }, 'd-bk-confirm-cancel'));
       box.appendChild(acts);
       row.appendChild(box);
       return row;
     }
-    row.appendChild(button('Make a new password', 'bk-quiet', function () { S.confirm = 'password'; S.focus = 'bkConfirmGo'; draw(); }));
+    row.appendChild(button('Make a new password', 'bk-quiet', function () { S.confirm = 'password'; S.focus = 'bkConfirmGo'; draw(); }, 'd-bk-new-pw'));
     row.appendChild(button('Change the bucket', 'bk-quiet', function () {
       S.changing = true; S.kind = d.kind === 's3' ? 's3' : 'r2'; S.typed = null; S.focus = 'bkWhere'; draw();
-    }));
-    row.appendChild(button('Stop the copies', 'bk-quiet', function () { S.confirm = 'stop'; S.focus = 'bkConfirmGo'; draw(); }));
+    }, 'd-bk-change'));
+    row.appendChild(button('Stop the copies', 'bk-quiet', function () { S.confirm = 'stop'; S.focus = 'bkConfirmGo'; draw(); }, 'd-bk-stop'));
     return row;
   }
 

@@ -20,6 +20,8 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
                                                                 and takes down itself (what landing does
                                                                 when a screen file changed after the check)
     python3 tools/design/record.py cost --usd 12.40              what the run cost, when it is known
+    python3 tools/design/record.py holds --url ... --user U --password P   every screen swept for a control a
+                                                                hold for help would explain with nothing of its own
     python3 tools/design/record.py show
 
 `screens` needs Playwright (`.venv-e2e/bin/python tools/design/record.py screens ...`); the rest is
@@ -480,6 +482,84 @@ def cmd_show(_a) -> int:
     return 0
 
 
+def cmd_holds(a) -> int:
+    """Every screen reached from the menu, at a desk and on a phone, and every opener of the main page pressed:
+    each control a hold for help would explain with no entry of its own (`RouhHoldHelp.audit(true)`), drawn
+    or not. Petar, 15 December 2026: "find everything that acquired this ability and make sure none are
+    empty". The screen check does the same for the screens a change touches; this sweeps them all."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sys.exit("holds needs Playwright: run it with .venv-e2e/bin/python (./e2e.sh makes it).")
+    base = a.url.rstrip("/")
+    found: dict[str, dict] = {}
+
+    def take(page, where: str, size: str) -> None:
+        got = page.evaluate("() => window.RouhHoldHelp && window.RouhHoldHelp.audit ? window.RouhHoldHelp.audit(true) : null")
+        for g in got or []:
+            row = found.setdefault(g["at"] + "|" + g["name"], {**g, "pages": [], "sizes": []})
+            for k, v in (("pages", where), ("sizes", size)):
+                if v not in row[k]:
+                    row[k].append(v)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for size, w, h in SIZES:
+            ctx = browser.new_context(viewport={"width": w, "height": h}, is_mobile=size == "phone", has_touch=size == "phone")
+            page = ctx.new_page()
+            _sign_in(page, base, a.user, a.password)
+            page.wait_for_timeout(a.settle)
+            if a.say:
+                # An answer, so the row under it is there (a world with a stand-in model answers).
+                try:
+                    page.wait_for_timeout(4000)
+                    box = page.locator("#input").first
+                    box.click()
+                    box.fill(a.say)
+                    box.press("Enter")
+                    page.wait_for_selector(".turn:not(.user) .turn-acts", timeout=90000)
+                    page.wait_for_timeout(2000)
+                except Exception as exc:  # noqa: BLE001 - no model in this world: the rest is still swept
+                    print(f"     no answer to look under ({type(exc).__name__})")
+            take(page, "/", size)
+            n = page.evaluate("""() => { const all = [...document.querySelectorAll('button[aria-haspopup], button[aria-expanded="false"]')]
+              .filter(b => b.getClientRects().length && !b.closest('.hl-card, .hl-help'));
+              all.forEach((b, i) => b.setAttribute('data-holds-sweep', i)); return all.length; }""")
+            for i in range(n):
+                try:
+                    loc = page.locator(f'[data-holds-sweep="{i}"]')
+                    if not loc.count() or not loc.first.is_visible():
+                        continue
+                    loc.first.click(timeout=3000)
+                    page.wait_for_timeout(600)
+                    take(page, "/ (opened)", size)
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(300)
+                    if page.url.rstrip("/") != base:
+                        _open(page, base + "/")
+                        page.wait_for_timeout(a.settle)
+                except Exception:  # noqa: BLE001 - one opener that will not open is not the sweep's fault
+                    continue
+            hrefs = page.evaluate("""() => [...new Set([...document.querySelectorAll('a[href^="/"]')].map(x => x.getAttribute('href'))
+              .filter(x => !/^\\/(api|static|logout|login|setup)/.test(x)))]""")
+            for href in sorted(set(hrefs) | set(a.paths)):
+                try:
+                    _open(page, base + href)
+                    page.wait_for_timeout(a.settle)
+                    take(page, href, size)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"     {href}: {type(exc).__name__}")
+            ctx.close()
+        browser.close()
+    for g in sorted(found.values(), key=lambda r: r["at"]):
+        print(f"FAIL {g['at']} \"{g['name']}\" on {', '.join(g['pages'][:3])} ({', '.join(g['sizes'])})")
+    if a.json:
+        Path(a.json).write_text(json.dumps(found, indent=1, ensure_ascii=False))
+    print(f"{len(found)} control(s) a hold would explain with no entry of its own" if found
+          else "Every control a hold can reach has an entry of its own.")
+    return 1 if found else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -524,6 +604,16 @@ def main(argv=None) -> int:
     s.add_argument("--since", default="origin/main", help="what the screen files are compared with")
     s.add_argument("--wait", type=float, default=600.0, help="seconds to wait for the test world")
     s.set_defaults(fn=cmd_refresh)
+    s = sub.add_parser("holds")
+    s.add_argument("--url", required=True)
+    s.add_argument("--user", required=True)
+    s.add_argument("--password", required=True)
+    s.add_argument("--settle", type=int, default=2500, help="milliseconds to wait after a page loads")
+    s.add_argument("--say", default="Hello, what can you do? TOOL list_memory {}",
+                   help="a message sent first, so an answer's row and a tool's line are there")
+    s.add_argument("--json", default="", help="also write what was found here")
+    s.add_argument("paths", nargs="*", help="more addresses to sweep beyond the menu's")
+    s.set_defaults(fn=cmd_holds)
     sub.add_parser("show").set_defaults(fn=cmd_show)
     a = ap.parse_args(argv)
     return a.fn(a)

@@ -54,6 +54,11 @@
   var BAD_SHORT = { blocked: 'Couldn’t continue', confused: 'Confused', annoyed: 'Annoyed', minor: 'Small' };
   var BAD_ORDER = ['blocked', 'confused', 'annoyed', 'minor'];
   var BAD_TONE = { blocked: 'rose', confused: 'amber', annoyed: 'violet', minor: 'slate' };
+  /* The hold-for-help entry of each choice on a problem, by its words (`rouh/hold_help.json`). */
+  var CHOICE_HELP = { 'Use this fix': 'c-tr-use-fix', 'Describe Solution': 'c-tr-describe', 'Won’t fix': 'c-tr-wontfix',
+                      'Take it back': 'c-tr-takeback' };
+  var DECIDE_HELP = { 'Fix it like this…': 'c-tr-fix-like', 'Send as feedback': 'c-tr-send-feedback',
+                      'Edit before sending': 'c-tr-edit-feedback', 'Won’t fix': 'c-tr-wontfix', 'Take it back': 'c-tr-takeback' };
   var STAND = {
     open: ['Not fixed yet', 'slate'], decided: ['Chosen to fix', 'blue'], fixed: ['Fixed', 'green'],
     set_aside: ['Won’t fix', 'amber']
@@ -78,6 +83,8 @@
     b.type = 'button';
     return b;
   }
+  /* Its hold-for-help entry, for a button whose classes many others share (`rouh/hold_help.json`). */
+  function help(b, key) { b.dataset.help = key; return b; }
   function go(href) { if (S.host && S.host.go) { S.host.go(href); } else { location.href = href; } }
   function link(text, href, cls) {
     var a = el('a', cls || 'tr-a', text);
@@ -563,7 +570,7 @@
     if (S.error) {
       var err = el('div', 'tr-err');
       err.appendChild(el('p', 'tr-err-words', S.error));
-      var again = button('tr-btn', 'Open this page again');
+      var again = help(button('tr-btn', 'Open this page again'), 'c-tr-reopen');
       again.addEventListener('click', function () { S.error = ''; draw(); load(); });
       err.appendChild(again);
       main.appendChild(err);
@@ -1295,7 +1302,7 @@
       // it meant nothing without more context).
       var acts = el('div', 'tr-jr2-acts');
       var open = S.jOpen[j.number] || '';
-      var again = button('tr-btn tr-btn-s tr-quiet', 'Have a tester go through it again');
+      var again = help(button('tr-btn tr-btn-s tr-quiet', 'Have a tester go through it again'), 'c-tr-again');
       again.setAttribute('aria-expanded', open === 'run' ? 'true' : 'false');
       again.addEventListener('click', function () { S.jOpen[j.number] = open === 'run' ? '' : 'run'; draw(); });
       acts.appendChild(again);
@@ -1344,10 +1351,10 @@
     box.addEventListener('input', function () { e.draft = box.value; e.error = ''; });
     f.appendChild(box);
     var row = el('div', 'tr-ied-acts');
-    var save = button('tr-btn tr-btn-s tr-primary', e.busy ? 'Saving…' : 'Save');
+    var save = help(button('tr-btn tr-btn-s tr-primary', e.busy ? 'Saving…' : 'Save'), 'c-tr-ied-save');
     save.type = 'submit';
     save.disabled = !!e.busy;
-    var cancel = button('tr-btn tr-btn-s', 'Cancel');
+    var cancel = help(button('tr-btn tr-btn-s', 'Cancel'), 'c-tr-ied-cancel');
     row.appendChild(save);
     row.appendChild(cancel);
     if (e.error) { var er = el('p', 'tr-ied-err', e.error); er.setAttribute('role', 'alert'); row.appendChild(er); }
@@ -1400,7 +1407,7 @@
       pick.appendChild(o);
     });
     row.appendChild(pl);
-    var run = button('tr-btn tr-primary', label);
+    var run = help(button('tr-btn tr-primary', label), 'c-tr-run-start');
     run.disabled = !!S.busy;
     run.addEventListener('click', function () {
       S.busy = 'run'; S.said = ''; draw();
@@ -1539,8 +1546,8 @@
     err.setAttribute('role', 'alert');
     f.appendChild(err);
     var foot = el('div', 'tr-dlg-foot');
-    var cancel = button('tr-btn', 'Cancel');
-    var startB = button('tr-btn tr-primary', null);
+    var cancel = help(button('tr-btn', 'Cancel'), 'c-tr-dlg-cancel');
+    var startB = help(button('tr-btn tr-primary', null), 'c-tr-dlg-start');
     withIcon(startB, 'phone', 'Start');
     startB.type = 'submit';
     startB.disabled = !testers.length;
@@ -1644,7 +1651,7 @@
       if (!vis.length && !whole) {
         var none = el('div', 'tr-tf-none');
         none.appendChild(el('p', '', 'No problem matches this filter, so no step is shown.'));
-        var rs = button('tr-btn tr-btn-s', 'Reset the filter');
+        var rs = help(button('tr-btn tr-btn-s', 'Reset the filter'), 'c-tr-tf-reset');
         rs.addEventListener('click', function () { tfSet(tfBlank()); });
         none.appendChild(rs);
         story.appendChild(none);
@@ -1782,7 +1789,7 @@
     role.value = sh.role || 'view';
     role.addEventListener('change', function () { sh.role = role.value; });
     row.appendChild(role);
-    var go = button('tr-btn tr-primary', sh.busy === '/api/share/invite' ? 'Sharing…' : 'Share');
+    var go = help(button('tr-btn tr-primary', sh.busy === '/api/share/invite' ? 'Sharing…' : 'Share'), 'c-tr-share-go');
     go.type = 'submit'; go.disabled = !!sh.busy;
     row.appendChild(go);
     f.appendChild(row);
@@ -1830,7 +1837,7 @@
             p.email + ' ' + (lv.value === 'edit' ? 'can now add notes to its problems.' : 'can now only read it.'));
         });
         li.appendChild(lv);
-        var rm = button('tr-btn tr-btn-s', 'Remove');
+        var rm = help(button('tr-btn tr-btn-s', 'Remove'), 'c-tr-share-remove');
         rm.setAttribute('aria-label', 'Stop sharing with ' + p.email);
         rm.disabled = !!sh.busy;
         rm.addEventListener('click', function () {
@@ -1857,7 +1864,7 @@
     pub.appendChild(el('span', '', 'Anyone with the link can read it, without signing in'));
     linkRow.appendChild(pub);
     var url = (st.base || location.origin) + (st.path || '');
-    var copy = button('tr-btn tr-btn-s', 'Copy link');
+    var copy = help(button('tr-btn tr-btn-s', 'Copy link'), 'c-tr-share-copy');
     copy.addEventListener('click', function () {
       var done = function () { sh.said = st.public ? 'Link copied. Anyone who has it can read the run.' :
         'Link copied. It opens only for you and the people above, until you make it public.'; draw(); };
@@ -1960,7 +1967,7 @@
       g.appendChild(el('h2', 'tr-h3', 'Where ' + name + ' nearly gave up'));
       g.appendChild(el('p', '', t.nearly_gave_up));
       if (stuckAt) {
-        var j = button('tr-btn tr-btn-s tr-quiet', 'Go to step ' + stuckAt + ', where ' + name + ' was stopped');
+        var j = help(button('tr-btn tr-btn-s tr-quiet', 'Go to step ' + stuckAt + ', where ' + name + ' was stopped'), 'c-tr-stuck-go');
         j.addEventListener('click', function () { toStep(stuckAt); });
         g.appendChild(j);
       }
@@ -2558,7 +2565,7 @@
     var rw = runningWave(f);
     var row = el('div', 'tr-actions');
     function act(text, cls, fn, what, on) {
-      var b = button('tr-btn tr-btn-s' + (cls ? ' ' + cls : ''), text);
+      var b = help(button('tr-btn tr-btn-s' + (cls ? ' ' + cls : ''), text), CHOICE_HELP[text] || 'c-tr-takeback');
       b.disabled = !!S.busy || !!rw;
       b.title = what;
       if (on) { b.setAttribute('aria-pressed', 'true'); }
@@ -2587,9 +2594,9 @@
       how.rows = 3;
       how.placeholder = 'How should it be fixed?';
       var r2 = el('div', 'tr-actions');
-      var save = button('tr-btn tr-btn-s tr-primary', 'Save');
+      var save = help(button('tr-btn tr-btn-s tr-primary', 'Save'), 'c-tr-sol-save');
       save.type = 'submit';
-      var cancel = button('tr-btn tr-btn-s', 'Cancel');
+      var cancel = help(button('tr-btn tr-btn-s', 'Cancel'), 'c-tr-form-cancel');
       cancel.addEventListener('click', function () { S.cardDeciding = 0; draw(); });
       r2.appendChild(save);
       r2.appendChild(cancel);
@@ -2609,9 +2616,9 @@
     why.rows = 3;
     why.placeholder = 'For example: it only happens to a first-time visitor, and the guide already explains it.';
     var r2 = el('div', 'tr-actions');
-    var ok = button('tr-btn tr-btn-s tr-primary', 'Save won’t fix');
+    var ok = help(button('tr-btn tr-btn-s tr-primary', 'Save won’t fix'), 'c-tr-wf-save');
     ok.type = 'submit';
-    var cancel = button('tr-btn tr-btn-s', 'Cancel');
+    var cancel = help(button('tr-btn tr-btn-s', 'Cancel'), 'c-tr-form-cancel');
     cancel.addEventListener('click', function () { S.cardDeciding = 0; S.wontFixing = false; draw(); });
     r2.appendChild(ok);
     r2.appendChild(cancel);
@@ -2676,7 +2683,7 @@
       var det = el('details');
       if (S.waveOpen && S.waveOpen[w.number]) { det.open = true; }
       det.addEventListener('toggle', function () { S.waveOpen = S.waveOpen || {}; S.waveOpen[w.number] = det.open; });
-      var sm = el('summary');
+      var sm = help(el('summary'), 'c-tr-wave');
       sm.appendChild(icon(w.state === 'done' ? 'check' : w.state === 'failed' ? 'x' : 'wait'));
       sm.appendChild(el('span', 'tr-wave-t', 'Wave ' + w.number + ' · ' + dayShort(w.started_at) + ' · ' + plural(w.problems.length, 'fix', 'fixes')));
       sm.appendChild(el('span', 'tr-wave-st', { running: 'running', done: 'done', failed: 'failed' }[w.state] || w.state));
@@ -2715,7 +2722,7 @@
     bar.setAttribute('aria-label', 'Fix what you chose');
     bar.appendChild(el('p', 'tr-fixbar-words', c.picked ? plural(c.picked, 'problem') + ' chosen' + (c.waiting ? ', ' + c.waiting + ' waiting for your choice' : '') +
       (c.inWave ? ' · ' + c.inWave + ' being fixed in a wave' : '') : c.inWave ? c.inWave + ' being fixed in a wave. Tick more to start another.' : 'Tick the problems you want fixed.'));
-    var go2 = button('tr-btn tr-primary', S.busy === 'fix' ? 'Starting the wave…' : c.picked === 1 ? 'Fix the one I chose' : c.picked ? 'Fix the ' + c.picked + ' I chose' : c.inWave ? 'Tick to fix more · ' + c.inWave + ' in a wave' : 'Tick problems to fix them');
+    var go2 = help(button('tr-btn tr-primary', S.busy === 'fix' ? 'Starting the wave…' : c.picked === 1 ? 'Fix the one I chose' : c.picked ? 'Fix the ' + c.picked + ' I chose' : c.inWave ? 'Tick to fix more · ' + c.inWave + ' in a wave' : 'Tick problems to fix them'), 'c-tr-fix-go');
     go2.disabled = !c.picked || !!S.busy;
     if (!c.picked) { go2.title = 'Tick a problem, or press Use this fix on one, first'; }
     go2.addEventListener('click', function () {
@@ -2845,7 +2852,7 @@
     var right = el('section', 'tr-worst');
     var rh = el('div', 'tr-sec-head');
     rh.appendChild(el('h2', 'tr-h2', 'Worst first'));
-    var grp = button('tr-btn tr-btn-s', v.group ? 'One list' : 'Group by page');
+    var grp = help(button('tr-btn tr-btn-s', v.group ? 'One list' : 'Group by page'), 'c-tr-group');
     grp.setAttribute('aria-pressed', v.group ? 'true' : 'false');
     grp.addEventListener('click', function () { S.probView.group = !S.probView.group; draw(); });
     rh.appendChild(grp);
@@ -2880,7 +2887,7 @@
       var on = el('div', 'tr-showing');
       on.appendChild(el('span', '', 'Showing only: ' + [v.screen != null ? (pages[v.screen] ? pages[v.screen].label : 'that page') : '', v.bad ? BAD_SHORT[v.bad].toLowerCase() : '']
         .filter(Boolean).join(', ') + ' (' + list.length + ')'));
-      var clr = button('tr-btn tr-btn-s', 'Show every page');
+      var clr = help(button('tr-btn tr-btn-s', 'Show every page'), 'c-tr-show-pages');
       clr.addEventListener('click', function () { setView(null, ''); });
       on.appendChild(clr);
       right.appendChild(on);
@@ -2933,7 +2940,7 @@
       li.appendChild(standBadge(p));
       if (p.standing === 'open') {
         var act = el('div', 'tr-prow-act');
-        var fb = button('tr-btn tr-btn-s', 'Send as feedback');
+        var fb = help(button('tr-btn tr-btn-s', 'Send as feedback'), 'c-tr-send-feedback');
         fb.disabled = !!S.busy;
         fb.addEventListener('click', function () { toFeedback(p, false); });
         act.appendChild(fb);
@@ -2944,7 +2951,7 @@
     if (show.length < list.length) {
       var more = el('li', 'tr-more');
       more.appendChild(el('span', '', 'and ' + (list.length - show.length) + ' more'));
-      var b = button('tr-btn tr-btn-s', 'Show all ' + list.length);
+      var b = help(button('tr-btn tr-btn-s', 'Show all ' + list.length), 'c-tr-show-all');
       b.addEventListener('click', function () { S.probView.all = true; draw(); });
       more.appendChild(b);
       ul.appendChild(more);
@@ -3090,9 +3097,9 @@
       f.appendChild(el('p', 'tr-dim', p.awaiting_choice || isReview(p) ? 'It is fixed your way when you press Fix the ones I chose on the review’s page.'
         : 'The next round of fixes reads this and does it your way.'));
       var row = el('div', 'tr-actions');
-      var save = button('tr-btn tr-primary', 'Save the decision');
+      var save = help(button('tr-btn tr-primary', 'Save the decision'), 'c-tr-dec-save');
       save.type = 'submit';
-      var cancel = button('tr-btn', 'Cancel');
+      var cancel = help(button('tr-btn', 'Cancel'), 'c-tr-form-cancel');
       cancel.addEventListener('click', function () { S.deciding = false; draw(); });
       row.appendChild(save);
       row.appendChild(cancel);
@@ -3107,7 +3114,7 @@
     var wrap = el('div', 'tr-decbar-in');
     wrap.appendChild(el('span', 'tr-decbar-q', 'What should happen with it?'));
     function act(text, cls, fn, what) {
-      var b = button('tr-btn' + (cls ? ' ' + cls : ''), text);
+      var b = help(button('tr-btn' + (cls ? ' ' + cls : ''), text), DECIDE_HELP[text] || 'c-tr-wontfix');
       b.disabled = !!S.busy;
       b.title = what;
       b.addEventListener('click', fn);
@@ -3241,7 +3248,7 @@
     setTimeout(grow, 0);
     f.appendChild(area);
     var row = el('div', 'tr-actions tr-end-row');
-    var sendB = button('tr-btn tr-outline', S.busy === 'say' ? 'Rouh is answering…' : 'Send to Rouh');
+    var sendB = help(button('tr-btn tr-outline', S.busy === 'say' ? 'Rouh is answering…' : 'Send to Rouh'), 'c-tr-send-rouh');
     sendB.type = 'submit';
     sendB.disabled = !!S.busy;
     row.appendChild(sendB);
@@ -3374,7 +3381,7 @@
     var add = link('', HOME + '/testers/new', 'tr-btn tr-primary');
     withIcon(add, 'plus', 'Add a tester');
     row.appendChild(add);
-    var nt = button('tr-btn', null);
+    var nt = help(button('tr-btn', null), 'c-tr-new-team');
     withIcon(nt, 'plus', 'New team');
     nt.addEventListener('click', function () { newTeamFor([]); });
     row.appendChild(nt);
@@ -3417,7 +3424,7 @@
     if (!live.length) { root.appendChild(el('p', 'tr-empty', 'There are no testers. Add one, and they test every change.')); }
     if (gone.length) {
       var det = el('details', 'brown-toggle');
-      det.appendChild(el('summary', '', 'Removed testers (' + gone.length + ')'));
+      det.appendChild(help(el('summary', '', 'Removed testers (' + gone.length + ')'), 'c-tr-removed'));
       var b = el('div', 'brown-toggle-body');
       b.appendChild(el('p', 'tr-dim', 'They no longer test anything. Their old test runs still say who did them.'));
       var ul2 = el('ul', 'tr-cards');
@@ -3539,7 +3546,7 @@
       'A tester is on one team at most.'));
     var nt = S.newTeam;
     var row = el('div', 'tr-flex tr-cast-acts');
-    var nb = button('tr-btn' + (nt ? '' : ' tr-primary'), null);
+    var nb = help(button('tr-btn' + (nt ? '' : ' tr-primary'), null), 'c-tr-new-team');
     nb.id = 'tr-new-team';
     withIcon(nb, 'plus', 'New team');
     nb.setAttribute('aria-expanded', nt ? 'true' : 'false');
@@ -3596,7 +3603,7 @@
     fl.appendChild(name);
     f.appendChild(fl);
     f.appendChild(el('p', 'tr-label', 'Who is on it (you can add people later too)'));
-    var go2 = button('tr-btn tr-primary', null);
+    var go2 = help(button('tr-btn tr-primary', null), 'c-tr-team-make');
     go2.type = 'submit';
     function label() {
       var n = pickedNames(live, nt.picked);
@@ -3610,7 +3617,7 @@
     f.appendChild(err);
     var row = el('div', 'tr-actions');
     row.appendChild(go2);
-    var no = button('tr-btn', 'Cancel');
+    var no = help(button('tr-btn', 'Cancel'), 'c-tr-team-cancel');
     no.addEventListener('click', function () { S.newTeam = null; draw(); var b = document.getElementById('tr-new-team'); if (b) { b.focus(); } });
     row.appendChild(no);
     f.appendChild(row);
@@ -3661,12 +3668,12 @@
     });
     acts.appendChild(add);
     if (ms.length) {
-      var ts = button('tr-btn', null);
+      var ts = help(button('tr-btn', null), 'c-tr-team-test');
       withIcon(ts, 'phone', 'Test something with ' + tIn);
       ts.addEventListener('click', function () { openStart(ms.map(function (t) { return t.key; })); });
       acts.appendChild(ts);
     }
-    var rn = button('tr-btn tr-quiet', null);
+    var rn = help(button('tr-btn tr-quiet', null), 'c-tr-team-rename');
     withIcon(rn, 'pencil', 'Rename');
     rn.addEventListener('click', function () { S.renaming = !S.renaming; S.addTo = null; S.confirm = ''; draw(); var n = document.getElementById('tr-team-rename'); if (n) { n.focus(); n.select(); } });
     acts.appendChild(rn);
@@ -3691,10 +3698,10 @@
       rerr.setAttribute('role', 'alert');
       rf.appendChild(rerr);
       var rrow = el('div', 'tr-actions');
-      var save = button('tr-btn tr-primary', 'Save the name');
+      var save = help(button('tr-btn tr-primary', 'Save the name'), 'c-tr-team-rename-save');
       save.type = 'submit';
       rrow.appendChild(save);
-      var rno = button('tr-btn', 'Cancel');
+      var rno = help(button('tr-btn', 'Cancel'), 'c-tr-team-cancel');
       rno.addEventListener('click', function () { S.renaming = false; draw(); });
       rrow.appendChild(rno);
       rf.appendChild(rrow);
@@ -3721,7 +3728,7 @@
       c.appendChild(el('p', '', 'Delete ' + tIn + '? ' + (ms.length ? andList(ms.map(function (t) { return t.first; })) + (ms.length === 1 ? ' stays a tester' : ' stay testers') +
         ', on no team, and every test run they did stays as it is.' : 'Nobody is on it.')));
       var crow = el('div', 'tr-actions');
-      var yes = button('tr-btn tr-btn-s tr-danger', 'Yes, delete ' + tIn);
+      var yes = help(button('tr-btn tr-btn-s tr-danger', 'Yes, delete ' + tIn), 'c-tr-team-del-yes');
       yes.addEventListener('click', function () {
         call('/teams/' + tt.key + '/delete', {}).then(function (j) {
           S.confirm = '';
@@ -3731,7 +3738,7 @@
           go(HOME + '/teams');
         }, fail);
       });
-      var keep = button('tr-btn tr-btn-s', 'Keep ' + tIn);
+      var keep = help(button('tr-btn tr-btn-s', 'Keep ' + tIn), 'c-tr-team-del-keep');
       keep.addEventListener('click', function () { S.confirm = ''; draw(); var b = document.getElementById('tr-team-del'); if (b) { b.focus(); } });
       crow.appendChild(yes);
       crow.appendChild(keep);
@@ -3748,7 +3755,7 @@
       af.appendChild(ah);
       var others = live.filter(function (t) { return t.team !== tt.key; });
       af.appendChild(el('p', 'tr-dim', 'A tester is on one team, so someone on another team moves here.'));
-      var addB = button('tr-btn tr-primary', null);
+      var addB = help(button('tr-btn tr-primary', null), 'c-tr-team-add-go');
       addB.type = 'submit';
       var label = function () {
         var n = pickedNames(others, adding.picked);
@@ -3758,7 +3765,7 @@
       af.appendChild(pickPeople(others, tms, tt.key, adding.picked, label));
       var arow = el('div', 'tr-actions');
       arow.appendChild(addB);
-      var ano = button('tr-btn', 'Cancel');
+      var ano = help(button('tr-btn', 'Cancel'), 'c-tr-team-cancel');
       ano.addEventListener('click', function () { S.addTo = null; draw(); var b = document.getElementById('tr-team-add'); if (b) { b.focus(); } });
       arow.appendChild(ano);
       af.appendChild(arow);
@@ -3802,7 +3809,7 @@
         who.appendChild(ww);
         li.appendChild(who);
         li.appendChild(runsTick(t));
-        var off = button('tr-btn', 'Take ' + t.first + ' off the team');
+        var off = help(button('tr-btn', 'Take ' + t.first + ' off the team'), 'c-tr-team-off');
         off.addEventListener('click', function () {
           off.disabled = true;
           call('/teams/' + tt.key + '/remove', { members: [t.key] }).then(function () {
@@ -3919,12 +3926,12 @@
       var acts = el('div', 'tr-actions');
       acts.appendChild(link('Change ' + firstName + '’s profile', HOME + '/tester/' + t.key + '/edit', 'tr-btn tr-btn-s'));
       if (!t['default']) {
-        var def = button('tr-btn tr-btn-s', 'Make ' + firstName + ' test every change');
+        var def = help(button('tr-btn tr-btn-s', 'Make ' + firstName + ' test every change'), 'c-tr-default');
         def.addEventListener('click', function () {
           call('/testers/' + t.key + '/default', {}).then(function () { S.said = firstName + ' now tests every change.'; S.shell = null; load(); }, fail);
         });
         acts.appendChild(def);
-        var rm = button('tr-btn tr-btn-s tr-danger', 'Remove ' + firstName);
+        var rm = help(button('tr-btn tr-btn-s tr-danger', 'Remove ' + firstName), 'c-tr-remove-tester');
         rm.addEventListener('click', function () { S.confirm = t.key; draw(); });
         acts.appendChild(rm);
       }
@@ -3936,13 +3943,13 @@
         c.appendChild(el('p', '', 'Remove ' + firstName + '? ' + firstName + ' will not test anything again. The ' +
           plural(t.tries_count, 'test run') + ' ' + firstName + ' already did stay, and still say who did them.'));
         var row = el('div', 'tr-actions');
-        var yes = button('tr-btn tr-btn-s tr-danger', 'Yes, remove ' + firstName);
+        var yes = help(button('tr-btn tr-btn-s tr-danger', 'Yes, remove ' + firstName), 'c-tr-remove-yes');
         yes.addEventListener('click', function () {
           call('/testers/' + t.key + '/remove', {}).then(function () {
             S.confirm = ''; S.carry = firstName + ' is removed.'; S.shell = null; go(HOME + '/testers');
           }, fail);
         });
-        var no = button('tr-btn tr-btn-s', 'Keep ' + firstName);
+        var no = help(button('tr-btn tr-btn-s', 'Keep ' + firstName), 'c-tr-remove-keep');
         no.addEventListener('click', function () { S.confirm = ''; draw(); });
         row.appendChild(yes);
         row.appendChild(no);
@@ -3957,7 +3964,7 @@
     var prof = section('tr-profile', 'Everything written about ' + firstName);
     prof.appendChild(el('p', 'tr-dim', 'This is exactly what ' + firstName + ' is told before every test run, written to ' +
       ({ her: 'her', him: 'him' }[t.them] || 'them') + '. Open a part to read it.'));
-    var openAll = button('tr-btn tr-btn-s', 'Open every part');
+    var openAll = help(button('tr-btn tr-btn-s', 'Open every part'), 'c-tr-open-all');
     prof.appendChild(openAll);
     var parts = [];
     (t.sections || []).forEach(function (s, i) {
@@ -4029,7 +4036,7 @@
       q.setAttribute('aria-label', 'Describe the new tester in a sentence');
       q.addEventListener('input', function () { F.sentence = q.value; });
       quick.appendChild(q);
-      var wr = button('tr-btn tr-primary', S.busy === 'draft' ? 'Rouh is writing… about a minute' : 'Let Rouh write the whole profile');
+      var wr = help(button('tr-btn tr-primary', S.busy === 'draft' ? 'Rouh is writing… about a minute' : 'Let Rouh write the whole profile'), 'c-tr-draft');
       wr.disabled = !!S.busy;
       wr.addEventListener('click', function () {
         if (!F.sentence.trim()) { q.focus(); return; }
@@ -4078,7 +4085,7 @@
     bind('Everything about them, written to them (“You are…”), a heading for each part', 'profile', 'textarea',
       function (i) { i.rows = 18; i.classList.add('tr-profile-area'); });
     var row = el('div', 'tr-actions');
-    var save = button('tr-btn tr-primary', editing ? 'Save the changes' : 'Save the new tester');
+    var save = help(button('tr-btn tr-primary', editing ? 'Save the changes' : 'Save the new tester'), 'c-tr-save-tester');
     save.type = 'submit';
     save.disabled = !!S.busy;
     row.appendChild(save);

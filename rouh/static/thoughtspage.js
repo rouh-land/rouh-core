@@ -259,8 +259,11 @@
     var acts = el('div', 'th-acts');
     var save = el('button', 'ctl th-primary', 'Save');
     save.type = 'submit';
+    save.dataset.help = 'c-th-edit-save';
     acts.appendChild(save);
-    acts.appendChild(button('ctl', 'Cancel', function () { T.editing = ''; draw(); }));
+    var no = button('ctl', 'Cancel', function () { T.editing = ''; draw(); });
+    no.dataset.help = 'c-th-edit-cancel';
+    acts.appendChild(no);
     form.appendChild(acts);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -288,8 +291,11 @@
     var acts = el('div', 'th-acts');
     var save = el('button', 'ctl th-primary', 'Keep the follow-up');
     save.type = 'submit';
+    save.dataset.help = 'c-th-follow-save';
     acts.appendChild(save);
-    acts.appendChild(button('ctl', 'Cancel', function () { T.following = ''; draw(); }));
+    var no = button('ctl', 'Cancel', function () { T.following = ''; draw(); });
+    no.dataset.help = 'c-th-follow-cancel';
+    acts.appendChild(no);
     form.appendChild(acts);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -500,26 +506,34 @@
     if (T.editing !== id) {
       var acts = el('div', 'th-acts');
       if (t.status !== 'archived') {
-        acts.appendChild(button('ctl small', 'Follow up', function () {
+        var fu = button('ctl small', 'Follow up', function () {
           T.following = T.following === id ? '' : id;
           T.editing = '';
           draw();
-        }, 'Add a later thought to this line of thinking'));
+        }, 'Add a later thought to this line of thinking');
+        fu.dataset.help = 'c-th-follow';
+        acts.appendChild(fu);
       }
       if (!t.enriched && t.status !== 'archived') { acts.appendChild(researchButton(t, 'Research it')); }
-      acts.appendChild(button('ctl small', 'Edit', function () {
+      var ed = button('ctl small', 'Edit', function () {
         T.editing = id;
         T.following = '';
         draw();
-      }, 'Change its title, words or topics'));
+      }, 'Change its title, words or topics');
+      ed.dataset.help = 'c-th-edit';
+      acts.appendChild(ed);
       if (t.status === 'open') {
-        acts.appendChild(button('ctl small', 'Mark developed', function (e) {
+        var dv = button('ctl small', 'Mark developed', function (e) {
           post('/api/thoughts/' + id, { status: 'developed' }, 'status', null, e.currentTarget);
-        }, 'You have taken this thought further'));
+        }, 'You have taken this thought further');
+        dv.dataset.help = 'c-th-developed';
+        acts.appendChild(dv);
       } else if (t.status === 'developed') {
-        acts.appendChild(button('ctl small', 'Mark open', function (e) {
+        var op = button('ctl small', 'Mark open', function (e) {
           post('/api/thoughts/' + id, { status: 'open' }, 'status', null, e.currentTarget);
-        }, 'Still being thought about'));
+        }, 'Still being thought about');
+        op.dataset.help = 'c-th-open';
+        acts.appendChild(op);
       }
       acts.appendChild(button('ctl small th-archive', t.status === 'archived' ? 'Bring back' : 'Archive',
         function (e) {
@@ -674,11 +688,13 @@
       if (T.q || T.tag) {
         none.appendChild(el('p', 'th-empty-h', 'No thought matches' +
           (T.q ? ' “' + T.q + '”' : '') + (T.tag ? ' in ' + T.tag : '') + '.'));
-        none.appendChild(button('ctl small', 'Show them all', function () {
+        var sa = button('ctl small', 'Show them all', function () {
           T.q = '';
           T.tag = '';
           load();
-        }));
+        });
+        sa.dataset.help = 'c-th-show-all';
+        none.appendChild(sa);
       } else if (T.archived) {
         none.appendChild(el('p', 'th-empty-h', 'Nothing archived.'));
       } else {

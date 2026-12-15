@@ -588,6 +588,7 @@
       e.appendChild(el('b', '', 'No ideas yet.'));
       e.appendChild(el('p', '', 'An idea added here, or in the Incubator (Ideas)’s chat, waits in this list until it is built as a gene or a mutation.'));
       var add = button('ctl', 'Add an idea');
+      add.dataset.help = 'c-inc-add';
       add.addEventListener('click', newIdea);
       e.appendChild(add);
       root.appendChild(e);
@@ -600,6 +601,7 @@
       none.appendChild(el('p', '', vw && vw.id === 'decide' && !S.q && !S.cell ? 'Every new idea has been taken, parked, dropped or merged.' :
         'The view, the labels, the search or the grid leave no idea in the list.'));
       var clear = button('ctl', 'Show every idea');
+      clear.dataset.help = 'c-inc-show-all';
       clear.addEventListener('click', clearAll);
       none.appendChild(clear);
       root.appendChild(none);
@@ -638,6 +640,7 @@
     add.addEventListener('click', newIdea);
     acts.appendChild(add);
     var talk = button('ctl', 'Chat about the list', 'Open the Incubator (Ideas)’s own chat beside the list');
+    talk.dataset.help = 'c-inc-chat-list';
     talk.addEventListener('click', function () { openChat(''); });
     acts.appendChild(talk);
     var keys = button('ctl inc-keysb', '?', 'The keys of the list (?)');
@@ -654,6 +657,7 @@
         plural(gs.all - gs.written, 'idea') + ' not summed up yet. '));
       if (!gs.running) {
         var gb = button('inc-link', 'Sum them up now', 'Rouh writes every missing summary now, in the background, those to decide first');
+        gb.dataset.help = 'c-inc-gists';
         gb.addEventListener('click', function () {
           gb.disabled = true;
           call('/gists', {}).then(function (j) { S.data.gists = j.gists; draw(); }, fail);
@@ -668,6 +672,7 @@
         plural(sc.all - sc.scored, 'idea') + ' not scored yet. '));
       if (!sc.running) {
         var sb = button('inc-link', 'Score them now', 'Rouh scores them now, in the background');
+        sb.dataset.help = 'c-inc-score-all';
         sb.addEventListener('click', function () {
           sb.disabled = true;
           call('/scoring', {}).then(function (j) { S.data.scoring = j.scoring; draw(); }, fail);
@@ -911,6 +916,7 @@
     }
     if (on || S.q || S.view !== 'all') {
       var clear = button('inc-link', 'Show every idea', 'Take off every filter, the search and every crossed eye');
+      clear.dataset.help = 'c-inc-show-all';
       clear.addEventListener('click', clearAll);
       line.appendChild(clear);
     }
@@ -941,6 +947,7 @@
     ct.addEventListener('change', function () { if (ct.value) { bulk({ ids: ids, category: ct.value }); } });
     bar.appendChild(ct);
     var mg = button('ctl small', 'Merge…', 'Merge the chosen ideas into one');
+    mg.dataset.help = 'c-inc-bulk-merge';
     mg.addEventListener('click', function () {
       var into = (window.prompt('Merge them into which idea? Its number, such as INC-12', 'INC-' + Math.min.apply(null, numbersOf(ids))) || '').trim();
       if (!into) { return; }
@@ -949,6 +956,7 @@
     });
     bar.appendChild(mg);
     var none = button('ctl small', 'Clear');
+    none.dataset.help = 'c-inc-bulk-clear';
     none.addEventListener('click', function () { S.picked = {}; draw(); });
     bar.appendChild(none);
     return bar;
@@ -1408,15 +1416,19 @@
     var lose = keep === A ? B : A;
     var acts = el('div', 'inc-cmp-acts');
     var m1 = button('ctl primary inc-primary', 'Merge ' + lose.code + ' into ' + keep.code, 'Keep ' + keep.code + ' (higher score); ' + lose.code + ' is merged into it, with its sources and links');
+    m1.dataset.help = 'c-inc-merge-into';
     m1.addEventListener('click', function () { doMerge(lose, keep); });
     acts.appendChild(m1);
     var m2 = button('ctl', 'Merge ' + keep.code + ' into ' + lose.code);
+    m2.dataset.help = 'c-inc-merge-into';
     m2.addEventListener('click', function () { doMerge(keep, lose); });
     acts.appendChild(m2);
     var lk = button('ctl', 'Link them', 'Related but different ideas: each lists the other');
+    lk.dataset.help = 'c-inc-link-them';
     lk.addEventListener('click', function () { doLink(A, B); });
     acts.appendChild(lk);
     var ns = button('ctl', 'Not the same', 'They are different ideas: never offered as lookalikes again');
+    ns.dataset.help = 'c-inc-apart';
     ns.addEventListener('click', function () { doApart(A, B); });
     acts.appendChild(ns);
     d.appendChild(acts);
@@ -1613,6 +1625,7 @@
       var mi = el('p', 'inc-p-merged');
       mi.appendChild(document.createTextNode('Merged into ' + v.merged_into.code + '. '));
       var mo = button('inc-link', 'Open ' + v.merged_into.code);
+      mo.dataset.help = 'c-inc-open-merged';
       mo.addEventListener('click', function () { openIdea(Number(v.merged_into.code.replace(/^INC-/, ''))); });
       mi.appendChild(mo);
       hero.appendChild(mi);
@@ -1626,6 +1639,7 @@
       var b = button(d.id === 'take' ? 'ctl primary inc-primary' : 'ctl', '', d.name + ': ' + d.line + ' (' + d.key.toUpperCase() + ')');
       b.appendChild(icon(d.id));
       b.appendChild(el('span', '', d.id === 'take' ? 'Take: build it' : d.name));
+      b.dataset.help = 'c-inc-' + d.id;
       b.disabled = !canDecide(row, d.id);
       b.addEventListener('click', function () { decide(row, d.id); });
       dec.appendChild(b);
@@ -1704,6 +1718,7 @@
     s.appendChild(lab);
     var row = el('div', 'inc-fb-acts');
     var save = button('ctl', 'Save feedback');
+    save.dataset.help = 'c-inc-feedback-save';
     save.addEventListener('click', function () {
       var text = ta.value.trim();
       if (!text) { ta.focus(); return; }
@@ -1717,6 +1732,7 @@
     });
     row.appendChild(save);
     var chat = button('ctl', 'Chat about this idea', 'Open ' + v.code + '’s own chat beside the page; Rouh knows the idea there');
+    chat.dataset.help = 'c-inc-chat-idea';
     chat.addEventListener('click', function () { openChat('', v.number); });
     row.appendChild(chat);
     s.appendChild(row);
@@ -1752,6 +1768,7 @@
       r.appendChild(el('span', 'inc-rel-k', o.why === 'rouh' ? 'Rouh says it is the same' : 'Close in its words'));
       r.appendChild(el('span', 'inc-rel-t', o.code + ' ' + o.title));
       var b = button('ctl small', 'Compare');
+      b.dataset.help = 'c-inc-compare';
       b.addEventListener('click', function () { openCompare(v.number, o.number); });
       r.appendChild(b);
       s.appendChild(r);
@@ -1776,6 +1793,7 @@
     });
     if (!any) { s.appendChild(el('p', 'inc-n', 'No idea looks like this one, and none is linked or merged into it.')); }
     var find = button('inc-link', 'Compare with another idea…');
+    find.dataset.help = 'c-inc-compare-other';
     find.addEventListener('click', function () { openCompare(v.number, 0); });
     s.appendChild(find);
     return s;
@@ -1797,6 +1815,7 @@
         var li = el('li');
         if (gg[0] === 'page') {
           var rb = button('inc-link', l.label, 'Read it here');
+          rb.dataset.help = 'c-inc-read-here';
           rb.addEventListener('click', function () { S.reading = l.href; S.readingName = l.label; draw(); var r = S.root.querySelector('.inc-reader'); if (r) { r.scrollIntoView({ block: 'start' }); } });
           li.appendChild(rb);
         } else if (l.href) {
@@ -1820,6 +1839,7 @@
       ro.href = S.reading; ro.target = '_blank'; ro.rel = 'noopener';
       rh.appendChild(ro);
       var rc = button('inc-link', 'Close');
+      rc.dataset.help = 'c-inc-reader-close';
       rc.addEventListener('click', function () { S.reading = ''; draw(); });
       rh.appendChild(rc);
       rd.appendChild(rh);
@@ -1929,6 +1949,7 @@
       box.appendChild(det);
     }
     var again = button('inc-link', 'Score it again', 'Rouh scores it again now; what you set stays');
+    again.dataset.help = 'c-inc-rescore';
     again.addEventListener('click', function () {
       again.disabled = true; again.textContent = 'Scoring…';
       call('/' + v.number + '/score', { rescore: true }).then(function (j) {
@@ -1964,8 +1985,10 @@
     var row = el('div', 'inc-fb-acts');
     var add = el('button', 'ctl', 'Add it');
     add.type = 'submit';
+    add.dataset.help = 'c-inc-new-add';
     row.appendChild(add);
     var no = button('ctl', 'Cancel');
+    no.dataset.help = 'c-inc-new-cancel';
     no.addEventListener('click', function () { S.adding = false; draw(); });
     row.appendChild(no);
     f.appendChild(row);

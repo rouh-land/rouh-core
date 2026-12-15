@@ -407,15 +407,19 @@
     wrap.appendChild(ui.said);
     var acts = el('div', 'evo-acts');
     ui.save = button('ctl small primary', 'Save');
+    // Each generic button names its hold-for-help entry (`rouh/hold_help.json`).
+    ui.save.dataset.help = 'c-evo-tuning-save';
     ui.save.addEventListener('click', saveParameters);
     acts.appendChild(ui.save);
     ui.undo = button('ctl small', 'Undo changes');
+    ui.undo.dataset.help = 'c-evo-tuning-undo';
     ui.undo.addEventListener('click', function () {
       var saved = pick(R.params.parameters);
       R.draft = pick(saved); R.weights = pick(saved); R.said = ''; refreshParams();
     });
     acts.appendChild(ui.undo);
     ui.back = button('ctl small', 'Back to the proposal’s ' + j.defaults.total);
+    ui.back.dataset.help = 'c-evo-tuning-proposal';
     ui.back.addEventListener('click', function () {
       R.draft = pick(R.params.defaults); R.weights = pick(R.params.defaults); R.said = ''; refreshParams();
     });
@@ -480,6 +484,8 @@
     var acts = el('div', 'evo-acts');
     var save = button('ctl small primary', 'Save guidance');
     var undo = button('ctl small', 'Undo changes');
+    save.dataset.help = 'c-evo-guide-save';
+    undo.dataset.help = 'c-evo-guide-undo';
     var state = el('span', 'evo-state');
     acts.appendChild(save);
     acts.appendChild(undo);
@@ -563,6 +569,9 @@
     var save = button('ctl small primary', 'Save instructions');
     var undo = button('ctl small', 'Undo changes');
     var back = button('ctl small', 'Back to the standard');
+    save.dataset.help = 'c-evo-night-save';
+    undo.dataset.help = 'c-evo-night-undo';
+    back.dataset.help = 'c-evo-night-standard';
     var state = el('span', 'evo-state');
     acts.appendChild(save);
     acts.appendChild(undo);
@@ -971,6 +980,7 @@
       var acts = el('div', 'evo-acts');
       var yes = button('ctl small evo-ch-yes', 'Undo it');
       var no = button('ctl small', 'Keep it');
+      no.dataset.help = 'c-evo-ch-keep';
       yes.addEventListener('click', function () {
         yes.disabled = no.disabled = true;
         fetch(API + '/changes/' + c.id + '/undo', { method: 'POST', credentials: 'same-origin',
@@ -1428,6 +1438,7 @@
     if (r.status === 'requested') {
       var acts = el('div', 'evo-acts');
       var start = button('ctl small primary', 'Start now');
+      start.dataset.help = 'c-evo-req-start';
       start.addEventListener('click', function () {
         start.disabled = true;
         call('/mutations/' + r.id, { start: true }).then(function (j) { R.said = j.said; load(); },
@@ -1435,6 +1446,7 @@
       });
       acts.appendChild(start);
       var change = button('ctl small', 'Change');
+      change.dataset.help = 'c-evo-req-change';
       change.addEventListener('click', function () {
         acts.hidden = true;
         var box = mutateBox(r.words, 'Save the change', function (words) {
@@ -1446,6 +1458,7 @@
       });
       acts.appendChild(change);
       var drop = button('ctl small', 'Withdraw');
+      drop.dataset.help = 'c-evo-req-withdraw';
       drop.addEventListener('click', function () {
         drop.disabled = true;
         call('/mutations/' + r.id, { withdraw: true }).then(function (j) { R.said = j.said; load(); }, fail);
@@ -1712,6 +1725,7 @@
     var under = how && (how.place === 'gene' || how.place === 'new') ? el('ul') : said;
     function add(label, what, line, cls) {
       var b = button('ctl small' + (cls ? ' ' + cls : ''), label, line);
+      b.dataset.help = 'c-evo-answer-' + what.replace(/_/g, '-');
       b.addEventListener('click', function () { act(c, what, b, how); });
       acts.appendChild(b);
       answerLine(under, label, line);
@@ -1778,6 +1792,7 @@
      decided to keep it"). The reason is shown on the gene's card and every night weighs it. */
   function keepButton(acts, said, c, label, what, line, how) {
     var b = button('ctl small primary', label, line);
+    b.dataset.help = 'c-evo-keep';
     b.addEventListener('click', function () {
       var holder = acts.parentNode;
       var open = holder.querySelector('.evo-keep');
@@ -1802,6 +1817,7 @@
     var err = el('p', 'evo-error');
     var acts = el('div', 'evo-acts');
     var save = button('ctl small primary', 'Keep it');
+    save.dataset.help = 'c-evo-keep-save';
     function keep() {
       save.disabled = true;
       call('/genes/' + c.id + '/answer', { answer: what, reason: ta.value.trim() }).then(function (j) {
@@ -1812,6 +1828,7 @@
     }
     save.addEventListener('click', keep);
     var cancel = button('ctl small', 'Cancel');
+    cancel.dataset.help = 'c-evo-box-cancel';
     cancel.addEventListener('click', function () { box.remove(); });
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.stopPropagation(); box.remove(); }
@@ -1829,6 +1846,7 @@
      should delete the code"). Not the same as Turn off, which keeps it as it was. */
   function rejectButton(acts, said, c, line, how) {
     var b = button('ctl small evo-act-more', 'Reject…', line);
+    b.dataset.help = 'c-evo-reject';
     b.addEventListener('click', function () {
       var holder = acts.parentNode;
       var open = holder.querySelector('.evo-reject');
@@ -1857,6 +1875,7 @@
     var err = el('p', 'evo-error');
     var acts = el('div', 'evo-acts');
     var save = button('ctl small danger', 'Reject it');
+    save.dataset.help = 'c-evo-reject-save';
     save.addEventListener('click', function () {
       if (ta.value.trim().split(/\s+/).length < 2) { err.textContent = 'Say in a few words why you reject it.'; return; }
       save.disabled = true;
@@ -1867,6 +1886,7 @@
       }, function (e) { save.disabled = false; err.textContent = String((e && e.message) || e); });
     });
     var cancel = button('ctl small', 'Cancel');
+    cancel.dataset.help = 'c-evo-box-cancel';
     cancel.addEventListener('click', function () { box.remove(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); box.remove(); } });
     acts.appendChild(save);
@@ -1885,6 +1905,7 @@
     t.value = new Date(soon.getTime() - soon.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     acts.appendChild(t);
     var b = button('ctl small primary', 'Book ten minutes', line);
+    b.dataset.help = 'c-evo-book';
     b.addEventListener('click', function () {
       var at = new Date(t.value).getTime();
       if (!t.value || !isFinite(at)) { R.said = 'Pick when to try it.'; draw(); return; }
@@ -1896,6 +1917,7 @@
 
   function mutateButton(acts, said, c, line, how) {
     var b = button('ctl small evo-act-more', 'Mutate…', line);
+    b.dataset.help = 'c-evo-mutate';
     b.addEventListener('click', function () {
       var holder = acts.parentNode;
       if (holder.querySelector('.evo-mutate')) { holder.querySelector('textarea').focus(); return; }
@@ -1925,6 +1947,7 @@
     var err = el('p', 'evo-error');
     var acts = el('div', 'evo-acts');
     var save = button('ctl small primary', label);
+    save.dataset.help = 'c-evo-mutate-save';
     save.addEventListener('click', function () {
       if (ta.value.trim().split(/\s+/).length < 2) { err.textContent = 'Say in a few words how it should change.'; return; }
       save.disabled = true;
@@ -1935,6 +1958,7 @@
       }, function (e) { save.disabled = false; err.textContent = String((e && e.message) || e); });
     });
     var cancel = button('ctl small', 'Cancel');
+    cancel.dataset.help = 'c-evo-box-cancel';
     // A row whose buttons made way for the box gets them back (`box.onGone`).
     function gone() { box.remove(); if (box.onGone) { box.onGone(); } }
     cancel.addEventListener('click', gone);
@@ -1980,6 +2004,7 @@
     box.appendChild(ta);
     var acts = el('div', 'evo-acts');
     var ask = button('ctl small', topic ? 'Ask the follow-up' : 'Ask');
+    ask.dataset.help = 'c-evo-ask';
     var err = el('p', 'evo-error');
     ask.addEventListener('click', function () {
       var q = ta.value.trim();
@@ -2683,6 +2708,7 @@
       });
       if (g.state === 'off_disuse') {
         var keep = button('ctl small', 'Turn on again');
+        keep.dataset.help = 'c-evo-answer-turn-on';
         keep.addEventListener('click', function () {
           keep.disabled = true;
           call('/genes/' + g.id + '/answer', { answer: 'turn_on' }).then(function (j) { R.said = j.said; load(); }, fail);

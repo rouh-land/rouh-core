@@ -26,10 +26,14 @@
     if (text != null) n.textContent = String(text);
     return n;
   }
+  /* Each kind of button its own hold-for-help entry (`rouh/hold_help.json`). */
+  var HELP = /** @type {Record<string, string>} */ ({ 'Check now': 'd-teams-check', 'Disconnect': 'd-teams-disconnect',
+    'Change': 'd-teams-change', 'Remove': 'd-teams-remove', 'Cancel': 'd-teams-cancel' });
   function button(text, cls, act, title) {
     var b = el('button', 'tms-btn' + (cls ? ' ' + cls : ''), text);
     b.type = 'button';
     if (title) b.title = title;
+    if (HELP[text]) b.dataset.help = HELP[text];
     b.disabled = S.busy;
     b.addEventListener('click', act);
     return b;
