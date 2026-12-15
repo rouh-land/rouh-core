@@ -132,6 +132,10 @@ document.addEventListener('close', function (e) {
 function homeCalm() {
   var now = Date.now();
   if (document.hidden || document.querySelector('dialog[open]')) return 5000;
+  // Never over a page where a setting, a choice or a question is being read: Settings, Evolution,
+  // Decisions, notifications and mail (trial 1584: it came over the Gene Pool's question to someone
+  // reading slowly, with no press for 20 seconds). It waits until they are somewhere else.
+  if (/^\/(anatomy|evolution|decisions|notifications|mail|approvals)(\/|$)/.test(location.pathname)) return 5000;
   var after = Math.max(HOME.closed + 60000, HOME.pressed + 20000) - now;
   return after > 0 ? after + 250 : 0;
 }

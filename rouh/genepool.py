@@ -1810,12 +1810,12 @@ USAGE_WORDS = {
     # Shorter, with "it" named, and who can tell it is you said plainly (trials 1566-1568, 15 December 2026).
     "why": "Once a day your Rouh can send the Pool rough figures for each gene you got from it or gave to it: "
            "how much you use it (such as \"1-5% of what you do\") and whether you marked it Essential, Useful "
-           "or Not for me. They go under your Rouh's name in the Pool, which other Rouhs there can see, so "
-           "someone who knows that name can tell the figures are yours. Your own name, your words and your "
-           "work are never sent.",
+           "or Not for me. It helps the people who made a gene see which are worth improving. The figures carry "
+           "your Rouh's name in the Pool, so someone who knows that name can tell they are yours; your own name, "
+           "your words and your work are never sent.",
     "yes": "Yes, share how much I use them",
     "no": "No, don't share",
-    "later": "Asked once. You can change it here any time.",
+    "later": "Right now nothing is shared, until you answer. Asked once; you can change it here any time.",
 }
 
 
@@ -1856,7 +1856,7 @@ def set_usage(who, share: bool) -> dict:
                      value=json.dumps({"chose": "yes" if share else "no", "at": _now()}), updated_at=_now())],
         update_conflicts=True, unique_fields=["user_id", "name"], update_fields=["org_id", "value", "updated_at"])
     # The line under it says what is now on; this only says the press was kept (trial 1568: said twice).
-    return {"ok": True, "said": "Saved."}
+    return {"ok": True, "said": "Saved: sharing is on." if share else "Saved: nothing is shared."}
 
 
 def report(org: str, owner) -> dict:
