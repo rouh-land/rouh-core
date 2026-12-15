@@ -3382,7 +3382,9 @@ function orbOpenSays() {
     // The red dot on the circle (`orbDot` in app/notices.js) in words: it has
     // none of its own, and a trial's tester found a screen reader never told.
     var dot = document.querySelector('.nt-orb-dot'), n = dot ? Number(dot.getAttribute('data-count')) || 0 : 0;
-    btn.setAttribute('aria-label', 'Open menu' + (n ? ', ' + n + ' notification' + (n === 1 ? '' : 's') + ' to read' : ''));
+    var lit = !!dot && dot.getAttribute('data-on') === '1';
+    btn.setAttribute('aria-label', 'Open menu' + (n ? ', ' + n + ' notification' + (n === 1 ? '' : 's') + ' to read'
+      : lit ? ', something waiting on you inside' : ''));
     btn.setAttribute('aria-expanded', ORBX.menu ? 'true' : 'false');
     btn.setAttribute('aria-controls', 'tasksPanel');
   } else {

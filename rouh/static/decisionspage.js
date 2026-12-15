@@ -945,6 +945,15 @@
     b.setAttribute('data-creator-key', 'source:' + d.source);
     if (on) { b.setAttribute('aria-current', 'true'); }
     var t = el('span', 'dc-rowtop');
+    // The red dot on an urgent one: the end of the breadcrumb from the red on Now and on the
+    // Decisions row (`decisionsDot`), which count these same ones (`counts` in rouh/decisions.py).
+    if (g.items.some(function (x) { return x.urgency === 'now'; })) {
+      var red = el('span', 'dc-reddot');
+      red.setAttribute('data-dot', '');
+      red.setAttribute('role', 'img');
+      red.setAttribute('aria-label', 'Urgent');
+      t.appendChild(red);
+    }
     var k = el('span', 'dc-rowkind');
     if (window.RouhDecision && window.RouhDecision.sourceIcon) { k.appendChild(window.RouhDecision.sourceIcon(d.source)); }
     k.appendChild(el('span', null, l.kind || d.source_label || d.source));

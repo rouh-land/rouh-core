@@ -2530,6 +2530,15 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 }
 .sb-tab-count.urgent { color: #fff; background: var(--bad); }
 .sb-tab-count[hidden] { display: none; }
+/* A box with no count of its own, red while a row in its group has a red dot: the dot is read
+   from the rows (`dotsRoll` in app/navgroups.js), never set by the box. */
+.sb-tab-dot {
+  position: absolute; top: 5px; right: 9px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 0 1.5px var(--sb-bg);
+}
+.sb-tab-dot[hidden] { display: none; }
 .sb-navgrid > .sb-groups { flex: 1 1 auto; min-width: 0; }
 .sb-groups { flex: 0 0 auto; display: grid; }
 .sb-groups > .sb-group { grid-area: 1 / 1; align-content: start; min-width: 0; }

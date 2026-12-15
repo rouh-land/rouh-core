@@ -1137,7 +1137,10 @@
     var tags = el('div', 'nf-tags');
     if (cardUnread(n)) {
       var unread = el('span', 'nf-tag nf-tag-unread');
-      unread.appendChild(el('span', 'nf-dot'));
+      // Red, as the bell's count is: each one the bell counts carries the dot it leads to.
+      var red = el('span', 'nf-dot');
+      red.setAttribute('data-dot', '');
+      unread.appendChild(red);
       unread.appendChild(document.createTextNode(st && st.unread > 1 ? fmt(st.unread) + ' unread' : 'Unread'));
       tags.appendChild(unread);
     }

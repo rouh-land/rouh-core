@@ -26,6 +26,9 @@
  *   is lit while its place is open (`navMark`);
  * - Now's count is how many decisions wait (`navNowCount`, from `decisionsRows`), there
  *   and nowhere else: never a number on the orb's circle (Petar, 4 November 2026);
+ * - a red mark is a breadcrumb (`dotsRoll`): a box of the rail is red only while a row
+ *   in its group carries a red dot, and the menu button only while something in the
+ *   menu does, so following the red always ends at the thing itself;
  * - Search opens a gene it found (`geneGo`) and draws its glyph
  *   (`geneIcon`).
  */
@@ -72,17 +75,116 @@ function navGroupShow(group, keep) {
   }
 }
 
-/* The count on Now: what waits on the person's answer, red while one is urgent.
-   @param {number} count @param {boolean} urgent */
+/* The count on Now: what waits on the person's answer. Red while one is urgent, which the
+   Decisions row says with its own red dot (`decisionsDot`), and `dotsRoll` reads from there,
+   so the red on Now is never without a red row under it.
+   @param {number} count @param {boolean} [urgent] kept for callers; the row's dot decides */
 function navNowCount(count, urgent) {
   var badge = $('navNowCount');
   if (!badge) return;
   badge.hidden = !count;
   badge.textContent = count ? String(count) : '';
-  badge.classList.toggle('urgent', !!urgent);
   var tab = $('navTab-now');
-  if (tab) tab.setAttribute('aria-label', count ? 'Now, ' + count + ' waiting on you' : 'Now');
+  if (tab) tab.setAttribute('data-said', count ? 'Now, ' + count + ' waiting on you' : 'Now');
+  dotsRoll();
 }
+
+/* ------------------------------------------------------------ red dots are breadcrumbs
+
+   Petar, 15 December 2026: "The dot should normally be like a breadcrumb: you have a dot in an
+   overall button. You click it. There you have five sections, whichever contains the active
+   thing has a red dot, you click it and you get to the item with red dot. This should be the
+   principle of red dots." So a red mark on anything that opens other things is never set by
+   its own count: it is read from the red marks inside it, here, and only here.
+
+   - A red mark on an item is an element with `data-dot` (or the rows' own `.sb-row-dot`),
+     shown or `hidden`. A gene marks its row with `nav.marks` (`sb-row-dot`) and the thing
+     itself on its own page, the same way.
+   - A box of the rail is red while its group holds a shown red mark: its count turns red, or,
+     with no count, it carries a plain red dot (`.sb-tab-dot`). Nothing red inside, nothing
+     red on the box.
+   - The menu (the orb's circle on a phone, the fold button on a desk) is red while any box,
+     the rows under the groups (Chat) or the bell is (`#sbNav[data-lit]`, read by app/notices.js).
+   - `RouhDots.audit()` lists every break: a red mark whose place has no shown red mark in it.
+     The design check of every screen (`tools/design/record.py screens`) fails on one. */
+
+var DOT_SEL = '[data-dot], .sb-row-dot';
+
+/** A shown red mark inside `scope`: one with nothing `hidden` between it and the scope.
+    @param {Element | null} scope */
+function dotIn(scope) {
+  if (!scope) return null;
+  var all = scope.querySelectorAll(DOT_SEL);
+  for (var i = 0; i < all.length; i++) {
+    var hid = all[i].closest('[hidden]');
+    if (!hid || !scope.contains(hid)) return all[i];
+  }
+  return null;
+}
+
+var DOTS_AT = 0;
+/* Every box's red, and the menu's, from what is inside them. Cheap and idempotent: it writes
+   only what changed, so the watcher below calling it again finds nothing to do. */
+function dotsRoll() {
+  var any = false;
+  navTabs().forEach(function (tab) {
+    var g = tab.getAttribute('data-group') || '';
+    var lit = !!dotIn($('navGroup-' + g));
+    any = any || lit;
+    var count = /** @type {HTMLElement | null} */ (tab.querySelector('.sb-tab-count'));
+    var dot = /** @type {HTMLElement | null} */ (tab.querySelector('.sb-tab-dot'));
+    var counted = !!count && !count.hidden;
+    if (count && count.classList.contains('urgent') !== (counted && lit)) count.classList.toggle('urgent', counted && lit);
+    if (dot && dot.hidden !== (counted || !lit)) dot.hidden = counted || !lit;
+    var said = (tab.getAttribute('data-said') || ((tab.querySelector('.sb-tab-name') || tab).textContent || '').replace(/\u00ad/g, ''))
+      + (lit ? ', something waiting on you inside' : '');
+    if (tab.getAttribute('aria-label') !== said) tab.setAttribute('aria-label', said);
+    if (tab.hasAttribute('data-lit') !== lit) tab.toggleAttribute('data-lit', lit);
+  });
+  any = any || !!dotIn($('sbUnder'));
+  var nav = $('sbNav');
+  if (nav && nav.hasAttribute('data-lit') !== any) {
+    nav.toggleAttribute('data-lit', any);
+    document.dispatchEvent(new CustomEvent('rouh:navdots'));
+  }
+}
+
+/* Every break of the rule on the page as it is now, in words: a red box with no red row in
+   its group, a red row whose own page is open with no red item on it (a page says where its
+   items are with `data-dots-for="<the row's id>"`). Empty when every red leads somewhere. */
+function dotsAudit() {
+  var out = [];
+  navTabs().forEach(function (tab) {
+    var g = tab.getAttribute('data-group') || '';
+    var count = tab.querySelector('.sb-tab-count.urgent:not([hidden])');
+    var dot = tab.querySelector('.sb-tab-dot:not([hidden])');
+    if ((count || dot) && !dotIn($('navGroup-' + g))) out.push('the ' + g + ' box is red with no red row in its group');
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-dots-for]'), function (place) {
+    var row = $(place.getAttribute('data-dots-for') || '');
+    if (!row || place.closest('[hidden]')) return;
+    if (dotIn(row) && !dotIn(place)) out.push('#' + row.id + ' has a red dot and its open page shows none');
+  });
+  return out;
+}
+
+(function () {
+  // Whatever any gene does to its marks, the boxes and the menu follow: a new gene's
+  // `nav.marks` dot rolls up with no code of its own.
+  var watch = function () {
+    if (DOTS_AT) return;
+    DOTS_AT = window.requestAnimationFrame(function () { DOTS_AT = 0; dotsRoll(); });
+  };
+  if (window.MutationObserver) {
+    ['sbNav', 'sbUnder'].forEach(function (id) {
+      var at = $(id);
+      if (at) new MutationObserver(watch).observe(at, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ['hidden', 'data-dot'] });
+    });
+  }
+  /** @type {any} */ (window).RouhDots = { audit: dotsAudit, roll: dotsRoll };
+  dotsRoll();
+}());
 
 /* A link is lit while its place is open: the one whose route is the longest
    that the address starts with, so /settings/payments lights Payments and not
@@ -339,4 +441,4 @@ if (CM.on) {
   creatorSweep();
 }
 
-export { anatomyGroups, anatomyMoved, geneGo, geneIcon, navGroupShow, navMark, navNowCount };
+export { anatomyGroups, anatomyMoved, dotsRoll, geneGo, geneIcon, navGroupShow, navMark, navNowCount };

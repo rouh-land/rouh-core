@@ -35,6 +35,10 @@
       {
         "id": "decisionsHint",
         "class": "sb-row-hint"
+      },
+      {
+        "id": "decisionsDot",
+        "class": "sb-row-dot"
       }
     ]
   },

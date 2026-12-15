@@ -975,11 +975,16 @@ function bell() {
   b.setAttribute('aria-label', words);
   b.classList.toggle('has', !!n);
   // With the sidebar folded away its button carries the dot, and on a phone, where the
-  // orb's circle is the menu button, the circle does.
+  // orb's circle is the menu button, the circle does: for something to read, and for any red
+  // dot in the menu (`#sbNav[data-lit]`, from `dotsRoll` in app/navgroups.js), so the red on
+  // the button that opens the menu always leads to a red box or row inside it (Petar,
+  // 15 December 2026: red dots are breadcrumbs).
+  var nav = $('sbNav'), lit = !!n || !!(nav && nav.hasAttribute('data-lit'));
   var fold = $('sidebarToggle');
-  if (fold) fold.classList.toggle('nt-dot', !!n);
-  orbDot(n);
+  if (fold) fold.classList.toggle('nt-dot', lit);
+  orbDot(n, lit);
 }
+document.addEventListener('rouh:navdots', function () { bell(); });
 
 /* The dot beside the orb's circle on a phone. The circle's own box clips to a circle and
    the orb's rings are drawn over it, so the dot is a badge of its own just off the circle's
@@ -994,9 +999,9 @@ function bell() {
 /** @type {HTMLElement | null} */
 var ORB_DOT = null;
 
-/** @param {number} n how many are still to read */
-function orbDot(n) {
-  var on = n > 0;
+/** @param {number} n how many are still to read @param {boolean} [lit] a red dot anywhere in the menu */
+function orbDot(n, lit) {
+  var on = n > 0 || !!lit;
   var box = $('orbBox');
   if (!ORB_DOT) {
     ORB_DOT = el('span', 'nt-orb-dot');
@@ -1008,13 +1013,13 @@ function orbDot(n) {
     }
     window.addEventListener('resize', orbDotPlace);
   }
-  var was = ORB_DOT.getAttribute('data-count');
+  var was = ORB_DOT.getAttribute('data-count') + (ORB_DOT.getAttribute('data-on') || '');
   ORB_DOT.setAttribute('data-on', on ? '1' : '');
   // The dot has no words, so the circle's own name says it to a screen reader
   // (`orbOpenSays` in app/orb.js): "Open menu, 1 notification to read".
   ORB_DOT.setAttribute('data-count', String(n || 0));
   orbDotPlace();
-  if (was !== String(n || 0)) document.dispatchEvent(new CustomEvent('rouh:orbdot'));
+  if (was !== String(n || 0) + (on ? '1' : '')) document.dispatchEvent(new CustomEvent('rouh:orbdot'));
 }
 
 function orbDotPlace() {

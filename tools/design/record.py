@@ -25,8 +25,8 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
 `screens` needs Playwright (`.venv-e2e/bin/python tools/design/record.py screens ...`); the rest is
 the standard library. It checks the real screens, signed in, with the same faults as the skill's
 `shoot.mjs`, which checks only files: sideways scrolling, text cut off at its box's edge, a fixed
-panel covering the page, a page that draws almost nothing, script errors, broken images, and
-requests to other sites. Each fault blocks the landing until it is fixed and the check is run again.
+panel covering the page, a page that draws almost nothing, script errors, broken images,
+requests to other sites, and a red dot that leads nowhere (`RouhDots.audit()`, red dots are breadcrumbs). Each fault blocks the landing until it is fixed and the check is run again.
 """
 from __future__ import annotations
 
@@ -95,6 +95,9 @@ CHECK_JS = r"""() => {
     sideways: document.documentElement.scrollWidth > window.innerWidth + 1,
     broken: [...document.images].filter(i => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).map(i => i.getAttribute('src')),
     cut, empty: chars < 40 && ink < W * H * 0.05, chars, covers,
+    // Red dots are breadcrumbs (Petar, 15 December 2026): a red mark whose place shows no red
+    // mark inside it is a dead end (`dotsAudit` in rouh/static/app/navgroups.js).
+    dots: (window.RouhDots && window.RouhDots.audit) ? window.RouhDots.audit() : [],
   };
 }"""
 
@@ -269,6 +272,8 @@ def cmd_screens(a) -> int:
                         faults.append(f"draws almost nothing on its first screen ({got['chars']} characters)")
                     if got["covers"]:
                         faults.append("fixed panel over the page: " + " | ".join(got["covers"]))
+                    if got.get("dots"):
+                        faults.append("red dot that leads nowhere: " + " | ".join(got["dots"][:4]))
                     total += len(faults)
                     results.setdefault(path, {})[f"{scheme}-{size}"] = {"faults": faults, "shot": str(shot.relative_to(ROOT))}
                     print(f"{'FAIL' if faults else 'ok  '} {path} {scheme} {size} ({w} px) -> {shot.relative_to(ROOT)}"

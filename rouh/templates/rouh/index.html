@@ -595,7 +595,9 @@ with {% asset %}, which gives it its hashed address.
              name. The one picked last on this device is picked when the page
              loads (`rouh.navPick`), else the Control room. Now carries a count
              of what waits on his answer (`decisionsRows`), and the Control room
-             one of its slots on his turn, else of those working. app/navgroups.js. {% endcomment %}
+             one of its slots on his turn, else of those working. A box is red only
+             while a row in its group has a red dot (`dotsRoll`, 15 December 2026:
+             red dots are breadcrumbs). app/navgroups.js. {% endcomment %}
         <div class="sb-navgrid">
           <div class="sb-rail" id="sbTabs" role="tablist" aria-orientation="vertical"
                aria-label="Groups of the navigation">
@@ -603,7 +605,7 @@ with {% asset %}, which gives it its hashed address.
                     data-group="{{ g.id }}" aria-controls="navGroup-{{ g.id }}"
                     aria-selected="{% if g.id == "control" %}true{% else %}false{% endif %}"
                     tabindex="{% if g.id == "control" %}0{% else %}-1{% endif %}"><svg class="sb-tab-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
-                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-tab-name">{{ g.label }}</span>{% if g.counted %}<span class="sb-tab-count" id="navNowCount" hidden></span>{% elif g.id == "control" %}<span class="sb-tab-count" id="navControlCount" hidden></span>{% endif %}</button>
+                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-tab-name">{{ g.label }}</span>{% if g.counted %}<span class="sb-tab-count" id="navNowCount" hidden></span>{% elif g.id == "control" %}<span class="sb-tab-count" id="navControlCount" hidden></span>{% endif %}<span class="sb-tab-dot" aria-hidden="true" hidden></span></button>
             {% endfor %}
           </div>
           {% comment %} Every link, generated from the gene registry (`rouh/genes`,
@@ -746,7 +748,7 @@ with {% asset %}, which gives it its hashed address.
             <path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/>
             <path d="M10 20a2.2 2.2 0 0 0 4 0"/>
           </svg>
-          <span class="nt-count" id="noticeCount" hidden></span>
+          <span class="nt-count" id="noticeCount" data-dot hidden></span>
         </a>
         {% comment %} Search, over everything there is, and with nothing typed the
              latest chats (`findRecent`). At the very end of the row, a
@@ -4616,7 +4618,7 @@ with {% asset %}, which gives it its hashed address.
          at `/decisions`; and one of them at `/decisions/<number>`, drawn in full
          (`decision.js`) when its source has no page of its own. {% endcomment %}
     <article id="decisionsView" class="canvas-layer settings-view clock-view dc-view" hidden
-             tabindex="-1" aria-label="Decisions">
+             tabindex="-1" aria-label="Decisions" data-dots-for="decisionsRow">
       <div class="run-head">
         <div class="run-heading">
           <h3>Decisions</h3>
@@ -5007,7 +5009,7 @@ with {% asset %}, which gives it its hashed address.
          and marked or cleared one, a few or a whole view at a time, with Undo.
          The view is the address's query. {% endcomment %}
     <article id="notificationsView" class="canvas-layer settings-view clock-view nf-layer" hidden
-             tabindex="-1" aria-label="Notifications">
+             tabindex="-1" aria-label="Notifications" data-dots-for="noticeBell">
       <div class="run-head">
         <div class="run-heading">
           <h3>Notifications</h3>

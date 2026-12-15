@@ -211,7 +211,7 @@
 .nt-card.unread .nt-title::before {
   content: ""; display: inline-block;
   width: 7px; height: 7px; margin: 0 6px 1px 0; border-radius: 50%;
-  background: var(--accent); vertical-align: middle;
+  background: var(--bad); vertical-align: middle;
 }
 .notices[data-mode="stack"] .nt-card.unread .nt-title::before { display: none; }
 .nt-when { flex: 0 0 auto; color: var(--dim); font-size: 12px; }

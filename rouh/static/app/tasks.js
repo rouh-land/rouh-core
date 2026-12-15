@@ -1750,6 +1750,7 @@ function runWantsLook(rec) {
 function runDot(rec) {
   var b = el('button', 'sb-new task-new');
   b.type = 'button';
+  b.setAttribute('data-dot', '');
   b.setAttribute('data-act', 'looked');
   var says = 'Needs a look: ' + taskWord(rec.status).toLowerCase()
     + ', and nobody has opened it since.\nPress to put this dot out.';

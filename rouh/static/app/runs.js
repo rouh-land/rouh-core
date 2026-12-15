@@ -3167,6 +3167,7 @@ function taskWords(owned, capital) {
 function newDot(spec) {
   var b = el('button', 'sb-new');
   b.type = 'button';
+  b.setAttribute('data-dot', '');
   b.title = spec.title;
   b.setAttribute('aria-label', spec.title);
   b.addEventListener('click', function (e) {
@@ -19529,6 +19530,10 @@ function decisionsRows() {
   row.setAttribute('aria-expanded', DECIDE.open ? 'true' : 'false');
   var hint = $('decisionsHint');
   if (hint) hint.textContent = DECIDE.count ? String(DECIDE.count) : '';
+  // The red dot on the row while one is urgent, which is what turns Now's count red
+  // (`dotsRoll`); on the Decisions page each urgent one carries its own (decisionspage.js).
+  var dot = $('decisionsDot');
+  if (dot) dot.hidden = !(DECIDE.now > 0);
   // And on the navigation's Now tab, the one tab that carries a count: everything that waits
   // on him, the decisions and the actions on Your part.
   navNowCount(DECIDE.count + ACTS.count, DECIDE.now > 0);

@@ -25,7 +25,7 @@ import { chatById, CHATS } from 'app/chats.js';
 import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/tasks.js';
 import { OBJ, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
-import { navGroupShow } from 'app/navgroups.js';
+import { dotsRoll, navGroupShow } from 'app/navgroups.js';
 import { runCard, runStage } from 'app/build_wait.js';
 
 var API = '/api/control/slots';
@@ -705,7 +705,9 @@ function drawColumn() {
     chev.setAttribute('aria-hidden', 'true');
     if (several) chev.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
     open.appendChild(chev);
-    open.appendChild(tile(slot));
+    var face = tile(slot);
+    if (now.state === 'turn' || now.state === 'stopped') face.appendChild(turnDot(now.items.length > 1 || now.state === 'stopped' ? now.said : 'your turn'));
+    open.appendChild(face);
     open.appendChild(slotWords(now));
     open.appendChild(slotMarks(now));
     li.appendChild(open);
@@ -726,7 +728,9 @@ function drawColumn() {
         var go = el('button', 'crr-sub-open');
         go.type = 'button';
         go.setAttribute('data-act', 'opensub');
-        go.appendChild(el('span', 'crr-sub-face', itemFace(x.it, x.now)));
+        var subFace = el('span', 'crr-sub-face', itemFace(x.it, x.now));
+        if (x.now.turn || x.now.stopped) subFace.appendChild(turnDot(x.now.stopped ? 'stopped' : 'your turn'));
+        go.appendChild(subFace);
         go.appendChild(el('span', 'crr-sub-name', bareTitle(x.now.title)));
         go.appendChild(stageLine(x.now));
         sub.appendChild(go);
@@ -759,10 +763,27 @@ function boxCount(turns, working) {
   if (badge) {
     badge.hidden = !n;
     badge.textContent = n ? String(n) : '';
-    badge.classList.toggle('urgent', !!turns);
   }
-  if (tab) tab.setAttribute('aria-label', 'Active' + (turns ? ', ' + turns + ' need you'
+  // Red is not set here: it is read from the rows' own red dots (`turnDot`), one on each slot on
+  // his turn, by `dotsRoll` in app/navgroups.js, so the red count and the red rows always agree.
+  if (tab) tab.setAttribute('data-said', 'Active' + (turns ? ', ' + turns + ' need you'
     : working ? ', ' + working + ' working' : ''));
+  dotsRoll();
+}
+
+/* The red dot on a slot, or on one thing inside it, that is on his turn: the end of the
+   breadcrumb from the red count on the rail's Active box (Petar, 15 December 2026: "whichever
+   contains the active thing has a red dot, you click it and you get to the item with red dot").
+   @param {string} said */
+function turnDot(said) {
+  var d = el('span', 'crr-reddot');
+  d.setAttribute('data-dot', '');
+  d.setAttribute('role', 'img');
+  d.setAttribute('aria-label', said);
+  // Its words where a pointer rests on it, or a finger holds it: the row keeps its two lines
+  // (the owner, 13 December 2026), so the dot says what it is about here.
+  d.title = said.charAt(0).toUpperCase() + said.slice(1) + ': this is what the red count on Active is about';
+  return d;
 }
 
 /* "4 more below · 1 your turn", when the list has more than its box shows. */
