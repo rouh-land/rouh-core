@@ -14561,6 +14561,10 @@ a.steady-menu-row { display: flex; align-items: baseline; gap: 8px; text-decorat
 /* Hold for help (app/hold_help.js, `rouh/hold_help.py`, designs/hold-help/): hold anything to see what
    it is. The ripple fills the thing from under the finger, then one card says what it is. */
 body.hl-touch.hl-on [data-nav], body.hl-touch.hl-on button, body.hl-touch.hl-on .run-heading h3 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* A link a hold explains (the bell, the menu's screens, a task's row): no menu of the phone's over the card,
+   no dragging it away; a tap still opens it (`guardLinks` in app/hold_help.js). */
+body.hl-on a.hl-nocall { -webkit-touch-callout: none; -webkit-user-drag: none; }
+body.hl-touch.hl-on a.hl-nocall { -webkit-user-select: none; user-select: none; }
 .hl-ring { position: fixed; z-index: 1430; pointer-events: none; overflow: hidden; border-radius: 10px; }
 .hl-ring[hidden] { display: none; }
 .hl-ring i { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--accent-soft); transform: scale(0); }

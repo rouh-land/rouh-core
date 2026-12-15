@@ -211,6 +211,69 @@ function pathOf(h) {
   }
   return me;
 }
+/* ---------- links held for help: no menu of the phone's ----------
+   The owner, 15 December 2026, holding the bell on an iPhone: "Some links ... open up other stuff when you
+   hold your finger". A control that is a link (the bell, the menu's screens, a task's row) is a real
+   <a href> so that it opens like a link; a phone answers a held link with its own menu (iPhone: a preview
+   and Open Link, Copy Link, Share; Android: Open in new tab, Copy link address), over the card. Every link
+   a hold explains is marked `hl-nocall` (app.css: -webkit-touch-callout: none and no dragging), as it is
+   drawn, so that iPhone Safari never offers its menu; a tap still opens it. Links in what is read (a
+   message, a page's own words) are not explained by a hold and keep the phone's menu. */
+var NOCALL = 'hl-nocall';
+/** Mark every link in `root` that a hold explains. @param {ParentNode} root */
+function guardLinks(root) {
+  if (!S.on) return;
+  var links = /** @type {Element[]} */ ([]);
+  if (root instanceof Element && root.matches('a[href]')) links.push(root);
+  if (root.querySelectorAll) root.querySelectorAll('a[href]').forEach(function (a) { links.push(a); });
+  links.forEach(function (a) {
+    if (a.classList.contains(NOCALL)) return;
+    if (hitOf(a)) a.classList.add(NOCALL);
+  });
+}
+/** The links between a held node and the thing it stands for, marked at the press too, for a link drawn
+    in a way the sweep missed. @param {EventTarget | null} t @param {Element} upTo */
+function noMenu(t, upTo) {
+  for (var n = t instanceof Element ? t : null, i = 0; n && i < 8; n = n.parentElement, i++) {
+    if (n.matches('a[href]')) n.classList.add(NOCALL);
+    if (n === upTo) break;
+  }
+  var own = upTo.closest('a[href]');
+  if (own) own.classList.add(NOCALL);
+}
+var GUARD = { nodes: /** @type {Node[]} */ ([]), timer: 0 };
+if (S.on && typeof MutationObserver === 'function') {
+  new MutationObserver(function (list) {
+    list.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) GUARD.nodes.push(n); }); });
+    if (GUARD.timer || !GUARD.nodes.length) return;
+    GUARD.timer = window.setTimeout(function () {
+      GUARD.timer = 0;
+      var nodes = GUARD.nodes;
+      GUARD.nodes = [];
+      nodes.forEach(function (n) { if (n.isConnected) guardLinks(/** @type {Element} */ (n)); });
+    }, 60);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+}
+/** Every link on the page now that a hold explains and that a phone would still answer with its own menu:
+    what the landing's screen check fails on (`tools/design/record.py`, `CHECK_JS`). @param {boolean} [all] */
+function menus(all) {
+  if (!S.on) return [];
+  guardLinks(document);
+  var out = /** @type {string[]} */ ([]);
+  document.querySelectorAll('a[href]').forEach(function (node) {
+    var a = /** @type {HTMLElement} */ (node);
+    if (!all && !drawn(a)) return;
+    var hit = hitOf(a);
+    if (!hit) return;
+    var cs = /** @type {CSSStyleDeclaration & {webkitTouchCallout?: string, webkitUserDrag?: string}} */ (getComputedStyle(a));
+    // WebKit says what its menu will do; elsewhere the mark and what it draws stand for it.
+    var callout = cs.webkitTouchCallout !== undefined && cs.webkitTouchCallout !== '' ? cs.webkitTouchCallout : (a.classList.contains(NOCALL) ? 'none' : 'default');
+    var drag = cs.webkitUserDrag !== undefined && cs.webkitUserDrag !== '' ? cs.webkitUserDrag : 'none';
+    if (callout !== 'none' || drag === 'element') out.push(pathOf(a) + ' "' + hit.e.name + '"');
+  });
+  return out;
+}
+
 /** Whether a node is drawn on the screen now. @param {Element} n */
 function drawn(n) {
   return !!(n instanceof HTMLElement && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden');
@@ -468,6 +531,7 @@ window.addEventListener('pointerdown', function (e) {
   var hit = hitOf(e.target);
   if (!hit) { H.hit = null; return; }
   hideHint();
+  noMenu(e.target, hit.el);
   H.hit = hit;
   H.x = e.clientX;
   H.y = e.clientY;
@@ -516,9 +580,14 @@ window.addEventListener('click', function (e) {
     tell('explain', hit.key);
   }
 }, true);
+// A phone's own menu for a held link (Open Link, Copy Link, Share, a preview) never comes over the card:
+// Android Chrome opens it on this event; iPhone Safari opens it unless the link is marked (guardLinks).
 window.addEventListener('contextmenu', function (e) {
-  if (H.timer || (H.shown && Date.now() - H.shown < 2500)) e.preventDefault();
+  if (H.timer || (H.shown && Date.now() - H.shown < 2500)) { e.preventDefault(); return; }
+  if (touchFirst() && hitOf(e.target)) e.preventDefault();
 }, true);
+// Nor does a held link start being dragged away.
+window.addEventListener('dragstart', function (e) { if (H.timer || H.shown) e.preventDefault(); }, true);
 // A press outside an open card or Help closes it.
 document.addEventListener('pointerdown', function (e) {
   var t = /** @type {Element} */ (e.target);
@@ -858,6 +927,8 @@ menuTipDraw();
 
 /* ---------- About you: Hold for help, and what people hold most ---------- */
 
+guardLinks(document);
+
 function drawCard() {
   if (typeof menuTipDraw === 'function' && menuTip) menuTipDraw();
   var box = $('holdHelpCard');
@@ -903,6 +974,7 @@ window.RouhHoldHelp = {
   on: S.on,
   explain: function (/** @type {Element} */ t) { var hit = hitOf(t, true); if (hit) show(hit, true); },
   audit: audit,
+  menus: menus,
   /* The owner's own words from Help texts (`helptextspage.js`), on the cards of this page at once;
      every other page reads them from the server when it opens. */
   words: function (/** @type {string} */ key, /** @type {{say?: string, line?: string}} */ got) {

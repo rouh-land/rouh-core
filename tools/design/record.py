@@ -29,7 +29,8 @@ the standard library. It checks the real screens, signed in, with the same fault
 `shoot.mjs`, which checks only files: sideways scrolling, text cut off at its box's edge, a fixed
 panel covering the page, a page that draws almost nothing, script errors, broken images,
 requests to other sites, a red dot that leads nowhere (`RouhDots.audit()`, red dots are breadcrumbs), and a
-control that a hold for help would explain with no entry of its own (`RouhHoldHelp.audit()`). Each fault blocks the landing until it is fixed and the check is run again.
+control that a hold for help would explain with no entry of its own (`RouhHoldHelp.audit()`), and a link a hold explains that a phone would still answer with its own
+menu over the card (`RouhHoldHelp.menus()`). Each fault blocks the landing until it is fixed and the check is run again.
 """
 from __future__ import annotations
 
@@ -104,6 +105,9 @@ CHECK_JS = r"""() => {
     // Hold for help (Petar, 15 December 2026: "make sure none are empty like that"): a control on the
     // screen that a hold would explain with no entry of its own in rouh/hold_help.json.
     holds: (window.RouhHoldHelp && window.RouhHoldHelp.audit) ? window.RouhHoldHelp.audit().map(g => g.at + ' "' + g.name + '"') : [],
+    // A link a hold explains that a phone would answer with its own menu over the card (Petar, 15 December
+    // 2026, holding the bell: "Some links ... open up other stuff when you hold your finger").
+    menus: (window.RouhHoldHelp && window.RouhHoldHelp.menus) ? window.RouhHoldHelp.menus() : [],
   };
 }"""
 
@@ -283,6 +287,9 @@ def cmd_screens(a) -> int:
                     if got.get("holds"):
                         faults.append(f"held for help with no explanation of its own ({len(got['holds'])}; add each to "
                                       "rouh/hold_help.json): " + " | ".join(got["holds"][:6]))
+                    if got.get("menus"):
+                        faults.append(f"held link opens the phone's own menu ({len(got['menus'])}; mark it in "
+                                      "app/hold_help.js guardLinks): " + " | ".join(got["menus"][:6]))
                     total += len(faults)
                     results.setdefault(path, {})[f"{scheme}-{size}"] = {"faults": faults, "shot": str(shot.relative_to(ROOT))}
                     print(f"{'FAIL' if faults else 'ok  '} {path} {scheme} {size} ({w} px) -> {shot.relative_to(ROOT)}"
