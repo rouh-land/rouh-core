@@ -426,7 +426,7 @@ async def gaps_record(request: HttpRequest):
     """The record itself, read off disk on every request, so a row that moves
     shows without Rouh being restarted."""
     try:
-        record = await asyncio.to_thread(gaps.load)
+        record = await asyncio.to_thread(gaps.shown)
     except (OSError, ValueError) as exc:
         log.exception("the gaps record could not be read")
         return refuse(f"the record could not be read: {exc}", 500)

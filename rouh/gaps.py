@@ -19,7 +19,9 @@ To move a row on:
 from __future__ import annotations
 
 import json
+import logging
 import os
+import time
 from datetime import date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -130,10 +132,64 @@ def set_status(gap_id: str, status: str, *, commit: str = "", when: str = "",
     raise Unknown(f"There is no gap called {gap_id!r}. They are: {known}.")
 
 
-def lines(path: str = "") -> list[str]:
+#: Figures worked out from this Rouh's own database when the record is read, never kept in the
+#: file: the shipped `gaps.json` says what each gap is, and every Rouh counts its own (task 185,
+#: step 185-07: one Rouh's live numbers used to ship to every Rouh in the file).
+WEEK = 7 * 86400
+
+
+def _forks() -> str:
+    from .models import ChatFork
+
+    every = ChatFork.objects.count()
+    if not every:
+        return ""
+    week = ChatFork.objects.filter(created_at__gte=time.time() - WEEK).count()
+    return f"{every:,} forked chats here, {week:,} in the last 7 days."
+
+
+def _costs() -> str:
+    from django.db.models import Sum
+
+    from .models import Spend
+
+    every = Spend.objects.count()
+    if not every:
+        return ""
+    week = Spend.objects.filter(ts__gte=time.time() - WEEK)
+    spent = week.aggregate(total=Sum("cost"))["total"] or 0.0
+    return f"{every:,} turns with a cost here, {week.count():,} in the last 7 days (${spent:,.2f})."
+
+
+MEASURES = {"fork-and-resume": _forks, "cost-awareness": _costs}
+
+
+def here(gap_id: str) -> str:
+    """This Rouh's own figure for a gap, or "" when it has none or it cannot be read now."""
+    measure = MEASURES.get(gap_id)
+    if measure is None:
+        return ""
+    try:
+        return measure()
+    except Exception:  # noqa: BLE001 - the record still reads, without the figure
+        logging.getLogger("rouh.gaps").exception("the figure for %s could not be read", gap_id)
+        return ""
+
+
+def shown(path: str = "") -> dict:
+    """The record with this Rouh's own figures added to each gap's note, for the page and the model."""
+    record = load(path)
+    for gap in record.get("gaps", []):
+        got = here(str(gap.get("id") or ""))
+        if got:
+            gap["note"] = (str(gap.get("note") or "") + " " + got).strip()
+    return record
+
+
+def lines(path: str = "", record: dict | None = None) -> list[str]:
     """The record as plain text, one gap a line, for the model and the terminal."""
     out = []
-    for gap in gaps(path):
+    for gap in (record if record is not None else load(path)).get("gaps", []):
         tail = ""
         if gap.get("commit"):
             tail += f", commit {gap['commit']}"

@@ -19175,7 +19175,9 @@ class ToolRegistry:
             return ("The gap tracker is off on this Rouh. It is turned on in Anatomy, Meta, What Rouh "
                     "keeps and runs.")
         try:
-            rows = gaps_record.gaps()
+            # This Rouh's own figures are worked out from its database, never shipped in the file.
+            record = await asyncio.to_thread(gaps_record.shown)
+            rows = list(record.get("gaps", []))
             tally = gaps_record.summary()
         except (OSError, ValueError) as exc:
             return f"The gaps record could not be read: {exc}"
@@ -19207,7 +19209,7 @@ class ToolRegistry:
         }
         card_id, spec = await asyncio.to_thread(self._keep, spec)
         await emit({"type": "ui", "spec": spec})
-        said = "\n".join(gaps_record.lines())
+        said = "\n".join(gaps_record.lines(record=record))
         return (f"Shown on screen as card {card_id}. {tally['deployed']} of "
                 f"{tally['total']} are deployed, which is the only status that counts "
                 f"as done.\n{said}")
