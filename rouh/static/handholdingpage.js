@@ -762,7 +762,9 @@
     var box = k(el('input', 'hh-find-box'), 'find');
     box.id = 'hh-find-box';
     box.type = 'search';
-    box.placeholder = fon('guide_slash') ? 'Search tips (press /): rules, email, 30-06' : 'Search tips: rules, email, 30-06';
+    // The slash key named only where there is a keyboard and a mouse, not on a phone (guide_slash).
+    var desk = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    box.placeholder = fon('guide_slash') && desk ? 'Search tips (press /): rules, email, 30-06' : 'Search tips: rules, email, 30-06';
     box.autocomplete = 'off';
     box.value = H.find;
     box.addEventListener('input', function () {
@@ -770,6 +772,11 @@
       H.find = box.value;
       draw();
       var again = $('hh-find-box');
+      // The new box keeps the old one's data marks, so a key sent to the box it was typed in still
+      // reaches it (trials 1528, 1529: the tester's Enter went to a box that was no longer there).
+      if (again && again !== box) {
+        Array.prototype.forEach.call(box.attributes, function (a) { if (a.name.indexOf('data-') === 0 && !again.hasAttribute(a.name)) { again.setAttribute(a.name, a.value); } });
+      }
       if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(at, at); } catch (e) { /* a search box may refuse */ } }
       // The box goes to the top, so the results are under it rather than below the fold (search_stays).
       var held = document.querySelector('#hh-path .hh-stays'), body = $('handholdingBody');
