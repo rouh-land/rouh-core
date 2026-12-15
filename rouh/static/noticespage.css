@@ -164,6 +164,9 @@
 .nf-row.picked { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 .nf-row.cleared { opacity: .8; }
 .nf-row.fresh { animation: nf-fresh 2.4s ease-out 1; }
+/* The one a push's tap opened: the accent's edge, and its words in its tags, while the page is open. */
+.nf-row.tapped { background: var(--panel); border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.nf-tags .nf-tag.nf-tag-tapped { color: var(--accent); font-weight: 600; }
 @keyframes nf-fresh { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } }
 .nf-row > .nf-pick { min-height: var(--nf-line); height: var(--nf-line); }
 

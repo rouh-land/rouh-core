@@ -100,6 +100,8 @@
     /** The row the keyboard is on, by id. */
     /** Ids that arrived while the page was open, marked for a moment. */
     fresh: {}, known: {},
+    /** The one a push's tap opened, marked as such while the page stays open. */
+    tapped: 0,
     /** The notification a push's tap asked to open, until it is opened. */
     want: 0,
     /** The filters' sheet, on a narrow page. */
@@ -320,18 +322,40 @@
       if (stackRest(top).some(function (m) { return m.id === n.id; })) P.stacksOpen[top.stack.key] = true;
     });
     P.fresh[n.id] = Date.now();
+    P.tapped = n.id;
     if (hasMore(n)) {
       P.opened = 0;
       toggle(n, true);
-      return;
+    } else {
+      if (n.state === 'new' || n.state === 'later') {
+        n.state = 'read';
+        postJSON('/api/notifications/act', { act: 'read', ids: [n.id] }).catch(function () {});
+      }
+      draw();
     }
-    if (n.state === 'new' || n.state === 'later') {
-      n.state = 'read';
-      postJSON('/api/notifications/act', { act: 'read', ids: [n.id] }).catch(function () {});
-    }
-    draw();
-    var row = rowNode(n.id);
-    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+    toTop(n.id);
+  }
+  /** The tapped one at the top of the list, just under its count bar, never at the screen's bottom
+   *  edge where "nearest" left a short one, under the orb (Petar, 15 December 2026: "it opened the
+   *  notifications page, not that specific notification"). Again as the page settles (its fonts,
+   *  the details' markdown, a list that moved), until the person scrolls it themselves.
+   *  @param {number} id */
+  function toTop(id) {
+    var body = $('nfBody');
+    if (!body) return;
+    var moved = false;
+    var mine = function () { moved = true; };
+    ['wheel', 'touchstart', 'keydown'].forEach(function (k) { body.addEventListener(k, mine, { once: true, passive: true }); });
+    var put = function () {
+      var row = rowNode(id);
+      if (moved || !P.open || !row) return;
+      var line = /** @type {HTMLElement | null} */ (body.querySelector('.nf-line'));
+      var under = line ? line.getBoundingClientRect().height : 0;
+      body.scrollTop += row.getBoundingClientRect().top - body.getBoundingClientRect().top - under - 8;
+    };
+    put();
+    requestAnimationFrame(put);
+    [250, 700, 1500].forEach(function (ms) { setTimeout(put, ms); });
   }
 
   /* ---------- doing ---------- */
@@ -1130,7 +1154,8 @@
     var stackOpen = !!(st && P.stacksOpen[st.key]);
     var li = el('li', 'nf-row' + (cardUnread(n) ? ' unread' : '') + (opened ? ' open' : '') +
       (n.state === 'dismissed' ? ' cleared' : '') + (st ? ' stacked' : '') + (stackOpen ? ' stack-open' : '') +
-      (P.fresh[n.id] && Date.now() - P.fresh[n.id] < 8000 ? ' fresh' : '') + (isPicked(n) ? ' picked' : ''));
+      (P.fresh[n.id] && Date.now() - P.fresh[n.id] < 8000 ? ' fresh' : '') + (isPicked(n) ? ' picked' : '') +
+      (P.tapped === n.id ? ' tapped' : ''));
     li.setAttribute('data-id', String(n.id));
     if (st) li.setAttribute('data-stack', st.key);
 
@@ -1173,6 +1198,8 @@
     main.appendChild(top);
 
     var tags = el('div', 'nf-tags');
+    // The one the person's tap on their phone opened says so, so it is never one card among the rest.
+    if (P.tapped === n.id) tags.appendChild(el('span', 'nf-tag nf-tag-tapped', 'You tapped this one'));
     if (cardUnread(n)) {
       var unread = el('span', 'nf-tag nf-tag-unread');
       // Red, as the bell's count is: each one the bell counts carries the dot it leads to.
@@ -1390,6 +1417,7 @@
   }
   function hidden() {
     P.open = false;
+    P.tapped = 0;
     window.dispatchEvent(new Event('rouh:notices-page'));
     P.sheet = false;
     var box = $('nfToast');
