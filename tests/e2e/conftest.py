@@ -104,6 +104,11 @@ def clean_env(*prefixes: str) -> dict[str, str]:
         if k not in drop and not any(k.startswith(p) for p in prefixes)
     }
     env["ROUH_TELEGRAM_FILE"] = "/nonexistent/no-telegram.json"
+    # The kind of Rouh a world is (`rouh/lean.py`): Installed unless ROUH_TEST_LEAN_PRESET says
+    # developer or creator. Since 15 December 2026 the Creator Rouh preset cannot be picked on
+    # Anatomy in a Rouh that does not make releases, so a world that needs it is started as one.
+    if os.environ.get("ROUH_TEST_LEAN_PRESET"):
+        env["ROUH_LEAN_PRESET"] = os.environ["ROUH_TEST_LEAN_PRESET"]
     env["ROUH_TELEGRAM_API_BASE"] = "http://127.0.0.1:1/no-telegram"
     # And a person's own Telegram account, which makes a group for each fork
     # (`rouh/telegram_account.py`), at the stand-in's address that answers
