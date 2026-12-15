@@ -506,7 +506,7 @@
     if (withStage && H.find.trim()) {
       var q0 = H.find.trim(), up = SOUGHT.up[l.id], typed = SOUGHT.typed, used0 = SOUGHT.used, ids = SOUGHT.ids.slice();
       a.addEventListener('click', function () {
-        if (fon('search_next')) { TRAIL.q = q0; TRAIL.ids = ids; }
+        if (fon('search_next')) { TRAIL.q = q0; TRAIL.said = used0 || q0; TRAIL.ids = ids; }
         if (up && fon('guide_rank')) { fused('guide_rank', 'opened', q0.slice(0, 50) + ': ' + l.title + ', was ' + up); }
         if (typed && fon('guide_typos')) { fused('guide_typos', 'opened', typed.slice(0, 40) + ' as ' + used0 + ': ' + l.title); }
       });
@@ -552,7 +552,7 @@
      order moved up (guide_rank), and the tips it found, in order, for Next (search_next). */
   var SOUGHT = { typed: '', used: '', up: {}, ids: [] };
   /* The search a tip was opened from, while it lasts: its words and its tips, for Next (search_next). */
-  var TRAIL = { q: '', ids: [] };
+  var TRAIL = { q: '', said: '', ids: [] };
 
   /** The sentence of a tip that has the words searched for, with them marked, when its title lacks one of
       them: so a tip found for a word it does not show says where the word is. Null when the title has
@@ -923,8 +923,10 @@
       if (stage.topics) { tw.appendChild(el('span', 'hh-stage-topics', stage.topics)); }
       t.appendChild(tw);
       var meter = el('span', 'hh-stage-meter');
-      meter.appendChild(el('span', 'hh-stage-count', sc.done + ' of ' + sc.all + ' done' +
-        (left ? (sc.done ? ', about ' + left + ' min left' : ', about ' + left + ' min') : '')));
+      var cnt = el('span', 'hh-stage-count', sc.done + ' of ' + sc.all + ' done');
+      // The minutes in the text's own colour, so they are seen (trial 1522, problem 18649).
+      if (left) { cnt.appendChild(el('span', 'hh-stage-min', sc.done ? ', about ' + left + ' min left' : ', about ' + left + ' min')); }
+      meter.appendChild(cnt);
       // One mark per tip, in order: a green tick for each done, a ring for the next (review 50, problem 398).
       var pips = el('span', 'hh-pips');
       pips.setAttribute('aria-hidden', 'true');
@@ -1687,7 +1689,8 @@
     // Opened from a search, Next and Previous go through that search's tips (`rouh/first_found.py`,
     // search_next), while the search is still the one typed.
     var at = fon('search_next') && TRAIL.q && TRAIL.q === H.find.trim() ? TRAIL.ids.indexOf(l.id) : -1;
-    var trail = at >= 0 && TRAIL.ids.length > 1 ? TRAIL.q : '';
+    // Said with the word the search found, not a misspelling of it (trial 1523).
+    var trail = at >= 0 && TRAIL.ids.length > 1 ? (TRAIL.said || TRAIL.q) : '';
     if (trail) {
       nx = TRAIL.ids[at + 1] ? find(TRAIL.ids[at + 1]) : null;
       pv = TRAIL.ids[at - 1] ? find(TRAIL.ids[at - 1]) : null;
