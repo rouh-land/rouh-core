@@ -6260,8 +6260,9 @@ class Session:
         # The box over everything finds Rouh's own pages too, by their names
         # and the words people use for them (`rouh/genes`); a box that
         # only picks a task, such as the one a fork is detached into, does not.
-        org = getattr(speaker(), "org_id", None) or None
-        places = None if msg.get("box") else (lambda name: switches.on(name, org))
+        me = speaker()
+        org = getattr(me, "org_id", None) or None
+        places = None if msg.get("box") else (lambda name: switches.on_for(name, me))
 
         def _search(q: str, kind: str):
             # And the shared genes in the organisation's lab (`rouh/genelab.py`).

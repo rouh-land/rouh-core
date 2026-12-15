@@ -265,7 +265,11 @@ def signal_problems(sig) -> list[str]:
 
 
 KEYS = {"id", "name", "title", "aliases", "group", "route", "icon", "attaches_to", "maturity",
-        "switch", "signals", "nav", "touches", "uses", "anatomy", "capabilities", "needs_guard"}
+        "switch", "signals", "nav", "touches", "uses", "anatomy", "capabilities", "needs_guard", "creator_only"}
+#: creator_only: true for a gene only the Creator Rouh's owner has (Petar, 15 December 2026, of Help
+#: texts: "Make this feature available only for me, creator."). Its switch is creator-only
+#: (`switches.creator_only`, off on every other Rouh), and on the Creator Rouh it is there for its owner
+#: alone (`switches.on_for`): nobody else sees its link or section, and its own code refuses them.
 #: needs_guard: the oldest protected core (rouh-guard, guard/VERSION) a gene works with, such as
 #: ">=1.0". The guard's change step reads it, and a change whose gene needs a newer core waits for
 #: one (GENES.md, "What a gene may change").
@@ -389,6 +393,8 @@ def problems(m, name: str = "") -> list[str]:
         bad(f"needs_guard {m['needs_guard']!r} is not a protected core's version, such as \">=1.0\"")
     if "switch" in m and not (isinstance(m["switch"], str) and SWITCH.match(m["switch"])):
         bad(f"switch {m['switch']!r} is not a switch's name")
+    if "creator_only" in m and (m["creator_only"] is not True or not m.get("switch")):
+        bad("creator_only is true or left out, and a creator-only gene needs a switch of its own")
 
     t = m.get("touches")
     if "touches" in m:
@@ -709,6 +715,12 @@ def trial_switch(m: dict) -> str:
 def trial_switches() -> dict[str, str]:
     """Every gene on trial's switch, with its name, for `switches.creator_only`."""
     return {sw: m["name"] for m in GENES if (sw := trial_switch(m))}
+
+
+def creator_switches() -> dict[str, str]:
+    """Every creator-only gene's switch (`creator_only` in its manifest), with its name: only the
+    Creator Rouh has it on (`switches.creator_only`), and there only its owner (`switches.on_for`)."""
+    return {m["switch"]: m["name"] for m in GENES if m.get("creator_only") and m.get("switch")}
 
 
 def shown(m: dict, switch_on: Callable[[str], bool] = _always) -> bool:

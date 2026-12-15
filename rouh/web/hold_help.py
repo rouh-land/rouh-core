@@ -9,6 +9,7 @@ Help texts, at /anatomy/behaviour/help-texts (`helptextspage.js`): ``GET /api/ho
 entry grouped, with Rouh's words and the owner's own; ``POST`` ``{key, field, words, how}`` the owner's
 words for one (`how` `reset` puts Rouh's back); ``GET /api/hold-help/corrections`` every correction,
 newest first; ``GET /api/hold-help/export`` all of it as a file (``?format=csv`` for the corrections).
+All four are the Creator Rouh's owner's alone (`hold_help.may_edit`); anyone else is answered 404.
 """
 from __future__ import annotations
 
@@ -42,6 +43,8 @@ async def texts(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("Sign in to Rouh first.", 401)
+    if not await sync_to_async(hold_help.may_edit)(me):
+        return refuse(hold_help.texts_refused(), 404)
     if request.method in ("GET", "HEAD"):
         return answer(await sync_to_async(hold_help.texts)(me), headers=NO_STORE)
     if request.method != "POST":
@@ -52,7 +55,7 @@ async def texts(request: HttpRequest):
                                                   str(body.get("words") or ""),
                                                   "reset" if body.get("how") == "reset" else "typed")
     except hold_help.Refused as exc:
-        return refuse(str(exc), 403 if "owner" in str(exc) else 400)
+        return refuse(str(exc), 400)
     return answer(got, headers=NO_STORE)
 
 
@@ -60,6 +63,8 @@ async def corrections(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("Sign in to Rouh first.", 401)
+    if not await sync_to_async(hold_help.may_edit)(me):
+        return refuse(hold_help.texts_refused(), 404)
     if request.method not in ("GET", "HEAD"):
         return HttpResponseNotAllowed(["GET", "HEAD"])
     return answer({"corrections": await sync_to_async(hold_help.history)(me)}, headers=NO_STORE)
@@ -69,6 +74,8 @@ async def export(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("Sign in to Rouh first.", 401)
+    if not await sync_to_async(hold_help.may_edit)(me):
+        return refuse(hold_help.texts_refused(), 404)
     if request.method not in ("GET", "HEAD"):
         return HttpResponseNotAllowed(["GET", "HEAD"])
     day = time.strftime("%Y-%m-%d")

@@ -159,17 +159,50 @@ def creator_only() -> dict[str, str]:
         from . import genes
 
         trial = genes.trial_switches()
+        mine = genes.creator_switches()
     except Exception:  # noqa: BLE001 - the genes that will not load hide only their own
         log.exception("the switches of the genes on trial could not be read")
-        trial = {}
+        trial, mine = {}, {}
     with _lock:
         if not _creator_only:
             _trial_names.update(set(trial) - set(got))
-            _creator_only.update({**trial, **got})
+            _owner_only.update(mine)
+            _creator_only.update({**trial, **mine, **got})
     return _creator_only
 
 
 _trial_names: set[str] = set()
+_owner_only: dict[str, str] = {}
+
+
+def owner_only() -> dict[str, str]:
+    """The switches of the genes only the Creator Rouh's owner has (`creator_only` in a manifest)."""
+    if not _creator_only:
+        creator_only()
+    return _owner_only
+
+
+def on_for(name: str, who) -> bool:
+    """Whether the feature is on for this person: `on` for their organisation, and for a gene only the
+    Creator Rouh's owner has (`owner_only`), only on the Creator Rouh and only for its owner, whatever
+    its switch says (an instance's owner who turned it on in Other switches still has nothing).
+    Never raises: when that cannot be told, it is off for such a gene."""
+    org = getattr(who, "org_id", None) or None if who is not None else None
+    if not on(name, org):
+        return False
+    try:
+        key = clean(name)
+    except Refused:
+        return True
+    if key not in owner_only():
+        return True
+    try:
+        from . import creator_marks, rouhmail
+
+        return who is not None and creator_marks.here(org) and rouhmail.is_owner(who)
+    except Exception:  # noqa: BLE001 - not told: off for the owner-only gene alone
+        log.exception("whether %s is the Creator Rouh's owner could not be told; %s is off", who, key)
+        return False
 
 
 def _trial() -> set[str]:

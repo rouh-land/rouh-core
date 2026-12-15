@@ -321,9 +321,22 @@ AREAS = (
 )
 
 
+#: The Help texts page's own switch: a creator-only gene (`creator_only` in its manifest). Petar,
+#: 15 December 2026: "Make this feature available only for me, creator." So the page, its link, the
+#: corrections, the downloads and the saving are the Creator Rouh's owner's alone; holding anything for
+#: help, and the words they wrote, stay everyone's.
+TEXTS_SWITCH = "help_texts"
+
+
 def may_edit(who) -> bool:
-    """Only the owner changes what everyone of the organisation is shown."""
-    return who is not None and _owner(who)
+    """Whether this person has the Help texts page: only the Creator Rouh's owner (`switches.on_for`)."""
+    from . import switches
+
+    return who is not None and switches.on_for(TEXTS_SWITCH, who)
+
+
+def texts_refused() -> str:
+    return "Help texts is only on the Creator Rouh, for its owner."
 
 
 def _first(raw: dict) -> dict:
@@ -370,7 +383,7 @@ def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
     from .models import HoldHelpEdit, HoldHelpText
 
     if not may_edit(who):
-        raise Refused("Only the owner of this Rouh changes the help texts.")
+        raise Refused(texts_refused())
     raw = (registry().get("entries") or {}).get(key)
     if not isinstance(raw, dict):
         raise Refused("There is no help text by that name.")
@@ -412,7 +425,7 @@ def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
                                     started_at=now, at=now)
     from . import evolution
 
-    evolution.used(SWITCH, "edited", who=who, detail=key)
+    evolution.used(TEXTS_SWITCH, "edited", who=who, detail=key)
     return _now_words(org, key, raw)
 
 

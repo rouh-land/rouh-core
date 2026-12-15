@@ -147,6 +147,7 @@ Waiting tasks and the inbox are not links of their own: Decisions is where every
 | `attaches_to` | What it may later be a tab on: any of `task`, `step`, `person`, `meeting`, `email`, or `[]` for none. Declared now; nothing draws those tabs yet. |
 | `maturity` | `lab` or `accepted`. |
 | `switch` | Optional: the feature switch (`rouh/switches.py`) it is behind. While it is off for an organisation, the gene is not in its navigation or its Search. |
+| `creator_only` | Optional, `true`: a gene only the Creator Rouh's owner has (Petar, 15 December 2026, of Help texts: "Make this feature available only for me, creator."). It needs a `switch`, which is then creator-only (`switches.creator_only`, off on every other Rouh), and on the Creator Rouh it is there for its owner alone (`switches.on_for`): nobody else has its link, section or Search line, and its own code refuses them. |
 | `anatomy` | Optional: for a section of one of Anatomy's group pages, `{"order": <where it stands on the page>}`, and `"name"` when the section's heading is not the gene's name. Required exactly when `route` is `/anatomy/<group>/<section>`; the section's name must not be a group's, and is unique. |
 | `nav.place` | `list` (a link shown while its group's box in the rail is picked), `dedicated` (the area under the links), `account` (the menu behind the person's own name) or `none` (reached from elsewhere, found by Search). |
 | `nav.order` | For a link: where it stands in its group, among the accepted ones or among the labs. Unique within a group. |

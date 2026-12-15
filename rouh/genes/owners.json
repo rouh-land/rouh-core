@@ -4347,8 +4347,7 @@
      "help_opened": "You opened Help in the navigation",
      "practised": "You held the practice button in Help or in the first run",
      "reminder_closed": "You closed the reminder that you can hold anything for help",
-     "explain": "You pressed ? to have the next thing you click explained",
-     "edited": "You changed the words of a help text on the Help texts page"
+     "explain": "You pressed ? to have the next thing you click explained"
     },
     "runs": {
      "reminded": "Rouh reminded you, in one small line, that you can hold anything for help",

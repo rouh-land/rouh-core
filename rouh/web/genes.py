@@ -192,7 +192,7 @@ def _nav(me) -> dict:
     shared = genelab.shared_manifests(org)
 
     def on(name: str) -> bool:
-        return switches.on(name, org)
+        return switches.on_for(name, me)
     # Only the shared genes' rows: they stand last in their groups, and Rouh's own rows keep
     # what the page's code has bound to them.
     groups = {g["id"]: "".join(render_to_string("rouh/_nav_row.html", {"f": f}) for f in g["genes"]

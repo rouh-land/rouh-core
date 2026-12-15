@@ -39,8 +39,7 @@ async def board(request: HttpRequest):
     me = await asyncio.to_thread(_signed_in, request)
     if me is None:
         return refuse("Sign in first.", 401)
-    org = getattr(me, "org_id", None) or None
-    return answer(await asyncio.to_thread(anatomy.board, me, lambda name: switches.on(name, org)),
+    return answer(await asyncio.to_thread(anatomy.board, me, lambda name: switches.on_for(name, me)),
                   headers=NO_STORE)
 
 

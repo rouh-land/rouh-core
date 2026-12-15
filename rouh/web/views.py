@@ -933,11 +933,12 @@ def _shared_for(request: HttpRequest) -> list[dict]:
 
 
 def _switch_for(request: HttpRequest):
-    """Whether a named feature switch is on for the organisation of whoever asked."""
-    org = getattr(who(request), "org_id", None) or None
+    """Whether a named feature switch is on for whoever asked: their organisation's, and a gene only the
+    Creator Rouh's owner has only for them (`switches.on_for`)."""
+    me = who(request)
 
     def on(name: str) -> bool:
-        return switches.on(name, org)
+        return switches.on_for(name, me)
     return on
 
 
