@@ -501,6 +501,16 @@
           .catch(function () {});
       });
     }
+    // Opened from a search (`rouh/first_found.py`): the search is kept for Next (search_next), and a
+    // tip the better order moved up, or one a misspelt word found, is told as used.
+    if (withStage && H.find.trim()) {
+      var q0 = H.find.trim(), up = SOUGHT.up[l.id], typed = SOUGHT.typed, used0 = SOUGHT.used, ids = SOUGHT.ids.slice();
+      a.addEventListener('click', function () {
+        if (fon('search_next')) { TRAIL.q = q0; TRAIL.ids = ids; }
+        if (up && fon('guide_rank')) { fused('guide_rank', 'opened', q0.slice(0, 50) + ': ' + l.title + ', was ' + up); }
+        if (typed && fon('guide_typos')) { fused('guide_typos', 'opened', typed.slice(0, 40) + ' as ' + used0 + ': ' + l.title); }
+      });
+    }
     if (detected(l.id)) {
       // Done because Rouh saw it, said in words: what it saw.
       w.appendChild(el('span', 'hh-card-why', 'Done: ' + H.data.detected[l.id]));
@@ -521,6 +531,28 @@
       return Array.isArray(got.on) && got.on.indexOf('guide_why') >= 0;
     } catch (e) { return false; }
   }());
+
+  /* Night 74's genes for finding your way in the Guide (`rouh/first_found.py`), from `#rouhFirstFound`:
+     which are on, and each use told to the server. */
+  var FOUND = (function () {
+    try {
+      var node = document.getElementById('rouhFirstFound');
+      var got = node ? JSON.parse(node.textContent || '{}') : {};
+      return { on: Array.isArray(got.on) ? got.on : [] };
+    } catch (e) { return { on: [] }; }
+  }());
+  function fon(name) { return FOUND.on.indexOf(name) >= 0; }
+  function fused(sw, ev, detail) {
+    fetch('/api/first-found', { method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ switch: sw, event: ev, detail: String(detail || '').slice(0, 120) }) })
+      .catch(function () {});
+  }
+  /* What the last search did: the word a misspelt one was read as (guide_typos), the tips the better
+     order moved up (guide_rank), and the tips it found, in order, for Next (search_next). */
+  var SOUGHT = { typed: '', used: '', up: {}, ids: [] };
+  /* The search a tip was opened from, while it lasts: its words and its tips, for Next (search_next). */
+  var TRAIL = { q: '', ids: [] };
 
   /** The sentence of a tip that has the words searched for, with them marked, when its title lacks one of
       them: so a tip found for a word it does not show says where the word is. Null when the title has
@@ -612,6 +644,20 @@
   /** Every tip whose words have all the words typed, in the order of the path; or, while guide_search is
       on and none has, every tip with all the words that matter in what was typed. */
   function found(q) {
+    var got = foundAsked(q);
+    SOUGHT.typed = '';
+    SOUGHT.used = '';
+    if (!got.length && fon('guide_typos')) {
+      var fixed = typoRead(q);
+      if (fixed) {
+        got = foundWords(fixed);
+        if (got.length) { SOUGHT.typed = q.trim(); SOUGHT.used = fixed.join(' '); }
+      }
+    }
+    SOUGHT.ids = got.map(function (x) { return x.lesson.id; });
+    return got;
+  }
+  function foundAsked(q) {
     var got = foundWords(q.toLowerCase().split(/\s+/).filter(Boolean));
     if (got.length || !ASKED.on) { return got; }
     var words = asked(q);
@@ -620,22 +666,91 @@
     if (got.length) { askedUsed(q, got.length); }
     return got;
   }
-  function foundWords(words) {
-    return all().filter(function (x) {
+  /** Every word a tip has, in lower case, for the search. */
+  function hayOf(x) {
       var l = x.lesson;
-      var hay = [l.title, l.tag || '', (l.summary || []).join(' '), x.stage.title, x.stage.topics || '',
+      return [l.title, l.tag || '', (l.summary || []).join(' '), x.stage.title, x.stage.topics || '',
                  (l.says || []).join(' '), (l.parts || []).map(function (p) { return p.name + ' ' + p.text; }).join(' '),
                  howSteps(l).map(function (h) { return typeof h === 'string' ? h : h.text; }).join(' '),
                  (l.keys || []).map(function (r) { return r.join(' '); }).join(' '),
                  (l.points || []).map(function (p) { return p.text; }).join(' '), (l.closing || []).join(' '),
                  (l.sections || []).map(function (c) { return [c.title].concat(c.text || [], c.after || [], (c.swatches || []).map(function (w) { return w.words; })).join(' '); }).join(' ')].join(' ').toLowerCase();
+  }
+  function foundWords(words) {
+    var got = all().filter(function (x) {
+      var hay = hayOf(x);
       return words.every(function (w) { return hay.indexOf(w) >= 0; });
-    }).sort(function (a, b) {
+    });
+    var plain = got.slice().sort(function (a, b) {
       // A tip whose own title has the words comes before one that only mentions them.
       var ta = words.every(function (w) { return a.lesson.title.toLowerCase().indexOf(w) >= 0; }) ? 0 : 1;
       var tb = words.every(function (w) { return b.lesson.title.toLowerCase().indexOf(w) >= 0; }) ? 0 : 1;
       return ta - tb || a.i - b.i;
     });
+    SOUGHT.up = {};
+    if (!fon('guide_rank')) { return plain; }
+    // The best match first (`rouh/first_found.py`, guide_rank): each word scores most in the title, then
+    // in the tip's own tag and summary or its topic's name, then by how often it comes in the tip.
+    var score = {};
+    got.forEach(function (x) {
+      var l = x.lesson, title = l.title.toLowerCase();
+      var near = [l.tag || '', (l.summary || []).join(' '), x.stage.title].join(' ').toLowerCase();
+      var hay = hayOf(x), n = 0;
+      words.forEach(function (w) {
+        if (title.indexOf(w) >= 0) { n += 100; } else if (near.indexOf(w) >= 0) { n += 30; }
+        n += Math.min(10, hay.split(w).length - 1);
+      });
+      score[l.id] = n;
+    });
+    var ranked = got.slice().sort(function (a, b) { return score[b.lesson.id] - score[a.lesson.id] || a.i - b.i; });
+    ranked.forEach(function (x, i) {
+      if (i < plain.indexOf(x)) { SOUGHT.up[x.lesson.id] = plain.indexOf(x) + 1; }
+    });
+    return ranked;
+  }
+
+  /** The Guide's words of four letters or more, each with how many times it comes (guide_typos). */
+  var VOCAB = { of: null, words: null };
+  function vocab() {
+    if (VOCAB.of === H.data && VOCAB.words) { return VOCAB.words; }
+    var words = {};
+    all().forEach(function (x) {
+      (hayOf(x).match(/[a-z][a-z0-9']{3,}/g) || []).forEach(function (w) { words[w] = (words[w] || 0) + 1; });
+    });
+    VOCAB.of = H.data;
+    VOCAB.words = words;
+    return words;
+  }
+  /** Whether a and b are one slip apart: a letter left out, one too many, one wrong, or two swapped. */
+  function oneSlip(a, b) {
+    if (a === b || Math.abs(a.length - b.length) > 1) { return false; }
+    if (a.length === b.length) {
+      var diff = [];
+      for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) { diff.push(i); if (diff.length > 2) { return false; } } }
+      if (diff.length === 1) { return true; }
+      return diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]];
+    }
+    var s = a.length < b.length ? a : b, t = a.length < b.length ? b : a, j = 0, skipped = false;
+    for (var k = 0; k < t.length; k++) {
+      if (s[j] === t[k]) { j++; } else if (skipped) { return false; } else { skipped = true; }
+    }
+    return true;
+  }
+  /** A misspelt search read again (`rouh/first_found.py`, guide_typos): each word of four letters or more
+      that no tip has is taken as the Guide's word one slip from it that comes most often. */
+  function typoRead(q) {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean), have = vocab(), changed = false;
+    var all1 = Object.keys(have).join(' ');
+    var fixed = words.map(function (w) {
+      if (w.length < 4 || all1.indexOf(w) >= 0) { return w; }
+      var best = '', most = 0;
+      Object.keys(have).forEach(function (v) {
+        if (have[v] > most && oneSlip(w, v)) { best = v; most = have[v]; }
+      });
+      if (best) { changed = true; return best; }
+      return w;
+    });
+    return changed ? fixed : null;
   }
 
   function findBox() {
@@ -657,9 +772,29 @@
       var again = $('hh-find-box');
       if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(at, at); } catch (e) { /* a search box may refuse */ } }
     });
+    // Enter opens the tip at the top of the results (`rouh/first_found.py`, guide_enter).
+    box.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing || !fon('guide_enter') || !H.find.trim()) { return; }
+      var first = document.querySelector('#hh-path .hh-cards a.hh-card');
+      if (!first) { return; }
+      e.preventDefault();
+      var t = first.querySelector('.hh-card-t');
+      fused('guide_enter', 'opened', H.find.trim().slice(0, 50) + ': ' + (t ? t.textContent : ''));
+      first.click();
+    });
+    // Typing into the search while it is held at the top (`rouh/first_found.py`, search_stays).
+    box.addEventListener('input', function () {
+      if (!fon('search_stays') || STAYS.said) { return; }
+      var body = $('handholdingBody');
+      if (body && body.scrollTop > 120 && H.find.trim()) {
+        STAYS.said = true;
+        fused('search_stays', 'searched_again', H.find.trim().slice(0, 60));
+      }
+    });
     wrap.appendChild(box);
     return wrap;
   }
+  var STAYS = { said: false };
 
   /** Where the person stands, above the stages (review 50, problem 346, Petar: "open up guide at the main page
       where you see a good overview of what has been completed and what not. Maybe some slightly different
@@ -726,14 +861,18 @@
     if (def && def.intro) { sec.appendChild(el('p', 'hh-intro', def.intro)); }
     // Where the person stands and their next tip first, then the search, then the stages (Petar, 23 November 2026).
     sec.appendChild(overview());
-    sec.appendChild(findBox());
     var q = H.find.trim();
+    // While a search is typed, its box and its count stay at the top (`rouh/first_found.py`, search_stays).
+    var stays = q && fon('search_stays') ? el('div', 'hh-stays') : null;
+    if (stays) { sec.appendChild(stays); }
+    (stays || sec).appendChild(findBox());
     if (q) {
       var got = found(q);
-      var said = el('p', 'hh-count', got.length ? got.length + ' ' + plural(got.length, 'tip', 'tips') + ' with “' + q + '”'
+      var said = el('p', 'hh-count', got.length ? got.length + ' ' + plural(got.length, 'tip', 'tips') + ' with “' +
+        (SOUGHT.used || q) + '”' + (SOUGHT.used ? ' (you typed “' + SOUGHT.typed + '”)' : '')
         : 'No tip has “' + q + '”. Try another word, such as rules, email or task.');
       said.setAttribute('aria-live', 'polite');
-      sec.appendChild(said);
+      (stays || sec).appendChild(said);
       var ul = el('ul', 'hh-cards');
       got.forEach(function (y) {
         var item = el('li');
@@ -743,6 +882,10 @@
       sec.appendChild(ul);
       if (!got.length) {
         sec.appendChild(k(button('Clear the search', 'hh-quiet', function () { H.find = ''; draw(); }), 'find-clear'));
+      } else if (fon('guide_end')) {
+        // The end of the results says so (`rouh/first_found.py`, guide_end).
+        sec.appendChild(el('p', 'hh-end', got.length === 1 ? 'That is the one tip with “' + (SOUGHT.used || q) + '”.'
+          : 'That is every tip with “' + (SOUGHT.used || q) + '”: ' + got.length + ' of them.'));
       }
       return sec;
     }
@@ -759,7 +902,12 @@
       li.appendChild(mark);
       var box = el('div', 'hh-stage-box');
       var hd = el('h4', 'hh-stage-h');
-      var t = k(button('', 'hh-stage-t', function () { H.stages[stage.id] = !open; draw(); }), 'stage-' + stage.id);
+      var left = fon('topic_time') && !full ? minutesLeft(stage) : 0;
+      var t = k(button('', 'hh-stage-t', function () {
+        if (!open && left) { fused('topic_time', 'opened', 'Topic ' + stage.n + ': about ' + left + ' min'); }
+        H.stages[stage.id] = !open;
+        draw();
+      }), 'stage-' + stage.id);
       t.setAttribute('aria-expanded', open ? 'true' : 'false');
       t.setAttribute('aria-controls', 'hh-stage-body-' + stage.id);
       var tw = el('span', 'hh-stage-words');
@@ -769,7 +917,8 @@
       if (stage.topics) { tw.appendChild(el('span', 'hh-stage-topics', stage.topics)); }
       t.appendChild(tw);
       var meter = el('span', 'hh-stage-meter');
-      meter.appendChild(el('span', 'hh-stage-count', sc.done + ' of ' + sc.all + ' done'));
+      meter.appendChild(el('span', 'hh-stage-count', sc.done + ' of ' + sc.all + ' done' +
+        (left ? (sc.done ? ', about ' + left + ' min left' : ', about ' + left + ' min') : '')));
       // One mark per tip, in order: a green tick for each done, a ring for the next (review 50, problem 398).
       var pips = el('span', 'hh-pips');
       pips.setAttribute('aria-hidden', 'true');
@@ -805,7 +954,38 @@
       ol.appendChild(li);
     });
     sec.appendChild(ol);
+    if (fon('guide_end')) { sec.appendChild(guideEnd()); }
     return sec;
+  }
+
+  /** Under the last topic, where the Guide ends (`rouh/first_found.py`, guide_end): that it was the last,
+      how many tips are done, and the next tip, which a press shows on the list. */
+  function guideEnd() {
+    var stages = content().stages || [], list = all();
+    var done = list.filter(function (x) { return isDone(x.lesson); }).length;
+    var box = el('div', 'hh-end');
+    box.appendChild(el('p', 'hh-end-said', 'That was the last of the ' + stages.length + ' topics. ' +
+      (done === list.length ? 'You have done every tip on the path.'
+        : 'You have done ' + done + ' of its ' + list.length + ' tips.')));
+    var nx = nextTip();
+    if (nx) {
+      var b = k(button('', 'hh-end-next', function () {
+        fused('guide_end', 'next', nx.lesson.title);
+        showTip(nx.lesson.id);
+      }), 'end-next');
+      b.appendChild(el('span', 'hh-end-k', done ? 'Your next tip: ' : 'Where to start: '));
+      b.appendChild(el('span', 'hh-end-t', nx.lesson.title + ', ' + stageName(nx.stage)));
+      b.setAttribute('aria-label', (done ? 'Show your next tip on the list: ' : 'Show where to start on the list: ') +
+                     nx.lesson.title + ', ' + stageName(nx.stage));
+      box.appendChild(b);
+    }
+    return box;
+  }
+
+  /** About how many minutes the tips of a topic not done yet take, or 0 (`rouh/first_found.py`, topic_time). */
+  function minutesLeft(stage) {
+    return (stage.lessons || []).filter(function (l) { return !isDone(l); })
+      .reduce(function (n, l) { return n + (Number(l.minutes) || 0); }, 0);
   }
 
   /* ---- a feature's switch, on its own tip (on Enabling Rouh until 23 November 2026) ----
@@ -1498,6 +1678,14 @@
     var l = x.lesson;
     var list = all();
     var nx = list[x.i + 1], pv = list[x.i - 1];
+    // Opened from a search, Next and Previous go through that search's tips (`rouh/first_found.py`,
+    // search_next), while the search is still the one typed.
+    var at = fon('search_next') && TRAIL.q && TRAIL.q === H.find.trim() ? TRAIL.ids.indexOf(l.id) : -1;
+    var trail = at >= 0 && TRAIL.ids.length > 1 ? TRAIL.q : '';
+    if (trail) {
+      nx = TRAIL.ids[at + 1] ? find(TRAIL.ids[at + 1]) : null;
+      pv = TRAIL.ids[at - 1] ? find(TRAIL.ids[at - 1]) : null;
+    }
     var bar = el('nav', 'hh-tipbar');
     bar.setAttribute('aria-label', 'This tip and the next');
     bar.appendChild(readLine(l));
@@ -1506,7 +1694,7 @@
       var p = k(link(lessonHref(pv.lesson.id, 'lesson-' + l.id), '', 'hh-tipbar-prev', true), 'prev');
       p.appendChild(glyph('<path d="M15 6l-6 6 6 6"/>', 18));
       p.appendChild(el('span', '', 'Previous'));
-      p.setAttribute('aria-label', 'Previous tip: ' + pv.lesson.title);
+      p.setAttribute('aria-label', (trail ? 'Previous tip with “' + trail + '”: ' : 'Previous tip: ') + pv.lesson.title);
       p.title = pv.lesson.title;
       row.appendChild(p);
     }
@@ -1536,7 +1724,12 @@
     var href = nx ? lessonHref(nx.lesson.id, 'lesson-' + l.id) : '/guide/' + (path ? path.id : '');
     var said = marks ? (lastOfStage ? 'Done, finish topic' : 'Done, next') : 'Next';
     var title = nx ? nx.lesson.title : 'Back to the guide';
+    if (trail) {
+      said = (marks ? 'Done, next' : 'Next') + ' with “' + trail + '”';
+      if (!nx) { said = marks ? 'Done, the last with “' + trail + '”' : 'The last with “' + trail + '”'; title = 'Back to your search'; }
+    }
     var b = k(button('', 'hh-tipbar-next', function () {
+      if (trail) { fused('search_next', 'next', trail.slice(0, 50) + ': ' + (nx ? nx.lesson.title : 'back to the search')); }
       if (marks) { save(l.id, true); }
       // After the last stage: the main page, this tip's stage open and its card in view.
       if (!nx) { H.back = l.id; H.stages[x.stage.id] = true; }
@@ -1566,6 +1759,23 @@
   var VIEWS = {
     path: pathView
   };
+
+  /* The slash key puts the cursor in the Guide's search (`rouh/first_found.py`, guide_slash): on the
+     Guide's own list, with nothing being typed into. Taken first, so Type anywhere does not send it to
+     the chat's box. */
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !fon('guide_slash')) { return; }
+    if (!H.open || H.lesson) { return; }
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) { return; }
+    var box = $('hh-find-box');
+    if (!box || !box.getClientRects().length) { return; }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    box.scrollIntoView({ block: 'nearest' });
+    box.focus({ preventScroll: true });
+    fused('guide_slash', 'focused', 'the Guide');
+  }, true);
 
   /* ---- the layer ---- */
 

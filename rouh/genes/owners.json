@@ -7198,6 +7198,158 @@
     "rouh/static/app.css",
     "rouh/static/manifest.webmanifest"
    ]
+  },
+  "n74-guide-rank": {
+   "name": "The Guide's search puts the best match first",
+   "what": "A tip whose title has the words searched for comes first in the Guide's search, then one whose topic or summary has them, then by how often they come in it, rather than in the order of the path.",
+   "switch": "guide_rank",
+   "signals": {
+    "events": {
+     "opened": "You opened a tip the Guide's search had put higher because it matched better"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-guide-typos": {
+   "name": "A misspelt word in the Guide's search still finds its tips",
+   "what": "When no tip has a word typed in the Guide's search, a word of the Guide one letter away from it is used, and the count line says which.",
+   "switch": "guide_typos",
+   "signals": {
+    "events": {
+     "opened": "You opened a tip the Guide's search found for a misspelt word"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-guide-end": {
+   "name": "The end of the Guide says it is the end, and where you stand",
+   "what": "Under the Guide's last topic one quiet line says it was the last, how many tips are done and the next tip, which a press shows on the list; under a search's results, that it is every tip with those words.",
+   "switch": "guide_end",
+   "signals": {
+    "events": {
+     "next": "You pressed your next tip on the line at the end of the Guide"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-topic-time": {
+   "name": "Each topic of the Guide says how long its tips take",
+   "what": "The line on each of the Guide's topics that says how many of its tips are done says too about how many minutes the tips not done yet take.",
+   "switch": "topic_time",
+   "signals": {
+    "events": {
+     "opened": "You opened a topic of the Guide that said how many minutes its tips take"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-guide-enter": {
+   "name": "Enter in the Guide's search opens the first tip",
+   "what": "Pressing Enter in the Guide's search opens the tip at the top of its results.",
+   "switch": "guide_enter",
+   "signals": {
+    "events": {
+     "opened": "You pressed Enter in the Guide's search and its first tip opened"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-guide-slash": {
+   "name": "Press / to search the Guide",
+   "what": "The slash key, with nothing being typed into, puts the cursor in the Guide's search.",
+   "switch": "guide_slash",
+   "signals": {
+    "events": {
+     "focused": "You pressed / on the Guide and the cursor went into its search"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-search-stays": {
+   "name": "The Guide's search stays in reach while you read its results",
+   "what": "While a search is typed in the Guide, its box and its count stay at the top of the Guide as the results are scrolled.",
+   "switch": "search_stays",
+   "signals": {
+    "events": {
+     "searched_again": "You changed the Guide's search while reading far down its results"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n74-search-next": {
+   "name": "Next goes through the tips you searched for",
+   "what": "A tip opened from the Guide's search has Next and Previous through that search's tips, saying so, until the search is changed.",
+   "switch": "search_next",
+   "signals": {
+    "events": {
+     "next": "You pressed Next on a tip and went to the next tip of your search"
+    }
+   },
+   "files": [
+    "rouh/first_found.py",
+    "rouh/web/first_found.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
   }
  }
 }
