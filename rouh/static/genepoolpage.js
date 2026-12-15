@@ -180,8 +180,8 @@
       return;
     }
     var line = el('p', 'glog-meta pool-usage-line', u.chose === 'yes'
-      ? 'Once a day the Pool is told, in rough bands, how much you use the genes you gave or took from it. '
-      : 'How much you use the Pool’s genes stays here: nothing about it goes to the Pool. ');
+      ? 'Right now: sharing usage bands, once a day, under your Rouh’s name in the Pool. '
+      : 'Right now: not sharing. How much you use the Pool’s genes stays here. ');
     var change = button('ctl small', u.chose === 'yes' ? 'Stop sharing usage bands' : 'Share usage bands instead');
     change.disabled = P.busy;
     change.addEventListener('click', function () { act(ctx, path, { share: u.chose !== 'yes' }); });
