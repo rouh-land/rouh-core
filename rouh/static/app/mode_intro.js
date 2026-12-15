@@ -131,7 +131,7 @@ function build() {
   sw.id = 'modeIntroRestricted';
   sw.addEventListener('click', function () { answer('restricted', dlg, said); });
   acts.appendChild(sw);
-  var keep = /** @type {HTMLButtonElement} */ (el('button', 'ctl small primary', w.keep));
+  var keep = /** @type {HTMLButtonElement} */ (el('button', 'ctl small', w.keep));
   keep.type = 'button';
   keep.id = 'modeIntroKeep';
   keep.addEventListener('click', function () { answer('kept', dlg, said); });

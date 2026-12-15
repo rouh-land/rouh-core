@@ -49,11 +49,11 @@ WORDS = {
     # the pros and cons and why would anyone even want to turn it on. Essentially it is so capable
     # and you will be doing so much work that asking you every time will be full time job to answer.
     # Said in a nice professional way."
-    "title": "One choice, asked once: how freely Rouh may act",
+    "title": "How freely may Rouh act for you?",
     "lede": "Rouh can work in two ways. Unrestricted: it carries out what you ask straight through, "
             "without stopping for your yes at each step. Restricted: it asks you first before it sends, "
-            "shares, changes a service or runs a command. Every new Rouh starts Unrestricted, and this "
-            "is the one time Rouh asks which you prefer.",
+            "shares, changes a service or runs a command. Every new Rouh starts Unrestricted. Rouh "
+            "asks you this once, and you can change it any time in Permissions, under Behaviour in the menu.",
     "why": "Why most people keep it on: Rouh is very capable and will take a great deal of work off your "
            "hands, from mail and your calendar to files, research and jobs that run for hours. If it had "
            "to stop and ask before every one of those steps, answering it would become a full-time job "
@@ -71,9 +71,10 @@ WORDS = {
     ],
     "still": "In every mode it still asks before spending above your limits, deleting for good, "
              "or giving anyone outside access.",
-    "restricted": "Choose Restricted if you would rather approve each of those steps yourself, for example "
-                  "while you get to know Rouh.",
-    "later": "You can change this any time in Permissions.",
+    "restricted": "Choose Restricted if you would rather approve each send, share, service change and "
+                  "command yourself, for example while you get to know Rouh: each one then waits for your yes in "
+                  "Decisions, Rouh's list of what needs your answer.",
+    "later": "Either way, you can change it any time in Permissions.",
     "keep": "Keep Unrestricted",
     "switch": "Switch to Restricted",
     "guide": "Read the lesson",

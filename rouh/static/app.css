@@ -12710,6 +12710,8 @@ body.cot-open { overflow: hidden; }
    app/mode_intro.js). The keys window's look; a gain and a cost are told by their mark's shape
    (a tick, an exclamation) as well as its colour. */
 .mode-intro { width: min(560px, calc(100vw - 24px)); }
+/* Both answers look the same: the window asks, it does not push (trials 1569 and 1570, 15 December 2026). */
+.mode-intro-actions .ctl.small { min-height: 44px; color: var(--text); border-color: var(--line); }
 .mode-intro-form { display: grid; gap: 14px; padding: 20px; }
 .mode-intro-form h2 { font-size: 18px; margin: 0; text-wrap: balance; }
 .mode-intro-lede { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
