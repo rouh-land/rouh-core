@@ -12727,6 +12727,9 @@ body.cot-open { overflow: hidden; }
                    stroke-linecap: round; stroke-linejoin: round; }
 .mode-intro-part.gain .mode-intro-mark { stroke: var(--good); }
 .mode-intro-part.cost .mode-intro-mark { stroke: var(--warn); }
+.mode-intro-r { grid-column: 1 / -1; }
+.mode-intro-r li.gain .mode-intro-mark { stroke: var(--good); }
+.mode-intro-r li.cost .mode-intro-mark { stroke: var(--warn); }
 .mode-intro-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); }
 .mode-intro-still { font-weight: 500; }
 .mode-intro-form h2:focus { outline: none; }

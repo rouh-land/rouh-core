@@ -120,6 +120,10 @@ var HOME = { prompt: /** @type {any} */ (null), offered: false, pressed: 0, clos
    last press or key. */
 document.addEventListener('pointerdown', function () { HOME.pressed = Date.now(); }, true);
 document.addEventListener('keydown', function () { HOME.pressed = Date.now(); }, true);
+// Reading is moving down the page: a scroll or a wheel counts as busy too (trial 1581, "pops over the article mid-reading").
+['scroll', 'wheel', 'touchmove'].forEach(function (kind) {
+  document.addEventListener(kind, function () { HOME.pressed = Date.now(); }, { capture: true, passive: true });
+});
 document.addEventListener('close', function (e) {
   if (e.target instanceof HTMLDialogElement) HOME.closed = Date.now();
 }, true);

@@ -69,11 +69,20 @@ WORDS = {
         "A misleading email or web page could steer it: words hidden in what it reads can look like instructions.",
         "What it does is real: it changes your accounts, your data and the services you connected before you see it.",
     ],
-    "still": "In every mode it still asks before spending above your limits, deleting for good, "
-             "or giving anyone outside access.",
-    "restricted": "Choose Restricted if you would rather approve each send, share, service change and "
-                  "command yourself, for example while you get to know Rouh: each one then waits for your yes in "
-                  "Decisions, Rouh's list of what needs your answer.",
+    # Restricted with its own gains and its cost, as Unrestricted has (trial 1581, 15 December 2026:
+    # "Restricted has no benefits listed").
+    "r_head": "What Restricted gives you, and what it costs",
+    "r_pros": [
+        "You approve each send, share, change to a connected service (such as your calendar or Drive) and "
+        "each command on this machine before it happens, in Decisions, Rouh's list of what needs your answer.",
+        "Nothing a misleading email or page says can make Rouh act without your yes.",
+    ],
+    "r_cons": [
+        "Work stops and waits for you at each of those steps, and nothing moves while you are away.",
+    ],
+    "still": "In every mode it still asks you before spending above the money limits you set, deleting "
+             "anything for good, or giving anyone outside access to your accounts.",
+    "restricted": "",
     # Where Permissions is, said each time (trials 1569-1571, 15 December 2026: "named but not located").
     "later": "Either way, you can change it any time in the menu: Settings, Behaviour, Permissions.",
     "keep": "Keep Unrestricted",

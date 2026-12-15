@@ -9,11 +9,12 @@
  */
 import { $, el } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
+import { goToAddress } from 'app/cards.js';
 import { S } from 'app/socket.js';
 
 /** @typedef {{title: string, lede: string, why?: string, pros_head: string, pros: string[], cons_head: string,
  *   cons: string[], still: string, restricted: string, later: string, keep: string, switch: string,
- *   guide: string}} IntroWords */
+ *   guide: string, r_head?: string, r_pros?: string[], r_cons?: string[]}} IntroWords */
 
 /** @type {{show: boolean, at?: number, said?: number, words?: IntroWords, guide?: string, permissions?: string}} */
 var INTRO = (function () {
@@ -89,8 +90,9 @@ function answer(act, dlg, said) {
       if (dlg.open) dlg.close('answered');
       // The answer said back, long enough to be read, with the way to the page it names (trials
       // 1569-1571: no confirmation was seen after switching).
-      if (act !== 'closed' && j && j.said) notify(j.said, { tone: 'success', for: 15000,
-        link: { label: 'Open Permissions', url: String(INTRO.permissions || '/anatomy/behaviour/permissions') } });
+      if (act !== 'closed' && j && j.said) notify(j.said, { tone: 'success', for: 15000, now: true,
+        // Goes there in this tab, as Rouh's own links do; a notice's `link` opens a tab of its own (trial 1582).
+        action: { label: 'Open Permissions', run: function () { var to = String(INTRO.permissions || '/anatomy/behaviour/permissions'); if (!goToAddress(to)) location.assign(to); } } });
     });
   }).catch(function () {
     sent = false;
@@ -118,10 +120,24 @@ function build() {
   var parts = el('div', 'mode-intro-parts');
   parts.appendChild(list(w.pros_head, w.pros, true));
   parts.appendChild(list(w.cons_head, w.cons, false));
+  if (w.r_head) {
+    var r = el('section', 'mode-intro-part mode-intro-r');
+    r.appendChild(el('h3', null, w.r_head));
+    var rl = el('ul');
+    (w.r_pros || []).map(function (x) { return [x, true]; }).concat((w.r_cons || []).map(function (x) { return [x, false]; }))
+      .forEach(function (pair) {
+        var li = el('li', /** @type {boolean} */ (pair[1]) ? 'gain' : 'cost');
+        li.appendChild(mark(/** @type {boolean} */ (pair[1])));
+        li.appendChild(el('span', null, String(pair[0])));
+        rl.appendChild(li);
+      });
+    r.appendChild(rl);
+    parts.appendChild(r);
+  }
   form.appendChild(parts);
   // What every mode still asks is the reassurance: said in the text's own colour, not as fine print.
   form.appendChild(el('p', 'mode-intro-lede mode-intro-still', w.still));
-  form.appendChild(el('p', 'mode-intro-note', w.restricted + ' ' + w.later));
+  form.appendChild(el('p', 'mode-intro-note', (w.restricted ? w.restricted + ' ' : '') + w.later));
   var said = el('p', 'error');
   said.setAttribute('role', 'alert');
   said.hidden = true;

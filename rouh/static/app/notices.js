@@ -1066,7 +1066,7 @@ var SAID = { next: -1, keep: 30 };
 
 /**
  * @param {string} words
- * @param {{ tone?: Tone, kind?: string, body?: string, lasting?: boolean, for?: number,
+ * @param {{ tone?: Tone, kind?: string, body?: string, lasting?: boolean, for?: number, now?: boolean,
  *           action?: { label: string, run: () => void } | null,
  *           link?: { label: string, url: string } | null, details?: string }} [how]
  * @returns {{ id: number, remove: () => void }}
@@ -1075,7 +1075,8 @@ function notify(words, how) {
   how = how || {};
   var tone = how.tone || 'info';
   // A notice that is not an error may wait while the person is pressing (`rouh/first_easy.py`, tip_wait).
-  if (tone !== 'error' && ON_HOLD.hold) {
+  // `now`: the answer to the press just made, said at once rather than held (trial 1581).
+  if (tone !== 'error' && !how.now && ON_HOLD.hold) {
     var held = ON_HOLD.hold(words, how);
     if (held) return held;
   }
