@@ -64,7 +64,17 @@
   const noun = (p) => (p.platform === "macos" ? "Mac" : p.platform === "chrome" ? "browser" : isPhone(p) ? "phone" : "device");
   const appOf = (p) => (p.platform === "macos" ? "Rouh for Mac" : p.platform === "chrome" ? "Rouh in Your Browser" : "Rouh Mobile");
   // "iPhone 16 Pro", or "iPhone" when the phone did not say its model; never "iPhone, iPhone 16 Pro".
-  const modelOf = (p) => (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
+  // An iPhone says its model as Apple's code ("iPhone15,3"); people know it by its name.
+  const IPHONES = {
+    "iPhone12,1": "iPhone 11", "iPhone12,3": "iPhone 11 Pro", "iPhone12,5": "iPhone 11 Pro Max", "iPhone12,8": "iPhone SE (2nd generation)",
+    "iPhone13,1": "iPhone 12 mini", "iPhone13,2": "iPhone 12", "iPhone13,3": "iPhone 12 Pro", "iPhone13,4": "iPhone 12 Pro Max",
+    "iPhone14,4": "iPhone 13 mini", "iPhone14,5": "iPhone 13", "iPhone14,2": "iPhone 13 Pro", "iPhone14,3": "iPhone 13 Pro Max",
+    "iPhone14,6": "iPhone SE (3rd generation)", "iPhone14,7": "iPhone 14", "iPhone14,8": "iPhone 14 Plus",
+    "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max", "iPhone15,4": "iPhone 15", "iPhone15,5": "iPhone 15 Plus",
+    "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
+    "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max", "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus", "iPhone17,5": "iPhone 16e",
+  };
+  const modelOf = (p) => IPHONES[p.model] || (p.model && p.model.toLowerCase().includes(kindOf(p).split(" ")[0].toLowerCase()) ? p.model
     : [kindOf(p), p.model].filter(Boolean).join(", "));
 
   // --- shapes (state is never colour alone) ---------------------------------------------------------
@@ -130,7 +140,7 @@
     const phones = live();
     const relay = DATA.relay || {};
     if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at) && phones.some((p) => isPhone(p) && p.push))
-      return ["Notifications can't reach your phone right now. ", "They go to Telegram until the push relay answers again."];
+      return ["Notifications can't reach your phone right now. ", "The service that hands them to Apple and Google is not answering, so they go to Telegram meanwhile. Nothing for you to do: each new one tries the phone again."];
     if (waiting().length) {
       const w = waiting()[0];
       return [`${w.name} asked to pair. `, "Confirm it below if it is yours."];
@@ -271,6 +281,10 @@
 
   function notifLine(p) {
     if (!p.push) return state("warn", p.push_off_why ? "Off: the phone's push address ran out" : "Off: not allowed on the phone yet");
+    // Allowed on the phone, but the service that delivers them is down (the line at the top says so): never a green On.
+    const relay = DATA.relay || {};
+    if (relay.last_error && (!relay.last_ok_at || relay.last_error_at > relay.last_ok_at))
+      return state("warn", "Allowed on the phone, but not reaching it right now (see the top of this page)");
     if (p.last_push_at && p.last_push_ok === false) return state("warn", `On, but the last one did not go (${ago(p.last_push_at)})`);
     return state("good", p.last_push_at ? `On, last one ${ago(p.last_push_at)}` : "On");
   }
