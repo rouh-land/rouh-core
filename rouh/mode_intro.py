@@ -44,22 +44,35 @@ LESSON = "restricted"
 
 #: The window's words, in one place. The page draws them as they are.
 WORDS = {
-    "title": "Rouh is running unbound",
-    "lede": "You are on Unrestricted, the mode every new Rouh starts in. Here is what that means, "
-            "so the choice is yours.",
-    "pros_head": "What you get",
+    # The owner, 15 December 2026, on the 185-07 page (item 13, Unrestricted on every Rouh): "Can we
+    # make it so it asks you once. Explain very clearly what the difference is. Obviously what are
+    # the pros and cons and why would anyone even want to turn it on. Essentially it is so capable
+    # and you will be doing so much work that asking you every time will be full time job to answer.
+    # Said in a nice professional way."
+    "title": "One choice, asked once: how freely Rouh may act",
+    "lede": "Rouh can work in two ways. Unrestricted: it carries out what you ask straight through, "
+            "without stopping for your yes at each step. Restricted: it asks you first before it sends, "
+            "shares, changes a service or runs a command. Every new Rouh starts Unrestricted, and this "
+            "is the one time Rouh asks which you prefer.",
+    "why": "Why most people keep it on: Rouh is very capable and will take a great deal of work off your "
+           "hands, from mail and your calendar to files, research and jobs that run for hours. If it had "
+           "to stop and ask before every one of those steps, answering it would become a full-time job "
+           "of its own. Unrestricted lets the work get done, and you look at what happened afterwards.",
+    "pros_head": "What Unrestricted gives you",
     "pros": [
-        "Fewer interruptions: Rouh does what you ask without stopping for a yes at every step.",
-        "It acts freely through what you connected: mail, calendar, files, chat apps, and the jobs it runs for you.",
+        "Work gets finished without waiting on you: no yes needed at every step.",
+        "Rouh acts directly through what you connected: mail, calendar, files, chat apps, and the jobs it runs for you.",
+        "Everything it did this way is listed in Permissions, with Undo wherever the service allows it.",
     ],
-    "cons_head": "What it costs",
+    "cons_head": "What to weigh against it",
     "cons": [
         "A misleading email or web page could steer it: words hidden in what it reads can look like instructions.",
-        "What it does is real: it changes your accounts, your data and the services you connected.",
+        "What it does is real: it changes your accounts, your data and the services you connected before you see it.",
     ],
     "still": "In every mode it still asks before spending above your limits, deleting for good, "
              "or giving anyone outside access.",
-    "restricted": "Restricted asks you first before it sends, shares, changes a service or runs a command.",
+    "restricted": "Choose Restricted if you would rather approve each of those steps yourself, for example "
+                  "while you get to know Rouh.",
     "later": "You can change this any time in Permissions.",
     "keep": "Keep Unrestricted",
     "switch": "Switch to Restricted",

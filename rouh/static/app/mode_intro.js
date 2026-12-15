@@ -11,7 +11,7 @@ import { $, el } from 'app/helpers.js';
 import { notify } from 'app/notices.js';
 import { S } from 'app/socket.js';
 
-/** @typedef {{title: string, lede: string, pros_head: string, pros: string[], cons_head: string,
+/** @typedef {{title: string, lede: string, why?: string, pros_head: string, pros: string[], cons_head: string,
  *   cons: string[], still: string, restricted: string, later: string, keep: string, switch: string,
  *   guide: string}} IntroWords */
 
@@ -111,6 +111,7 @@ function build() {
   var lede = el('p', 'mode-intro-lede', w.lede);
   lede.id = 'modeIntroLede';
   form.appendChild(lede);
+  if (w.why) form.appendChild(el('p', 'mode-intro-lede mode-intro-why', w.why));
   var parts = el('div', 'mode-intro-parts');
   parts.appendChild(list(w.pros_head, w.pros, true));
   parts.appendChild(list(w.cons_head, w.cons, false));
