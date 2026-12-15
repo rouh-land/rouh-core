@@ -699,7 +699,7 @@ function drawColumn() {
     list.appendChild(li);
   });
   // No "1 your turn · 1 working" line over the list any more (Petar, 14 December 2026): the
-  // counts are on the rail's Active box (`boxCount`), and History stands where the line was.
+  // counts are on the rail's Active box (`boxCount`). History stands under the list (15 December).
   var empty = $('crRoomEmpty');
   if (empty) empty.hidden = ROOM.slots.length > 0;
   boxCount(turns, working);

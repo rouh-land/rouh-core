@@ -1,19 +1,20 @@
-{% comment %} The Control room's slots (`rouh/controlslots.py`, app/controlslots.js), under its
+{% comment %} The Control room's slots (`rouh/controlslots.py`, app/controlslots.js), over its
      one link, History. The owner, 12 December 2026 (task 62, step 62-31): the work he keeps
      going right now, as slots like vertical browser tab groups, each an emoji, a colour, at
      most a word, a state and a count, and nothing in it he did not put there. A box of the
      rail since 13 December 2026, first, above the Guide: "This way we will preserve the
      navigation structure and positioning." {% endcomment %}
 <section class="crr" id="crRoom" aria-label="Active">
-  {% comment %} History at the top right, small, where the "1 your turn · 1 working" line was:
-     Petar, 14 December 2026, crossed that line out and drew History up from under the list.
-     The counts are still on the rail's Active box. The rows are the group's genes, drawn here
-     rather than after the list (index.html). {% endcomment %}
-  <div class="crr-head">{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
-  </div>
   {% comment %} No + here: Petar, 13 December 2026, "Remove the plus icon. It is very unintuitive to add stuff
      from here." A chat or a task is put in from its own page, by its Control room button. {% endcomment %}
   <p class="crr-empty" id="crRoomEmpty" hidden>Make a chat or task active from its own page or its ⋯ menu.</p>
   <ol class="crr-slots" id="crRoomSlots" aria-label="Slots"></ol>
   <button class="crr-more" id="crRoomMore" type="button" hidden></button>
+  {% comment %} History under the last slot, small: Petar, 15 December 2026, on his phone, drew it
+     down from the top right to below the list, "Ultimately, I think I like the history below the
+     content for the active page." (On 14 December it had gone up to the top right, where the
+     "1 your turn · 1 working" line was; that line stays gone, the counts are on the rail's Active
+     box.) The rows are the group's genes, drawn here rather than after the section (index.html). {% endcomment %}
+  <div class="crr-foot">{% for f in g.genes %}{% include "rouh/_nav_row.html" %}{% endfor %}
+  </div>
 </section>
