@@ -42,8 +42,9 @@ Petar left them. While the preset cannot be told yet, such a switch reads off an
 the same way, and two things more: on a Rouh that is surely not the Creator Rouh, a trial switch
 that Rouh itself wrote on (`changed_by` "registered", as a feature does the first time it runs) is
 turned off once, since no person chose it; one a person turned is left as they left it. And while
-the preset cannot be told, a trial switch reads as it did before, on, so the Creator Rouh never
-loses them for a moment. A gene every Rouh works through stays on everywhere (`genes.EVERY_ROUH`).
+the preset cannot be told (a first start, before the protected core answers), a creator-only switch
+nobody wrote reads off and nothing is written; the Creator Rouh's preset is stored from its first
+answer on, so it never loses them (until 15 December 2026 a trial switch read on then). A gene every Rouh works through stays on everywhere (`genes.EVERY_ROUH`).
 
 **Whose.** A feature is the install's, so a switch is keyed by `org_id`, and every query
 here names it (`AGENTS.md`, "Whose data is it"). A call that names no organisation means
@@ -209,7 +210,9 @@ def _creator_default(org: str, name: str) -> bool:
     if preset == "creator":
         return True
     if preset is None:
-        return name in _trial()
+        # Not told yet: off, nothing written (185-07, item 8: until 15 December 2026 a trial switch
+        # read on then). The Creator Rouh's preset is stored from its first answer on.
+        return False
     try:
         register(name, creator_only().get(name, ""), org_id=org, on=False, why=CREATOR_ONLY_BY)
     except Exception:  # noqa: BLE001 - it still reads off

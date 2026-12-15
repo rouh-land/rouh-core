@@ -418,6 +418,15 @@ def _wait(who, row) -> None:
                 fresh = await asyncio.to_thread(night, who, row.number)
                 if fresh is None or fresh.state != "waiting":
                     return
+                # Asked again before it starts, not only when its row was made: a night waiting over a
+                # restart, with the run turned off meanwhile, starts nothing (185-07, item 14).
+                from . import lean
+
+                if not await asyncio.to_thread(lean.runs, "nightly_refactor", str(who.org_id)):
+                    why = "The nightly refactoring run was turned off on this Rouh while this night waited."
+                    await asyncio.to_thread(_update, fresh, state="failed", why=why)
+                    await asyncio.to_thread(said, who, f"night {fresh.number} did not run: {why}")
+                    return
                 wait = await asyncio.to_thread(waits_for, who)
                 if not wait:
                     line = await _begin(who, fresh)

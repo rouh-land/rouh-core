@@ -84,22 +84,17 @@ hooks = Hooks()
 
 def here() -> bool:
     """Whether this Rouh reviews rouh-core's pull requests: only the one that makes its releases
-    (`base_patches.makes_releases`, or the preset Creator Rouh). ``ROUH_CONTRIBUTIONS=0`` turns it
-    off there, ``1`` on anywhere."""
+    (`base_patches.makes_releases`). ``ROUH_CONTRIBUTIONS=0`` turns it off there, ``1`` on anywhere.
+    Until 15 December 2026 the preset Creator Rouh counted too, so any owner who picked it on
+    Anatomy reviewed rouh-core's pull requests on their own model money (185-07, item 2)."""
     said = os.environ.get("ROUH_CONTRIBUTIONS", "").strip()
     if said:
         return said not in ("0", "no", "false")
-    from . import base_patches, lean
+    from . import base_patches
 
     try:
-        if base_patches.makes_releases():
-            return True
+        return base_patches.makes_releases()
     except Exception:  # noqa: BLE001 - a Rouh that cannot tell is not the Creator Rouh
-        pass
-    try:
-        # The preset "Creator Rouh" on Anatomy, Meta, What Rouh keeps and runs says the same.
-        return lean.preset() == "creator"
-    except Exception:  # noqa: BLE001 - no database to read: not the Creator Rouh
         return False
 
 

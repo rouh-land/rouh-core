@@ -56,6 +56,7 @@ COMMANDS = {
                 "would take, this Rouh's recorded starting version, and what update_rouh's check "
                 "says here (manage.py code_release). Only reads.",
         "manage": ["code_release"],
+        "release_maker": True,
     },
     "code_release_publish": {
         "what": "Publish the newest commit of rouh-core's main that passed master's Tests on main "
@@ -63,6 +64,7 @@ COMMANDS = {
                 "by this Rouh (manage.py code_release --publish --record-start). Only the Creator "
                 "Rouh can. The owner agreed to it on 12 November 2026.",
         "manage": ["code_release", "--publish", "--record-start"],
+        "release_maker": True,
     },
     "scrub_encrypted_reasoning": {
         "what": "Start the core's scrub of OpenAI encrypted_content and Anthropic thinking "
@@ -71,6 +73,7 @@ COMMANDS = {
                 "tables. Answers at once; read its progress with scrub_status. Nothing happens if "
                 "it is running or done. The owner agreed to it on 11 November 2026.",
         "start": "reasoning_scrub",
+        "release_maker": True,
     },
     "rule_tiers_status": {
         "what": "Where this Rouh's built-in rules are told: which tiered plan is applied and since when, and each "
@@ -89,20 +92,35 @@ COMMANDS = {
                 "about them), keeping where each was so it can be taken back in one step (manage.py rule_tiers "
                 "apply). This Rouh only, nothing published. The owner agreed to it on 25 November 2026 (task 182).",
         "manage": ["rule_tiers", "apply"],
+        "release_maker": True,
     },
     "rule_tiers_revert": {
         "what": "Put every built-in rule the tiered plan moved back where it was told before, in one step "
                 "(manage.py rule_tiers revert). The owner agreed to it on 25 November 2026 (task 182).",
         "manage": ["rule_tiers", "revert"],
+        "release_maker": True,
     },
 }
 assert set(COMMANDS) == set(policy.CORE_READS) | set(policy.CORE_MAINTENANCE), \
     "core_commands.COMMANDS and job_policy's CORE_ lists must name the same commands"
 
 
+def here() -> dict:
+    """The commands this Rouh offers. Those marked ``release_maker`` (Rouh's releases on rouh.land,
+    and the maintenance its owner agreed to on that Rouh, with the day) only on the Rouh that makes
+    Rouh's releases: until 15 December 2026 every Rouh's jobs were offered them, with the Creator
+    Rouh owner's consent in their words (185-07, items 3 and 7)."""
+    from . import base_patches
+
+    if base_patches.known_to_make_releases():
+        return dict(COMMANDS)
+    return {n: c for n, c in COMMANDS.items() if not c.get("release_maker")}
+
+
 def tool_definition() -> dict:
     """The gateway's ``core_command`` tool, in MCP's shape."""
-    listed = "\n".join(f"- {name}: {c['what']}" for name, c in COMMANDS.items())
+    offered = here()
+    listed = "\n".join(f"- {name}: {c['what']}" for name, c in offered.items())
     return {
         "name": policy.CORE_COMMAND,
         "description": (
@@ -111,7 +129,7 @@ def tool_definition() -> dict:
             "call is logged, and request_status lists this job's calls with what they said. "
             "The commands:\n" + listed),
         "inputSchema": {"type": "object", "properties": {
-            "command": {"type": "string", "enum": list(COMMANDS),
+            "command": {"type": "string", "enum": list(offered),
                         "description": "One command from the list."},
             policy.WHY_ARG: {"type": "string", "description": (
                 "Why the work needs it, in one plain sentence; it is logged with the call.")}},
@@ -135,9 +153,14 @@ def _manage(argv: list[str]) -> str:
 async def run(command: str) -> tuple[str, str]:
     """(outcome, text): "ran", "started" or "failed", and what to hand the job."""
     spec = COMMANDS.get(command)
+    if spec is not None and spec.get("release_maker"):
+        from . import base_patches
+
+        if not await asyncio.to_thread(base_patches.makes_releases):
+            spec = None
     if spec is None:
-        return "refused", (f"{command!r} is not a command the core runs for a job. The commands: "
-                           + ", ".join(COMMANDS) + ".")
+        return "refused", (f"{command!r} is not a command the core runs for a job here. The commands: "
+                           + ", ".join(here()) + ".")
     if spec.get("start") == "reasoning_scrub":
         from . import reasoning_scrub
 
@@ -181,4 +204,4 @@ async def call(scope, args: dict, why: str = "") -> dict:
     return {"ok": outcome in ("ran", "started"), "text": text}
 
 
-__all__ = ["COMMANDS", "call", "run", "tool_definition"]
+__all__ = ["COMMANDS", "call", "here", "run", "tool_definition"]

@@ -455,7 +455,6 @@ def _detected() -> str | None:
     if said in PRESET_NAMES:
         _detect.append(said)
         return said
-    from . import base_patches
 
     flag = (os.environ.get("ROUH_MAKES_RELEASES") or "").strip()
     if flag:
@@ -469,10 +468,11 @@ def _detected() -> str | None:
                     answer = guardface.ask("upstream", timeout=30)
                 except (guardface.Refused, guardface.Unavailable):
                     return None
-                got = "creator" if (answer.get("on") and answer.get("ready")) else (
-                    "creator" if base_patches.RELEASE_REPO.search(base_patches.origin_url()) else "installed")
+                got = "creator" if (answer.get("on") and answer.get("ready")) else "installed"
             else:
-                got = "creator" if base_patches.RELEASE_REPO.search(base_patches.origin_url()) else "installed"
+                # No protected core and no setting: not the Creator Rouh. Until 15 December 2026 a
+                # code checkout whose git origin was rouh-core counted as one (185-07, item 1).
+                got = "installed"
         except Exception:  # noqa: BLE001 - cannot be told now: behave as today, write nothing
             log.exception("lean: could not tell whether this Rouh makes releases")
             return None
@@ -551,6 +551,12 @@ def _today(item: Item) -> tuple[str, int | None]:
 def preset_value(item_id: str, name: str | None) -> tuple[str, int | None]:
     item = BY_ID[item_id]
     if name is None:
+        # While the kind of Rouh cannot be told (a first start, before its protected core answers),
+        # a job is the Installed preset's, so nothing that spends money starts by itself; a record is
+        # kept as it always was, so nothing is removed. Until 15 December 2026 every job read On then
+        # (185-07, item 8). The Creator Rouh's preset is stored from its first answer on.
+        if item.kind == "job":
+            return PRESETS["installed"].get(item_id) or _today(item)
         return _today(item)
     return PRESETS.get(name, {}).get(item_id) or PRESETS["installed"].get(item_id) or _today(item)
 
@@ -589,14 +595,18 @@ def refresh(org_id=None) -> None:
 
 
 def peek_runs(item_id: str, org_id: str = "") -> bool:
-    """`runs` from the last values read, without the database: today's behaviour (on) until a value
-    was read. For the event loop's own thread, which may not ask the database."""
+    """`runs` from the last values read, without the database: the Installed preset's value until a
+    value was read (185-07, item 8; until 15 December 2026, on). For the event loop's own thread,
+    which may not ask the database."""
+    def unread(i: str) -> str:
+        return preset_value(i, None)[0] if i in BY_ID else "on"
+
     def got(i: str) -> str:
         with _lock:
             if org_id:
-                return _last.get((org_id, i), "on")
+                return _last.get((org_id, i), unread(i))
             seen = [m for (o, it), m in _last.items() if it == i]
-        return seen[0] if len(seen) == 1 else (seen[0] if seen and len(set(seen)) == 1 else "on")
+        return seen[0] if seen and len(set(seen)) == 1 else unread(i)
     m = got(item_id)
     if m in ("off", "list"):
         return False
@@ -1216,6 +1226,26 @@ def _apply_siblings(item: Item, org: str, by: str) -> None:
             _apply(other, org, now["mode"], now["days"], by + ", confirmed on the page with " + item.name.lower())
 
 
+def _makes_releases() -> bool:
+    from . import base_patches
+
+    try:
+        return base_patches.makes_releases()
+    except Exception:  # noqa: BLE001 - a Rouh that cannot tell is not the Creator Rouh
+        log.exception("lean: whether this Rouh makes releases could not be told")
+        return False
+
+
+def offered_presets(current: str | None) -> tuple[str, ...]:
+    """The presets Anatomy offers here. The Creator Rouh preset only on the Rouh that makes Rouh's
+    releases, or where it already is: until 15 December 2026 every Rouh's owner could pick it and so
+    turn on every creator-only gene, night job and rouh-core's pull-request reviews (185-07, item 2).
+    Developer is the preset for someone who builds Rouh."""
+    if current == "creator" or _makes_releases():
+        return PRESET_NAMES
+    return tuple(p for p in PRESET_NAMES if p != "creator")
+
+
 def set_preset(name: str, *, by: str, org_id=None, confirm: bool = False) -> dict:
     """Another preset. The owner's own choices stay theirs. Records the new preset keeps for less
     are listed first, with what would go, and wait for the press like a single row. One whose removal
@@ -1227,6 +1257,9 @@ def set_preset(name: str, *, by: str, org_id=None, confirm: bool = False) -> dic
     old = preset(org)
     if old is None:
         raise Refused("Rouh cannot tell yet which kind of Rouh this is, so nothing can be changed. Try again in a minute.")
+    if name not in offered_presets(old):
+        raise Refused("The Creator Rouh preset is only for the Rouh that makes Rouh's releases. "
+                      "Developer is the one for someone who builds Rouh.")
     M = _m()
     mine = set(M.LeanChoice.objects.filter(org_id=org).values_list("item", flat=True))
     would, counted = [], {}
@@ -1745,7 +1778,7 @@ def page(org_id=None, *, look: bool = True) -> dict:
         })
     state = _m().LeanState.objects.filter(org_id=org).first()
     return {"preset": name, "preset_said": PRESET_SAID.get(name or "", "Not set yet"),
-            "presets": [{"id": p, "name": PRESET_SAID[p], "about": PRESET_ABOUT[p]} for p in PRESET_NAMES],
+            "presets": [{"id": p, "name": PRESET_SAID[p], "about": PRESET_ABOUT[p]} for p in offered_presets(name)],
             "changed": sum(1 for r in rows if r["changed"]),
             "waiting": sum(1 for r in rows if r["waiting"]),
             "swept_at": float(state.swept_at or 0) if state else 0,

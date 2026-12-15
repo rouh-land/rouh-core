@@ -65,8 +65,8 @@ library patch gathered since.
 **When.** A row of Rouh's own scheduled work, a reminder of kind ``server`` whose job is
 ``base_patch``, daily at 00:40 on the owner's clock (before the nightly runs), so it is on
 Clockwork as "Rouh's own server job: Nightly base image patch check", paused, resumed or moved
-there like the others. Only on the Creator Rouh, the one that makes Rouh's releases: one whose code
-is a checkout of Rouh's release repository, or that says so with ``ROUH_MAKES_RELEASES=1``. No
+there like the others. Only on the Creator Rouh, the one that makes Rouh's releases: one whose protected core pushes
+to rouh-core, or that says so with ``ROUH_MAKES_RELEASES=1``. No
 Rouh instance (every other Rouh) has it.
 
 **In the containers** (deploy/stack/compose.yml) the Rouh has no git key and no way to GitHub of its
@@ -166,12 +166,55 @@ def _through_guard() -> bool:
         return False
 
 
+#: The last answer of `makes_releases` in this process, for code that may not wait on the protected
+#: core (the tool list of a turn): None until it was asked once.
+_last_said: list[bool] = []
+
+
 def makes_releases() -> bool:
-    """Whether this Rouh is the one that makes Rouh's releases (see the module)."""
+    """Whether this Rouh is the one that makes Rouh's releases (see the module): the server says so
+    with ``ROUH_MAKES_RELEASES``, or its protected core pushes to rouh-core (``ROUH_GUARD_UPSTREAM``).
+
+    Until 15 December 2026 a code checkout whose git origin was rouh-core counted too, so a plain
+    git copy of rouh-core run by anybody read as the Creator Rouh and tried the nightly base push,
+    release publishing and rouh-core's pull-request reviews on its own model money (task 185,
+    step 185-07, item 1). The Creator Rouh in the containers has no origin at all; a Creator Rouh
+    run from a checkout on a server says so with ``ROUH_MAKES_RELEASES=1``."""
+    said = os.environ.get("ROUH_MAKES_RELEASES", "").strip()
+    got = said not in ("0", "no", "false") if said else _through_guard()
+    _last_said[:] = [got]
+    return got
+
+
+def known_to_make_releases() -> bool:
+    """`makes_releases` as last answered here, without asking anything: False until it was asked.
+    For a list that is drawn on the event loop's thread (the tools a turn is offered)."""
     said = os.environ.get("ROUH_MAKES_RELEASES", "").strip()
     if said:
         return said not in ("0", "no", "false")
-    return _through_guard() or bool(RELEASE_REPO.search(origin_url()))
+    if not _last_said:
+        _ask_once_behind()
+    return bool(_last_said and _last_said[0])
+
+
+_asking: list[bool] = []
+
+
+def _ask_once_behind() -> None:
+    """`makes_releases` asked once on a thread of its own, so the next read knows."""
+    if _asking:
+        return
+    _asking.append(True)
+    import threading
+
+    def ask():
+        try:
+            makes_releases()
+        except Exception:  # noqa: BLE001 - asked again at the next read
+            log.exception("whether this Rouh makes releases could not be told")
+        finally:
+            _asking.clear()
+    threading.Thread(target=ask, name="makes-releases", daemon=True).start()
 
 
 def ensure(who):
@@ -543,6 +586,10 @@ def _look(repo: Path) -> dict:
 
 async def night(who, *, trying: bool = False) -> str:
     """Tonight's look, and the build it starts: the line Clockwork says it did."""
+    # Asked again where it starts, not only when its row was made (185-07, item 14): a Rouh that no
+    # longer makes releases, or never did, looks at nothing and pushes nothing.
+    if not await asyncio.to_thread(makes_releases):
+        return "skipped: this Rouh does not make Rouh's releases"
     rec = record()
     try:
         repo = await asyncio.to_thread(_state)

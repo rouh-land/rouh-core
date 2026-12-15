@@ -1091,6 +1091,13 @@ def _jobs_on_their_side(rows: list[dict]) -> list[dict]:
                       or any(i == j or i.startswith(j) or j.startswith(i) for j in theirs))]
 
 
+
+#: Tools only the Rouh that makes Rouh's releases can use: rouh.land takes their calls only from a
+#: release maker's key. Not offered on any other Rouh, and refused there if named anyway (185-07,
+#: item 3: until 15 December 2026 every Rouh's chat and jobs were offered them).
+RELEASE_MAKER_ONLY = frozenset({"hosted_rouhs"})
+
+
 class ToolRegistry:
     def __init__(self, cfg, memory, crew=None, *, one: OneClient | None = None,
                  google=None, shares: sharing.Shares | None = None, contacts=None):
@@ -13592,6 +13599,11 @@ class ToolRegistry:
         # itself is offered, and `call` refuses the rest (`rouh/heartbeat.py`). Outside
         # one, its own tools are not offered at all.
         defs = [d for d in defs if heartbeat.offered(d.get("name", ""))]
+        # The tools only the Rouh that makes Rouh's releases can use (`RELEASE_MAKER_ONLY`), read
+        # without asking its protected core: on every other Rouh they are not even named.
+        from . import base_patches
+        if not base_patches.known_to_make_releases():
+            defs = [d for d in defs if d.get("name") not in RELEASE_MAKER_ONLY]
         # The gap tracker only where it runs (`rouh/lean.py`), read without the database.
         from . import lean
         if not lean.peek_runs("gap_tracker"):
@@ -13731,6 +13743,10 @@ class ToolRegistry:
         from .synapse import chat as synapse_chat
         if not synapse_chat.visible(name):
             return untrusted.ours(f"{name} works only in a Synapse dataset's own chat.")
+        if name in RELEASE_MAKER_ONLY:
+            from . import base_patches
+            if not await asyncio.to_thread(base_patches.makes_releases):
+                return untrusted.ours(f"{name} works only on the Rouh that makes Rouh's releases.")
         # Named tools stop here and ask. Nothing is asked about unless it is
         # named, so with nothing configured the behaviour below is what it
         # always was (rouh/permissions.py). The names are the server's
