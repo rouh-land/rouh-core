@@ -138,23 +138,60 @@ function silenceUrl() {
 /* Holding the audio session open, which is the whole of the mute switch.
 
    Web Audio on iOS plays into an audio session the Ring/Silent switch
-   silences. An HTMLMediaElement plays into one it does not. So on a phone
-   with that switch on - which is where a great many phones live all day -
-   every number on this page can be right, the context running, the buffers
-   scheduled, the analyser moving, and nothing comes out of the phone. There
-   is nothing to catch and nothing to report: it is simply quiet.
+   silences. So on a phone with that switch on - which is where a great many
+   phones live all day - every number on this page can be right, the context
+   running, the buffers scheduled, the analyser moving, and nothing comes out
+   of the phone.
 
-   A silent element looping for the visit puts the page in the second kind of
-   session, and the voice is heard with the switch where it was. It is
-   started by the same press that starts the speaker, because a browser will
-   not start one of these outside a press either.
+   Since Safari 16.4 a page can say which session it wants
+   (`navigator.audioSession.type`): 'playback' is the one the switch does not
+   silence, and 'auto' the ordinary one. That is all this does now, and only
+   while something is actually sounding.
 
-   Only on iOS. Elsewhere it buys nothing and costs something real: a browser
-   that is playing a media element says so on the tab and in the system's own
-   volume mixer, and a page that appears to be playing something for ever
-   when Rouh is saying nothing is worse than the problem. */
+   Before that there was only one way: a silent media element looping for
+   the whole visit, because an HTMLMediaElement plays into the session the
+   switch leaves alone. iOS takes any playing element to be music, so it put
+   a Now Playing player on the lock screen, titled with the page and pictured
+   with its icon, that stayed after the orb was closed and for as long as the
+   tab lived (Petar, 15 December 2026: "On the homepage of the phone this
+   keeps staying and it annoys me"). The element is kept only for an iOS too
+   old to have `audioSession`, and even there it is let go, element and all,
+   once nothing has sounded for a moment (`releaseAudioSession`), so no
+   player is left behind on any phone.
+
+   Only on iOS. Elsewhere it buys nothing. */
+
+//: Whatever else, outside this file, may be sounding: the open orb's music
+//: says so through `soundsBy`, so this file need not import it.
+/** @type {Array<() => boolean>} */
+var SOUNDERS = [];
+function soundsBy(fn) { SOUNDERS.push(fn); }
+
+function anythingSounding() {
+  if (PB.sources.length || PB.pending.length || RA.sources.length || RA.btn) return true;
+  for (var i = 0; i < SOUNDERS.length; i++) { try { if (SOUNDERS[i]()) return true; } catch (e) {} }
+  return false;
+}
+
+//: How long nothing must have sounded before the session is let go. Long
+//: enough that the gap between two notes, or two chunks of an answer, does
+//: not drop and take it again; short enough that the phone is clean by the
+//: time it is locked.
+var RELEASE_MS = 2500;
+var releaseTimer = 0;
+
+/** @returns {any} */
+function sessionApi() { return /** @type {any} */ (navigator).audioSession || null; }
+
 function holdAudioSession() {
+  if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = 0; }
   if (!anIPhone()) return;
+  var api = sessionApi();
+  if (api) {
+    try { if (api.type !== 'playback') api.type = 'playback'; } catch (e) {}
+    audioIdleSoon();
+    return;
+  }
   if (!SPK.session) {
     var el = document.createElement('audio');
     el.id = 'audioSession';
@@ -173,6 +210,41 @@ function holdAudioSession() {
   if (SPK.session.paused) {
     var p = SPK.session.play();
     if (p && p.catch) p.catch(function () {});
+  }
+  // Taken by a press that may play nothing at all: let go again unless
+  // something starts sounding.
+  audioIdleSoon();
+}
+
+//: Let the session go once nothing has sounded for RELEASE_MS.
+function audioIdleSoon() {
+  if (releaseTimer) clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(function () {
+    releaseTimer = 0;
+    if (anythingSounding()) { audioIdleSoon(); return; }
+    releaseAudioSession();
+  }, RELEASE_MS);
+}
+
+//: Nothing is sounding: no element playing, the ordinary session, and no
+//: Now Playing for the system to show.
+function releaseAudioSession() {
+  if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = 0; }
+  var el = SPK.session;
+  SPK.session = null;
+  if (el) {
+    var url = el.src;
+    try { el.pause(); } catch (e) {}
+    try { el.removeAttribute('src'); el.load(); } catch (e) {}
+    try { el.remove(); } catch (e) {}
+    try { if (url && url.indexOf('blob:') === 0) URL.revokeObjectURL(url); } catch (e) {}
+  }
+  var api = sessionApi();
+  if (api) { try { if (api.type === 'playback') api.type = 'auto'; } catch (e) {} }
+  var ms = /** @type {any} */ (navigator).mediaSession;
+  if (ms) {
+    try { ms.metadata = null; } catch (e) {}
+    try { ms.playbackState = 'none'; } catch (e) {}
   }
 }
 
@@ -400,9 +472,11 @@ function pbFlush(final) {
   PB.next = at + audio.duration;
 
   PB.sources.push(src);
+  holdAudioSession();
   src.onended = function () {
     var idx = PB.sources.indexOf(src);
     if (idx >= 0) PB.sources.splice(idx, 1);
+    if (!PB.sources.length) audioIdleSoon();
     // The last of the sound is out. An answer is finished when it has been
     // said and not when it was written, so this is where a turn whose words
     // were done a while ago actually ends: the word in the title bar rests,
@@ -452,6 +526,7 @@ function stopPlayback() {
   // `audio_end` belonging to a turn that had been abandoned.
   PB.turn = null;
   PB.dropTailUntil = now() + TAIL_MS;
+  audioIdleSoon();
 }
 
 
@@ -498,6 +573,7 @@ function readAloudStop() {
   RA.next = 0;
   RA.done = false;
   if (b) readAloudPaint(b, false);
+  audioIdleSoon();
 }
 
 // Over when everything asked for has been said, or when the message it is
@@ -533,6 +609,7 @@ function readAloudPlay(part) {
   src.start(at);
   RA.next = at + audio.duration;
   RA.sources.push(src);
+  holdAudioSession();
   src.onended = function () {
     var i = RA.sources.indexOf(src);
     if (i >= 0) RA.sources.splice(i, 1);
@@ -589,5 +666,5 @@ function readAloud(b, text) {
   });
 }
 
-export { holdAudioSession, makeSpeaker, onAudioChunk, onAudioEnd, onAudioStart, PB, pbEnsure,
+export { anythingSounding, audioIdleSoon, holdAudioSession, makeSpeaker, releaseAudioSession, soundsBy, onAudioChunk, onAudioEnd, onAudioStart, PB, pbEnsure,
   pbFlush, pbLevel, readAloud, readAloudStop, silentTick, speakerReady, SPK, stopPlayback };

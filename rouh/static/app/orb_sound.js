@@ -5,7 +5,7 @@
  * at the place in it where this code used to be, so everything happens in
  * the order it always did.
  */
-import { holdAudioSession, makeSpeaker, silentTick } from 'app/playback.js';
+import { audioIdleSoon, holdAudioSession, makeSpeaker, silentTick, soundsBy } from 'app/playback.js';
 import { $, clamp, now } from 'app/helpers.js';
 import { load, store } from 'app/settings.js';
 import { S } from 'app/socket.js';
@@ -469,7 +469,7 @@ function orbSoundStop() {
   S_.master.gain.cancelScheduledValues(t);
   S_.master.gain.setValueAtTime(S_.master.gain.value, t);
   S_.master.gain.setTargetAtTime(0, t, 0.1);
-  S_.stopTimer = setTimeout(function () { S_.stopTimer = 0; soundHush(); }, 700);
+  S_.stopTimer = setTimeout(function () { S_.stopTimer = 0; soundHush(); audioIdleSoon(); }, 700);
 }
 
 // Everything still sounding, stopped outright once it can no longer be heard.
@@ -525,6 +525,9 @@ function orbSoundPaint() {
 // Whether it is on is read from the store first, as it was where
 // ORB_SOUND was made.
 function wireOrbSound() {
+  // While the orb sounds, the phone's audio session is held; the moment it
+  // has faded out, it is let go, and no player stays on the lock screen.
+  soundsBy(function () { return ORB_SOUND.live || !!ORB_SOUND.stopTimer; });
   ORB_SOUND.on = load(KEY_ORB_SOUND) !== '0';
   var b = $('orbSound');
   if (!b) return;
