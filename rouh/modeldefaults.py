@@ -904,7 +904,7 @@ class Now:
         except (TypeError, ValueError):
             self.manual_bar = None
         #: The two sharing choices (Petar, 24 October 2026), each apart from Auto.
-        self.share_totals = True if row is None else bool(getattr(row, "share_totals", True))
+        self.share_totals = _shares_of(row, self.org)
         self.compare = False if row is None else bool(getattr(row, "compare", False))
         try:
             self.compare_per_day = max(0, int(getattr(row, "compare_per_day", 1) if row is not None else 1))
@@ -1436,8 +1436,23 @@ def shares(org_id: str | None = None) -> bool:
     toggle, "Share anonymous totals with rouh.land" (Petar, 24 October 2026), on unless
     turned off, and no longer Auto's. Whether they really leave is `config.model_outcomes_send`
     (`rouh/modeloutcomes.py`)."""
-    row = _row(org_id)
-    return True if row is None else bool(getattr(row, "share_totals", True))
+    return _shares_of(_row(org_id), org_id)
+
+
+def _shares_of(row, org_id) -> bool:
+    """The totals toggle as chosen, else its default: on only on the Creator Rouh. 185-07, item 12
+    (15 December 2026): it read On on every Rouh that never chose, so the day the release side turns
+    sending on (`config.model_outcomes_send`) every such Rouh would have sent. Never raises."""
+    held = None if row is None else getattr(row, "share_totals", None)
+    if held is not None:
+        return bool(held)
+    try:
+        from . import lean
+
+        return lean.preset(org_id) == "creator"
+    except Exception:  # noqa: BLE001 - cannot be told: off
+        log.exception("whether %s is the Creator Rouh could not be told; totals read off", org_id)
+        return False
 
 
 def compares(org_id: str | None = None) -> bool:

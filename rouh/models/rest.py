@@ -308,7 +308,9 @@ class ModelDefaults(models.Model):
     mode = models.TextField(blank=True, default="")
     #: Petar, 24 October 2026: "a plain toggle 'Share anonymous totals with rouh.land'", apart
     #: from Auto, which it was part of until then (0213 carries each row's Auto over).
-    share_totals = models.BooleanField(default=True)
+    #: None until somebody chooses: then on only on the Creator Rouh (`modeldefaults.shares`;
+    #: 185-07, item 12, 15 December 2026, until then on everywhere).
+    share_totals = models.BooleanField(null=True, blank=True, default=None)
     #: The blind comparisons, a second opt-in apart from the totals, off until somebody turns
     #: it on: it sends the person's own request to a second provider (`rouh/modelvotes.py`).
     compare = models.BooleanField(default=False)
