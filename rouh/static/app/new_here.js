@@ -5380,3 +5380,286 @@ addrWhenShown(function (want, canvas, name) {
     clearSoon();
   }, 120);
 });
+
+/* ---------- night 73: rouh/first_light.py ----------
+
+   Eight genes that make Rouh lighter to use in somebody's first hours. The night before, the owner
+   rejected a row of small buttons on every screen's head, so none of these draws a button: each
+   works through what is already there (the scrolling, the title, a key, the notices, the phone's
+   Share sheet, the installed icon). The Guide's part (guide_why) is in handholdingpage.js; the
+   manifest and the share address are the server's. */
+
+/** @type {{on: string[]}} */
+var LIGHT = (function () {
+  try {
+    var node = document.getElementById('rouhFirstLight');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function lightOn(name) { return LIGHT.on.indexOf(name) >= 0; }
+
+/** One of them used: counted by the server. @param {string} name @param {string} event @param {string} [detail] */
+function lightUsed(name, event, detail) {
+  gentleFetch('/api/first-light', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/** The name of the screen a node is on, for what is reported. @param {Element | null} node */
+function lightScreen(node) {
+  var layer = node ? node.closest('.canvas-layer') : null;
+  var h = layer ? layer.querySelector('.run-heading h3') : null;
+  return h ? String(h.textContent || '').trim() : (layer ? layer.id : '');
+}
+
+/** Once per screen and per page load, so a habit is counted, not every scroll. @type {Record<string, boolean>} */
+var LIGHT_TOLD = {};
+
+/* float_aside: the circle and the cost step aside while a screen is scrolled. */
+
+var ASIDE = { timer: 0, from: /** @type {Record<string, number>} */ ({}) };
+
+if (lightOn('float_aside')) {
+  document.addEventListener('scroll', function (e) {
+    var got = e.target;
+    if (!(got instanceof HTMLElement) || !got.closest('.canvas-layer')) return;
+    var t = got;
+    var orb = $('orbBox');
+    if (!orb || !orb.getClientRects().length) return;
+    var name = lightScreen(t);
+    if (!document.body.classList.contains('light-aside')) ASIDE.from[name] = t.scrollTop;
+    document.body.classList.add('light-aside');
+    window.clearTimeout(ASIDE.timer);
+    ASIDE.timer = window.setTimeout(function () {
+      document.body.classList.remove('light-aside');
+      // The use: a screen read past where the circle sat, with it out of the way.
+      var moved = Math.abs(t.scrollTop - (ASIDE.from[name] || 0));
+      if (moved > 160 && !LIGHT_TOLD['aside:' + name]) {
+        LIGHT_TOLD['aside:' + name] = true;
+        lightUsed('float_aside', 'read_clear', name);
+      }
+    }, 900);
+  }, { capture: true, passive: true });
+}
+
+/* clear_top: while notices show at the top of the window, the screen under them moves down. */
+
+/** The bottom of the notice stack, where it lies over a screen, or 0. @param {DOMRect} box */
+function lightStackReach(box) {
+  var scrim = $('ntScrim');
+  if (scrim && !scrim.hidden) return 0;   // the column is open: it is the thing being read
+  var reach = 0;
+  document.querySelectorAll('#ntList .nt-card, #ntPanel .nt-foot button, #ntPanel .nt-foot a, #ntGrip').forEach(function (c) {
+    if (!(c instanceof HTMLElement) || !c.getClientRects().length) return;
+    var r = c.getBoundingClientRect();
+    if (!r.height || r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right) return;
+    if (getComputedStyle(c).visibility === 'hidden' || Number(getComputedStyle(c).opacity) < 0.1) return;
+    reach = Math.max(reach, r.bottom - box.top);
+  });
+  return reach > 0 ? Math.ceil(reach + 8) : 0;
+}
+
+function lightClearTop() {
+  if (!lightOn('clear_top')) return;
+  var layers = document.querySelectorAll('.canvas-layer');
+  layers.forEach(function (l) {
+    var layer = /** @type {HTMLElement} */ (l);
+    var shown = layer.offsetParent !== null && layer.getClientRects().length > 0;
+    var had = layer.dataset.lightTop;
+    if (!shown) {
+      if (had !== undefined) { layer.style.paddingTop = had === '' ? '' : had; delete layer.dataset.lightTop; delete layer.dataset.lightRoom; }
+      return;
+    }
+    if (had === undefined) { had = layer.style.paddingTop || ''; layer.dataset.lightTop = had; }
+    var room = lightStackReach(layer.getBoundingClientRect());
+    var base = parseFloat(getComputedStyle(layer).paddingTop) || 0;
+    if (layer.dataset.lightRoom) base -= Number(layer.dataset.lightRoom);
+    if (room > 0) {
+      layer.style.paddingTop = Math.max(0, base) + room + 'px';
+      layer.dataset.lightRoom = String(room);
+    } else if (layer.dataset.lightRoom) {
+      layer.style.paddingTop = had;
+      delete layer.dataset.lightRoom;
+    }
+  });
+}
+
+if (lightOn('clear_top')) {
+  (function () {
+    var list = $('ntList'), panel = $('ntPanel');
+    var later = 0;
+    var soon = function () { window.clearTimeout(later); later = window.setTimeout(lightClearTop, 60); };
+    if (list) new MutationObserver(soon).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    if (panel) new MutationObserver(soon).observe(panel, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    window.addEventListener('resize', soon);
+    window.setInterval(lightClearTop, 1500);
+    // The use: something on the screen pressed while the notices were showing over where it had been.
+    document.addEventListener('click', function (e) {
+      var t = e.target instanceof Element ? e.target : null;
+      var layer = t ? /** @type {HTMLElement | null} */ (t.closest('.canvas-layer')) : null;
+      if (!layer || !layer.dataset.lightRoom || !t || !t.closest('button, a, input, select, textarea, summary, [role="button"]')) return;
+      var name = lightScreen(layer);
+      if (LIGHT_TOLD['top:' + name]) return;
+      LIGHT_TOLD['top:' + name] = true;
+      lightUsed('clear_top', 'pressed_clear', name);
+    }, true);
+  }());
+}
+
+/* title_top: a press on a screen's title takes it back to its top. */
+
+if (lightOn('title_top')) {
+  document.body.classList.add('light-title-top');
+  document.addEventListener('click', function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    var h = t ? t.closest('.canvas-layer .run-heading h3') : null;
+    if (!h) return;
+    var layer = /** @type {HTMLElement} */ (h.closest('.canvas-layer'));
+    var all = [layer].concat(/** @type {HTMLElement[]} */ (Array.prototype.slice.call(layer.querySelectorAll('*'))));
+    var went = 0;
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    all.forEach(function (sc) {
+      if (sc.scrollTop <= 0 || sc.scrollHeight <= sc.clientHeight + 4) return;
+      went = Math.max(went, sc.scrollTop);
+      sc.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+    });
+    if (went > 40) lightUsed('title_top', 'top', lightScreen(layer));
+  });
+}
+
+/* ctrl_enter_save: Ctrl+Enter (Cmd+Enter on a Mac) in a field of a screen presses its form's Save. */
+
+/** The button that saves what a field is part of: its form's own, or the nearest Save around it.
+    @param {HTMLElement} field @returns {HTMLElement | null} */
+function lightSaveFor(field) {
+  var usable = function (/** @type {Element} */ b) {
+    var btn = /** @type {HTMLButtonElement} */ (b);
+    return !btn.disabled && btn.getClientRects().length > 0 && getComputedStyle(btn).visibility !== 'hidden';
+  };
+  var saveWords = /^\s*(save|keep|update|done|add)\b/i;
+  var form = field.closest('form');
+  if (form) {
+    // Its submit button first, then the one that says it saves; a button with no type is a submit
+    // button too, but only counted when it is the only one.
+    var sub = Array.prototype.filter.call(form.querySelectorAll('button[type="submit"], input[type="submit"]'), usable)[0];
+    if (sub) return sub;
+    var named = Array.prototype.filter.call(form.querySelectorAll('button'), function (/** @type {Element} */ b) {
+      return usable(b) && saveWords.test(String(b.textContent || ''));
+    });
+    if (named.length === 1) return named[0];
+    var bare = Array.prototype.filter.call(form.querySelectorAll('button:not([type])'), usable);
+    if (bare.length === 1) return bare[0];
+  }
+  var layer = field.closest('.canvas-layer');
+  for (var p = field.parentElement, i = 0; p && p !== layer && i < 7; p = p.parentElement, i++) {
+    var found = Array.prototype.filter.call(p.querySelectorAll('button'), function (/** @type {Element} */ b) {
+      return usable(b) && saveWords.test(String(b.textContent || '')) && !b.closest('.run-head');
+    });
+    if (found.length === 1) return found[0];
+    if (found.length > 1) return null;   // two of them: which one is not this key's to guess
+  }
+  return null;
+}
+
+if (lightOn('ctrl_enter_save')) {
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.isComposing) return;
+    var t = e.target;
+    if (!(t instanceof HTMLElement) || !t.closest('.canvas-layer') || t.id === 'input') return;
+    if (!t.matches('input, textarea, select, [contenteditable="true"]')) return;
+    var save = lightSaveFor(t);
+    if (!save) return;
+    e.preventDefault();
+    e.stopPropagation();
+    save.click();
+    lightUsed('ctrl_enter_save', 'saved', lightScreen(t) + ': ' + String(save.textContent || '').trim().slice(0, 30));
+  }, true);
+}
+
+/* jobs_how: the Schedule opens with how Rouh's own jobs went the last time each ran. */
+
+var JOBS_HOW = { asked: 0, line: /** @type {any} */ (null), shownFor: 0 };
+
+function jobsHowDraw() {
+  var view = $('remindersView');
+  if (!view) return;
+  var shown = view.offsetParent !== null && view.getClientRects().length > 0;
+  var body = view.querySelector('.clock-body');
+  var old = view.querySelector('.light-jobs');
+  if (!shown || !body) { JOBS_HOW.shownFor = 0; return; }
+  var now = Date.now();
+  if (!JOBS_HOW.shownFor) {
+    JOBS_HOW.shownFor = now;
+    if (now - JOBS_HOW.asked > 60000) {
+      JOBS_HOW.asked = now;
+      gentleFetch('/api/first-light/jobs', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (got) {
+          JOBS_HOW.line = got && got.line ? got.line : null;
+          jobsHowPaint(view, /** @type {HTMLElement} */ (view.querySelector('.clock-body')));
+          if (JOBS_HOW.line) lightUsed('jobs_how', 'seen', JOBS_HOW.line.failed + ' of ' + JOBS_HOW.line.all + ' did not work');
+        }).catch(function () {});
+      return;
+    }
+  }
+  if (!old || old.parentElement !== body || body.firstElementChild !== old) jobsHowPaint(view, /** @type {HTMLElement} */ (body));
+}
+
+/** @param {HTMLElement} view @param {HTMLElement | null} body */
+function jobsHowPaint(view, body) {
+  var old = view.querySelector('.light-jobs');
+  if (old) old.remove();
+  var line = JOBS_HOW.line;
+  if (!line || !body) return;
+  var p = el('p', 'light-jobs' + (line.ok ? ' ok' : ' bad'));
+  p.setAttribute('role', 'status');
+  var mark = el('span', 'light-jobs-mark', line.ok ? '✓' : '!');
+  mark.setAttribute('aria-hidden', 'true');
+  p.append(mark, el('span', 'light-jobs-said', line.said));
+  body.insertBefore(p, body.firstChild);
+}
+
+if (lightOn('jobs_how')) {
+  window.setInterval(jobsHowDraw, 700);
+}
+
+/* share_into and icon_shortcuts: Rouh opened from the phone's Share sheet or from its own icon. */
+
+(function () {
+  var q;
+  try { q = new URLSearchParams(window.location.search); } catch (err) { return; }
+  var shared = q.get('shared');
+  var fromIcon = q.get('from') === 'icon';
+  if (!shared && !fromIcon) return;
+  var where = window.location.pathname;
+  // The address goes back to itself without what was handed in, so a reload does not hand it in again.
+  try {
+    q.delete('shared');
+    if (fromIcon) q.delete('from');
+    var rest = q.toString();
+    window.history.replaceState(window.history.state, '', where + (rest ? '?' + rest : '') + window.location.hash);
+  } catch (err) { /* the address stays as it came */ }
+  if (fromIcon && lightOn('icon_shortcuts')) lightUsed('icon_shortcuts', 'opened', where);
+  if (!shared || !lightOn('share_into')) return;
+  var words = shared.slice(0, 4000);
+  var tries = 0;
+  var put = function () {
+    // On a phone the chat is brought forward, over a screen that came back by itself, so the box is in sight.
+    if (narrow()) { try { setPane('chat'); } catch (err) { /* the chat is where it is */ } }
+    var box = /** @type {HTMLTextAreaElement | null} */ ($('input'));
+    if (!box || box.offsetParent === null) {
+      if (++tries < 40) window.setTimeout(put, 150);
+      return;
+    }
+    box.value = box.value ? box.value.replace(/\s*$/, '') + '\n' + words : words;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    try { growInput(); } catch (err) { /* the box grows on its next key */ }
+    box.focus();
+    try { box.setSelectionRange(box.value.length, box.value.length); } catch (err) { /* a box may refuse */ }
+    lightUsed('share_into', 'shared', /^https?:\/\//.test(words) ? 'an address' : words.length + ' letters');
+  };
+  window.setTimeout(put, 300);
+}());

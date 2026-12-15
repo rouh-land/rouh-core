@@ -7041,6 +7041,163 @@
    "files": [
     "rouh/creator_marks.py"
    ]
+  },
+  "n73-float-aside": {
+   "name": "The circle and the cost step aside while you scroll a screen",
+   "what": "While a screen beside the chat is being scrolled, the floating menu circle and the cost chip fade away, and come back a moment after the scrolling stops.",
+   "switch": "float_aside",
+   "signals": {
+    "events": {
+     "read_clear": "You scrolled through a screen with the menu circle and the cost chip out of the way"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n73-clear-top": {
+   "name": "Notices never sit over a screen's first lines",
+   "what": "While notices show at the top of the window over a screen, the screen moves down under them, so its first lines and buttons stay in sight and can be pressed.",
+   "switch": "clear_top",
+   "signals": {
+    "events": {
+     "pressed_clear": "You pressed something at the top of a screen while notices were showing above it"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n73-jobs-how": {
+   "name": "How Rouh's own jobs went last time, at the top of the Schedule",
+   "what": "The Schedule opens with one line: all of Rouh's own scheduled jobs worked the last time they ran, or which did not and why.",
+   "switch": "jobs_how",
+   "signals": {
+    "events": {
+     "seen": "You opened the Schedule and it said how Rouh's own jobs went last time"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/job_watch.py"
+   ]
+  },
+  "n73-guide-why": {
+   "name": "The Guide's search shows the words a tip was found by",
+   "what": "A tip the Guide's search found by words its title does not have shows, under its title, the sentence they are in, with the words marked.",
+   "switch": "guide_why",
+   "signals": {
+    "events": {
+     "opened": "You opened a tip from the Guide's search that showed the words it was found by"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css"
+   ]
+  },
+  "n73-title-top": {
+   "name": "Press a screen's title to go back to its top",
+   "what": "A press on the title of a long screen beside the chat scrolls it back to its top, as a phone's status bar does.",
+   "switch": "title_top",
+   "signals": {
+    "events": {
+     "top": "You pressed a screen's title and it went back to its top"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n73-share-into": {
+   "name": "Share into Rouh from any app on your phone",
+   "what": "Rouh, put on a phone's home screen, is offered in the phone's Share sheet; a link or words shared from another app arrive in Rouh's message box, ready to send.",
+   "switch": "share_into",
+   "signals": {
+    "events": {
+     "shared": "You shared something into Rouh from another app"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/manifest.webmanifest"
+   ]
+  },
+  "n73-ctrl-enter-save": {
+   "name": "Ctrl+Enter saves the form you are typing in",
+   "what": "In a field of a screen beside the chat, Ctrl+Enter (Cmd+Enter on a Mac) presses that form's own Save.",
+   "switch": "ctrl_enter_save",
+   "signals": {
+    "events": {
+     "saved": "You pressed Ctrl+Enter in a field and its form was saved"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css"
+   ]
+  },
+  "n73-icon-shortcuts": {
+   "name": "Shortcuts on Rouh's own icon",
+   "what": "A long press (or a right click in the dock) on Rouh's installed icon offers New chat, Schedule and Guide.",
+   "switch": "icon_shortcuts",
+   "signals": {
+    "events": {
+     "opened": "You opened Rouh from a shortcut on its icon"
+    }
+   },
+   "files": [
+    "rouh/first_light.py",
+    "rouh/web/first_light.py",
+    "rouh/static/app/new_here.js",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app.css",
+    "rouh/static/manifest.webmanifest"
+   ]
   }
  }
 }

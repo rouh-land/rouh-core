@@ -1437,6 +1437,17 @@ def _first_bright(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_light(request: HttpRequest) -> dict:
+    """Which of night 73's eight genes that make Rouh lighter to use are on here (`rouh/first_light.py`)."""
+    from rouh import first_light
+
+    try:
+        return first_light.for_page(who(request))
+    except Exception:
+        log.warning("first_light: not read for the page", exc_info=True)
+        return {"on": [], "manifest": False}
+
+
 def _first_clear(request: HttpRequest) -> dict:
     """Which of night 71's eight genes for somebody's first hours are on here (`rouh/first_clear.py`)."""
     from rouh import first_clear
@@ -1625,6 +1636,7 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "FIRST_GENTLE": _first_gentle(request),
         "FIRST_BRIGHT": _first_bright(request),
         "FIRST_CLEAR": _first_clear(request),
+        "FIRST_LIGHT": _first_light(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.

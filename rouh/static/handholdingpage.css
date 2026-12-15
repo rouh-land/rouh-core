@@ -735,3 +735,7 @@ a.hh-away-btn svg { color: var(--dim); }
 /* On a phone the orb and its cost pill float over the bottom-left of a tip: room under the last words
    lets every line scroll clear of them (trial 1133). */
 @container hhbody (max-width: 560px) { .hh-lesson { padding-bottom: 104px; } }
+
+/* Night 73, guide_why (`rouh/first_light.py`): while searching, the sentence a tip was found by. */
+.hh-card-match { font-size: 13px; line-height: 1.45; color: var(--dim); margin-top: 2px; }
+.hh-card-match mark { background: transparent; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }

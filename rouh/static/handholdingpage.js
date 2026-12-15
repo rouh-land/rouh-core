@@ -488,6 +488,19 @@
     meta.appendChild(el('span', 'hh-min', l.minutes + ' min'));
     w.appendChild(meta);
     w.appendChild(el('span', 'hh-card-t', l.title));
+    // While searching, the sentence the words were found in, when the title does not have them
+    // (`rouh/first_light.py`, guide_why).
+    var why = LIGHT_WHY && H.find.trim() ? whyFound(x, H.find.trim()) : null;
+    if (why) {
+      w.appendChild(why);
+      var asked = H.find.trim();
+      a.addEventListener('click', function () {
+        fetch('/api/first-light', { method: 'POST', keepalive: true, credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ switch: 'guide_why', event: 'opened', detail: asked.slice(0, 60) + ': ' + l.title }) })
+          .catch(function () {});
+      });
+    }
     if (detected(l.id)) {
       // Done because Rouh saw it, said in words: what it saw.
       w.appendChild(el('span', 'hh-card-why', 'Done: ' + H.data.detected[l.id]));
@@ -498,6 +511,55 @@
     if (st.childNodes.length) { w.appendChild(st); }
     a.appendChild(w);
     return a;
+  }
+
+  /* Whether the search shows why a tip was found (`rouh/first_light.py`, guide_why), from `#rouhFirstLight`. */
+  var LIGHT_WHY = (function () {
+    try {
+      var node = document.getElementById('rouhFirstLight');
+      var got = node ? JSON.parse(node.textContent || '{}') : {};
+      return Array.isArray(got.on) && got.on.indexOf('guide_why') >= 0;
+    } catch (e) { return false; }
+  }());
+
+  /** The sentence of a tip that has the words searched for, with them marked, when its title lacks one of
+      them: so a tip found for a word it does not show says where the word is. Null when the title has
+      them all, or no one sentence has any. */
+  function whyFound(x, q) {
+    var l = x.lesson;
+    var words = q.toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1; });
+    if (!words.length) { return null; }
+    var title = l.title.toLowerCase();
+    if (words.every(function (w) { return title.indexOf(w) >= 0; })) { return null; }
+    var pool = [].concat(l.summary || [], l.says || [],
+      (l.parts || []).map(function (p) { return p.text; }),
+      howSteps(l).map(function (h) { return typeof h === 'string' ? h : h.text; }),
+      (l.points || []).map(function (p) { return p.text; }), l.closing || [],
+      (l.sections || []).map(function (c) { return [].concat(c.text || [], c.after || []).join(' '); }));
+    var best = '', most = 0;
+    pool.forEach(function (bit) {
+      String(bit || '').split(/(?<=[.!?])\s+/).forEach(function (sen) {
+        var low = sen.toLowerCase();
+        var n = words.filter(function (w) { return low.indexOf(w) >= 0; }).length;
+        if (n > most) { most = n; best = sen; }
+      });
+    });
+    if (!most) { return null; }
+    best = best.replace(/[*_`#]/g, '').trim();
+    // A long sentence is cut around its first word found, so the word is in sight.
+    if (best.length > 150) {
+      var at = -1;
+      words.forEach(function (w) { var i = best.toLowerCase().indexOf(w); if (i >= 0 && (at < 0 || i < at)) { at = i; } });
+      var from = Math.max(0, at - 50);
+      best = (from ? '...' : '') + best.slice(from, from + 140).trim() + (from + 140 < best.length ? '...' : '');
+    }
+    var line = el('span', 'hh-card-match');
+    var re = new RegExp('(' + words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'ig');
+    best.split(re).forEach(function (piece, i) {
+      if (!piece) { return; }
+      if (i % 2) { line.appendChild(el('mark', '', piece)); } else { line.appendChild(document.createTextNode(piece)); }
+    });
+    return line;
   }
 
   /* Whether Show me around is on (`rouh/new_owner.py`, show_around), from `#rouhNewOwner`. */

@@ -14424,3 +14424,18 @@ html.cr-page .cr-page-tag {
   background: var(--creator); color: var(--creator-ink);
   font: 600 10px/14px system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap;
 }
+
+/* Night 73 (`rouh/first_light.py`). float_aside: the circle and the cost step aside while a screen
+   is scrolled, and come back a moment after it stops. */
+#orbBox, #orbCost, #orbSpot, .help-spot-orb { transition: opacity .18s ease; }
+body.light-aside #orbBox, body.light-aside #orbCost, body.light-aside #orbSpot,
+body.light-aside .help-spot-orb { opacity: 0; pointer-events: none; }
+/* title_top: a screen's title is something to press, to go back to its top. */
+.light-title-top .canvas-layer .run-heading h3 { cursor: pointer; }
+/* jobs_how: the Schedule's line on how Rouh's own jobs went last time. */
+.light-jobs { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.45; color: var(--text); }
+.light-jobs-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 12px; font-weight: 700; border: 1.5px solid currentColor; margin-top: 1px; }
+.light-jobs.ok .light-jobs-mark { color: var(--good); }
+.light-jobs.bad .light-jobs-mark { color: var(--warn); }
