@@ -14439,3 +14439,8 @@ body.light-aside .help-spot-orb { opacity: 0; pointer-events: none; }
   font-size: 12px; font-weight: 700; border: 1.5px solid currentColor; margin-top: 1px; }
 .light-jobs.ok .light-jobs-mark { color: var(--good); }
 .light-jobs.bad .light-jobs-mark { color: var(--warn); }
+/* jobs_how: each of Rouh's own jobs says how it went last time, on its row. */
+.light-last { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--dim); }
+.light-last.ok::before { content: "\2713  "; color: var(--good); font-weight: 700; }
+.light-last.bad { color: var(--text); }
+.light-last.bad::before { content: "!  "; color: var(--warn); font-weight: 700; }

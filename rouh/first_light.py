@@ -116,29 +116,51 @@ def used(who, switch: str, event: str, detail: str = "") -> bool:
 
 # --- jobs_how: the Schedule's line ----------------------------------------------------------------
 
+def _extra(job: dict) -> bool:
+    """A thing Rouh's jobs need that is not a row of the Schedule: the backups, the shared rules, a secret."""
+    key = str(job.get("job") or "")
+    return key in ("backup", "rules.defaults") or key.startswith("secret")
+
+
 def jobs_line(who, now: float | None = None) -> dict | None:
-    """How this person's Rouh's own scheduled jobs went the last time each was due, in one line, with
-    the ones that did not work and why. None while the switch is off or there is nothing to say."""
+    """How this person's Rouh's own scheduled jobs went the last time each was due: one line for the top
+    of the Schedule, and each job's own last time for its row. None while the switch is off or there is
+    nothing to say."""
     from . import job_watch
 
     if not on(who, "jobs_how"):
         return None
     result = job_watch.check(who, now)
-    jobs = [j for j in result.get("jobs") or [] if j.get("ok") is not None]
-    if not jobs:
+    every = list(result.get("jobs") or [])
+    rows = [j for j in every if not _extra(j)]
+    ran = [j for j in rows if j.get("ok") is not None]
+    not_yet = len(rows) - len(ran)
+    failed = [j for j in ran if j.get("ok") is False]
+    needs = [j for j in every if _extra(j) and j.get("ok") is False]
+    if not ran and not needs:
         return None
-    failed = [j for j in jobs if j.get("ok") is False]
-    if not failed:
-        said = (f"All {len(jobs)} of Rouh's own jobs worked the last time they ran." if len(jobs) > 1
-                else "Rouh's own job worked the last time it ran.")
-    elif len(failed) == 1 and len(jobs) == 1:
-        said = f"{_name(failed[0])} did not work the last time it ran: {_plain_why(failed[0])}."
-    else:
-        said = (f"{len(failed)} of Rouh's {len(jobs)} own jobs did not work the last time: "
-                + "; ".join(f"{_name(j)} ({_plain_why(j)})" for j in failed[:4])
-                + ("; and more." if len(failed) > 4 else "."))
-    return {"ok": not failed, "said": said, "failed": len(failed), "all": len(jobs),
-            "at": result.get("at") or ""}
+    parts: list[str] = []
+    if ran and not failed:
+        parts.append((f"All {len(ran)}" if len(ran) > 2 else "Both") + " of Rouh's own jobs below that have run worked the last time."
+                     if len(ran) > 1 else "Rouh's own job below that has run worked the last time.")
+    elif failed:
+        parts.append(f"{len(failed)} of Rouh's {len(ran)} own jobs below that have run did not work the last time: "
+                     + "; ".join(f"{_name(j)} ({_plain_why(j)})" for j in failed[:4])
+                     + ("; and more." if len(failed) > 4 else "."))
+    if not_yet:
+        if not ran:
+            parts.append("None of Rouh's own jobs below has run yet: each runs first at the time on its row, and its row then says how it went." if not_yet > 1
+                         else "Rouh's own job below has not run yet: it runs first at the time on its row, and its row then says how it went.")
+        else:
+            parts.append(f"{not_yet} more {'has' if not_yet == 1 else 'have'} not run yet.")
+    if needs:
+        parts.append("Not a job on this list, but Rouh's jobs need it: "
+                     + "; ".join(f"{_name(j)} did not work ({_plain_why(j)})" for j in needs[:3]) + ".")
+    each = [{"title": _name(j), "ok": j.get("ok"),
+             "said": ("worked" if j.get("ok") else f"did not work: {_plain_why(j)}") if j.get("ok") is not None
+             else "has not run yet"} for j in rows]
+    return {"ok": not failed and not needs, "said": " ".join(parts), "failed": len(failed) + len(needs),
+            "all": len(ran), "rows": each, "at": result.get("at") or ""}
 
 
 def _name(job: dict) -> str:

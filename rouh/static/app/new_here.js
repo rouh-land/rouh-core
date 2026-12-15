@@ -5420,7 +5420,12 @@ var LIGHT_TOLD = {};
 
 /* float_aside: the circle and the cost step aside while a screen is scrolled. */
 
-var ASIDE = { timer: 0, from: /** @type {Record<string, number>} */ ({}) };
+var ASIDE = { last: /** @type {WeakMap<HTMLElement, number>} */ (new WeakMap()), down: 0 };
+
+/** Away while a screen is scrolled down to be read; back when it is scrolled up, or at its top or its end,
+    as a phone's own bars do (trial 1502: coming back the moment the scrolling stopped, it covered the
+    words being read). @param {boolean} away */
+function asideSet(away) { document.body.classList.toggle('light-aside', away); }
 
 if (lightOn('float_aside')) {
   document.addEventListener('scroll', function (e) {
@@ -5429,20 +5434,27 @@ if (lightOn('float_aside')) {
     var t = got;
     var orb = $('orbBox');
     if (!orb || !orb.getClientRects().length) return;
-    var name = lightScreen(t);
-    if (!document.body.classList.contains('light-aside')) ASIDE.from[name] = t.scrollTop;
-    document.body.classList.add('light-aside');
-    window.clearTimeout(ASIDE.timer);
-    ASIDE.timer = window.setTimeout(function () {
-      document.body.classList.remove('light-aside');
-      // The use: a screen read past where the circle sat, with it out of the way.
-      var moved = Math.abs(t.scrollTop - (ASIDE.from[name] || 0));
-      if (moved > 160 && !LIGHT_TOLD['aside:' + name]) {
+    var was = ASIDE.last.has(t) ? Number(ASIDE.last.get(t)) : t.scrollTop;
+    var at = t.scrollTop;
+    ASIDE.last.set(t, at);
+    var atTop = at <= 8, atEnd = at + t.clientHeight >= t.scrollHeight - 8;
+    if (atTop || atEnd || at < was - 6) { asideSet(false); ASIDE.down = 0; return; }
+    if (at > was) {
+      asideSet(true);
+      ASIDE.down += at - was;
+      // The use: a screen read downwards past where the circle sat, with it out of the way.
+      var name = lightScreen(t);
+      if (ASIDE.down > 240 && !LIGHT_TOLD['aside:' + name]) {
         LIGHT_TOLD['aside:' + name] = true;
         lightUsed('float_aside', 'read_clear', name);
       }
-    }, 900);
+    }
   }, { capture: true, passive: true });
+  // Opening another screen, or the menu, brings them back.
+  document.addEventListener('click', function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    if (t && !t.closest('.canvas-layer')) asideSet(false);
+  }, true);
 }
 
 /* clear_top: while notices show at the top of the window, the screen under them moves down. */
@@ -5606,6 +5618,29 @@ function jobsHowDraw() {
     }
   }
   if (!old || old.parentElement !== body || body.firstElementChild !== old) jobsHowPaint(view, /** @type {HTMLElement} */ (body));
+  else jobsHowRows(view);
+}
+
+/** Each of Rouh's own jobs on the Schedule says, on its row, how it went the last time. @param {HTMLElement} view */
+function jobsHowRows(view) {
+  var line = JOBS_HOW.line;
+  if (!line || !Array.isArray(line.rows)) return;
+  /** @type {Record<string, any>} */
+  var by = {};
+  line.rows.forEach(function (/** @type {any} */ r) { by[String(r.title)] = r; });
+  view.querySelectorAll('.clock-row.r-server').forEach(function (row) {
+    var what = row.querySelector('.clock-what');
+    var main = row.querySelector('.clock-main');
+    var got = what ? by[String(what.textContent || '').trim()] : null;
+    var had = row.querySelector('.light-last');
+    if (!got || !main) { if (had) had.remove(); return; }
+    var cls = 'light-last' + (got.ok === true ? ' ok' : got.ok === false ? ' bad' : '');
+    var words = 'Last time: ' + got.said;
+    if (got.ok === null || got.ok === undefined) words = 'Not run yet';
+    if (had && had.textContent === words && had.className === cls) return;
+    if (had) had.remove();
+    main.appendChild(el('p', cls, words));
+  });
 }
 
 /** @param {HTMLElement} view @param {HTMLElement | null} body */
@@ -5620,6 +5655,7 @@ function jobsHowPaint(view, body) {
   mark.setAttribute('aria-hidden', 'true');
   p.append(mark, el('span', 'light-jobs-said', line.said));
   body.insertBefore(p, body.firstChild);
+  jobsHowRows(view);
 }
 
 if (lightOn('jobs_how')) {
