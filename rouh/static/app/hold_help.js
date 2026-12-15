@@ -494,7 +494,7 @@ $('hlMore') && /** @type {HTMLElement} */ ($('hlMore')).addEventListener('click'
 
 /* ---------- the hold ---------- */
 
-var H = { hit: /** @type {Hit | null} */ (null), x: 0, y: 0, timer: 0, soon: 0, shown: 0, id: -1 };
+var H = { hit: /** @type {Hit | null} */ (null), x: 0, y: 0, timer: 0, soon: 0, shown: 0, id: -1, type: 'mouse' };
 
 /** @param {HTMLElement} on @param {number} x @param {number} y */
 function ripple(on, x, y) {
@@ -526,6 +526,8 @@ function holdCancel() {
 }
 
 window.addEventListener('pointerdown', function (e) {
+  // Which kind of pointer pressed last: only a finger or a pen ever loses the menu of a link.
+  H.type = e.pointerType || 'mouse';
   if (!S.on || e.button || !e.isPrimary) return;
   H.shown = 0;
   var hit = hitOf(e.target);
@@ -582,12 +584,17 @@ window.addEventListener('click', function (e) {
 }, true);
 // A phone's own menu for a held link (Open Link, Copy Link, Share, a preview) never comes over the card:
 // Android Chrome opens it on this event; iPhone Safari opens it unless the link is marked (guardLinks).
+// Only for a finger or a pen: a mouse's right click keeps the browser's own menu (open in a new tab, copy
+// the link's address), as a middle click and Ctrl or Cmd and a click keep opening a new tab (the owner,
+// 15 December 2026: "I want to be able on desktop to have real links").
 window.addEventListener('contextmenu', function (e) {
+  var by = /** @type {PointerEvent} */ (e).pointerType || H.type;
+  if (by === 'mouse') return;
   if (H.timer || (H.shown && Date.now() - H.shown < 2500)) { e.preventDefault(); return; }
-  if (touchFirst() && hitOf(e.target)) e.preventDefault();
+  if (hitOf(e.target)) e.preventDefault();
 }, true);
-// Nor does a held link start being dragged away.
-window.addEventListener('dragstart', function (e) { if (H.timer || H.shown) e.preventDefault(); }, true);
+// Nor does a link held by a finger or a pen start being dragged away.
+window.addEventListener('dragstart', function (e) { if (H.type !== 'mouse' && (H.timer || H.shown)) e.preventDefault(); }, true);
 // A press outside an open card or Help closes it.
 document.addEventListener('pointerdown', function (e) {
   var t = /** @type {Element} */ (e.target);
