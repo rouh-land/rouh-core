@@ -1765,9 +1765,10 @@ USAGE = "gene_pool_usage"
 USAGE_WORDS = {
     "head": "Tell the Gene Pool how much you use these genes?",
     "why": "Once a day your Rouh can send the Pool how much each gene you gave or took from it is used, "
-           "in rough bands (such as \"1-5% of what you do\"), with your own mark on it. It helps the "
-           "givers see what is worth improving. Nothing else about you or your work is in it.",
-    "yes": "Yes, share the bands",
+           "in rough bands (such as \"1-5% of what you do\"), and whether you marked it Essential, Useful or "
+           "Not for me. Your name, your words and your work are never in it. It helps the people who gave "
+           "a gene see what is worth improving.",
+    "yes": "Yes, share usage bands",
     "no": "No, keep it to myself",
     "later": "Asked once. You can change it here any time.",
 }
@@ -1809,8 +1810,7 @@ def set_usage(who, share: bool) -> dict:
         [UserSetting(user_id=str(who.user_id), org_id=str(who.org_id or ""), name=USAGE,
                      value=json.dumps({"chose": "yes" if share else "no", "at": _now()}), updated_at=_now())],
         update_conflicts=True, unique_fields=["user_id", "name"], update_fields=["org_id", "value", "updated_at"])
-    return {"ok": True, "said": "The Pool is told how much you use its genes, in bands, once a day." if share
-            else "Nothing about how much you use the genes goes to the Pool."}
+    return {"ok": True, "said": "Saved."}
 
 
 def report(org: str, owner) -> dict:

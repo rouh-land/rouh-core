@@ -170,7 +170,7 @@
       var no = button('ctl small', w.no);
       no.disabled = P.busy;
       no.addEventListener('click', function () { act(ctx, path, { share: false }); });
-      var yes = button('ctl small primary', w.yes);
+      var yes = button('ctl small', w.yes);
       yes.disabled = P.busy;
       yes.addEventListener('click', function () { act(ctx, path, { share: true }); });
       acts.appendChild(no); acts.appendChild(yes);
@@ -180,9 +180,9 @@
       return;
     }
     var line = el('p', 'glog-meta pool-usage-line', u.chose === 'yes'
-      ? 'How much you use these genes goes to the Pool, in bands, once a day. '
-      : 'How much you use these genes stays here: nothing about it goes to the Pool. ');
-    var change = button('ctl small', u.chose === 'yes' ? 'Stop sharing' : 'Share the bands');
+      ? 'Once a day the Pool is told, in rough bands, how much you use the genes you gave or took from it. '
+      : 'How much you use the Pool’s genes stays here: nothing about it goes to the Pool. ');
+    var change = button('ctl small', u.chose === 'yes' ? 'Stop sharing usage bands' : 'Share usage bands instead');
     change.disabled = P.busy;
     change.addEventListener('click', function () { act(ctx, path, { share: u.chose !== 'yes' }); });
     line.appendChild(change);
