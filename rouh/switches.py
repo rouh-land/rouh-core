@@ -159,7 +159,7 @@ def creator_only() -> dict[str, str]:
         from . import genes
 
         trial = genes.trial_switches()
-        mine = genes.creator_switches()
+        mine = {**CREATOR_OWN, **genes.creator_switches()}
     except Exception:  # noqa: BLE001 - the genes that will not load hide only their own
         log.exception("the switches of the genes on trial could not be read")
         trial, mine = {}, {}
@@ -170,6 +170,12 @@ def creator_only() -> dict[str, str]:
             _creator_only.update({**trial, **mine, **got})
     return _creator_only
 
+
+#: Switches only the Creator Rouh's owner has that belong to no gene's manifest, with their titles.
+#: The open orb's music as Cornfield Chase (`rouh/web/views.py`, ORB_CORNFIELD): its rights are not
+#: Rouh's, so on any other Rouh it stays off even if its owner turns it on (185-06; done in 185-09,
+#: 15 December 2026).
+CREATOR_OWN = {"orb_cornfield": "The open orb's music as Cornfield Chase, Hans Zimmer's piece, whose rights are not Rouh's"}
 
 _trial_names: set[str] = set()
 _owner_only: dict[str, str] = {}

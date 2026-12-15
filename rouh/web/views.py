@@ -1535,8 +1535,11 @@ def _orb_cornfield(request: HttpRequest) -> bool:
     been turned on. It is made off the first time a page asks, so it is listed under Mutations'
     Other switches for the owner to turn; anything that goes wrong is the old music."""
     try:
-        org = getattr(who(request), "org_id", None) or None
-        return bool(switches.register(ORB_CORNFIELD, ORB_CORNFIELD_TITLE, org_id=org, on=False)["on"])
+        me = who(request)
+        org = getattr(me, "org_id", None) or None
+        switches.register(ORB_CORNFIELD, ORB_CORNFIELD_TITLE, org_id=org, on=False)
+        # Only the Creator Rouh's owner, whatever the switch says elsewhere (`switches.CREATOR_OWN`).
+        return switches.on_for(ORB_CORNFIELD, me)
     except Exception:
         return False
 
