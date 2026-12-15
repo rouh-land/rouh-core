@@ -44,7 +44,9 @@ LEARNED_DAYS = 3
 #: Days to wait before each reminder, counted from the first visit and then from the last reminder.
 GAPS = (0, 1, 2, 4, 7)
 #: What the page may report.
-ACTS = ("held", "guide", "help_opened", "practised", "reminded", "reminder_closed", "lost", "explain")
+ACTS = ("held", "guide", "help_opened", "practised", "reminded", "reminder_closed", "lost", "explain", "gap")
+#: The most gaps kept per person (`gap`), the oldest dropped first.
+GAPS_KEPT = 60
 #: The longest key kept, and the most different keys kept per person.
 KEY_MAX = 80
 KEYS_MOST = 400
@@ -141,6 +143,8 @@ def entries(org=None) -> dict[str, dict]:
             row["at"] = [str(s) for s in raw["at"]]
         if raw.get("heading"):
             row["heading"] = str(raw["heading"])
+        if raw.get("own_name"):
+            row["own_name"] = True
         out[str(key)] = row
     return out
 
@@ -149,7 +153,20 @@ def entries(org=None) -> dict[str, dict]:
 
 
 def _blank() -> dict:
-    return {"holds": {}, "days": [], "reminded": [], "lost": "", "practised": 0, "first": 0}
+    return {"holds": {}, "days": [], "reminded": [], "lost": "", "practised": 0, "first": 0, "gaps": {}}
+
+
+def _gap(got) -> dict | None:
+    """One gap as kept: {name, at, page, n, first, last}, or None for one not shaped as the page sends it."""
+    if not isinstance(got, dict):
+        return None
+    at = str(got.get("at") or "").strip()[:200]
+    name = str(got.get("name") or "").strip()[:80]
+    if not at or not name:
+        return None
+    return {"name": name, "at": at, "page": str(got.get("page") or "")[:120],
+            "n": int(got.get("n") or 1) if isinstance(got.get("n"), (int, float)) else 1,
+            "first": float(got.get("first") or 0) or 0, "last": float(got.get("last") or 0) or 0}
 
 
 def _clean(got) -> dict:
@@ -163,6 +180,11 @@ def _clean(got) -> dict:
     out["lost"] = str(got.get("lost") or "") if DAY.match(str(got.get("lost") or "")) else ""
     out["practised"] = float(got.get("practised") or 0) or 0
     out["first"] = float(got.get("first") or 0) or 0
+    gaps = got.get("gaps") if isinstance(got.get("gaps"), dict) else {}
+    for at, g in gaps.items():
+        kept = _gap(g)
+        if kept:
+            out["gaps"][kept["at"]] = kept
     return out
 
 
@@ -211,14 +233,17 @@ def state(who) -> dict:
     return {"on": True, "entries": entries(_orgkey(who)), "learned": learned(held), "days": held["days"],
             "reminded": held["reminded"], "lost": held["lost"], "practised": bool(held["practised"]),
             "first": held["first"], "gaps": list(GAPS), "need": LEARNED_DAYS,
-            "owner": mine, "most": most(who) if mine else []}
+            "owner": mine, "most": most(who) if mine else [],
+            "aside": sorted(str(k) for k in (registry().get("aside") or {}))}
 
 
-def act(who, what: str, key: str = "", day: str = "") -> dict | None:
+def act(who, what: str, key: str = "", day: str = "", gap: dict | None = None) -> dict | None:
     """One thing the person did: `held` a thing (its registry key, or `own:<its words>` for one with no
     entry), followed its `guide` link, opened Help (`help_opened`), `practised` on Help's or the first
     run's button, was `reminded` or closed the reminder (`reminder_closed`), was given the `lost` hint,
-    or started `explain` mode. `day` is the person's own date. None for something not known."""
+    or started `explain` mode; or held a control with no entry of its own (`gap`, with `gap` = {name, at,
+    page}: what it reads, where it is, and on which page), kept so the owner sees it on Help texts and
+    it is written. `day` is the person's own date. None for something not known."""
     from . import evolution
 
     if not on(who) or what not in ACTS:
@@ -241,7 +266,18 @@ def act(who, what: str, key: str = "", day: str = "") -> dict | None:
             held["reminded"] = (held["reminded"] + [day])[-10:]
     elif what == "lost":
         held["lost"] = day
-    if what in ("held", "practised", "reminded", "lost"):
+    elif what == "gap":
+        kept = _gap(gap)
+        if kept is None:
+            return None
+        now = time.time()
+        was = held["gaps"].get(kept["at"])
+        kept.update({"n": (was["n"] + 1) if was else 1, "first": (was or {}).get("first") or now, "last": now})
+        held["gaps"][kept["at"]] = kept
+        if len(held["gaps"]) > GAPS_KEPT:
+            for old in sorted(held["gaps"], key=lambda a: held["gaps"][a]["last"])[:len(held["gaps"]) - GAPS_KEPT]:
+                held["gaps"].pop(old, None)
+    if what in ("held", "practised", "reminded", "lost", "gap"):
         _keep(who, held)
     # Each written out, so the use signals' check can read them (rouh/genes/signals.py).
     if what == "held":
@@ -258,6 +294,10 @@ def act(who, what: str, key: str = "", day: str = "") -> dict | None:
         evolution.used(SWITCH, "explain", who=who)
     elif what == "reminded":
         evolution.used(SWITCH, "reminded", who=who)
+    elif what == "gap":
+        log.warning("hold_help: %s held with no entry of its own (%s, on %s)", kept["name"], kept["at"], kept["page"])
+        return {"on": True, "learned": learned(held), "days": held["days"], "reminded": held["reminded"],
+                "lost": held["lost"], "practised": bool(held["practised"])}
     else:
         evolution.used(SWITCH, "lost", who=who)
     return {"on": True, "learned": learned(held), "days": held["days"], "reminded": held["reminded"],
@@ -369,8 +409,32 @@ def texts(who) -> dict:
     edits = HoldHelpEdit.objects.filter(org_id=org)
     return {"on": on(who), "may_edit": may_edit(who),
             "areas": [{"id": a, "name": names.get(a, a), "entries": groups[a]} for a in groups if groups[a]],
-            "changed": len(mine), "corrections": edits.count(),
+            "changed": len(mine), "corrections": edits.count(), "gaps": gaps(who),
             "keys": edits.values("key").distinct().count()}
+
+
+def gaps(who) -> list[dict]:
+    """What people held that has no entry of its own, over everyone of the organisation, most held first:
+    [{name, at, page, n, people, last}]. Each needs an entry in rouh/hold_help.json; the landing's screen
+    check fails on any it can see, so these are the ones only a person found."""
+    from .models import UserSetting
+
+    every = registry().get("entries") or {}
+    known = {str(s) for e in every.values() if isinstance(e, dict) for s in (e.get("at") or [])}
+    out: dict[str, dict] = {}
+    for value in UserSetting.objects.filter(org_id=_orgkey(who), name=NAME).values_list("value", flat=True):
+        try:
+            held = _clean(json.loads(value or "{}"))
+        except (TypeError, ValueError):
+            continue
+        for at, g in held["gaps"].items():
+            if at in known:
+                continue
+            row = out.setdefault(at, {**g, "n": 0, "people": 0})
+            row["n"] += g["n"]
+            row["people"] += 1
+            row["last"] = max(row["last"], g["last"])
+    return sorted(out.values(), key=lambda r: (-r["n"], -r["last"], r["name"]))
 
 
 class Refused(Exception):

@@ -109,6 +109,7 @@
     if (D.data.on === false) {
       body.appendChild(el('p', 'settings-help', 'Hold for help is switched off on this Rouh, so no card shows these words until it is on again (Evolution, Mutations).'));
     }
+    gapsDraw(body);
     var tabs = el('div', 'ht-tabs');
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', 'Help texts');
@@ -165,6 +166,32 @@
     body.appendChild(fixes);
     headDraw();
     tab(D.tab);
+  }
+
+  /* What people held that has no explanation of its own yet (`hold_help.gaps`): the card they saw said what
+     the control says of itself and what it is part of, and the gap waits here to be written into
+     rouh/hold_help.json. The landing's screen check refuses any it can see, so these are the rare ones only a
+     person reached. */
+  function gapsDraw(body) {
+    var gaps = (D.data && D.data.gaps) || [];
+    if (!gaps.length) return;
+    var box = el('details', 'ht-gaps');
+    box.id = 'htGaps';
+    var sum = el('summary', null, plural(gaps.length, 'thing', 'things') + ' people held with no explanation of their own yet');
+    box.appendChild(sum);
+    box.appendChild(el('p', 'settings-help', 'Their card showed what the control says of itself and what it is part of. '
+      + 'Ask Rouh to write them in a chat, such as: write the help texts that are missing.'));
+    var ul = el('ul', 'ht-gap-list');
+    gaps.forEach(function (g) {
+      var li = el('li');
+      li.appendChild(el('b', null, g.name));
+      li.appendChild(el('span', 'ht-gap-where', (g.page ? 'on ' + g.page + ', ' : '') + plural(g.n, 'hold', 'holds')
+        + (g.people > 1 ? ' by ' + g.people + ' people' : '')));
+      li.appendChild(el('code', 'ht-gap-at', g.at));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    body.appendChild(box);
   }
 
   function headDraw() {

@@ -31,17 +31,18 @@ import { $, el } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
 import { keysShow, newcomerOn } from 'app/newcomer.js';
 
-/** @typedef {{name: string, say: string, line?: string, route?: string, title?: string, at?: string[], heading?: string}} HoldEntry */
+/** @typedef {{name: string, say: string, line?: string, route?: string, title?: string, at?: string[], heading?: string,
+ *             own_name?: boolean, kind?: string}} HoldEntry */
 /** @typedef {{on: boolean, entries: Record<string, HoldEntry>, learned: boolean, days: string[], reminded: string[],
- *             lost: string, practised: boolean, first: number, gaps: number[], need: number, owner: boolean,
+ *             lost: string, practised: boolean, first: number, gaps: number[], need: number, owner: boolean, aside: string[],
  *             most: {key: string, name: string, holds: number, people: number}[]}} HoldState */
-/** @typedef {{key: string, e: HoldEntry, el: HTMLElement}} Hit */
+/** @typedef {{key: string, e: HoldEntry, el: HTMLElement, gap?: boolean}} Hit */
 
 /** @type {HoldState} */
 var S = (function () {
   /** @type {HoldState} */
   var none = { on: false, entries: {}, learned: true, days: [], reminded: [], lost: '', practised: false, first: 0,
-               gaps: [], need: 3, owner: false, most: [] };
+               gaps: [], need: 3, owner: false, most: [], aside: [] };
   try {
     var node = document.getElementById('rouhHoldHelp');
     var got = node ? JSON.parse(node.textContent || '{}') : {};
@@ -49,7 +50,7 @@ var S = (function () {
     return { on: true, entries: got.entries || {}, learned: !!got.learned, days: got.days || [],
              reminded: got.reminded || [], lost: String(got.lost || ''), practised: !!got.practised,
              first: Number(got.first) || 0, gaps: got.gaps || [0, 1, 2, 4, 7], need: Number(got.need) || 3,
-             owner: !!got.owner, most: Array.isArray(got.most) ? got.most : [] };
+             owner: !!got.owner, most: Array.isArray(got.most) ? got.most : [], aside: Array.isArray(got.aside) ? got.aside : [] };
   } catch (err) { return none; }
 }());
 
@@ -61,6 +62,8 @@ var OWN = '[draggable="true"], textarea, input, select, [contenteditable=""], [c
   + ' iframe, #orbOpen, #orbBox, .orb-layer, .transcript a, .msg a, .md a, .one-term-wrap, .web-screen';
 /* What a hold may be about when it has no entry of its own: a control that names itself. */
 var CONTROL = 'button, [role="button"], a[data-inapp], summary, [role="tab"], [role="menuitem"]';
+/* Words someone wrote, drawn as a page: a link or button inside them is theirs, not Rouh's interface. */
+var CONTENT = '.transcript .md, .turn-body, .canvas-page .md, .card-body .md, iframe';
 /* Its own layer: never explained, but the practice button is held. */
 var MINE = '.hl-card, .hl-hint, .hl-bar, .hl-line, .hl-help';
 
@@ -113,21 +116,111 @@ function hitOf(t, own) {
         try { if (h.matches(BY_SEL[j].sel)) { key = BY_SEL[j].key; break; } } catch (err) { /* a selector this browser cannot read */ }
       }
     }
-    if (key && S.entries[key]) return { key: key, e: S.entries[key], el: h };
+    if (key && S.entries[key]) {
+      var e = S.entries[key];
+      // One entry for many controls of a kind (each model's lock, each term's "what it means"): the card is
+      // named with the control's own words, and says what that kind is and does.
+      if (e.own_name) {
+        var mine = ownName(h);
+        if (mine && mine.toLowerCase() !== e.name.toLowerCase()) e = Object.assign({}, e, { name: mine, kind: e.name });
+      }
+      return { key: key, e: e, el: h };
+    }
     if (h.matches(CONTROL)) {
       // Its own words: the name it shows, and its longer label or tooltip as what it does.
       var shown = String(h.innerText || '').replace(/\s+/g, ' ').trim();
       var label = String(h.getAttribute('aria-label') || '').trim();
       var said = shown && shown.length <= 40 ? shown : ownName(h);
       if (!said) return null;
-      var tip = h.dataset.tipTouch || h.dataset.tip || h.getAttribute('title') || (label !== said ? label : '');
-      var say = tip && saysMore(tip, said) ? tip : 'Rouh has no explanation of this one yet.';
-      return { key: 'own:' + said.slice(0, 60), e: { name: said, say: say }, el: h };
+      var tip = h.dataset.firstTip || h.dataset.tipTouch || h.dataset.tip || h.getAttribute('title') || (label !== said ? label : '');
+      return { key: 'own:' + said.slice(0, 60), e: { name: said, say: fallback(h, said, tip) }, el: h, gap: true };
     }
     // Words that are read, not pressed, are the browser's: selecting them, looking them up.
     if (h.matches('p, li, td, pre, code, blockquote, label')) return null;
   }
   return null;
+}
+/* No entry of its own: never "no explanation" (the owner, 15 December 2026: "it said there is no
+   explanation for this ... make sure none are empty like that"). What the control says of itself, what it
+   is part of, and where to ask; the gap is told to the server, so the owner sees it on Help texts. The
+   landing's screen check (`audit` below, `tools/design/record.py screens`) fails on any such control. */
+/** @param {HTMLElement} h @param {string} said @param {string} tip */
+function fallback(h, said, tip) {
+  var parts = [];
+  var kind = h.matches('a') ? 'link' : h.matches('[role="tab"]') ? 'tab' : h.matches('summary') ? 'section that opens and closes'
+    : h.matches('[role="menuitem"]') ? 'choice in a menu' : h.matches('[role="switch"], [aria-pressed]') ? 'switch' : 'button';
+  if (tip && saysMore(tip, said)) parts.push(sentence(tip));
+  else parts.push('A ' + kind + ' that reads "' + said + '"' + (tip && tip !== said ? ' (' + tip + ')' : '') + '.');
+  var inside = partOf(h);
+  if (inside) parts.push('It is part of ' + inside.name + ': ' + sentence(lineOf(inside)));
+  parts.push('Ask Rouh in the chat what "' + said + '" does here, and it will tell you.');
+  return parts.join(' ');
+}
+/** @param {string} t */
+function sentence(t) {
+  var s = String(t || '').trim();
+  if (!s) return s;
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  return /[.!?]$/.test(s) ? s : s + '.';
+}
+/** The nearest thing around a control that has an entry of its own. @param {HTMLElement} h @returns {HoldEntry | null} */
+function partOf(h) {
+  for (var n = h.parentElement; n && n !== document.body; n = n.parentElement) {
+    var key = (n.id && BY_ID[n.id]) || (n.dataset && n.dataset.help) || '';
+    if (!key) {
+      for (var j = 0; j < BY_SEL.length; j++) {
+        try { if (n.matches(BY_SEL[j].sel)) { key = BY_SEL[j].key; break; } } catch (err) { /* skipped */ }
+      }
+    }
+    if (key && S.entries[key]) return S.entries[key];
+  }
+  return null;
+}
+/** A selector a person writing its entry can use: its id, or its tag and classes, and where it sits.
+    @param {HTMLElement} h */
+function pathOf(h) {
+  /** @param {Element} n */
+  var one = function (n) {
+    if (n.id) return '#' + n.id;
+    var cls = typeof n.className === 'string' ? n.className.trim().split(/\s+/).filter(function (c) { return c && !/^(on|open|active|busy|hidden|copied|done|go)$/.test(c); }).slice(0, 3) : [];
+    var data = ['act', 'kind', 'view', 'tab', 'nav', 'go', 'what', 'mode'].filter(function (d) { return n.getAttribute('data-' + d); })
+      .map(function (d) { return '[data-' + d + '="' + n.getAttribute('data-' + d) + '"]'; }).slice(0, 1);
+    return n.tagName.toLowerCase() + cls.map(function (c) { return '.' + c; }).join('') + data.join('');
+  };
+  var me = one(h);
+  if (h.id) return me;
+  for (var n = h.parentElement, i = 0; n && n !== document.body && i < 8; n = n.parentElement, i++) {
+    if (n.id) return '#' + n.id + ' ' + me;
+  }
+  return me;
+}
+/** Whether a node is drawn on the screen now. @param {Element} n */
+function drawn(n) {
+  return !!(n instanceof HTMLElement && n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden');
+}
+/** Every control on the page now that a hold, a long click, a resting pointer or ? would explain with no
+    entry of its own: what the landing's screen check fails on (`tools/design/record.py`, `CHECK_JS`).
+    `all` also lists ones not drawn at the moment. @param {boolean} [all] */
+function audit(all) {
+  if (!S.on) return [];
+  var out = /** @type {{name: string, at: string, tip: string, shown: boolean}[]} */ ([]);
+  var seen = /** @type {Record<string, boolean>} */ ({});
+  document.querySelectorAll(CONTROL + ', [data-help]').forEach(function (node) {
+    var n = /** @type {HTMLElement} */ (node);
+    // What is read rather than pressed: a link in a message, a page's own words.
+    if (n.closest(MINE + ', ' + CONTENT)) return;
+    var shown = drawn(n);
+    if (!shown && !all) return;
+    // Never seen or pressed by a person, with why (`aside` in rouh/hold_help.json).
+    if (S.aside.some(function (sel) { try { return n.matches(sel); } catch (err) { return false; } })) return;
+    var hit = hitOf(n, true);
+    if (!hit || !hit.gap || hit.el !== n) return;
+    var at = pathOf(n);
+    if (seen[at + '|' + hit.e.name]) return;
+    seen[at + '|' + hit.e.name] = true;
+    out.push({ name: hit.e.name, at: at, tip: n.getAttribute('title') || n.getAttribute('aria-label') || '', shown: shown });
+  });
+  return out;
 }
 /** Whether a control's own label says more than its name: "Settings, You" for You does not, so it is not
     shown as if it were an explanation. @param {string} tip @param {string} name */
@@ -253,6 +346,19 @@ function show(hit, byKey) {
   OPEN.back = byKey ? hit.el : null;
   if (byKey) /** @type {HTMLElement} */ ($('hlClose')).focus({ preventScroll: true });
   if (hit.key !== 'practice-card') held(hit.key);
+  if (hit.gap) gapTold(hit);
+}
+/* A control with no entry, held: told once a visit, so the owner sees it on Help texts. @param {Hit} hit */
+var GAPS_TOLD = /** @type {Record<string, boolean>} */ ({});
+function gapTold(hit) {
+  var at = pathOf(hit.el);
+  if (GAPS_TOLD[at]) return;
+  GAPS_TOLD[at] = true;
+  fetch('/api/hold-help', { method: 'POST', credentials: 'same-origin', keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ act: 'gap', key: hit.key, day: today(),
+                           gap: { name: hit.e.name, at: at, page: location.pathname } }) })
+    .catch(function () { /* told next time */ });
 }
 
 /** Beside the thing at a desk, above it when it is low on the screen; just above the message box on a
@@ -779,6 +885,7 @@ function holdHelpOn() { return S.on; }
 window.RouhHoldHelp = {
   on: S.on,
   explain: function (/** @type {Element} */ t) { var hit = hitOf(t, true); if (hit) show(hit, true); },
+  audit: audit,
   /* The owner's own words from Help texts (`helptextspage.js`), on the cards of this page at once;
      every other page reads them from the server when it opens. */
   words: function (/** @type {string} */ key, /** @type {{say?: string, line?: string}} */ got) {

@@ -3,7 +3,8 @@
 ``POST /api/hold-help`` ``{act, key, day}``: something held (`held`, its registry key), its Guide link
 followed (`guide`), Help opened (`help_opened`), the practice button held (`practised`), a reminder
 shown (`reminded`) or closed (`reminder_closed`), the hint for someone who seems lost (`lost`), or ?
-pressed (`explain`). `day` is the person's own date. Answers with what the page needs to know now.
+pressed (`explain`), or a control with no entry of its own held (`gap`, with `gap` = {name, at, page}).
+`day` is the person's own date. Answers with what the page needs to know now.
 
 Help texts, at /anatomy/behaviour/help-texts (`helptextspage.js`): ``GET /api/hold-help/texts`` every
 entry grouped, with Rouh's words and the owner's own; ``POST`` ``{key, field, words, how}`` the owner's
@@ -33,7 +34,8 @@ async def act(request: HttpRequest):
         return refuse("sign in", 401)
     body = body_of(request)
     got = await sync_to_async(hold_help.act)(me, str(body.get("act") or ""), str(body.get("key") or ""),
-                                             str(body.get("day") or ""))
+                                             str(body.get("day") or ""),
+                                             body.get("gap") if isinstance(body.get("gap"), dict) else None)
     if got is None:
         return refuse("That is not known here, or hold for help is switched off.", 404)
     return answer(got)

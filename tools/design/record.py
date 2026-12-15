@@ -26,7 +26,8 @@ the full tier critic rounds until no blocker is left. This tool writes what was 
 the standard library. It checks the real screens, signed in, with the same faults as the skill's
 `shoot.mjs`, which checks only files: sideways scrolling, text cut off at its box's edge, a fixed
 panel covering the page, a page that draws almost nothing, script errors, broken images,
-requests to other sites, and a red dot that leads nowhere (`RouhDots.audit()`, red dots are breadcrumbs). Each fault blocks the landing until it is fixed and the check is run again.
+requests to other sites, a red dot that leads nowhere (`RouhDots.audit()`, red dots are breadcrumbs), and a
+control that a hold for help would explain with no entry of its own (`RouhHoldHelp.audit()`). Each fault blocks the landing until it is fixed and the check is run again.
 """
 from __future__ import annotations
 
@@ -98,6 +99,9 @@ CHECK_JS = r"""() => {
     // Red dots are breadcrumbs (Petar, 15 December 2026): a red mark whose place shows no red
     // mark inside it is a dead end (`dotsAudit` in rouh/static/app/navgroups.js).
     dots: (window.RouhDots && window.RouhDots.audit) ? window.RouhDots.audit() : [],
+    // Hold for help (Petar, 15 December 2026: "make sure none are empty like that"): a control on the
+    // screen that a hold would explain with no entry of its own in rouh/hold_help.json.
+    holds: (window.RouhHoldHelp && window.RouhHoldHelp.audit) ? window.RouhHoldHelp.audit().map(g => g.at + ' "' + g.name + '"') : [],
   };
 }"""
 
@@ -274,6 +278,9 @@ def cmd_screens(a) -> int:
                         faults.append("fixed panel over the page: " + " | ".join(got["covers"]))
                     if got.get("dots"):
                         faults.append("red dot that leads nowhere: " + " | ".join(got["dots"][:4]))
+                    if got.get("holds"):
+                        faults.append(f"held for help with no explanation of its own ({len(got['holds'])}; add each to "
+                                      "rouh/hold_help.json): " + " | ".join(got["holds"][:6]))
                     total += len(faults)
                     results.setdefault(path, {})[f"{scheme}-{size}"] = {"faults": faults, "shot": str(shot.relative_to(ROOT))}
                     print(f"{'FAIL' if faults else 'ok  '} {path} {scheme} {size} ({w} px) -> {shot.relative_to(ROOT)}"
