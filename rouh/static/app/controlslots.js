@@ -26,7 +26,7 @@ import { JOBVIEW, runsKnown, runStopped, runWantsLook, taskRecs } from 'app/task
 import { OBJ, tasksFrame, threadName } from 'app/runs.js';
 import { sbSet, sidebarDone } from 'app/controls.js';
 import { navGroupShow } from 'app/navgroups.js';
-import { runFinished, runStage } from 'app/build_wait.js';
+import { runCard, runStage } from 'app/build_wait.js';
 
 var API = '/api/control/slots';
 var COLOURS = ['blue', 'sky', 'cyan', 'teal', 'indigo', 'violet', 'magenta', 'rose', 'red', 'orange',
@@ -120,13 +120,12 @@ function chatRun(chatId) {
   return best;
 }
 
-/** Whether something a task holds is going: a run under it, or under one of its chats, or one of
-    its chats being answered, or a run one of its chats started. The run's id when it is a run,
-    "-" when only a chat is being answered, "" when nothing is going. @returns {string} */
-function taskWorking(ids) {
+/** Whether a run's owner (`owned_by`) is one of these tasks, or a chat filed under one of them.
+    @param {string[]} ids @returns {(owned: any) => boolean} */
+function taskOwns(ids) {
   var mine = Object.create(null);
   ids.forEach(function (id) { mine[id] = true; });
-  function ownedHere(owned) {
+  return function (owned) {
     if (!owned) return false;
     if (owned.type === 'task') return !!mine[owned.id];
     if (owned.type === 'chat') {
@@ -134,7 +133,14 @@ function taskWorking(ids) {
       return !!(chat && chat.owned_by && chat.owned_by.type === 'task' && mine[chat.owned_by.id]);
     }
     return false;
-  }
+  };
+}
+
+/** Whether something a task holds is going: a run under it, or under one of its chats, or one of
+    its chats being answered, or a run one of its chats started. The run's id when it is a run,
+    "-" when only a chat is being answered, "" when nothing is going. @returns {string} */
+function taskWorking(ids) {
+  var ownedHere = taskOwns(ids);
   for (var k in taskRecs) {
     var rec = taskRecs[k];
     if (rec && !runStopped(rec) && (ownedHere(rec.owned_by)
@@ -142,33 +148,35 @@ function taskWorking(ids) {
   }
   var answering = (CHATS && CHATS.answering) || [];
   for (var i = 0; i < answering.length; i++) {
-    var c = chatById(answering[i]);
-    if (c && c.owned_by && c.owned_by.type === 'task' && mine[c.owned_by.id]) return '-';
+    if (ownedHere({ type: 'chat', id: answering[i] })) return '-';
   }
   return '';
 }
 
-/** Whether the newest run this chat started has finished well, by the same rule as its card in the
-    chat (`runFinished`): a run of the one program ends `idle`, which counted as quiet here until 13
-    December 2026. @param {string} chatId */
-function chatRunDone(chatId) {
-  var best = null, at = '';
+/** The newest run this chat started, whatever it is doing now, by its id; "" for none. Its card is
+    the last one in the chat, so its line here says what that card says (`runCard`).
+    @param {string} chatId */
+function chatNewest(chatId) {
+  var best = '', at = '';
+  if (!chatId) return best;
   for (var k in taskRecs) {
     var rec = taskRecs[k];
-    if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = rec; at = String(rec.created_at || ''); }
+    if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = k; at = String(rec.created_at || ''); }
   }
-  return runFinished(best);
+  return best;
 }
 
-/** Whether the newest run this chat started is asking him something: its card says "Waiting for
-    you", so its line here is his turn too. @param {string} chatId */
-function chatRunAsking(chatId) {
-  var best = null, at = '';
+/** The newest run under a task or one of its steps, or started from one of their chats, whatever
+    it is doing now; "" for none. @param {string[]} ids */
+function taskNewest(ids) {
+  var best = '', at = '';
+  var here = taskOwns(ids);
   for (var k in taskRecs) {
     var rec = taskRecs[k];
-    if (rec && rec.chat === chatId && String(rec.created_at || '') >= at) { best = rec; at = String(rec.created_at || ''); }
+    if (rec && (here(rec.owned_by) || (rec.chat && here({ type: 'chat', id: rec.chat })))
+        && String(rec.created_at || '') >= at) { best = k; at = String(rec.created_at || ''); }
   }
-  return !!best && String(best.status || '') === 'waiting';
+  return best;
 }
 
 /** Whether a task, or a step under it, asks something of him: a question not yet answered or
@@ -187,7 +195,9 @@ function taskTurn(ids) {
 /** What a chat, run or task is doing now, from what the page already holds.
     @param {{kind: string, ref: string, title: string}} item */
 function itemNow(item) {
-  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, address: '', run: '' };
+  // `stopped`: the run whose card says Stopped, in red, when the newest run here ended that way and
+  // nothing here is going; "" otherwise.
+  var out = { title: item.title || '', turn: false, working: false, ended: false, done: false, stopped: '', address: '', run: '' };
   if (item.kind === 'task') {
     var row = taskRow(item.ref);
     if (row) {
@@ -199,6 +209,10 @@ function itemNow(item) {
       if (going && going !== '-') out.run = going;
       out.ended = row.state === 'done' && !out.turn && !out.working;
       out.done = row.state === 'done';
+      // A task he has closed is over, whatever its last run did.
+      var last = !out.working && !out.done ? taskNewest(ids) : '';
+      var lastCard = last ? runCard(last) : null;
+      if (lastCard && lastCard.how === 'stopped') out.stopped = last;
       out.address = taskAddress(row.folder);
     } else {
       // Not among the tasks yet (the list has not come), or gone: its page by the folder the
@@ -215,16 +229,23 @@ function itemNow(item) {
     else if (CHATS && CHATS.listed) out.ended = true;
     out.run = chatRun(item.ref);
     out.working = !!(CHATS && CHATS.answering && CHATS.answering.indexOf(item.ref) >= 0) || !!out.run;
-    out.turn = !!(chat && chat.unread && chat.id !== CHATS.active) || chatRunAsking(item.ref);
-    out.done = !out.working && chatRunDone(item.ref);
+    var newest = chatNewest(item.ref), card = newest ? runCard(newest) : null;
+    var how = card ? card.how : '';
+    out.turn = !!(chat && chat.unread && chat.id !== CHATS.active) || how === 'asking';
+    out.done = !out.working && how === 'finished';
+    if (!out.working && how === 'stopped') out.stopped = newest;
     out.address = '/chat/' + encodeURIComponent(item.ref);
   } else {
     var rec = taskRecs[item.ref];
     if (rec) {
+      var runNow = runCard(item.ref);
       out.title = rec.title || out.title;
-      out.working = !runStopped(rec);
-      out.turn = !out.working && runWantsLook(rec);
-      out.done = !out.working && runFinished(rec);
+      out.working = !!runNow && runNow.how === 'going';
+      out.done = !!runNow && runNow.how === 'finished';
+      // Finished is green, as on its card, opened or not; one that stopped is red, below.
+      // Asking is his turn for as long as it asks, as its card says "Waiting for you", seen or not.
+      out.turn = !!runNow && runNow.how === 'asking' || (!out.working && !out.done && runWantsLook(rec));
+      if (runNow && runNow.how === 'stopped') out.stopped = item.ref;
       if (out.working) out.run = item.ref;
     } else if (runsKnown()) {
       out.ended = true;
@@ -244,12 +265,15 @@ function bareTitle(title) {
 /** A slot's state and its words. @param {import('./protocol').ControlSlot} slot */
 function slotNow(slot) {
   var items = (slot.items || []).map(function (it) { return { it: it, now: itemNow(it) }; });
-  var turn = items.filter(function (x) { return x.now.turn; }).length;
+  var turn = items.filter(function (x) { return x.now.turn || x.now.stopped; }).length;
+  var stopped = items.filter(function (x) { return x.now.stopped; }).length;
   var working = items.filter(function (x) { return x.now.working; }).length;
   var ended = items.length > 0 && items.every(function (x) { return x.now.ended; });
-  var state = turn ? 'turn' : working ? 'working' : 'quiet';
+  // Stopped goes before your turn: it is the red of the run's own card, and it needs him too.
+  var state = stopped ? 'stopped' : turn ? 'turn' : working ? 'working' : 'quiet';
   var said;
   if (ended) said = 'ended';
+  else if (stopped) said = items.length > 1 ? stopped + ' of ' + items.length + ' stopped' : 'stopped';
   else if (turn) said = items.length > 1 ? turn + ' of ' + items.length + ' need you' : 'your turn';
   else if (working) said = 'Rouh working';
   else {
@@ -283,7 +307,16 @@ function slotNow(slot) {
       if (got && (!stage || got.n > stage.n)) stage = got;
     });
   }
-  return { items: items, state: state, said: items.length ? said : 'empty', count: turn, ended: ended, stage: stage,
+  // The word the row shows beside its name.
+  var flag = '';
+  if (ended) flag = '';
+  // One word for one state, the headline word of the run's card; where it stopped is the red of its
+  // stage line (trial 1555: "Stopped" and "Stopped at Changing" read as two states).
+  else if (stopped) flag = items.length > 1 ? stopped + ' stopped' : 'Stopped';
+  else if (turn) flag = items.length > 1 ? turn + ' need you' : 'Needs you';
+  else if (working) flag = 'Working';
+  else if (!working && items.length && items.every(function (x) { return x.now.done; })) flag = 'Done';
+  return { items: items, state: state, said: items.length ? said : 'empty', count: turn, stopped: stopped, flag: flag, ended: ended, stage: stage,
            name: slot.word || suggested || 'Empty slot', title: first, under: under, others: others, face: face };
 }
 
@@ -375,6 +408,13 @@ function slotWords(now) {
   var words = el('span', 'crr-words');
   words.appendChild(el('span', 'crr-name', now.name || ''));
   var sub = el('span', 'crr-said');
+  // The state in a word, never in colour alone, as the run's card says it: "Stopped at Changing",
+  // "Needs you", "Done" (trial 1552: only Stopped had a word, and where it stopped was hidden).
+  if (now.flag) {
+    sub.setAttribute('data-state', now.state === 'quiet' ? 'done' : now.state);
+    if (now.state === 'working') sub.removeAttribute('data-state');
+    sub.appendChild(el('span', 'crr-said-flag', now.flag));
+  }
   if (now.face) sub.appendChild(el('span', 'crr-said-face', now.face));
   sub.appendChild(el('span', 'crr-said-name', now.under || ''));
   if (now.others) sub.appendChild(el('span', 'crr-said-more', now.others));
@@ -401,6 +441,11 @@ var LINES_MAX = 6;
 /** What one thing's line says. @param {ReturnType<typeof itemNow>} n */
 function lineOf(n) {
   var stage = n.working && n.run ? runStage(n.run) : null;
+  if (n.stopped) {
+    // Red where its card's stages are red: the ones it got through, and the one it stopped at.
+    var card = runCard(n.stopped), at = card ? Math.max(card.stage, 1) : 1;
+    return { how: 'stopped', n: at, at: card && card.name || '', said: 'stopped' + (card && card.name ? ' at ' + card.name : '') };
+  }
   if (n.turn) return { how: 'turn', n: 4, said: 'needs you' };
   if (n.done) return { how: 'done', n: 4, said: 'done' };
   if (n.working) return { how: 'going', n: stage ? stage.n : 1, said: stage ? stage.name + ', step ' + stage.n + ' of 4' : 'working' };
@@ -415,7 +460,7 @@ function stageLine(n) {
   for (var i = 1; i <= 4; i++) {
     var seg = el('i');
     seg.setAttribute('aria-hidden', 'true');
-    if (i < got.n || (got.how !== 'going' && i <= got.n)) seg.className = 'on';
+    if (i < got.n || (got.how !== 'going' && got.how !== 'stopped' && i <= got.n)) seg.className = 'on';
     else if (i === got.n) seg.className = 'now';
     line.appendChild(seg);
   }
@@ -432,7 +477,7 @@ function dot(state, label) {
 }
 
 function stateWord(state) {
-  return state === 'turn' ? 'your turn' : state === 'working' ? 'working' : 'quiet';
+  return state === 'stopped' ? 'stopped' : state === 'turn' ? 'your turn' : state === 'working' ? 'working' : 'quiet';
 }
 
 function signature() {
@@ -637,7 +682,7 @@ function drawColumn() {
   var turns = 0, working = 0;
   ROOM.slots.forEach(function (slot, n) {
     var now = slotNow(slot);
-    if (now.state === 'turn') turns++;
+    if (now.state === 'turn' || now.state === 'stopped') turns++;
     else if (now.state === 'working') working++;
     var li = el('li', 'crr-slot');
     li.setAttribute('data-id', String(slot.id));
@@ -716,7 +761,7 @@ function boxCount(turns, working) {
     badge.textContent = n ? String(n) : '';
     badge.classList.toggle('urgent', !!turns);
   }
-  if (tab) tab.setAttribute('aria-label', 'Active' + (turns ? ', ' + turns + ' your turn'
+  if (tab) tab.setAttribute('aria-label', 'Active' + (turns ? ', ' + turns + ' need you'
     : working ? ', ' + working + ' working' : ''));
 }
 
@@ -730,7 +775,7 @@ function moreBelow() {
     var r = li.getBoundingClientRect();
     if (r.top + r.height / 2 > box.bottom) {
       hidden++;
-      if (li.getAttribute('data-state') === 'turn') turn++;
+      if (/^(turn|stopped)$/.test(li.getAttribute('data-state') || '')) turn++;
     }
   });
   more.hidden = !hidden;
@@ -787,7 +832,7 @@ function stripMore() {
     var r = b.getBoundingClientRect();
     if (r.bottom > box.bottom - 34 || r.top < box.top) {
       hidden++;
-      if (b.getAttribute('data-state') === 'turn') turn++;
+      if (/^(turn|stopped)$/.test(b.getAttribute('data-state') || '')) turn++;
     }
   });
   if (!hidden) return;
@@ -855,6 +900,7 @@ function tabIcon(slot, state) {
       g.beginPath();
       g.arc(52, 12, 8, 0, Math.PI * 2);
       if (state === 'turn') { g.fillStyle = '#f2b45e'; g.fill(); }
+      else if (state === 'stopped') { g.fillStyle = '#ff7a70'; g.fill(); }
       else { g.lineWidth = 4; g.strokeStyle = '#57d9a3'; g.stroke(); }
     }
     ICONS[key] = c.toDataURL('image/png');

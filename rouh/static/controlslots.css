@@ -154,6 +154,12 @@
 .crr-said-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crr-said-more { flex: 0 0 auto; white-space: nowrap; }
 .crr-said[data-state="turn"] { color: var(--warn); }
+/* A run that stopped before it finished: "Stopped" in words and in the red of the run's own card. */
+.crr-said-flag { flex: 0 0 auto; font-weight: 650; color: var(--text); }
+.crr-said[data-state="stopped"] .crr-said-flag { color: var(--bad); }
+.crr-said[data-state="turn"] .crr-said-flag { color: var(--warn); }
+.crr-said[data-state="done"] .crr-said-flag { color: var(--good); }
+:is(.crr-said[data-state="stopped"], .crr-said[data-state="turn"], .crr-said[data-state="done"]) :is(.crr-said-name, .crr-said-more) { color: var(--dim); }
 .crr-said[data-state="ended"] { color: var(--dimmer); font-style: italic; }
 /* On the right of a row, no circle: one thin line of the run card's four stages for each thing in the
    group, stacked, six at most in the row's height (Petar, 13 December 2026). Yellow needs him, green
@@ -168,6 +174,8 @@
 .crr-line[data-how="going"] i.now { background: var(--accent); animation: crr-now 1.4s ease-in-out infinite; }
 .crr-line[data-how="turn"] i { background: var(--warn); }
 .crr-line[data-how="done"] i { background: var(--good); }
+.crr-line[data-how="stopped"] i.on { background: var(--bad); opacity: .45; }
+.crr-line[data-how="stopped"] i.now { background: var(--bad); }
 @keyframes crr-now { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .crr-line[data-how="going"] i.now { animation: none; } }
 .crr-sub-open > .crr-line { flex: 0 0 auto; }
@@ -178,6 +186,7 @@
   border: 1.6px solid var(--dimmer);
 }
 .crr-dot[data-state="turn"] { background: var(--warn); border-color: var(--warn); }
+.crr-dot[data-state="stopped"] { background: var(--bad); border-color: var(--bad); }
 .crr-dot[data-state="working"] {
   border-color: var(--good); border-right-color: transparent;
   animation: crr-turning 1.1s linear infinite;
@@ -472,6 +481,7 @@
   }
   .crr-said > span { display: inline; white-space: normal; }
   .crr-said-face { margin-right: 4px; }
+  .crr-said-flag { margin-right: 6px; }
   .crr-said-more { margin-left: 4px; white-space: nowrap; }
   .crr-open { gap: 7px; }
 }

@@ -14,7 +14,7 @@
  * to see it. Nothing is kept: the stage reached is read again from the run.
  */
 import { el } from 'app/helpers.js';
-import { taskRecs } from 'app/tasks.js';
+import { taskRecs, runStopped } from 'app/tasks.js';
 
 var STYLE = [
   '.tools .build-wait { flex: 1 1 100%; max-width: 520px; display: grid; gap: 8px; padding: 10px 12px;',
@@ -133,6 +133,41 @@ export function runFinished(rec, tool) {
   return !(rec.landed === false && (tool === 'improve_myself' || rec.kind === 'mutation'));
 }
 
+/** What a run's card says it is, worked out once, here, for the card under the chat's line and for
+ * the Active list's row (`app/controlslots.js`), so the two can never say different things. Petar,
+ * 15 December 2026, of a run its card called "Stopped after 13 min" in red, ended for holding too
+ * much memory, while its row in Active sat grey and quiet: "Can you make sure those are in sync?"
+ * - `how`: "finished" (over and it went well, `runFinished`), "stopped" (over any other way: failed,
+ *   died, stopped, at its prompt with nothing it changed kept), "asking" (waiting for him), or
+ *   "going" (queued, starting, working, going live);
+ * - `stage`: the furthest of the four stages it reached, 0 to 4; for a stopped run, where it stopped;
+ * - `unchanged`: over, and none of its work reached its target.
+ * null for a run this page has no record of. @param {string} id @param {string} [tool] */
+export function runCard(id, tool) {
+  var rec = taskRecs[id];
+  if (!rec) return null;
+  var status = String(rec.status || 'starting');
+  var over = status === 'done' || status === 'idle' || status === 'reaped';
+  var finished = runFinished(rec, tool);
+  var asking = status === 'waiting';
+  // Over, and none of its work reached its target (`landed`, the program's word, `runs.task_row`).
+  // A run that changes Rouh is then stopped, whatever its exit said: run 3fd049d1 (5 December 2026)
+  // ended 90 seconds in, saved nothing, and this card said "Finished" with all four stages ticked.
+  // Any status that is not going, finished or asking is stopped: "killed" read as "Working" here
+  // until 15 December 2026, because only failed and lost were named.
+  var stopped = !finished && !asking && runStopped(rec);
+  var unchanged = (over || stopped) && rec.landed === false;
+  var stage = Math.max(reached[id] || 0, stageOf(String(rec.detail || ''), status));
+  // A run that is working has at least begun reading: its card never says it is going with none
+  // of its four stages lit.
+  if (!stage && (status === 'running' || status === 'waiting')) stage = 1;
+  keep(id, stage);
+  // Nothing it did was kept, so no stage past reading was done, whatever its last line said.
+  if (unchanged) stage = 1;
+  return { how: finished ? 'finished' : stopped ? 'stopped' : asking ? 'asking' : 'going',
+           stage: stage, name: STAGES[stage - 1] || '', unchanged: unchanged, status: status };
+}
+
 /** @param {number} ms */
 function took(ms) {
   var m = Math.floor(Math.max(0, ms) / 60000);
@@ -183,23 +218,14 @@ function draw(box, id, tool, named) {
     box.appendChild(top);
     return;
   }
-  var status = String(rec.status || 'starting');
+  var card = /** @type {NonNullable<ReturnType<typeof runCard>>} */ (runCard(id, tool));
+  var status = card.status;
   var detail = String(rec.detail || '');
-  var over = status === 'done' || status === 'idle' || status === 'reaped';
-  // Over, and none of its work reached its target (`landed`, the program's word, `runs.task_row`).
-  // A run that changes Rouh is then stopped, whatever its exit said: run 3fd049d1 (5 December 2026)
-  // ended 90 seconds in, saved nothing, and this card said "Finished" with all four stages ticked.
-  var finished = runFinished(rec, tool);
-  var stopped = status === 'failed' || status === 'lost' || (over && !finished);
-  var unchanged = (over || stopped) && rec.landed === false;
-  var asking = status === 'waiting';
-  var stage = Math.max(reached[id] || 0, stageOf(detail, status));
-  // A run that is working has at least begun reading: its card never says it is going with none
-  // of its four stages lit.
-  if (!stage && (status === 'running' || status === 'waiting')) stage = 1;
-  keep(id, stage);
-  // Nothing it did was kept, so no stage past reading was done, whatever its last line said.
-  if (unchanged) stage = 1;
+  var finished = card.how === 'finished';
+  var stopped = card.how === 'stopped';
+  var unchanged = card.unchanged;
+  var asking = card.how === 'asking';
+  var stage = card.stage;
   var word = finished ? 'Finished' : stopped ? 'Stopped' : asking ? 'Waiting for you'
     : status === 'saving' ? 'Going live'
     : status === 'queued' || (status === 'starting' && /^Queued/.test(detail)) ? 'Waiting its turn'
