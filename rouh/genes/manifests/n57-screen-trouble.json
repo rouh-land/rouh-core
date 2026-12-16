@@ -14,6 +14,7 @@
   "icon": "<path d=\"M12 3l9 16H3z\"/><path d=\"M12 10v4\"/><path d=\"M12 17h.01\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-28",
   "switch": "screen_trouble",
   "signals": {
     "events": {

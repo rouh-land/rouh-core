@@ -21,6 +21,7 @@
   "icon": "<path d=\"M7 3c0 6 10 6 10 12s-10 3-10 6\"/><path d=\"M17 3c0 6-10 6-10 12s10 3 10 6\"/><path d=\"M8.5 7h7M8.5 17h7\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "none",
     "opens": "address"

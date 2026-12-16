@@ -22,6 +22,7 @@
     "email"
   ],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "list",
     "order": 5,

@@ -54,7 +54,14 @@ From it come:
 
 1. **A new gene ships its manifest.** A page, a destination, a place on the canvas, a Settings group: one gene manifest in `rouh/genes/manifests/`, named by its id.
 2. **It never adds a hard-coded navigation link.** Not in `index.html`, not in a template, not from a script. If it belongs in the navigation, its manifest says `"place": "list"` and the group it belongs in, and the link appears.
-3. **A new gene starts as a lab.** `"maturity": "lab"` marks it with a small LAB tag and lists it last in its group. When the owner accepts it, the same commit that says so changes it to `"accepted"`. What the nightly feature run builds are genes in the lab, behind their switch (`"switch"`), off until the owner keeps each in Mutations (EVOLUTION.md).
+3. **A new gene starts as a lab, and says where it came from.** `"maturity": "lab"` with `"origin"` (Petar, 16 December 2026, task 232, W4: "people get immediately the features I requested and wait for trials to time out, which should make them automatically accepted"):
+   - `"origin": "requested"`: the Creator Rouh's owner asked for it (improve_myself, a chat, feedback, a mutation request, a draft grown, a gene chosen from the Gene Pool). It has no trial: it is accepted on every Rouh, on, from the release that carries it, with no LAB tag.
+   - `"origin": "evolved"` with `"trial_since": "YYYY-MM-DD"`: Rouh made it by itself (a nightly run, gene therapy, its own idea). It is on trial on the Creator Rouh alone, off on every other Rouh (`genes.trial_switch`, `rouh/switches.py`), and accepted by itself `genes.TRIAL_TIMEOUT_DAYS` (14) days later, with no click from anyone; from then it is on in every Rouh like any accepted gene. The owner can still reject it, before or after (`reject_gene`, Reject in Mutations), which takes its code out.
+   - `"held_back"`: one line, on a self-evolved gene the Creator Rouh has off (its trial failed it before 16 December 2026, or a person turned it off): it stays the Creator Rouh's alone and is not accepted by the clock.
+   - A switch Rouh wrote off on another Rouh while the gene was the Creator Rouh's alone is turned on once when it no longer is; one a person turned is left. The check refuses a lab manifest with no `origin`, and an evolved one with no `trial_since`.
+   - `"maturity": "accepted"` is still written when the owner keeps a gene; it means the same as a trial that ended.
+
+   **Replaced (16 December 2026, by the item above):** When the owner accepts it, the same commit that says so changes it to `"accepted"`. What the nightly feature run builds are genes in the lab, behind their switch (`"switch"`), off until the owner keeps each in Mutations (EVOLUTION.md).
 4. **Check it**: `python3 -m rouh.genes`. `land.sh` runs it (`rouh/buildchecks.py`, `genes`) before it pushes work that touches the registry, the page's markup or its script, and will not land work that breaks the contract.
 
 ## The groups
@@ -146,6 +153,9 @@ Waiting tasks and the inbox are not links of their own: Decisions is where every
 | `icon` | The inside of a 24 by 24 line drawing: `path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `ellipse`, nothing else. |
 | `attaches_to` | What it may later be a tab on: any of `task`, `step`, `person`, `meeting`, `email`, or `[]` for none. Declared now; nothing draws those tabs yet. |
 | `maturity` | `lab` or `accepted`. |
+| `origin` | `requested` (the owner asked for it: no trial, on everywhere) or `evolved` (Rouh made it: on trial on the Creator Rouh alone). Required on a lab gene. |
+| `trial_since` | `YYYY-MM-DD`, the day a self-evolved gene's trial began; 14 days later it is accepted by itself. |
+| `held_back` | Optional, one line: a self-evolved gene the Creator Rouh has off, kept off on every other Rouh. |
 | `switch` | Optional: the feature switch (`rouh/switches.py`) it is behind. While it is off for an organisation, the gene is not in its navigation or its Search. |
 | `creator_only` | Optional, `true`: a gene only the Creator Rouh's owner has (Petar, 15 December 2026, of Help texts: "Make this feature available only for me, creator."). It needs a `switch`, which is then creator-only (`switches.creator_only`, off on every other Rouh), and on the Creator Rouh it is there for its owner alone (`switches.on_for`): nobody else has its link, section or Search line, and its own code refuses them. |
 | `anatomy` | Optional: for a section of one of Anatomy's group pages, `{"order": <where it stands on the page>}`, and `"name"` when the section's heading is not the gene's name. Required exactly when `route` is `/anatomy/<group>/<section>`; the section's name must not be a group's, and is unique. |

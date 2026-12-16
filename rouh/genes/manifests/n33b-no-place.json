@@ -14,6 +14,7 @@
   "icon": "<path d=\"M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z\"/><path d=\"M10.2 8.6a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4\"/><path d=\"M12 13.9v.1\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-07",
   "switch": "no_place",
   "signals": {
     "events": {

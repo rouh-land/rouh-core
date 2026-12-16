@@ -27,6 +27,7 @@
   "icon": "<path d=\"M8 3c0 4.5 8 4.5 8 9s-8 4.5-8 9M16 3c0 4.5-8 4.5-8 9s8 4.5 8 9\"/><path d=\"M9.3 5.7h5.4M9.3 9.3h5.4M9.3 18.3h5.4M9.3 14.7h2.2\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "list",
     "order": 20,

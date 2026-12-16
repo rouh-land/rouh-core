@@ -16,6 +16,7 @@
   "icon": "<path d=\"M4 5.5h16v10H9l-5 4z\"/><path d=\"M8.5 9.5l2 1.5-2 1.5M12.5 12.5h3\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "none",
     "opens": "page"

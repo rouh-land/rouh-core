@@ -1470,7 +1470,7 @@ def install_brief(key: str, nd: dict, how: str, words: str, *, night: bool = Fal
     out += [
         "",
         f"1. Build it into Rouh as a new gene: a gene manifest `rouh/genes/manifests/{key}.json` with "
-        f"\"maturity\": \"lab\" and \"switch\": \"{switch}\", registered off, and code that does what the "
+        f"\"maturity\": \"lab\", \"origin\": \"requested\" (‹owner› chose it) and \"switch\": \"{switch}\", registered on, and code that does what the "
         "contract says, no more. Its contract in the manifest must say truthfully what it does and how to "
         "remove it" + (", as made different" if how == "fork" else "") + ". "
         f"Give every file it adds to the gene `{key}` in rouh/genes/owners.json: land.sh refuses a file no "

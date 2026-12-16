@@ -15,6 +15,7 @@
   "icon": "<path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\"/><path d=\"M16 4.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "list",
     "order": 27,

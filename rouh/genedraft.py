@@ -14,9 +14,11 @@ person, in Evolution's Parameters (`evolution_settings.propose`), and it starts 
   version of its contract kept in order (`draft["versions"]`). It is drafted by Rouh's model with the
   tool `gene_draft`, from what the person said, never from a gene someone else wrote.
 * **Growing** it starts a run briefed with the contract the person shaped: it builds the gene behind a
-  switch of its own, registered off, and ends its commit with `Gene: <key>`, so the log shows it Being
-  built, then Off once it lands; Turn it on is accepting it, and Take it out removes it as its contract
-  says (both the log's own).
+  switch of its own, and ends its commit with `Gene: <key>`, so the log shows it Being built, then in
+  Rouh once it lands; Take it out removes it as its contract says (the log's own). Since 16 December 2026
+  (task 232, W4) its switch is registered on and its manifest says `"origin": "requested"`: ‹he› asked for
+  it, so it reaches every Rouh in the next release with no trial (until then it was registered off and
+  Turn it on accepted it).
 * **Leaving it for the night** puts it in the nightly run's brief, which adds it to task 94's
   `ideas.md` as an entry of its own and may pick it like any other idea. Rouh does not write the
   workspace itself: a deploy resets the live workspace to main, and the night's run lands its own.
@@ -223,8 +225,8 @@ def grow_brief(key: str, n) -> str:
         "Its contract, as ‹he› shaped it (‹his› own words, and the brief): " + json.dumps(n.contract, ensure_ascii=False),
         "Why ‹he› wanted it: " + ((n.draft or {}).get("idea") or "the contract says it"),
         "",
-        f"1. Build it as a new gene: a gene manifest `rouh/genes/manifests/{key}.json` with \"maturity\": \"lab\" "
-        f"and \"switch\": \"{switch}\", registered off, whose contract says truthfully what it does and how to "
+        f"1. Build it as a new gene: a gene manifest `rouh/genes/manifests/{key}.json` with \"maturity\": \"lab\", "
+        f"\"origin\": \"requested\" (‹he› asked for it, so it reaches every Rouh with no trial) and \"switch\": \"{switch}\", registered on, whose contract says truthfully what it does and how to "
         "remove it, and code that does what the contract says. "
         f"Give every file it adds to the gene `{key}` in rouh/genes/owners.json: land.sh refuses a file no "
         "gene owns.",

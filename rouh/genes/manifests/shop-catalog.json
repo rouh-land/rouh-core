@@ -22,6 +22,7 @@
   "icon": "<path d=\"M5 8h14l-1.2 11.5H6.2z\"/><path d=\"M9 8V6.5a3 3 0 0 1 6 0V8\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "requested",
   "switch": "shop_catalog",
   "signals": {
     "events": {

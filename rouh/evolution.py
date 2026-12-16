@@ -118,7 +118,7 @@ TRIAL_DAYS = {"daily": 7, "weekly": 7, "monthly": 31, "seasonal": None}
 #: times, I may want to change the evaluation parameters"): the defaults a new trial starts from,
 #: which Parameters changes. What counts is the gene's own use signals, every one of them when a
 #: trial starts (19 October 2026: a real use is never ignored because a box was unticked).
-TRIAL_DEFAULTS = {"days": 7, "needed": 1}
+TRIAL_DEFAULTS = {"days": 14, "needed": 1}
 TRIAL_MOST_DAYS = 90
 NEEDED_MOST = 50
 #: Every trial ends with one result, Passed or Failed, and a reason that says who decided it:
@@ -128,6 +128,8 @@ NEEDED_MOST = 50
 EXTENDED_SAID = "Trial extended: its moment did not come"
 NO_MOMENT_SAID = "Passed: its moment never came, so it was kept"
 UNSEEN_SAID = "Passed: Rouh cannot see its use, so it was kept"
+#: A trial that timed out with no word from him is accepted (Petar, 16 December 2026, task 232, W4).
+TIMED_OUT_SAID = "Passed: its trial ended with no word from you, so it was accepted"
 
 #: Where a gene stands. Since 18 October 2026 a gene is on, on trial, the moment it is built
 #: ("Everything that is produced should be ON by default"), and out of trial it has Passed (on)
@@ -2609,8 +2611,6 @@ def put_trial(who, gene_id, sent: dict) -> dict:
 def settle(who, now: float | None = None) -> list[str]:
     """Genes whose trial is over, each given its one result, Passed or Failed, by its use; and
     the mutation requests and removals that finished. Returns what it said."""
-    from . import switches
-
     m = _models()
     now = now or _now()
     said: list[str] = []
@@ -2624,31 +2624,19 @@ def settle(who, now: float | None = None) -> list[str]:
         ev = evidence(g, g.trial_started_at, now)
         uses = _uses(ev, t["counts"])
         came = moment_came(g, ev)
+        # Petar, 16 December 2026 (task 232, W4): "wait for trials to time out, which should make them
+        # automatically accepted." So a trial that reaches its end is Passed whatever its use: by its use
+        # when it was used, else because it timed out with no word from him. Not liking a gene is his
+        # Reject, at any time, before or after. Until then a trial not used failed and went off
+        # ("Failed: not used ..."), and one whose moment never came ran once more as long.
         if uses >= t["needed"]:
             outcome, state, verdict = "passed", "kept", f"Passed: used {_times(uses)}"
-        elif came is False and not g.extended_at:
-            # Not judged yet: no occasion came to use it. Once more, as long, from where it ended.
-            m.MutationsGene.objects.filter(id=g.id).update(extended_at=end, updated_at=now,
-                                                           verdict=EXTENDED_SAID)
-            record(g, "verdict", detail=f"{EXTENDED_SAID}, so it runs {t['days']} days more.",
-                   data={"line": "extended", "uses": uses})
-            said.append(f"{g.name}: trial extended, its moment did not come.")
-            continue
         elif came is False:
-            # It has cost him nothing, and what is made is on by default.
             outcome, state, verdict = "passed", "kept", NO_MOMENT_SAID
         elif came is None:
             outcome, state, verdict = "passed", "kept", UNSEEN_SAID
         else:
-            # Off, not deleted, and not a rejection: the nights learn nothing against it (only
-            # Reject's reason does that). No notice: it is on its page and in Failed (N1).
-            moments = _moments(ev, t["counts"])
-            outcome, state = "failed", "off_disuse"
-            verdict = (f"Failed: not used when its moment came {_times(moments)}" if moments
-                       else f"Failed: not used in its {_trial_days_in(g, now)[1]} days")
-            if g.switch:
-                switches.set_on(g.switch, False, by="Mutations: failed its trial, not used",
-                                org_id=str(who.org_id))
+            outcome, state, verdict = "passed", "kept", TIMED_OUT_SAID
         m.MutationsGene.objects.filter(id=g.id).update(
             state=state, verdict=verdict, updated_at=now,
             trial={**t, "outcome": outcome, "by": "data", "said": verdict, "ended_at": now, "uses": uses})

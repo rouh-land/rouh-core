@@ -20,6 +20,7 @@
     "email"
   ],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-07",
   "switch": "draft_edits",
   "signals": {
     "events": {

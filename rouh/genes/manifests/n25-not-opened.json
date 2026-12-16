@@ -16,6 +16,7 @@
     "task"
   ],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-07",
   "switch": "not_opened",
   "signals": {
     "events": {

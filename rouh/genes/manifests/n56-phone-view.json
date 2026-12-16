@@ -14,6 +14,7 @@
   "icon": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 18h2\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-27",
   "switch": "phone_view",
   "signals": {
     "events": {

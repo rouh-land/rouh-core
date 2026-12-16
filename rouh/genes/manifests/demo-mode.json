@@ -22,6 +22,7 @@
     "step"
   ],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "none",
     "opens": "address"

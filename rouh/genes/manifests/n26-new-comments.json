@@ -16,6 +16,7 @@
     "task"
   ],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-07", "held_back": "off on the Creator Rouh: its trial failed it, not used",
   "switch": "new_comments",
   "signals": {
     "events": {

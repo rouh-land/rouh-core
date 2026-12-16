@@ -46,6 +46,13 @@ the preset cannot be told (a first start, before the protected core answers), a 
 nobody wrote reads off and nothing is written; the Creator Rouh's preset is stored from its first
 answer on, so it never loses them (until 15 December 2026 a trial switch read on then). A gene every Rouh works through stays on everywhere (`genes.EVERY_ROUH`).
 
+**Asked for, or its trial ended.** Petar, 16 December 2026 (task 232, W4): "people get immediately the
+features I requested and wait for trials to time out, which should make them automatically accepted."
+So only a gene still on trial is the Creator Rouh's alone (`genes.on_trial`): a gene the owner asked for
+(`"origin": "requested"`) never is, and a self-evolved one is accepted by itself `genes.TRIAL_TIMEOUT_DAYS`
+after its `trial_since`. A switch Rouh wrote off while its gene was the Creator Rouh's alone
+(`CREATOR_ONLY_BY`) is turned on once when it no longer is (`ACCEPTED_BY`); one a person turned is left.
+
 **Whose.** A feature is the install's, so a switch is keyed by `org_id`, and every query
 here names it (`AGENTS.md`, "Whose data is it"). A call that names no organisation means
 the one the speaker belongs to, else the install's own (`tenancy.org_now`).
@@ -123,6 +130,8 @@ def on(name: str, org_id: str | None = None) -> bool:
         value = _creator_default(key[0], key[1])
     elif state and by == "registered" and key[1] in _trial():
         value = _trial_written_on(key[0], key[1])
+    elif state is False and by == CREATOR_ONLY_BY and key[1] not in creator_only():
+        value = _no_longer_creator_only(key[0], key[1])
     with _lock:
         _seen[key] = (now, value)
     return value
@@ -234,6 +243,21 @@ def _trial_written_on(org: str, name: str) -> bool:
     except Exception:  # noqa: BLE001 - it still reads off
         log.exception("the switch %s could not be turned off", name)
     return False
+
+
+#: What a switch says once Rouh turned it on again because its gene is no longer the Creator Rouh's alone.
+ACCEPTED_BY = "on by itself: asked for by the owner, or its trial ended"
+
+
+def _no_longer_creator_only(org: str, name: str) -> bool:
+    """A switch Rouh itself wrote off because only the Creator Rouh had its gene (W4, 13 December 2026),
+    whose gene is no longer on trial: the owner asked for it, or its trial timed out and it was accepted
+    (Petar, 16 December 2026). It is turned on once; one a person turned is never touched. Never raises."""
+    try:
+        set_on(name, True, by=ACCEPTED_BY, org_id=org)
+    except Exception:  # noqa: BLE001 - it still reads on
+        log.exception("the switch %s could not be turned on again", name)
+    return True
 
 
 def _creator_default(org: str, name: str) -> bool:

@@ -194,6 +194,16 @@ MOVED: frozenset[str] = frozenset({"models", "birthday", "genes", "trusted-conta
 #: What a gene may later be shown as a tab on. Declared now, drawn later.
 ATTACHES: tuple[str, ...] = ("task", "step", "person", "meeting", "email")
 MATURITY: tuple[str, ...] = ("lab", "accepted")
+#: Where a gene came from (Petar, 16 December 2026, task 232, W4: "people get immediately the features I
+#: requested and wait for trials to time out, which should make them automatically accepted").
+#: `requested`: the Creator Rouh's owner asked for it (improve_myself, a chat, feedback, a mutation request,
+#: a draft he grew); it has no trial and is on in every Rouh from the release that carries it.
+#: `evolved`: Rouh made it by itself (a nightly run, gene therapy, its own idea); it is on trial on the
+#: Creator Rouh alone from `trial_since` and accepted by itself `TRIAL_TIMEOUT_DAYS` later, with no click.
+ORIGINS: tuple[str, ...] = ("requested", "evolved")
+#: How long a self-evolved gene stays on trial before it is accepted by itself (Rouh's pick, 16 December 2026).
+TRIAL_TIMEOUT_DAYS = 14
+DAY = re.compile(r"^20\d\d-[01]\d-[0-3]\d$")
 
 #: Where a gene is reached from.
 #:   list       a link in the navigation, shown while its group's box is picked
@@ -265,7 +275,7 @@ def signal_problems(sig) -> list[str]:
 
 
 KEYS = {"id", "name", "title", "aliases", "group", "route", "icon", "attaches_to", "maturity",
-        "switch", "signals", "nav", "touches", "uses", "anatomy", "capabilities", "needs_guard", "creator_only"}
+        "origin", "trial_since", "held_back", "switch", "signals", "nav", "touches", "uses", "anatomy", "capabilities", "needs_guard", "creator_only"}
 #: creator_only: true for a gene only the Creator Rouh's owner has (Petar, 15 December 2026, of Help
 #: texts: "Make this feature available only for me, creator."). Its switch is creator-only
 #: (`switches.creator_only`, off on every other Rouh), and on the Creator Rouh it is there for its owner
@@ -389,6 +399,18 @@ def problems(m, name: str = "") -> list[str]:
             bad(f"attaches_to must be a list of {', '.join(ATTACHES)} (empty for none)")
     if "maturity" in m and m["maturity"] not in MATURITY:
         bad(f"maturity {m['maturity']!r} is not lab or accepted")
+    if "origin" in m and m["origin"] not in ORIGINS:
+        bad(f"origin {m['origin']!r} is not requested or evolved")
+    if m.get("maturity") == "lab" and not m.get("shared") and "origin" not in m:
+        bad('is "maturity": "lab" and does not say where it came from: "origin": "requested" (the owner '
+            'asked for it: improve_myself, a chat, feedback, a mutation request) or "evolved" (a nightly run, '
+            'gene therapy, Rouh\'s own idea) with "trial_since": "YYYY-MM-DD", the day it was built')
+    if "trial_since" in m and not (isinstance(m["trial_since"], str) and DAY.match(m["trial_since"])):
+        bad(f"trial_since {m['trial_since']!r} is not a day, such as \"2026-12-16\"")
+    if "held_back" in m and not (isinstance(m["held_back"], str) and 0 < len(m["held_back"].strip()) <= 200):
+        bad("held_back is one plain line of why the gene stays off on every other Rouh")
+    if m.get("origin") == "evolved" and m.get("maturity") == "lab" and "trial_since" not in m:
+        bad('is "origin": "evolved" and on trial, and lacks "trial_since": "YYYY-MM-DD", the day its trial began')
     if "needs_guard" in m and not (isinstance(m["needs_guard"], str) and NEEDS_GUARD.match(m["needs_guard"].strip())):
         bad(f"needs_guard {m['needs_guard']!r} is not a protected core's version, such as \">=1.0\"")
     if "switch" in m and not (isinstance(m["switch"], str) and SWITCH.match(m["switch"])):
@@ -703,11 +725,45 @@ EVERY_ROUH: dict[str, str] = {
 TRIAL_PREFIX = "trial_"
 
 
+def on_trial(m: dict, today: str | None = None) -> bool:
+    """Whether a gene is on trial now, the Creator Rouh's alone: a self-evolved lab gene whose
+    `TRIAL_TIMEOUT_DAYS` from `trial_since` have not passed. A gene the owner asked for is never on
+    trial, and one whose trial timed out is accepted, on every Rouh, with nobody pressing anything
+    (Petar, 16 December 2026). A lab gene that does not say where it came from is treated as evolved
+    and on trial, so nothing unknown reaches other people's Rouhs; the manifests' check refuses one."""
+    if m.get("maturity") != "lab":
+        return False
+    if m.get("origin") == "requested":
+        return False
+    if m.get("held_back"):
+        # A self-evolved gene the Creator Rouh has off (its old trial failed it, or a person turned it
+        # off): it stays the Creator Rouh's alone rather than reaching others by the clock.
+        return True
+    since = str(m.get("trial_since") or "")
+    if not DAY.match(since):
+        return True
+    import datetime as _dt
+
+    today = today or _dt.date.today().isoformat()
+    try:
+        end = _dt.date.fromisoformat(since) + _dt.timedelta(days=TRIAL_TIMEOUT_DAYS)
+    except ValueError:
+        return True
+    return today < end.isoformat()
+
+
+def maturity_now(m: dict, today: str | None = None) -> str:
+    """lab while it is on trial (`on_trial`), else accepted: what the LAB tag, the order of links
+    and the Creator Rouh's own switches follow."""
+    return "lab" if on_trial(m, today) else "accepted"
+
+
 def trial_switch(m: dict) -> str:
     """The switch of a gene on trial that only the Creator Rouh has on (`rouh/switches.py`): its
-    own switch, else `trial_<id>` for one with none; "" for an accepted gene, one every Rouh keeps
-    (`EVERY_ROUH`), and a shared gene installed from the organisation's lab, which its owner chose."""
-    if m.get("maturity") != "lab" or m.get("shared") or m.get("id") in EVERY_ROUH or m.get("id") not in BY_ID:
+    own switch, else `trial_<id>` for one with none; "" for an accepted gene, one the owner asked
+    for or whose trial timed out (`on_trial`), one every Rouh keeps (`EVERY_ROUH`), and a shared
+    gene installed from the organisation's lab, which its owner chose."""
+    if not on_trial(m) or m.get("shared") or m.get("id") in EVERY_ROUH or m.get("id") not in BY_ID:
         return ""
     return m.get("switch") or TRIAL_PREFIX + m["id"].replace("-", "_")
 
@@ -757,7 +813,7 @@ def in_list(group: str, genes: Iterable[dict] = GENES) -> list[dict]:
     """A group's links in the order they stand: accepted ones by their order, then
     the lab ones by theirs, last. Never by use."""
     rows = [m for m in genes if m["group"] == group and m["nav"]["place"] == "list" and not m["nav"].get("under")]
-    return sorted(rows, key=lambda m: (m["maturity"] == "lab", m["nav"]["order"], m["id"]))
+    return sorted(rows, key=lambda m: (maturity_now(m) == "lab", m["nav"]["order"], m["id"]))
 
 
 def nav_groups(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] = ()) -> list[dict]:
@@ -774,7 +830,7 @@ def nav_groups(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict]
             elif shown(u["gene"], switch_on):
                 drawn.append({**u, "row": row(u["gene"], sub=True)})
         css = " ".join(c for c in (nav.get("class", ""), "sb-nested" if sub else "") if c)
-        return {**m, "name": plain_name(m), "row_id": row_id(m), "lab": m["maturity"] == "lab",
+        return {**m, "name": plain_name(m), "row_id": row_id(m), "lab": maturity_now(m) == "lab",
                 "opens": nav["opens"], "press": nav.get("press", ""),
                 "controls": nav.get("controls", ""), "css": css,
                 "marks": nav.get("marks", []), "plus": nav.get("plus"), "as_links": drawn,
@@ -825,7 +881,7 @@ def for_page(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict] =
         "moved": sorted(MOVED),
         "genes": [{
             "id": m["id"], "name": m["name"], "group": m["group"], "route": m["route"],
-            "aliases": m["aliases"], "icon": m["icon"], "maturity": m["maturity"],
+            "aliases": m["aliases"], "icon": m["icon"], "maturity": maturity_now(m),
             "place": m["nav"]["place"], "opens": m["nav"].get("opens", ""),
             "press": m["nav"].get("press", ""),
             "row": row_id(m) if m["nav"]["place"] == "list" else "",

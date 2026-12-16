@@ -882,7 +882,9 @@ def brief_for(row, folder: str, earlier: list, rule: str = "", tonight: str = ""
         "a gene that declares no events. Its trial counts every event it declares, and nothing "
         "else.",
         "- What you build is a gene, one of Rouh's abilities: if it has a page or a place in Rouh it ships its gene manifest in "
-        "`rouh/genes/manifests/` (GENES.md): `\"maturity\": \"lab\"`, its `\"switch\"`, its "
+        "`rouh/genes/manifests/` (GENES.md): `\"maturity\": \"lab\"`, `\"origin\": \"evolved\"`, "
+        "`\"trial_since\": \"<today, YYYY-MM-DD>\"` (its trial on the Creator Rouh; it is accepted by itself "
+        "14 days later and then reaches every Rouh), its `\"switch\"`, its "
         "group, and never a navigation link written into the page. `python3 -m rouh.genes` "
         "checks it.",
         "- `nightly_idea` is the Incubator, for this night: `list`, `read`, `pick`, `add` and `drop`, as "

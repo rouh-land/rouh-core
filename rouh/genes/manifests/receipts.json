@@ -17,6 +17,7 @@
     "email"
   ],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-07", "held_back": "off on the Creator Rouh: turned off in Settings",
   "switch": "receipts",
   "signals": {
     "events": {

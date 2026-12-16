@@ -14,6 +14,7 @@
   "icon": "<path d=\"M5 3.5l12.5 7-5.5 1.5-2 5.5z\"/><path d=\"M13.5 14.5l5 5\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "evolved", "trial_since": "2026-11-25", "held_back": "off on the Creator Rouh: its trial failed it, not used",
   "switch": "point_change",
   "signals": {
     "events": {

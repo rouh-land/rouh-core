@@ -21,6 +21,7 @@
   "icon": "<path d=\"M3.5 7.8 12 3.6l8.5 4.2v8.4L12 20.4l-8.5-4.2z\"/><path d=\"M3.5 7.8 12 12l8.5-4.2M12 12v8.4\"/>",
   "attaches_to": [],
   "maturity": "lab",
+  "origin": "requested",
   "nav": {
     "place": "list",
     "order": 60,
