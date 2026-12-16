@@ -4410,7 +4410,7 @@
       "h": 562
      },
      "summary": [
-      "Each connection opens one door for Rouh: Google your mail, calendar and Drive; Slack your team; Hue your lights. Close a door, and Rouh forgets the sign-in behind it."
+      "Each connection opens one door for Rouh: Google lets it reach your mail, calendar and Drive; Slack, your team's messages; Philips Hue, your smart lights. Close a door, and Rouh forgets the sign-in behind it."
      ],
      "how": [
       "Ask Rouh which connections are live. It says, for each, connected, needs attention, or not connected.",
@@ -5047,43 +5047,46 @@
      "title": "Connections: what Rouh is plugged into",
      "minutes": 3,
      "summary": [
-      "Connections is everything Rouh is plugged into: your mail and calendar, keys to services, your phones, chat apps, phone calls, contacts, lights and other programs' tools. Each has a page of its own to connect or disconnect it."
+      "Connections is everything Rouh is plugged into: your mail and calendar, the services it pays for with your keys, your phones, chat apps, phone calls, contacts, smart lights and other programs. Each has a page of its own where you connect it or take it off again."
      ],
      "sections": [
       {
        "title": "Keys and subscriptions",
        "text": [
-        "Keys lists the services Rouh uses with a key of yours: set one up, change it, check it again or remove it. Subscriptions and keys signs the coding agents, such as Claude Code or Codex, in to your own plans for long jobs, and holds a Google AI key for Gemini, with the steps to get one."
+        "A key is a password for a service, such as an AI company, that lets Rouh use it on your account. The page “Keys” lists every service Rouh uses this way: you set one up, change it, check it still works, or remove it.",
+        "The page “Subscriptions and keys” is for long coding jobs: it signs the coding programs Rouh starts (Claude Code and Codex) in to the plan you already pay for, so those jobs use your plan rather than a key. It also holds a key for Google's Gemini, with the steps to get one."
        ]
       },
       {
        "title": "Devices",
        "text": [
-        "Your paired phones and Macs, with whether each is online. Add device shows a code to pair a new one; Send a test checks notifications reach it; What Rouh may ask, and what it asked lately, say what Rouh may ask of the phone. Saved places are set here too."
+        "Your phones and Macs paired with Rouh, and whether each is online now. The button “Add device” shows a code to pair a new one. “Send a test” checks that notifications reach that phone. “What Rouh may ask” says what Rouh may do on the phone, such as asking where you are, and what it asked lately. Your saved places, such as home and work, are set here too."
        ]
       },
       {
        "title": "Phone calls",
        "text": [
-        "Rouh can answer calls to a number of its own. Here you set your own numbers, where urgent calls are handed over and what Rouh says first. Check now asks the phone company whether everything is set up right, and Run a lab call makes a real test call, at the usual price a minute."
+        "Rouh can answer calls to a phone number of its own. Here you enter your own numbers, choose where an urgent call is passed to you, and write what Rouh says first.",
+        "The button “Check now” asks the phone company whether everything is set up right. “Run a lab call” makes a real test call to Rouh's number. It is a real call, so the phone company charges for its minutes, as for any call."
        ]
       },
       {
        "title": "Chat apps",
        "text": [
-        "Telegram, Signal, WhatsApp, iMessage and Discord each have a page to connect them, so you can write to Rouh there. Each asks for a code or a token, step by step."
+        "Telegram, Signal, WhatsApp, iMessage and Discord each have a page that connects them, so you can write to Rouh there as you would to a person. Each page takes you through it step by step, and asks for a code from the app."
        ]
       },
       {
        "title": "Rouh's own address",
        "text": [
-        "Rouh has an email address of its own, on rouhmail.com, that works with no Google account. Copy Rouh's address to give it out; its Mail list shows what came to it, with a reply box, and Check for mail now asks for new mail at once."
+        "Rouh has an email address of its own, on rouhmail.com, which works without a Google account. “Copy Rouh's address” copies it so you can give it out. Its mail list shows what came to that address, with a reply box, and “Check for mail now” fetches new mail at once."
        ]
       },
       {
        "title": "Other programs and abilities",
        "text": [
-        "MCP servers add other programs' tools, and Find an ability searches skills and shared abilities to give Rouh. Each has its own tip."
+        "Rouh can also use other programs' tools. A program offers them through an MCP server (a standard way for a program to hand its tools to an AI), and you add one here. The tip “Add an MCP server and use its tools”, in Topic 12, Power user, shows how.",
+        "“Find an ability” searches two kinds of ready-made abilities to give Rouh: skills, which are written instructions for one kind of work, and shared abilities, which other Rouhs grew and shared. The tip “Give Rouh a ready-made skill”, in the same topic, shows how."
        ]
       }
      ],
@@ -5104,13 +5107,14 @@
       {
        "title": "Permissions and gates",
        "text": [
-        "Permissions switches Rouh between Unrestricted and Restricted, with Undo; Permission gates choose which tools wait for your yes. Each has a tip of its own."
+        "“Permissions” switches Rouh between Unrestricted, where it acts without asking, and Restricted, where it asks first; Undo takes the switch back. “Permission gates” lets you choose, tool by tool, which ones wait for your yes.",
+        "The tips “What Rouh may do without asking” and “Choose what needs your yes”, in Topic 11, Security, explain each."
        ]
       },
       {
        "title": "Voice detection",
        "text": [
-        "How Rouh hears you: when it decides you started and stopped talking. Reset to defaults puts the settings back."
+        "How Rouh hears you: how it tells that you started talking and that you finished. “Reset to defaults” puts the settings back as they came."
        ]
       },
       {
@@ -5123,7 +5127,7 @@
       {
        "title": "Emails you changed before Send",
        "text": [
-        "Draft edits keeps what you changed in Rouh's email drafts before sending them, so Rouh learns how you write."
+        "“Draft edits” keeps what you changed in Rouh's email drafts before you sent them, so Rouh learns how you write."
        ]
       },
       {
