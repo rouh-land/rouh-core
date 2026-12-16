@@ -700,8 +700,9 @@
      "minutes": 2,
      "summary": [
       "Rouh itself costs nothing and never sends you a bill. Its thinking is paid to the AI company, Anthropic or OpenAI, in two ways: your key and your plan.",
-      "Your key (an API key) pays per use: prepaid credit you buy from the company, a little for each answer. It pays for chats answered through the API, the morning brief, memory and every other quick question Rouh asks a model. Rouh stops at your spending limit, $20 a day and $300 a month to start.",
-      "Your plan (a Claude or ChatGPT subscription you already pay monthly) is for Claude Code and Codex, the AI companies' own programs that do Rouh's long work: building new abilities, background jobs, and your own chats while Claude Code answers them. Today the companies let a plan cover this, so it uses the plan's allowance and adds nothing per use. That is their rule, not Rouh's, and it can change."
+      "Your key (an API key) pays per use: prepaid credit you buy from the company, a little for each answer. It pays for chats answered through the API, the morning brief, memory and every other quick question Rouh asks a model. Rouh stops at your spending limit, $20 a day and $300 a month to start; an administrator changes it on What the models cost.",
+      "Your plan (a Claude or ChatGPT subscription you already pay monthly) is for Claude Code and Codex, the AI companies' own programs that do Rouh's long work: building new abilities, background jobs, and your own chats while Claude Code answers them. Today the companies let a plan cover this, so it uses the plan's allowance and adds nothing per use. That is their rule, not Rouh's, and it can change.",
+      "So when you, the owner, type to Rouh, your Claude plan answers once it is signed in; the brief, memory and quick questions use the key."
      ],
      "how": [
       "If this Rouh is yours (you are its owner, even when a friend set it up), your chats are answered by Claude Code on your Claude plan. Turn on Answer with API in a chat's Settings and they are paid per use through your Anthropic or OpenAI key instead.",
@@ -794,7 +795,7 @@
      "how": [
       "Open What the models cost (the bars at the top of the orb opened over the whole screen). The Spending limit box at the right shows today and this month against each limit.",
       "The orb's readout at the bottom right says what was spent today and the day's limit, such as $3.10 of $20.00.",
-      "Press Change the limit to set the dollars a day and a month (0 means no limit), and the call cost that earns a warning. Only an administrator can change it.",
+      "Press Change the limit to set the dollars a day and a month (0 means no limit), and the cost of a single answer that shows a warning, such as $1. Only an administrator can change it.",
       "At 80% of either limit you get a notice. At the limit you get an alarm, on the phone too, and Rouh pauses everything it pays for per use, chats included, until midnight or the 1st of the month.",
       "To carry on that day, press Allow $5 more today, or raise the limit. Or set At the limit to Only warn me, and Rouh carries on and tells you.",
       "When one call is about to cost more than the warning figure ($1 unless you change it), Rouh tells you as it sends it.",
