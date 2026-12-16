@@ -257,3 +257,12 @@ function holdHelpLive() {
 }
 
 export { $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
+
+/** How long builds usually take, as a run's head says it: "usually about 30 min", or "" for no number.
+ * The number is `expected_min` on a build's row (`rouh/build_time.py`, task 232, problem S6): the chat's
+ * card for the run (app/build_wait.js) and the run's own page (app/runs.js) both say it this way.
+ * @param {number} m */
+export function usualWords(m) {
+  if (!(m > 0)) return '';
+  return 'usually about ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
+}

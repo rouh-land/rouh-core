@@ -195,6 +195,9 @@ var TASK_FIELDS = ['model', 'actual_model','title', 'status', 'mode', 'created_a
   // started it never calls a run that changed nothing "Finished" (`app/build_wait.js`); and when
   // its last turn ended well, so one that did its work elsewhere is never called "Stopped" for it.
   'landed', 'ended_why', 'succeeded_at',
+  // A build still going: how many minutes builds usually take, which its card and its page say
+  // as "usually about 30 min" (`rouh/build_time.py`, task 232, problem S6).
+  'expected_min',
   // The conversation it was started from, which its report goes into, or ""
   // for a run no conversation started (`runs.report_chat`). Its card has a
   // button to it (`chatButton`).

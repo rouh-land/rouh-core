@@ -107,6 +107,7 @@
     "rouh/static/app/socket.js",
     "rouh/static/app/transcript.js",
     "rouh/static/app/build_wait.js",
+    "rouh/build_time.py",
     "rouh/attachments.py",
     "rouh/static/app/attachments.js",
     "rouh/uploads.py",

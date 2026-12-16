@@ -1406,6 +1406,15 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
             # changed" about finished work once archiving ended it: run 3f13affa, 16 December 2026,
             # whose build 28 was in TestFlight. A run cut off before it reported has none (3fd049d1).
             out["succeeded_at"] = str(live.get("succeeded_at") or "")
+    if out["kind"] == MUTATION and not row.ended_at:
+        # A build still going says how long builds usually take, the same number the sentence
+        # that started it said (`rouh/build_time.py`, task 232 problem S6).
+        from . import build_time
+
+        if build_time.is_build(out["kind"], row.workspace):
+            usual = build_time.usual()
+            if usual:
+                out["expected_min"] = int(usual["minutes"])
     if status == "queued":
         # What it waits for, in words, and the runs it waits behind by number and name,
         # so every list says it rather than a bare "Starting" (task 207).

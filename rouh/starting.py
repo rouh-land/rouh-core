@@ -617,6 +617,15 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     # for it. The Start box has no preset and no model reading its answer.
     if spec is not None:
         note = " ".join(x for x in (note, reported_where(chat)) if x)
+    # A build says how long the builds before it took, from the register (`rouh/build_time.py`,
+    # task 232 problem S6, Petar, 16 December 2026: "saying expected time might be nice").
+    from . import build_time
+
+    usual = (await asyncio.to_thread(build_time.usual)
+             if build_time.is_build(kind, written["workspace"]) else None)
+    expected = {"expected_min": int(usual["minutes"])} if usual else {}
+    if usual and spec is not None:
+        note = " ".join(x for x in (build_time.for_model(usual), note) if x)
     status = "starting"
     queued: dict = {}
     if held.get("why"):
@@ -634,10 +643,11 @@ async def start(*, brief: str, title: str = "", preset: str = "",
         await emit({"type": "task", "id": run_id, "status": "starting", "title": said,
                     "detail": (f"Queued - {held['why']}"[:160] if queued else
                                spec.detail if spec is not None else "started"),
-                    "mode": took, "kind": kind, "model": model, "agent": agent or "claude"})
+                    "mode": took, "kind": kind, "model": model, "agent": agent or "claude",
+                    **expected})
     return {"id": run_id, "status": status, "title": said, "mode": took,
             "model": model, "agent": agent or "claude",
-            "workspace": written["workspace"], "policy": took, "kind": kind, **queued,
+            "workspace": written["workspace"], "policy": took, "kind": kind, **queued, **expected,
             "note": note or "It is on the orb and on the Metabolism page."}
 
 
