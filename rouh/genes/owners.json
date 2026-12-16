@@ -7496,8 +7496,8 @@
    ]
   },
   "n75-reading-room": {
-   "name": "A tip's words get the whole phone screen while you read",
-   "what": "On a phone, while you scroll down a tip of the Guide, the Back row at its top and the Done bar at its foot slide out of the way; scroll up a little, or reach the tip's end, and they come back.",
+   "name": "The Done bar steps aside while you read a tip on a phone",
+   "what": "On a phone, while you scroll down a tip of the Guide, the Done bar at its foot slides out of the way, and Back stays at the top; scroll up a little, or reach the tip's end, and the bar comes back.",
    "switch": "reading_room",
    "signals": {
     "events": {

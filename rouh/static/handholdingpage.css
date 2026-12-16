@@ -770,11 +770,11 @@ p.hh-end { padding-top: 0; }
 #handholdingBody .hh-stage { scroll-margin-top: 12px; }
 
 /* ---- night 75: reading and searching the Guide (`rouh/guide_ease.py`) ---- */
-/* reading_room: on a phone, the Back row and the Done bar slide out of the way while a tip is scrolled down. */
-.hh-lesson > .hh-ltop, .hh-body-tip .hh-tipbar { transition: transform .22s ease; }
-.hh-body-tip.hh-room .hh-lesson > .hh-ltop { transform: translateY(-110%); }
+/* reading_room: on a phone, the Done bar slides out of the way while a tip is scrolled down. */
+/* Back stays in reach: only the Done bar steps aside (trial 1626: with Back gone, leaving felt like a trap). */
+.hh-body-tip .hh-tipbar { transition: transform .22s ease; }
 .hh-body-tip.hh-room .hh-tipbar { transform: translateY(110%); }
-@media (prefers-reduced-motion: reduce) { .hh-lesson > .hh-ltop, .hh-body-tip .hh-tipbar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hh-body-tip .hh-tipbar { transition: none; } }
 /* tip_where_stopped: one quiet line where the tip was left. */
 .hh-stopped {
   margin: 6px 0; padding: 4px 0 4px 0; font-size: 13px; color: var(--dim); scroll-margin-top: 96px;

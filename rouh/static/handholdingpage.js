@@ -638,7 +638,15 @@
   function stopsPut(all1) { try { localStorage.setItem(STOP_KEY, JSON.stringify(all1)); } catch (e) { /* this visit only */ } }
   /* While a tip is open: the place it was opened at, if it was (tip_where_stopped), the words a search
      landed on (search_lands), and the reading room's last scroll (reading_room). */
-  var STOP = { mark: null, at: -1 };
+  var STOP = { mark: null, at: -1, id: '', since: 0, ended: '', autoTop: -1, autoUntil: 0 };
+  /** A tip left after a while without being scrolled is still one started (tip_where_stopped). */
+  function stopLeft(left) {
+    if (!left || !eon('tip_where_stopped') || STOP.id !== left || Date.now() - STOP.since < 15000) { return; }
+    var lx = find(left), all1 = stops();
+    if (!lx || isDone(lx.lesson) || all1[left] || STOP.ended === left) { return; }
+    all1[left] = { i: 1, at: Date.now() };
+    stopsPut(all1);
+  }
   var ROOM = { id: '', last: 0, hid: false, said: false, still: false };
   /* The result the arrow keys chose in the search (result_arrows). */
   var RES = { i: 0, moved: false, asked: '' };
@@ -1614,6 +1622,8 @@
         var x = find(H.lesson);
         ROOM.still = true;
         first.scrollIntoView({ block: 'center' });
+        STOP.autoTop = body.scrollTop;
+        STOP.autoUntil = Date.now() + 1500;
         eused('search_lands', 'landed', H.land.words.join(' ').slice(0, 50) + ': ' + (x ? x.lesson.title : H.lesson));
         reading();
       }
@@ -1622,7 +1632,7 @@
     if (STOP.mark && STOP.mark.id === H.lesson && !STOP.mark.done) {
       var m = body.querySelector('.hh-stopped');
       STOP.mark.done = true;
-      if (m) { ROOM.still = true; m.scrollIntoView({ block: 'start' }); STOP.at = body.scrollTop; reading(); }
+      if (m) { ROOM.still = true; m.scrollIntoView({ block: 'start' }); STOP.at = body.scrollTop; STOP.autoTop = STOP.at; STOP.autoUntil = Date.now() + 1500; reading(); }
     }
   }
 
@@ -1871,7 +1881,8 @@
   }
   /** How far the tip is read: the top of the bar against the end of the tip's words. Changes only classes and
       one width, so it runs on every scroll without drawing the page again. */
-  function reading() {
+  /** @param {Event=} e the scroll that called it, if one did */
+  function reading(e) {
     var body = $('handholdingBody');
     var bar = body && body.querySelector('.hh-read');
     var foot = body && body.querySelector('.hh-tipbar');
@@ -1891,9 +1902,10 @@
     var track = bar.querySelector('.hh-read-track');
     if (track) { track.setAttribute('aria-valuenow', String(bar.classList.contains('is-done') ? 100 : pct)); }
     room(body);
-    stopKeep(body, art, b, got >= 1);
+    // Only a real scroll says where the person is: a drawing can still hold the list's scroll for a moment.
+    stopKeep(body, art, b, got >= 1, !!(e && e.type === 'scroll'));
   }
-  /** On a phone, the Back row and the Done bar slide away while the tip is scrolled down, and come back on
+  /** On a phone, the Done bar slides away while the tip is scrolled down (Back stays), and comes back on
       scrolling up, near the top or at the tip's end (`rouh/guide_ease.py`, reading_room). */
   function room(body) {
     if (ROOM.id !== H.lesson) { ROOM.id = H.lesson; ROOM.last = body.scrollTop; ROOM.hid = false; ROOM.said = false; }
@@ -1917,10 +1929,11 @@
   }
   /** Where a tip is left, kept on this device until it is read to its end (`rouh/guide_ease.py`,
       tip_where_stopped); and carrying on from the place it opened at, told once. */
-  function stopKeep(body, art, b, ended) {
+  function stopKeep(body, art, b, ended, scrolled) {
     if (!eon('tip_where_stopped') || !H.lesson) { return; }
     var all1 = stops();
     if (ended) {
+      STOP.ended = H.lesson;
       if (all1[H.lesson]) { delete all1[H.lesson]; stopsPut(all1); }
     } else {
       var blocks = Array.prototype.filter.call(art.children, function (c) { return !c.classList.contains('hh-stopped'); });
@@ -1929,7 +1942,13 @@
         if (blocks[n].getBoundingClientRect().bottom > b.top + 110) { i = n; break; }
       }
       var was = all1[H.lesson];
-      if (i >= 0 && (!was || was.i !== i)) { all1[H.lesson] = { i: i, at: Date.now() }; stopsPut(all1); }
+      // Only a tip read into counts as started: scrolled, or open a while (trial 1626: one just opened by
+      // Done, next said it was left unfinished). Open a while is kept on leaving it (`stopLeft`).
+      // Where the page moved itself (a search's landing) is not where the person read to.
+      // A move the page makes scrolls smoothly for a moment: where it ends is still the page's.
+      if (Date.now() < STOP.autoUntil) { STOP.autoTop = body.scrollTop; }
+      var own = Date.now() >= STOP.autoUntil && (STOP.autoTop < 0 || Math.abs(body.scrollTop - STOP.autoTop) > 40);
+      if (scrolled && own && body.scrollTop > 150 && i >= 1 && (!was || was.i !== i)) { all1[H.lesson] = { i: i, at: Date.now() }; stopsPut(all1); }
     }
     if (STOP.mark && STOP.mark.id === H.lesson && STOP.mark.done && STOP.at >= 0 && !STOP.mark.said &&
         body.scrollTop > STOP.at + 300) {
@@ -2125,6 +2144,8 @@
     // A search's landing lasts while its tip is open (search_lands); a tip left part way through opens
     // where it was left, unless an address or a search asked for a place of its own (tip_where_stopped).
     if (H.land && H.land.id !== H.lesson) { H.land = null; }
+    if (left && left !== H.lesson) { stopLeft(left); }
+    if (H.lesson && STOP.id !== H.lesson) { STOP.id = H.lesson; STOP.since = Date.now(); STOP.ended = ''; STOP.autoTop = -1; }
     if (!STOP.mark || STOP.mark.id !== H.lesson) {
       STOP.mark = null;
       STOP.at = -1;

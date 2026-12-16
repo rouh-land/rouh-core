@@ -7,9 +7,9 @@ faster, more productive." Each comes from where testers stopped in the Guide (`r
 ("that ai slop line"), none of these draws a button on a screen's head: each works through what is
 already there (a key, the Back that is there, the bar at a tip's foot, the search box).
 
-- **A tip's words get the whole phone screen while you read** (`reading_room`, invisible). On a phone,
-  while you scroll down a tip, the Back row and the Done bar slide out of the way; scroll up a little,
-  or reach the tip's end, and they come back (problems 15070 and 18837).
+- **The Done bar steps aside while you read a tip on a phone** (`reading_room`, invisible). On a phone,
+  while you scroll down a tip, the Done bar slides out of the way and Back stays (trial 1626); scroll up
+  a little, or reach the tip's end, and the bar comes back (problems 15070 and 18837).
 - **The Guide's search knows everyday words for its own** (`guide_words`, invisible). A word no tip
   has, such as "pricing", "integrations" or "erase", is read as the Guide's own
   word for it, and the count line says which.
@@ -32,7 +32,7 @@ from __future__ import annotations
 
 #: Each gene's switch, its title, and the events the page reports.
 GENES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "reading_room": ("A tip's words get the whole phone screen while you read", ("read_through",)),
+    "reading_room": ("The Done bar steps aside while you read a tip on a phone", ("read_through",)),
     "guide_words": ("The Guide's search knows everyday words for its own", ("opened",)),
     "tip_where_stopped": ("A tip you left half read opens where you stopped", ("carried_on",)),
     "guide_ask_rouh": ("No tip for your words: ask Rouh instead, in one press", ("asked",)),
