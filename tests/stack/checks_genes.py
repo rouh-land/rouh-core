@@ -171,7 +171,8 @@ def brief_page(s: Stack) -> None:
 
 
 check("page.receipts")(opens("/receipts", "/api/receipts", "month", "rows", "totals"))
-check("page.control")(opens("/control", "/api/control", "clusters"))
+# The old map of clusters (/api/control) went on 15 December 2026 (d9344d07b); History and Active stay.
+check("page.control")(opens("/control", "/api/control/slots", "slots", "history"))
 
 
 # --- thoughts, boxes, rules, agent instructions ----------------------------------------------------
@@ -3912,15 +3913,14 @@ print(json.dumps({"genes": sorted(run_tools.GENES), "page": sorted(run_tools.for
 
 @check("gene.newcomer")
 def newcomer(s: Stack) -> None:
-    """Close matches and Guide lessons are found; Got it on a group's plain line is kept."""
+    """Close matches and Guide lessons are found. The plain line atop each group, and its Got it,
+    went with nav_plain on 15 December 2026 (8e86a0701), rejected by the owner."""
     out = core_py(s, _owner_py("""
 from rouh import genes, newcomer
-newcomer.got_it(who, "machine")
 print(json.dumps({"near": [m["name"] for m in newcomer.near(["calender"], genes.GENES, lambda n: True)],
-    "lesson": [l["id"] for l in newcomer.lessons("how do I connect my calendar")],
-    "seen": newcomer.seen(who)}))
+    "lesson": [l["id"] for l in newcomer.lessons("how do I connect my calendar")]}))
 """))
-    expect('"Email and calendar"' in out and '"google"' in out and '"seen": ["machine"]' in out,
+    expect('"Email and calendar"' in out and '"google"' in out,
            f"the newcomer's genes were not told as they should be: {out[-500:]}")
 
 

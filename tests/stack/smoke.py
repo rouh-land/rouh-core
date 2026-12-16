@@ -871,6 +871,35 @@ def load_checks() -> None:
         spec.loader.exec_module(module)
 
 
+#: Turns every creator-only switch on for the owner the first run made, and on for the Rouh's own
+#: organisation, as an owner does under Changes, Other switches.
+OWNER_TURNS_ON = """
+from rouh import switches
+from rouh.models import User
+from rouh.modeldefaults import org_now
+u = User.objects.filter(is_superuser=False).order_by('id').first() or User.objects.order_by('id').first()
+orgs = {str(org_now())} | ({str(u.org_id)} if u is not None and u.org_id else set())
+names = sorted(switches.creator_only())
+for org in orgs:
+    for name in names:
+        switches.set_on(name, True, by="the stack test, as the owner", org_id=org)
+print("TURNED-ON", len(names), "switches in", len(orgs), "organisations")
+"""
+
+
+def owner_turns_trials_on(s: "Stack") -> None:
+    """Every gene on trial and every build-Rouh-faster gene on, as its owner would turn it on.
+
+    Since 94be191c1 (13 December 2026) every gene still on trial is the Creator Rouh's only and
+    reads off on every other Rouh, this fresh one included, until its owner turns it on; and since
+    73960203 (11 December) so does every build-Rouh-faster gene. The checks are of what each gene
+    does when it is on, so the stack's owner turns them on once, right after the first run. Until
+    this, 30 checks failed on "is switched off" or "a gene on trial", Tests on main was red from
+    a0e27f303 on, and no code release went out after 1.14.3."""
+    out = s.manage(OWNER_TURNS_ON)
+    print("      " + (out.strip().splitlines() or ["(the switches said nothing)"])[-1], flush=True)
+
+
 def main() -> int:
     signal.signal(signal.SIGALRM, _too_long)
     load_checks()
@@ -894,12 +923,19 @@ def main() -> int:
     # The first run comes first: everything after is signed in as the owner it makes. What
     # starts Rouh again (a change of its own code going live) comes last.
     order = sorted(rows, key=lambda r: (r["id"] != "first-run", r["id"] != "page-loads", r["id"] in LAST or r["id"] in FINAL, r["id"] in FINAL))
+    turned_on = False
     for row in order:
         if only and row["id"] not in only and row["id"] != "first-run":
             continue
         fn = CHECKS.get(row["id"])
         if row["id"] == "first-run" and s.cookie:
             continue
+        if row["id"] != "first-run" and not turned_on:
+            turned_on = True
+            try:
+                owner_turns_trials_on(s)
+            except Exception as e:  # noqa: BLE001 - the checks of those genes then say so
+                print(f"      the genes on trial could not be turned on: {str(e)[:400]}", flush=True)
         if fn is None:
             if row["now"] in ENFORCED:
                 results.append({**row, "result": "failed", "why": "CONTAINERS.md says it works, and nothing checks it"})
