@@ -638,7 +638,7 @@
   function stopsPut(all1) { try { localStorage.setItem(STOP_KEY, JSON.stringify(all1)); } catch (e) { /* this visit only */ } }
   /* While a tip is open: the place it was opened at, if it was (tip_where_stopped), the words a search
      landed on (search_lands), and the reading room's last scroll (reading_room). */
-  var STOP = { mark: null, at: -1, id: '', since: 0, ended: '', autoTop: -1, autoUntil: 0 };
+  var STOP = { mark: null, at: -1, id: '', since: 0, ended: '', autoTop: -1, autoUntil: 0, decided: '' };
   /** A tip left after a while without being scrolled is still one started (tip_where_stopped). */
   function stopLeft(left) {
     if (!left || !eon('tip_where_stopped') || STOP.id !== left || Date.now() - STOP.since < 15000) { return; }
@@ -1572,10 +1572,14 @@
     // Where the tip's words end: the reading line is measured to here.
     wrap.appendChild(el('div', 'hh-end'));
     // Where you stopped reading it last time (`rouh/guide_ease.py`, tip_where_stopped).
+    stopDecide(l);
     if (STOP.mark && STOP.mark.id === l.id) {
       var blocks = Array.prototype.filter.call(wrap.children, function (c) { return !c.classList.contains('hh-stopped'); });
       var at = blocks[STOP.mark.i];
-      if (at && at !== wrap.lastChild) { wrap.insertBefore(el('p', 'hh-stopped', 'You stopped here last time.'), at); }
+      // In a tip's numbered steps, at the step itself (trial 1627: above the whole list was step 1).
+      var step = at && STOP.mark.j > 0 ? stepsIn(at)[STOP.mark.j] : null;
+      if (step) { step.insertBefore(el('div', 'hh-stopped', 'You stopped here last time.'), step.firstChild); }
+      else if (at && at !== wrap.lastChild) { wrap.insertBefore(el('p', 'hh-stopped', 'You stopped here last time.'), at); }
     }
     // The words a search found, marked where they are (`rouh/guide_ease.py`, search_lands).
     if (H.land && H.land.id === l.id && eon('search_lands')) { markWords(wrap, H.land.words); }
@@ -1632,7 +1636,7 @@
     if (STOP.mark && STOP.mark.id === H.lesson && !STOP.mark.done) {
       var m = body.querySelector('.hh-stopped');
       STOP.mark.done = true;
-      if (m) { ROOM.still = true; m.scrollIntoView({ block: 'start' }); STOP.at = body.scrollTop; STOP.autoTop = STOP.at; STOP.autoUntil = Date.now() + 1500; reading(); }
+      if (m) { ROOM.still = true; (m.closest('ol.hh-how > li') || m).scrollIntoView({ block: 'start' }); STOP.at = body.scrollTop; STOP.autoTop = STOP.at; STOP.autoUntil = Date.now() + 1500; reading(); }
     }
   }
 
@@ -1929,6 +1933,23 @@
   }
   /** Where a tip is left, kept on this device until it is read to its end (`rouh/guide_ease.py`,
       tip_where_stopped); and carrying on from the place it opened at, told once. */
+  /** Once for each opening of a tip, with the Guide's tips read: a tip left part way through opens where it
+      was left, unless an address or a search asked for a place of its own (tip_where_stopped). */
+  function stopDecide(l) {
+    if (STOP.decided === l.id) { return; }
+    STOP.decided = l.id;
+    STOP.mark = null;
+    STOP.at = -1;
+    var left0 = eon('tip_where_stopped') && !(H.land && H.land.id === l.id) && !H.aim && !H.aimSlug ? stops()[l.id] : null;
+    if (left0 && !isDone(l) && (left0.i >= 3 || (left0.j || 0) > 0) && Date.now() - (left0.at || 0) < 14 * 864e5) {
+      STOP.mark = { id: l.id, i: left0.i, j: left0.j || 0, done: false, said: false };
+    }
+  }
+  /** The numbered steps inside one block of a tip, if it holds them (tip_where_stopped). */
+  function stepsIn(block) {
+    if (!block || !block.querySelectorAll) { return []; }
+    return Array.prototype.slice.call(block.matches('ol.hh-how') ? block.children : block.querySelectorAll('ol.hh-how > li'));
+  }
   function stopKeep(body, art, b, ended, scrolled) {
     if (!eon('tip_where_stopped') || !H.lesson) { return; }
     var all1 = stops();
@@ -1941,6 +1962,14 @@
       for (var n = 1; n < blocks.length; n++) {
         if (blocks[n].getBoundingClientRect().bottom > b.top + 110) { i = n; break; }
       }
+      // Inside a list of steps, which step (0: the list's top).
+      var j = 0;
+      if (i >= 1) {
+        stepsIn(blocks[i]).some(function (li, n) {
+          if (li.getBoundingClientRect().bottom > b.top + 110) { j = n; return true; }
+          return false;
+        });
+      }
       var was = all1[H.lesson];
       // Only a tip read into counts as started: scrolled, or open a while (trial 1626: one just opened by
       // Done, next said it was left unfinished). Open a while is kept on leaving it (`stopLeft`).
@@ -1948,7 +1977,7 @@
       // A move the page makes scrolls smoothly for a moment: where it ends is still the page's.
       if (Date.now() < STOP.autoUntil) { STOP.autoTop = body.scrollTop; }
       var own = Date.now() >= STOP.autoUntil && (STOP.autoTop < 0 || Math.abs(body.scrollTop - STOP.autoTop) > 40);
-      if (scrolled && own && body.scrollTop > 150 && i >= 1 && (!was || was.i !== i)) { all1[H.lesson] = { i: i, at: Date.now() }; stopsPut(all1); }
+      if (scrolled && own && body.scrollTop > 150 && i >= 1 && (!was || was.i !== i || (was.j || 0) !== j)) { all1[H.lesson] = { i: i, j: j, at: Date.now() }; stopsPut(all1); }
     }
     if (STOP.mark && STOP.mark.id === H.lesson && STOP.mark.done && STOP.at >= 0 && !STOP.mark.said &&
         body.scrollTop > STOP.at + 300) {
@@ -2146,15 +2175,9 @@
     if (H.land && H.land.id !== H.lesson) { H.land = null; }
     if (left && left !== H.lesson) { stopLeft(left); }
     if (H.lesson && STOP.id !== H.lesson) { STOP.id = H.lesson; STOP.since = Date.now(); STOP.ended = ''; STOP.autoTop = -1; }
-    if (!STOP.mark || STOP.mark.id !== H.lesson) {
-      STOP.mark = null;
-      STOP.at = -1;
-      var left0 = H.lesson && eon('tip_where_stopped') && !H.land && !H.aim && !H.aimSlug ? stops()[H.lesson] : null;
-      var lx = left0 ? find(H.lesson) : null;
-      if (left0 && lx && !isDone(lx.lesson) && left0.i >= 3 && Date.now() - (left0.at || 0) < 14 * 864e5) {
-        STOP.mark = { id: H.lesson, i: left0.i, done: false, said: false };
-      }
-    }
+    // Where a tip was left is decided when it is first drawn with the Guide's tips (`stopDecide`).
+    if (STOP.mark && STOP.mark.id !== H.lesson) { STOP.mark = null; STOP.at = -1; }
+    if (STOP.decided !== H.lesson) { STOP.decided = ''; }
     if (H.back && !H.lesson) {
       var y = find(H.back);
       if (y) { H.stages[y.stage.id] = true; }
