@@ -54,9 +54,10 @@ SETUP = {
     "title": "How freely may {name} act for you?",
     "lead": "This is an important choice. You can change it any time in Settings, Behaviour, Permissions.",
     "ask_name": "Ask first",
-    "ask_also": "Restricted",
-    "ask_line": "Rouh asks for your yes before it sends, shares, changes a connected service or runs a "
-                "command. Safer; work waits for you at each of those steps.",
+    "ask_also": "called Restricted in Settings",
+    "ask_line": "Rouh asks for your yes, in Decisions (its list of what needs your answer), before it sends, "
+                "shares, changes a connected service or runs a command on the computer it lives on. Safer; work "
+                "waits for you at each of those steps.",
     "free_name": "Unrestricted",
     "free_line": "Rouh carries out what you ask straight through, without stopping for your yes. Faster; "
                  "a misleading email or web page could steer what it does with your accounts.",
@@ -69,10 +70,11 @@ SETUP = {
 #: The second ask's words, in one place. The page draws them as they are.
 AGAIN = {
     "head": "An important decision: how freely may Rouh act for you?",
-    "now": {"restricted": "Rouh asks first now (Restricted).",
-            "unrestricted": "Rouh acts without asking now (Unrestricted)."},
-    "ask": "Ask first: Rouh asks for your yes before it sends, shares, changes a connected service or runs "
-           "a command. Safer, and work waits for you at each of those steps.",
+    # One name for each way on this card (trial 1606: "(Restricted)" beside "Ask first" read as a third).
+    "now": {"restricted": "Now: Ask first.", "unrestricted": "Now: Unrestricted."},
+    "ask": "Ask first: Rouh asks for your yes, in Decisions (its list of what needs your answer), before it "
+           "sends, shares, changes a connected service or runs a command on the computer it lives on. Safer, "
+           "and work waits for you at each of those steps.",
     "free": "Unrestricted: Rouh carries out what you ask straight through. Faster, but a misleading email "
             "or web page could steer what it does with your accounts.",
     "once": "Rouh asks this once more, now that you have used it a little. Change it any time in Settings, "
@@ -83,7 +85,9 @@ AGAIN = {
     "keep": {"restricted": "Keep Ask first", "unrestricted": "Keep Unrestricted"},
     "done_restricted": "Saved: Rouh asks you first now. Change it any time in Settings, Behaviour, Permissions.",
     "done_unrestricted": "Saved: Rouh acts without asking now. Change it any time in Settings, Behaviour, Permissions.",
-    "done_kept": "Saved, nothing changed. Change it any time in Settings, Behaviour, Permissions.",
+    # Says what was kept (trial 1606: "Saved, nothing changed" read as a contradiction).
+    "kept": {"restricted": "Kept: Ask first. Rouh asks before it acts. Change it any time in Settings, Behaviour, Permissions.",
+             "unrestricted": "Kept: Unrestricted. Rouh acts without asking. Change it any time in Settings, Behaviour, Permissions."},
 }
 
 

@@ -235,5 +235,6 @@ async def intro(request: HttpRequest):
         return refuse("Only the owner of this Rouh answers this.", 403)
     got = await asyncio.to_thread(mode_intro.answered, me, act)
     mode = await asyncio.to_thread(unrestricted.current, me)
-    said = mode_intro.AGAIN.get(f"done_{act}") or mode_intro.AGAIN["done_kept"]
+    now = "unrestricted" if mode.unrestricted else "restricted"
+    said = mode_intro.AGAIN.get(f"done_{act}") or mode_intro.AGAIN["kept"][now]
     return answer({"ok": True, **got, "mode": mode.as_dict(), "said": said}, headers=NO_STORE)

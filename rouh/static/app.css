@@ -12726,6 +12726,7 @@ body.cot-open { overflow: hidden; }
 .mode-ask li { font-size: 13px; line-height: 1.5; color: var(--text); }
 .mode-ask li b { font-weight: 600; }
 .mode-ask-once { font-size: 12.5px; line-height: 1.5; color: var(--dim); }
+.mode-ask-more { font-size: 13px; line-height: 1.5; }
 .mode-ask-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .mode-ask-acts .ctl.small { min-height: 44px; padding: 8px 16px; font-size: 13px; justify-content: center;
                             color: var(--text); border-color: var(--line); }

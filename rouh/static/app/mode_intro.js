@@ -63,7 +63,9 @@ function answer(act, card, said) {
         return;
       }
       card.remove();
-      if (j && j.said) notify(j.said, { tone: 'success', for: 15000, now: true,
+      // A switch offers the way to Permissions; a kept choice only says what was kept (trial 1606: a
+      // bright Open Permissions after Keep undercut the choice just made).
+      if (j && j.said) notify(j.said, act === 'kept' ? { tone: 'success', for: 12000, now: true } : { tone: 'success', for: 15000, now: true,
         action: { label: 'Open Permissions', run: function () { var to = String(ASK.permissions || '/anatomy/behaviour/permissions'); if (!goToAddress(to)) location.assign(to); } } });
     });
   }).catch(function () {
@@ -125,10 +127,10 @@ function build() {
   acts.appendChild(keep);
   card.appendChild(acts);
   // Under the two answers: the long form in the Guide, and that it changes any time.
-  var more = el('p', 'mode-ask-once');
+  var more = el('p', 'mode-ask-more');
   more.appendChild(guide);
-  more.appendChild(document.createTextNode(' ' + w.once));
   card.appendChild(more);
+  card.appendChild(el('p', 'mode-ask-once', w.once));
   talk.parentNode.insertBefore(card, talk.nextSibling);
   return card;
 }
