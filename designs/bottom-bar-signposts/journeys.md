@@ -36,3 +36,8 @@ Small tier: every place and name was given by Petar; the change follows the menu
 12. **Find the morning brief, the music, the watch list, the long-term projects**. Starts: the open menu. Question: "where is it now?" Data: Work holds the Morning brief (after the Task browser) and Long-term projects (just below Goals); a new box, Other, holds Music and the Watch list; Knowledge reads Memory. Action: press the box, then the link. Target: 2 presses in the menu; the Guide and the hold help say the same places.
 
 Must-keep items these touch: every menu destination and its red dots (Settings' cog is red while one of its links is); the switch's 44 px target; the sheet's Close and Invite; the canvas heads' controls.
+
+Then Petar's screenshot of the page he meant (the Invite a Rouh sheet on an iPhone: its title on the clock, Close under the battery, its Invite under the switch), and: "Feedback button should be same form as chat."
+
+13. **Close or read the head of a full-screen sheet**. Starts: Live's Invite sheet (and Testing's picture view, Ideas' compare sheet) on an iPhone. Question: "how do I get out?" Data: the title and Close below the status bar, staying there as the sheet scrolls. Action: press Close. Target: 1 press, nothing of the head under the clock or the battery.
+14. **Give feedback**. Starts: the open menu. Question: "where do I tell them what I think?" Data: Feedback in the same form as Chat beside it: a flat orange pill, its words dark on it. Action: press it. Target: 1 press, found at a glance.

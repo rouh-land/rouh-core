@@ -2664,9 +2664,15 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .sb-row svg { flex: 0 0 auto; }
 /* Feedback stands out in the Rouh's own orange (Petar, 23 November 2026: "can you make feedback
    orange?"): its words and glyph, and a faint orange ground that deepens under the pointer. */
-#feedbackBtn { color: var(--rouh-name); background: rgba(255, 154, 77, 0.10); font-weight: 600; }
-#feedbackBtn:hover, #feedbackBtn[aria-expanded="true"] { color: var(--rouh-name); background: rgba(255, 154, 77, 0.20); }
-#feedbackBtn:focus-visible { outline-color: var(--rouh-name); }
+/* And in the same form as Chat since 16 December 2026 (Petar: "Feedback button should be same form as
+   chat"): a flat orange pill as wide as its glyph and word, its words dark on it, as Chat is purple. */
+#feedbackBtn {
+  color: #1c0d02; background: var(--rouh-name); border-radius: 999px; font-weight: 600;
+  flex: 0 0 auto; width: auto; padding-left: 11px; padding-right: 13px;
+}
+#feedbackBtn:hover, #feedbackBtn[aria-expanded="true"] { color: #1c0d02; background: color-mix(in srgb, var(--rouh-name) 82%, #fff); }
+#feedbackBtn:focus-visible { outline: 2px solid var(--rouh-name); outline-offset: 2px; }
+#feedbackBtn .sb-row-name { overflow: visible; }
 .sb-row-name {
   flex: 1 1 auto; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

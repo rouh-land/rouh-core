@@ -320,7 +320,8 @@ button.inc-rel-t { color: var(--accent); }
 .inc-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); }
 .inc-cmp { position: absolute; top: 0; right: 0; bottom: 0; width: min(880px, 100vw); overflow: auto; padding: 18px 20px 28px;
   background: var(--bg); border-left: 1px solid var(--line); box-shadow: var(--shadow); display: grid; gap: 14px; align-content: start;
-  animation: inc-in .18s ease-out; }
+  animation: inc-in .18s ease-out;
+  padding-top: calc(18px + env(safe-area-inset-top, 0px)); padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
 .inc-cmp:focus { outline: none; }
 .inc-cmp-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .inc-cmp-h h3 { margin: 0; font-size: 20px; }
