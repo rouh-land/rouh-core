@@ -457,6 +457,12 @@ USES: tuple[Use, ...] = (
     Use("run_summary", "Runs and helpers", "Run summaries",
         "The one line on a finished run's card.",
         purposes=("run_summary",)),
+    # Task 232, problem S6 (16 December 2026): a build says as it starts how long it should take
+    # (`rouh/build_time.py`).
+    Use("build_estimate", "Runs and helpers", "How long a build will take",
+        "Reads a change to Rouh's own code as it starts, says whether it is small, medium or large "
+        "and guesses its minutes, which Rouh scales by how past guesses went and says.",
+        purposes=("build_estimate",)),
     # Petar, 25 October 2026: a job asks Rouh for what none of its tools gives, and carries on
     # (`rouh/job_gateway.py`). Its plain tool calls ask no model at all.
     Use("job_request", "Runs and helpers", "What a job asks Rouh for",

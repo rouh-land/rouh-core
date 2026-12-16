@@ -258,11 +258,17 @@ function holdHelpLive() {
 
 export { $, browserTakes, holdHelpLive, clamp, drawerLayout, el, esc, hexToRgb, inAppLink, linkFresh, linkTo, now, safeParse, scrollerUnsettled, siloChip, siloChips };
 
-/** How long builds usually take, as a run's head says it: "usually about 30 min", or "" for no number.
- * The number is `expected_min` on a build's row (`rouh/build_time.py`, task 232, problem S6): the chat's
- * card for the run (app/build_wait.js) and the run's own page (app/runs.js) both say it this way.
- * @param {number} m */
-export function usualWords(m) {
+/** How long a build is expected to take, as a run's head says it, or "" for no number. The number is
+ * `expected_min` on a build's row (`rouh/build_time.py`, task 232, problem S6): the model's guess from
+ * its request, scaled by how past guesses went. Given how long it has taken so far, and while that is
+ * well under the estimate, it says what is left ("about 10 min left of 25"), because a tester had to
+ * work that out; otherwise "about 25 min expected". The chat's card for the run (app/build_wait.js)
+ * and the run's own page (app/runs.js) both say it this way.
+ * @param {number} m @param {number} [sofar] minutes so far */
+export function expectedWords(m, sofar) {
   if (!(m > 0)) return '';
-  return 'usually about ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
+  var span = function (n) { return n < 60 ? n + ' min' : Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + (n % 60) + ' min' : ''); };
+  var left = typeof sofar === 'number' ? Math.round(m - sofar) : 0;
+  if (left >= 2) return 'about ' + span(left) + ' left of ' + span(m);
+  return 'about ' + span(m) + ' expected';
 }

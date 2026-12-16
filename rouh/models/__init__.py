@@ -60,6 +60,7 @@ from .offsite import OffsiteSent
 from .gates import PermissionGate
 from .controlroom import ControlItem, ControlSlot
 from .holdhelp import HoldHelpEdit, HoldHelpText
+from .buildtime import BuildEstimate
 from .mode import PermissionMode, PermissionModeFlip, UnrestrictedAction
 from .hue import HueApp, HueConnection
 from .teams import TeamsApp, TeamsConnection
@@ -135,5 +136,5 @@ __all__ = [
     "ConnectionIncident", "ConnectionTrouble",
     "AppCommand", "AppServer", "HostedApp", "HostToken",
     "BuiltMonth",
-    "ControlItem", "ControlSlot", "HoldHelpEdit", "HoldHelpText",
+    "ControlItem", "ControlSlot", "HoldHelpEdit", "HoldHelpText", "BuildEstimate",
 ]

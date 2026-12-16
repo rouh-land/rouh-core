@@ -108,6 +108,8 @@
     "rouh/static/app/transcript.js",
     "rouh/static/app/build_wait.js",
     "rouh/build_time.py",
+    "rouh/models/buildtime.py",
+    "rouh/migrations/0318_build_estimate.py",
     "rouh/attachments.py",
     "rouh/static/app/attachments.js",
     "rouh/uploads.py",

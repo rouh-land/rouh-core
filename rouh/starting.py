@@ -516,6 +516,14 @@ async def start(*, brief: str, title: str = "", preset: str = "",
 
     errors = await asyncio.to_thread(build_flow.for_code_run, where, preset, org_id or None)
     asked = brief
+    # A build's estimate is asked for now, beside the rest of its start, and waited for once it has
+    # an id (`rouh/build_time.py`, task 232 problem S6). Only for what may be a build: a change to
+    # Rouh's own code.
+    from . import build_time
+
+    estimate = (build_time.Pending(said, runs.request_of(asked), org_id or None)
+                if preset in runs.MUTATING_PRESETS or str(where.get("space") or "") in runs.ROUH_SPACES
+                else None)
     if errors:
         brief = brief + "\n\n" + errors
     # And what broke on the person's own screen lately (`rouh/build_more.py`, screen_errors).
@@ -617,15 +625,19 @@ async def start(*, brief: str, title: str = "", preset: str = "",
     # for it. The Start box has no preset and no model reading its answer.
     if spec is not None:
         note = " ".join(x for x in (note, reported_where(chat)) if x)
-    # A build says how long the builds before it took, from the register (`rouh/build_time.py`,
-    # task 232 problem S6, Petar, 16 December 2026: "saying expected time might be nice").
-    from . import build_time
-
-    usual = (await asyncio.to_thread(build_time.usual)
-             if build_time.is_build(kind, written["workspace"]) else None)
-    expected = {"expected_min": int(usual["minutes"])} if usual else {}
-    if usual and spec is not None:
-        note = " ".join(x for x in (build_time.for_model(usual), note) if x)
+    # A build says how long it should take: the model's guess from its request, scaled by how past
+    # guesses went, and kept beside how long it really takes (`rouh/build_time.py`, task 232 problem
+    # S6, Petar, 16 December 2026: "predict exact minute, save predictions and save how long it took").
+    expected: dict = {}
+    if estimate is not None:
+        if build_time.is_build(kind, written["workspace"]):
+            minutes, month = await estimate.settle(run_id)
+            if minutes:
+                expected = {"expected_min": int(minutes)}
+                if spec is not None:
+                    note = " ".join(x for x in (build_time.for_model(minutes, month), note) if x)
+        else:
+            estimate.drop()
     status = "starting"
     queued: dict = {}
     if held.get("why"):

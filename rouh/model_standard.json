@@ -648,6 +648,24 @@
         ]
       }
     },
+    "build_estimate": {
+      "tier": "cheaper",
+      "why": "Reads one request and answers with a size and a number of minutes; nobody waits more than a few seconds on it.",
+      "order": {
+        "cheaper": [
+          "openai",
+          "anthropic",
+          "google",
+          "xai"
+        ],
+        "smart": [
+          "anthropic",
+          "openai",
+          "google",
+          "xai"
+        ]
+      }
+    },
     "subagent": {
       "tier": "smart",
       "why": "Looks things up for a turn; what it finds is what the answer stands on.",

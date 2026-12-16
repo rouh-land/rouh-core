@@ -13,7 +13,7 @@
  * and Watch it live, its page. Nothing is invented: a run this page has no record of says only where
  * to see it. Nothing is kept: the stage reached is read again from the run.
  */
-import { el, usualWords } from 'app/helpers.js';
+import { el, expectedWords } from 'app/helpers.js';
 import { taskRecs, runStopped } from 'app/tasks.js';
 
 var STYLE = [
@@ -26,8 +26,8 @@ var STYLE = [
   '.build-wait-when { white-space: nowrap; }',
   '.build-wait-state { font-weight: 650; font-size: 13.5px; color: var(--text); }',
   '.build-wait-head .build-wait-title + .build-wait-dot + .build-wait-state { font-size: 12.5px; }',
-  '.build-wait-time, .build-wait-usual { color: var(--dim); }',
-  '.build-wait-usual { white-space: nowrap; }',
+  '.build-wait-time, .build-wait-expected { color: var(--dim); }',
+  '.build-wait-expected { white-space: nowrap; }',
   '.build-wait-top a { flex: none; margin-left: auto; min-height: 44px; white-space: nowrap; display: inline-flex; align-items: center;',
   '  color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }',
   '.build-wait-top a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }',
@@ -196,9 +196,9 @@ function when(v) {
 }
 
 /** The words a head starts with: the run's title, then its state and how long, and for a build
- * still going how long builds usually take. Each part may be "".
- * @param {string} title @param {string} state @param {string} time @param {string} [usual] */
-function head(title, state, time, usual) {
+ * still going how long it is expected to take. Each part may be "".
+ * @param {string} title @param {string} state @param {string} time @param {string} [expected] */
+function head(title, state, time, expected) {
   var p = el('p', 'build-wait-head');
   if (title) p.appendChild(el('span', 'build-wait-title', title));
   if (title && (state || time)) p.appendChild(el('span', 'build-wait-dot', ' \u00b7 '));
@@ -209,9 +209,9 @@ function head(title, state, time, usual) {
   if (state && time) tail.appendChild(document.createTextNode(' '));
   if (time) tail.appendChild(el('span', 'build-wait-time', time));
   p.appendChild(tail);
-  if (usual) {
+  if (expected) {
     p.appendChild(el('span', 'build-wait-dot', ' \u00b7 '));
-    p.appendChild(el('span', 'build-wait-usual', usual));
+    p.appendChild(el('span', 'build-wait-expected', expected));
   }
   return p;
 }
@@ -254,9 +254,9 @@ function draw(box, id, tool, named) {
   var end = finished ? (when(rec.succeeded_at) || when(rec.finished_at) || when(rec.updated_at) || Date.now())
     : stopped ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
   box.className = 'build-wait' + (finished ? ' finished' : stopped ? ' stopped' : asking ? ' asking' : '');
-  // A build still going says how long builds usually take (task 232, problem S6).
-  var usual = (finished || stopped || asking) ? '' : usualWords(Number(rec.expected_min) || 0);
-  top.appendChild(head(title, word, ((finished || stopped) ? 'after ' : '') + took(end - start), usual));
+  // A build still going says how long it is expected to take (task 232, problem S6).
+  var expected = (finished || stopped || asking) ? '' : expectedWords(Number(rec.expected_min) || 0, (end - start) / 60000);
+  top.appendChild(head(title, word, ((finished || stopped) ? 'after ' : '') + took(end - start), expected));
   if (finished || stopped) link.textContent = 'See the run';
   else if (asking) link.textContent = 'Answer on its page';
   top.appendChild(link);

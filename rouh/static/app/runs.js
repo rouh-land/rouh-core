@@ -8,7 +8,7 @@ import { ago, byStart, JOBVIEW, jobViewing, markSeen, railPaint, renderTasks, ru
   SHOW_ARCHIVED, since, taskCard, taskRecs } from 'app/tasks.js';
 import { shared } from 'app/shared.js';
 import { newHereOn, newHereUsed } from 'app/new_here.js';
-import { $, browserTakes, el, esc, linkTo, safeParse, siloChip, usualWords } from 'app/helpers.js';
+import { $, browserTakes, el, esc, linkTo, safeParse, siloChip, expectedWords } from 'app/helpers.js';
 import { anatomyGroups, anatomyMoved, navNowCount } from 'app/navgroups.js';
 import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
@@ -1132,10 +1132,11 @@ function oneRenderHead() {
   var ended = !!ONE_ENDED[run.state];
   var when = ago(ended ? run.ended_at : (run.started_at || run.requested_at));
   if (when) meta.appendChild(el('span', null, (ended ? 'Ended ' : 'Started ') + when));
-  // A build still going says how long builds usually take, as the chat's card for it does
+  // A build still going says how long it is expected to take, as the chat's card for it does
   // (`rouh/build_time.py`, task 232, problem S6).
-  var usual = ended ? '' : usualWords(Number((taskRecs[run.id] || {}).expected_min) || 0);
-  if (usual) meta.appendChild(el('span', 'run-usual', usual.charAt(0).toUpperCase() + usual.slice(1)));
+  // The whole estimate, never what is left: this head is not drawn again every minute.
+  var expected = ended ? '' : expectedWords(Number((taskRecs[run.id] || {}).expected_min) || 0);
+  if (expected) meta.appendChild(el('span', 'run-expected', expected.charAt(0).toUpperCase() + expected.slice(1)));
 
   oneCodexPaint(run);
 
