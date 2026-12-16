@@ -19892,6 +19892,19 @@ window.RouhHandholdingHost = {
     if (went && narrow()) setPane('canvas');
     return went;
   },
+  /** A question put in the chat's box, ready to send, from a Guide search that found no tip
+      (`rouh/guide_ease.py`, guide_ask_rouh); on a phone the chat comes forward. Nothing is sent.
+      @param {string} text @returns {boolean} */
+  ask: function (text) {
+    var box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('input'));
+    if (!box) return false;
+    box.value = text;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    if (narrow()) setPane('chat');
+    box.focus();
+    try { box.setSelectionRange(text.length, text.length); } catch (err) { /* the box keeps its caret */ }
+    return true;
+  },
   /** The page says which of its pages, or which lesson and from where, it is showing. */
   place: function (page, lesson, from) {
     HOLD.page = lesson ? '' : (page || '');

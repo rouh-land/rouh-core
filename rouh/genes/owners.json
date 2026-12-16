@@ -7494,6 +7494,159 @@
     "rouh/static/helptextspage.*",
     "designs/help-texts/**"
    ]
+  },
+  "n75-reading-room": {
+   "name": "A tip's words get the whole phone screen while you read",
+   "what": "On a phone, while you scroll down a tip of the Guide, the Back row at its top and the Done bar at its foot slide out of the way; scroll up a little, or reach the tip's end, and they come back.",
+   "switch": "reading_room",
+   "signals": {
+    "events": {
+     "read_through": "You read a tip on a phone to its end with its bars out of the way"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n75-guide-words": {
+   "name": "The Guide's search knows everyday words for its own",
+   "what": "A word typed in the Guide's search that no tip has, such as pricing, integrations or erase, is read as the Guide's own word for it (cost, connections, delete), and the count line says which.",
+   "switch": "guide_words",
+   "signals": {
+    "events": {
+     "opened": "You opened a tip the Guide's search found by reading your everyday word as its own"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n75-tip-where-stopped": {
+   "name": "A tip you left half read opens where you stopped",
+   "what": "A tip of the Guide left part way through on this device opens again at the place you stopped, with one quiet line there saying so.",
+   "switch": "tip_where_stopped",
+   "signals": {
+    "events": {
+     "carried_on": "You carried on reading a tip from where you had stopped"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n75-guide-ask-rouh": {
+   "name": "No tip for your words: ask Rouh instead, in one press",
+   "what": "When the Guide's search finds no tip, one button under it puts the question in the chat's box, ready to send, and on a phone moves to the chat.",
+   "switch": "guide_ask_rouh",
+   "signals": {
+    "events": {
+     "asked": "You pressed Ask Rouh under a Guide search that found no tip"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/runs.js"
+   ]
+  },
+  "n75-tip-arrows": {
+   "name": "Left and right arrow keys between the Guide's tips",
+   "what": "On a tip of the Guide, with nothing being typed into, the right arrow key opens the next tip and the left arrow the previous one, through a search's tips when opened from one.",
+   "switch": "tip_arrows",
+   "signals": {
+    "events": {
+     "moved": "You moved to the next or previous tip with an arrow key"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n75-result-arrows": {
+   "name": "Up and down arrows choose a result in the Guide's search",
+   "what": "In the Guide's search box, the down and up arrow keys move the chosen result, and Enter opens the one chosen.",
+   "switch": "result_arrows",
+   "signals": {
+    "events": {
+     "opened": "You opened a search result you chose with the arrow keys"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n75-back-to-results": {
+   "name": "Back from a tip goes back to your search results",
+   "what": "A tip opened from a search of the Guide says Back to results, names the search in its breadcrumbs, and goes back to those results with the tip you opened in view.",
+   "switch": "back_to_results",
+   "signals": {
+    "events": {
+     "back": "You pressed Back to results on a tip opened from a search"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
+  },
+  "n75-search-lands": {
+   "name": "A tip opened from a search lands on your word",
+   "what": "A tip opened from the Guide's search, when its title does not have the words searched for, opens at the first place in it that does, with the words marked.",
+   "switch": "search_lands",
+   "signals": {
+    "events": {
+     "landed": "You opened a tip from a search and it showed you where your word is"
+    }
+   },
+   "files": [
+    "rouh/guide_ease.py",
+    "rouh/web/guide_ease.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py"
+   ]
   }
  }
 }

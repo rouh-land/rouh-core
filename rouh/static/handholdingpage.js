@@ -42,7 +42,9 @@
     // The feature switches as their own pages read them.
     feat: {}, featRead: false,
     // What is typed in the path's search box.
-    find: ''
+    find: '',
+    // Night 75 (`rouh/guide_ease.py`): the words a search landed a tip on, and where a tip's arrow keys go.
+    land: null, arrows: null
   };
 
   function host() { return window.RouhHandholdingHost || {}; }
@@ -308,6 +310,7 @@
     body.scrollTop = top;
     if (H.lesson) { hookReading(); reading(); }
     aimNow();
+    if (H.lesson && ((H.land && !H.land.done) || (STOP.mark && !STOP.mark.done))) { landNow(); }
     if (keep) {
       var back = body.querySelector('[data-k="' + keep + '"]');
       if (back) { back.focus({ preventScroll: true }); }
@@ -507,11 +510,20 @@
     // tip the better order moved up, or one a misspelt word found, is told as used.
     if (withStage && H.find.trim()) {
       var q0 = H.find.trim(), up = SOUGHT.up[l.id], typed = SOUGHT.typed, used0 = SOUGHT.used, ids = SOUGHT.ids.slice();
+      var everyday = SOUGHT.everyday;
       a.addEventListener('click', function () {
         if (fon('search_next')) { TRAIL.q = q0; TRAIL.said = used0 || q0; TRAIL.ids = ids; }
+        FROM.q = q0; FROM.said = q0; FROM.ids = ids;  // their own word, not the one it was read as (trial 1610)
         if (up && fon('guide_rank')) { fused('guide_rank', 'opened', q0.slice(0, 50) + ': ' + l.title + ', was ' + up); }
-        if (typed && fon('guide_typos')) { fused('guide_typos', 'opened', typed.slice(0, 40) + ' as ' + used0 + ': ' + l.title); }
-      });
+        if (typed && !everyday && fon('guide_typos')) { fused('guide_typos', 'opened', typed.slice(0, 40) + ' as ' + used0 + ': ' + l.title); }
+        if (typed && everyday && eon('guide_words')) { eused('guide_words', 'opened', typed.slice(0, 40) + ' as ' + used0 + ': ' + l.title); }
+        // Lands on the words when the title does not have them (`rouh/guide_ease.py`, search_lands).
+        var words = (used0 || q0).toLowerCase().split(/\s+/).filter(function (w) { return w.length > 1; });
+        var title = l.title.toLowerCase();
+        H.land = eon('search_lands') && words.length && !words.every(function (w) { return title.indexOf(w) >= 0; })
+          ? { id: l.id, words: words, done: false, tries: 0 } : null;
+      // Taken before the link's own press opens the tip, so the tip is drawn knowing the search.
+      }, true);
     }
     if (detected(l.id)) {
       // Done because Rouh saw it, said in words: what it saw.
@@ -552,9 +564,79 @@
   }
   /* What the last search did: the word a misspelt one was read as (guide_typos), the tips the better
      order moved up (guide_rank), and the tips it found, in order, for Next (search_next). */
-  var SOUGHT = { typed: '', used: '', up: {}, ids: [] };
+  var SOUGHT = { typed: '', used: '', up: {}, ids: [], everyday: false };
   /* The search a tip was opened from, while it lasts: its words and its tips, for Next (search_next). */
   var TRAIL = { q: '', said: '', ids: [] };
+
+  /* Night 75's genes for reading and searching the Guide (`rouh/guide_ease.py`), from `#rouhGuideEase`:
+     which are on, and each use told to the server. */
+  var EASE = (function () {
+    try {
+      var node = document.getElementById('rouhGuideEase');
+      var got = node ? JSON.parse(node.textContent || '{}') : {};
+      return { on: Array.isArray(got.on) ? got.on : [] };
+    } catch (e) { return { on: [] }; }
+  }());
+  function eon(name) { return EASE.on.indexOf(name) >= 0; }
+  function eused(sw, ev, detail) {
+    fetch('/api/guide-ease', { method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ switch: sw, event: ev, detail: String(detail || '').slice(0, 120) }) })
+      .catch(function () {});
+  }
+  /* The search a tip was last opened from, whatever is on: for Back to results (back_to_results). */
+  var FROM = { q: '', said: '', ids: [] };
+  /** The words of the search this tip was opened from, while that search is still the one typed and the
+      tip is one of its results (`rouh/guide_ease.py`, back_to_results); '' otherwise. */
+  function fromSearch(id) {
+    if (!eon('back_to_results') || !FROM.q || FROM.q !== H.find.trim() || FROM.ids.indexOf(id) < 0) { return ''; }
+    return FROM.said || FROM.q;
+  }
+  /* The everyday words a newcomer types for the Guide's own (`rouh/guide_ease.py`, guide_words). Used
+     only for a word no tip has, and only when the Guide has the word it leads to. */
+  var EVERYDAY = {
+    erase: 'delete', wipe: 'delete', trash: 'delete', discard: 'delete',
+    logout: 'sign', logoff: 'sign', signout: 'sign', signin: 'sign', signup: 'sign',
+    theme: 'dark', darkmode: 'dark', nightmode: 'dark',
+    font: 'text', fontsize: 'text size',
+    integration: 'connections', integrations: 'connections', plugin: 'connections', plugins: 'connections',
+    addon: 'connections', addons: 'connections',
+    pricing: 'cost', billing: 'cost', subscription: 'cost', invoice: 'cost', invoices: 'cost', fee: 'cost', fees: 'cost',
+    gpt: 'model', chatgpt: 'model', llm: 'model', openai: 'model', gemini: 'model',
+    appointment: 'calendar', appointments: 'calendar',
+    homescreen: 'home screen',
+    shortcut: 'keys', shortcuts: 'keys', hotkey: 'keys', hotkeys: 'keys',
+    upload: 'attach', uploads: 'attach',
+    preferences: 'settings', prefs: 'settings', config: 'settings', configure: 'settings',
+    todo: 'task', todos: 'task',
+    popup: 'notification', popups: 'notification', toast: 'notification',
+    avatar: 'account', profile: 'account', username: 'account',
+    dictation: 'dictate'
+  };
+  /** The search read again with the Guide's own words for everyday ones (guide_words), or null. */
+  function everydayRead(q) {
+    var words = (ASKED.on && asked(q).length ? asked(q) : q.toLowerCase().split(/\s+/).filter(Boolean));
+    var have = Object.keys(vocab()).join(' '), changed = false;
+    var read = words.map(function (w) {
+      var to = EVERYDAY[w];
+      if (!to || have.indexOf(w) >= 0) { return w; }
+      if (!to.split(' ').every(function (t) { return have.indexOf(t) >= 0; })) { return w; }
+      changed = true;
+      return to;
+    });
+    return changed ? read.join(' ').split(' ') : null;
+  }
+  /* Where tips were left part way through, on this device (tip_where_stopped): by tip, the block of the
+     tip at the top of the view and when. */
+  var STOP_KEY = 'rouh.guide.stopped.v1';
+  function stops() { try { return JSON.parse(localStorage.getItem(STOP_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function stopsPut(all1) { try { localStorage.setItem(STOP_KEY, JSON.stringify(all1)); } catch (e) { /* this visit only */ } }
+  /* While a tip is open: the place it was opened at, if it was (tip_where_stopped), the words a search
+     landed on (search_lands), and the reading room's last scroll (reading_room). */
+  var STOP = { mark: null, at: -1 };
+  var ROOM = { id: '', last: 0, hid: false, said: false, still: false };
+  /* The result the arrow keys chose in the search (result_arrows). */
+  var RES = { i: 0, moved: false, asked: '' };
 
   /** The sentence of a tip that has the words searched for, with them marked, when its title lacks one of
       them: so a tip found for a word it does not show says where the word is. Null when the title has
@@ -649,11 +731,20 @@
     var got = foundAsked(q);
     SOUGHT.typed = '';
     SOUGHT.used = '';
+    SOUGHT.everyday = false;
     if (!got.length && fon('guide_typos')) {
       var fixed = typoRead(q);
       if (fixed) {
         got = foundWords(fixed);
         if (got.length) { SOUGHT.typed = q.trim(); SOUGHT.used = fixed.join(' '); }
+      }
+    }
+    // An everyday word read as the Guide's own (`rouh/guide_ease.py`, guide_words).
+    if (!got.length && eon('guide_words')) {
+      var read = everydayRead(q);
+      if (read) {
+        got = foundWords(read);
+        if (got.length) { SOUGHT.typed = q.trim(); SOUGHT.used = read.join(' '); SOUGHT.everyday = true; }
       }
     }
     SOUGHT.ids = got.map(function (x) { return x.lesson.id; });
@@ -788,7 +879,12 @@
       }
     });
     // Enter opens the tip at the top of the results (`rouh/first_found.py`, guide_enter).
-    box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterOpens(e); } });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { enterOpens(e); return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.altKey && !e.ctrlKey && !e.metaKey) { resultArrow(e); }
+    });
+    // A new word typed: the choice goes back to the first result (result_arrows).
+    box.addEventListener('input', function () { RES.i = 0; RES.moved = false; });
     // Typing into the search while it is held at the top (`rouh/first_found.py`, search_stays).
     box.addEventListener('input', function () {
       if (!fon('search_stays') || STAYS.said) { return; }
@@ -804,13 +900,42 @@
   var STAYS = { said: false, top: 0 };
   /** Enter opens the tip at the top of a search's results (`rouh/first_found.py`, guide_enter). */
   function enterOpens(e) {
-    if (e.defaultPrevented || e.isComposing || !fon('guide_enter') || !H.open || H.lesson || !H.find.trim()) { return; }
-    var first = document.querySelector('#hh-path .hh-cards a.hh-card');
+    var chose = eon('result_arrows') && RES.moved;
+    if (e.defaultPrevented || e.isComposing || !(fon('guide_enter') || chose) || !H.open || H.lesson || !H.find.trim()) { return; }
+    var cards = document.querySelectorAll('#hh-path .hh-cards a.hh-card');
+    var first = chose ? cards[Math.min(RES.i, cards.length - 1)] : cards[0];
     if (!first) { return; }
     e.preventDefault();
     var t = first.querySelector('.hh-card-t');
-    fused('guide_enter', 'opened', H.find.trim().slice(0, 50) + ': ' + (t ? t.textContent : ''));
+    if (chose) {
+      eused('result_arrows', 'opened', H.find.trim().slice(0, 50) + ': result ' + (RES.i + 1) + ', ' + (t ? t.textContent : ''));
+    } else {
+      fused('guide_enter', 'opened', H.find.trim().slice(0, 50) + ': ' + (t ? t.textContent : ''));
+    }
+    RES.i = 0; RES.moved = false;
     first.click();
+  }
+  /** The down and up arrows in the search box move the chosen result (`rouh/guide_ease.py`, result_arrows):
+      its outline and its place in view; Enter opens it. */
+  function resultArrow(e) {
+    if (!eon('result_arrows') || !H.find.trim()) { return; }
+    var cards = document.querySelectorAll('#hh-path .hh-cards a.hh-card');
+    if (!cards.length) { return; }
+    e.preventDefault();
+    // The first is already the chosen one where Enter opens it (guide_enter); otherwise none is yet.
+    var i = RES.moved ? RES.i : (fon('guide_enter') ? 0 : -1);
+    i = Math.max(0, Math.min(cards.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    RES.i = i;
+    RES.moved = true;
+    Array.prototype.forEach.call(cards, function (c, n) {
+      c.classList.toggle('hh-card-first', n === i);
+      c.classList.toggle('hh-card-pick', n === i);
+    });
+    cards[i].scrollIntoView({ block: 'nearest' });
+    var t = cards[i].querySelector('.hh-card-t');
+    H.said = 'Chosen: ' + (t ? t.textContent : '') + ', ' + (i + 1) + ' of ' + cards.length + '. Press Enter to open it.';
+    var live = document.querySelector('#handholdingBody p.hh-sr[role="status"]');
+    if (live) { live.textContent = H.said; }
   }
   /* Enter on the results with nothing else focused opens the first too: the box is drawn again as each
      letter is typed, so a key can arrive while the page itself has the focus (trials 1526, 1527). */
@@ -894,7 +1019,8 @@
     if (q) {
       var got = found(q);
       var said = el('p', 'hh-count', got.length ? got.length + ' ' + plural(got.length, 'tip', 'tips') + ' with “' +
-        (SOUGHT.used || q) + '”' + (SOUGHT.used ? ' (you typed “' + SOUGHT.typed + '”)' : '') +
+        (SOUGHT.used || q) + '”' + (SOUGHT.used ? (SOUGHT.everyday ? ' (the Guide’s word for “' + SOUGHT.typed + '”)'
+          : ' (you typed “' + SOUGHT.typed + '”)') : '') +
         (fon('guide_enter') ? '. Press Enter to open the first.' : '')
         : 'No tip has “' + q + '”. Try another word, such as rules, email or task.');
       said.setAttribute('aria-live', 'polite');
@@ -910,6 +1036,20 @@
       });
       sec.appendChild(ul);
       if (!got.length) {
+        // No tip for the words: the question to Rouh itself, in the chat's box (`rouh/guide_ease.py`, guide_ask_rouh).
+        if (eon('guide_ask_rouh') && host().ask) {
+          var ask = k(button('Ask Rouh about “' + q + '”', 'hh-quiet hh-ask-rouh', function () {
+            var put = host().ask('The Guide has no tip on “' + q + '”. How does it work in Rouh?');
+            if (put) {
+              eused('guide_ask_rouh', 'asked', q.slice(0, 80));
+              RES.asked = q;
+              H.said = 'Your question is in the chat box. Change it if you like, then send it.';
+              draw();
+            }
+          }), 'ask-rouh');
+          sec.appendChild(ask);
+          if (RES.asked === q) { sec.appendChild(el('p', 'hh-ask-said', 'Your question is in the chat box. Change it if you like, then send it.')); }
+        }
         sec.appendChild(k(button('Clear the search', 'hh-quiet', function () { H.find = ''; draw(); }), 'find-clear'));
       } else if (fon('guide_end')) {
         // The end of the results says so (`rouh/first_found.py`, guide_end).
@@ -1326,7 +1466,10 @@
     var from = origin(H.from, x);
     var back = k(button('', 'hh-back', goBack), 'back');
     back.appendChild(glyph('<path d="M15 6l-6 6 6 6"/>', 18));
-    back.appendChild(el('span', '', 'Back'));
+    // Opened from a search, Back says it goes back to its results (`rouh/guide_ease.py`, back_to_results).
+    var sought = x ? fromSearch(x.lesson.id) : '';
+    back.appendChild(el('span', '', sought ? 'Back to results' : 'Back'));
+    if (sought) { from = { words: 'your results for “' + sought + '”', href: from.href, key: from.key }; }
     back.setAttribute('aria-label', 'Back to ' + from.words);
     back.title = 'Back to ' + from.words;
     back.setAttribute('aria-keyshortcuts', 'Escape');
@@ -1414,7 +1557,67 @@
     if (nt) { wrap.appendChild(nt); }
     // Where the tip's words end: the reading line is measured to here.
     wrap.appendChild(el('div', 'hh-end'));
+    // Where you stopped reading it last time (`rouh/guide_ease.py`, tip_where_stopped).
+    if (STOP.mark && STOP.mark.id === l.id) {
+      var blocks = Array.prototype.filter.call(wrap.children, function (c) { return !c.classList.contains('hh-stopped'); });
+      var at = blocks[STOP.mark.i];
+      if (at && at !== wrap.lastChild) { wrap.insertBefore(el('p', 'hh-stopped', 'You stopped here last time.'), at); }
+    }
+    // The words a search found, marked where they are (`rouh/guide_ease.py`, search_lands).
+    if (H.land && H.land.id === l.id && eon('search_lands')) { markWords(wrap, H.land.words); }
     return wrap;
+  }
+  /** Each place in a tip's own words (not its Back row or its title) that has a word searched for, marked. */
+  function markWords(wrap, words) {
+    var re = new RegExp('(' + words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'i');
+    var walk = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentElement;
+        if (!p || p.closest('.hh-ltop, .hh-lhead, button, svg, mark, .hh-stopped')) { return NodeFilter.FILTER_REJECT; }
+        return re.test(n.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+    });
+    var hits = [], n;
+    while ((n = walk.nextNode()) && hits.length < 40) { hits.push(n); }
+    hits.forEach(function (t) {
+      var parts = String(t.nodeValue || '').split(new RegExp(re.source, 'ig'));
+      var frag = document.createDocumentFragment();
+      parts.forEach(function (piece, i) {
+        if (!piece) { return; }
+        if (i % 2) { frag.appendChild(el('mark', 'hh-land', piece)); } else { frag.appendChild(document.createTextNode(piece)); }
+      });
+      if (t.parentNode) { t.parentNode.replaceChild(frag, t); }
+    });
+  }
+  /** After a tip is shown: to the first of the searched words that can be seen (search_lands), or else to
+      where it was left (tip_where_stopped). Once for each opening. */
+  function landNow() {
+    // After the layer has come forward (`handholdingOpen`), as aimNow waits: a hidden layer has no place to scroll to.
+    setTimeout(landHere, 80);
+  }
+  function landHere() {
+    var body = $('handholdingBody');
+    if (!body || !H.lesson || !body.getClientRects().length) { return; }
+    if (H.land && H.land.id === H.lesson && !H.land.done && eon('search_lands')) {
+      var marks = body.querySelectorAll('mark.hh-land');
+      var first = Array.prototype.filter.call(marks, function (m) { return m.getClientRects().length; })[0];
+      // Tried again on the next drawing while the tip is still coming in; a word only in a closed part is left.
+      H.land.tries = (H.land.tries || 0) + 1;
+      if (first || H.land.tries > 3) { H.land.done = true; }
+      if (first) {
+        var x = find(H.lesson);
+        ROOM.still = true;
+        first.scrollIntoView({ block: 'center' });
+        eused('search_lands', 'landed', H.land.words.join(' ').slice(0, 50) + ': ' + (x ? x.lesson.title : H.lesson));
+        reading();
+      }
+      return;
+    }
+    if (STOP.mark && STOP.mark.id === H.lesson && !STOP.mark.done) {
+      var m = body.querySelector('.hh-stopped');
+      STOP.mark.done = true;
+      if (m) { ROOM.still = true; m.scrollIntoView({ block: 'start' }); STOP.at = body.scrollTop; reading(); }
+    }
   }
 
   /** The numbered steps of a tip's How. */
@@ -1526,8 +1729,15 @@
     ol.appendChild(li);
     if (x) {
       var st = el('li');
-      var a = k(link('/guide/' + (path ? path.id : ''), stageName(x.stage), 'hh-crumb', true), 'crumb-stage');
-      a.addEventListener('click', function () { H.stages[x.stage.id] = true; H.back = x.lesson.id; }, true);
+      // Opened from a search, the step above the tip is that search's results (back_to_results).
+      var sought = fromSearch(x.lesson.id);
+      if (sought) { nav.classList.add('hh-crumbs-sought'); }
+      var a = k(link('/guide/' + (path ? path.id : ''), sought ? 'Results for “' + sought + '”' : stageName(x.stage), 'hh-crumb', true), 'crumb-stage');
+      if (sought) {
+        a.addEventListener('click', function () { H.back = x.lesson.id; eused('back_to_results', 'back', sought.slice(0, 50) + ': ' + x.lesson.title); }, true);
+      } else {
+        a.addEventListener('click', function () { H.stages[x.stage.id] = true; H.back = x.lesson.id; }, true);
+      }
       st.appendChild(a);
       ol.appendChild(st);
       var me = el('li');
@@ -1543,6 +1753,15 @@
   function goBack() {
     var x = find(H.lesson);
     var o = origin(H.from, x);
+    var sought = x ? fromSearch(x.lesson.id) : '';
+    if (sought) {
+      // Straight to the results, whatever tips were passed through on the way (back_to_results).
+      eused('back_to_results', 'back', sought.slice(0, 50) + ': ' + x.lesson.title);
+      var to = pageWith('path');
+      H.back = H.lesson;
+      go('/guide/' + (to ? to.id : ''), false);
+      return;
+    }
     if (H.viaPress && window.history.length > 1) {
       remember();
       H.back = H.lesson;
@@ -1665,6 +1884,53 @@
     if (fill) { /** @type {HTMLElement} */ (fill).style.width = (bar.classList.contains('is-done') ? 100 : pct) + '%'; }
     var track = bar.querySelector('.hh-read-track');
     if (track) { track.setAttribute('aria-valuenow', String(bar.classList.contains('is-done') ? 100 : pct)); }
+    room(body);
+    stopKeep(body, art, b, got >= 1);
+  }
+  /** On a phone, the Back row and the Done bar slide away while the tip is scrolled down, and come back on
+      scrolling up, near the top or at the tip's end (`rouh/guide_ease.py`, reading_room). */
+  function room(body) {
+    if (ROOM.id !== H.lesson) { ROOM.id = H.lesson; ROOM.last = body.scrollTop; ROOM.hid = false; ROOM.said = false; }
+    var t = body.scrollTop, dy = t - ROOM.last;
+    ROOM.last = t;
+    // A move the page made itself (landing on a word, or where a tip was left) is not reading down.
+    if (ROOM.still) { ROOM.still = false; dy = 0; }
+    var atEnd = t + body.clientHeight >= body.scrollHeight - 48;
+    var narrowNow = body.clientWidth <= 560;
+    var hide = body.classList.contains('hh-room');
+    if (!eon('reading_room') || !narrowNow || atEnd || t < 60) { hide = false; }
+    else if (dy > 6) { hide = true; }
+    else if (dy < -6) { hide = false; }
+    if (hide) { ROOM.hid = true; }
+    body.classList.toggle('hh-room', hide);
+    if (atEnd && ROOM.hid && !ROOM.said && eon('reading_room')) {
+      ROOM.said = true;
+      var x = find(H.lesson);
+      eused('reading_room', 'read_through', x ? x.lesson.title : H.lesson);
+    }
+  }
+  /** Where a tip is left, kept on this device until it is read to its end (`rouh/guide_ease.py`,
+      tip_where_stopped); and carrying on from the place it opened at, told once. */
+  function stopKeep(body, art, b, ended) {
+    if (!eon('tip_where_stopped') || !H.lesson) { return; }
+    var all1 = stops();
+    if (ended) {
+      if (all1[H.lesson]) { delete all1[H.lesson]; stopsPut(all1); }
+    } else {
+      var blocks = Array.prototype.filter.call(art.children, function (c) { return !c.classList.contains('hh-stopped'); });
+      var i = -1;
+      for (var n = 1; n < blocks.length; n++) {
+        if (blocks[n].getBoundingClientRect().bottom > b.top + 110) { i = n; break; }
+      }
+      var was = all1[H.lesson];
+      if (i >= 0 && (!was || was.i !== i)) { all1[H.lesson] = { i: i, at: Date.now() }; stopsPut(all1); }
+    }
+    if (STOP.mark && STOP.mark.id === H.lesson && STOP.mark.done && STOP.at >= 0 && !STOP.mark.said &&
+        body.scrollTop > STOP.at + 300) {
+      STOP.mark.said = true;
+      var x = find(H.lesson);
+      eused('tip_where_stopped', 'carried_on', x ? x.lesson.title : H.lesson);
+    }
   }
   var readHooked = false;
   function hookReading() {
@@ -1725,6 +1991,10 @@
       nx = TRAIL.ids[at + 1] ? find(TRAIL.ids[at + 1]) : null;
       pv = TRAIL.ids[at - 1] ? find(TRAIL.ids[at - 1]) : null;
     }
+    // Where the arrow keys go from this tip (`rouh/guide_ease.py`, tip_arrows): the same tips as the bar's.
+    H.arrows = { next: nx ? lessonHref(nx.lesson.id, 'lesson-' + l.id) : '', nextTitle: nx ? nx.lesson.title : '',
+                 prev: pv ? lessonHref(pv.lesson.id, 'lesson-' + l.id) : '', prevTitle: pv ? pv.lesson.title : '' };
+    var keys = eon('tip_arrows') && !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
     var bar = el('nav', 'hh-tipbar');
     bar.setAttribute('aria-label', 'This tip and the next');
     bar.appendChild(readLine(l));
@@ -1734,7 +2004,8 @@
       p.appendChild(glyph('<path d="M15 6l-6 6 6 6"/>', 18));
       p.appendChild(el('span', '', 'Previous'));
       p.setAttribute('aria-label', (trail ? 'Previous tip with “' + trail + '”: ' : 'Previous tip: ') + pv.lesson.title);
-      p.title = pv.lesson.title;
+      p.title = pv.lesson.title + (keys ? ' (or press the left arrow key)' : '');
+      if (keys) { p.setAttribute('aria-keyshortcuts', 'ArrowLeft'); }
       row.appendChild(p);
     }
     var seenDone = detected(l.id);
@@ -1781,6 +2052,7 @@
     b.appendChild(w);
     b.appendChild(glyph('<path d="M9 6l6 6-6 6"/>', 18));
     b.setAttribute('aria-label', said + ': ' + title);
+    if (keys && nx) { b.title = 'The right arrow key opens the next tip without marking this one done'; b.setAttribute('aria-keyshortcuts', 'ArrowRight'); }
     end.appendChild(b);
     row.appendChild(end);
     bar.appendChild(row);
@@ -1837,6 +2109,18 @@
       var x = find(H.lesson);
       if (x) { H.stages[x.stage.id] = H.stages[x.stage.id] || false; }
     }
+    // A search's landing lasts while its tip is open (search_lands); a tip left part way through opens
+    // where it was left, unless an address or a search asked for a place of its own (tip_where_stopped).
+    if (H.land && H.land.id !== H.lesson) { H.land = null; }
+    if (!STOP.mark || STOP.mark.id !== H.lesson) {
+      STOP.mark = null;
+      STOP.at = -1;
+      var left0 = H.lesson && eon('tip_where_stopped') && !H.land && !H.aim && !H.aimSlug ? stops()[H.lesson] : null;
+      var lx = left0 ? find(H.lesson) : null;
+      if (left0 && lx && !isDone(lx.lesson) && left0.i >= 3 && Date.now() - (left0.at || 0) < 14 * 864e5) {
+        STOP.mark = { id: H.lesson, i: left0.i, done: false, said: false };
+      }
+    }
     if (H.back && !H.lesson) {
       var y = find(H.back);
       if (y) { H.stages[y.stage.id] = true; }
@@ -1845,9 +2129,28 @@
     draw();
     if (placeKey() !== was || H.back) { settle(); }
     aimNow();
+    landNow();
     load();
   }
   function hidden() { H.open = false; }
+
+  /* The left and right arrow keys on a tip: the previous and the next tip, the same as the bar's, without
+     marking anything done (`rouh/guide_ease.py`, tip_arrows). Not while typing, nor with a key held. */
+  document.addEventListener('keydown', function (e) {
+    if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || !eon('tip_arrows') || !H.open || !H.lesson || !H.arrows) { return; }
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) { return; }
+    var view = $('handholdingView');
+    if (!view || view.hidden) { return; }
+    var t = e.target;
+    if (t && t !== document.body && t !== document.documentElement && !view.contains(t)) { return; }
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || (t.closest && t.closest('[role="tablist"]')))) { return; }
+    var right = e.key === 'ArrowRight';
+    var href = right ? H.arrows.next : H.arrows.prev;
+    if (!href) { return; }
+    e.preventDefault();
+    eused('tip_arrows', 'moved', (right ? 'next: ' : 'previous: ') + (right ? H.arrows.nextTitle : H.arrows.prevTitle));
+    go(href, true);
+  }, true);
 
   /* Escape on a lesson's page is Back, unless something of its own (a field, a menu) has it. */
   document.addEventListener('keydown', function (e) {
