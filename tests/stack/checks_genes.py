@@ -4473,7 +4473,7 @@ print(json.dumps({"page": sorted(page["on"]),
     "counted": first_warm.used(who, "chat_find", "found", "5 found for 4 letters"),
     "refused": first_warm.used(who, "answer_hold", "found", "x")}))
 """))
-    expect('"answer_hold", "chat_find", "list_continue", "long_paste"' in out
+    expect('"page": ["chat_find", "list_continue", "long_paste"]' in out
            and '"counted": true' in out and '"refused": false' in out,
            f"the first warm genes did not do what they should: {out[-600:]}")
 

@@ -13784,18 +13784,8 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
 ::highlight(warm-find-now) { background-color: var(--accent); color: var(--bg); text-decoration: underline 3px; text-underline-offset: 3px; }
 /* A match gone to stands in the middle of what the open Find row leaves in sight. */
 .col-chat:has(#chatFind:not([hidden])) .transcript { scroll-padding-top: 72px; }
-.warm-holding .turn.assistant > .turn-body { -webkit-touch-callout: none; }
-.warm-hold { margin: auto auto 0; width: min(520px, 100vw); max-width: 100vw; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
   border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--panel); color: var(--text); }
-.warm-hold::backdrop { background: color-mix(in srgb, #000 45%, transparent); }
-.warm-hold-say { margin: 4px 6px 10px; font-size: 13px; line-height: 1.45; color: var(--dim); }
-.warm-hold-list { display: grid; gap: 2px; }
-.warm-hold-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 12px; font: inherit; font-size: 16px;
   text-align: left; color: var(--text); background: none; border: 0; border-radius: var(--radius-s); cursor: pointer; }
-.warm-hold-row:hover, .warm-hold-row:focus-visible { background: var(--accent-soft); }
-.warm-hold-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.warm-hold-row svg { width: 20px; height: 20px; flex: none; color: var(--dim); }
-.warm-hold-close { justify-content: center; color: var(--dim); margin-top: 4px; border-top: 1px solid var(--line-soft); border-radius: 0; }
 /* On a phone, Find in this chat is a round pill in the row of pills over the chat, and its row opens under
    that row rather than under the floating head. */
 @media (max-width: 899px) {

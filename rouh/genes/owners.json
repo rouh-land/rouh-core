@@ -6060,25 +6060,6 @@
     "rouh/static/app.css"
    ]
   },
-  "n64-answer-hold": {
-   "name": "Hold an answer for what you can do with it",
-   "what": "On a phone, holding a finger on an answer opens a sheet of everything that can be done with it, as big named rows.",
-   "switch": "answer_hold",
-   "signals": {
-    "events": {
-     "chosen": "You held an answer and chose something to do with it from the sheet"
-    }
-   },
-   "files": [
-    "rouh/first_warm.py",
-    "rouh/web/first_warm.py",
-    "rouh/static/app/new_here.js",
-    "rouh/web/views.py",
-    "rouh/templates/rouh/index.html",
-    "rouh/project/urls.py",
-    "rouh/static/app.css"
-   ]
-  },
   "n65-brief-kept": {
    "name": "What the browser kept for this screen, in a run's brief",
    "what": "A run started on Rouh's code is told what Rouh's page kept in this browser (a tip said once, a remembered choice), never anything that may be a secret, so a fault that comes from it can be found again.",

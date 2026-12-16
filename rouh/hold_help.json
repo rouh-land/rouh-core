@@ -10738,37 +10738,6 @@
     "say": "Puts away the note explaining the running cost shown beside the orb. It is remembered for every device, so the note does not show again."
    }
   },
-  "b1-answer-hold-row": {
-   "name": "Something to do with this answer",
-   "say": "One of the actions for the answer you held down, such as copy, reply or read aloud. Pressing it closes this list and does that action.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "at": [
-    "#answerHold .warm-hold-row:not(.warm-hold-close)"
-   ],
-   "where": "the list after holding an answer",
-   "own_name": true,
-   "first": {
-    "say": "One of the actions for the answer you held down, such as copy, reply or read aloud. Pressing it closes this list and does that action."
-   }
-  },
-  "b1-answer-hold-close": {
-   "name": "Close",
-   "say": "Puts away the list of things you can do with this answer, without doing any of them, and leaves the chat as it was.",
-   "guide": [
-    "chat-actions"
-   ],
-   "area": "chat",
-   "at": [
-    "#answerHold .warm-hold-close"
-   ],
-   "where": "the list after holding an answer",
-   "first": {
-    "say": "Puts away the list of things you can do with this answer, without doing any of them, and leaves the chat as it was."
-   }
-  },
   "b1-find-tab-find": {
    "name": "Search",
    "say": "The tab of Find where you type words: it marks every place they occur in this chat and in side chat names, and Older and Newer step between them.",
