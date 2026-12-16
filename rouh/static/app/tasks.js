@@ -656,6 +656,14 @@ function jobPaint() {
   restart.disabled = !!rec.restarting;
   restart.textContent = rec.restarting ? 'Restarting\u2026' : 'Restart';
   restart.title = 'Start this job again, with the same brief, as a new job';
+  // Add to Active, as on a run's head: Active opens this job's page again (`controlslots.js`).
+  var act = $('jobActive');
+  if (act) {
+    act.hidden = false;
+    act.dataset.run = String(id);
+    act.dataset.title = String(rec.title || got.title || '');
+    window.dispatchEvent(new CustomEvent('rouh:room-say'));
+  }
 
   var why = $('jobDied');
   why.textContent = '';

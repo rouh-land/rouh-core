@@ -12779,6 +12779,8 @@ body.cot-open { overflow: hidden; }
 .one-twice-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (pointer: coarse) {
   .run-twin .ctl, .one-twice-acts .ctl, #oneCopyReport { min-height: 44px; }
+  /* Every button of a run's head the same height on a touch screen, not Copy report alone. */
+  #runView > .run-head > .ctl, #jobView > .run-head > .ctl { min-height: 44px; }
   /* Ctrl+Enter is a desk's key: a touch screen has no use for the line (start_keys). */
   #oneStartKeysHint { display: none; }
 }
@@ -13883,6 +13885,11 @@ html.sure-editing body *:not(#sureEditBar):not(#sureEditBar *) { cursor: text !i
   .col-chat:has(#chatActiveBar:not([hidden])) .reading-strip { max-width: calc(100% - 150px); }
 }
 .col-chat:has(#chatTabs) .calm-myq > #chatActiveBtn.is-held, #chatActiveBtn.is-held { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+/* The same on a run's head (#oneActive): the bolt and its words, lit once the run is in Active. */
+#oneActive, #jobActive { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; }
+#oneActive[hidden], #jobActive[hidden] { display: none; }
+#oneActive > .cr-active-words, #jobActive > .cr-active-words { font-size: 12.5px; white-space: nowrap; }
+#oneActive.is-held, #jobActive.is-held { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .warm-find-listpane { display: block; flex: 1 1 100%; min-width: 0; }
 .warm-find-listpane[hidden] { display: none; }
 .warm-find-list {

@@ -377,7 +377,9 @@
 .crr-toast {
   position: fixed; z-index: 90;
   left: 50%; bottom: 24px; transform: translateX(-50%);
-  max-width: calc(100vw - 32px);
+  /* As wide as its words need, up to the screen less its gutters: shrunk to fit, the half-width it was
+     given from left: 50% broke a longer note into a word a line beside its button. */
+  width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box;
   display: flex; align-items: center; gap: 14px;
   padding: 10px 12px 10px 16px;
   border: 1px solid var(--line); border-radius: 12px;
@@ -391,6 +393,7 @@
   border: 1px solid var(--line); border-radius: 8px; background: transparent;
   color: var(--accent); font: inherit; font-weight: 650; cursor: pointer;
 }
+@media (pointer: coarse) { .crr-undo { min-height: 44px; } }
 
 /* ---------------------------------------------------------------- History, at /control */
 

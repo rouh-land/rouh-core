@@ -2182,6 +2182,25 @@
    },
    "area": "runs"
   },
+  "s2-run-active": {
+   "at": [
+    "#oneActive",
+    "#jobActive"
+   ],
+   "name": "Add to Active",
+   "say": "Puts this run or job into Active, the short list of work you are keeping going right now at the top of the menu, so you can open this run or job again from there even when it belongs to no chat or task. Once it is in, it says In Active and opens a box to open, change, move or take it out.",
+   "guide": [
+    "running#A run's card and page"
+   ],
+   "line": "Keep this run in your Active list",
+   "area": "runs",
+   "where": "in the run's head, the lightning bolt",
+   "own_name": true,
+   "first": {
+    "say": "Puts this run into Active, the list at the top of the menu, so you can find and open it again later. Once it is in, it says In Active.",
+    "line": "Keep this run in your Active list"
+   }
+  },
   "s2-run-file-task": {
    "at": [
     "#oneBriefTaskGo"
@@ -14906,6 +14925,21 @@
    "where": "in the note at the foot of Active",
    "first": {
     "say": "Takes back the change just made in Active, such as a slot marked Done or Dropped. It is offered for a few seconds."
+   }
+  },
+  "b2-crr-show": {
+   "at": [
+    "#crToast .crr-show"
+   ],
+   "name": "Show Active",
+   "say": "Opens the menu at Active, the list at its top where what you just added now stands, so you see where to find it again. It is offered for a few seconds after you add something.",
+   "guide": [
+    "active#Slots"
+   ],
+   "area": "runs",
+   "where": "in the note after adding to Active",
+   "first": {
+    "say": "Opens the menu at Active, where what you just added now stands, so you know where to find it again."
    }
   },
   "b2-cr-menu-edit": {

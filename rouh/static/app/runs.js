@@ -1165,6 +1165,12 @@ function oneRenderHead() {
   // Copy report (run_copy), and its twin on the other agent (run_twin).
   $('oneCopyReport').hidden = !(runDeskOn('run_copy') && run.kind === 'agent');
   runTwinPaint(run);
+  // Add to Active, for every run: what is in Active opens this run's page again (`controlslots.js`).
+  var act = $('oneActive');
+  act.hidden = false;
+  act.dataset.run = String(run.id);
+  act.dataset.title = String((taskRecs[run.id] || {}).title || run.title || '');
+  window.dispatchEvent(new CustomEvent('rouh:room-say'));
   $('oneStop').hidden = ended;
   // Finish it, on a run that ended with work left or landed and is not live (run_carry).
   $('oneFinish').hidden = !(runHeadOn('run_carry') && RUN_HEAD.finish && run.kind === 'agent' &&

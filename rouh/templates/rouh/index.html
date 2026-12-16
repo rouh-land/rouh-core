@@ -2308,6 +2308,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         {# Take back what it landed: Start a run with the revert written (`rouh/build_faster.py`, run_undo). #}
         <button id="oneUndo" class="ctl small" type="button" data-creator-key="switch:run_undo" hidden
                 title="Starts a run at once that reverts what this run landed; Stop on it halts it">Take it back</button>
+        {# Add to Active, so a run of no chat or task is found again (16 December 2026; `controlslots.js`, runActiveSay). #}
+        <button id="oneActive" class="ctl small cr-active-btn run-active-btn" type="button" hidden
+                aria-haspopup="dialog" aria-label="Add to Active" title="Add to Active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
         {# Its title, state, commit, files and last words on the clipboard (`rouh/run_desk.py`, run_copy). #}
         <button id="oneCopyReport" class="ctl small" type="button" hidden
                 title="Copy this run's title, state, commit, files and last words, as Markdown">Copy report</button>
@@ -2384,6 +2387,9 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           <div id="jobMeta" class="run-meta"></div>
         </div>
         <button id="jobRestart" class="ctl small primary" type="button" hidden>Restart</button>
+        {# Add to Active, as on a run's head (`controlslots.js`, runActiveSay). #}
+        <button id="jobActive" class="ctl small cr-active-btn run-active-btn" type="button" hidden
+                aria-haspopup="dialog" aria-label="Add to Active" title="Add to Active"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6z"/></svg><span class="cr-active-words" aria-hidden="true">Add to Active</span></button>
         <button id="jobClose" class="layer-x" type="button"
                 title="Close this job (Esc)" aria-label="Close this job and go back to the canvas">&times;</button>
       </div>

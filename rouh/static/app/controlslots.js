@@ -558,6 +558,7 @@ function slotLook(slot) {
 
 function drawHere() {
   activeSay();
+  runActiveSay();
   frameTell(false);
 }
 
@@ -589,6 +590,37 @@ function activeSay() {
   var words = put.querySelector('.cr-active-words');
   if (words) words.textContent = holder ? 'In Active' : 'Add to Active';
 }
+
+/* Add to Active on a run's own head (`#oneActive`) and on one of Rouh's own jobs (`#jobActive`). The
+   owner, 16 December 2026: "Is it possible to have a button here 'add to active' and thus an active can
+   take me to the code run. Sometimes some of the features don't have respective chats or tasks." The
+   same box and the same words as the chat's bolt, for the run the head was painted for. */
+var RUN_SAID = /** @type {Record<string, string>} */ ({});
+var RUN_HEADS = ['oneActive', 'jobActive'];
+function runActiveSay() {
+  RUN_HEADS.forEach(function (bid) {
+    var b = $(bid);
+    if (!b) return;
+    var id = b.dataset.run || '';
+    var holder = id ? slotHolding('run', id) : null;
+    var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
+    if (key === RUN_SAID[bid]) return;
+    RUN_SAID[bid] = key;
+    var said = holder ? 'In Active, in ' + (holder.word || slotNow(holder).title) + ': open, change or take it out' : 'Add to Active';
+    b.setAttribute('aria-label', said);
+    b.title = said;
+    b.classList.toggle('is-held', !!holder);
+    var words = b.querySelector('.cr-active-words');
+    if (words) words.textContent = holder ? 'In Active' : 'Add to Active';
+  });
+}
+window.addEventListener('rouh:room-say', function () { try { runActiveSay(); } catch (err) {} });
+RUN_HEADS.forEach(function (bid) {
+  var b = $(bid);
+  if (b) b.addEventListener('click', function () {
+    if (b.dataset.run) putOpen({ kind: 'run', ref: b.dataset.run, title: b.dataset.title || '' });
+  });
+});
 
 (function activeButton() {
   var tr = $('transcript');
@@ -1220,7 +1252,9 @@ function putGo(into) {
   post(body).then(function (j) {
     again();
     putClose();
-    toast(j.did || 'Added to Active.');
+    // Said where Active is, with the way there: a run's page left the tester asking "where do I go
+    // tomorrow to find this job?" (trial 1636).
+    toast((j.did || 'Added to Active.') + ' Active is at the top of the menu.', showActive, 'Show Active');
   }).catch(function (err) { again(); $('crPutError').textContent = err.message; });
 }
 
@@ -1433,14 +1467,15 @@ function editGo() {
 
 /* ------------------------------------------------------------ the toast, with Undo */
 
-function toast(text, undo) {
+/** @param {string} text @param {() => void} [undo] @param {string} [label] a press other than Undo, such as Show Active */
+function toast(text, undo, label) {
   var t = $('crToast');
   if (!t) return;
   clearTimeout(ROOM.toastTimer);
   t.textContent = '';
   t.appendChild(el('span', 'crr-toast-words', text));
   if (undo) {
-    var b = el('button', 'crr-undo', 'Undo');
+    var b = el('button', label ? 'crr-undo crr-show' : 'crr-undo', label || 'Undo');
     b.type = 'button';
     b.addEventListener('click', function () { clearTimeout(ROOM.toastTimer); t.hidden = true; undo(); });
     t.appendChild(b);
@@ -1549,6 +1584,16 @@ function drawHistory(host) {
 
 /* ------------------------------------------------------------ wiring */
 
+/** Opens the menu at Active, its slots at the top and the first in focus. */
+function showActive() {
+  sbSet(true);
+  navGroupShow('control', true);
+  var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
+  if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
+  var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open'));
+  if (first) window.setTimeout(function () { first.focus(); }, 60);
+}
+
 function slotOf(node) {
   var li = node && node.closest ? node.closest('[data-id]') : null;
   return li ? slotById(Number(li.getAttribute('data-id'))) : null;
@@ -1633,14 +1678,7 @@ function slotOf(node) {
   // History is the gene's own link, at the top right over the slots (`controlRow`), opened by address.js.
   // The chat's own three dots: open the column at Active. (Adding the chat is the bolt on its head.)
   var chatSee = $('chatRoomSeeBtn');
-  if (chatSee) chatSee.addEventListener('click', function () {
-    sbSet(true);
-    navGroupShow('control', true);
-    var body = /** @type {HTMLElement|null} */ (document.querySelector('.sb-body'));
-    if (body) window.setTimeout(function () { body.scrollTop = 0; }, 30);
-    var first = /** @type {HTMLElement|null} */ (document.querySelector('#crRoomSlots .crr-open'));
-    if (first) window.setTimeout(function () { first.focus(); }, 60);
-  });
+  if (chatSee) chatSee.addEventListener('click', showActive);
   // The task page in the frame asks what is in the room when it loads (`taskpage.js`); only the
   // frame Rouh put it in is answered.
   window.addEventListener('message', function (e) {
