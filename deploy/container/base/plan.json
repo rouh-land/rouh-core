@@ -1,53 +1,42 @@
 {
- "level": "1.0.27",
+ "level": "1.0.28",
  "line": "1.0",
- "from_level": "1.0.26",
+ "from_level": "1.0.27",
  "changed": true,
- "changes": [],
+ "changes": [
+  {
+   "what": "pyyaml",
+   "from": "6.0.4",
+   "to": "6.0.5"
+  },
+  {
+   "what": "s3transfer",
+   "from": "0.19.3",
+   "to": "0.19.4"
+  },
+  {
+   "what": "urllib3",
+   "from": "2.8.0",
+   "to": "2.8.1"
+  }
+ ],
  "security": [
   {
-   "package": "chromium",
-   "from": "156.0.8078.129-1~deb13u1",
-   "to": "156.0.8078.149-1~deb13u1",
+   "package": "login.defs",
+   "from": "1:4.17.4-2+deb13u1",
+   "to": "1:4.17.5-0+deb13u1",
    "arches": [
-    "amd64",
-    "arm64"
+    "arm64",
+    "amd64"
    ]
   },
   {
-   "package": "chromium-common",
-   "from": "156.0.8078.129-1~deb13u1",
-   "to": "156.0.8078.149-1~deb13u1",
+   "package": "passwd",
+   "from": "1:4.17.4-2+deb13u1",
+   "to": "1:4.17.5-0+deb13u1",
    "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "libheif-plugin-dav1d",
-   "from": "1.23.6-2~deb13u1",
-   "to": "1.23.7-2~deb13u1",
-   "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "libheif-plugin-libde265",
-   "from": "1.23.6-2~deb13u1",
-   "to": "1.23.7-2~deb13u1",
-   "arches": [
-    "amd64",
-    "arm64"
-   ]
-  },
-  {
-   "package": "libheif1",
-   "from": "1.23.6-2~deb13u1",
-   "to": "1.23.7-2~deb13u1",
-   "arches": [
-    "amd64",
-    "arm64"
+    "arm64",
+    "amd64"
    ]
   }
  ],
@@ -67,7 +56,7 @@
   {
    "what": "@openai/codex",
    "from": "0.163.0",
-   "to": "0.177.1",
+   "to": "0.178.0",
    "kind": "minor"
   },
   {
@@ -85,7 +74,7 @@
   {
    "what": "anthropic",
    "from": "0.116.0",
-   "to": "2.20.0",
+   "to": "2.21.0",
    "kind": "major"
   },
   {
@@ -97,19 +86,19 @@
   {
    "what": "asgiref",
    "from": "3.12.1",
-   "to": "3.13.0",
+   "to": "3.14.0",
    "kind": "minor"
   },
   {
    "what": "boto3",
    "from": "1.43.127",
-   "to": "1.44.23",
+   "to": "1.45.1",
    "kind": "minor"
   },
   {
    "what": "botocore",
    "from": "1.43.127",
-   "to": "1.44.23",
+   "to": "1.45.1",
    "kind": "minor"
   },
   {
@@ -181,7 +170,7 @@
   {
    "what": "openai",
    "from": "3.19.2",
-   "to": "3.67.0",
+   "to": "3.69.1",
    "kind": "minor"
   },
   {
@@ -199,7 +188,7 @@
   {
    "what": "platformdirs",
    "from": "4.13.7",
-   "to": "4.14.10",
+   "to": "4.15.1",
    "kind": "minor"
   },
   {
@@ -235,7 +224,7 @@
   {
    "what": "pypdf",
    "from": "6.19.0",
-   "to": "7.3.1",
+   "to": "7.4.0",
    "kind": "major"
   },
   {
@@ -271,7 +260,7 @@
   {
    "what": "uvicorn",
    "from": "0.34.3",
-   "to": "0.56.0",
+   "to": "0.57.0",
    "kind": "minor"
   },
   {
@@ -299,5 +288,5 @@
    "kind": "minor"
   }
  ],
- "looked_at": "2026-12-11T22:40:33Z"
+ "looked_at": "2026-12-16T00:40:30Z"
 }
