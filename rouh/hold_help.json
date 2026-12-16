@@ -15894,6 +15894,23 @@
     "line": "Back to every topic of the Guide"
    }
   },
+  "c-hh-ask-rouh": {
+   "at": [
+    "#handholdingBody [data-k=\"ask-rouh\"]"
+   ],
+   "name": "Ask Rouh about your words",
+   "say": "Shown only when the Guide has no tip for the words you searched. Puts a question about those words in the chat's box, ready for you to change or send to Rouh; nothing is sent until you press send. On a phone it moves you to the chat.",
+   "guide": [
+    "hold-help#Find your way in the Guide"
+   ],
+   "line": "Ask Rouh what the Guide has no tip on",
+   "area": "pages",
+   "where": "under a Guide search that found no tip",
+   "first": {
+    "say": "Shown only when the Guide has no tip for the words you searched. Puts a question about those words in the chat's box, ready for you to change or send to Rouh; nothing is sent until you press send. On a phone it moves you to the chat.",
+    "line": "Ask Rouh what the Guide has no tip on"
+   }
+  },
   "c-hh-try-again": {
    "at": [
     "#handholdingBody .hh-empty > button"
