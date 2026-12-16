@@ -251,22 +251,72 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "boxpage.css" %}">
 <link rel="stylesheet" href="{% asset "watchlistpage.css" %}">
 <link rel="stylesheet" href="{% asset "offline.css" %}">
-<!-- Switches for finding what stops Safari on an iPhone painting a side chat (15 and 16 December 2026):
-     the side chat's title gone from its head and its words cut off square under the pills, on Petar's
-     iPhone only and never in the Simulator. The title is still there to tap and to hold, so something is
-     painted over it or its layer is not painted, and opening the keyboard mends it for good. An address
-     ending in #repro=<name> (several joined with +) changes that page only; without it nothing here applies.
-     colors: every layer of the chat in its own loud colour with its name written across it, so one
-     screenshot names what covers the title. noveil: no loading cover at the start (html.booting).
-     zbody: the page not put behind the root on a phone (body z-index). rebuild: what the keyboard does,
-     the page one pixel shorter for a frame, once the chat is up and after each chat switch.
-     nomask: the fades on the conversation and the title's line. novert: the strips' names read
-     sideways. nobd: the head's blurred grounds. all: nomask, novert and nobd. Remove once the cause is fixed. -->
+<!-- Switches for finding what stops Safari on an iPhone painting Rouh's page (15 and 16 December 2026):
+     words, a chat's title and a page's top gone while they can still be tapped, held and selected, a black
+     band at the foot, on Petar's iPhone on every kind of screen and never in the Simulator; opening the
+     keyboard mends it until the next load. An address ending in #repro=<name> (several joined with +)
+     changes that page only, and every page put into a frame on it; without it nothing here applies.
+     colors: every layer in its own colour with its name across it, the chat's own and every fixed,
+     sticky, scrolling, masked, blurred or transformed box, here and in a page in a frame.
+     noorb: no orb, its drawing loop stopped and no WebGL. noblur (or nobd): no backdrop blur anywhere.
+     nomask: no mask fades anywhere. novert: the strips' names not read sideways. noveil: no loading
+     cover. zbody: the page not put behind the root on a phone. rebuild: what the keyboard does, the page
+     one pixel shorter for a frame once the screen is up and after each move.
+     all: nomask, novert, noblur and noorb. Remove once the cause is fixed. -->
 <script>(function(){
 var m=/[#&]repro=([a-z+-]+)/.exec(location.hash||'');if(!m)return;
-var root=document.documentElement,v=m[1].split('+');root.setAttribute('data-repro',v.join(' '));
-if(v.indexOf('noveil')>=0)root.classList.remove('booting');
-if(v.indexOf('rebuild')<0)return;
+var root=document.documentElement,v=m[1].split('+');
+if(v.indexOf('all')>=0)v=v.concat(['nomask','novert','noblur','noorb']);
+if(v.indexOf('nobd')>=0)v.push('noblur');
+root.setAttribute('data-repro',v.join(' '));
+function has(x){return v.indexOf(x)>=0;}
+// The part that is the same here and inside a frame: the generic rules and the painter.
+function setup(v,framed){
+  var root=document.documentElement;
+  if(framed)root.setAttribute('data-repro',v.join(' '));
+  var css='';
+  if(v.indexOf('noblur')>=0)css+='*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';
+  if(v.indexOf('nomask')>=0)css+='*,*::before,*::after{-webkit-mask-image:none!important;mask-image:none!important}';
+  if(css){var st=document.createElement('style');st.textContent=css;(document.head||root).appendChild(st);}
+  if(v.indexOf('colors')<0)return;
+  var C=['255 0 200','0 170 255','255 120 0','160 255 0','0 255 140','170 0 255','0 255 255','255 0 90','40 200 40','255 0 0','60 60 255','255 200 0'];
+  function label(t){var w=t.length*7+90;
+    return 'url("data:image/svg+xml,'+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='"+w+"' height='80'><text x='3' y='12' font-family='sans-serif' font-size='10' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>"+t.replace(/[<&]/g,'')+"</text></svg>")+'")';}
+  function name(e){return (framed?'frame ':'')+e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.classList&&e.classList[0]?'.'+e.classList[0]:'');}
+  var n=0;
+  function paint(){
+    var all=document.querySelectorAll('*');
+    for(var i=0;i<all.length;i++){var e=all[i];if(e.hasAttribute('data-repro-l'))continue;
+      var s=getComputedStyle(e),top=e===root||e===document.body;
+      var hit=top||s.position==='fixed'||s.position==='sticky'||/auto|scroll/.test(s.overflowX+s.overflowY)
+        ||(s.webkitBackdropFilter&&s.webkitBackdropFilter!=='none')||(s.backdropFilter&&s.backdropFilter!=='none')
+        ||(s.webkitMaskImage&&s.webkitMaskImage!=='none')||s.transform!=='none'||s.willChange!=='auto'||s.filter!=='none'
+        ||e.tagName==='CANVAS'||e.tagName==='IFRAME'||e.tagName==='VIDEO';
+      if(!hit)continue;
+      if(s.display==='none'||s.display==='contents')continue;
+      var c=C[n++%C.length],t=name(e);e.setAttribute('data-repro-l',t);
+      if(e.tagName==='CANVAS'||e.tagName==='IFRAME'||e.tagName==='VIDEO'){e.style.setProperty('outline','3px dashed rgb('+c+')','important');e.style.setProperty('outline-offset','-3px','important');continue;}
+      var r=e.getBoundingClientRect();
+      if(!top&&r.width*r.height>0.8*innerWidth*innerHeight){e.style.setProperty('background',label(t+' (full-screen sheet)')+' '+((n*37)%120)+'px '+(40+(n*53)%300)+'px no-repeat','important');e.style.setProperty('outline','3px dotted rgb('+c+')','important');e.style.setProperty('outline-offset','-'+(3+n%6*4)+'px','important');continue;}
+      e.style.setProperty('background',label(t)+' '+((n*23)%90)+'px '+((n*11)%60)+'px repeat, linear-gradient(rgb('+c+(e===root?'':' / .4')+'),rgb('+c+(e===root?'':' / .4')+'))','important');
+      e.style.setProperty('outline','2px solid rgb('+c+')','important');e.style.setProperty('outline-offset','-2px','important');}
+  }
+  function go(){paint();setInterval(paint,1500);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
+}
+setup(v,false);
+// Every page this page puts into a frame gets the same switches (cards.js, frameWrite).
+var put='<script>('+setup.toString()+')('+JSON.stringify(v)+',true)<\/script>';
+window.RouhRepro={frame:function(html){if(typeof html!=='string')return html;
+  var h=/<head(\s[^>]*)?>/i.exec(html);if(h)return html.slice(0,h.index+h[0].length)+put+html.slice(h.index+h[0].length);
+  var d=/^\s*<!doctype[^>]*>/i.exec(html);return d?d[0]+put+html.slice(d[0].length):put+html;}};
+if(has('noveil'))root.classList.remove('booting');
+if(has('noorb')){
+  root.classList.add('repro-noorb');
+  var gc=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(t){if(/webgl/i.test(String(t)))return null;return gc.apply(this,arguments);};
+}
+if(!has('rebuild'))return;
 var last='';
 function nudge(){var b=document.body;if(!b)return;
   b.style.height='calc(var(--screen-h, 100dvh) - 1px)';void b.offsetHeight;
@@ -282,7 +332,7 @@ html[data-repro~="nomask"] #transcript, html[data-repro~="nomask"] .transcript, 
 html[data-repro~="all"] #transcript, html[data-repro~="all"] .transcript, html[data-repro~="all"] .crumb-line { -webkit-mask-image: none !important; mask-image: none !important; }
 html[data-repro~="novert"] .fork-strip-name, html[data-repro~="novert"] .panel-rail-name,
 html[data-repro~="all"] .fork-strip-name, html[data-repro~="all"] .panel-rail-name { writing-mode: horizontal-tb !important; transform: none !important; }
-html[data-repro~="nobd"] *, html[data-repro~="all"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-repro~="noorb"] .orb-layer, html[data-repro~="noorb"] .orb-layer * { display: none !important; }
 html[data-repro~="noveil"] .boot-veil { display: none !important; }
 @media (max-width: 899px) { html[data-repro~="zbody"] body { z-index: auto !important; } }
 html[data-repro~="colors"] { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='142' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>ROOT</text></svg>") 0px 2px repeat, linear-gradient(#ff00c8,#ff00c8) !important; }

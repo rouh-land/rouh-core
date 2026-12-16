@@ -2113,6 +2113,8 @@ function drawOrb(ts) {
 }
 
 function startOrb() {
+  // #repro=noorb (index.html): no orb at all while Safari's missing paint is looked for.
+  if (document.documentElement.classList.contains('repro-noorb')) return;
   if (!orbRaf && !document.hidden) { orbLast = 0; orbRaf = requestAnimationFrame(drawOrb); }
 }
 function stopOrb() {

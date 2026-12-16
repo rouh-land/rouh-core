@@ -3683,7 +3683,9 @@ function frameWrite(frame, html) {
   frame.name = 'rouh-frame-' + frameSerial;
   if (parent) parent.removeChild(frame);
   // In demo mode the page starts in demo mode too, kept copies with no connection among them.
-  frame.srcdoc = demoFrame(html);
+  // #repro= on Rouh's own address reaches the page in the frame too (index.html).
+  var repro = /** @type {any} */ (window).RouhRepro;
+  frame.srcdoc = repro ? repro.frame(demoFrame(html)) : demoFrame(html);
   if (parent) parent.insertBefore(frame, next);
 }
 
