@@ -20,6 +20,9 @@ class HoldHelpText(models.Model):
     #: The explanation on the card, and the short line (empty: the registry's own is kept).
     say = models.TextField(blank=True, default="")
     line = models.TextField(blank=True, default="")
+    #: The Guide places the card links to, as a JSON list in order (`hold_help.places`), where the
+    #: organisation changed them; empty keeps the registry's own `guide`.
+    guide = models.TextField(blank=True, default="")
     updated_at = models.FloatField(default=0)
     updated_by = models.TextField(blank=True, default="")
 
@@ -39,7 +42,7 @@ class HoldHelpEdit(models.Model):
     org_id = models.TextField()
     user_id = models.TextField()
     key = models.TextField()
-    #: `say` or `line`.
+    #: `say`, `line` or `guide` (the Guide links, each side a JSON list of places).
     field = models.TextField(default="say")
     #: The words before this correction, the words after, and Rouh's own words in the registry then.
     was = models.TextField(blank=True, default="")

@@ -609,6 +609,82 @@
      ],
      "talk": true,
      "glyph": "layout"
+    },
+    {
+     "id": "hold-help",
+     "title": "Hold anything to see what it is",
+     "minutes": 2,
+     "summary": [
+      "Every button, icon, name and page of Rouh can tell you what it is. Hold it, and a small card says what it does, why it is there and how to use it, with links to the tips of this Guide that teach it."
+     ],
+     "sections": [
+      {
+       "title": "Hold, on a phone or a computer",
+       "text": [
+        "On a phone, hold a finger on anything until the ring around it fills; let go and the card stays. On a computer, hold the mouse button down on it the same way, or rest the pointer on it for a moment to see its name.",
+        "At a desk, press ? and then click anything to read its card; Escape stops. The card's links open the Guide in this tab, and a middle click or Ctrl or Cmd with a click opens them in a new one."
+       ]
+      },
+      {
+       "title": "Help icons and Show me around",
+       "text": [
+        "A small ? beside one of Rouh's own words says in one sentence what it means, with Read more in the Guide. Hide all help puts every one of them away, and Undo brings them back.",
+        "Show me around, on the Guide's first page, walks you round the main screen: the menu, the chat, the canvas and the orb, one at a time, with Back, Next and End the tour."
+       ]
+      },
+      {
+       "title": "Help in the menu",
+       "text": [
+        "Help, the round button at the top of the menu, opens a small card about holding things, with a button to practise on and a link to this Guide."
+       ]
+      },
+      {
+       "title": "Find your way in the Guide",
+       "text": [
+        "The Guide is one path of topics, each folded until you open it, with your next tip marked. A search box finds a tip by its words. Each tip is a short page: Back returns to where you were, Previous and Done, next move along the path, and Not for me sets aside a tip that is optional.",
+        "Some tips show the real switch of the feature they are about, the same switch as on its settings page, and some tips have steps for a phone and for a computer, on two tabs."
+       ]
+      }
+     ],
+     "says": [
+      "What is this button?",
+      "Where do I find my reminders?"
+     ],
+     "talk": true,
+     "glyph": "bulb"
+    },
+    {
+     "id": "search",
+     "title": "Search everything Rouh keeps",
+     "minutes": 2,
+     "summary": [
+      "Search, the magnifying glass at the top of the menu, looks through everything at once: chats, tasks, pages, projects, runs, files and Rouh's own pages. With nothing typed, it shows your latest chats."
+     ],
+     "sections": [
+      {
+       "title": "The tabs",
+       "text": [
+        "All shows every kind of result; Chats, Tasks, Pages, Projects, Artifacts, Runs and Files each show only that kind, so a long list is quick to narrow down."
+       ]
+      },
+      {
+       "title": "A result and its menu",
+       "text": [
+        "Press a result to open it here. Its three dots open a menu: Open, Open in new tab, Rename, and Delete where the thing can be deleted, with Undo."
+       ]
+      },
+      {
+       "title": "Ask Rouh instead",
+       "text": [
+        "When no result fits, Ask Rouh sends what you typed to the chat as a question, so Rouh can look for it in your mail, memory and files too."
+       ]
+      }
+     ],
+     "says": [
+      "Find the chat where we talked about the boiler."
+     ],
+     "talk": true,
+     "glyph": "search"
     }
    ],
    "topics": "What Rouh is, its own machine, reaching it from anywhere, the orb, the screen"
@@ -1363,7 +1439,22 @@
      ],
      "detect": "artifact",
      "talk": true,
-     "glyph": "canvas"
+     "glyph": "canvas",
+     "sections": [
+      {
+       "title": "Ask AI on a page",
+       "text": [
+        "Select words on a page on the canvas and press Ask AI to ask about just that part. The answer comes in a side panel with its sources; Show me finds the place on the page it is about.",
+        "When Ask AI changes the page for you, Keep both keeps your words and the new ones as two options readers can switch between, No, final keeps only the change, and Undo takes it back. What changed, at the top of a page, appears when its text changed since you last read it, and sums up what is different."
+       ]
+      },
+      {
+       "title": "Cards on a phone",
+       "text": [
+        "On a phone, the switch on the bare canvas decides where the cards Rouh draws open: in the chat, each with a corner button to open it full screen, or out on the canvas, as on a desk. The phone remembers your choice."
+       ]
+      }
+     ]
     },
     {
      "id": "pro-revise",
@@ -1538,7 +1629,16 @@
       "Use this photo of me and put me on a beach at sunset."
      ],
      "talk": true,
-     "glyph": "picture"
+     "glyph": "picture",
+     "sections": [
+      {
+       "title": "The picture editor",
+       "text": [
+        "Open a picture full size, then Edit, to change part of it. Pick Brush or Box and mark the part that should change, write what you want there, choose a model, and press Make it. Clear wipes the marks; only the marked part is changed.",
+        "A picture opened full size has Close, Download, and the arrows to step to the next picture of the chat."
+       ]
+      }
+     ]
     },
     {
      "id": "chat-threads",
@@ -1560,7 +1660,15 @@
       "Make this chat a task."
      ],
      "talk": true,
-     "glyph": "search"
+     "glyph": "search",
+     "sections": [
+      {
+       "title": "Search inside one chat",
+       "text": [
+        "Find in this chat, in the chat's three dots menu, searches only this conversation: the messages, the days it ran on, its files and the side chats that came off it. Older and Newer step through what matched; Done or Escape closes it."
+       ]
+      }
+     ]
     },
     {
      "id": "chat-model",
@@ -2363,7 +2471,16 @@
      },
      "detect": "repeat",
      "talk": true,
-     "glyph": "repeat"
+     "glyph": "repeat",
+     "sections": [
+      {
+       "title": "The Schedule page",
+       "text": [
+        "Schedule (Clockwork) lists every reminder and every job Rouh does at a set time. Each row's More shows its next step and its attempts, See it in the chat opens where it was asked, Try it now runs it at once, and Delete takes it off, after asking.",
+        "Schedule something opens a form: what, when and how often. The examples, such as In a few minutes, Every weekday or A job every week, fill it in for you."
+       ]
+      }
+     ]
     },
     {
      "id": "inbox",
@@ -2482,7 +2599,45 @@
       "href": "/brief"
      },
      "talk": true,
-     "glyph": "sun"
+     "glyph": "sun",
+     "sections": [
+      {
+       "title": "Putting lines away",
+       "text": [
+        "Each line of the brief can be put away with its cross, and Undo putting away brings it back. More behind this line unfolds the detail. Change the brief in Settings decides what the brief holds and when it comes."
+       ]
+      },
+      {
+       "title": "Your calendar in the brief",
+       "text": [
+        "Press an event for its details: what to raise, edited or made again by Rouh, your answer to an invitation, and buttons such as Add a Meet link, Put it in my calendar or Book it for a meeting that was agreed but not booked."
+       ]
+      },
+      {
+       "title": "Mail that needs you",
+       "text": [
+        "Incoming and Ghosts list the emails waiting on you and the people who went quiet. Draft a nudge, then Send or Copy it; Defer, Dismiss or Handled puts an email away, and Bring back returns it. Draft a follow-up does the same for what you are owed."
+       ]
+      },
+      {
+       "title": "Today in history and birthdays",
+       "text": [
+        "Choose the topics picks what Today in history is about, from examples or your own. A birthday line can be linked to the right contact, so it is right next year too."
+       ]
+      },
+      {
+       "title": "The night's report",
+       "text": [
+        "The report says what Rouh did overnight, such as tidying its own code. Undo the night's refactors asks first, then starts a run that reverts them; Keep them leaves them as they are."
+       ]
+      },
+      {
+       "title": "Past briefs",
+       "text": [
+        "All past briefs lists every brief kept, by day; open one to read it as it was, and Today's brief to come back."
+       ]
+      }
+     ]
     },
     {
      "id": "switch-brief",
@@ -2691,6 +2846,89 @@
      "glyph": "globe"
     },
     {
+     "id": "watch-list",
+     "title": "Keep a watch list of films and shows",
+     "minutes": 3,
+     "summary": [
+      "The Watch list keeps the films and shows you want to see, and the ones you saw: tonight's pick first, then Up next, Watched and All."
+     ],
+     "sections": [
+      {
+       "title": "Adding a title",
+       "text": [
+        "Add a title, type its name and pick the match, or Add with just its name when Rouh cannot find it. You can also tell Rouh about a film in the chat. Seen or watched it marks it watched as you add it."
+       ]
+      },
+      {
+       "title": "Your lists and sharing",
+       "text": [
+        "Make more lists than one, such as one for the children. Share a list to make an invite for another person; they see it as a List shared with you. Rename or delete a list, change who is on it, or Leave a list someone shared."
+       ]
+      },
+      {
+       "title": "Finding and sorting",
+       "text": [
+        "Search, Filter and Which titles narrow the list; How long you have shows only what fits the time you have tonight. Each filter that is on shows as a chip; Clear the search and filters shows everything again."
+       ]
+      },
+      {
+       "title": "A title's page",
+       "text": [
+        "Open a title for its details, where it streams, its seasons and episodes, your rating, tags and notes. Tick episodes as seen, Watch again, Put first, or Remove it from the watch list. Look up its details again fetches them fresh."
+       ]
+      }
+     ],
+     "says": [
+      "Add Dune Part Two to my watch list.",
+      "What should we watch tonight in under two hours?"
+     ],
+     "open": {
+      "label": "Watch list",
+      "href": "/watch"
+     },
+     "talk": true,
+     "glyph": "video"
+    },
+    {
+     "id": "music",
+     "title": "Play music on your Spotify",
+     "minutes": 2,
+     "optional": true,
+     "summary": [
+      "Music is a remote for your Spotify: what is playing, with play, skip, shuffle, repeat and like, and where it plays, Rouh's home speaker included."
+     ],
+     "how": [
+      "Open Music from the menu, under Now. If Spotify is not connected, the page shows the steps; press Connect Spotify.",
+      "Search finds a song, an album or a playlist; Play starts it and Add to queue puts it next.",
+      "Playlists lists yours: open one, add a song to it, or make a new playlist with the song playing.",
+      "Speaker picks the device it plays on, such as your phone, a computer or Rouh's home speaker."
+     ],
+     "says": [
+      "Play something calm.",
+      "Skip this song."
+     ],
+     "open": {
+      "label": "Music",
+      "href": "/music"
+     },
+     "talk": true,
+     "glyph": "pulse"
+    },
+    {
+     "id": "robot",
+     "title": "Talk to Rouh's robot body",
+     "minutes": 1,
+     "optional": true,
+     "summary": [
+      "Some Rouhs have a robot body, a small device in the room that speaks and moves. Robot, under the menu button, opens Robot Chat, the conversation you have with Rouh through it."
+     ],
+     "how": [
+      "Press Robot under the menu button. The chat is made the first time, and the same one opens after that.",
+      "Type or talk to it as you would in the main chat; the robot says the answers out loud in the room."
+     ],
+     "glyph": "chip"
+    },
+    {
      "id": "shop",
      "title": "Find something to buy",
      "minutes": 2,
@@ -2709,6 +2947,44 @@
      ],
      "talk": true,
      "glyph": "card"
+    },
+    {
+     "id": "notifications",
+     "title": "Read and clear your notifications",
+     "minutes": 2,
+     "summary": [
+      "A notification is what Rouh finished, noticed or needs from you while you were elsewhere. The bell keeps the newest; the Notifications page keeps every one."
+     ],
+     "sections": [
+      {
+       "title": "The bell and its list",
+       "text": [
+        "The bell at the top of the menu shows how many are unread. Press it for the newest: open one where it leads, dismiss it, put it off with Later, or Clear all. All notifications opens the whole page.",
+        "A notification's coloured strip, on the left, shows all of it; its own button does its one action, such as opening the run or the decision."
+       ]
+      },
+      {
+       "title": "The Notifications page",
+       "text": [
+        "Every notification Rouh kept, newest first, with search. Mark read or dismiss each one, pick several and act on them together, show the dismissed ones again, and Undo what you just did."
+       ]
+      },
+      {
+       "title": "Filters and dismiss rules",
+       "text": [
+        "Filters narrow the list by unread, date, kind or task; a chip shows each filter that is on, and pressing it takes it off. Dismiss by, and a dismiss rule, clear every notification of one kind at once, now and in future."
+       ]
+      }
+     ],
+     "says": [
+      "What did I miss this morning?"
+     ],
+     "open": {
+      "label": "Notifications",
+      "href": "/notifications"
+     },
+     "talk": true,
+     "glyph": "bell"
     }
    ],
    "topics": "Reminders, email, calendar, morning brief, contacts, lights, looking things up, videos, shopping"
@@ -2746,6 +3022,43 @@
       "href": "/tasks"
      },
      "detect": "task",
+     "talk": true,
+     "glyph": "folder"
+    },
+    {
+     "id": "projects",
+     "title": "Find your way in the task browser",
+     "minutes": 2,
+     "summary": [
+      "The task browser shows every project and task as one tree, with Work and Personal at the top. A project holds tasks and other projects, the way a folder holds files."
+     ],
+     "sections": [
+      {
+       "title": "Projects",
+       "text": [
+        "Open a project to see what is inside it. Its row has Make a project inside, Rename this project, Open and Pin. The path at the top of a task's page shows the projects it sits in; press one to go there."
+       ]
+      },
+      {
+       "title": "Moving and renaming",
+       "text": [
+        "A task's menu moves it to another project: pick the place in the Move box. Renaming, deleting and making a task from a note each open a small box with Cancel, so nothing changes until you confirm."
+       ]
+      },
+      {
+       "title": "Demo mode",
+       "text": [
+        "Demo mode blurs your personal content on every device, so you can show Rouh or record it safely; the same menu turns it off."
+       ]
+      }
+     ],
+     "says": [
+      "Move the boiler task into Home."
+     ],
+     "open": {
+      "label": "Task browser",
+      "href": "/tasks"
+     },
      "talk": true,
      "glyph": "folder"
     },
@@ -2854,6 +3167,37 @@
       "href": "/control"
      },
      "detect": "pinned",
+     "talk": true,
+     "glyph": "pin"
+    },
+    {
+     "id": "active",
+     "title": "Keep your work in Active",
+     "minutes": 2,
+     "summary": [
+      "Active keeps the chats, tasks and runs you are on now, each group in a slot you open with one press. History keeps every group you had, so you can put one back."
+     ],
+     "sections": [
+      {
+       "title": "Slots",
+       "text": [
+        "Add the chat you are in with the bolt on its head, or Add to Active from a chat's menu. A slot's menu edits its emoji, colour and word, and each thing in a slot has its own menu to take it out or move it to another slot. Undo puts back what you just did."
+       ]
+      },
+      {
+       "title": "History",
+       "text": [
+        "History lists every group you ever had in Active, with what was in each. Open one to see it, and Put back to make it a slot again."
+       ]
+      }
+     ],
+     "says": [
+      "Put this chat in Active."
+     ],
+     "open": {
+      "label": "Active",
+      "href": "/control"
+     },
      "talk": true,
      "glyph": "pin"
     },
@@ -3032,7 +3376,21 @@
       "href": "/metabolism"
      },
      "talk": true,
-     "glyph": "activity"
+     "glyph": "activity",
+     "sections": [
+      {
+       "title": "A run's card and page",
+       "text": [
+        "A run's card says what it is doing and where it belongs. Open it to read every step, the pictures it took and what it changed; send it a message at its foot; Stop it, or Start again when it finished. Done on your word ends one that waits for you to say so."
+       ]
+      },
+      {
+       "title": "Start a run",
+       "text": [
+        "New run opens Start a run: write what to do, add pictures, pick the agent and where it works, and press Start. A run is background work: it carries on while you do other things, and its card says when it is done."
+       ]
+      }
+     ]
     },
     {
      "id": "pro-tell-run",
@@ -3225,6 +3583,46 @@
      },
      "talk": true,
      "glyph": "map"
+    },
+    {
+     "id": "live",
+     "title": "Work with other people's Rouhs in Live",
+     "minutes": 3,
+     "optional": true,
+     "summary": [
+      "Live is where your Rouh works with other people's Rouhs: the Rouhs you are connected to, the spaces you share with them, and what passes between them. Nothing is paid, signed or booked by a Rouh on its own."
+     ],
+     "sections": [
+      {
+       "title": "Connect to another Rouh",
+       "text": [
+        "Invite makes an invite limited to what you tick and for how long you choose, sent by email or as a link. Bring a link someone sent you joins their Rouh to yours. A contact's Rouh asks by its address, or finds it by email through rouh.land if they chose to be findable."
+       ]
+      },
+      {
+       "title": "Live spaces",
+       "text": [
+        "A live space is something you work on together: a task page, a document, a trip, research, a list or a calendar proposal. Start one with its kind and silo, then invite other Rouhs in. Ended spaces and invites can be shown again."
+       ]
+      },
+      {
+       "title": "Hand-offs",
+       "text": [
+        "Hand-offs are briefs, quotes and money proposals passed between your Rouh and a connected one, in fixed forms. Hand over sends what is needed and a budget band, a hint only; the other owner decides."
+       ]
+      },
+      {
+       "title": "Who may reach your Rouh",
+       "text": [
+        "Switches decide whether unknown Rouhs and other agents may reach yours, whether people can find it by your email, how many Rouhs a space may hold, and which calendar takes meetings agreed with other Rouhs."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Live",
+      "href": "/live"
+     },
+     "glyph": "network"
     },
     {
      "id": "heartbeat",
@@ -3875,7 +4273,21 @@
      },
      "detect": "trusted",
      "talk": true,
-     "glyph": "person"
+     "glyph": "person",
+     "sections": [
+      {
+       "title": "Approvals",
+       "text": [
+        "When a trusted contact asks for something Rouh may not do alone, Rouh drafts the reply or the action and waits in Approvals. Open each case to read it, then approve it, change it or refuse it."
+       ]
+      },
+      {
+       "title": "Grants",
+       "text": [
+        "A grant is one thing a person may ask, such as booking a meeting, with its limits. The Grants page lists them; edit one in its form, and read What no grant ever covers for what always comes to you."
+       ]
+      }
+     ]
     },
     {
      "id": "pro-delegate",
@@ -4053,7 +4465,33 @@
       "href": "/synapse"
      },
      "talk": true,
-     "glyph": "network"
+     "glyph": "network",
+     "sections": [
+      {
+       "title": "Datasets",
+       "text": [
+        "Synapse keeps what Rouh knows in datasets: contacts, meetings, mail and your own. Each card opens its dataset; Create dataset makes a new, empty one with a name and a purpose. A dataset's tabs show its items, its people, its Activity and its Dreams. Delete asks first."
+       ]
+      },
+      {
+       "title": "What this means",
+       "text": [
+        "The small (i) beside a label opens a plain explanation of it, written for you; Say it another way asks for it again, and you can ask a question about it."
+       ]
+      },
+      {
+       "title": "Dreams: what changes overnight",
+       "text": [
+        "At night Rouh reads what changed in a dataset and proposes changes, such as merging two records of one person. Waiting for you lists them: Approve or Reject each, or a whole kind at once. Undo this night reverses everything a night applied, after asking. Dream now runs a night at once."
+       ]
+      },
+      {
+       "title": "Activity and Improvements",
+       "text": [
+        "Activity lists every step Rouh took over a dataset, with the raw data and the run behind it. Improvements lists the attempts Rouh made to get better at it, and its schedule in Clockwork."
+       ]
+      }
+     ]
     },
     {
      "id": "meetings",
@@ -4323,7 +4761,22 @@
       "href": "/evolution/mutations"
      },
      "talk": true,
-     "glyph": "dna"
+     "glyph": "dna",
+     "sections": [
+      {
+       "title": "Change the screen you are on",
+       "text": [
+        "Under Evolution, a few tools work on the screen you are looking at. Change something here lets you press any part and opens a run with that spot in its brief; Change words here edits words in place. Nudge a part moves or resizes it.",
+        "See it on a phone shows the screen in a phone-sized frame. What went wrong here lists its errors, with Fix them. Whose screen is this names the gene and files behind it, and When did this screen change lists its latest changes. Each can start a run."
+       ]
+      },
+      {
+       "title": "Check this screen",
+       "text": [
+        "Check this screen runs checks on the screen you are on: what cannot be pressed, the keyboard, the focus, the words, the colours, the headings and what it asks the server for. Its findings can go straight into a run's brief."
+       ]
+      }
+     ]
     },
     {
      "id": "pro-gene",
@@ -4369,7 +4822,103 @@
       "href": "/evolution/mutations"
      },
      "talk": true,
-     "glyph": "branch"
+     "glyph": "branch",
+     "sections": [
+      {
+       "title": "Mutations (Changes)",
+       "text": [
+        "Every change made to Rouh, whatever started it, and every new gene the nightly run built, sorted into On trial, Passed and Failed. Open one to try it, keep it, reject it, switch it off, or Mutate it: say how it should change and Rouh builds that."
+       ]
+      },
+      {
+       "title": "Nightly build settings",
+       "text": [
+        "Tuning sets how many new genes the nightly run builds each night, and of which kinds; 0 pauses it. The guidance and instructions it is told can be changed and saved, and Undo changes puts back what was there."
+       ]
+      },
+      {
+       "title": "The nightly run",
+       "text": [
+        "The nightly run is Rouh's work at night: its schedule and switch, its caps and rules, and every past night with what it built. Start a night now runs one at once."
+       ]
+      },
+      {
+       "title": "Built for you",
+       "text": [
+        "One month of what Rouh built for you, each beside what you asked for in your own words. Share this month shows exactly what would go public on rouh.land first; nothing is shared without you."
+       ]
+      },
+      {
+       "title": "Shared abilities",
+       "text": [
+        "Shared abilities, the Gene Pool, is a catalogue of genes other Rouhs share. Install one as it is, or say how to change it; choose which of yours go out, and whether to share how much you use them."
+       ]
+      },
+      {
+       "title": "Testing",
+       "text": [
+        "Before a change ships, made-up testers try it on a phone. The tip about testing says how to read what they found."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "testing",
+     "title": "See how testers fared",
+     "minutes": 3,
+     "optional": true,
+     "summary": [
+      "Testing shows how made-up testers fared trying each change to Rouh on a phone before it ships: the testers, each job's tries step by step with screenshots, and every problem they found, worst first."
+     ],
+     "sections": [
+      {
+       "title": "Testers and teams",
+       "text": [
+        "Each tester is a made-up person with a profile; Rouh can write the whole profile for you. Put testers in teams, rename or delete a team, and ask for a test by team. Make them test every change has a team try each change by itself."
+       ]
+      },
+      {
+       "title": "A test run",
+       "text": [
+        "Test something starts a test run: a page and a goal in plain words. Open a run to follow each step on the step map, with its screenshot and what the tester thought. Have a tester go through it again repeats it; Share sends it to someone; Delete asks first."
+       ]
+      },
+      {
+       "title": "Problems",
+       "text": [
+        "Each problem shows where it stands and how bad it is, grouped by page. Discuss or Ask opens its own conversation. Choose what to do: Use this fix, Describe Solution in your words, or Won't fix; Take it back changes your mind. Send as feedback passes it to Rouh's makers."
+       ]
+      },
+      {
+       "title": "Waves of fixes",
+       "text": [
+        "Fix the ones I chose starts a wave: one run that fixes every problem you decided, then has the testers try again."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Testing",
+      "href": "/evolution/testing"
+     },
+     "glyph": "check"
+    },
+    {
+     "id": "feedback",
+     "title": "Tell Rouh's makers what you think",
+     "minutes": 1,
+     "summary": [
+      "Feedback opens a side panel beside the page you are on, so you can describe what you see: what you like, what is broken, or what you wish Rouh did. It goes to Rouh's makers."
+     ],
+     "how": [
+      "Press Feedback, under the menu button.",
+      "Write it, and Attach a screenshot or a file if it helps.",
+      "Send it. All feedback lists what you sent before."
+     ],
+     "open": {
+      "label": "Feedback",
+      "href": "/feedback"
+     },
+     "glyph": "send"
     },
     {
      "id": "incubator",
@@ -4396,10 +4945,291 @@
       "href": "/evolution/incubator"
      },
      "talk": true,
-     "glyph": "egg"
+     "glyph": "egg",
+     "sections": [
+      {
+       "title": "The list of ideas",
+       "text": [
+        "Every idea is kept in its own words with its score. Filters, Stars and the grid of impact against size narrow the list; save a view to come back to it. Score them now and Sum them up now ask Rouh to look again."
+       ]
+      },
+      {
+       "title": "An idea's page",
+       "text": [
+        "Open an idea to read it, chat about it, give feedback or score it again. Take has a run build it; Park sets it aside, Drop throws it out, and Undo takes either back."
+       ]
+      },
+      {
+       "title": "Comparing and merging",
+       "text": [
+        "Looks like shows ideas that may be the same. Compare puts two side by side; merge one into the other, link them, or mark them Not the same."
+       ]
+      }
+     ]
     }
    ],
    "topics": "Rouh's memory up close, your team's tools: meetings, Slack and Teams, payments, domains, new skills, models on your own computer, changing Rouh itself; all optional"
+  },
+  {
+   "id": "settings",
+   "n": 13,
+   "title": "Settings, group by group",
+   "topics": "You, Your Rouh, Connections, Behaviour, Money and Meta: what each page of Settings is for",
+   "lessons": [
+    {
+     "id": "settings-you",
+     "title": "Your own settings",
+     "minutes": 3,
+     "summary": [
+      "You, the first group of Settings, is about you: how Rouh addresses you, how you sign in, where you are, and the parts of your life Rouh keeps apart. Settings opens from the menu, at the bottom."
+     ],
+     "sections": [
+      {
+       "title": "About You",
+       "text": [
+        "Your name, nickname and pronouns, and the contact card that is you, with your role and company. Rouh uses them to address you and to say who you are. The size of the chat's text, and whether the small ? marks beside Rouh's words show, are set here too."
+       ]
+      },
+      {
+       "title": "Your account and how you sign in",
+       "text": [
+        "The email you sign in with, Change email, your passkeys (add or remove one) and a backup password, with Change password. Sign out, under your name in the menu, signs this device out."
+       ]
+      },
+      {
+       "title": "Location and time",
+       "text": [
+        "Where you are and your time zone, which reminders and the brief go by, and a second time zone if you work with another one. Forget my location clears it."
+       ]
+      },
+      {
+       "title": "Silos",
+       "text": [
+        "Silos keep parts of your life apart, such as Work and Personal. The tip about silos says how they work; here you name them and give each a colour."
+       ]
+      }
+     ],
+     "open": {
+      "label": "You",
+      "href": "/anatomy/you"
+     },
+     "glyph": "person"
+    },
+    {
+     "id": "settings-your-rouh",
+     "title": "Your Rouh: its address and rouh.land",
+     "minutes": 2,
+     "summary": [
+      "One page about this Rouh itself: whether it is connected to rouh.land, its web address, its official name, and what other people can see of it."
+     ],
+     "sections": [
+      {
+       "title": "Connected to rouh.land",
+       "text": [
+        "rouh.land gives your Rouh an address that works from anywhere. Connect now joins it, Ask rouh.land again checks the connection, and Disconnect asks first, then cuts it. An address only this computer can open says why, with a way to get one of its own."
+       ]
+      },
+      {
+       "title": "What it shares",
+       "text": [
+        "Choose what it shares decides what people and other Rouhs can see of yours. Change what you call it gives your Rouh a first name, last name and nickname that only you see; its official name never changes, and it always answers to Rouh too."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Your Rouh",
+      "href": "/anatomy/your-rouh"
+     },
+     "glyph": "globe"
+    },
+    {
+     "id": "settings-connections",
+     "title": "Connections: what Rouh is plugged into",
+     "minutes": 3,
+     "summary": [
+      "Connections is everything Rouh is plugged into: your mail and calendar, keys to services, your phones, chat apps, phone calls, contacts, lights and other programs' tools. Each has a page of its own to connect or disconnect it."
+     ],
+     "sections": [
+      {
+       "title": "Keys and subscriptions",
+       "text": [
+        "Keys lists the services Rouh uses with a key of yours: set one up, change it, check it again or remove it. Subscriptions and keys signs the coding agents, such as Claude Code or Codex, in to your own plans for long jobs, and holds a Google AI key for Gemini, with the steps to get one."
+       ]
+      },
+      {
+       "title": "Devices",
+       "text": [
+        "Your paired phones and Macs, with whether each is online. Add device shows a code to pair a new one; Send a test checks notifications reach it; What Rouh may ask, and what it asked lately, say what Rouh may ask of the phone. Saved places are set here too."
+       ]
+      },
+      {
+       "title": "Phone calls",
+       "text": [
+        "Rouh can answer calls to a number of its own. Here you set your own numbers, where urgent calls are handed over and what Rouh says first. Check now asks the phone company whether everything is set up right, and Run a lab call makes a real test call, at the usual price a minute."
+       ]
+      },
+      {
+       "title": "Chat apps",
+       "text": [
+        "Telegram, Signal, WhatsApp, iMessage and Discord each have a page to connect them, so you can write to Rouh there. Each asks for a code or a token, step by step."
+       ]
+      },
+      {
+       "title": "Rouh's own address",
+       "text": [
+        "Rouh has an email address of its own, on rouhmail.com, that works with no Google account. Copy Rouh's address to give it out; its Mail list shows what came to it, with a reply box, and Check for mail now asks for new mail at once."
+       ]
+      },
+      {
+       "title": "Other programs and abilities",
+       "text": [
+        "MCP servers add other programs' tools, and Find an ability searches skills and shared abilities to give Rouh. Each has its own tip."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Connections",
+      "href": "/anatomy/connections"
+     },
+     "glyph": "plug"
+    },
+    {
+     "id": "settings-behaviour",
+     "title": "Behaviour: how Rouh acts",
+     "minutes": 3,
+     "summary": [
+      "Behaviour is how Rouh acts: what it may do without asking, which AI answers, how it hears you, when the brief and the heartbeat come, and what it keeps for when you are offline."
+     ],
+     "sections": [
+      {
+       "title": "Permissions and gates",
+       "text": [
+        "Permissions switches Rouh between Unrestricted and Restricted, with Undo; Permission gates choose which tools wait for your yes. Each has a tip of its own."
+       ]
+      },
+      {
+       "title": "Voice detection",
+       "text": [
+        "How Rouh hears you: when it decides you started and stopped talking. Reset to defaults puts the settings back."
+       ]
+      },
+      {
+       "title": "Offline",
+       "text": [
+        "Make the copy now puts your calendar, decisions, schedule, goals, tasks, chats and mail on this device, encrypted, to read and act on with no connection. What you do offline waits in the outbox and goes to Rouh when the connection is back; Send the outbox now sends it at once. The copy is deleted when you sign out.",
+        "While the connection is away, a small amber sign says so, with how many things wait to be sent; it turns green once it is back. On battery power shows when the machine Rouh runs on has lost mains power."
+       ]
+      },
+      {
+       "title": "Emails you changed before Send",
+       "text": [
+        "Draft edits keeps what you changed in Rouh's email drafts before sending them, so Rouh learns how you write."
+       ]
+      },
+      {
+       "title": "Help texts",
+       "text": [
+        "Help texts lists every explanation a hold shows, grouped by where it sits, with search. On the Rouh where they are made, its owner can change the words and the Guide links of each, add, remove and reorder the links, and read every correction kept."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Behaviour",
+      "href": "/anatomy/behaviour"
+     },
+     "glyph": "gear"
+    },
+    {
+     "id": "settings-money",
+     "title": "Money: cards, services, shipping and sign-ups",
+     "minutes": 2,
+     "summary": [
+      "Money is where money goes: your cards and the cap on each, the services you pay again and again, where things are shipped, the sign-ups you let Rouh make, and your receipts."
+     ],
+     "sections": [
+      {
+       "title": "Payments",
+       "text": [
+        "Billing entities, a company of yours or yourself, each with its cards. A card is sealed on the server, only its last four digits shown, with caps for one purchase, a day and a month; a purchase over a cap is refused. A Stripe key lets Rouh make payment links. The tip about payments says more."
+       ]
+      },
+      {
+       "title": "Services",
+       "text": [
+        "The services you pay for again and again, with their renewal dates. Add a service, edit it, mark it cancelled, or remove it."
+       ]
+      },
+      {
+       "title": "Shipping",
+       "text": [
+        "Your shipping addresses, recipients and couriers, and shipping options for each situation, such as home or the office. Add an option, turn it on or off, put them in order, or rename a situation."
+       ]
+      },
+      {
+       "title": "Sign-ups",
+       "text": [
+        "The accounts Rouh's live browser may make for you, one website each. Set password gives the new account its password, sealed; Allow this sign-up lets it fill in that one form; Withdraw takes it back."
+       ]
+      },
+      {
+       "title": "Receipts",
+       "text": [
+        "Receipts and invoices Rouh found in your mail, a month at a time, with what each says was paid. Download for the accountant gets the whole month at once."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Money",
+      "href": "/anatomy/money"
+     },
+     "glyph": "coins"
+    },
+    {
+     "id": "settings-meta",
+     "title": "Meta: facts about this Rouh",
+     "minutes": 3,
+     "summary": [
+      "Meta is about this Rouh as a machine: how it is used, what it keeps and runs, the locked copy it sends off the machine, its code changes, and the details shown on each reply."
+     ],
+     "sections": [
+      {
+       "title": "Stats",
+       "text": [
+        "How Rouh is used: how often each row of the menu was pressed, where people went next, by section or by link, and the event log's daily numbers."
+       ]
+      },
+      {
+       "title": "What Rouh keeps and runs",
+       "text": [
+        "How long Rouh keeps each kind of record, and which night jobs run, set by a preset such as Installed now or Developer. A switch that would remove old records asks first, and Keep instead keeps them; Back to default puts a row back to its preset."
+       ]
+      },
+      {
+       "title": "Copy off this machine",
+       "text": [
+        "Once a week a locked copy of your Rouh goes to storage you choose, such as Amazon S3. The steps give you the policy to copy and the password to save; Send a copy now sends one at once, and the restore values bring it back on a new machine."
+       ]
+      },
+      {
+       "title": "Changes and updates",
+       "text": [
+        "Every change to this Rouh's code, each with an undo point: Put back returns to one, after asking. Look again checks for a newer Rouh, Update to the newest Rouh takes it, and Unstuck mends an update that stopped half way."
+       ]
+      },
+      {
+       "title": "Debugging on each reply",
+       "text": [
+        "Time, cost and memory on each reply puts a grey line at the top of every answer, with how long it took, what it cost and what Rouh looked up."
+       ]
+      }
+     ],
+     "open": {
+      "label": "Meta",
+      "href": "/anatomy/meta"
+     },
+     "glyph": "chart"
+    }
+   ]
   }
  ],
  "features": [

@@ -763,3 +763,8 @@ p.hh-end { padding-top: 0; }
 .hh-stage-min { color: var(--text); }
 /* guide_enter: the first result, the one Enter opens, looks chosen. */
 .hh-card.hh-card-first { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* A section or a topic an address lands on (`aimAt`, a hold's Guide link): clear of the tip's sticky
+   bar of Back and breadcrumbs. */
+#handholdingBody .hh-h2 { scroll-margin-top: 104px; }
+#handholdingBody .hh-stage { scroll-margin-top: 12px; }

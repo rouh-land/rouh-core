@@ -29,10 +29,12 @@
  */
 import { $, el } from 'app/helpers.js';
 import { goToAddress } from 'app/cards.js';
+import { sidebarDone } from 'app/controls.js';
 import { keysShow, newcomerOn } from 'app/newcomer.js';
 
-/** @typedef {{name: string, say: string, line?: string, route?: string, title?: string, at?: string[], heading?: string,
- *             own_name?: boolean, kind?: string}} HoldEntry */
+/** @typedef {{route: string, label: string, where?: string, kind?: string}} HoldLink */
+/** @typedef {{name: string, say: string, line?: string, route?: string, title?: string, links?: HoldLink[], at?: string[],
+ *             heading?: string, own_name?: boolean, kind?: string}} HoldEntry */
 /** @typedef {{on: boolean, entries: Record<string, HoldEntry>, learned: boolean, days: string[], reminded: string[],
  *             lost: string, practised: boolean, first: number, gaps: number[], need: number, owner: boolean, aside: string[],
  *             most: {key: string, name: string, holds: number, people: number}[]}} HoldState */
@@ -352,8 +354,9 @@ card.setAttribute('aria-describedby', 'hlSay');
 card.hidden = true;
 card.innerHTML = '<p class="hl-name" id="hlName"></p><p class="hl-say" id="hlSay"></p>'
   + '<p class="hl-tip" id="hlTip" hidden>Tip: hold anything to see what it does.</p>'
-  + '<div class="hl-acts"><a class="hl-more" id="hlMore" href="/guide"></a>'
-  + '<button type="button" class="ctl small hl-close" id="hlClose">Close</button></div>';
+  + '<div class="hl-links" id="hlLinks" hidden><p class="hl-links-h" id="hlLinksHead">Learn it in the Guide</p>'
+  + '<ul class="hl-link-list" id="hlLinkList" aria-labelledby="hlLinksHead"></ul></div>'
+  + '<div class="hl-acts"><button type="button" class="ctl small hl-close" id="hlClose">Close</button></div>';
 var ring = el('div', 'hl-ring');
 ring.hidden = true;
 ring.setAttribute('aria-hidden', 'true');
@@ -414,12 +417,7 @@ function show(hit, byKey) {
   // The tip about holding only where it teaches: on a (?) icon's card, opened by a press. A card opened
   // by holding something needs no tip to hold things (the owner, 15 December 2026: "It is post-factum").
   /** @type {HTMLElement} */ ($('hlTip')).hidden = !hit.el.closest('.help-spot, .page-what');
-  var more = /** @type {HTMLAnchorElement} */ ($('hlMore'));
-  more.hidden = !hit.e.route;
-  if (hit.e.route) {
-    more.href = hit.e.route;
-    more.textContent = hit.e.title ? 'Read more in the Guide: ' + hit.e.title : 'Read more in the Guide';
-  }
+  drawLinks(hit.e);
   card.hidden = false;
   place(card, hit.el);
   OPEN.hit = hit;
@@ -481,14 +479,40 @@ function closeCard(back) {
   if (back && was && was.isConnected) was.focus({ preventScroll: true });
 }
 $('hlClose') && /** @type {HTMLElement} */ ($('hlClose')).addEventListener('click', function () { closeCard(true); });
-$('hlMore') && /** @type {HTMLElement} */ ($('hlMore')).addEventListener('click', function (e) {
+/* Every place in the Guide that teaches the thing held, the most relevant first, each a real link
+   (the owner, 16 December 2026): a tip, a section of one, or a whole topic. A plain press opens it in
+   this tab; Ctrl, Cmd, Shift, the middle button and the browser's own menu work as on any link.
+   @param {HoldEntry} e */
+function drawLinks(e) {
+  var list = $('hlLinkList'), box = $('hlLinks');
+  if (!list || !box) return;
+  list.textContent = '';
+  var got = (e.links && e.links.length) ? e.links : (e.route ? [{ route: e.route, label: e.title || 'The Guide', where: '' }] : []);
+  got.forEach(function (l) {
+    var li = el('li');
+    var a = /** @type {HTMLAnchorElement} */ (el('a', 'hl-link'));
+    a.href = l.route;
+    a.appendChild(el('span', 'hl-link-t', l.label));
+    if (l.where) a.appendChild(el('span', 'hl-link-w', l.kind === 'topic' ? 'A whole topic: ' + l.where : l.where));
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+  /** @type {HTMLElement} */ ($('hlLinksHead')).textContent = got.length > 1 ? 'Learn it in the Guide, in ' + got.length + ' places'
+    : 'Learn it in the Guide';
+  box.hidden = !got.length;
+}
+$('hlLinkList') && /** @type {HTMLElement} */ ($('hlLinkList')).addEventListener('click', function (e) {
   var me = /** @type {MouseEvent} */ (e);
+  var a = /** @type {HTMLAnchorElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('a.hl-link'));
+  if (!a) return;
   var hit = OPEN.hit;
   if (hit) tell('guide', hit.key);
-  if (me.ctrlKey || me.metaKey || me.shiftKey || me.button) return;
+  if (me.ctrlKey || me.metaKey || me.shiftKey || me.altKey || me.button) return;
   e.preventDefault();
-  var to = /** @type {HTMLAnchorElement} */ ($('hlMore')).getAttribute('href') || '/guide';
+  var to = a.getAttribute('href') || '/guide';
   closeCard();
+  // A link followed from the navigation closes it, as its own rows do (`sidebarDone`).
+  sidebarDone();
   goToAddress(to);
 });
 
@@ -797,8 +821,9 @@ function practised(btn) {
   helpShow(false);
   show({ key: 'practice-card', el: /** @type {HTMLElement} */ ($('helpBtn')) || btn, e: { name: 'Hold me',
     say: 'This is the card holding shows. Hold any button, icon or name in Rouh the same way to see what it is, why it is there and how to use it.',
-    // The Guide stays one press away, as it was in Help.
-    route: '/guide', title: '' } });
+    // The Guide stays one press away, as it was in Help: the tip about holding first.
+    links: [{ route: '/guide/lesson/hold-help', label: 'Hold anything to see what it is', where: 'Topic 1, Meet Rouh', kind: 'lesson' },
+            { route: '/guide', label: 'The whole Guide', where: 'every topic, from the start', kind: 'page' }] } });
 }
 /* Pressed rather than held: say how. */
 var tryBtn = $('hlTryBtn');
@@ -984,11 +1009,16 @@ window.RouhHoldHelp = {
   menus: menus,
   /* The owner's own words from Help texts (`helptextspage.js`), on the cards of this page at once;
      every other page reads them from the server when it opens. */
-  words: function (/** @type {string} */ key, /** @type {{say?: string, line?: string}} */ got) {
+  words: function (/** @type {string} */ key, /** @type {{say?: string, line?: string, links?: HoldLink[]}} */ got) {
     var e = S.entries[key];
     if (!e) return;
     if (got.say) e.say = got.say;
     if (got.line) e.line = got.line;
+    if (got.links && got.links.length) {
+      e.links = got.links;
+      e.route = got.links[0].route;
+      e.title = got.links[0].label;
+    }
   },
 };
 

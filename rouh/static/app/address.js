@@ -1143,6 +1143,8 @@ function addrAsk() {
   if (want.handholding !== undefined) {
     ADDR.wanted = null;
     ADDR.asked = false;
+    // A section of a tip (`#<slug>`) or a whole topic (`#topic-<id>`), as a hold's card links to them.
+    if (want.hash && window.RouhHandholding && window.RouhHandholding.aimAt) window.RouhHandholding.aimAt(want.hash);
     handholdingOpen(want.handholding, want.lesson || '', want.from || '');
     if (want.chat) chatIsWanted();
     return;

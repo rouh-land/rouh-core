@@ -7,8 +7,9 @@ pressed (`explain`), or a control with no entry of its own held (`gap`, with `ga
 `day` is the person's own date. Answers with what the page needs to know now.
 
 Help texts, at /anatomy/behaviour/help-texts (`helptextspage.js`): ``GET /api/hold-help/texts`` every
-entry grouped, with Rouh's words and the owner's own; ``POST`` ``{key, field, words, how}`` the owner's
-words for one (`how` `reset` puts Rouh's back); ``GET /api/hold-help/corrections`` every correction,
+entry grouped, with Rouh's words and links and the owner's own, and every place of the Guide a card may link
+to; ``POST`` ``{key, field, words, how}`` the owner's words for one, or ``{key, field: "guide", links, how}``
+its Guide links in order (`how` `reset` puts Rouh's back); ``GET /api/hold-help/corrections`` every correction,
 newest first; ``GET /api/hold-help/export`` all of it as a file (``?format=csv`` for the corrections).
 All four are the Creator Rouh's owner's alone (`hold_help.may_edit`); anyone else is answered 404.
 """
@@ -53,8 +54,11 @@ async def texts(request: HttpRequest):
         return HttpResponseNotAllowed(["GET", "HEAD", "POST"])
     body = body_of(request)
     try:
-        got = await sync_to_async(hold_help.save)(me, str(body.get("key") or ""), str(body.get("field") or "say"),
-                                                  str(body.get("words") or ""),
+        field = str(body.get("field") or "say")
+        # The Guide links come as a list of places (`hold_help.places`); the words as text.
+        words = ([str(x) for x in body.get("links") or [] if isinstance(x, str)] if field == "guide"
+                 else str(body.get("words") or ""))
+        got = await sync_to_async(hold_help.save)(me, str(body.get("key") or ""), field, words,
                                                   "reset" if body.get("how") == "reset" else "typed")
     except hold_help.Refused as exc:
         return refuse(str(exc), 400)

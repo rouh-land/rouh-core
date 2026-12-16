@@ -9,3 +9,14 @@ Drafted by Rouh from the owner's message of 15 December 2026 and the hold cards;
 5. **See how I corrected Rouh.** Starts on the page. Question: "What have I changed, and what did Rouh write first?" Data: every correction, newest first, Rouh's words struck over mine, with Rouh's first version. Action: open Your corrections. Target: 1 press.
 6. **Take the data away for analysis.** Action: Download (JSON for everything, CSV for the corrections). Target: 1 press from the corrections.
 7. **See only what I changed.** Action: the Changed by you filter. Target: 1 press.
+
+## Added 16 December 2026: the Guide links of each text (small tier)
+
+| # | Journey | Starts | Question in the owner's head | Data that answers it | Action | Target |
+|---|---|---|---|---|---|---|
+| L1 ★ | Check where a card sends people | An explanation on Texts | "Does this link teach it?" | Under the words, its Guide links in order, each a real link with where it sits | Press one to open it, or middle click for a new tab | 1 click |
+| L2 ★ | Correct a card's links | The same explanation | "This should go to the Settings topic first" | The list with Up, Down and Remove on each, and Add a Guide link with every topic, tip and section | Add, remove or move; each change saves at once and says so | 2-3 presses a change |
+| L3 | Undo a links change | The same explanation | "Rouh's links were better" | Put back Rouh's links | One press | 1 press |
+| L4 | See how the links were corrected | Your corrections | "What did I change, and from what?" | Each change of links: the links before and after, one per line | Read | 1 press to open the tab |
+
+Must-keep touched: the words' boxes and their saving stay as they are; links are never empty (a card always links somewhere); only the owner edits, anyone else reads the links.

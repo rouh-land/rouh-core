@@ -118,3 +118,36 @@
 /* The next page of a group's texts (`group`, PAGE at a time). */
 .ht-more { width: auto; min-height: 44px; padding: 0 14px; margin: 4px 16px 14px; font-size: 13px; }
 @media (max-width: 480px) { .ht-more { margin: 4px 12px 12px; } }
+
+/* The Guide links of one text (`linksBlock`, 16 December 2026): its card's links in order, each a real
+   link, with Up, Down and Remove for the owner, and the picker of every topic, tip and section. */
+.ht-links { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 2px; padding-top: 8px; border-top: 1px dashed var(--line-soft); min-width: 0; }
+.ht-links-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.ht-link-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; counter-reset: htlink; }
+.ht-link { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; counter-increment: htlink; }
+.ht-link::before { content: counter(htlink); flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11.5px; font-weight: 600; color: var(--dim); border: 1px solid var(--line); }
+.ht-link-words { flex: 1; min-width: 0; display: grid; }
+.ht-link-a { color: var(--accent); font-size: 14px; overflow-wrap: anywhere; text-decoration: none; }
+.ht-link-a:hover, .ht-link-a:focus-visible { text-decoration: underline; }
+.ht-link-where { font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
+.ht-link-acts { flex: none; display: flex; gap: 2px; }
+.ht-link-btn { appearance: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px;
+  background: none; color: var(--dim); cursor: pointer; }
+.ht-link-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ht-link-btn:hover:not([disabled]) { background: var(--accent-soft); color: var(--text); }
+.ht-link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ht-link-btn[disabled] { opacity: .35; cursor: default; }
+.ht-link-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ht-link-tools .ctl { width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
+.ht-link-tools .ctl[hidden], .ht-links .ht-mine[hidden], .ht-link-pick[hidden] { display: none; }
+.ht-link-tools .ht-state { margin-left: auto; }
+.ht-link-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ht-link-pick-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ht-link-pick-row .ctl { width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
+.ht-link-select { flex: 1 1 220px; max-width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border-radius: var(--radius-s);
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; }
+.ht-fix-links del, .ht-fix-links ins { white-space: pre-line; }
+@media (max-width: 480px) {
+  .ht-link-tools .ht-state { margin-left: 0; flex-basis: 100%; }
+}

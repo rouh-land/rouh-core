@@ -47,6 +47,7 @@
     return getJSON('/api/hold-help/texts').then(function (j) {
       if (seq !== D.seq || !j) return;
       D.data = j;
+      D.byPlace = null;
       D.error = '';
       draw();
     }).catch(function (err) {
@@ -79,6 +80,19 @@
     return out;
   }
   function changed(e) { return !!(e.yours && (e.yours.say || e.yours.line)); }
+  /** Whether the owner changed this text's words or its Guide links: what Changed by you shows. */
+  function anyChange(e) { return changed(e) || linksChanged(e); }
+  function linksChanged(e) { return !!(e.yours && e.yours.guide && e.yours.guide.length); }
+  /** The Guide places a card links to now, in order: the owner's, else Rouh's. */
+  function guideOf(e) { return (e.yours && e.yours.guide && e.yours.guide.length) ? e.yours.guide : (e.rouh.guide || []); }
+  /** One place of the Guide by its name (`hold_help.places`), or null for one the Guide no longer has. */
+  function placeOf(to) {
+    if (!D.byPlace) {
+      D.byPlace = {};
+      ((D.data && D.data.places) || []).forEach(function (p) { D.byPlace[p.to] = p; });
+    }
+    return D.byPlace[to] || null;
+  }
   function words(e, field) { return (e.yours && e.yours[field]) || e.rouh[field] || ''; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function grow(t) {
@@ -198,20 +212,21 @@
   function headDraw() {
     var h = $('htHead');
     if (!h || !D.data) return;
-    var all = every(), mine = all.filter(changed).length;
+    var all = every(), mine = all.filter(anyChange).length;
     h.textContent = '';
     h.appendChild(el('b', null, plural(all.length, 'help text', 'help texts')));
-    h.appendChild(document.createTextNode(' in ' + D.data.areas.length + ' areas, each A to Z: the words on the card that opens when you hold a button, a menu row or a page name. '));
+    h.appendChild(document.createTextNode(' in ' + D.data.areas.length + ' areas, each A to Z: the words on the card that opens when you hold a button, a menu row or a page name, and the places in the Guide that card links to. '));
     var fixes = D.data.corrections || 0;
     h.appendChild(document.createTextNode(D.data.may_edit
-      ? (mine ? 'Your words are in ' + mine + ' of them now' : 'Rouh’s own words are in all of them now')
+      ? (mine ? 'Your words or links are in ' + mine + ' of them now' : 'Rouh’s own words and links are in all of them now')
         + (fixes === 2 ? ', and Your corrections keeps both changes you made, put back ones included. '
           : fixes > 2 ? ', and Your corrections keeps all ' + fixes + ' changes you made, put back ones included. '
           : fixes ? ', and Your corrections keeps the change you made. ' : '. ')
-      : 'Only the owner of this Rouh changes these words.'));
+      : 'Only the owner of this Rouh changes these words and links.'));
     if (D.data.may_edit) {
       h.appendChild(el('span', 'ht-how', 'Type in any box: it saves by itself a moment after you stop (Save now does it at once), '
-        + 'the card shows your words straight away, and Put back Rouh’s words undoes it.'));
+        + 'the card shows your words straight away, and Put back Rouh’s words undoes it. Each Guide link opens in a new tab; '
+        + 'Add a Guide link, the arrows and Remove save at once.'));
     }
     var n = $('htFixN');
     if (n) {
@@ -275,7 +290,7 @@
     box.textContent = '';
     var q = D.q.toLowerCase(), found = 0, named = [];
     // Names first: a search for "You" finds the thing called You, not every text with "you" in it.
-    if (q) every().forEach(function (e) { if ((!D.only || changed(e)) && e.name.toLowerCase().indexOf(q) >= 0) named.push(e); });
+    if (q) every().forEach(function (e) { if ((!D.only || anyChange(e)) && e.name.toLowerCase().indexOf(q) >= 0) named.push(e); });
     named.sort(function (a, b) {
       return (a.name.toLowerCase() === q ? 0 : 1) - (b.name.toLowerCase() === q ? 0 : 1) || a.name.length - b.name.length;
     });
@@ -285,13 +300,13 @@
     }
     D.data.areas.forEach(function (a) {
       var rows = a.entries.filter(function (e) {
-        if (D.only && !changed(e)) return false;
+        if (D.only && !anyChange(e)) return false;
         if (named.indexOf(e) >= 0) return false;
         return !q || (words(e, 'say') + ' ' + words(e, 'line') + ' ' + (e.where || '')).toLowerCase().indexOf(q) >= 0;
       });
       if (!rows.length) return;
       found += rows.length;
-      var mine = a.entries.filter(changed).length;
+      var mine = a.entries.filter(anyChange).length;
       var total = (q || D.only ? rows.length + ' of ' : '') + plural(a.entries.length, 'text', 'texts') + (mine ? ', ' + mine + (D.data.may_edit ? ' yours' : ' changed by the owner') : '');
       box.appendChild(group(a.id, a.name, rows, total, !!((D.only && !q) || D.opened[a.id] || (q && !named.length))));
     });
@@ -370,8 +385,10 @@
     rouhFold.appendChild(rouhSay);
     if (e.rouh.line) rouhFold.appendChild(el('p', 'ht-rouh-line', 'Short line: ' + e.rouh.line));
     rouhFold.hidden = !changed(e);
+    var linksBox = linksBlock(e, li);
     if (!D.data.may_edit) {
       li.appendChild(rouhFold);
+      li.appendChild(linksBox);
       return li;
     }
     var row = el('div', 'ht-row');
@@ -388,6 +405,7 @@
     row.appendChild(save);
     li.appendChild(row);
     li.appendChild(rouhFold);
+    li.appendChild(linksBox);
 
     function dirty() { return editors.some(function (x) { return x.box.value.trim() !== x.saved; }); }
     function said(cls, words) {
@@ -407,7 +425,7 @@
         var n = area.querySelector('.ht-area-n');
         var a = D.data.areas.filter(function (x) { return x.entries.indexOf(e) >= 0; })[0];
         if (n && a && !D.q && !D.only) {
-          var m = a.entries.filter(changed).length;
+          var m = a.entries.filter(anyChange).length;
           n.textContent = plural(a.entries.length, 'text', 'texts') + (m ? ', ' + m + ' yours' : '');
         }
       }
@@ -488,6 +506,167 @@
     return li;
   }
 
+  /* The Guide links of one text (the owner, 16 December 2026): where its card sends people, most relevant
+     first, each a real link. The owner adds, removes and reorders them; each change saves at once, is kept
+     in Your corrections, and shows on this page's cards at once. A card always links somewhere: the last
+     link cannot be removed, and Put back Rouh's links undoes the owner's. */
+  function linksBlock(e, li) {
+    var box = el('div', 'ht-links');
+    var head = el('div', 'ht-links-head');
+    var label = el('span', 'ht-label', 'Guide links on its card, most relevant first');
+    label.id = 'htLinks-' + e.key.replace(/[^a-z0-9-]/gi, '-');
+    head.appendChild(label);
+    var mine = el('span', 'ht-mine', D.data.may_edit ? 'Your links' : 'The owner’s links');
+    head.appendChild(mine);
+    box.appendChild(head);
+    var list = el('ol', 'ht-link-list');
+    list.setAttribute('aria-labelledby', label.id);
+    box.appendChild(list);
+    var state = el('span', 'ht-state', '');
+    state.setAttribute('role', 'status');
+    var tools = el('div', 'ht-link-tools');
+    var add = el('button', 'ctl small ht-link-add', 'Add a Guide link');
+    add.type = 'button';
+    var back = el('button', 'ctl small ht-link-back', 'Put back Rouh’s links');
+    back.type = 'button';
+    var picker = el('div', 'ht-link-pick');
+    picker.hidden = true;
+    if (D.data.may_edit) {
+      tools.appendChild(add);
+      tools.appendChild(back);
+      tools.appendChild(state);
+      box.appendChild(tools);
+      box.appendChild(picker);
+    }
+
+    function draw() {
+      var got = guideOf(e);
+      mine.hidden = !linksChanged(e);
+      back.hidden = !linksChanged(e);
+      add.hidden = got.length >= (D.data.links_most || 5);
+      list.textContent = '';
+      got.forEach(function (to, i) {
+        var p = placeOf(to);
+        var row = el('li', 'ht-link');
+        var words = el('span', 'ht-link-words');
+        var a = el('a', 'ht-link-a', p ? p.label : to);
+        a.href = p ? p.route : '/guide';
+        a.target = '_blank';
+        a.rel = 'noopener';
+        words.appendChild(a);
+        words.appendChild(el('span', 'ht-link-where', p ? (p.kind === 'topic' ? 'A whole topic: every tip in it' : p.where)
+          : 'No longer in the Guide: remove it or pick another'));
+        row.appendChild(words);
+        if (D.data.may_edit) {
+          var acts = el('span', 'ht-link-acts');
+          [['up', 'Move up', i === 0], ['down', 'Move down', i === got.length - 1], ['remove', 'Remove', got.length < 2]]
+            .forEach(function (b) {
+              var btn = el('button', 'ht-link-btn ht-link-' + b[0]);
+              btn.type = 'button';
+              btn.setAttribute('aria-label', b[1] + ': ' + (p ? p.label : to));
+              btn.title = b[0] === 'remove' && got.length < 2 ? 'A card always links to the Guide: add another first' : b[1];
+              btn.disabled = !!b[2];
+              btn.innerHTML = b[0] === 'up' ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>'
+                : b[0] === 'down' ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+                : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+              btn.addEventListener('click', function () {
+                var next = got.slice();
+                if (b[0] === 'remove') next.splice(i, 1);
+                else { var j = b[0] === 'up' ? i - 1 : i + 1; next[i] = got[j]; next[j] = got[i]; }
+                send(next, 'typed', b[0] === 'remove' ? 'Removed' : 'Moved', b[0] === 'remove' ? '' : next[b[0] === 'up' ? i - 1 : i + 1]);
+              });
+              acts.appendChild(btn);
+            });
+          row.appendChild(acts);
+        }
+        list.appendChild(row);
+      });
+    }
+    function said(cls, words) {
+      state.className = 'ht-state' + (cls ? ' ' + cls : '');
+      state.textContent = words;
+    }
+    function send(next, how, done, focus) {
+      said('', 'Saving…');
+      return fetch('/api/hold-help/texts', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },  // the token is put on by csrf.js
+        body: JSON.stringify({ key: e.key, field: 'guide', links: next, how: how })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || 'The server said ' + r.status + '.');
+          return j;
+        });
+      }).then(function (j) {
+        e.yours = j.yours || {};
+        if (D.data) D.data.corrections = (D.data.corrections || 0) + 1;
+        D.fixes = null;
+        draw();
+        said('ok', how === 'reset' ? 'Rouh’s links are back' : done + ': hold “' + e.name + '” to see its links');
+        headDraw();
+        if (window.RouhHoldHelp && window.RouhHoldHelp.words) window.RouhHoldHelp.words(e.key, { links: j.links || [] });
+        // Keep the focus on the same link's control after a move.
+        if (focus) {
+          var at = guideOf(e).indexOf(focus), row = list.children[at];
+          var btn = row && row.querySelector('.ht-link-btn:not([disabled])');
+          if (btn) /** @type {HTMLElement} */ (btn).focus();
+        } else { add.focus(); }
+      }).catch(function (err) {
+        said('bad', 'Not saved: ' + ((err && err.message && !/fetch/i.test(err.message)) ? err.message
+          : 'Rouh could not be reached. Try again in a moment.'));
+      });
+    }
+    /* Every place of the Guide, as the Guide orders it: each topic, then its tips, each tip's sections
+       under it, so the right one is found by reading down or by typing its first letters. */
+    function openPicker() {
+      picker.textContent = '';
+      var lab = el('label', 'ht-label', 'Which part of the Guide');
+      var sel = /** @type {HTMLSelectElement} */ (el('select', 'ht-link-select'));
+      sel.id = 'htPick-' + e.key.replace(/[^a-z0-9-]/gi, '-');
+      lab.htmlFor = sel.id;
+      var have = guideOf(e), group = null;
+      sel.appendChild(new Option('Choose a topic, tip or section', ''));
+      (D.data.places || []).forEach(function (p) {
+        if (p.kind === 'topic') {
+          group = document.createElement('optgroup');
+          group.label = p.label;
+          sel.appendChild(group);
+        }
+        var words = p.kind === 'topic' ? 'The whole topic: ' + p.label
+          : p.kind === 'section' ? '\u2003Section: ' + p.label : p.label;
+        var o = new Option(words, p.to);
+        o.disabled = have.indexOf(p.to) >= 0;
+        (group || sel).appendChild(o);
+      });
+      var go = el('button', 'ctl small primary', 'Add it');
+      go.type = 'button';
+      go.disabled = true;
+      var stop = el('button', 'ctl small', 'Cancel');
+      stop.type = 'button';
+      sel.addEventListener('change', function () { go.disabled = !sel.value; });
+      go.addEventListener('click', function () {
+        if (!sel.value) return;
+        picker.hidden = true;
+        add.hidden = false;
+        send(guideOf(e).concat([sel.value]), 'typed', 'Added');
+      });
+      stop.addEventListener('click', function () { picker.hidden = true; add.hidden = false; add.focus(); });
+      var row = el('div', 'ht-link-pick-row');
+      row.appendChild(sel);
+      row.appendChild(go);
+      row.appendChild(stop);
+      picker.appendChild(lab);
+      picker.appendChild(row);
+      picker.hidden = false;
+      add.hidden = true;
+      sel.focus();
+    }
+    add.addEventListener('click', openPicker);
+    back.addEventListener('click', function () { send(e.rouh.guide || [], 'reset', ''); });
+    draw();
+    return box;
+  }
+
   function when(at) {
     try {
       return new Date((at || 0) * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric',
@@ -527,24 +706,24 @@
     }
     var list = el('ol', 'ht-fixes');
     D.fixes.forEach(function (c) {
-      var li = el('li', 'ht-fix');
+      var li = el('li', 'ht-fix' + (c.field === 'guide' ? ' ht-fix-links' : ''));
       var top = el('div', 'ht-fix-top');
-      top.appendChild(el('b', null, c.name + (c.field === 'line' ? ', short line' : '')));
+      top.appendChild(el('b', null, c.name + (c.field === 'line' ? ', short line' : c.field === 'guide' ? ', Guide links' : '')));
       top.appendChild(el('span', null, (areaName(c.area) ? areaName(c.area) + ' · ' : '') + when(c.at)
-        + (c.how === 'reset' ? ' · Rouh’s words put back' : '')));
+        + (c.how === 'reset' ? (c.field === 'guide' ? ' · Rouh’s links put back' : ' · Rouh’s words put back') : '')));
       li.appendChild(top);
       if (c.rouh && c.rouh !== c.was) {
         var then = el('div', 'ht-side ht-then');
-        then.appendChild(el('span', 'ht-who', 'Rouh’s words'));
+        then.appendChild(el('span', 'ht-who', c.field === 'guide' ? 'Rouh’s links' : 'Rouh’s words'));
         then.appendChild(el('del', null, c.rouh));
         li.appendChild(then);
       }
       var was = el('div', 'ht-side ht-was');
-      was.appendChild(el('span', 'ht-who', c.rouh === c.was ? 'Rouh’s words' : 'Before'));
+      was.appendChild(el('span', 'ht-who', c.rouh === c.was ? (c.field === 'guide' ? 'Rouh’s links' : 'Rouh’s words') : 'Before'));
       was.appendChild(el('del', null, c.was));
       li.appendChild(was);
       var now = el('div', 'ht-side ht-now');
-      now.appendChild(el('span', 'ht-who', c.how === 'reset' ? 'Back to' : (D.data && D.data.may_edit ? 'You wrote' : 'The owner wrote')));
+      now.appendChild(el('span', 'ht-who', c.how === 'reset' ? 'Back to' : c.field === 'guide' ? (D.data && D.data.may_edit ? 'You chose' : 'The owner chose') : (D.data && D.data.may_edit ? 'You wrote' : 'The owner wrote')));
       now.appendChild(el('ins', null, c.now));
       li.appendChild(now);
       if (c.first && c.first !== c.was) {

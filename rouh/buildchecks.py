@@ -404,20 +404,22 @@ def signals(c: Ctx) -> str:
 
 
 #: What the hold-for-help coverage reads: the registry, the main page and the navigation's genes.
-HELP_PATHS = ("rouh/hold_help.json", "rouh/hold_help.py", "rouh/templates/rouh/index.html", "rouh/genes/manifests")
+HELP_PATHS = ("rouh/hold_help.json", "rouh/hold_help.py", "rouh/handholding.json", "rouh/templates/rouh/index.html",
+              "rouh/genes/manifests")
 
 
 def help_entries(c: Ctx) -> str:
-    """Every control of the main page and every navigation row has a hold-for-help entry
-    (`python -m rouh.hold_help`, the owner's word of 15 December 2026: "a test that fails when an
-    interactive element ships without a registry entry")."""
+    """Every control of the main page and every navigation row has a hold-for-help entry (`python -m
+    rouh.hold_help`, the owner's word of 15 December 2026: "a test that fails when an interactive element
+    ships without a registry entry"), and every entry links to a place in the Guide that exists (16 December)."""
     return _python(c, need="rouh/hold_help.py", paths=HELP_PATHS,
-                   specs=("rouh/__init__.py", "rouh/hold_help.py", "rouh/hold_help.json",
+                   specs=("rouh/__init__.py", "rouh/hold_help.py", "rouh/hold_help.json", "rouh/handholding.py",
+                          "rouh/handholding.json",
                           "rouh/templates/rouh/index.html", "rouh/genes/manifests"),
                    module="rouh.hold_help", doing="checking every control has a hold-for-help entry",
                    ok="hold for help",
                    bad="Nothing was pushed: a control ships without a hold-for-help entry (python -m rouh.hold_help): "
-                       "{last}. The first: {first}. Add its entry to rouh/hold_help.json.", flag="help=false")
+                       "{last}. The first: {first}. Add its entry, and its Guide links, to rouh/hold_help.json.", flag="help=false")
 
 
 @dataclass(frozen=True)

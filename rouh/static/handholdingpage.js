@@ -33,6 +33,8 @@
     open: false, page: '', lesson: '', from: '', data: null, error: '', loading: false, seq: 0, aim: '',
     // Which stages are open on the path, by id; a lesson whose save failed, with its words.
     stages: {}, failed: {}, arrived: false, said: '',
+    // A section (its slug) or a topic (its id) an address asked to land on (`aimAt`).
+    aimSlug: '', aimTopic: '',
     // The address a press inside this page asked for: arriving there, Back is the browser's own.
     pressed: '', viaPress: false,
     // Each page's scroll, and the lesson to bring back into view on returning to it.
@@ -1368,6 +1370,8 @@
       var h = k(el('h4', 'hh-h2', sc.title), 'section-' + i);
       // Focusable by the page alone, so a help icon's link can land on it and a redraw keeps it there.
       h.setAttribute('tabindex', '-1');
+      // Its own address, `/guide/lesson/<id>#<slug>`, which a hold's card links to (`hold_help.places`).
+      h.id = 'hh-sec-' + slugOf(sc.title);
       wrap.appendChild(h);
       (sc.text || []).forEach(function (t) { wrap.appendChild(rich('p', 'hh-para', t, l.id, used)); });
       if (sc.image) { wrap.appendChild(picture(sc.image, 'hh-secfig', true)); }
@@ -1862,7 +1866,48 @@
      `aim` names the section's heading before the tip is shown, and the first drawing of that tip that
      has it brings it to the top and gives it the focus. A tip without that heading is opened at its top. */
   function aim(title) { H.aim = String(title || ''); }
+  /** A section heading as it stands in an address, as `hold_help.slug` writes it. */
+  function slugOf(words) { return String(words || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+  /* An address's place inside the Guide, which a hold's card links to (`rouh/hold_help.py`, places):
+     `#<slug>` on a tip is the section of that heading, and `#topic-<id>` on the path is a whole topic,
+     opened and brought into view. Asked before the layer is shown, so the topic is drawn open. */
+  function aimAt(hash) {
+    var h = String(hash || '').replace(/^#/, '');
+    if (!/^[a-z0-9-]+$/.test(h)) { return; }
+    if (h.indexOf('topic-') === 0) {
+      H.aimTopic = h.slice(6);
+      H.stages[H.aimTopic] = true;
+    } else {
+      H.aimSlug = h;
+    }
+  }
+  function aimTopicNow() {
+    if (!H.aimTopic || H.lesson || !H.data) { return; }
+    var want = H.aimTopic;
+    if (!(content().stages || []).some(function (s) { return s.id === want; })) { H.aimTopic = ''; return; }
+    H.aimTopic = '';
+    H.stages[want] = true;
+    setTimeout(function () {
+      var li = $('hh-stage-' + want);
+      if (!li) { return; }
+      li.scrollIntoView({ block: 'start' });
+      var b = li.querySelector('[data-k="stage-' + want + '"]');
+      if (b) { b.focus({ preventScroll: true }); }
+    }, 60);
+  }
   function aimNow() {
+    aimTopicNow();
+    if (H.aimSlug && H.lesson && H.data) {
+      var slug = H.aimSlug;
+      H.aimSlug = '';
+      setTimeout(function () {
+        var at = $('hh-sec-' + slug);
+        if (!at) { return; }
+        at.scrollIntoView({ block: 'start' });
+        at.focus({ preventScroll: true });
+      }, 60);
+      return;
+    }
     if (!H.aim || !H.lesson || !H.data) { return; }
     var want = H.aim;
     H.aim = '';
@@ -1879,7 +1924,7 @@
     }, 60);
   }
 
-  window.RouhHandholding = { shown: shown, hidden: hidden, reload: load, aim: aim };
+  window.RouhHandholding = { shown: shown, hidden: hidden, reload: load, aim: aim, aimAt: aimAt };
 
   var xb = $('handholdingClose');
   if (xb) { xb.addEventListener('click', function () { if (host().close) { host().close(); } }); }

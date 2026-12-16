@@ -4906,11 +4906,27 @@ function clearOverlap(sc) {
   return reach > 0 ? Math.ceil(reach + 12) : 0;
 }
 
+/** Whether a scroller holds a bar stuck to its bottom. @param {HTMLElement} sc */
+function clearStuckFoot(sc) {
+  for (var i = 0; i < sc.children.length; i++) {
+    var cs = getComputedStyle(sc.children[i]);
+    if (cs.position === 'sticky' && cs.bottom !== 'auto') return true;
+  }
+  return false;
+}
+
 function clearRoom() {
   if (!clearOn('clear_bottom')) return;
   var layer = clearLayer();
   if (!layer) return;
   clearScrollers(layer).forEach(function (sc) {
+    /* A scroller with a bar of its own stuck to its bottom (a Guide tip's Previous and Next) keeps its
+       last lines clear by itself; padding it would lift that bar into the middle of the screen. */
+    if (clearStuckFoot(sc)) {
+      if (sc.dataset.clearPad !== undefined) { sc.style.paddingBottom = ''; delete sc.dataset.clearPad; }
+      sc.dataset.clearRoom = '0';
+      return;
+    }
     var had = sc.dataset.clearPad;
     if (had === undefined) {
       had = String(parseFloat(getComputedStyle(sc).paddingBottom) || 0);

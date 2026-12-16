@@ -95,29 +95,106 @@ def own_words(org) -> dict[str, dict]:
     if org is None:
         return {}
     out: dict[str, dict] = {}
-    for key, say, line in HoldHelpText.objects.filter(org_id=str(org or "")).values_list("key", "say", "line"):
-        got = {}
+    for key, say, line, guide in (HoldHelpText.objects.filter(org_id=str(org or ""))
+                                  .values_list("key", "say", "line", "guide")):
+        got: dict = {}
         if say.strip():
             got["say"] = say.strip()
         if line.strip():
             got["line"] = line.strip()
+        links = _json_list(guide)
+        if links:
+            got["guide"] = links
         if got:
             out[key] = got
     return out
 
 
-def entries(org=None) -> dict[str, dict]:
-    """Every entry the page is handed: {key: {name, say, line, route, title, at, heading}}, with its Guide
-    lesson made into the lesson's address and title, and the organisation's own words (`org`, from the
-    Help texts page) over Rouh's. One with no words is left out."""
+def _json_list(text) -> list[str]:
+    try:
+        got = json.loads(text) if text else []
+    except (TypeError, ValueError):
+        return []
+    return [str(x) for x in got if isinstance(x, str) and x.strip()] if isinstance(got, list) else []
+
+
+# --- the Guide links ------------------------------------------------------------------------------
+#
+# The owner, 16 December 2026 (chat "Contextual interface help"): "every tip needs to have a link to the
+# guide/lesson ... Some may take us to a category ... some may be part of multiple guides". Each entry's
+# `guide` is a list of places in the Guide (`rouh/handholding.json`), the most relevant first:
+#   `<lesson>`            a tip, at `/guide/lesson/<lesson>`
+#   `<lesson>#<heading>`  one section of a tip, by its heading, at `/guide/lesson/<lesson>#<slug>`
+#   `topic:<stage>`       a whole topic of the Guide, opened on the path, at `/guide#topic-<stage>`
+# The card shows every one as a link of its own, labelled by what it opens.
+
+#: The most links one card shows.
+LINKS_MOST = 5
+
+
+def slug(words: str) -> str:
+    """A section heading as it stands in an address: `Who has access` is `who-has-access`."""
+    return re.sub(r"[^a-z0-9]+", "-", str(words or "").lower()).strip("-")
+
+
+def places(data: dict | None = None) -> dict[str, dict]:
+    """Every place a card may link to, in the Guide's own order: {place: {route, label, where, kind, topic}}.
+    `label` is what the link says; `where` says where it sits, for a section the tip it is in."""
     from . import handholding
 
+    data = data if data is not None else handholding.content()
+    out: dict[str, dict] = {}
+    for stage in data.get("stages", []) or []:
+        sid = str(stage.get("id") or "")
+        if not sid:
+            continue
+        topic = f"Topic {stage.get('n')}, {stage.get('title', '')}"
+        out[f"topic:{sid}"] = {"route": f"{handholding.ROOT}#topic-{sid}", "label": topic,
+                               "where": "every tip of this topic", "kind": "topic", "topic": topic}
+        for les in stage.get("lessons", []) or []:
+            lid = str(les.get("id") or "")
+            if not lid:
+                continue
+            title = str(les.get("title") or lid)
+            out[lid] = {"route": handholding.lesson_route(lid), "label": title, "where": topic,
+                        "kind": "lesson", "topic": topic}
+            for sc in les.get("sections", []) or []:
+                head = str(sc.get("title") or "").strip()
+                if head:
+                    out[f"{lid}#{head}"] = {"route": f"{handholding.lesson_route(lid)}#{slug(head)}", "label": head,
+                                            "where": f"in {title}", "kind": "section", "topic": topic}
+    return out
+
+
+def guide_of(raw: dict) -> list[str]:
+    """An entry's places, in order: its `guide`, or the one `lesson` older entries named."""
+    got = raw.get("guide")
+    if isinstance(got, list):
+        return [str(x) for x in got if isinstance(x, str) and x.strip()]
+    return [str(raw["lesson"])] if raw.get("lesson") else []
+
+
+def links(guide: list[str], known: dict[str, dict] | None = None) -> list[dict]:
+    """The places that exist, as links: [{to, route, label, where, kind}], in order, each once."""
+    known = known if known is not None else places()
+    out, seen = [], set()
+    for to in guide:
+        p = known.get(to)
+        if p and to not in seen:
+            seen.add(to)
+            out.append({"to": to, "route": p["route"], "label": p["label"], "where": p["where"], "kind": p["kind"]})
+    return out[:LINKS_MOST]
+
+
+def entries(org=None) -> dict[str, dict]:
+    """Every entry the page is handed: {key: {name, say, line, links, route, title, at, heading}}, with its
+    Guide places made into links (`links`), and the organisation's own words and links (`org`, from the
+    Help texts page) over Rouh's. One with no words is left out."""
     try:
-        data = handholding.content()
-        titles = {les["id"]: les.get("title", "") for les in handholding.lessons(data)}
+        known = places()
     except Exception:  # noqa: BLE001 - the help works without its Guide links
         log.exception("hold_help: the Guide's lessons could not be read")
-        titles = {}
+        known = {}
     try:
         mine = own_words(org)
     except Exception:  # noqa: BLE001 - Rouh's own words still show
@@ -132,13 +209,15 @@ def entries(org=None) -> dict[str, dict]:
         name, say = str(raw.get("name") or "").strip(), str(raw.get("say") or "").strip()
         if not name or not say:
             continue
-        lesson = str(raw.get("lesson") or "")
         row = {"name": name, "say": say}
         if raw.get("line"):
             row["line"] = str(raw["line"])
-        if lesson in titles:
-            row["route"] = handholding.lesson_route(lesson)
-            row["title"] = titles[lesson]
+        got = links(guide_of(raw), known)
+        if got:
+            # Every link, the most relevant first; `route` and `title` are the first, for older readers.
+            row["links"] = [{k: g[k] for k in ("route", "label", "where", "kind")} for g in got]
+            row["route"] = got[0]["route"]
+            row["title"] = got[0]["label"]
         if raw.get("at"):
             row["at"] = [str(s) for s in raw["at"]]
         if raw.get("heading"):
@@ -403,11 +482,16 @@ def texts(who) -> dict:
             row["where"] = str(raw["where"])
         if raw.get("line"):
             row["rouh"]["line"] = str(raw["line"])
+        row["rouh"]["guide"] = guide_of(raw)
         if _first(raw):
             row["first"] = _first(raw)
         groups.setdefault(area, []).append(row)
     edits = HoldHelpEdit.objects.filter(org_id=org)
-    return {"on": on(who), "may_edit": may_edit(who),
+    known = places()
+    return {"on": on(who), "may_edit": may_edit(who), "links_most": LINKS_MOST,
+            # Every place a card may link to, in the Guide's order, for the links' picker.
+            "places": [{"to": to, "label": p["label"], "where": p["where"], "kind": p["kind"], "route": p["route"],
+                        "topic": p["topic"]} for to, p in known.items()],
             "areas": [{"id": a, "name": names.get(a, a), "entries": groups[a]} for a in groups if groups[a]],
             "changed": len(mine), "corrections": edits.count(), "gaps": gaps(who),
             "keys": edits.values("key").distinct().count()}
@@ -441,9 +525,10 @@ class Refused(Exception):
     """Something the Help texts page may not do, in words for the person."""
 
 
-def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
-    """The owner's words for one entry's `say` or `line`; their correction is written down. Words equal
-    to Rouh's own (or `how` = `reset`) put Rouh's words back. Answers the entry's words now."""
+def save(who, key: str, field: str, words, how: str = "typed") -> dict:
+    """The owner's words for one entry's `say` or `line`, or its Guide links (`guide`, a list of places);
+    their correction is written down. Words equal to Rouh's own (or `how` = `reset`) put Rouh's words
+    back. Answers the entry's words now."""
     from .models import HoldHelpEdit, HoldHelpText
 
     if not may_edit(who):
@@ -451,6 +536,8 @@ def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
     raw = (registry().get("entries") or {}).get(key)
     if not isinstance(raw, dict):
         raise Refused("There is no help text by that name.")
+    if field == "guide":
+        return save_links(who, key, raw, words if isinstance(words, list) else _json_list(words), how)
     if field not in ("say", "line") or (field == "line" and not raw.get("line")):
         raise Refused("Only an explanation, or a short line where there is one, can be changed.")
     rouh = str(raw.get(field) or "").strip()
@@ -471,9 +558,9 @@ def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
         row = HoldHelpText(org_id=org, key=key)
     setattr(row, field, mine)
     row.updated_at, row.updated_by = now, str(who.user_id)
-    if row.pk and not row.say and not row.line:
+    if row.pk and not row.say and not row.line and not row.guide:
         row.delete()
-    elif row.say or row.line:
+    elif row.say or row.line or row.guide:
         row.save()
     last = (HoldHelpEdit.objects.filter(org_id=org, key=key, field=field).order_by("-at").first())
     if (last and last.user_id == str(who.user_id) and how == "typed" and last.how == "typed"
@@ -493,10 +580,62 @@ def save(who, key: str, field: str, words: str, how: str = "typed") -> dict:
     return _now_words(org, key, raw)
 
 
+def save_links(who, key: str, raw: dict, want: list[str], how: str = "typed") -> dict:
+    """The owner's Guide links for one entry, in their order; written down as one correction of `guide`,
+    each side a JSON list of places. The registry's own links (or `how` = `reset`) put Rouh's back."""
+    from .models import HoldHelpEdit, HoldHelpText
+
+    rouh = guide_of(raw)
+    known = places()
+    want = list(dict.fromkeys(str(w).strip() for w in want if str(w).strip()))
+    if how == "reset":
+        want = rouh
+    bad = [w for w in want if w not in known]
+    if bad:
+        raise Refused(f"The Guide has no place called {bad[0]}.")
+    if not want:
+        raise Refused("Every help text links to the Guide: keep at least one link, or put Rouh's back.")
+    if len(want) > LINKS_MOST:
+        raise Refused(f"That is too many: at most {LINKS_MOST} links on one card.")
+    org, now = _orgkey(who), time.time()
+    row = HoldHelpText.objects.filter(org_id=org, key=key).first()
+    was = _json_list(row.guide) if row and row.guide else rouh
+    if want == was:
+        return _now_words(org, key, raw)
+    if row is None:
+        row = HoldHelpText(org_id=org, key=key)
+    row.guide = "" if want == rouh else json.dumps(want)
+    row.updated_at, row.updated_by = now, str(who.user_id)
+    if row.pk and not row.say and not row.line and not row.guide:
+        row.delete()
+    elif row.say or row.line or row.guide:
+        row.save()
+    HoldHelpEdit.objects.create(org_id=org, user_id=str(who.user_id), key=key, field="guide", was=json.dumps(was),
+                                now=json.dumps(want), rouh=json.dumps(rouh), first="",
+                                how="reset" if how == "reset" else "typed", started_at=now, at=now)
+    from . import evolution
+
+    evolution.used(TEXTS_SWITCH, "edited", who=who, detail=key)
+    return _now_words(org, key, raw)
+
+
 def _now_words(org: str, key: str, raw: dict) -> dict:
     yours = own_words(org).get(key, {})
+    guide = yours.get("guide") or guide_of(raw)
     return {"key": key, "yours": yours, "say": yours.get("say") or raw.get("say"),
-            "line": yours.get("line") or raw.get("line") or ""}
+            "line": yours.get("line") or raw.get("line") or "", "guide": guide,
+            "links": [{k: g[k] for k in ("to", "route", "label", "where", "kind")} for g in links(guide)]}
+
+
+def _readable(field: str, text: str, known: dict[str, dict]) -> str:
+    """A correction's side in words: a list of Guide places as their labels, one per line; words as they are."""
+    if field != "guide":
+        return text
+    out = []
+    for to in _json_list(text):
+        p = known.get(to)
+        out.append(f"{p['label']} ({p['where']})" if p else f"{to} (no longer in the Guide)")
+    return "\n".join(out)
 
 
 def history(who, limit: int = 0) -> list[dict]:
@@ -507,9 +646,11 @@ def history(who, limit: int = 0) -> list[dict]:
     rows = HoldHelpEdit.objects.filter(org_id=_orgkey(who)).order_by("-at", "-id")
     if limit:
         rows = rows[:limit]
+    known = places()
     return [{"id": r.id, "key": r.key, "name": str((every.get(r.key) or {}).get("name") or r.key),
-             "area": str((every.get(r.key) or {}).get("area") or ""), "field": r.field, "was": r.was,
-             "now": r.now, "rouh": r.rouh, "first": r.first, "how": r.how, "started_at": r.started_at,
+             "area": str((every.get(r.key) or {}).get("area") or ""), "field": r.field,
+             "was": _readable(r.field, r.was, known), "now": _readable(r.field, r.now, known),
+             "rouh": _readable(r.field, r.rouh, known), "first": r.first, "how": r.how, "started_at": r.started_at,
              "at": r.at, "by": r.user_id} for r in rows]
 
 
@@ -522,7 +663,8 @@ def export(who) -> dict:
         if not isinstance(raw, dict):
             continue
         out.append({"key": key, "name": raw.get("name"), "area": raw.get("area"), "first": _first(raw),
-                    "rouh": {k: raw[k] for k in ("say", "line") if raw.get(k)}, "yours": mine.get(key, {})})
+                    "rouh": {**{k: raw[k] for k in ("say", "line") if raw.get(k)}, "guide": guide_of(raw)},
+                    "yours": mine.get(key, {})})
     return {"exported_at": time.time(), "entries": out, "corrections": history(who)}
 
 
@@ -612,6 +754,38 @@ def quality(key: str, e: dict) -> list[str]:
     return out
 
 
+def guide_gaps(data: dict, root: str | os.PathLike = ".") -> list[str]:
+    """Every entry links to the Guide, and every link lands (the owner, 16 December 2026): a tip, a
+    section of one by its heading, or a whole topic, each of which the Guide's data file has."""
+    try:
+        guide = json.loads((Path(root) / "rouh" / "handholding.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"rouh/handholding.json could not be read for the Guide links: {exc}"]
+    known = places(guide)
+    out = []
+    for key, e in sorted((data.get("entries") or {}).items()):
+        if not isinstance(e, dict):
+            continue
+        if "lesson" in e:
+            out.append(f"{key}: `lesson` is the old way; name its Guide places in `guide`, a list")
+        got = guide_of(e)
+        if not got:
+            out.append(f"{key}: no link to the Guide; give it `guide`, the tip, section or topic that teaches it")
+            continue
+        if len(got) > LINKS_MOST:
+            out.append(f"{key}: {len(got)} Guide links; at most {LINKS_MOST}")
+        if len(set(got)) != len(got):
+            out.append(f"{key}: the same Guide link twice")
+        for to in got:
+            if to not in known:
+                lesson, _, head = to.partition("#")
+                why = ("no such topic" if to.startswith("topic:") else
+                       f"the tip {lesson} has no section headed \"{head}\"" if head and lesson in known else
+                       "no such tip")
+                out.append(f"{key}: its Guide link {to} goes nowhere ({why})")
+    return out
+
+
 def check(root: str | os.PathLike = ".") -> list[str]:
     """What has no entry: every button, link, summary and list box with an id in the main page's
     template, every gene with a navigation row, every group of Settings; and every entry that fails the
@@ -664,6 +838,7 @@ def check(root: str | os.PathLike = ".") -> list[str]:
     for g in anatomy:
         if f"#nav-anatomy-{g}" not in covered:
             missing.append(f"Settings' group {g} has no entry with #nav-anatomy-{g} in rouh/hold_help.json")
+    missing.extend(guide_gaps(data, root))
     shared: dict[str, list] = {}
     for key, e in sorted((data.get("entries") or {}).items()):
         if isinstance(e, dict):
