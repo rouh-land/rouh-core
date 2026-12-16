@@ -307,17 +307,7 @@ function slotNow(slot) {
       if (got && (!stage || got.n > stage.n)) stage = got;
     });
   }
-  // The word the row shows beside its name.
-  var flag = '';
-  if (ended) flag = '';
-  // One word for one state, the headline word of the run's card; where it stopped is the red of its
-  // stage line (trial 1555: "Stopped" and "Stopped at Changing" read as two states).
-  // A group's words count the same things the red count on Active does: each one stopped or asking.
-  else if (stopped) flag = items.length > 1 ? stopped + ' stopped' + (turn > stopped ? ' · ' + (turn - stopped) + ' need you' : '') : 'Stopped';
-  else if (turn) flag = items.length > 1 ? turn + ' need you' : 'Needs you';
-  else if (working) flag = 'Working';
-  else if (!working && items.length && items.every(function (x) { return x.now.done; })) flag = 'Done';
-  return { items: items, state: state, said: items.length ? said : 'empty', count: turn, stopped: stopped, flag: flag, ended: ended, stage: stage,
+  return { items: items, state: state, said: items.length ? said : 'empty', count: turn, stopped: stopped, ended: ended, stage: stage,
            name: slot.word || suggested || 'Empty slot', title: first, under: under, others: others, face: face };
 }
 
@@ -409,13 +399,9 @@ function slotWords(now) {
   var words = el('span', 'crr-words');
   words.appendChild(el('span', 'crr-name', now.name || ''));
   var sub = el('span', 'crr-said');
-  // The state in a word, never in colour alone, as the run's card says it: "Stopped at Changing",
-  // "Needs you", "Done" (trial 1552: only Stopped had a word, and where it stopped was hidden).
-  if (now.flag) {
-    sub.setAttribute('data-state', now.state === 'quiet' ? 'done' : now.state);
-    if (now.state === 'working') sub.removeAttribute('data-state');
-    sub.appendChild(el('span', 'crr-said-flag', now.flag));
-  }
+  // No state word here: the stage lines on the right of the row say it (Petar, 16 December 2026:
+  // "Please remove the status from the active items. We already see on the side with the flat
+  // dashed lines"); a screen reader still hears it from the sr-only words below.
   if (now.face) sub.appendChild(el('span', 'crr-said-face', now.face));
   sub.appendChild(el('span', 'crr-said-name', now.under || ''));
   if (now.others) sub.appendChild(el('span', 'crr-said-more', now.others));
