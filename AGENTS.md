@@ -398,7 +398,25 @@ Petar, 7 November 2026 (task 169): every build, gene therapy included, designs w
 ## The screenshot comparisons
 
 On 5 October 2026 Petar asked for one committed suite, so that work meant to change nothing on the screen - splitting `app.js` into modules, renaming the static files by their content - can be shown to have changed nothing.
-It is `tests/e2e/visual/`: Rouh's screens photographed at a phone's width (390 x 844) and a desk's (1440 x 900) and compared with the pictures committed in `tests/e2e/visual/baselines/`.
+It is `tests/e2e/visual/`: Rouh's screens photographed at a phone's width (390 x 844) and a desk's (1440 x 900).
+**For every refactor, capture a fresh before set, refactor, capture after and compare, all in the same night.**
+Petar, 16 December 2026: code and functionality change every day, so frozen screenshots do not prove a refactor left today's app unchanged.
+Each worker captures in its own worktree before editing, waits for successful capture, then compares against that same set after editing:
+
+```bash
+./e2e.sh visual --capture-before .one/tmp/refactor-before
+# Refactor only after capture succeeds.
+./e2e.sh visual --compare-before .one/tmp/refactor-before
+```
+
+Use a new ignored scratch folder for each refactor, never a set from a previous night.
+Capture refuses an existing folder; comparison requires a complete, unchanged set from this run and worktree, within 24 hours, with the same checks and browser settings.
+A missing before picture fails; comparison never creates or refreshes one.
+Never recapture after editing to hide a difference; fix or drop the refactor instead.
+Keep the fresh pictures, manifest and differences out of commits.
+These commands replace the frozen-reference check for refactors, including the nightly run; an old committed picture differing from today's app does not block a fresh capture.
+
+The committed pictures remain available for intentional screen maintenance:
 
 ```bash
 ./e2e.sh visual              # compare every screen with its baseline, about a minute
@@ -409,7 +427,7 @@ It is `tests/e2e/visual/`: Rouh's screens photographed at a phone's width (390 x
 The screens are the main page idle, a card with a number, words, a table and a drawn page, the task browser, the task list closed at a desk and open on a phone, a conversation with the canvas beside it (and switched to on a phone), the orb full screen, Synapse, the morning brief and an email case.
 It builds its own world (a fixed workspace, the stand-in model, nothing reaching the network), holds the browser's clock, hides the orb and masks what is right to differ, such as times and the commit on the version chip; `tests/e2e/visual/conftest.py` says exactly what, and what tolerance a screen is allowed.
 
-Run it whenever a change is meant to leave the screens alone, and before landing one that touches `rouh/static/app.js`, its modules in `rouh/static/app/`, or the way static files are served.
+Use the fresh before/after pair whenever a change is meant to leave the screens alone, including before landing a refactor of `rouh/static/app.js`, its modules in `rouh/static/app/`, or the way static files are served.
 When a change is meant to change a screen, it fails, and that is it working: look at the three pictures it leaves in `tests/e2e/.artifacts/visual/` (expected, actual, and the difference in red), and if the new one is right, take new baselines with `--update`, look at each changed PNG, and commit them with the change that made them, saying why in the message.
 Never take new baselines to make a failure go away without looking at the difference first.
 The baselines are this server's Chromium and fonts; taken anywhere else every screen differs by a pixel of anti-aliasing.

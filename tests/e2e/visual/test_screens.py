@@ -35,6 +35,12 @@ def _turn_over(page) -> None:
 
 
 def test_idle(screen):
+    # Connected is earlier than the new-account Guide's final header controls.
+    # Photograph the ready desktop, not whichever startup frame won the race.
+    if screen.screen_width == "desk":
+        screen.locator("#readingStripWords").get_by_text("Included content", exact=True).wait_for()
+        screen.get_by_role("button", name="QR code: open this chat on your phone", exact=True).wait_for()
+        screen.locator("#handholdingView .steady-parts").wait_for()
     settle(screen)
     shoot(screen, "idle")
 
@@ -107,7 +113,7 @@ def test_orb_full_screen(screen):
 
 
 def test_synapse(screen):
-    _nav(screen, "Memory", "Synapse")
+    _nav(screen, "Knowledge", "Memory")
     # Synapse Master is made in the background on the first visit; the card
     # with its name is the screen finished.
     screen.locator(".syn-ds-name", has_text="Synapse Master").filter(visible=True) \
@@ -185,6 +191,17 @@ def _conversation(page) -> None:
     page.goto(_base(page) + "/chat/conversation")
     page.wait_for_selector("#input")
     harness.wait_until_live(page)
+    # A new account opens the Guide now. Close it and put the canvas away,
+    # as a person would, before photographing the chat-only starting state.
+    guide = page.locator("#handholdingClose")
+    if guide.is_visible():
+        guide.click()
+    hide = page.get_by_role("button", name="Hide the canvas", exact=True)
+    if hide.is_visible():
+        hide.click()
+    back = page.get_by_role("button", name=re.compile("^Show the conversation"))
+    if back.is_visible():
+        back.click()
 
 
 def _base(page) -> str:

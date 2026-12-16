@@ -10,6 +10,12 @@ question only a stored picture can answer.
     ./e2e.sh visual                   compare every screen with its baseline
     ./e2e.sh visual -k brief          one screen, both widths
     ./e2e.sh visual --update          take new baselines, on purpose
+    ./e2e.sh visual --capture-before .one/tmp/refactor-before   before editing
+    ./e2e.sh visual --compare-before .one/tmp/refactor-before   after refactoring
+
+Refactors use a fresh capture in their own worktree and run, never the committed
+pictures. Capture must finish successfully before editing. Compare uses that
+same immutable set within 24 hours, with the same checks and browser settings.
 
 Each screen is taken at two widths, a phone (390 x 844) and a desk
 (1440 x 900), in one world built for the suite (`world` below): a fixed small
@@ -34,6 +40,7 @@ there with --update and commit them.
 from __future__ import annotations
 
 import os
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -41,6 +48,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e import conftest as harness
+from .reference import References
 
 HERE = Path(__file__).resolve().parent
 BASELINES = HERE / "baselines"
@@ -50,6 +58,59 @@ ROOT = HERE.parents[2]
 #: `./e2e.sh visual --update` sets this: write what is drawn as the new
 #: baseline instead of comparing with the old one.
 UPDATING = os.environ.get("ROUH_VISUAL_UPDATE") == "1"
+
+
+def pytest_addoption(parser):
+    group = parser.getgroup("visual")
+    group.addoption("--capture-before", metavar="DIRECTORY", help="capture this refactor's before pictures")
+    group.addoption("--compare-before", metavar="DIRECTORY", help="compare with this refactor's before pictures")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def references(request, browser):
+    capture = request.config.getoption("--capture-before")
+    compare = request.config.getoption("--compare-before")
+    if not capture and not compare:
+        return None
+    if (capture and compare) or UPDATING:
+        raise pytest.UsageError("use exactly one of --capture-before, --compare-before or --update")
+    path = Path(capture or compare).resolve()
+    if path == BASELINES.resolve() or BASELINES.resolve() in path.parents:
+        raise pytest.UsageError("refactor references belong in scratch, outside the committed baselines")
+    source = {"worktree": str(ROOT.resolve()),
+              "run": os.environ.get("ONE_RUN") or os.environ.get("ROUH_JOB") or "",
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()}
+    environment = json.loads(json.dumps({
+        "browser": browser.version, "widths": WIDTHS, "clock": FROZEN_AT,
+        "masked": ALWAYS_MASKED, "hidden": HIDDEN,
+        "pixel_threshold": PIXEL_THRESHOLD, "max_diff_ratio": MAX_DIFF_RATIO,
+    }))
+    try:
+        refs = References(path, capture=bool(capture),
+                          cases=[item.nodeid for item in request.session.items],
+                          environment=environment, source=source)
+    except (ValueError, OSError, KeyError) as exc:
+        raise pytest.UsageError(f"Cannot use refactor pictures: {exc}") from exc
+    request.config._visual_references = refs
+    return refs
+
+
+def pytest_sessionfinish(session, exitstatus):
+    refs = getattr(session.config, "_visual_references", None)
+    if refs is not None:
+        reporter = session.config.pluginmanager.getplugin("terminalreporter")
+        passed = exitstatus == 0 and getattr(session.config, "_visual_passed", set()) == set(refs.data["cases"])
+        try:
+            refs.finish(passed)
+            if exitstatus == 0 and not passed:
+                raise ValueError("every selected check must pass; skipped checks do not complete a set")
+            if passed and reporter:
+                action = "Captured" if refs.capture else "Compared"
+                reporter.write_line(f"{action} {len(refs.seen)} fresh before/after pictures: {refs.path}")
+        except ValueError as exc:
+            session.exitstatus = 1
+            if reporter:
+                reporter.write_line(f"Refactor pictures incomplete: {exc}", red=True)
 
 #: How far a channel may move before a pixel counts as different (0-255).
 PIXEL_THRESHOLD = 32
@@ -182,7 +243,7 @@ def width(request) -> str:
 
 
 @pytest.fixture
-def screen(browser, world, width):
+def screen(browser, world, width, references):
     """A signed-in page at one width, on a conversation nobody has had yet."""
     from rouh.testing.accounts import PASSWORD, USERNAME
 
@@ -209,6 +270,7 @@ def screen(browser, world, width):
     page.wait_for_selector("#input")
     harness.wait_until_live(page)
     page.screen_width = width
+    page.visual_references = references
     yield page
     context.close()
 
@@ -219,6 +281,10 @@ def pytest_runtest_makereport(item, call):
     wait that timed out - beside the comparisons' own pictures."""
     outcome = yield
     report = outcome.get_result()
+    if report.when == "call" and report.passed:
+        passed = getattr(item.config, "_visual_passed", set())
+        passed.add(item.nodeid)
+        item.config._visual_passed = passed
     page = item.funcargs.get("screen") if hasattr(item, "funcargs") else None
     if report.when == "call" and report.failed and page is not None:
         try:
@@ -260,18 +326,31 @@ def shoot(page, name: str, mask=()) -> None:
 
     full = f"{name}-{page.screen_width}"
     locators = [page.locator(s) for s in (*ALWAYS_MASKED, *mask)]
+    # A button can move under the pointer when the reply ends. Leave it before
+    # taking either picture so a timed hover explanation is not photographed.
+    page.mouse.move(5, 500)
     png = page.screenshot(animations="disabled", caret="hide", mask=locators,
                           mask_color="#ff00ff", scale="css", style=HIDDEN)
-    BASELINES.mkdir(parents=True, exist_ok=True)
-    baseline = BASELINES / f"{full}.png"
-    if UPDATING or not baseline.exists():
-        baseline.write_bytes(png)
-        if not UPDATING:
-            pytest.fail(f"{full}: there was no baseline, so this one was written. "
-                        "Look at it, and commit it if it is right.")
-        return
+    refs = page.visual_references
+    if refs is not None:
+        try:
+            before = refs.picture(full, png)
+        except (ValueError, OSError) as exc:
+            pytest.fail(str(exc))
+        if before is None:
+            return
+        expected = Image.open(BytesIO(before))
+    else:
+        BASELINES.mkdir(parents=True, exist_ok=True)
+        baseline = BASELINES / f"{full}.png"
+        if UPDATING or not baseline.exists():
+            baseline.write_bytes(png)
+            if not UPDATING:
+                pytest.fail(f"{full}: there was no baseline, so this one was written. "
+                            "Look at it, and commit it if it is right.")
+            return
+        expected = Image.open(baseline)
     drawn = Image.open(BytesIO(png))
-    expected = Image.open(baseline)
     count, picture = _compare(expected, drawn)
     total = drawn.size[0] * drawn.size[1]
     if count > total * MAX_DIFF_RATIO:

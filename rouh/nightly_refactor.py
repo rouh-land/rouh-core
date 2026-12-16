@@ -580,9 +580,16 @@ def brief_for(row, folder: str, rule: str = "", survey_only: str = "", worker: s
         "browser checks before and after every refactor, so for this run they are these, run by "
         "each worker on its own refactor, in its own worktree and its own world:",
         "",
-        "- `./e2e.sh visual`: the screenshot comparisons, made for exactly this (AGENTS.md, \"The "
-        "screenshot comparisons\"). A screen that already failed before you changed anything must "
-        "fail the same way after, and no other may.",
+        "- Fresh screenshots for each refactor, all in this same night: before changing any code, "
+        "run `./e2e.sh visual --capture-before .one/tmp/refactor-before` in that worker's worktree and "
+        "wait for every check to pass. Then refactor and run "
+        "`./e2e.sh visual --compare-before .one/tmp/refactor-before` with the same checks. "
+        "Use a new scratch folder per refactor; capture refuses an existing folder, and compare "
+        "requires its complete, unchanged pictures from this run within 24 hours. Never recapture "
+        "after editing to hide a difference. Fix or drop a refactor whose after pictures differ. "
+        "Do not compare refactors with the committed frozen screenshots or stop because those "
+        "old screenshots differ from today's app. Keep the fresh pictures and differences in "
+        "scratch, out of every commit. New or moved screens get the same before/after proof.",
         "- `tools/typecheck/check.sh` and `python3 -m rouh.genes`, and `python3 -m rouh.mail_replay` "
         "when the mail code is touched.",
         "- `.venv-e2e/bin/python -m compileall -q rouh one`, and importing every module you touched.",

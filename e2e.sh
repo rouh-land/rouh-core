@@ -16,6 +16,8 @@
 #   ./e2e.sh serve --list        name the worlds tests/e2e/conftest.py builds
 #   ./e2e.sh serve one_deploy_world      stand one of the others up
 #   ./e2e.sh visual              the screenshot comparisons (--update: new baselines)
+#   ./e2e.sh visual --capture-before .one/tmp/before  this refactor's fresh before pictures
+#   ./e2e.sh visual --compare-before .one/tmp/before  compare after with that same set
 #   ./e2e.sh tests/e2e/whatever.py       a test file you wrote yourself
 #
 # Anything else after ./e2e.sh still goes straight to pytest, so a throwaway
@@ -191,7 +193,10 @@ if [ "${1:-}" = "visual" ]; then
   for a in "$@"; do
     if [ "$a" = "--update" ]; then export ROUH_VISUAL_UPDATE=1; else args+=("$a"); fi
   done
-  exec "$VENV/bin/python" -m pytest tests/e2e/visual "${args[@]}"
+  # A before folder exists only during comparison. Without an explicit root,
+  # pytest treats that option's directory as another input and changes node ids.
+  exec "$VENV/bin/python" -m pytest -c tests/e2e/pytest.ini --rootdir=tests/e2e \
+    tests/e2e/visual "${args[@]}"
 fi
 
 # Nothing asked for, and no test files to collect: this was the build, and the
