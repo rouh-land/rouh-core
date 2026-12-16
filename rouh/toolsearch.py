@@ -34,8 +34,8 @@ What is in here, and nothing else:
   namespaces by area and `{"type": "tool_search"}` does the finding, hosted or
   run here.
 
-Which tools are always loaded is a list in the config (`config.TOOLS_ALWAYS_LOADED`),
-empty on purpose until the owner says which ones they use.
+Which tools are always loaded is a list in the config (`config.TOOLS_ALWAYS_LOADED`): Synapse's two, the
+result recall, job_status, and since 16 December 2026 the three tools searched for most.
 """
 from __future__ import annotations
 
