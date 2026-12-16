@@ -6,6 +6,24 @@ release, the middle one for a release that changes the database or an installati
 Each release is also a GitHub Release, tagged `v<number>`, carrying `code-release.json`: the signed
 file rouh.land serves at /mac/code/release.json, which a Rouh checks before it takes it.
 
+## Rouh 1.15.0 - 16 December 2026
+
+Commit `5900cf13ff4d`. Changes the database: a Rouh saves a copy of it first. Changes an installation's settings.
+
+- Guide, cost lessons: which of the owner's chats use the plan, who changes the limit, a plainer warning figure
+- Guide, Who you pay: say who 'you' is, what Claude Code and Codex are, and where to see the plan
+- Cost words made plain, and no promise about what a plan covers
+- A build says how long builds usually take, as it starts
+- A chat's link on a phone opens that chat, not the last screen; /repro colours never cover the page
+- Toolsearch: the docstring says which tools are always loaded now
+- Chats: one short line before the first tool, and the three most searched-for tools loaded from the start
+- Genes say where they came from: what the owner asked for reaches every Rouh, a self-evolved trial times out into accepted
+- Run card: a run that finished and was archived after says Finished, not Stopped
+- Base: zstd, so the worker's first start fetches Claude Code compressed (126 MB, not 315 MB)
+- Test switches from the chat box: /repro colors in any chat sets them on this phone, /repro off ends them
+- Guide: Connections' tip says what a key and a lab call are, and names the coding programs' makers
+- And 83 smaller changes
+
 ## Rouh 1.14.3 - 13 December 2026
 
 Commit `041ca247a239`.
