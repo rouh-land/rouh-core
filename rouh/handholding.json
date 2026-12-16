@@ -701,13 +701,14 @@
      "summary": [
       "Rouh itself costs nothing and never sends you a bill. Its thinking is paid to the AI company, Anthropic or OpenAI, in two ways: your key and your plan.",
       "Your key (an API key) pays per use: prepaid credit you buy from the company, a little for each answer. It pays for chats answered through the API, the morning brief, memory and every other quick question Rouh asks a model. Rouh stops at your spending limit, $20 a day and $300 a month to start.",
-      "Your plan (a Claude or ChatGPT subscription you already pay monthly) is for Claude Code and Codex: builds, jobs and other long work, and your own chats while Claude Code answers them. Today the companies let a plan cover this, so it uses the plan's allowance and adds nothing per use. That is their rule, not Rouh's, and it can change."
+      "Your plan (a Claude or ChatGPT subscription you already pay monthly) is for Claude Code and Codex, the AI companies' own programs that do Rouh's long work: building new abilities, background jobs, and your own chats while Claude Code answers them. Today the companies let a plan cover this, so it uses the plan's allowance and adds nothing per use. That is their rule, not Rouh's, and it can change."
      ],
      "how": [
-      "If you run this Rouh, your chats are answered by Claude Code on your Claude plan. Turn on Answer with API in a chat's Settings and they are paid per use through your Anthropic or OpenAI key instead.",
-      "Anyone else's chats are answered through an API key, from Anthropic or OpenAI, until they connect their own Claude plan.",
-      "Claude Code runs, which are Rouh's builds, background jobs and runs, use your Claude plan once it is signed in. Without a plan they use your Anthropic key, paid per use, and each one stops at $50 at most (a limit, not a price).",
+      "If this Rouh is yours (you are its owner, even when a friend set it up), your chats are answered by Claude Code on your Claude plan. Turn on Answer with API in a chat's Settings and they are paid per use through your Anthropic or OpenAI key instead.",
+      "Other people you let into your Rouh have their chats answered through an API key, from Anthropic or OpenAI, until they connect their own Claude plan.",
+      "Claude Code runs (Rouh building something new, or doing a background job) use your Claude plan once it is signed in. Without a plan they use your Anthropic key, paid per use, and each one stops at $50 at most (a limit, not a price).",
       "Codex runs use your ChatGPT plan, unless you choose to pay for them per use with your OpenAI key.",
+      "To see whether your plan is signed in and how much of its allowance is used: menu, Settings, Connections, the Subscriptions and keys card.",
       "Your keys are on the Models page under Providers (menu, Settings, Behaviour, Models). Other services, such as voice and search by meaning, have keys of their own under Anatomy (Settings), Connections, Keys, and bill you on their own accounts."
      ],
      "says": [
