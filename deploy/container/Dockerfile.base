@@ -66,12 +66,16 @@ ENV PYTHONUNBUFFERED=1 \
 # security releases for Intel and Arm alike. git: /code and the workspaces are
 # git repositories. libheif with only its decoder (LGPL): pillow-heif is built
 # against it below rather than installed from its wheels, which bundle a GPL
-# encoder (98-05, WP10). The rest is what a run works with.
+# encoder (98-05, WP10). zstd: Anthropic's Claude Code installer, which the worker
+# runs on its first start (guard/bin/rouh-workers-entrypoint), fetches the
+# compressed claude.zst when zstd is there, 126 MB instead of the bare 315 MB
+# binary, the same file once unpacked and checked (task 232, problem G2). The rest
+# is what a run works with.
 RUN apt-get update \
  && apt-get -y upgrade \
  && apt-get install -y --no-install-recommends git ca-certificates tzdata util-linux \
         libheif1 libheif-plugin-libde265 \
-        curl bash procps less ripgrep openssh-client jq unzip xz-utils \
+        curl bash procps less ripgrep openssh-client jq unzip xz-utils zstd \
         chromium fonts-liberation libxml2 libicu76 liblz4-1 libzstd1 libnuma1 liburing2 libsystemd0 libpam0g libldap2 \
  && rm -rf /var/lib/apt/lists/*
 
