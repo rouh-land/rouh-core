@@ -794,3 +794,6 @@ mark.hh-land { background: color-mix(in srgb, var(--accent) 22%, transparent); c
   .hh-lesson > .hh-ltop .hh-crumbs-sought li:first-child { display: none; }
   .hh-lesson > .hh-ltop .hh-crumbs-sought li:nth-child(2)::before { content: none; }
 }
+/* tip_arrows: at a desk, one quiet line in the foot bar saying the arrow keys move between tips. */
+.hh-keys-hint { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+@container hhbody (max-width: 560px) { .hh-keys-hint { display: none; } }

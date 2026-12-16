@@ -530,6 +530,9 @@
       w.appendChild(el('span', 'hh-card-why', 'Done: ' + H.data.detected[l.id]));
     } else if (seen) {
       w.appendChild(el('span', 'hh-card-why', 'Already there: ' + seen + ' It counts as done once you have tried it yourself.'));
+    } else if (eon('tip_where_stopped') && !isDone(l) && stops()[l.id]) {
+      // A tip opened on this device and not read to its end says so on the list (trial 1623).
+      w.appendChild(el('span', 'hh-card-why', 'You started this tip and have not read it to the end.'));
     }
     var st = stateChips(l);
     if (st.childNodes.length) { w.appendChild(st); }
@@ -578,6 +581,8 @@
     } catch (e) { return { on: [] }; }
   }());
   function eon(name) { return EASE.on.indexOf(name) >= 0; }
+  /** A keyboard and a mouse, where the keys are worth saying (as guide_slash's hint). */
+  function deskNow() { return !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches); }
   function eused(sw, ev, detail) {
     fetch('/api/guide-ease', { method: 'POST', keepalive: true, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -1021,7 +1026,8 @@
       var said = el('p', 'hh-count', got.length ? got.length + ' ' + plural(got.length, 'tip', 'tips') + ' with “' +
         (SOUGHT.used || q) + '”' + (SOUGHT.used ? (SOUGHT.everyday ? ' (the Guide’s word for “' + SOUGHT.typed + '”)'
           : ' (you typed “' + SOUGHT.typed + '”)') : '') +
-        (fon('guide_enter') ? '. Press Enter to open the first.' : '')
+        (fon('guide_enter') ? '. Press Enter to open the first' + (eon('result_arrows') && deskNow() ? ', or the down arrow to choose another.' : '.')
+          : eon('result_arrows') && deskNow() ? '. The down and up arrows choose one, Enter opens it.' : '')
         : 'No tip has “' + q + '”. Try another word, such as rules, email or task.');
       said.setAttribute('aria-live', 'polite');
       (stays || sec).appendChild(said);
@@ -2014,6 +2020,13 @@
     var held = seenDone && conn;
     // Done by this press: not a tip that ticks itself, nor one left out, nor one done already.
     var marks = !on && !skipped(l.id) && !liveOnly(l);
+    // At a desk, the arrow keys said where they are used, quietly, between Previous and Next (tip_arrows;
+    // trial 1620: the hover text alone was never found).
+    if (keys && (pv || nx)) {
+      var hint = el('span', 'hh-keys-hint', (pv ? '←' : '') + (pv && nx ? ' ' : '') + (nx ? '→' : '') + ' keys move between tips');
+      hint.setAttribute('aria-hidden', 'true');
+      row.appendChild(hint);
+    }
     var end = el('div', 'hh-tipbar-end');
     if (on) {
       var d = k(button('', 'hh-tipbar-done', function () { if (!held) { save(l.id, false); } }), 'undone');
