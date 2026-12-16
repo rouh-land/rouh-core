@@ -280,12 +280,12 @@
     var title = $('workTitle'), meta = $('workMeta'), pause = $('workPause');
     var back = $('questsBack'), add = $('questsNew');
     var one = !!W.id;
-    if (title) title.textContent = one ? (d ? d.work.number + ' · ' + d.work.title : 'Quest ' + W.id) : 'Long-running work (Quests)';
+    if (title) title.textContent = one ? (d ? d.work.number + ' · ' + d.work.title : 'Quest ' + W.id) : 'Long-term projects (Quests)';
     if (one && d && host().titled) host().titled(d.work.title);
     if (meta) {
       meta.textContent = one ? (!d ? '' : [d.work.why_not ? d.work.why_not.replace(/\.$/, '') : 'Being worked on',
                                            d.work.period].filter(Boolean).join(' · '))
-        : 'The long-running work the heartbeat carries, each a task of its own';
+        : 'The long-term projects the heartbeat carries, each a task of its own';
     }
     if (back) back.hidden = !one;
     if (add) { add.hidden = one; add.disabled = W.making; }
@@ -337,7 +337,7 @@
     }
     if (!W.list.length && !W.making) {
       var none = card('No quests yet', '', 'q-none');
-      none.appendChild(el('p', 'hb-empty', 'A quest is long-running work the heartbeat carries by itself: a goal, ' +
+      none.appendChild(el('p', 'hb-empty', 'A quest is a long-term project the heartbeat carries by itself: a goal, ' +
         'rules, a budget and dates, worked on in beats of its own. Press New quest, or ask Rouh to start one.'));
       page.appendChild(none);
       return;

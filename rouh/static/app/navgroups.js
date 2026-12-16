@@ -53,7 +53,12 @@ function geneById(id) {
   return null;
 }
 
+/* The boxes of the rail, and Settings' cog in the row at the foot (`genes.FOOT_GROUP`), which shows
+   its group the same way. Only the rail's boxes are tabs: the arrows move along them alone. */
 function navTabs() {
+  return /** @type {HTMLElement[]} */ (Array.prototype.slice.call(document.querySelectorAll('#sbTabs .sb-tab, #sbFoot .sb-foot-tab')));
+}
+function railTabs() {
   return /** @type {HTMLElement[]} */ (Array.prototype.slice.call(document.querySelectorAll('#sbTabs .sb-tab')));
 }
 
@@ -63,13 +68,18 @@ function navGroupShow(group, keep) {
   if (!$('navTab-' + group)) return;
   navTabs().forEach(function (tab) {
     var g = tab.getAttribute('data-group') || '', on = g === group;
-    tab.setAttribute('aria-selected', on ? 'true' : 'false');
-    tab.tabIndex = on ? 0 : -1;
+    if (tab.getAttribute('role') === 'tab') {
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    } else tab.setAttribute('aria-pressed', on ? 'true' : 'false');
     var panel = $('navGroup-' + g);
     if (!panel) return;
     panel.toggleAttribute('data-off', !on);
     panel.toggleAttribute('inert', !on);
   });
+  // With Settings' cog picked no box is, and the rail still has to be reachable by Tab.
+  var rail = railTabs();
+  if (rail.length && !rail.some(function (t) { return t.tabIndex === 0; })) rail[0].tabIndex = 0;
   if (keep) {
     try { localStorage.setItem(NAV_KEPT, group); } catch (err) {}
   }
@@ -263,7 +273,7 @@ function geneIcon(id) {
   // The arrows move along the boxes, up and down the rail as a list of tabs
   // does everywhere (left and right too), and the group follows the focus.
   bar.addEventListener('keydown', function (e) {
-    var tabs = navTabs(), at = tabs.indexOf(/** @type {HTMLElement} */ (document.activeElement)), to = -1;
+    var tabs = railTabs(), at = tabs.indexOf(/** @type {HTMLElement} */ (document.activeElement)), to = -1;
     if (at < 0) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') to = (at + 1) % tabs.length;
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') to = (at - 1 + tabs.length) % tabs.length;
@@ -277,6 +287,9 @@ function geneIcon(id) {
 
   navWire(document.querySelectorAll('#sbGo [data-opens]'));
   navMark(location.pathname);
+  Array.prototype.forEach.call(document.querySelectorAll('#sbFoot .sb-foot-tab'), function (/** @type {HTMLElement} */ cog) {
+    cog.addEventListener('click', function () { navGroupShow(cog.getAttribute('data-group') || '', true); });
+  });
 })();
 
 /* The links with no code of their own, by what their manifest says. A link

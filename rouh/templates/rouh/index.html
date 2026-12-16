@@ -728,11 +728,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         <div class="sb-navgrid">
           <div class="sb-rail" id="sbTabs" role="tablist" aria-orientation="vertical"
                aria-label="Groups of the navigation">
-            {% for g in NAV_GROUPS %}<button class="sb-tab" type="button" role="tab" id="navTab-{{ g.id }}"
+            {% for g in NAV_GROUPS %}{% if not g.foot %}<button class="sb-tab" type="button" role="tab" id="navTab-{{ g.id }}"
                     data-group="{{ g.id }}" aria-controls="navGroup-{{ g.id }}"
                     aria-selected="{% if g.id == "control" %}true{% else %}false{% endif %}"
                     tabindex="{% if g.id == "control" %}0{% else %}-1{% endif %}"><svg class="sb-tab-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none"
-                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-tab-name">{{ g.label }}</span>{% if g.counted %}<span class="sb-tab-count" id="navNowCount" hidden></span>{% elif g.id == "control" %}<span class="sb-tab-count" id="navControlCount" hidden></span>{% endif %}<span class="sb-tab-dot" aria-hidden="true" hidden></span></button>
+                    stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ g.icon|safe }}</svg><span class="sb-tab-name">{{ g.label }}</span>{% if g.counted %}<span class="sb-tab-count" id="navNowCount" hidden></span>{% elif g.id == "control" %}<span class="sb-tab-count" id="navControlCount" hidden></span>{% endif %}<span class="sb-tab-dot" aria-hidden="true" hidden></span></button>{% endif %}
             {% endfor %}
           </div>
           {% comment %} Every link, generated from the gene registry (`rouh/genes`,
@@ -818,12 +818,14 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         (function () {
           var kept = '';
           try { kept = localStorage.getItem('rouh.navPick') || ''; } catch (e) {}
-          var pick = kept || 'control', tabs = document.querySelectorAll('#sbTabs .sb-tab');
+          var pick = kept || 'control', tabs = document.querySelectorAll('#sbTabs .sb-tab, #sbFoot .sb-foot-tab');
           if (!pick || !document.getElementById('navTab-' + pick)) return;
           for (var i = 0; i < tabs.length; i++) {
             var g = tabs[i].getAttribute('data-group'), on = g === pick;
-            tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
-            tabs[i].tabIndex = on ? 0 : -1;
+            if (tabs[i].getAttribute('role') === 'tab') {
+              tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+              tabs[i].tabIndex = on ? 0 : -1;
+            } else tabs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
             var panel = document.getElementById('navGroup-' + g);
             panel.toggleAttribute('data-off', !on);
             panel.toggleAttribute('inert', !on);
@@ -863,6 +865,19 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         </button>
         <span id="conn" class="sr-only" role="status" aria-live="polite"
               data-state="offline" aria-label="Offline">Offline</span>
+        {% comment %} Settings, between the person's name and the bell. Petar, 16 December 2026:
+             "Put settings between profile and notifications, rather than staying there." It was the
+             last box of the rail; it is the same group still (`machine`, `genes.FOOT_GROUP`), so a
+             press shows its links beside the rail as the box did, and it is red while one of them is
+             (`dotsRoll`, app/navgroups.js). {% endcomment %}
+        {% for g in NAV_GROUPS %}{% if g.foot %}<button id="navTab-{{ g.id }}" class="sb-tool sb-foot-tab" type="button"
+                data-group="{{ g.id }}" aria-controls="navGroup-{{ g.id }}" aria-pressed="false"
+                aria-label="{{ g.name }}" title="{{ g.name }}">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 5 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+          </svg><span class="sb-tab-name sr-only">{{ g.name }}</span><span class="sb-tab-dot" aria-hidden="true" hidden></span>
+        </button>{% endif %}{% endfor %}
         {% comment %} The way back to the notifications (`rouh/notices.py`): since 26
              November 2026 a link to their own page, `/notifications`, with every
              one ever kept (`noticespage.js`). Petar asked for it "somewhere
@@ -4688,12 +4703,12 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
          and has spent, its budget and dates, its ledger, its brief and the
          beats on it. questspage.js draws everything under the heading. {% endcomment %}
     <article id="workView" class="canvas-layer settings-view clock-view hb-view" hidden
-             tabindex="-1" aria-label="Long-running work (Quests)">
+             tabindex="-1" aria-label="Long-term projects (Quests)">
       <div class="run-head">
         <div class="run-heading">
           <h3 class="q-heading"><svg class="q-sword" viewBox="0 0 24 24" width="18" height="18"
                  aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5l-.7 4.6L10 17.9 6.1 14l9.8-9.8z"/><path d="M3.8 12.2l8 8"/><path d="M7.4 16.6l-3.6 3.6"/></svg><span id="workTitle">Long-running work (Quests)</span></h3>
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 3.5l-.7 4.6L10 17.9 6.1 14l9.8-9.8z"/><path d="M3.8 12.2l8 8"/><path d="M7.4 16.6l-3.6 3.6"/></svg><span id="workTitle">Long-term projects (Quests)</span></h3>
           <div id="workMeta" class="run-meta" aria-live="polite"></div>
         </div>
         <button id="questsBack" class="ctl small" type="button" hidden

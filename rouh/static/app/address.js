@@ -855,7 +855,7 @@ function addrName() {
     return 'Morning brief, ' + (isNaN(on.getTime()) ? BRIEF.view : on.toLocaleDateString('en-GB',
       { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }));
   }
-  if (workViewing()) return WORK.id ? (WORK.title || 'Quest ' + WORK.id) + ' - Long-running work (Quests)' : 'Long-running work (Quests)';
+  if (workViewing()) return WORK.id ? (WORK.title || 'Quest ' + WORK.id) + ' - Long-term projects (Quests)' : 'Long-term projects (Quests)';
   if (decisionsViewing()) return 'Decisions';
   if (actionsViewing()) return ACTS.id ? 'Action ' + ACTS.id + ' - Your part' : 'Your part';
   if (handholdingViewing()) return 'Guide';

@@ -46,20 +46,27 @@ GROUPS: tuple[tuple[str, str], ...] = (
     # we remove the TIME section of the navigation"); a gene that still says `time` is Work's
     # (`MOVED_GROUPS`).
     ("work", "Work"),
-    # Shown as Knowledge since 13 December 2026: the Synapse link is called Memory in the menu now
-    # (`PLAIN_NAMES`), and two Memory labels in one menu would be one too many. The id stays `memory`.
-    ("memory", "Knowledge"),
+    # Shown as Knowledge from 13 to 16 December 2026, when Petar asked for it back: "Rename knowledge
+    # to memory." Its first link, Synapse, is called Memory too (`PLAIN_NAMES`): the box is the group,
+    # the link is the store itself.
+    ("memory", "Memory"),
     # What the nightly run grows for the person: Parameters and Mutations. Petar, 13 October
     # 2026 (task 94, step 94-08): "an extra tab box in the navigation that is called evolution
     # right before anatomy ... Evolution will have an icon of forking." Metabolism, the runs
     # that do the work, joined it on 14 October 2026 (fr_d9e20791f108): "Metabolism should go
     # in evolution I think".
     ("evolution", "Evolution"),
+    # What belongs to no other group. Petar, 16 December 2026: "Add new category Other. Move music,
+    # watch list to it."
+    ("other", "Other"),
     # Rouh itself. Shown as Anatomy since 13 October 2026 (fr_d3dbbd554a2a): "we're
     # not a robot. We're a living thing". The id stays `machine`, because it is in
     # every manifest, in shared genes signed elsewhere, in the counts of presses and
     # in the group each device remembers (`rouh.navGroup`). Shown as Settings since 13 December
-    # 2026, with Anatomy kept in its page's title (`PLAIN_NAMES`).
+    # 2026, with Anatomy kept in its page's title (`PLAIN_NAMES`). Not a box of the rail since 16
+    # December 2026 (Petar: "Put settings between profile and notifications, rather than staying
+    # there"): its button is a cog in the row at the foot of the menu, between the person's name and
+    # the bell (`FOOT_GROUP`), and it shows the same links beside the rail.
     ("machine", "Settings"),
 )
 GROUP_IDS: tuple[str, ...] = tuple(g for g, _ in GROUPS)
@@ -82,7 +89,8 @@ PLAIN_NAMES: dict[str, str] = {
     "heartbeat": "Background checks",
     "box": "Secrets",
     "evolution-parameters": "Nightly build settings",
-    "quests": "Long-running work",
+    # Long-running work until 16 December 2026 (Petar: "Rename Long-running work to long-term projects").
+    "quests": "Long-term projects",
     "changes": "Code changes",
     # The Guide is Help in the navigation, at its top beside Reload, since 13 December 2026.
     "handholding": "Help",
@@ -125,11 +133,16 @@ GROUP_ICONS: dict[str, str] = {
     "evolution": '<circle cx="6.5" cy="5" r="2.2"/><circle cx="17.5" cy="5" r="2.2"/>'
                  '<circle cx="12" cy="19" r="2.2"/><path d="M6.5 7.2v1.3a3.2 3.2 0 0 0 3.2 3.2h4.6a3.2 '
                  '3.2 0 0 0 3.2-3.2V7.2M12 11.7v5.1"/>',
+    # Other, four small squares: the rest of what there is.
+    "other": '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/>'
+             '<rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
     "machine": '<path d="M12 4v5.5M12 9.5c0 1.7-1.3 2.9-3 3.1M12 9.5c0 1.7 1.3 2.9 3 3.1"/>'
                '<path d="M9 7.3c0-1-1-1.6-1.9-1C4.7 7.9 3.3 12 3.3 16.7c0 1.9 1.4 3.3 3.2 3.3 1.4 0 '
                '2.5-1.1 2.5-2.5z"/><path d="M15 7.3c0-1 1-1.6 1.9-1 2.4 1.6 3.8 5.7 3.8 10.4 0 1.9-1.4 '
                '3.3-3.2 3.3-1.4 0-2.5-1.1-2.5-2.5z"/>',
 }
+#: The group whose button is in the row at the foot of the menu, not a box of the rail.
+FOOT_GROUP = "machine"
 #: A group's name as its box in the rail shows it, where the name is too long for the box's
 #: width (a soft hyphen breaks it over two lines). None needs one since Handholding became Guide.
 GROUP_LABELS: dict[str, str] = {}
@@ -840,7 +853,7 @@ def nav_groups(switch_on: Callable[[str], bool] = _always, extra: Iterable[dict]
     for gid, gname in GROUPS:
         rows = [row(m) for m in in_list(gid, here)]
         out.append({"id": gid, "name": gname, "label": GROUP_LABELS.get(gid, gname), "icon": GROUP_ICONS[gid],
-                    "counted": gid == COUNTED_GROUP,
+                    "counted": gid == COUNTED_GROUP, "foot": gid == FOOT_GROUP,
                     "genes": rows})
     return out
 

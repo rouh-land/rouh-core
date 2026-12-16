@@ -35,7 +35,7 @@ var TABS = [['tasks', 'Tasks'], ['mail', 'Mail'], ['calendar', 'Calendar'], ['de
   ['people', 'People'], ['chats', 'Chats'], ['notes', 'Notes'], ['outbox', 'Outbox']];
 //: What each kind is called on the panel, and where its own page is, for the ones that have one.
 var KIND_WORDS = { calendar: 'Calendar, a month either side', decisions: 'Decisions waiting on you',
-  clockwork: 'Clockwork (Schedule)', goals: 'Goals, with their plans', quests: 'Quests (Long-running work), with ledgers and budgets',
+  clockwork: 'Clockwork (Schedule)', goals: 'Goals, with their plans', quests: 'Quests (Long-term projects), with ledgers and budgets',
   tasks: 'Tasks, whole', chats: 'Chats of two weeks, with forks', mail: 'Email, both inboxes',
   contacts: 'People' };
 var KIND_PAGES = { clockwork: '/clockwork', goals: '/goals', quests: '/quests', tasks: '/tasks',

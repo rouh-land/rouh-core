@@ -189,7 +189,10 @@ a.lv-name:hover { color: var(--accent); text-decoration: underline; }
   /* Rouh's own floating buttons (the orb, the chat's toggle) would sit over the sheet's Close and
      Invite: while a sheet is up on a phone they step aside, and come back when it closes. */
   body.lv-sheet-up #orbLayer, body.lv-sheet-up #orbLayer *, body.lv-sheet-up #canvasToggle,
-  body.lv-sheet-up #orbCost, body.lv-sheet-up #costToldBox, body.lv-sheet-up #orbPlugSays { visibility: hidden !important; }
+  body.lv-sheet-up #orbCost, body.lv-sheet-up #costToldBox, body.lv-sheet-up #orbPlugSays,
+  body.lv-sheet-up #bottomBar { visibility: hidden !important; }
+  /* The sheet's last row (Invite) stays clear of an iPhone's home bar. */
+  .lv-sheet-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lv-view * { transition: none !important; animation: none !important; }

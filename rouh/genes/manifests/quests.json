@@ -1,7 +1,7 @@
 {
   "id": "quests",
   "name": "Quests",
-  "title": "Quests: the long-running work the heartbeat carries",
+  "title": "Quests: the long-term projects the heartbeat carries",
   "aliases": [
     "quest",
     "long running work",
@@ -17,7 +17,7 @@
   "maturity": "accepted",
   "nav": {
     "place": "list",
-    "order": 40,
+    "order": 32,
     "opens": "own",
     "row": "questsRow",
     "controls": "workView",

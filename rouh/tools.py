@@ -6368,7 +6368,7 @@ class ToolRegistry:
         }, "required": ["action"]}
         self._own(
             "quest",
-            "Quests: the long-running work the heartbeat carries, such as a quest "
+            "Quests: the long-term projects the heartbeat carries, such as a quest "
             "\"Can Rouh earn more than it spends?\". Each quest is a numbered task tagged "
             "Quest, with its goal, rules, plan and notebook as files in the task, its own chat, "
             "and a record of its money and dates. Name one by its task number, as ‹owner› says "

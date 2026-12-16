@@ -912,7 +912,7 @@
 
   function laneName(d, id) {
     if (id == null) return 'Its own duties';
-    if (id === 'gone') return 'Quests (Long-running work) since deleted';
+    if (id === 'gone') return 'Quests (Long-term projects) since deleted';
     var w = (d.carried || []).filter(function (x) { return x.id === id; })[0];
     return w ? w.number + ' ' + w.title : 'A deleted quest';
   }
@@ -1147,11 +1147,11 @@
   function carriesCard(d) {
     var list = d.carried || [];
     var working = list.filter(function (w) { return w.carried && !w.why_not; }).length;
-    var s = card('Quests (Long-running work) it carries', list.length ? working + ' working, of ' + list.length : '', 'hb2-carries', 'works');
+    var s = card('Quests (Long-term projects) it carries', list.length ? working + ' working, of ' + list.length : '', 'hb2-carries', 'works');
     if (!list.length) {
-      s.appendChild(el('p', 'hb-empty', 'None yet. A quest is long-running work it carries for you. Make one on the Quests (Long-running work) ' +
+      s.appendChild(el('p', 'hb-empty', 'None yet. A quest is a long-term project it carries for you. Make one on the Quests (Long-term projects) ' +
         'page, or ask Rouh: “start a quest: …”.'));
-      s.appendChild(goLink('The Quests (Long-running work) page', '/quests'));
+      s.appendChild(goLink('The Quests (Long-term projects) page', '/quests'));
       return s;
     }
     var ul = el('ul', 'hb2-quests');

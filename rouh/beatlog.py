@@ -176,7 +176,7 @@ PURPOSES = {"heartbeat_check": "Wake-up check", "turn": "Decision", "subagent": 
 _CHECK_HEAD = "The wake-up check"
 #: The heartbeat's duties by a short name, for a column; the whole duty is in the beat's detail.
 DUTY_WORDS = {"waiting": "Waiting on you", "unreported": "Unreported runs", "mail": "Mail",
-              "calendar": "Calendar", "goals": "Goals", "work": "Quests (Long-running work)", "payments": "Payments"}
+              "calendar": "Calendar", "goals": "Goals", "work": "Quests (Long-term projects)", "payments": "Payments"}
 
 
 def _chats_of(state, works: list) -> tuple[dict, list]:

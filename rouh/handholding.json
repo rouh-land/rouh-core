@@ -97,7 +97,7 @@
    "means": "Synapse (Memory) is Rouh's memory: what it knows about people, places and your work, and where it learned it."
   },
   "Anatomy": {
-   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves."
+   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves. Its button is the cog at the foot of the menu, between your name and the bell."
   },
   "Evolution": {
    "means": "Evolution is where Rouh tries out new abilities, and you keep or reject them."
@@ -218,7 +218,7 @@
    "lesson": "goal"
   },
   "page-quests": {
-   "name": "Quests (Long-running work)",
+   "name": "Quests (Long-term projects)",
    "heading": "Quests",
    "say": "Long pieces of work that Rouh carries on by itself over days, a little at a time.",
    "lesson": "quest"
@@ -904,7 +904,7 @@
      "how": [
       "Jobs and runs are Claude Code or Codex: on a plan they use its allowance, on your key they are paid per use. Metabolism (Runs), in the menu under Evolution, lists them; Stop ends one.",
       "The heartbeat is off on a new Rouh. When on, each beat with something to do starts a job. Its Settings tab sets a daily cap on what beats may cost per use, and Today shows what was spent against it.",
-      "Each quest can have a budget. Quests (Long-running work) shows what it spent against it, and a quest whose budget is spent waits.",
+      "Each quest can have a budget. Quests (Long-term projects) shows what it spent against it, and a quest whose budget is spent waits.",
       "Clockwork (Schedule) runs what is due, and a repeat that does something is a turn of Rouh each time. Pause one from its row's menu.",
       "Anatomy (Settings), Meta, What Rouh keeps and runs lists every night job, each with a Money line saying what it may cost, and an On or Off switch."
      ],
@@ -2590,7 +2590,7 @@
       "Each morning the brief puts the day on one page: the weather, your calendar, a few world stories, unread mail and reminders."
      ],
      "how": [
-      "Open it from the menu: Now, then Morning brief.",
+      "Open it from the menu: Work, then Morning brief.",
       "Choose when it is made and what is in it in Morning brief settings (menu, Settings, Behaviour)."
      ],
      "says": [
@@ -2901,7 +2901,7 @@
       "Music is a remote for your Spotify: what is playing, with play, skip, shuffle, repeat and like, and where it plays, Rouh's home speaker included."
      ],
      "how": [
-      "Open Music from the menu, under Now. If Spotify is not connected, the page shows the steps; press Connect Spotify.",
+      "Open Music from the menu, under Other. If Spotify is not connected, the page shows the steps; press Connect Spotify.",
       "Search finds a song, an album or a playlist; Play starts it and Add to queue puts it next.",
       "Playlists lists yours: open one, add a song to it, or make a new playlist with the song playing.",
       "Speaker picks the device it plays on, such as your phone, a computer or Rouh's home speaker."
@@ -3564,7 +3564,7 @@
      "minutes": 2,
      "cover": {
       "src": "handholding/quests.webp",
-      "alt": "Quests (Long-running work): the long-running work the heartbeat carries.",
+      "alt": "Quests (Long-term projects): the long-term projects the heartbeat carries.",
       "w": 1000,
       "h": 562
      },
@@ -3573,7 +3573,7 @@
      ],
      "how": [
       "Say what the quest is, and any limits, such as a budget.",
-      "Open Quests (Long-running work), in the menu under Work, to see each one and how far it is.",
+      "Open Quests (Long-term projects), in the menu under Work, to see each one and how far it is.",
       "Rouh tells you when one has an answer."
      ],
      "says": [
@@ -3581,7 +3581,7 @@
       "How is the phone plan quest going?"
      ],
      "open": {
-      "label": "Quests (Long-running work)",
+      "label": "Quests (Long-term projects)",
       "href": "/quests"
      },
      "talk": true,

@@ -329,14 +329,14 @@
    "area": "menu"
   },
   "nav:quests": {
-   "name": "Long-running work",
-   "say": "Lists quests, long-running work Rouh's heartbeat (its regular check) moves on bit by bit over days, with each one's status, budget and spend. Pause, resume, reset or delete one, edit its goal and rules, or add one with New quest.",
+   "name": "Long-term projects",
+   "say": "Lists quests, long-term projects Rouh's heartbeat (its regular check) moves on bit by bit over days, with each one's status, budget and spend. Pause, resume, reset or delete one, edit its goal and rules, or add one with New quest.",
    "guide": [
     "quest"
    ],
-   "heading": "Long-running work (Quests)",
+   "heading": "Long-term projects (Quests)",
    "first": {
-    "say": "Quests are long-running work that Rouh's heartbeat, its own regular check, carries on bit by bit over days. Start one by asking in the chat; see and steer each one here."
+    "say": "Quests are long-term projects that Rouh's heartbeat, its own regular check, carries on bit by bit over days. Start one by asking in the chat; see and steer each one here."
    },
    "area": "menu"
   },
@@ -444,6 +444,7 @@
    "guide": [
     "synapse"
    ],
+   "where": "the first link in the Memory group",
    "heading": "Memory (Synapse)",
    "first": {
     "say": "Synapse is Rouh's memory: what it knows about people, places and your work, each fact with where it came from. Look inside to see or correct what it knows."
@@ -4766,7 +4767,7 @@
    ],
    "line": "Hide quests; they keep running",
    "first": {
-    "say": "Closes the Quests page (long-running work) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
+    "say": "Closes the Quests page (long-term projects) and takes you back to the canvas (the wide panel where pages appear). Escape does the same.",
     "line": "Close Quests and go back"
    },
    "area": "pages"
@@ -6285,12 +6286,12 @@
     "#navTab-now"
    ],
    "name": "Now",
-   "say": "Lists what needs you today: Decisions waiting for an answer, Your part (hands-on tasks), mail Approvals, the Morning brief, the Live browser Rouh is using, and Music.",
+   "say": "Lists what needs you today: Decisions waiting for an answer, Your part (hands-on tasks), mail Approvals and the Live browser Rouh is using.",
    "guide": [
     "topic:everyday",
     "decision"
    ],
-   "line": "Decisions, your tasks, approvals, the brief, browser and music.",
+   "line": "Decisions, your tasks, approvals and the live browser.",
    "first": {
     "say": "What is happening today: your schedule, the decisions that wait on you, your mail and what Rouh is doing for you at the moment.",
     "line": "What is happening today: your schedule, the decisions that wait on you, your mail and what Rouh is doing for you at the moment."
@@ -6302,12 +6303,12 @@
     "#navTab-work"
    ],
    "name": "Work",
-   "say": "Lists where work is planned and done: the Task browser with every project, Goals, Schedule for reminders and timed jobs, Long-running work, Apps, Background checks and Live spaces shared with other Rouhs.",
+   "say": "Lists where work is planned and done: the Task browser with every project, the Morning brief, Goals, Long-term projects, Schedule for reminders and timed jobs, Apps, Background checks and Live spaces shared with other Rouhs.",
    "guide": [
     "topic:tasks",
     "topic:delegate"
    ],
-   "line": "Projects, goals, schedule, long work, apps and shared spaces.",
+   "line": "Projects, the brief, goals, long-term projects, schedule, apps and shared spaces.",
    "first": {
     "say": "Your projects, tasks and the jobs Rouh runs for them: where work is planned, done and kept.",
     "line": "Your projects, tasks and the jobs Rouh runs for them: where work is planned, done and kept."
@@ -6318,8 +6319,9 @@
    "at": [
     "#navTab-memory"
    ],
-   "name": "Knowledge",
-   "say": "Lists what Rouh keeps about you: Thoughts, Watch list, Rules, Vocabulary, Trusted contacts, Receipts and Secrets. Rouh reads your rules and words when it answers you.",
+   "name": "Memory",
+   "where": "a box of the menu's rail",
+   "say": "Lists what Rouh keeps about you: its Memory, Thoughts, Rules, Vocabulary, Trusted contacts, Receipts and Secrets. Rouh reads your rules and words when it answers you.",
    "guide": [
     "topic:yours"
    ],
@@ -6347,6 +6349,23 @@
    },
    "area": "menu"
   },
+  "group:other": {
+   "at": [
+    "#navTab-other"
+   ],
+   "name": "Other",
+   "guide": [
+    "music",
+    "watch-list"
+   ],
+   "say": "Lists what belongs to no other group: Music, to play and steer what Rouh plays, and the Watch list of films and shows you want to see.",
+   "line": "Music and your watch list.",
+   "first": {
+    "say": "What belongs to no other group: your music and the films and shows you want to watch.",
+    "line": "What belongs to no other group: your music and the films and shows you want to watch."
+   },
+   "area": "menu"
+  },
   "group:machine": {
    "at": [
     "#navTab-machine"
@@ -6362,7 +6381,7 @@
     "line": "Rouh itself: your account, connections, models, money and every setting of this Rouh."
    },
    "area": "menu",
-   "where": "as a group in the menu"
+   "where": "the cog at the foot of the menu, between your name and the bell"
   },
   "anatomy:you": {
    "at": [

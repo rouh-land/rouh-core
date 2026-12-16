@@ -51,7 +51,7 @@ WORDS: list[dict] = [
     {"word": "Mutations", "say": "The list of Rouh's new abilities on trial, each with its own on and off switch.", "href": ""},
     {"word": "Incubator", "say": "The list of ideas for what Rouh could learn to do next.", "href": ""},
     {"word": "Decisions", "say": "Everything waiting on your answer, in one place.", "href": "/decisions"},
-    {"word": "Quests", "say": "Long-running work that Rouh carries on by itself, a little at a time.", "href": "/quests"},
+    {"word": "Quests", "say": "Long-term projects that Rouh carries on by itself, a little at a time.", "href": "/quests"},
     {"word": "Heartbeat", "say": "Rouh's own turn that nobody asked for: it looks at what needs doing and does it.", "href": ""},
     {"word": "canvas", "say": "The wide part of the screen beside the chat, where pages and cards open.", "href": ""},
     {"word": "gene", "say": "One of Rouh's abilities, which can be switched on and off on its own.", "href": ""},

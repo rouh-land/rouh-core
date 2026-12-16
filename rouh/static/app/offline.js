@@ -907,7 +907,7 @@ var KINDS = [
   { id: 'decisions', name: 'Decisions', part: 'decisions' },
   { id: 'clockwork', name: 'Clockwork (Schedule)', read: readClockwork },
   { id: 'goals', name: 'Goals', read: readGoals },
-  { id: 'quests', name: 'Quests (Long-running work)', read: readQuests },
+  { id: 'quests', name: 'Quests (Long-term projects)', read: readQuests },
   { id: 'tasks', name: 'Tasks', part: 'tasks', after: warmTasks },
   { id: 'chats', name: 'Chats', part: 'chats', paged: true },
   { id: 'mail', name: 'Email', part: 'mail', paged: true },

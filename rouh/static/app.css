@@ -2917,6 +2917,12 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
    never over Search beside it. */
 .sb-tool .nt-count { top: 5px; right: 4px; }
 .nt-bell[aria-expanded="true"] { color: var(--text); background: var(--accent-soft); }
+/* Settings' cog, first of the glyphs at the end of the row, lit while its links are the ones shown
+   beside the rail (Petar, 16 December 2026: "Put settings between profile and notifications"). */
+.sb-foot-tab { margin-left: auto; }
+.sb-foot-tab ~ .nt-bell { margin-left: 0; }
+.sb-foot-tab[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.sb-foot-tab .sb-tab-dot { top: 6px; right: 6px; box-shadow: 0 0 0 1.5px var(--bg-2); }
 /* The house across from Rouh's name, lit while Home is open (`homeMark`, app/runs.js). */
 .sb-home { margin-left: auto; text-decoration: none; }
 .sb-home.on { color: var(--text); background: var(--accent-soft); }
@@ -14661,13 +14667,26 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
    the bar. designs/bottom-bar-signposts/ has the design. */
 .bbar { display: none; }
 @media (max-width: 899px) {
-  :root { --bbar-row: 48px; --bbar-h: calc(var(--bbar-row) + env(safe-area-inset-bottom, 0px)); }
-  /* Under the drawer and its scrim (45), as the corner glyph it replaces was: the menu opens over it. */
+  /* Down by the home bar. Petar, 16 December 2026: "This chat/content pillbox, can we move it down,
+     closer to the home bar?" It stood on the whole of the glass's foot (34 pixels on an iPhone); it
+     takes the top of that strip now and leaves the switch 16 pixels over the edge, just above the home
+     bar, which a tap may land beside: only a swipe up from the edge is the phone's. Without a home bar
+     (a phone with a button, a browser on a desk) it keeps 2 pixels under it. */
+  :root {
+    --bbar-row: 48px;
+    --bbar-foot: max(2px, calc(env(safe-area-inset-bottom, 0px) - 18px));
+    --bbar-h: calc(var(--bbar-row) - 2px + var(--bbar-foot));
+  }
+  /* Under everything the page lays over itself. Petar, the same night: "there is a submit button
+     behind the tab bar but I can't press it." Every page on the canvas is a layer of its own (z-index
+     2), so a sheet it opens over the whole screen (Live's Invite, and any like it) was painted under
+     a bar at 44 whatever its own z-index said. Nothing of the page reaches down here but what covers
+     the screen, so at 1 the bar is under exactly those, and under the drawer as before. */
   .bbar {
     display: grid; grid-template-columns: minmax(0, 520px); justify-content: center; align-items: center;
-    position: fixed; z-index: 44; left: 0; right: 0; bottom: 0;
+    position: fixed; z-index: 1; left: 0; right: 0; bottom: 0;
     height: var(--bbar-h);
-    padding: 2px calc(8px + env(safe-area-inset-right, 0px)) calc(2px + env(safe-area-inset-bottom, 0px))
+    padding: 2px calc(8px + env(safe-area-inset-right, 0px)) var(--bbar-foot)
              calc(8px + env(safe-area-inset-left, 0px));
     background: var(--bg-2);
     border-top: 1px solid var(--line);
@@ -14726,6 +14745,24 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 }
 @media (min-width: 641px) and (max-width: 899px) {
   .col-chat .crumb { padding-right: var(--sb-pad); }
+}
+/* "Also look at the top" (Petar, the same night, on a page of the canvas). The chat's row got the
+   corners back; every head on the canvas still kept a circle's width clear at both ends: on the right
+   for the corner glyph that is gone, on the left for the fold glyph that went to the foot on 30
+   September 2026. So a page's title started 66 pixels in, and its buttons (Live's Invite) stopped 54
+   short of the edge. Nothing is in either corner of a phone's canvas now: the heads run from the same
+   air as the page under them to the same air at the right. */
+@media (max-width: 899px) {
+  .canvas-layer > .run-head, .rules-picker > .rules-sheet-head { padding-right: 0; }
+  .card-view > .run-head, .settings-view > .run-head,
+  .shares-view > .run-head, .drawn-view > .run-head { padding-left: 0; }
+  .run-view > .one-top { padding-left: var(--sb-pad); padding-right: var(--sb-pad); }
+  .projects .pv-head, .gt-board-head { padding-left: var(--sb-pad); }
+  .canvas-bar { padding-right: calc(var(--sb-pad) + env(safe-area-inset-right, 0px)); }
+  .chat-tabs { margin: 8px var(--sb-pad) 0; }
+  .cards-where { max-width: calc(100% - var(--sb-pad) * 2); }
+  /* "In the menu: Work, Live" under a title starts where the title does. */
+  .canvas-layer > .clear-where { padding-left: 0; padding-right: 0; }
 }
 
 /* ---------- signposts for a chat that moved (Petar, 16 December 2026) ----------
