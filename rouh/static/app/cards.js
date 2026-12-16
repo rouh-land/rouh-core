@@ -3774,7 +3774,7 @@ function frameLoad(frame, href) {
       else if (got.status)
         frameWrite(frame, frameSays('That page could not be read: the server said ' + got.status + '.'));
       else frameWrite(frame, frameSays('That page could not be read: ' + (got.why || 'no answer')));
-      return { ok: got.ok, status: got.status, landed: got.landed || '',
+      return { ok: got.ok, status: got.status, landed: got.landed || '', why: got.why || '',
                page: got.ok ? got.page || '' : '',
                title: got.ok ? frameTitle(got.text) : '' };
     });

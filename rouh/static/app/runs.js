@@ -6344,6 +6344,10 @@ function canvasStep(rel) {
 // stop them.
 //: How long a page's frame is kept hidden behind its loading line at most.
 var FRAME_WAIT_LONGEST = 10000;
+//: How many times, and how far apart, a page that got no answer is asked for
+//: again before Rouh says it could not be read: about the 20 s a restart takes, twice.
+var FRAME_RETRIES = 8;
+var FRAME_RETRY_MS = 5000;
 function canvasLoad(url) {
   var asked = new URL(url, location.href);
   var at = browseKey(asked.href);
@@ -6389,14 +6393,28 @@ function canvasLoad(url) {
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.title = at === BROWSE_ROOT ? 'Every task in your workspace' : 'A page from your workspace';
   body.appendChild(frame);
-  body.appendChild(el('p', 'tasks-wait', 'Loading…'));
+  var waitLine = el('p', 'tasks-wait', 'Loading…');
+  body.appendChild(waitLine);
   function drawn() {
     if (frame.parentNode === body) body.classList.remove('loading');
   }
+  var tries = 0;
   // With the place in the page the link named, if it named one: the frame
   // is taken there once the page is in it (`frameLoad`).
-  frameLoad(frame, at + (asked.hash || ADDR.hash || '')).then(function (got) {
-    if (!tasksViewing() || CANVAS.at !== at) { drawn(); return; }
+  function ask() { frameLoad(frame, at + (asked.hash || ADDR.hash || '')).then(function (got) {
+    if (!tasksViewing() || CANVAS.at !== at || frame.parentNode !== body) { drawn(); return; }
+    // No answer at all: the connection broke on the way, which is what a
+    // deploy restarting Rouh does to a page half read (16 December 2026, a
+    // step's page on a phone). Rouh is back within half a minute, so the
+    // page is asked for again by itself, while the loading line says why,
+    // rather than leaving the reader on "got no answer".
+    if (got && !got.ok && !got.status && got.why && tries < FRAME_RETRIES
+        && !(window.RouhOffline && !window.RouhOffline.online())) {
+      tries += 1;
+      waitLine.textContent = 'No answer yet. Asking again…';
+      setTimeout(ask, FRAME_RETRY_MS);
+      return;
+    }
     // Nothing came back. The frame is taken away rather than left showing
     // the browser's own blank page with a grey line on it, and Rouh says
     // what happened in its own chrome, with the way back on it.
@@ -6424,7 +6442,8 @@ function canvasLoad(url) {
     // unless it is being used in the conversation or a box beside it, which
     // it is left in (`keyboardElsewhere`).
     if (!keyboardElsewhere()) tasksFocus();
-  });
+  }); }
+  ask();
   drawCrumb();
   orbPlace(orbWanted());
   renderThreads();
@@ -6485,7 +6504,7 @@ function canvasLost(at, got) {
     : (status === 401 || status === 403
       ? 'Reload Rouh to read this page.'
       : 'Rouh asked for ' + at + ' and got '
-        + (status ? 'a ' + status + ' back.' : ((got && got.why) || 'no answer.')))));
+        + (status ? 'a ' + status + ' back.' : 'no answer' + (got && got.why ? ' (' + got.why + ').' : '.')))));
   var row = el('div', 'lost-acts');
   // The task this page sits in, when that is somewhere else to go. A page
   // that failed and is itself the task's own page has only the browser left.
