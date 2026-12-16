@@ -2857,17 +2857,7 @@ var ORB_HOLD_MS = 450;
 // Wherever the navigation is a drawer - a phone, a tablet either way up, a
 // narrow window - the circle is the menu button (`drawerLayout`).
 function orbMenuButton() {
-  return drawerLayout() && !bbarOn();
-}
-
-/* Whether the bar at the foot of a phone is on the screen (app/bottombar.js, `#bottomBar`): then the
-   menu has its own button there, and the orb is drawn in the bar's right hand end (`#bbOrbSpot`) and a
-   press on it opens the orb, never the menu (Petar, 16 December 2026: "The orb moves into the bar's
-   right end ... pressing it opens the orb as today"). Read off the bar's own size, so the stylesheet's
-   one width (900 px) says it, and a bar stepped aside for the keyboard is not on. */
-function bbarOn() {
-  var bar = $('bottomBar'), spot = $('bbOrbSpot');
-  return !!(bar && spot && spot.getBoundingClientRect().width > 0);
+  return drawerLayout();
 }
 
 function orbWanted() {
@@ -2883,11 +2873,6 @@ function orbRect(box) {
 // to the screen at its top-left, so these are the box's own.
 function orbTarget(state) {
   if (state === 'open') return { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
-  // In the bar at the foot of a phone, whatever the navigation is doing: it stays where it is.
-  if (bbarOn()) {
-    var b = $('bbOrbSpot').getBoundingClientRect();
-    return { x: b.left, y: b.top, w: b.width, h: b.height };
-  }
   /* Wherever the navigation is a drawer - a phone, a tablet, a narrow
      window - the circle is the menu button, so it is where that button
      was: at the bottom left, just above the text box and never on it. The
@@ -3298,8 +3283,6 @@ function orbExpand(open) {
    app/controls.js, the one place the navigation opens and closes. */
 function orbMenu(on, silent) {
   on = !!on;
-  // With the bar at the foot the menu has a button of its own, and the orb stays in the bar.
-  if (on && bbarOn()) on = false;
   if (on === ORBX.menu) return;
   var box = $('orbBox'), active = document.activeElement;
   var hadFocus = !!(box && active && box.contains(active));
@@ -3365,27 +3348,9 @@ function orbIntroWord() {
   }
   orbRest();
 }
-/* How many jobs wait on the person, for the red count on the orb in the bar at the foot of a phone
-   (app/bottombar.js): the same count the circle's own tip says ("2 things are waiting for you"), and
-   the open orb shows each of them. Said to the bar only when it changes (`rouh:orbwaiting`). */
-var ORB_WAITING = -1;
-function orbWaiting() {
-  var waiting = 0;
-  for (var i = 0; i < ORDER.length; i++) {
-    var n = SCENE[ORDER[i]];
-    if (n && n.parent && !n.closed && n.state === 'waiting') waiting++;
-  }
-  return waiting;
-}
 function orbRest() {
   var layer = $('orbLayer');
   if (!layer) return;
-  var waits = orbWaiting();
-  if (waits !== ORB_WAITING) {
-    ORB_WAITING = waits;
-    document.dispatchEvent(new CustomEvent('rouh:orbwaiting', { detail: { count: waits } }));
-    orbOpenSays();
-  }
   var rest = orbMenuButton() && ORBX.state === 'corner' && S.state === 'idle' && machineSummary().idle;
   var now = rest ? '1' : '';
   if (now === ORB_REST) return;
@@ -3426,10 +3391,7 @@ function orbOpenSays() {
     btn.setAttribute('aria-expanded', ORBX.menu ? 'true' : 'false');
     btn.setAttribute('aria-controls', 'tasksPanel');
   } else {
-    // In the bar at the foot of a phone it wears the red count of what waits on the person, and says it.
-    var waits = bbarOn() ? Math.max(ORB_WAITING, 0) : 0;
-    btn.setAttribute('aria-label', 'Open the orb, the live picture of everything running on this machine'
-      + (waits ? ', ' + waits + (waits === 1 ? ' thing is' : ' things are') + ' waiting on you' : ''));
+    btn.setAttribute('aria-label', 'Open the orb, the live picture of everything running on this machine');
     btn.removeAttribute('aria-expanded');
     btn.removeAttribute('aria-controls');
   }
@@ -3523,8 +3485,7 @@ wireOrbPanel();
     flick = null;
     // Only the circle at rest, or swinging, is taken hold of: on its way to
     // or from the menu or the whole screen it is the move's.
-    // In the bar it is a button and nothing else: it is never dragged out of it.
-    if (ORBX.state === 'corner' && (!ORBX.anim || ORBX.anim.swing) && !bbarOn()) {
+    if (ORBX.state === 'corner' && (!ORBX.anim || ORBX.anim.swing)) {
       var r = orbRect($('orbBox'));
       flick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: { x: r.x, y: r.y },
                 moved: false, wandered: false, trail: [{ t: e.timeStamp, x: e.clientX, y: e.clientY }] };
@@ -3581,7 +3542,7 @@ wireOrbPanel();
   // The keyboard's flick: the arrow towards the other side sends it there.
   btn.addEventListener('keydown', function (e) {
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (ORBX.state !== 'corner' || bbarOn()) return;
+    if (ORBX.state !== 'corner') return;
     e.preventDefault();
     orbSwing(e.key === 'ArrowRight' ? 'right' : 'left', 0);
   });
@@ -3805,7 +3766,7 @@ function showSpeakerReadout() {
   }
 }
 
-export { bbarOn, orbWaiting, applyTree, clipWords, clockOfMs, haveTree, KEY_ORB, memColour, noteServerClock, num,
+export { applyTree, clipWords, clockOfMs, haveTree, KEY_ORB, memColour, noteServerClock, num,
   orb, ORB_BASE, ORB_CFG, ORB_HIT, ORB_ROWS, ORB_SOUND, orbExpand, orbFrameNo, orbFromServer,
   orbMenu, orbMoved, orbRowHeight, orbPanelOpen, orbPlace, orbPointAt, orbRaf, orbStats, orbUnsent, orbW, orbWanted,
   ORBX, ORDER, SCENE, SELF, setState };

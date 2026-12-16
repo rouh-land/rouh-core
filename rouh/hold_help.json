@@ -28218,21 +28218,6 @@
     "say": "Opens the Guide's lesson on what Rouh may do without asking: what Ask first and Unrestricted each let it do, what to watch for, and what it always asks you either way. The card stays here until you answer it."
    }
   },
-  "bbar-menu": {
-   "at": [
-    "#bbMenu"
-   ],
-   "name": "Menu",
-   "say": "Opens the menu with every page of Rouh: your work, decisions, settings and the rest, in five groups. A red dot here means something inside waits on you; follow the red to find it. Press again, or the cross, to close it.",
-   "guide": [
-    "chat-phone"
-   ],
-   "first": {
-    "say": "Every place in Rouh is in this menu. Press it to see them all, and again to close it. A red dot means something inside is waiting for you."
-   },
-   "area": "chat",
-   "where": "at the left end of the bar at the foot of a phone"
-  },
   "bbar-chat": {
    "at": [
     "#bbChat"

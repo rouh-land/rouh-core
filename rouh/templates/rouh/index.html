@@ -552,32 +552,22 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
     </svg>
   </button>
 
-  {% comment %} The bar at the foot of a phone (app/bottombar.js): the menu, the switch between the chat and
-       what is open, and the orb, always in the same place on every screen. Petar, 16 December 2026, after
-       the first person other than him used a Rouh of her own and could not tell where to go: "one bar at
-       the bottom of the screen, always in the same place: [menu button] [Chat | what's open switch] [orb]".
-       It replaces the corner glyph above (`#canvasToggle`, kept, unseen, for what still presses it) and the
-       circle above the text box that was both the menu (a press) and the orb (a hold): the menu is the
-       button at the left, the orb is drawn in `#bbOrbSpot` at the right (`orbTarget` in app/orb.js) and a
-       press opens it. The switch's left side is Chat; the right side names what is open on the canvas, a
-       task by its number and title, else the screen's name, else Your work. Under 900 px only: at a desk
-       both panes are on the screen and there is nothing to switch. designs/bottom-bar-signposts/. {% endcomment %}
-  <div id="bottomBar" class="bbar" role="toolbar" aria-label="The menu, the chat or what is open, and the orb">
-    <button id="bbMenu" class="bbar-btn bbar-menu" type="button" aria-controls="tasksPanel"
-            aria-expanded="false" aria-label="Open the menu">
-      <span class="bbar-face" aria-hidden="true">
-        <svg class="bbar-ico-menu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
-        <svg class="bbar-ico-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </span>
-    </button>
+  {% comment %} The bar at the foot of a phone (app/bottombar.js): the switch between the chat and what is open,
+       always in the same place on every screen. Petar, 16 December 2026, after the first person other than him
+       used a Rouh of her own and could not tell where to go: one bar at the bottom of the screen. It replaces the
+       corner glyph above (`#canvasToggle`, kept, unseen, for what still presses it). The switch's left side is
+       Chat; the right side names what is open on the canvas, a task by its number and title, else the screen's
+       name, else Your work. The same evening he kept the switch and asked for his circle back: "I like the
+       bottom tabs between chat and content. But I would like to keep my old orb/menu combined floating circle."
+       So the menu and the orb are the one circle again (`orbMenuButton` in app/orb.js), floating just above the
+       text box, which stands on this bar. Under 900 px only: at a desk both panes are on the screen and there is
+       nothing to switch. designs/bottom-bar-signposts/. {% endcomment %}
+  <div id="bottomBar" class="bbar" role="toolbar" aria-label="The chat, or what is open">
     <div id="bbSwitch" class="bbar-switch" role="group" aria-label="The chat, or what is open">
       <button id="bbChat" class="bbar-side" type="button" aria-pressed="true"><span>Chat</span></button>
       <button id="bbOpen" class="bbar-side" type="button" aria-pressed="false"
               aria-label="Show what is open: Your work"><span id="bbOpenName">Your work</span></button>
     </div>
-    <span id="bbOrbSpot" class="bbar-orb" aria-hidden="true"></span>
   </div>
 
   {% comment %} The two panels, at a desk: each hides itself from its own head, and
