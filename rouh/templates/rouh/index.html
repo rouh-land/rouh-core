@@ -251,19 +251,59 @@ with {% asset %}, which gives it its hashed address.
 <link rel="stylesheet" href="{% asset "boxpage.css" %}">
 <link rel="stylesheet" href="{% asset "watchlistpage.css" %}">
 <link rel="stylesheet" href="{% asset "offline.css" %}">
-<!-- A switch for finding what stops Safari on an iPhone painting a side chat (15 December 2026):
+<!-- Switches for finding what stops Safari on an iPhone painting a side chat (15 and 16 December 2026):
      the side chat's title gone from its head and its words cut off square under the pills, on Petar's
-     iPhone only and never in the Simulator. An address ending in #repro=<name> turns one suspect off
-     for that page, so the phone itself says which one it is; without it nothing here applies.
+     iPhone only and never in the Simulator. The title is still there to tap and to hold, so something is
+     painted over it or its layer is not painted, and opening the keyboard mends it for good. An address
+     ending in #repro=<name> (several joined with +) changes that page only; without it nothing here applies.
+     colors: every layer of the chat in its own loud colour with its name written across it, so one
+     screenshot names what covers the title. noveil: no loading cover at the start (html.booting).
+     zbody: the page not put behind the root on a phone (body z-index). rebuild: what the keyboard does,
+     the page one pixel shorter for a frame, once the chat is up and after each chat switch.
      nomask: the fades on the conversation and the title's line. novert: the strips' names read
-     sideways. nobd: the head's blurred grounds. all: the three. Remove once the cause is fixed. -->
-<script>(function(){var m=/[#&]repro=([a-z-]+)/.exec(location.hash||'');if(m)document.documentElement.setAttribute('data-repro',m[1]);})();</script>
+     sideways. nobd: the head's blurred grounds. all: nomask, novert and nobd. Remove once the cause is fixed. -->
+<script>(function(){
+var m=/[#&]repro=([a-z+-]+)/.exec(location.hash||'');if(!m)return;
+var root=document.documentElement,v=m[1].split('+');root.setAttribute('data-repro',v.join(' '));
+if(v.indexOf('noveil')>=0)root.classList.remove('booting');
+if(v.indexOf('rebuild')<0)return;
+var last='';
+function nudge(){var b=document.body;if(!b)return;
+  b.style.height='calc(var(--screen-h, 100dvh) - 1px)';void b.offsetHeight;
+  requestAnimationFrame(function(){requestAnimationFrame(function(){b.style.height='';});});}
+setInterval(function(){
+  if(root.classList.contains('booting'))return;
+  var here=location.pathname+location.search;if(here===last)return;last=here;
+  setTimeout(nudge,400);setTimeout(nudge,1500);
+},250);
+})();</script>
 <style>
-html[data-repro="nomask"] #transcript, html[data-repro="nomask"] .transcript, html[data-repro="nomask"] .crumb-line,
-html[data-repro="all"] #transcript, html[data-repro="all"] .transcript, html[data-repro="all"] .crumb-line { -webkit-mask-image: none !important; mask-image: none !important; }
-html[data-repro="novert"] .fork-strip-name, html[data-repro="novert"] .panel-rail-name,
-html[data-repro="all"] .fork-strip-name, html[data-repro="all"] .panel-rail-name { writing-mode: horizontal-tb !important; transform: none !important; }
-html[data-repro="nobd"] *, html[data-repro="all"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-repro~="nomask"] #transcript, html[data-repro~="nomask"] .transcript, html[data-repro~="nomask"] .crumb-line,
+html[data-repro~="all"] #transcript, html[data-repro~="all"] .transcript, html[data-repro~="all"] .crumb-line { -webkit-mask-image: none !important; mask-image: none !important; }
+html[data-repro~="novert"] .fork-strip-name, html[data-repro~="novert"] .panel-rail-name,
+html[data-repro~="all"] .fork-strip-name, html[data-repro~="all"] .panel-rail-name { writing-mode: horizontal-tb !important; transform: none !important; }
+html[data-repro~="nobd"] *, html[data-repro~="all"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-repro~="noveil"] .boot-veil { display: none !important; }
+@media (max-width: 899px) { html[data-repro~="zbody"] body { z-index: auto !important; } }
+html[data-repro~="colors"] { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='142' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>ROOT</text></svg>") 0px 2px repeat, linear-gradient(#ff00c8,#ff00c8) !important; }
+html[data-repro~="colors"] body { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='142' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>BODY</text></svg>") 29px 19px repeat, linear-gradient(rgb(0 170 255 / .45),rgb(0 170 255 / .45)) !important; }
+html[data-repro~="colors"] .boot-veil { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='206' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>LOADING VEIL</text></svg>") 58px 36px repeat, linear-gradient(rgb(255 120 0 / .75),rgb(255 120 0 / .75)) !important; }
+html[data-repro~="colors"] .app { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='134' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>APP</text></svg>") 87px 53px repeat, linear-gradient(rgb(255 255 0 / .25),rgb(255 255 0 / .25)) !important; }
+html[data-repro~="colors"] .col-chat { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='198' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>CHAT COLUMN</text></svg>") 6px 70px repeat, linear-gradient(rgb(160 255 0 / .3),rgb(160 255 0 / .3)) !important; }
+html[data-repro~="colors"] .fork-row { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='174' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>FORK ROW</text></svg>") 35px 11px repeat, linear-gradient(rgb(0 255 140 / .3),rgb(0 255 140 / .3)) !important; }
+html[data-repro~="colors"] .fork-strip { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>STRIP</text></svg>") 64px 28px repeat, linear-gradient(rgb(170 0 255 / .45),rgb(170 0 255 / .45)) !important; }
+html[data-repro~="colors"] .chat-self { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='182' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>CHAT SELF</text></svg>") 93px 45px repeat, linear-gradient(rgb(0 255 255 / .3),rgb(0 255 255 / .3)) !important; }
+html[data-repro~="colors"] .panel-transcript { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>PANEL</text></svg>") 12px 62px repeat, linear-gradient(rgb(255 0 90 / .3),rgb(255 0 90 / .3)) !important; }
+html[data-repro~="colors"] #transcript { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='174' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>SCROLLER</text></svg>") 41px 3px repeat, linear-gradient(rgb(40 200 40 / .4),rgb(40 200 40 / .4)) !important; }
+html[data-repro~="colors"] #transcript::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='206' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>SCROLLER TOP</text></svg>") 70px 20px repeat, linear-gradient(rgb(255 255 255 / .5),rgb(255 255 255 / .5)) !important; }
+html[data-repro~="colors"] .crumb { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='142' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>HEAD</text></svg>") 99px 37px repeat, linear-gradient(rgb(255 0 0 / .45),rgb(255 0 0 / .45)) !important; }
+html[data-repro~="colors"] .crumb-line { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='190' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>TITLE LINE</text></svg>") 18px 54px repeat, linear-gradient(rgb(0 0 255 / .45),rgb(0 0 255 / .45)) !important; }
+html[data-repro~="colors"] .crumb .crumb-title { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>TITLE</text></svg>") 47px 71px repeat, linear-gradient(rgb(255 150 0 / .7),rgb(255 150 0 / .7)) !important; }
+html[data-repro~="colors"] .crumb .crumb-project { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='166' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>PROJECT</text></svg>") 76px 12px repeat, linear-gradient(rgb(120 60 0 / .7),rgb(120 60 0 / .7)) !important; }
+html[data-repro~="colors"] .nt-panel { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='166' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>NOTICES</text></svg>") 105px 29px repeat, linear-gradient(rgb(255 0 255 / .45),rgb(255 0 255 / .45)) !important; }
+html[data-repro~="colors"] .orb-layer { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='182' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>ORB SHEET</text></svg>") 24px 46px repeat, linear-gradient(rgb(128 128 128 / .4),rgb(128 128 128 / .4)) !important; }
+html[data-repro~="colors"] .gt-drawer { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='230' height='90'><text x='4' y='13' font-family='sans-serif' font-size='11' font-weight='700' fill='black' stroke='white' stroke-width='3' paint-order='stroke'>FEEDBACK DRAWER</text></svg>") 53px 63px repeat, linear-gradient(rgb(0 80 160 / .45),rgb(0 80 160 / .45)) !important; }
+
 </style>
 </head>
 <body data-voice="{% if VOICE_READY %}on{% else %}off{% endif %}">
