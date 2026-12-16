@@ -475,8 +475,10 @@ LIVE_WORKSPACE_WHERE = (
     "a later answer, and use the folder it prints then. ")
 #: Rouh's tools a chat's session has loaded from the start, never behind its tool search (Petar, 4 December 2026:
 #: every first use cost a search first). Each is listed with ``_meta`` "anthropic/alwaysLoad" (`Bridge.tools`).
+#: improve_myself and one_say since 16 December 2026 (task 232, S4): with assistant_job, the three tools searched
+#: for most (`config.TOOLS_ALWAYS_LOADED`); improve_myself was 129 of the 344 searches these chats made in 30 days.
 ALWAYS_LOADED = ("show_on_screen", "check_tasks", "look_at_task", "read_workspace", "assistant_job", "decisions",
-                 "synapse_query", "read_rouh_link", "list_calendar_events", "mail_find")
+                 "synapse_query", "read_rouh_link", "list_calendar_events", "mail_find", "improve_myself", "one_say")
 #: What the rouh MCP server's tools are called in a Claude Code session.
 MCP_PREFIX = "mcp__rouh__"
 #: The longest one bridged call is given, in seconds: one that waits on the person's yes waits as in any chat.

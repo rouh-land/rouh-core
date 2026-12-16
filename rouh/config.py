@@ -488,8 +488,14 @@ def model_name(model: str) -> str:
 #: And `job_status`, 20 November 2026 (task 182): "what is going on with job X" took about
 #: eight round trips, two of them searches for the tools, so the one tool that answers it is
 #: there from the start of every turn.
+#:
+#: And the three tools searched for most, 16 December 2026 (task 232, S4; Petar: "Okay, load the three most
+#: used."): improve_myself, one_say and assistant_job, read from the timing records of the 30 days before. Of
+#: 2,196 answers, 392 (18%) searched for one of them first, each search a round trip of the model (about 4 s),
+#: and improve_myself alone was 225 of the searches. The same three are loaded
+#: in the Claude Code chats (`rouh/claude_code_chats.py`, `ALWAYS_LOADED`).
 TOOLS_ALWAYS_LOADED: tuple[str, ...] = ("synapse_find", "synapse_query", "recall_result",
-                                        "job_status")
+                                        "job_status", "improve_myself", "one_say", "assistant_job")
 
 
 def _num(name: str, default: float) -> float:
