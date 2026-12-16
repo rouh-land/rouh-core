@@ -69,6 +69,8 @@
  *                           composer's line; outside the chain, and needs
  *                           app/chats.js, app/helpers.js, app/notices.js and
  *                           app/socket.js
+ *   app/bottombar.js        the bar at the foot of a phone: the menu, Chat or what is
+ *                           open, and the orb; outside the chain
  *   app/navgroups.js        the navigation's five group tabs and the links
  *                           drawn from the gene registry (GENES.md);
  *                           outside the chain, and its top level touches
@@ -129,6 +131,7 @@ import 'app/new_here.js';
 import 'app/nightly_first.js';
 import 'app/build_wait.js';
 import 'app/controlslots.js';
+import 'app/bottombar.js';
 import { addrEarly } from 'app/address.js';
 
 // A page opened at the task browser opens it now, once every module above

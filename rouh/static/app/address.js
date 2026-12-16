@@ -987,6 +987,8 @@ function addrShow() {
     else if (ADDR.half !== want) { ADDR.thread = ''; ADDR.half = ''; }
   }
   document.title = addrTitle();
+  // The bar at the foot of a phone names what is open (app/bottombar.js).
+  document.dispatchEvent(new CustomEvent('rouh:bbar'));
   var shownTo = ADDR_SHOWN || [];
   for (var h = 0; h < shownTo.length; h++) {
     try { shownTo[h](want, addrOnCanvas(), addrName()); } catch (err) {}
@@ -1796,5 +1798,5 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
+export { addrFolder, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };

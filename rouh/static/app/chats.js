@@ -2571,6 +2571,7 @@ function forkMarksDraw() {
   if (t === $('transcript')) MARKS_DRAWN = JSON.stringify(FORKS.marks) + ' ' + forkIds().join(' ');
   var old = t.querySelectorAll('.fork-mark');
   for (var i = 0; i < old.length; i++) old[i].remove();
+  cameFromDraw(t);
   if (ADDR.front || !FORKS.marks.length) return;
   // Placed by exchange, which is the order the conversation is drawn in,
   // and not by message number: a question edited after later ones were
@@ -2617,6 +2618,48 @@ function forkMarksDraw() {
   }
 }
 
+/* The signpost at the top of a chat that came off another: "← From your conversation on Tuesday 15
+   December", a link back to the chat it left, open at that point. Petar, 16 December 2026: a chat moved
+   or forked by Rouh on its own (a Clockwork question, a chat made a task) must say where it came from,
+   as the place it left says where it went (`forkMark`, "Continued in"). From the chat's own row,
+   `came_from` (`forks.came_off`). Drawn once, above the first message drawn; above older messages still
+   to be read, it waits until they are.
+   @param {HTMLElement} t */
+function cameFromDraw(t) {
+  var was = t.querySelector('.came-from');
+  if (was) was.remove();
+  if (!ADDR || ADDR.front) return;
+  var chat = chatById(CHATS.active) || (CHATS.own && CHATS.own.id === CHATS.active ? CHATS.own : null);
+  var from = chat && chat.came_from;
+  if (!from || !from.id) return;
+  var older = $('streamOlder');
+  if (older && !older.hidden) return;
+  var line = el('p', 'came-from');
+  line.appendChild(el('span', 'came-from-arr', '\u2190'));
+  var day = '';
+  if (from.when) {
+    try {
+      day = new Date(Number(from.when) * 1000).toLocaleDateString('en-GB',
+        { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+    } catch (err) { day = ''; }
+  }
+  line.appendChild(document.createTextNode(from.general ? 'From your conversation'
+    : 'From ' + String(from.name || 'a chat')));
+  var go = linkTo(el('a', 'came-from-go', day ? ' on ' + day : ''), addrOf('chat', from.id));
+  if (!day) go.textContent = from.general ? ' in General' : ', open it';
+  go.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    openChat(from.id);
+  });
+  line.appendChild(go);
+  line.title = 'Where this conversation started: ' + (from.general ? 'General' : String(from.name || 'a chat'))
+    + '. Press to go back there.';
+  var first = t.querySelector('.turn');
+  if (first) t.insertBefore(line, first);
+  else t.insertBefore(line, t.firstChild);
+}
+
 /* One mark: a short line saying it is a fork, and under it the whole of
    what was asked in it. Petar, 26 September 2026 (fr_a3aadda7007c): "I
    would like to see the full original message, not just the first few
@@ -2646,6 +2689,8 @@ function forkMark(mk) {
   // again with every change to a chat, and are drawn again when they differ.
   var titled = !!mk.titled && !!String(mk.title || '').trim();
   var title = titled ? String(mk.title).trim() : 'New chat';
+  // "Continued in" before the name: the conversation went on over there (Petar, 16 December 2026).
+  if (titled) head.appendChild(el('span', 'fork-mark-lead', 'Continued in'));
   head.appendChild(el('span', 'fork-mark-word' + (titled ? ' is-named' : ''), titled ? title : 'Fork'));
   var n = Number(mk.messages) || 0;
   head.appendChild(el('span', 'fork-mark-count', n + (n === 1 ? ' message' : ' messages')));
@@ -2752,6 +2797,7 @@ function taskMark(mk) {
     }
     head.appendChild(mark);
   }
+  head.appendChild(el('span', 'fork-mark-lead', 'Continued in'));
   if (task.number != null) head.appendChild(el('span', 'fork-mark-num', String(task.number)));
   var named = task.name || (task.number != null ? 'Task ' + task.number : 'Task');
   head.appendChild(el('span', 'fork-mark-word', named));

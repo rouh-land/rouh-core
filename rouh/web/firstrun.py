@@ -138,15 +138,13 @@ LINK_COMMAND = "docker compose exec core python manage.py setup_link"
 #: connected, before the connections (the rule ``new-rouh``, version 3). On 2 December 2026 (step 197-43) its
 #: words follow the story as decided again in 197-39: "sets that up", "can be taken back", "I draft; you send",
 #: and no "pays" (with a card saved, the nightly run may pay for a service without asking).
-GREETING = ("Hey, {name}, I am Rouh, the assistant that rewrites its own code. I am your personal assistant "
-            "for your mail, calendar and tasks, here on your own computer or server. Tell me what you wish I "
-            "did, like \"chase my late invoices\", and I set that up; when I need a skill I do not have, I write "
-            "it into my own code. Every change I make to myself is tested before it goes live, listed for you to "
-            "see, and can be taken back. I draft; you send: anything that sends, publishes, shares or deletes "
-            "in your name waits for your yes.\n\n"
-            "Let's start with something that works right now, with nothing to connect: tell me one thing you "
-            "keep meaning to do this week, and when, and I will remind you. After that we can connect your "
-            "Gmail and calendar, Telegram and your phone, one step at a time.")
+GREETING = ("Hi {name}, I\u2019m {rouh}. Ask me anything you\u2019d ask an assistant, and anything about me too: "
+            "\u201cWhere\u2019s what I asked yesterday?\u201d or \u201cHow do I connect my calendar?\u201d "
+            "When you\u2019re lost, just ask me.")
+#: Since 16 December 2026 it is this short invitation: Petar, after the first person other than him set up a Rouh of her
+#: own and could not tell where to go, asked for the first message to make a new person feel "when I need help,
+#: I just ask it": short, in Rouh's own name, inviting questions about anything and about Rouh itself, with
+#: two concrete examples. What Rouh is and the first reminder are the rule ``new-rouh``'s now (version 4).
 #: What the greeting answers, for the model alone: a conversation the model is sent starts with the person's
 #: turn (`memory.repair_history`), so Rouh's first words are the answer to this note, the way a finished job's
 #: report is answered (Petar, 9 November 2026, task 176: "the very first message that is sent doesn't get
@@ -1458,13 +1456,25 @@ def _greet(user) -> None:
         kind = KIND_SAID[bool(record(user).get("connected"))]
         asked = memory.add_message(general, "user", GREETED.format(note=turnmarks.NOTE, name=name, kind=kind),
                                    note=True)
-        memory.add_message(general, "assistant", [{"type": "text", "text": GREETING.format(name=name)}],
+        memory.add_message(general, "assistant",
+                           [{"type": "text", "text": GREETING.format(name=name, rouh=_rouh_named())}],
                            root=asked)
         memory.set_active_chat(general)
     except Exception:                               # noqa: BLE001 - the setup is over either way
         log.exception("first run: the greeting could not be written into General")
         return
     _save(user, greeted_at=time.time())
+
+
+def _rouh_named() -> str:
+    """The Rouh's own name, as its first message says it ("I'm Wren."), or Rouh before it has one."""
+    from rouh import signin
+
+    try:
+        name = signin.rouh_name()
+    except Exception:                               # noqa: BLE001 - its name is a nicety, not the greeting
+        name = ""
+    return "Rouh" if not name or name == "your Rouh" else name
 
 
 def _greeting_fallback(user) -> str:

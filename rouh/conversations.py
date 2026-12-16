@@ -135,7 +135,7 @@ from . import chats as chat_titles
 from . import objects
 from .config import config
 from .models.memory import AppState
-from .models.objects import Chat, ChatFork
+from .models.objects import Chat, ChatFork, Link
 
 log = logging.getLogger("rouh.conversations")
 
@@ -236,7 +236,7 @@ def _root() -> str:
 
 def _as_row(chat: objects.Chat, *, task: objects.Task | None = None,
             project: str | None = None, said: int = 0,
-            thread: bool = False) -> dict:
+            thread: bool = False, filed_at: float | None = None) -> dict:
     """One chat, in the words the page and the rest of Rouh already use.
 
     `task` is the task that owns it, if one does, and is what makes the row a
@@ -267,6 +267,11 @@ def _as_row(chat: objects.Chat, *, task: objects.Task | None = None,
         # one delete takes ids (`owning.remove`).
         "task_id": task.id if task else "",
         "number": task.number if task else None,
+        # The task's own words, and when the chat was given to it: a chat filed into a task stays in the
+        # list under its own name, tagged with the task, "now in" it for a day after the move (Petar,
+        # 16 December 2026: "A chat that was filed into a task does NOT disappear from the chat list").
+        "task_title": task.title if task else "",
+        "filed_at": filed_at if task is not None else None,
         "loose": task is None,
         "thread": bool(task is not None and thread),
         "pinned": bool(chat.pinned),
@@ -345,10 +350,13 @@ def chat(chat_id: str) -> dict | None:
     task = task_of(chat_id)
     first = (next(iter(st.children_of("task", task.id, "chat")), None)
              if task is not None else None)
+    filed = (Link.objects.filter(rel=objects.OWNS, src_type="task", src_id=task.id, dst_type="chat",
+                                 dst_id=chat_id).values_list("created_at", flat=True).first()
+             if task is not None else None)
     out = _as_row(row, task=task,
                   project=_project_over(st, "chat", chat_id),
                   said=int(st.message_counts([chat_id]).get(chat_id, 0)),
-                  thread=first == ("chat", chat_id))
+                  thread=first == ("chat", chat_id), filed_at=filed)
     # The chat this one was forked from, or "" for a chat that is nobody's
     # fork (`rouh/forks.py`). Only on the one row: a fork is never in the list
     # `all_chats` draws, so nothing there has one to say. A fork that became
@@ -357,6 +365,11 @@ def chat(chat_id: str) -> dict | None:
     out["fork_of"] = (ChatFork.objects.filter(chat_id=chat_id, cut_at__isnull=True)
                       .values_list("parent_id", flat=True).first() or "")
     out["of_general"] = task is None and chat_id in _of_general([chat_id])
+    # Where it came from, for the line at the top of its conversation, "From your conversation on ..."
+    # (`forks.came_off`): a fork, or a fork since made a task's chat, and never one that started fresh.
+    from . import forks as _forks
+
+    out["came_from"] = _forks.came_off(chat_id)
     return out
 
 
@@ -410,10 +423,17 @@ def all_chats(*, limit: int = 300) -> list[dict]:
     # Each task's own conversation: the oldest chat it owns, which is the one
     # `_chat_of` answers with. The links come oldest first.
     threads: dict[str, str] = {}
+    filed = {link.dst_id: link.created_at for link in links
+             if link.src_type == "task" and link.dst_type == "chat"}
     for link in links:
         if link.src_type == "task" and link.dst_type == "chat":
             threads.setdefault(link.src_id, link.dst_id)
     general = _of_general([row.id for row in rows])
+    # Where each came off, for the line at the top of its conversation (`forks.came_off`), read for
+    # them all at once: a fork made a task's chat is in this list, and says where it started.
+    from . import forks as _forks
+
+    came = _forks.came_off_many([row.id for row in rows])
     out = []
     for row in rows:
         owner = owners.get(("chat", row.id))
@@ -427,8 +447,10 @@ def all_chats(*, limit: int = 300) -> list[dict]:
             walk = owners.get(walk)
         out.append(_as_row(row, task=task, project=project,
                            said=int(said.get(row.id, 0)),
-                           thread=task is not None and threads.get(task.id) == row.id))
+                           thread=task is not None and threads.get(task.id) == row.id,
+                           filed_at=filed.get(row.id)))
         out[-1]["of_general"] = task is None and row.id in general
+        out[-1]["came_from"] = came.get(row.id)
     return out
 
 
@@ -1336,6 +1358,10 @@ def promote(chat_id: str, *, title: str = "", why: str = "asked",
     # Saying a conversation is work is the largest edit there is to one, so it
     # goes to the top of the list like any other.
     touched(chat_id)
+    # The first move on this Rouh says so, in one plain sentence (`rouh/signposts.py`).
+    from . import signposts
+
+    signposts.moved(chat_id, f"task {number}")
     root = _root()
     # And what it drew comes with it: every card the chat owned is given to the
     # task and written out as one of its numbered steps. That is the half of
@@ -1479,6 +1505,10 @@ def adopt_made_task(run_id: str, files) -> objects.Task | None:
         .update(created_at=task.created_at)
     forks.cut(chat_id)
     touched(chat_id)
+    # The first move on this Rouh says so, in one plain sentence (`rouh/signposts.py`).
+    from . import signposts
+
+    signposts.moved(chat_id, f"task {task.number}")
     log.info("chat %s asked for run %s, which made task %s (%s): it is that task's chat",
              chat_id, run_id, task.number, task.folder)
     return task

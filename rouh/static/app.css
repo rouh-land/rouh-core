@@ -14649,3 +14649,130 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .hl-menu-tip { display: flex; align-items: center; gap: 6px; margin: 4px 8px 8px; padding: 2px 2px 2px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--text); font-size: 13px; line-height: 1.35; }
 .hl-menu-tip[hidden] { display: none; }
 .hl-menu-tip p { margin: 0; flex: 1; }
+
+/* ---------- the bar at the foot of a phone (app/bottombar.js) ----------
+
+   Petar, 16 December 2026: "one bar at the bottom of the screen, always in the same place: [menu
+   button] [Chat | <what's open> switch] [orb]". Slim to look at, a 40 pixel row of faces, and a
+   finger's 44 pixels to press. Under 900 pixels only: at a desk both panes are on the screen and there
+   is nothing to switch. It takes the place of the corner glyph (`#canvasToggle`) and of the circle
+   above the text box that was the menu as well as the orb (`bbarOn` in app/orb.js); the orb is drawn
+   over `#bbOrbSpot`. designs/bottom-bar-signposts/ has the design. */
+.bbar { display: none; }
+@media (max-width: 899px) {
+  :root { --bbar-row: 48px; --bbar-h: calc(var(--bbar-row) + env(safe-area-inset-bottom, 0px)); }
+  .bbar {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center;
+    position: fixed; z-index: 47; left: 0; right: 0; bottom: 0;
+    height: var(--bbar-h);
+    padding: 2px calc(8px + env(safe-area-inset-right, 0px)) calc(2px + env(safe-area-inset-bottom, 0px))
+             calc(8px + env(safe-area-inset-left, 0px));
+    background: var(--bg-2);
+    border-top: 1px solid var(--line);
+  }
+  /* The page stands on it: the text box and the canvas end where it begins, and the foot of the glass
+     (the home indicator) is the bar's to keep clear, not theirs. */
+  body { padding-bottom: var(--bbar-h); }
+  .app { --sa-b: 0px; }
+  /* While the keyboard is up the bar steps aside, so the text box sits on the keyboard. */
+  body.bbar-kb { padding-bottom: 0; }
+  body.bbar-kb .bbar { display: none; }
+  /* The corner glyph it replaces. */
+  #canvasToggle { display: none !important; }
+  /* The open orb is a picture over everything, and has its own way out. */
+  .app[data-orb="open"] ~ .bbar, .app[data-orb="open"] .bbar { visibility: hidden; }
+
+  .bbar-btn {
+    width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text);
+    display: grid; place-items: center; position: relative; cursor: pointer;
+  }
+  .bbar-face {
+    width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center;
+    border: 1px solid var(--line); background: var(--panel);
+  }
+  .bbar-btn:hover .bbar-face { border-color: var(--dimmer); }
+  .bbar-btn:focus-visible { outline: none; }
+  .bbar-btn:focus-visible .bbar-face { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bbar-menu .bbar-ico-close { display: none; }
+  .bbar-menu.is-open .bbar-ico-close { display: block; }
+  .bbar-menu.is-open .bbar-ico-menu { display: none; }
+  /* The menu's red dot: something inside the menu waits on the person (`bell` in app/notices.js). */
+  .bbar-menu.nt-dot::after {
+    content: ''; position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; border-radius: 999px;
+    background: var(--bad); border: 2px solid var(--bg-2);
+  }
+  .bbar-menu.nt-dot.is-open::after { display: none; }
+
+  /* The switch: one pill, two sides, the one on the screen filled. Its shape never changes. */
+  .bbar-switch {
+    position: relative; display: grid; grid-template-columns: 22% minmax(0, 1fr); height: 44px;
+    align-items: stretch; touch-action: pan-y; min-width: 0;
+  }
+  .bbar-switch::before {
+    content: ''; position: absolute; inset: 2px 0; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel);
+  }
+  .bbar-side {
+    position: relative; min-width: 0; height: 44px; padding: 0 12px; border: 0; background: none;
+    display: flex; align-items: center; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--dim);
+  }
+  .bbar-side::before {
+    content: ''; position: absolute; top: 5px; bottom: 5px; left: 4px; right: 2px; border-radius: 999px;
+    background: transparent; transition: background-color 160ms ease;
+  }
+  .bbar-side + .bbar-side::before { left: 2px; right: 4px; }
+  .bbar-side > span {
+    position: relative; display: block; width: 100%; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .bbar-side[aria-pressed="true"] { color: var(--accent-ink); }
+  .bbar-side[aria-pressed="true"]::before { background: var(--accent); }
+  .bbar-side:not([aria-pressed="true"]):hover { color: var(--text); }
+  .bbar-side:focus-visible { outline: none; }
+  .bbar-side:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* What hung beside the circle above the text box has no room beside the bar's end: the day's cost
+     (`#orbCost`, which the open orb says in full) and the circle's first-use "?" (the orb's hold help
+     says what it is). */
+  .orb-layer .orb-cost, .help-spot-orb { display: none !important; }
+  /* Where the orb is drawn: 40 across, in the middle of the 44 pixel end of the bar. */
+  .bbar-orb { width: 40px; height: 40px; justify-self: center; border-radius: 999px; }
+  /* The orb's red count: jobs waiting on the person, placed by app/bottombar.js over the circle. */
+  .bbar-count {
+    position: absolute; z-index: 3; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+    background: var(--bad); color: #2a0705; font-size: 12px; font-weight: 700; line-height: 16px;
+    text-align: center; border: 2px solid var(--bg-2); pointer-events: none; visibility: visible;
+  }
+  .bbar-count[hidden] { display: none; }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
+  .bbar-side::before { transition: none; }
+}
+
+/* ---------- signposts for a chat that moved (Petar, 16 December 2026) ----------
+   The chat it left says "Continued in" on the fork's mark (`.fork-mark-lead`); the chat it went to
+   opens with where it came from (`.came-from`); the chat list tags a chat in a task (`.find-filed`). */
+.fork-mark-lead { flex: 0 0 auto; color: var(--dim); }
+.came-from {
+  margin: 4px 0 12px; padding: 12px 0; font-size: 14px; line-height: 20px; color: var(--dim);
+}
+.came-from-arr { display: inline-block; margin-right: 6px; transform: translateY(-1px); }
+.came-from-go { color: var(--accent); font-weight: 600; text-decoration: none; }
+.came-from-go:hover { text-decoration: underline; }
+.came-from-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.find-tag.find-filed {
+  display: block; flex: 0 1 auto; max-width: 42%; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.find-row:has(.find-filed) .find-name { min-width: 30%; }
+@media (max-width: 640px) {
+  .find-filed-name { display: none; }
+  .find-tag.find-filed { flex: 0 0 auto; max-width: none; }
+  .find-row:has(.find-filed) .find-name { min-width: 0; flex: 1 1 0; }
+}
+.find-tag.find-filed svg { vertical-align: -2px; margin-right: 4px; }
+.find-tag.find-filed.is-fresh { color: var(--accent); border-color: var(--accent); }
+/* The way to where a conversation went reads as a way: "Open the task" in the accent, at the size of
+   the words before it (a trial's tester, 16 December 2026: "nothing says the chat became a task"). */
+.fork-mark.is-task .fork-mark-state { color: var(--accent); font-size: inherit; font-weight: 600; }

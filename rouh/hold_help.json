@@ -28217,6 +28217,51 @@
    "first": {
     "say": "Opens the Guide's lesson on what Rouh may do without asking: what Ask first and Unrestricted each let it do, what to watch for, and what it always asks you either way. The card stays here until you answer it."
    }
+  },
+  "bbar-menu": {
+   "at": [
+    "#bbMenu"
+   ],
+   "name": "Menu",
+   "say": "Opens the menu with every page of Rouh: your work, decisions, settings and the rest, in five groups. A red dot here means something inside waits on you; follow the red to find it. Press again, or the cross, to close it.",
+   "guide": [
+    "chat-phone"
+   ],
+   "first": {
+    "say": "Every place in Rouh is in this menu. Press it to see them all, and again to close it. A red dot means something inside is waiting for you."
+   },
+   "area": "chat",
+   "where": "at the left end of the bar at the foot of a phone"
+  },
+  "bbar-chat": {
+   "at": [
+    "#bbChat"
+   ],
+   "name": "Chat",
+   "say": "Shows the chat with Rouh. Whatever is open on the other side stays open, so you can talk about it and come back to it with one press, or swipe the bar to the right.",
+   "guide": [
+    "chat-phone"
+   ],
+   "first": {
+    "say": "Press Chat to talk to Rouh. What you had open stays open on the other side of this switch."
+   },
+   "area": "chat",
+   "where": "as the left side of the switch in the bar at the foot of a phone"
+  },
+  "bbar-open": {
+   "at": [
+    "#bbOpen"
+   ],
+   "name": "What is open",
+   "say": "Shows what is open beside the chat, by its name: a task by its number and title, a screen such as Settings, or Your work, the list of your tasks, when nothing is open yet. Swipe the bar to the left to get there too.",
+   "guide": [
+    "chat-phone"
+   ],
+   "first": {
+    "say": "This side names what you have open, such as a task or Settings. Press it to go there; press Chat to come back."
+   },
+   "area": "chat",
+   "where": "as the right side of the switch in the bar at the foot of a phone"
   }
  },
  "aside": {

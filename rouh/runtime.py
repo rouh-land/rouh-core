@@ -8587,6 +8587,16 @@ async def startup() -> None:
         home_loop.call_soon_threadsafe(lambda: asyncio.ensure_future(Hub.broadcast(message)))
 
     workspace_follow.MOVED.append(_tell_tabs)
+    # The one sentence the first automatic move says in its chat (`rouh/signposts.py`), drawn at once
+    # on every tab in that chat, the way a queued run's note is (`_say_in_its_chat`).
+    from . import signposts
+
+    def _tell_move(chat: str, row: int, text: str) -> None:
+        message = {"type": "transcript_add", "role": "assistant", "text": text, "ts": time.time(),
+                   "chat": chat, "id": row, "notice": True}
+        home_loop.call_soon_threadsafe(lambda: asyncio.ensure_future(Hub.broadcast(message)))
+
+    signposts.TELL.append(_tell_move)
     workspace_follow.start()
     # Which runs the switch opens the five rouh-open items for, written for the key proxy every
     # few seconds, and the tripwire read (`rouh/run_access.py`, task 191). In the containers only.

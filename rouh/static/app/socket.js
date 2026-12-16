@@ -904,6 +904,8 @@ function handleMessage(m) {
         FORKS.resumed = forkResume(m);
       }
       if (m.chat && m.chat.fork_of) FORKS.rows[m.chat.id] = m.chat;
+      // Its own row too, for the line at the top that says where it came from (`cameFromDraw`).
+      if (m.chat && m.chat.id) CHATS.own = m.chat;
       // Anywhere else, the box goes with the chat being left, and the one
       // arriving has only its own words in it (`boxLeave`).
       if (!FORKS.within && !FORKS.same && m.chat && m.chat.id) boxLeave(S.sessionId || CHATS.active || '', m.chat.id);

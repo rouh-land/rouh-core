@@ -112,6 +112,38 @@ def parent_of(chat_id: str) -> str:
     return (row["parent_id"] or "") if row is not None and row["cut_at"] is None else ""
 
 
+def came_off(chat_id: str) -> dict | None:
+    """Where this chat came off, for the line at the top of its conversation: "← From your conversation
+    on Tuesday 15 December", which opens that conversation at the point it left (Petar, 16 December
+    2026, signposts for automatic moves). A fork, or a fork since made a task's chat (`cut`), both;
+    never a chat that belongs to General and started fresh (`belong`), which came from nothing said.
+
+    `id` the chat it came off, `name` what that chat is called (General is General), `at` the message
+    it came off after, and `when` the moment it did. None for a chat that is nobody's fork, or whose
+    parent is gone."""
+    return came_off_many([chat_id]).get(chat_id) if chat_id else None
+
+
+def came_off_many(chat_ids) -> dict[str, dict]:
+    """`came_off` for many chats in two queries: each chat that came off another, by its id."""
+    rows = list(ChatFork.objects.filter(chat_id__in=list(chat_ids or []), at__isnull=False)
+                .values("chat_id", "parent_id", "at", "created_at"))
+    if not rows:
+        return {}
+    titles = dict(Chat.objects.filter(id__in={r["parent_id"] for r in rows}).values_list("id", "title"))
+    out = {}
+    for r in rows:
+        parent = r["parent_id"]
+        if parent not in titles:
+            continue
+        general = parent == conversations.GENERAL
+        title = (titles[parent] or "").strip()
+        name = "General" if general else ("" if conversations.is_untitled(title) else title) or "a chat"
+        out[r["chat_id"]] = {"id": parent, "name": name, "general": general, "at": r["at"],
+                             "when": r["created_at"]}
+    return out
+
+
 def _fork_row(chat_id: str) -> dict | None:
     """This chat's row of `chat_fork` (its parent, where it came off, when it was cut), or None: once for
     each chat inside an `objects.holding`, where a panel asks it of the same chats a dozen times."""

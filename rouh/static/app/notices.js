@@ -74,6 +74,7 @@ import { send } from 'app/socket.js';
 import { A, MIC } from 'app/voice.js';
 import { goToAddress, renderMarkdown } from 'app/cards.js';
 import { sidebarDone } from 'app/controls.js';
+import { bbarOn } from 'app/orb.js';
 
 /** A notice as this page holds it: the server's, which may carry a Reload (`ranHere`), or the
  *  page's own (a negative id), which may carry something to do (`run`, labelled `link_label`)
@@ -984,6 +985,15 @@ function bell() {
   var nav = $('sbNav'), lit = !!n || !!(nav && nav.hasAttribute('data-lit'));
   var fold = $('sidebarToggle');
   if (fold) fold.classList.toggle('nt-dot', lit);
+  // And the menu button of the bar at the foot of a phone (app/bottombar.js), the button that opens
+  // the menu there, with the same words for a screen reader.
+  var menu = $('bbMenu');
+  if (menu) {
+    menu.classList.toggle('nt-dot', lit);
+    menu.setAttribute('data-lit', lit ? (n ? 'n' : 'menu') : '');
+    menu.setAttribute('data-unread', String(n || 0));
+    document.dispatchEvent(new CustomEvent('rouh:bbarmenu'));
+  }
   orbDot(n, lit);
 }
 document.addEventListener('rouh:navdots', function () { bell(); });
@@ -1030,7 +1040,9 @@ function orbDotPlace() {
   // The circle, and not the row it grows into: 66 across since 10 October 2026, when it
   // outgrew the 64 this used to allow, and the dot stopped showing at all.
   var w = box ? box.offsetWidth : 0;
-  var shown = !!(dot.getAttribute('data-on') && box && w && w <= 80 &&
+  // Not on the orb in the bar at the foot of a phone: the menu's red is on the bar's own menu button
+  // there (`bell`), and the orb wears the count of what waits on the person (app/bottombar.js).
+  var shown = !!(dot.getAttribute('data-on') && box && w && w <= 80 && !bbarOn() &&
     circle && !circle.hidden && !box.classList.contains('moving') &&
     window.matchMedia('(max-width: 640px)').matches);
   dot.hidden = !shown;

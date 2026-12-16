@@ -157,6 +157,8 @@
    "core": true,
    "files": [
     "designs/phone-chat-head/**",
+    "designs/bottom-bar-signposts/**",
+    "rouh/static/app/bottombar.js",
     "designs/chat-composer-circles/**",
     "rouh/seen_once.py",
     "rouh/web/seen_once.py",

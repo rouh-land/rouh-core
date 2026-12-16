@@ -745,6 +745,7 @@ class Timekeeper:
         if chat and chat != general and self.memory.chat(chat) is not None:
             return chat, False
         made = forks.make(general)
+        forked = made is not None
         if made is None:
             made = conversations.new_chat()
         mark = "\U0001F501" if getattr(row, "kind", "") == "do" else "\u23F0"
@@ -752,6 +753,13 @@ class Timekeeper:
         # Named for where it comes from as well as what it is: a bare sign left the person guessing (trial 1190).
         conversations.rename(made, f"{mark} Clockwork: {title}")
         reminders.settle_in(who, row.id, made)
+        # A conversation Rouh started off General by itself: the first one on this Rouh says so, in
+        # General, where the person is (`rouh/signposts.py`), under the fork's mark, "Continued in".
+        from . import signposts
+
+        if forked:
+            signposts.first_move(conversations.GENERAL, f"{mark} Clockwork: {title}", fork=True,
+                                 memory=self.memory)
         log.info("clockwork item %s is said in its own chat %s, off General, from now on", row.id, made)
         return made, True
 

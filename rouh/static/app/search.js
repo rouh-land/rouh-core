@@ -418,6 +418,9 @@ function findRecent() {
       type: 'chat', id: c.id, title: railName(c),
       label: general ? '' : FIND.labels[c.id] || findFolderNumber(c.task),
       pinned: !general && !!c.pinned,
+      // A chat filed into a task keeps its own name here, and wears the task as a tag (`findFiled`).
+      filed: !general && c.task && c.task_title ? { number: findFolderNumber(c.task), title: String(c.task_title),
+        at: Number(c.filed_at) || 0 } : null,
       snippet: general ? 'The main chat'
         : c.messages ? c.messages + (c.messages === 1 ? ' message' : ' messages')
           : 'Nothing said yet',
@@ -525,6 +528,7 @@ function findRow(row, i, words) {
   // Found and still archived: opening it is fine, and the person should
   // know it is not on the live list before they do.
   if (row.archived) node.appendChild(el('span', 'find-tag', 'Archived'));
+  if (row.filed) node.appendChild(findFiled(row.filed));
   if (row.branch) node.appendChild(el('span', 'find-tag', 'Fork'));
   // Found from a word a letter or two off (`rouh/newcomer.py`, search_typos).
   if (row.near) node.appendChild(el('span', 'find-tag', 'Close match'));
@@ -563,6 +567,34 @@ function findRow(row, i, words) {
   node.title = findName(row) + (row.snippet && row.snippet !== row.where
     ? '\n' + row.snippet : '') + (row.where ? '\n' + row.where : '');
   return node;
+}
+
+/* The tag of a chat that is in a task: a folder and the task's number and name. For a day after it was
+   filed it says "now in" and stands out, so a chat Rouh moved on its own is seen to have moved and
+   where to (Petar, 16 December 2026, signposts for automatic moves).
+   @param {{number: string, title: string, at: number}} f */
+function findFiled(f) {
+  var fresh = !!f.at && Date.now() / 1000 - f.at < 86400;
+  var tag = el('span', 'find-tag find-filed' + (fresh ? ' is-fresh' : ''));
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('aria-hidden', 'true');
+  var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M1.5 4.5v8h13v-6.5h-6.5l-1.5-1.5z');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.4');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  tag.appendChild(svg);
+  var name = (f.number ? f.number + ' ' : '') + f.title;
+  tag.appendChild(document.createTextNode((fresh ? 'now in ' : '') + (f.number || f.title)));
+  // On a phone the number is the whole tag, so the chat's own name keeps its room (app.css).
+  if (f.number) tag.appendChild(el('span', 'find-filed-name', ' ' + f.title));
+  tag.title = (fresh ? 'Just filed into task ' : 'In task ') + name;
+  return tag;
 }
 
 // The number a row is drawn with: the task's it is, or is in

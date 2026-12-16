@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One bar at the foot</title>
+<style>
+:root {
+  --bg: #0a0c10; --bg-2: #0e1116; --sb-bg: #06080c; --panel: #12161c; --panel-2: #171c24;
+  --line: #232a34; --text: #e7ecf3; --dim: #8d9aac; --accent: #5ec2ff; --accent-ink: #04121c;
+  --accent-soft: rgba(94, 194, 255, 0.14); --bad: #ff7a70; --bad-ink: #2a0705; --orb-a: #5ec2ff; --orb-b: #9d8cff;
+  --bar-h: 40px; --tap: 44px;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f6f7f9; --bg-2: #eceff3; --sb-bg: #e3e7ed; --panel: #ffffff; --panel-2: #f1f3f6;
+    --line: #d3d9e1; --text: #11161d; --dim: #4c5767; --accent: #0b6fb0; --accent-ink: #ffffff;
+    --accent-soft: rgba(11, 111, 176, 0.12); --bad: #c22a1f; --bad-ink: #ffffff; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+button, a { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The desk: the phone surface beside the states to try. */
+.stage { display: grid; grid-template-columns: 390px minmax(0, 420px); gap: 48px; justify-content: center; align-items: start; padding: 32px 16px; min-height: 100%; }
+.side h1 { font-size: 22px; margin: 0 0 8px; }
+.side p { color: var(--dim); margin: 0 0 16px; }
+.states { display: grid; gap: 8px; }
+.states button { min-height: 44px; text-align: left; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.states button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+
+.phone { position: relative; width: 390px; height: 844px; background: var(--bg); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; }
+@media (max-width: 899px) {
+  .stage { display: block; padding: 0; }
+  .side { display: none; }
+  .phone { width: 100%; height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+}
+
+/* A pane: the chat or what is open. Exactly one on a phone. */
+.pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.pane[hidden] { display: none; }
+.head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 14px; }
+.scroll { flex: 1 1 auto; overflow-y: auto; padding: 4px 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+.msg { max-width: 88%; padding: 10px 13px; border-radius: 16px; }
+.msg.rouh { background: var(--panel); border: 1px solid var(--line); align-self: flex-start; }
+.msg.me { background: var(--accent-soft); align-self: flex-end; }
+.msg .who { display: block; font-size: 12px; color: var(--dim); margin-bottom: 2px; }
+.msg q { quotes: "\201C" "\201D"; font-style: normal; }
+.sign { padding: 12px 0; color: var(--dim); font-size: 14px; line-height: 20px; }
+.sign .in { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sign a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.sign a:hover { text-decoration: underline; }
+.sign .arr { margin-right: 6px; }
+.sign.top { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.composer { padding: 8px 10px; background: var(--bg-2); border-top: 1px solid var(--line); }
+.composer label { display: block; }
+.composer input { width: 100%; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 16px; }
+
+/* What is open: a task's page, the Guide, Your work. */
+.page h2 { font-size: 20px; margin: 4px 0 0; }
+.label { color: var(--dim); margin: 0; font-size: 13px; }
+.page .num { color: var(--dim); font-weight: 600; margin-right: 6px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); text-decoration: none; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--dim); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tag.fresh { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.row .t { flex: 1 1 auto; min-width: 0; }
+.row .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The bar. */
+.bar { flex: 0 0 auto; display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); gap: 8px; align-items: center; padding: 2px 8px calc(2px + env(safe-area-inset-bottom, 0px)); background: var(--bg-2); border-top: 1px solid var(--line); position: relative; z-index: 5; }
+.bar-btn { width: var(--tap); height: var(--tap); display: grid; place-items: center; border: 0; background: none; cursor: pointer; position: relative; padding: 0; }
+.bar-btn .face { width: var(--bar-h); height: var(--bar-h); border-radius: 999px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--panel); }
+.bar-btn:hover .face { border-color: var(--dim); }
+.dot { position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; border-radius: 999px; background: var(--bad); border: 2px solid var(--bg-2); }
+.count { position: absolute; top: -1px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: var(--bad-ink); font-size: 12px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--bg-2); }
+.orb { width: var(--bar-h); height: var(--bar-h); border-radius: 999px; background: radial-gradient(circle at 35% 35%, var(--orb-a), var(--orb-b) 100%); }
+.orb.busy { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(0.88); } }
+.switch { display: grid; grid-template-columns: 22% minmax(0, 1fr); height: var(--tap); align-items: center; position: relative; touch-action: pan-y; }
+.switch::before { content: ""; position: absolute; inset: 2px 0; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+.switch button { position: relative; height: var(--tap); border: 0; background: none; cursor: pointer; padding: 0 12px; display: flex; align-items: center; min-width: 0; font-size: 14px; font-weight: 600; color: var(--dim); }
+.switch button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; text-align: center; position: relative; z-index: 1; }
+.switch button[aria-pressed="true"] { color: var(--accent-ink); }
+.switch button[aria-pressed="true"]::before { content: ""; position: absolute; inset: 4px 2px; border-radius: 999px; background: var(--accent); }
+.switch button:first-child::before { left: 4px; }
+.switch button:last-child::before { right: 4px; }
+
+/* The menu: slides in above the bar. */
+.menu { position: absolute; left: 0; top: 0; bottom: calc(var(--tap) + 5px); width: 82%; background: var(--sb-bg); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 250ms cubic-bezier(.33,1,.68,1); z-index: 4; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.menu.open { transform: none; }
+.scrim { position: absolute; inset: 0 0 calc(var(--tap) + 5px) 0; background: rgba(0,0,0,.45); z-index: 3; }
+.menu h3 { margin: 4px 0 8px; font-size: 13px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.menu a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; }
+.menu a:hover, .menu summary:hover { background: var(--panel); }
+.menu summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+.menu .grp a { padding-left: 28px; color: var(--dim); }
+.menu .grp[open] a { color: var(--text); }
+.menu summary .dot { position: static; border: 0; }
+.menu a .dot { position: static; border: 0; }
+
+/* The orb open over everything. */
+.orbopen { position: absolute; inset: 0; background: var(--bg); z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+.orbopen .big { width: 180px; height: 180px; border-radius: 999px; background: radial-gradient(circle at 35% 35%, var(--orb-a), var(--orb-b) 100%); }
+.orbopen ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; width: 100%; }
+.orbopen li { padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); text-align: left; }
+.orbopen li.w { border-color: var(--bad); }
+.orbopen li .w-word { color: var(--bad); font-weight: 700; }
+.primary { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .menu { transition: none; } .orb.busy { animation: none; } }
+[hidden] { display: none !important; }
+.phone.typing .bar { display: none; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <!-- The chat -->
+    <section class="pane" id="paneChat" aria-label="Chat">
+      <div class="head"><span class="pill" id="chatName">General</span></div>
+      <div class="scroll" id="chatScroll"></div>
+      <div class="composer"><label><span class="sr">Message</span><input id="box" placeholder="Message Wren"></label></div>
+    </section>
+    <!-- What is open -->
+    <section class="pane page" id="paneOpen" aria-label="What is open" hidden>
+      <div class="head"><span class="pill" id="openPill">Your work</span></div>
+      <div class="scroll" id="openScroll"></div>
+    </section>
+
+    <div class="scrim" id="scrim" hidden></div>
+    <nav class="menu" id="menu" aria-label="Menu" aria-hidden="true">
+      <h3>Menu</h3>
+      <div id="menuRows"></div>
+    </nav>
+    <div class="orbopen" id="orbOpen" hidden role="dialog" aria-label="The orb">
+      <div class="big" aria-hidden="true"></div>
+      <p id="orbSays"></p>
+      <ul id="orbJobs"></ul>
+      <button class="primary" id="orbClose" type="button">Close the orb</button>
+    </div>
+
+    <div class="bar" id="bar">
+      <button class="bar-btn" id="menuBtn" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="menu">
+        <span class="face" aria-hidden="true">
+          <svg id="icoMenu" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+          <svg id="icoClose" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" hidden><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </span>
+        <span class="dot" id="menuDot" hidden></span>
+      </button>
+      <div class="switch" id="switch" role="group" aria-label="Chat, or what is open">
+        <button type="button" id="swChat" aria-pressed="true"><span>Chat</span></button>
+        <button type="button" id="swOpen" aria-pressed="false"><span id="swOpenName">Your work</span></button>
+      </div>
+      <button class="bar-btn" id="orbBtn" type="button" aria-label="Open the orb">
+        <span class="orb busy" aria-hidden="true"></span>
+        <span class="count" id="orbCount" hidden></span>
+      </button>
+    </div>
+  </div>
+
+  <aside class="side">
+    <h1>One bar at the foot</h1>
+    <p>Menu, Chat or what is open, and the orb, always in the same place. Pick a state to see it on the phone.</p>
+    <div class="states" id="states"></div>
+  </aside>
+</div>
+
+<script>
+/* Every name and count is made up, and comes from here. */
+var DATA = {
+  rouh: 'Wren', person: 'Maria',
+  firstDay: 'Tuesday 15 December',
+  tasks: [
+    { n: 131, title: "Rouh's installer marketplace and Gene Pool listing for other people's Rouhs",
+      chats: [ { title: 'Listing other Rouhs in the Gene Pool', sub: '12 messages' } ] },
+    { n: 132, title: 'Find a flat for March',
+      chats: [ { title: 'Find a flat for March', sub: '\u2190 from General, Tuesday 15 December', moved: true } ] }
+  ],
+  jobs: [
+    { title: 'Reading flat listings', waiting: false },
+    { title: 'Which flat: three left', waiting: true },
+    { title: 'Booking the viewing', waiting: true }
+  ],
+  groups: [
+    { name: 'Now', lit: true, links: [ { name: 'Decisions', lit: true }, { name: 'Your part' }, { name: 'Notifications' } ] },
+    { name: 'Work', links: [ { name: 'Your work', browser: true }, { name: 'Chats' }, { name: 'Goals' }, { name: 'Schedule (Clockwork)' } ] },
+    { name: 'Memory', links: [ { name: 'Rules' }, { name: 'Memory (Synapse)' } ] },
+    { name: 'Anatomy', links: [ { name: 'Settings' }, { name: 'Connections' } ] },
+    { name: 'Control room', links: [ { name: 'History' }, { name: 'Runs (Metabolism)' } ] }
+  ]
+};
+var S = { pane: 'chat', open: null, menu: false, orb: false, fresh: true, state: 'first' };
+
+function FIRST() { return 'Hi' + (DATA.person ? ' ' + DATA.person : '') + ', I\u2019m ' + DATA.rouh + '. Ask me anything you\u2019d ask an assistant, and anything about me too: \u201CWhere\u2019s what I asked yesterday?\u201D or \u201CHow do I connect my calendar?\u201D When you\u2019re lost, just ask me.'; }
+function $(id) { return document.getElementById(id); }
+function waiting() { return DATA.jobs.filter(function (j) { return j.waiting; }).length; }
+function openName() {
+  if (!S.open) return 'Your work';
+  if (S.open.task) return S.open.task.n + ' ' + S.open.task.title;
+  return S.open.name;
+}
+function msg(who, text) {
+  var d = document.createElement('div'); d.className = 'msg ' + (who === 'me' ? 'me' : 'rouh');
+  var w = document.createElement('span'); w.className = 'who'; w.textContent = who === 'me' ? DATA.person : DATA.rouh;
+  d.appendChild(w); d.appendChild(document.createTextNode(text)); return d;
+}
+function sign(arrow, words, linkText, go, top) {
+  var d = document.createElement('div'); d.className = 'sign' + (top ? ' top' : '');
+  var a = document.createElement('span'); a.className = 'arr'; a.setAttribute('aria-hidden', 'true'); a.textContent = arrow;
+  var t = document.createElement('span'); t.textContent = words;
+  var l = document.createElement('a'); l.href = '#'; l.textContent = linkText;
+  l.addEventListener('click', function (e) { e.preventDefault(); go(); });
+  var inn = document.createElement('span'); inn.className = 'in'; inn.appendChild(a); inn.appendChild(t); inn.appendChild(document.createTextNode(' ')); inn.appendChild(l); d.appendChild(inn); return d;
+}
+function drawChat() {
+  var box = $('chatScroll'); box.textContent = '';
+  if (S.chat === 'moved') {
+    $('chatName').textContent = '132 ' + DATA.tasks[1].title;
+    box.appendChild(sign('←', 'From your conversation on', DATA.firstDay, function () { S.chat = 'general'; drawChat(); }, true));
+    box.appendChild(msg('me', 'Can you look for a two-bedroom flat near the park for March?'));
+    box.appendChild(msg('rouh', 'I found nine. Three are near the park and under your budget.'));
+    box.appendChild(msg('rouh', 'I moved this conversation into task 132 ' + DATA.tasks[1].title + ', so it has a place of its own. Nothing is lost: it is still in your chat list, tagged with the task, and the task lists it among its chats.'));
+    return;
+  }
+  $('chatName').textContent = 'General';
+  if (S.state === 'first') {
+    box.appendChild(msg('rouh', FIRST()));
+    return;
+  }
+  box.appendChild(msg('rouh', FIRST()));
+  box.appendChild(msg('me', 'Can you look for a two-bedroom flat near the park for March?'));
+  box.appendChild(sign('→', 'Continued in', '132 ' + DATA.tasks[1].title, function () { S.chat = 'moved'; drawChat(); }));
+  box.appendChild(msg('me', 'What is on my calendar tomorrow?'));
+  box.appendChild(msg('rouh', 'Two things: the dentist at 10:00 and lunch with Ana at 13:00.'));
+}
+function drawOpen() {
+  var box = $('openScroll'); box.textContent = '';
+  $('openPill').textContent = S.open ? (S.open.task ? 'Task ' + S.open.task.n : S.open.name) : 'Your work';
+  if (S.open && S.open.task) {
+    var h = document.createElement('h2'); var n = document.createElement('span'); n.className = 'num'; n.textContent = S.open.task.n;
+    h.appendChild(n); h.appendChild(document.createTextNode(S.open.task.title)); box.appendChild(h);
+    var p = document.createElement('p'); p.className = 'label'; p.textContent = 'Its chats'; box.appendChild(p);
+    S.open.task.chats.forEach(function (c) { box.appendChild(row(c.title, c.sub, null, c.moved)); });
+    return;
+  }
+  if (S.open && S.open.name === 'Chats') {
+    var h3 = document.createElement('h2'); h3.textContent = 'Your chats'; box.appendChild(h3);
+    box.appendChild(row('General', 'The main chat'));
+    box.appendChild(row('Flat near the park', '', { task: DATA.tasks[1], fresh: S.fresh }));
+    box.appendChild(row('Birthday present for Ana', '4 messages'));
+    return;
+  }
+  if (S.open) { var hs = document.createElement('h2'); hs.textContent = S.open.name; box.appendChild(hs); var ps = document.createElement('p'); ps.className = 'label'; ps.textContent = 'This screen, as it is today.'; box.appendChild(ps); return; }
+  var h2 = document.createElement('h2'); h2.textContent = 'Your work'; box.appendChild(h2);
+  DATA.tasks.forEach(function (t) { var r = row(t.n + ' ' + t.title, 'Task'); r.addEventListener('click', function () { S.open = { task: t }; paint(); }); box.appendChild(r); });
+}
+function row(title, sub, filed, moved) {
+  var a = document.createElement('a'); a.href = '#'; a.className = 'row';
+  var t = document.createElement('span'); t.className = 't';
+  var b = document.createElement('b'); b.textContent = title; t.appendChild(b);
+  if (filed) {
+    var tag = document.createElement('span'); tag.className = 'tag' + (filed.fresh ? ' fresh' : '');
+    tag.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    tag.appendChild(document.createTextNode((filed.fresh ? 'now in ' : '') + filed.task.n + ' ' + filed.task.title));
+    t.appendChild(tag);
+  } else if (sub) { var s = document.createElement('span'); s.style.color = 'var(--dim)'; s.style.fontSize = '13px'; s.textContent = sub; t.appendChild(s); }
+  a.appendChild(t);
+  a.addEventListener('click', function (e) { e.preventDefault(); if (filed || moved) S.chat = 'moved'; else if (title === 'General') S.chat = 'general'; else return; S.pane = 'chat'; paint(); });
+  return a;
+}
+function drawMenu() {
+  var box = $('menuRows'); box.textContent = '';
+  DATA.groups.forEach(function (g, gi) {
+    var d = document.createElement('details'); d.className = 'grp'; d.open = true;
+    var sm = document.createElement('summary'); sm.textContent = g.name;
+    if (g.lit) { var dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('aria-label', 'something waiting on you inside'); sm.appendChild(dot); }
+    d.appendChild(sm);
+    g.links.forEach(function (l) {
+      var a = document.createElement('a'); a.href = '#'; a.textContent = l.name;
+      if (l.lit) { var ld = document.createElement('span'); ld.className = 'dot'; ld.setAttribute('aria-label', 'waiting on you'); a.appendChild(ld); }
+      a.addEventListener('click', function (e) {
+        e.preventDefault(); S.open = l.browser ? null : { name: l.name }; S.pane = 'open'; setMenu(false);
+      });
+      d.appendChild(a);
+    });
+    box.appendChild(d);
+  });
+}
+function paint() {
+  $('phone').classList.toggle('typing', !!S.typing);
+  $('paneChat').hidden = S.pane !== 'chat';
+  $('paneOpen').hidden = S.pane !== 'open';
+  $('swChat').setAttribute('aria-pressed', S.pane === 'chat' ? 'true' : 'false');
+  $('swOpen').setAttribute('aria-pressed', S.pane === 'open' ? 'true' : 'false');
+  $('swOpenName').textContent = openName();
+  $('swOpen').setAttribute('aria-label', 'Show ' + openName());
+  var n = waiting();
+  $('orbCount').hidden = !n; $('orbCount').textContent = String(n);
+  $('orbBtn').setAttribute('aria-label', 'Open the orb' + (n ? ', ' + n + ' waiting on you' : ''));
+  var lit = DATA.groups.some(function (g) { return g.lit; });
+  $('menuDot').hidden = !lit || S.menu;
+  $('menuBtn').setAttribute('aria-label', (S.menu ? 'Close the menu' : 'Open the menu') + (lit && !S.menu ? ', something waiting on you inside' : ''));
+  drawChat(); drawOpen();
+}
+function setPane(p) { S.pane = p; paintBar(); }
+function paintBar() {
+  $('paneChat').hidden = S.pane !== 'chat';
+  $('paneOpen').hidden = S.pane !== 'open';
+  $('swChat').setAttribute('aria-pressed', S.pane === 'chat' ? 'true' : 'false');
+  $('swOpen').setAttribute('aria-pressed', S.pane === 'open' ? 'true' : 'false');
+  $('swOpenName').textContent = openName();
+  $('swOpen').setAttribute('aria-label', 'Show ' + openName());
+}
+function setMenu(on) {
+  S.menu = on;
+  $('menu').classList.toggle('open', on); $('menu').setAttribute('aria-hidden', on ? 'false' : 'true'); $('menu').inert = !on;
+  $('scrim').hidden = !on;
+  $('menuBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  $('icoMenu').toggleAttribute('hidden', on); $('icoClose').toggleAttribute('hidden', !on);
+  paint();
+}
+function setOrb(on) {
+  S.orb = on; $('orbOpen').hidden = !on;
+  if (on) {
+    var n = waiting();
+    $('orbSays').textContent = n ? (n === 1 ? '1 thing is' : n + ' things are') + ' waiting for you' : 'Working on ' + DATA.jobs.length + ' things';
+    var ul = $('orbJobs'); ul.textContent = '';
+    DATA.jobs.forEach(function (j) { var li = document.createElement('li'); li.className = j.waiting ? 'w' : ''; li.textContent = j.title; if (j.waiting) { var w = document.createElement('span'); w.className = 'w-word'; w.textContent = ' - needs you'; li.appendChild(w); } ul.appendChild(li); });
+    $('orbClose').focus();
+  } else $('orbBtn').focus();
+}
+$('box').addEventListener('focus', function () { S.typing = true; $('phone').classList.add('typing'); });
+$('box').addEventListener('blur', function () { S.typing = false; $('phone').classList.remove('typing'); });
+$('swChat').addEventListener('click', function () { setPane('chat'); });
+$('swOpen').addEventListener('click', function () { setPane('open'); });
+$('menuBtn').addEventListener('click', function () { setMenu(!S.menu); });
+$('scrim').addEventListener('click', function () { setMenu(false); });
+$('orbBtn').addEventListener('click', function () { setOrb(true); });
+$('orbClose').addEventListener('click', function () { setOrb(false); });
+document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (S.orb) setOrb(false); else if (S.menu) setMenu(false); });
+(function () {
+  var sw = $('switch'), x0 = null;
+  sw.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
+  sw.addEventListener('pointerup', function (e) {
+    if (x0 == null) return; var dx = e.clientX - x0; x0 = null;
+    if (Math.abs(dx) < 40) return;
+    setPane(dx < 0 ? 'open' : 'chat');
+    var at = performance.now();
+    document.addEventListener('click', function (e) { if (performance.now() - at > 400) return; e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+  });
+}());
+
+var STATES = [
+  ['first', 'A new Rouh: its first message', function () { S.state = 'first'; S.chat = 'general'; S.open = null; S.pane = 'chat'; }],
+  ['task', 'A long task open, in the chat', function () { S.state = 'later'; S.chat = 'general'; S.open = { task: DATA.tasks[0] }; S.pane = 'chat'; }],
+  ['taskopen', 'The same task, on screen', function () { S.state = 'later'; S.open = { task: DATA.tasks[0] }; S.pane = 'open'; }],
+  ['guide', 'The Guide open', function () { S.state = 'later'; S.open = { name: 'Guide' }; S.pane = 'chat'; }],
+  ['moved', 'General after a move: Continued in', function () { S.state = 'later'; S.chat = 'general'; S.pane = 'chat'; }],
+  ['arrived', 'The moved chat: From your conversation', function () { S.state = 'later'; S.chat = 'moved'; S.pane = 'chat'; }],
+  ['list', 'The chat list: now in 132', function () { S.state = 'later'; S.open = { name: 'Chats' }; S.fresh = true; S.pane = 'open'; }],
+  ['five', 'Five things waiting on you', function () { S.state = 'later'; DATA.jobs = [1,2,3,4,5].map(function (i) { return { title: 'A question from job ' + i, waiting: true }; }).concat([{ title: 'Reading flat listings', waiting: false }]); }],
+  ['longmove', 'Continued in, a long name', function () { S.state = 'later'; S.chat = 'general'; S.pane = 'chat'; DATA.tasks[1].title = 'Find a two-bedroom flat near the park for March, under the budget we agreed with the landlord'; }],
+  ['noname', 'A new Rouh, no name for its owner yet', function () { S.state = 'first'; S.chat = 'general'; S.pane = 'chat'; DATA.person = ''; }],
+  ['typing', 'Typing: the keyboard up', function () { S.state = 'later'; S.chat = 'general'; S.pane = 'chat'; S.typing = true; }],
+  ['none', 'Nothing waiting on you', function () { DATA.jobs.forEach(function (j) { j.waiting = false; }); DATA.groups.forEach(function (g) { g.lit = false; }); }]
+];
+STATES.forEach(function (st) {
+  var b = document.createElement('button'); b.type = 'button'; b.textContent = st[1]; b.setAttribute('aria-pressed', st[0] === 'first' ? 'true' : 'false');
+  b.addEventListener('click', function () {
+    Array.prototype.forEach.call($('states').children, function (x) { x.setAttribute('aria-pressed', 'false'); });
+    location.hash = st[0]; location.reload();
+  });
+  $('states').appendChild(b);
+});
+var hash = location.hash.replace('#', '');
+STATES.forEach(function (st) { if (st[0] === hash) st[2](); });
+Array.prototype.forEach.call($('states').children, function (x, i) { x.setAttribute('aria-pressed', STATES[i][0] === (hash || 'first') ? 'true' : 'false'); });
+drawMenu(); $('menu').inert = true; paint();
+</script>
+</body>
+</html>
