@@ -5053,8 +5053,8 @@
       {
        "title": "Keys and subscriptions",
        "text": [
-        "A key is a password for a service, such as an AI company, that lets Rouh use it on your account. The page “Keys” lists every service Rouh uses this way: you set one up, change it, check it still works, or remove it.",
-        "The page “Subscriptions and keys” is for long coding jobs: it signs the coding programs Rouh starts (Claude Code and Codex) in to the plan you already pay for, so those jobs use your plan rather than a key. It also holds a key for Google's Gemini, with the steps to get one."
+        "A key is like a password for one service, such as an AI company, that lets Rouh use that service on your account. The page “Keys” lists every service Rouh uses this way: you set one up, change it, check it still works, or remove it.",
+        "The page “Subscriptions and keys” is for long coding jobs. Rouh hands those to coding programs (Claude Code, made by Anthropic, and Codex, made by OpenAI), and this page signs them in to the plan you already pay for, so the jobs use your plan rather than a key. It also holds a key for Gemini, Google's AI, with the steps to get one."
        ]
       },
       {
@@ -5067,7 +5067,7 @@
        "title": "Phone calls",
        "text": [
         "Rouh can answer calls to a phone number of its own. Here you enter your own numbers, choose where an urgent call is passed to you, and write what Rouh says first.",
-        "The button “Check now” asks the phone company whether everything is set up right. “Run a lab call” makes a real test call to Rouh's number. It is a real call, so the phone company charges for its minutes, as for any call."
+        "The button “Check now” asks the phone company whether everything is set up right. “Run a lab call” makes a test call: a test number rings Rouh's number and plays a scene you pick, then shows what was said and whether Rouh did it right. It is a real call, so the phone company charges for its minutes, as for any call."
        ]
       },
       {
@@ -5086,7 +5086,7 @@
        "title": "Other programs and abilities",
        "text": [
         "Rouh can also use other programs' tools. A program offers them through an MCP server (a standard way for a program to hand its tools to an AI), and you add one here. The tip “Add an MCP server and use its tools”, in Topic 12, Power user, shows how.",
-        "“Find an ability” searches two kinds of ready-made abilities to give Rouh: skills, which are written instructions for one kind of work, and shared abilities, which other Rouhs grew and shared. The tip “Give Rouh a ready-made skill”, in the same topic, shows how."
+        "“Find an ability” searches two kinds of ready-made abilities to give Rouh: skills, which are written instructions for one kind of work, and shared abilities, which other people's Rouhs learned and offer to share. The tip “Give Rouh a ready-made skill”, in the same topic, shows how."
        ]
       }
      ],
