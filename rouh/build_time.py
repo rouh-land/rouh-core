@@ -60,7 +60,7 @@ USE = "build_estimate"
 SIZES = ("small", "medium", "large")
 
 #: Rouh's own code: the one program's space for it, or the path its checkout is at
-#: (`/home/rouh/spaces/rouh` in the containers, `/var/www/rouh/app` on the old server).
+#: (`/home/rouh/spaces/rouh` in the containers, `rouh/app` under the old server's deployment).
 _ROUH_WORKSPACE = re.compile(r"(?:^|/)(?:rouh|jarvis)(?:/app)?/?$")
 
 _lock = threading.Lock()
