@@ -1399,6 +1399,13 @@ def task_row(row: objects.Run, *, live: Mapping[str, Any] | None = None,
             # 3fd049d1, 5 December 2026, showed all four stages done and had changed nothing).
             out["landed"] = bool(live.get("landed") or live.get("saved"))
             out["ended_why"] = str(live.get("ended_why") or "")[:300]
+            # When its last turn ended well: it reported, and its checkout held nothing unsaved
+            # (the program's ``succeeded_at``), or "". A run that did its work somewhere else - the
+            # workspace, the phone app's repository - and landed it itself leaves nothing new in
+            # this checkout, so `landed` is false, and its card said "Stopped ... Nothing was
+            # changed" about finished work once archiving ended it: run 3f13affa, 16 December 2026,
+            # whose build 28 was in TestFlight. A run cut off before it reported has none (3fd049d1).
+            out["succeeded_at"] = str(live.get("succeeded_at") or "")
     if status == "queued":
         # What it waits for, in words, and the runs it waits behind by number and name,
         # so every list says it rather than a bare "Starting" (task 207).

@@ -2372,9 +2372,11 @@ class OneFeed:
     @staticmethod
     def live_of(run: dict) -> dict:
         """What of a program's run is the program's to say on its row: whether a terminal has it
-        open, whether its work landed, and why it ended (`runs.task_row`)."""
+        open, whether its work landed, whether its last turn ended well, and why it ended
+        (`runs.task_row`)."""
         return {"terminal": run.get("terminal"), "landed": run.get("landed"),
-                "saved": run.get("saved"), "ended_why": run.get("ended_why")}
+                "saved": run.get("saved"), "ended_why": run.get("ended_why"),
+                "succeeded_at": run.get("succeeded_at")}
 
     @classmethod
     async def on_runs(cls, run_list: list, full: bool = False) -> None:

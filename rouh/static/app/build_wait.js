@@ -130,7 +130,18 @@ export function runFinished(rec, tool) {
   if (!rec) return false;
   var status = String(rec.status || '');
   if (status !== 'done' && status !== 'idle' && status !== 'reaped') return false;
-  return !(rec.landed === false && (tool === 'improve_myself' || rec.kind === 'mutation'));
+  return !(savedNothing(rec) && (tool === 'improve_myself' || rec.kind === 'mutation'));
+}
+
+/** Whether a run that is over left nothing behind: none of its work reached its target, and its last
+ * turn never ended well (`succeeded_at`, `runs.task_row`). A run that reported and did its work
+ * somewhere else - the workspace, the phone app's repository - and landed it itself has nothing new
+ * in its checkout, so `landed` is false; it finished all the same. Run 3f13affa, 16 December 2026:
+ * archived ten minutes after its report, its card said "Stopped after 39 min ... Nothing was
+ * changed" with its build 28 in TestFlight, and Petar asked "why does the run seem stopped?".
+ * @param {any} rec */
+function savedNothing(rec) {
+  return rec.landed === false && !rec.succeeded_at;
 }
 
 /** What a run's card says it is, worked out once, here, for the card under the chat's line and for
@@ -156,7 +167,7 @@ export function runCard(id, tool) {
   // Any status that is not going, finished or asking is stopped: "killed" read as "Working" here
   // until 15 December 2026, because only failed and lost were named.
   var stopped = !finished && !asking && runStopped(rec);
-  var unchanged = (over || stopped) && rec.landed === false;
+  var unchanged = (over || stopped) && savedNothing(rec);
   var stage = Math.max(reached[id] || 0, stageOf(String(rec.detail || ''), status));
   // A run that is working has at least begun reading: its card never says it is going with none
   // of its four stages lit.
@@ -232,7 +243,10 @@ function draw(box, id, tool, named) {
     : status === 'starting' ? 'Starting'
     : (tool === 'improve_myself' ? 'Building' : 'Working');
   var start = when(rec.created_at) || rec.at || Date.now();
-  var end = (finished || stopped) ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
+  // A finished run took as long as its last good turn, not until it was put away: 3f13affa
+  // reported at 01:14 and was archived at 01:24.
+  var end = finished ? (when(rec.succeeded_at) || when(rec.finished_at) || when(rec.updated_at) || Date.now())
+    : stopped ? (when(rec.finished_at) || when(rec.updated_at) || Date.now()) : Date.now();
   box.className = 'build-wait' + (finished ? ' finished' : stopped ? ' stopped' : asking ? ' asking' : '');
   top.appendChild(head(title, word, ((finished || stopped) ? 'after ' : '') + took(end - start)));
   if (finished || stopped) link.textContent = 'See the run';
