@@ -18,9 +18,9 @@ of `models.PermissionModeFlip`, in the same transaction. It lasts some hours (it
 Restricted is back) or permanently; "until switched back" is still read from rows that have it, and
 is no longer offered, because permanently is the same thing. The page is the only place it is
 switched: nothing in the conversation's header shows or changes it since 21 November 2026. The one
-other place is the window a new Rouh shows once, at about the owner's tenth message
-(`rouh/mode_intro.py`, task 98, G1), whose Switch to Restricted is the same press through the same
-`OwnerPress.of`.
+other places are the question at setup, `/setup/mode`, and the card that asks once more on the
+owner's second day or third chat (`rouh/mode_intro.py`, task 232, T1), whose answers are the same
+press through the same `OwnerPress.of`.
 
 **What Unrestricted does, for the owner's own chats and runs only** (`for_job`, `for_chat`):
 
@@ -376,8 +376,8 @@ def _why_not_here() -> str:
 def flip(press: OwnerPress, mode: str, how: str = "", hours: float | None = None,
          where: str = "the Permissions page") -> Mode:
     """Set the mode, on the owner's own press, and write the flip down. The only writer. `where` is
-    the page the press was made on, in words: Permissions, or the window a new Rouh shows once
-    (`rouh/mode_intro.py`)."""
+    the page the press was made on, in words: Permissions, the setup, or the card that asks once
+    more (`rouh/mode_intro.py`)."""
     if not isinstance(press, OwnerPress) or getattr(press, "who", None) is None:
         raise NotAPress("The mode is changed only by the owner's own press on the Permissions page.")
     why = _why_not_here()

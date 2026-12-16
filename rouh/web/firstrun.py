@@ -43,7 +43,11 @@ and a restart of Rouh land where the person was:
 4. ``/setup/brain``: an Anthropic, OpenAI or Google key, required, with each company's
    guide shown beside the box from the start and the key checked the moment it
    is pasted (decision 3).
-5. ``/setup/voice``: optional, and only while there is no ElevenLabs key (task 98,
+5. ``/setup/mode``: how freely Rouh may act, Ask first (Restricted) or Unrestricted, with Ask first
+   already picked, one line each and where to change it later (Petar, 16 December 2026, task 232,
+   T1; `rouh/mode_intro.py`). Its Continue is the owner's own press of the switch. Not on the
+   Creator Rouh, and asked once; the chat asks once more on the second day or at the third chat.
+6. ``/setup/voice``: optional, and only while there is no ElevenLabs key (task 98,
    gap G13, 25 November 2026): what voice is, what ElevenLabs costs
    (`speech.SETUP_WORDS`, the same words the voice popup says), a box for the
    key, checked by ElevenLabs and kept the way Anatomy, Connections, Keys keeps
@@ -1476,7 +1480,7 @@ async def brain(request: HttpRequest) -> HttpResponse:
         if "ok" in states.values():
             await asyncio.to_thread(_save, user, done_at=time.time())
             await asyncio.to_thread(_greet, user)
-            return _go(after_brain())
+            return _go(await asyncio.to_thread(after_done, user))
     values = await asyncio.to_thread(_brain_values, user, request.GET.get("works", ""))
     if request.GET.get("from") == "born" and not values.get("works"):
         values["kept"] = await asyncio.to_thread(_kept_address, user)
@@ -1493,7 +1497,78 @@ def _kept_address(user) -> dict:
     return {"address": address, "to": user.email or ""} if address else {}
 
 
-# --- 5. a voice, optional ------------------------------------------------------------------------
+# --- 5. Ask first or Unrestricted (task 232, T1) -------------------------------------------------
+
+
+def after_done(user) -> str:
+    """Where Start talking goes: the question of how freely Rouh may act, while it has not been asked
+    (`rouh/mode_intro.py`), then the voice step or the chat."""
+    from rouh import mode_intro
+
+    try:
+        if mode_intro.setup_due(_who(user)):
+            return f"{PATH}/mode"
+    except Exception:  # noqa: BLE001 - the setup is over either way; the chat asks again later
+        log.exception("first run: whether to ask about the mode could not be told")
+    return after_brain()
+
+
+def _mode_values(user, **more) -> dict:
+    from rouh import handholding, mode_intro
+
+    name = _rouh_name(user)
+    return {"name": name, "words": mode_intro.SETUP, "title": mode_intro.SETUP["title"].split("{name}"), "guide": handholding.lesson_route(mode_intro.LESSON),
+            "picked": "restricted", **more}
+
+
+async def mode(request: HttpRequest) -> HttpResponse:
+    """``/setup/mode``: Ask first or Unrestricted, Ask first already picked, for the owner once the first
+    run is over (Petar, 16 December 2026, task 232, T1). Continue is the owner's own press of the switch
+    (`unrestricted.OwnerPress.of`), either way, so the mode is theirs and not the default."""
+    from rouh import mode_intro, unrestricted
+
+    user = await request.auser()
+    if not user.is_authenticated:
+        return _go("/login")
+    owner = await asyncio.to_thread(the_owner)
+    if owner is None or owner.pk != user.pk:
+        return _go("/")
+    if await asyncio.to_thread(next_screen, user):
+        return _go(await asyncio.to_thread(next_path, user))
+    me = await asyncio.to_thread(_who, user)
+    if not await asyncio.to_thread(mode_intro.setup_due, me):
+        return _go(after_brain())
+    if request.method != "POST":
+        return await asyncio.to_thread(_render, request, "mode", **await asyncio.to_thread(_mode_values, user))
+    chose = request.POST.get("mode") or ""
+    if chose not in unrestricted.MODES:
+        return await asyncio.to_thread(_render, request, "mode", status=400,
+                                       **await asyncio.to_thread(_mode_values, user, problem="Pick one of the two."))
+
+    def press():
+        made = unrestricted.OwnerPress.of(request, me)
+        unrestricted.flip(made, chose, how=unrestricted.PERMANENT if chose == unrestricted.UNRESTRICTED else "",
+                          where="the setup")
+        mode_intro.setup_answered(me, chose)
+
+    try:
+        await asyncio.to_thread(press)
+        from rouh import run_access
+
+        await run_access.now()
+    except unrestricted.NotAPress as exc:
+        return await asyncio.to_thread(_render, request, "mode", status=403,
+                                       **await asyncio.to_thread(_mode_values, user, problem=str(exc), picked=chose))
+    except Exception:  # noqa: BLE001 - said plainly, and the log has why
+        log.exception("first run: the mode could not be set")
+        return await asyncio.to_thread(_render, request, "mode", status=500,
+                                       **await asyncio.to_thread(_mode_values, user, picked=chose,
+                                                                 problem="That could not be saved. Try again."))
+    log.info("first run: the owner chose %s, from %s", chose, client_ip(request))
+    return _go(after_brain())
+
+
+# --- 6. a voice, optional ------------------------------------------------------------------------
 
 
 def after_brain() -> str:

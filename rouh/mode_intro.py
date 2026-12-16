@@ -1,27 +1,32 @@
-"""Once, early on: what Unrestricted means, and the choice to switch to Restricted (task 98, gaps G1 and G5).
+"""Asked twice: may Rouh act without asking (Unrestricted), or ask first (Restricted)? (task 232, T1)
 
-The owner, 25 November 2026, on a new Rouh starting Unrestricted: "I want people to experience the
-opened up Rouh by default, otherwise they will get a series of NO's which is exactly why they are
-even trying something other than claude". So new installs stay Unrestricted (`unrestricted.current`),
-and in the first hours of use, at about the owner's `AT`th message, the page shows one window, once:
-what Unrestricted lets Rouh do, what it costs in safety (a misleading email or web page could steer
-it; what it does touches real accounts, data and services), and a press to switch to Restricted.
-Either way the choice stays on the Permissions page.
+History. From 25 November 2026 (task 98, G1 and G5) a new Rouh started Unrestricted and, at about the
+owner's tenth message, one window over the page said once what that meant, with a press to switch.
+Task 232 (problem T1, "A new Rouh acts without asking") changed it. The owner, 16 December 2026, on the
+232-06 map: "I would love to sit if you could ask on like day 2 or day 3 or at 3rd chat again, besides
+setup. Tell that it is an important decision and give link to guide for longer explanation." So:
 
-**Who sees it.** Only the installation's owner (`unrestricted._is_owner`), only while their mode is
-still the default nobody pressed (`unrestricted.DEFAULT_BY`: no row, never flipped), only if they
-have not seen it, and only before `LATE` messages: a Rouh that has long been in use, the first
-owner's own included, keeps its setting and is never shown it.
+1. **At setup**, `/setup/mode` (`rouh/web/firstrun.py`), right after the brain screen: the two ways,
+   one line each, with **Ask first already picked**, and a line saying it changes any time in Settings.
+   Its Continue is the owner's own POST through Django's CSRF check, so it is an `unrestricted.OwnerPress`
+   and the answer is a real `unrestricted.flip`, either way.
+2. **Again, once**, on the owner's second day after setup or at their third chat, whichever comes first:
+   one card over the chat's box (`app/mode_intro.js`), never a window over the page (problem R2), that
+   says it is an important decision, what each way means in a line, the way Rouh is in now, links to
+   the Guide's lesson (`LESSON`) for the long form, and offers the other way with one press.
 
-**What is kept.** `{"seen": when, "chose": "kept" | "restricted" | "closed"}` in `user_settings`
-(`NAME`), scoped to the person (AGENTS.md, "Whose data is it").
+Neither is asked on the Creator Rouh (`creator_marks.here`): its owner's Rouh stays as it is. A Rouh set
+up before this keeps its setting; its owner is only asked the second time, once.
 
-**The switch itself** is the one Permissions has: `POST /api/mode-intro {act: "restricted"}` is a
-signed-in POST through Django's CSRF check, made into an `unrestricted.OwnerPress` and given to
-`unrestricted.flip` (`rouh/web/mode_intro.py`), so nothing but the owner's press changes the mode.
+**Who sees the second ask.** Only the installation's owner (`unrestricted._is_owner`), once.
 
-The words are the Guide's: the lesson `restricted` (What Rouh may do without asking) in `rouh/handholding.json`, beside the privacy lesson,
-holds the long form, and this window links to it.
+**What is kept**, in `user_settings` (`NAME`), scoped to the person (AGENTS.md, "Whose data is it"):
+`{"setup": {"at", "chose"}, "again": {"at", "chose"}}`. `seen`/`chose` at the top level are the old
+window's answer, kept and no longer read.
+
+**The switch itself** is the one Permissions has: `POST /api/permissions/intro {act}` is a signed-in POST
+through Django's CSRF check, made into an `unrestricted.OwnerPress` and given to `unrestricted.flip`
+(`rouh/web/permissions.py`), so nothing but the owner's press changes the mode.
 """
 from __future__ import annotations
 
@@ -31,65 +36,54 @@ import time
 
 log = logging.getLogger("rouh.mode_intro")
 
-#: Where the person's answer is kept, in `user_settings`.
+#: Where the person's answers are kept, in `user_settings`.
 NAME = "mode_intro"
-#: The owner's message at which the window shows (about the tenth).
-AT = 10
-#: Past this many messages the Rouh is no longer new: the window is never shown.
-LATE = 150
-#: What the person did with it.
-CHOICES = ("kept", "restricted", "closed")
+#: The second ask comes this long after setup, at the latest: the owner's second day.
+AFTER = 24 * 3600
+#: ... or at the owner's third chat, if that is sooner.
+CHATS = 3
+#: What the person did with the second ask. "unrestricted" and "restricted" switch; "kept" keeps.
+CHOICES = ("kept", "restricted", "unrestricted", "closed")
 #: The Guide's lesson with the long form.
 LESSON = "restricted"
+#: Where the switch lives.
+PERMISSIONS = "/anatomy/behaviour/permissions"
 
-#: The window's words, in one place. The page draws them as they are.
-WORDS = {
-    # The owner, 15 December 2026, on the 185-07 page (item 13, Unrestricted on every Rouh): "Can we
-    # make it so it asks you once. Explain very clearly what the difference is. Obviously what are
-    # the pros and cons and why would anyone even want to turn it on. Essentially it is so capable
-    # and you will be doing so much work that asking you every time will be full time job to answer.
-    # Said in a nice professional way."
-    "title": "How freely may Rouh act for you?",
-    "lede": "Rouh can work in two ways. Unrestricted: it carries out what you ask straight through, "
-            "without stopping for your yes at each step. Restricted: it asks you first before it sends, "
-            "shares, changes a service or runs a command. Every new Rouh starts Unrestricted. "
-            "Rouh asks you this once, and you can change it later.",
-    "why": "Why most people keep it on: Rouh is very capable and will take a great deal of work off your "
-           "hands, from mail and your calendar to files, research and jobs that run for hours. If it had "
-           "to stop and ask before every one of those steps, answering it would become a full-time job "
-           "of its own. Unrestricted lets the work get done, and you look at what happened afterwards.",
-    "pros_head": "What Unrestricted gives you",
-    "pros": [
-        "Work gets finished without waiting on you: no yes needed at every step.",
-        "Rouh acts directly through what you connected: mail, calendar, files, chat apps, and the jobs it runs for you.",
-        "Everything it did this way is listed in Permissions, with Undo wherever the service allows it.",
-    ],
-    "cons_head": "What to weigh against it",
-    "cons": [
-        "A misleading email or web page could steer it: words hidden in what it reads can look like instructions.",
-        "What it does is real: it changes your accounts, your data and the services you connected before you see it.",
-    ],
-    # Restricted with its own gains and its cost, as Unrestricted has (trial 1581, 15 December 2026:
-    # "Restricted has no benefits listed").
-    "r_head": "What Restricted gives you, and what it costs",
-    "r_pros": [
-        "You approve each send, share, change to a connected service (such as your calendar or Drive) and "
-        "each command on this machine before it happens, in Decisions, Rouh's list of what needs your answer.",
-        "Nothing a misleading email or page says can make Rouh act without your yes.",
-    ],
-    "r_cons": [
-        "Work stops and waits for you at each of those steps, and nothing moves while you are away.",
-    ],
-    "still": "In every mode it still asks you before spending above the money limits you set, deleting "
-             "anything for good, or giving anyone outside access to your accounts.",
-    "restricted": "",
-    # Where Permissions is, said each time (trials 1569-1571, 15 December 2026: "named but not located").
-    "later": "Either way, you can change it any time in the menu: Settings, Behaviour, Permissions.",
-    "keep": "Keep Unrestricted",
-    "switch": "Switch to Restricted",
-    "guide": "Read more about the two modes",
-    "done_restricted": "Saved: Restricted is on. Rouh now asks you first. Change it any time in Settings, Behaviour, Permissions.",
-    "done_kept": "Saved: Unrestricted stays on. Change it any time in Settings, Behaviour, Permissions.",
+#: The setup screen's words (`firstrun.html`, screen "mode").
+SETUP = {
+    "title": "How freely may {name} act for you?",
+    "lead": "This is an important choice. You can change it any time in Settings, Behaviour, Permissions.",
+    "ask_name": "Ask first",
+    "ask_also": "Restricted",
+    "ask_line": "Rouh asks for your yes before it sends, shares, changes a connected service or runs a "
+                "command. Safer; work waits for you at each of those steps.",
+    "free_name": "Unrestricted",
+    "free_line": "Rouh carries out what you ask straight through, without stopping for your yes. Faster; "
+                 "a misleading email or web page could steer what it does with your accounts.",
+    "still": "Either way, Rouh always asks before spending above your limits, deleting anything for good, "
+             "or giving anyone outside access to your accounts.",
+    "go": "Continue",
+    "guide": "Read more about the two ways",
+}
+
+#: The second ask's words, in one place. The page draws them as they are.
+AGAIN = {
+    "head": "An important decision: how freely may Rouh act for you?",
+    "now": {"restricted": "Rouh asks first now (Restricted).",
+            "unrestricted": "Rouh acts without asking now (Unrestricted)."},
+    "ask": "Ask first: Rouh asks for your yes before it sends, shares, changes a connected service or runs "
+           "a command. Safer, and work waits for you at each of those steps.",
+    "free": "Unrestricted: Rouh carries out what you ask straight through. Faster, but a misleading email "
+            "or web page could steer what it does with your accounts.",
+    "once": "Rouh asks this once more, now that you have used it a little. Change it any time in Settings, "
+            "Behaviour, Permissions.",
+    "guide": "Read the whole explanation in the Guide",
+    "to_restricted": "Switch to Ask first",
+    "to_unrestricted": "Switch to Unrestricted",
+    "keep": {"restricted": "Keep Ask first", "unrestricted": "Keep Unrestricted"},
+    "done_restricted": "Saved: Rouh asks you first now. Change it any time in Settings, Behaviour, Permissions.",
+    "done_unrestricted": "Saved: Rouh acts without asking now. Change it any time in Settings, Behaviour, Permissions.",
+    "done_kept": "Saved, nothing changed. Change it any time in Settings, Behaviour, Permissions.",
 }
 
 
@@ -114,49 +108,94 @@ def _keep(who, held: dict) -> None:
         update_conflicts=True, unique_fields=["user_id", "name"], update_fields=["org_id", "value", "updated_at"])
 
 
-def said(most: int = LATE) -> int:
-    """The owner's own messages so far, counted up to `most`. Chats belong to the one owner of a
-    Rouh (as `handholding._said` says), so the person's words in any chat count; a row Rouh's
-    software wrote (`note`) and a tool's result are not words of theirs."""
+def creator(who) -> bool:
+    from . import creator_marks
+
+    return creator_marks.here(str(getattr(who, "org_id", "") or "") or None)
+
+
+def _owner(who) -> bool:
+    from . import unrestricted
+
+    return who is not None and getattr(who, "is_admin", False) and unrestricted._is_owner(who)
+
+
+def chats(most: int = CHATS) -> list[str]:
+    """The chats the owner has written in, up to `most`. Chats belong to the one owner of a Rouh (as
+    `handholding._said` says); a row Rouh's software wrote (`note`) and a tool's result are not theirs."""
     from .models import TranscriptMessage
 
     rows = (TranscriptMessage.objects.filter(role="user", note=False)
-            .exclude(content__contains='"tool_result"').values_list("id", flat=True)[:most])
-    return len(list(rows))
+            .exclude(content__contains='"tool_result"').order_by("session_id")
+            .values_list("session_id", flat=True).distinct()[:most])
+    return [str(r) for r in rows]
 
 
-def _owner_default(who) -> bool:
-    from . import unrestricted
+# --- 1. at setup ---------------------------------------------------------------------------------
 
-    if who is None or not getattr(who, "is_admin", False) or not unrestricted._is_owner(who):
+
+def setup_due(who) -> bool:
+    """Whether the setup screen asks: the owner, not on the Creator Rouh, not asked at setup yet."""
+    if who is None or creator(who):
         return False
-    mode = unrestricted.current(who)
-    return mode.unrestricted and mode.set_by == unrestricted.DEFAULT_BY
+    return not _held(who).get("setup")
+
+
+def setup_answered(who, chose: str) -> None:
+    held = _held(who)
+    held["setup"] = {"at": time.time(), "chose": chose}
+    _keep(who, held)
+
+
+# --- 2. once more, later -------------------------------------------------------------------------
+
+
+def _start(who) -> float:
+    """When the owner's Rouh began, for the second day: the setup's end, else when they joined."""
+    held = _held(who)
+    at = float((held.get("setup") or {}).get("at") or 0)
+    if at:
+        return at
+    try:
+        from .web import firstrun
+
+        owner = firstrun.the_owner()
+        if owner is not None:
+            done = float(firstrun.record(owner).get("done_at") or 0)
+            if done:
+                return done
+            joined = getattr(owner, "date_joined", None)
+            if joined is not None:
+                return joined.timestamp()
+    except Exception:  # noqa: BLE001 - asked now rather than never
+        log.exception("mode_intro: when the owner began could not be read")
+    return 0.0
 
 
 def state(who) -> dict:
-    """What the page is told, `#rouhModeIntro`: {show: False}, or {show, at, said, words, guide}.
-    `said` is the count when the page was drawn; the page counts on from it as the owner sends."""
-    if who is None or _held(who).get("seen"):
+    """What the page is told, `#rouhModeIntro`: {show: False}, or the second ask with when it is due:
+    `due` already, else `due_at` (a time) or the owner's `chats` reaching `need`."""
+    if who is None or _held(who).get("again") or creator(who) or not _owner(who):
         return {"show": False}
-    if not _owner_default(who):
-        return {"show": False}
-    count = said()
-    if count >= LATE:
-        return {"show": False}
-    from . import handholding
+    from . import handholding, unrestricted
 
-    return {"show": True, "at": AT, "said": count, "words": WORDS,
-            "guide": handholding.lesson_route(LESSON), "permissions": "/anatomy/behaviour/permissions"}
+    seen = chats()
+    due_at = _start(who) + AFTER
+    mode = unrestricted.current(who)
+    now = "unrestricted" if mode.unrestricted else "restricted"
+    return {"show": True, "due": time.time() >= due_at or len(seen) >= CHATS, "due_at": due_at,
+            "chats": seen, "need": CHATS, "mode": now, "words": AGAIN,
+            "guide": handholding.lesson_route(LESSON), "permissions": PERMISSIONS}
 
 
 def answered(who, chose: str) -> dict:
-    """Kept once: the window is never shown again to this person."""
+    """Kept once: the second ask is never shown again to this person."""
     if chose not in CHOICES:
         raise ValueError("Keep, switch or close.")
     held = _held(who)
-    if not held.get("seen"):
-        _keep(who, {"seen": time.time(), "chose": chose})
+    if not held.get("again"):
+        held["again"] = {"at": time.time(), "chose": chose}
+        _keep(who, held)
     return {"show": False, "chose": chose}
 
 

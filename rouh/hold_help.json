@@ -28119,6 +28119,53 @@
     "say": "Closes the list of Guide places without adding anything, so this card keeps exactly the links it had before you opened it.",
     "line": "Close the list without adding a link"
    }
+  },
+  "b1-mode-ask-switch": {
+   "name": "Switch to Ask first / Switch to Unrestricted",
+   "say": "Changes how freely Rouh acts for you, right now: Ask first makes it wait for your yes before it sends, shares, changes a connected service or runs a command; Unrestricted lets it carry your requests straight through. You can change it back any time in Settings, Behaviour, Permissions.",
+   "guide": [
+    "restricted"
+   ],
+   "area": "chat",
+   "at": [
+    "#modeAskSwitch"
+   ],
+   "where": "the card that asks once more how freely Rouh may act",
+   "first": {
+    "say": "Changes how freely Rouh acts for you, right now: Ask first makes it wait for your yes before it sends, shares, changes a connected service or runs a command; Unrestricted lets it carry your requests straight through. You can change it back any time in Settings, Behaviour, Permissions."
+   },
+   "own_name": true
+  },
+  "b1-mode-ask-keep": {
+   "name": "Keep Ask first / Keep Unrestricted",
+   "say": "Keeps the way Rouh acts for you as it is now and puts this card away for good. You can still change it any time in Settings, Behaviour, Permissions.",
+   "guide": [
+    "restricted"
+   ],
+   "area": "chat",
+   "at": [
+    "#modeAskKeep"
+   ],
+   "where": "the card that asks once more how freely Rouh may act",
+   "first": {
+    "say": "Keeps the way Rouh acts for you as it is now and puts this card away for good. You can still change it any time in Settings, Behaviour, Permissions."
+   },
+   "own_name": true
+  },
+  "b1-mode-ask-guide": {
+   "name": "Read the whole explanation in the Guide",
+   "say": "Opens the Guide's lesson on what Rouh may do without asking: what Ask first and Unrestricted each let it do, what to watch for, and what it always asks you either way. The card stays here until you answer it.",
+   "guide": [
+    "restricted"
+   ],
+   "area": "chat",
+   "at": [
+    "#modeAskGuide"
+   ],
+   "where": "the card that asks once more how freely Rouh may act",
+   "first": {
+    "say": "Opens the Guide's lesson on what Rouh may do without asking: what Ask first and Unrestricted each let it do, what to watch for, and what it always asks you either way. The card stays here until you answer it."
+   }
   }
  },
  "aside": {

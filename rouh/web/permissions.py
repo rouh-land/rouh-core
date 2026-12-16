@@ -11,9 +11,10 @@
     POST /api/permissions/host   {on}: Your runs may use this Mac (`rouh/mac_host.py`), the owner's own
                                  press, taken by Rouh for Mac at its next look; only where Rouh for
                                  Mac looks after this Rouh
-    POST /api/permissions/intro  {act}: the owner's answer to the window a new Rouh shows once
-                                 (`rouh/mode_intro.py`): "kept", "closed", or "restricted", which
-                                 is the same press as the switch, through the same `OwnerPress.of`
+    POST /api/permissions/intro  {act}: the owner's answer to the card that asks once more, after
+                                 setup (`rouh/mode_intro.py`): "kept", "closed", "restricted" or
+                                 "unrestricted", the last two the same press as the switch, through
+                                 the same `OwnerPress.of`
 
 Reading needs a sign-in. The switch is the owner's alone: `unrestricted.OwnerPress.of` takes this
 signed-in POST, which Django's CSRF check has let through (this view is never csrf_exempt), and
@@ -204,8 +205,8 @@ async def host(request: HttpRequest):
 @only("POST")
 @their_clock
 async def intro(request: HttpRequest):
-    """The once-only window's answer. Switch to Restricted is a press of the switch, made here, in
-    the one view that may make one; Keep and a close only put the window away for good."""
+    """The second ask's answer (`rouh/mode_intro.py`). A switch is a press of the switch, made here, in
+    the one view that may make one; Keep and a close only put the card away for good."""
     from rouh import unrestricted
 
     me = await asyncio.to_thread(_signed_in, request)
@@ -214,11 +215,11 @@ async def intro(request: HttpRequest):
     act = str(body_of(request).get("act") or "")
     if act not in mode_intro.CHOICES:
         return refuse("Keep, switch or close.", 400)
-    if act == "restricted":
+    if act in (unrestricted.RESTRICTED, unrestricted.UNRESTRICTED):
         def press():
             made = unrestricted.OwnerPress.of(request, me)
-            return unrestricted.flip(made, unrestricted.RESTRICTED,
-                                     where="the window a new Rouh shows once")
+            return unrestricted.flip(made, act, how=unrestricted.PERMANENT if act == unrestricted.UNRESTRICTED else "",
+                                     where="the card that asks once more after setup")
 
         try:
             await asyncio.to_thread(press)
@@ -228,12 +229,11 @@ async def intro(request: HttpRequest):
         except unrestricted.NotAPress as exc:
             return refuse(str(exc), 403)
         except Exception:  # noqa: BLE001 - said plainly, and the log has why
-            log.exception("the mode could not be switched from the window")
+            log.exception("the mode could not be switched from the card")
             return refuse("That could not be saved. Try again, or switch it in Permissions.", 500)
     elif not (getattr(me, "is_admin", False) and await asyncio.to_thread(unrestricted._is_owner, me)):
         return refuse("Only the owner of this Rouh answers this.", 403)
     got = await asyncio.to_thread(mode_intro.answered, me, act)
     mode = await asyncio.to_thread(unrestricted.current, me)
-    return answer({"ok": True, **got, "mode": mode.as_dict(),
-                   "said": mode_intro.WORDS["done_restricted" if act == "restricted" else "done_kept"]},
-                  headers=NO_STORE)
+    said = mode_intro.AGAIN.get(f"done_{act}") or mode_intro.AGAIN["done_kept"]
+    return answer({"ok": True, **got, "mode": mode.as_dict(), "said": said}, headers=NO_STORE)

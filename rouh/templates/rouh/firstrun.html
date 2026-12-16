@@ -8,7 +8,7 @@
    choice and the key screen open to two columns on a desk. The birth service is named by
    its address (`firstrun.service_name`), so an installation with its own shows its own. Nobody types or sees a setup code: it came in the address, which
    the page takes it out of at once, and without it the page says in one line how to open it.{% endcomment %}
-{% block title %}{% if screen == "voice" %}Give {{ name }} a voice{% elif screen == "brain" or screen == "key" %}Choose the AI {{ name }} thinks with{% elif screen == "born" and born %}{{ name }} is born{% elif screen == "email" %}Check your email{% elif screen == "born" %}Your {{ independent }} is ready{% elif screen == "restore" %}Bring back your Rouh{% elif screen == "connect" and hosted %}Set up your Rouh{% elif screen == "connect" %}{% if independent_open %}Connected Rouh or {{ independent }}{% else %}Connected Rouh{% endif %}{% else %}Set up Rouh{% endif %}{% endblock %}
+{% block title %}{% if screen == "mode" %}How freely may {{ name }} act for you?{% elif screen == "voice" %}Give {{ name }} a voice{% elif screen == "brain" or screen == "key" %}Choose the AI {{ name }} thinks with{% elif screen == "born" and born %}{{ name }} is born{% elif screen == "email" %}Check your email{% elif screen == "born" %}Your {{ independent }} is ready{% elif screen == "restore" %}Bring back your Rouh{% elif screen == "connect" and hosted %}Set up your Rouh{% elif screen == "connect" %}{% if independent_open %}Connected Rouh or {{ independent }}{% else %}Connected Rouh{% endif %}{% else %}Set up Rouh{% endif %}{% endblock %}
 {% block main_attrs %}{% if screen == "connect" or screen == "key" or screen == "voice" %} class="wide"{% endif %}{% endblock %}
 {% block body %}
  <style>
@@ -183,6 +183,17 @@
   .stepsdone .st.now{border-color:#4c8dff;border-top-color:transparent;animation:spin 1s linear infinite}
   .restore-host{color:#8fb8ff;overflow-wrap:anywhere;font-weight:600}
   @media (prefers-reduced-motion:reduce){.stepsdone .st.now{animation:none}}
+  /* Ask first or Unrestricted (`rouh/mode_intro.py`, task 232, T1): two real radio buttons, one under the
+     other, the whole row pressable, the picked one outlined in the accent. */
+  .ways{display:grid;gap:10px;border:0;padding:0;margin:4px 0 0;min-width:0}
+  label.way{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 12px;align-items:start;padding:14px;
+        border-radius:12px;border:1.5px solid #2b333d;background:#11151a;cursor:pointer;min-height:44px}
+  label.way input{grid-row:1 / span 2;width:20px;height:20px;margin:1px 0 0;padding:0;accent-color:#4c8dff;cursor:pointer}
+  label.way b{color:#e8ecf1;font-size:16px}
+  label.way .also{color:#8b95a3;font-size:13px;font-weight:400;margin-left:6px}
+  label.way .wl{color:#c5ccd6;font-size:14px;line-height:1.45}
+  label.way:has(input:checked){border-color:#4c8dff;background:#121a26}
+  label.way:has(input:focus-visible){outline:2px solid #4c8dff;outline-offset:2px}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.spin{animation:none}}
  </style>
@@ -593,6 +604,24 @@
   <button type="submit">Start talking</button>
  </form>{% if claude_later and keys.anthropic == 'ok' %}
  <p class="small">Have a Claude Pro or Max plan? Today Anthropic lets it run long work in Claude Code, such as builds, on the plan's allowance instead of your key: <a href="/setup/claude">Sign in with Claude</a>.</p>{% endif %}{% endif %}
+
+{% elif screen == "mode" %}
+ <h2>{{ title.0 }}<span class="rn">{{ name }}</span>{{ title.1 }}</h2>
+ <p class="lead">{{ words.lead }}</p>{% if problem %}
+ <div class="bad" role="alert"><p>{{ problem }}</p></div>{% endif %}
+ <form method="post" action="/setup/mode">
+  {% csrf_token %}
+  <fieldset class="ways">
+   <legend class="sr-only">How freely {{ name }} may act for you</legend>
+   <label class="way"><input type="radio" name="mode" value="restricted"{% if picked != "unrestricted" %} checked{% endif %}>
+    <b>{{ words.ask_name }}<span class="also">{{ words.ask_also }}</span></b><span class="wl">{{ words.ask_line }}</span></label>
+   <label class="way"><input type="radio" name="mode" value="unrestricted"{% if picked == "unrestricted" %} checked{% endif %}>
+    <b>{{ words.free_name }}</b><span class="wl">{{ words.free_line }}</span></label>
+  </fieldset>
+  <p class="small">{{ words.still }}</p>
+  <button type="submit">{{ words.go }}</button>
+ </form>
+ <p class="small"><a href="{{ guide }}" target="_blank" rel="noopener">{{ words.guide }}</a></p>
 
 {% elif screen == "voice" %}
  <span class="opt">Optional</span>

@@ -20,7 +20,7 @@ is kept here, per person, on the server (`user_settings`, `NAME`): `{key: when}`
 
 Notices that already kept themselves on the server are left as they are: the help icons
 (`rouh/help_spots.py`), a navigation group's plain line (`rouh/newcomer.py`) and the Unrestricted
-explainer (`rouh/mode_intro.py`). Both ids are in every query (AGENTS.md, "Whose data is it").
+ask, Ask first or Unrestricted (`rouh/mode_intro.py`). Both ids are in every query (AGENTS.md, "Whose data is it").
 No model is asked.
 """
 from __future__ import annotations

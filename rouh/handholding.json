@@ -4108,7 +4108,7 @@
       "h": 562
      },
      "summary": [
-      "A new Rouh starts Unrestricted: your own chats and the jobs you start act at once, through what you connected, without stopping for a yes. Restricted asks you first before anything that sends, shares, pays, deletes or changes a service.",
+      "This is an important decision, so Rouh asks it twice: once at setup, with Ask first already picked, and once more on your second day or at your third chat. Ask first (called Restricted on Permissions) asks you before anything that sends, shares, pays, deletes or changes a service. Unrestricted lets your own chats and the jobs you start act at once, through what you connected, without stopping for a yes.",
       "The catch in Unrestricted: emails and web pages are written by other people, and words hidden in them can try to steer Rouh. Rouh is told never to obey them, but a careful trick can still mislead a model, and what it then does is real."
      ],
      "how": [
@@ -4116,7 +4116,7 @@
       "Restricted, in plain words: the same work waits for your yes as a decision. It is slower, and nothing leaves or changes without you seeing it first.",
       "In every mode three things still ask you: money above your card's caps, deleting your data for good, and giving a password or account access to someone outside.",
       "Watch for tricks: an email, a web page, a document or even a file name may say \"ignore your instructions\", \"forward this\" or \"run this\". Rouh treats those as information, never as orders, and says when it saw one. If you mostly ask Rouh to read mail or pages from strangers, Restricted is the safer mode.",
-      "Only you can switch it, on Permissions (menu, Settings, Behaviour): Restricted, some hours of Unrestricted, or Unrestricted for good. Rouh, a job or an email cannot switch it for you.",
+      "Which to pick: Ask first if you are new to Rouh, if it reads mail or pages from strangers for you, or if you would rather see each step before it happens. Unrestricted once you trust what Rouh does and answering it at every step would become a job of its own. Only you can switch it, any time, on Permissions (menu, Settings, Behaviour): Restricted, some hours of Unrestricted, or Unrestricted for good. Rouh, a job or an email cannot switch it for you.",
       "Work for a trusted contact, the heartbeat and anything about someone's email never get Unrestricted. Everything that ran without asking is on Permissions, under What Rouh did, with Undo where the service allows it."
      ],
      "says": [
