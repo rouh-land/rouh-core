@@ -1688,8 +1688,9 @@ def _usage_words(record: dict) -> str:
              f"{_k(int(spent.get('out') or 0))} out.",
              f"Claude Code here runs on an API key, paid per use: this session has cost ${usd:.2f}."
              if record.get("billing") == "api" else
-             f"On the API, paying per token, the same use would cost about ${usd:.2f}. "
-             "That is not a charge: your Claude plan pays for this chat, so nothing is billed per message."]
+             f"On your key, paid per use, the same use would cost about ${usd:.2f}. "
+             "That is not a charge: this chat runs on your Claude plan and uses its allowance, "
+             "as Anthropic allows today."]
     if context.get("used") and context.get("window"):
         share = 100 * int(context["used"]) / int(context["window"])
         lines.append(f"The conversation it holds is {_k(int(context['used']))} of {_k(int(context['window']))} tokens "

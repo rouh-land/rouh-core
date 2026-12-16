@@ -2542,16 +2542,16 @@ class Runs(_RunInteraction):
                         reason="codex-subscription")
             return
         if not self.p.api_key.available():
-            self.p.tell(run_id, f"{run['title']} is paused: the ChatGPT subscription it runs on "
-                                f"{why}, and there is no OpenAI API key here to carry it on with.",
+            self.p.tell(run_id, f"{run['title']} is paused: the ChatGPT plan it runs on "
+                                f"{why}, and there is no OpenAI key here to carry it on with.",
                         reason="codex-subscription")
             return
         self.p.questions.pose(
             run_id, kind=billing.ASK_API, choices=billing.CHOICES[billing.ASK_API],
-            text=(f"Codex paused this run: the ChatGPT subscription it runs on {why}. "
-                  "Continue it on the OpenAI API key? That is billed per token to the API "
-                  "account, and nothing is billed unless you say yes. It carries on in the same "
-                  "conversation and the same checkout."),
+            text=(f"Codex paused this run: the ChatGPT plan it runs on {why}. "
+                  "Continue it on your OpenAI key? The key is paid per use, and nothing goes on "
+                  "it unless you say yes. It carries on in the same conversation and the same "
+                  "checkout."),
             detail=agents.plain(failed.get("message"), 600) or None,
             why=f"subscription: {failed.get('info')}")
 
@@ -2561,8 +2561,8 @@ class Runs(_RunInteraction):
             run_id, kind=billing.ASK_FRESH, choices=billing.CHOICES[billing.ASK_FRESH],
             text=("Codex could not carry this run's conversation over to the OpenAI API key. "
                   "Start a fresh Codex session on the key, in the same checkout? Every file is "
-                  "kept, and it is told where the old conversation is so it can read it. It is "
-                  "billed per token to the API account."),
+                  "kept, and it is told where the old conversation is so it can read it. The key "
+                  "is paid per use."),
             detail=agents.plain(failure, 600) or None,
             why="the conversation was not carried over")
         self.p.tell(run_id, f"{run['title']}: its conversation did not carry over to the API "

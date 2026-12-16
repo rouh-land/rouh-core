@@ -5301,13 +5301,13 @@
     "#orbCost"
    ],
    "name": "Spent today",
-   "say": "The dollars Rouh has spent on AI models today, beside the orb. It turns amber near your daily spending limit and red at it. Press it for What the models cost, a breakdown by day and model.",
+   "say": "The dollars Rouh has paid per use today, on your key, beside the orb. Work on your Claude or ChatGPT plan uses the plan's allowance and is not in it. It turns amber near your daily spending limit and red at it. Press it for What the models cost, a breakdown by day and model.",
    "guide": [
     "cost-screen",
     "cost-answer"
    ],
    "first": {
-    "say": "What Rouh spent on AI models today. It turns a warning colour near your daily limit. Press it to see what the money went on, model by model."
+    "say": "What Rouh paid per use today, on your key. It turns a warning colour near your daily limit. Press it to see what the money went on, model by model."
    },
    "area": "chat"
   },

@@ -4278,7 +4278,7 @@ if (gentleOn('cost_told') && !costToldSeen() && !holdHelpLive()) {
       var said = String(cost.innerText || '').trim().replace(/ today$/, '');
       p.textContent = '';
       p.append(el('b', null, 'This is what Rouh has cost today: ' + said + '.'),
-        document.createTextNode(' It counts answers paid one by one to an AI company, on the account you or whoever set up Rouh connected; a monthly Claude or ChatGPT plan is not in it. '
+        document.createTextNode(' It counts what was paid per use, on the key you or whoever set up Rouh connected; work on a monthly Claude or ChatGPT plan uses the plan\'s allowance and is not in it. '
           + 'Press it to see more, and to set a daily limit.'));
       box.hidden = false;
       place();

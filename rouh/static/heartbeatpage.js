@@ -1347,7 +1347,7 @@
     r.appendChild(cap.label);
     f.appendChild(r);
     f.appendChild(el('p', 'settings-help', 'Spent today ' + d.state.spent_today + ' of ' + d.state.daily_cap +
-      ', across every beat, quests included. A beat’s job on your Claude Code or Codex subscription costs nothing per use; on an API key it does. At the cap it rests until midnight by itself.'));
+      ', across every beat, quests included. A beat’s job on your Claude or ChatGPT plan uses the plan’s allowance, not this cap; on your key it is paid per use and counted here. At the cap it rests until midnight by itself.'));
     f.save();
     s.appendChild(f);
     return s;

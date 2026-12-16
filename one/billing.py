@@ -99,8 +99,8 @@ STOPS = {
 ASK_API = "codex-billing"
 ASK_FRESH = "codex-fresh"
 CHOICES = {
-    ASK_API: {"yes": "Continue on the API key", "no": "Not now"},
-    ASK_FRESH: {"yes": "Start fresh on the API key", "no": "Leave it stopped"},
+    ASK_API: {"yes": "Continue on the key, paid per use", "no": "Not now"},
+    ASK_FRESH: {"yes": "Start fresh on the key, paid per use", "no": "Leave it stopped"},
 }
 
 #: What a run carried over to the key is told, as the prompt it resumes with.
@@ -126,8 +126,8 @@ FRESH = (
 #: `publish_mode`), in the landing directory both can read.
 MODE_FILE = "model-mode.json"
 #: What a run told it is waiting for its subscription in Saver.
-SAVER_WAITS = ("{title} is paused: the ChatGPT subscription it runs on {why}. Rouh is in Saver, "
-               "which never moves a run to per-token billing, so it waits for the subscription to "
+SAVER_WAITS = ("{title} is paused: the ChatGPT plan it runs on {why}. Rouh is in Saver, "
+               "which never moves a run onto your key, paid per use, so it waits for the plan to "
                "reset. Say carry on once it has.")
 
 

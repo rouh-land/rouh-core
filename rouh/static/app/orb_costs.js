@@ -558,12 +558,12 @@ function ouPaintSide(u) {
     var runs = [];
     if (plans.claude) runs.push(ouCount(plans.claude) + ' Claude Code ' + (plans.claude === 1 ? 'run' : 'runs'));
     if (plans.codex) runs.push(ouCount(plans.codex) + ' Codex ' + (plans.codex === 1 ? 'run' : 'runs'));
-    var sub = box('Subscriptions');
+    var sub = box('On your plans');
     sub.appendChild(el('p', '',
-      (runs.length ? runs.join(' and ') + ' on the subscriptions, paid by the monthly plans. Their tokens are not logged. ' +
-        'Every dollar here is extra, paid per use through Rouh\'s own keys.' : '') +
+      (runs.length ? runs.join(' and ') + ' on your Claude or ChatGPT plan, using its allowance, so they have no dollars here. ' +
+        'Every dollar here was paid per use, on your keys.' : '') +
       (plans.codex_on_key ? ' ' + ouCount(plans.codex_on_key) + ' Codex ' + (plans.codex_on_key === 1 ? 'run was' : 'runs were') +
-        ' billed to the OpenAI key instead; that cost is not logged either.' : '')));
+        ' on the OpenAI key instead, paid per use; that cost is not logged here.' : '')));
   }
   // Calls on a model no price list has, by name (Petar, 18 November 2026): never a silent $0.
   var np0 = u.total.no_price;
@@ -732,8 +732,8 @@ function ouLimit(box, got) {
   } else {
     box.appendChild(el('p', 'ou-lnote', 'An administrator sets the limit.'));
   }
-  box.appendChild(el('p', 'ou-lnote', 'Counts what Rouh pays per use through your keys. Runs on your Claude or ' +
-    'ChatGPT plan are not in it.'));
+  box.appendChild(el('p', 'ou-lnote', 'Counts what Rouh pays per use, on your keys. Runs on your Claude or ' +
+    'ChatGPT plan use its allowance and are not in it.'));
   box.appendChild(said);
 }
 

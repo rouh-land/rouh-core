@@ -699,14 +699,15 @@
      "title": "Who you pay, and for what",
      "minutes": 2,
      "summary": [
-      "Rouh never sends you a bill. You pay the AI companies directly, in two ways.",
-      "Your Claude plan pays for Claude Code, which answers your chats if you run this Rouh. Your Claude or ChatGPT plan pays for long background work, by Claude Code or Codex. Almost everything else Rouh asks a model is paid per use through your own API keys: the company counts the words, as tokens, and bills your account."
+      "Rouh itself costs nothing and never sends you a bill. Its thinking is paid to the AI company, Anthropic or OpenAI, in two ways: your key and your plan.",
+      "Your key (an API key) pays per use: prepaid credit you buy from the company, a little for each answer. It pays for chats answered through the API, the morning brief, memory and every other quick question Rouh asks a model. Rouh stops at your spending limit, $20 a day and $300 a month to start.",
+      "Your plan (a Claude or ChatGPT subscription you already pay monthly) is for Claude Code and Codex: builds, jobs and other long work, and your own chats while Claude Code answers them. Today the companies let a plan cover this, so it uses the plan's allowance and adds nothing per use. That is their rule, not Rouh's, and it can change."
      ],
      "how": [
       "If you run this Rouh, your chats are answered by Claude Code on your Claude plan. Turn on Answer with API in a chat's Settings and they are paid per use through your Anthropic or OpenAI key instead.",
       "Anyone else's chats are answered through an API key, from Anthropic or OpenAI, until they connect their own Claude plan.",
-      "Claude Code runs, which are Rouh's background jobs and runs, use your Claude plan once it is signed in. Without a plan they fall back to your Anthropic key, paid per use.",
-      "Codex runs use your ChatGPT plan, unless you choose to bill them to your OpenAI key.",
+      "Claude Code runs, which are Rouh's builds, background jobs and runs, use your Claude plan once it is signed in. Without a plan they use your Anthropic key, paid per use, and each one stops at $50 at most (a limit, not a price).",
+      "Codex runs use your ChatGPT plan, unless you choose to pay for them per use with your OpenAI key.",
       "Your keys are on the Models page under Providers (menu, Settings, Behaviour, Models). Other services, such as voice and search by meaning, have keys of their own under Anatomy (Settings), Connections, Keys, and bill you on their own accounts."
      ],
      "says": [
@@ -777,7 +778,7 @@
       "Pick a period: Day, Week, Month, 30 days or Range. The big number is what was paid per use, with the number of calls and the average for a message.",
       "Split by Use, Company, Model, Day, or Chat, job or page. Press any bar or row to go one level down; Up one level, or Escape, comes back.",
       "See the calls lists each call with its tokens and cost. Press one to see what the cost is made of, with the price a million tokens.",
-      "The box at the right says what the numbers leave out, such as runs paid by your plans."
+      "The box at the right says what the numbers leave out, such as runs on your plans."
      ],
      "glyph": "chart",
      "id": "cost-screen"
@@ -796,7 +797,7 @@
       "At 80% of either limit you get a notice. At the limit you get an alarm, on the phone too, and Rouh pauses everything it pays for per use, chats included, until midnight or the 1st of the month.",
       "To carry on that day, press Allow $5 more today, or raise the limit. Or set At the limit to Only warn me, and Rouh carries on and tells you.",
       "When one call is about to cost more than the warning figure ($1 unless you change it), Rouh tells you as it sends it.",
-      "Runs on your Claude or ChatGPT plan are not counted, because the plan pays for them. A run that pays by the token has its own cap."
+      "Runs on your Claude or ChatGPT plan are not counted: they use the plan's allowance, not your key. A run on your key alone stops at $50 at most, a limit of its own."
      ],
      "open": {
       "label": "What the models cost",
@@ -880,13 +881,13 @@
      "minutes": 3,
      "tag": "Setup",
      "summary": [
-      "Claude Code and Codex can use the monthly plan you already pay for: your runs, and, for Claude Code, your chats while it answers them. Codex does runs only; it does not answer chats. On a plan they cost nothing per use; they use up the plan's allowance instead."
+      "Claude Code and Codex can use the monthly plan you already pay for: your runs, and, for Claude Code, your chats while it answers them. Codex does runs only; it does not answer chats. Today a run on a plan adds nothing per use; it uses the plan's allowance instead. That is Anthropic's and OpenAI's rule today, and it can change."
      ],
      "how": [
-      "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions card under Anatomy (Settings), Connections. Press Sign in with Claude and follow its steps.",
+      "Sign in Claude Code: the Claude plan on the Models page under Agents' sign-ins, or the Subscriptions and keys card under Anatomy (Settings), Connections. Press Sign in with Claude and follow its steps.",
       "Sign in Codex the same way: Sign in Codex with ChatGPT.",
-      "The Subscriptions card shows each plan's 5-hour window and Weekly window, how much is used and when it resets.",
-      "A Codex run on a plan that runs out pauses and asks before anything goes to your OpenAI key. In Start a run, Billed to chooses the plan or the key for one run.",
+      "The Subscriptions and keys card shows each plan's 5-hour window and Weekly window, how much is used and when it resets.",
+      "A Codex run on a plan that runs out pauses and asks before anything goes to your OpenAI key. In Start a run, Paid by chooses the plan or the key for one run.",
       "What the models cost counts runs on plans, but gives them no dollars. A Claude Code run that fell back to your Anthropic key is not priced in Rouh at all: only Anthropic's own console shows it."
      ],
      "glyph": "card",
@@ -899,7 +900,7 @@
       "Work Rouh does while you are away uses model time too. What it costs depends on how often it runs, and whether it runs on a plan or a key."
      ],
      "how": [
-      "Jobs and runs are Claude Code or Codex: on a plan they use its windows, on a key they cost per use. Metabolism (Runs), in the menu under Evolution, lists them; Stop ends one.",
+      "Jobs and runs are Claude Code or Codex: on a plan they use its allowance, on your key they are paid per use. Metabolism (Runs), in the menu under Evolution, lists them; Stop ends one.",
       "The heartbeat is off on a new Rouh. When on, each beat with something to do starts a job. Its Settings tab sets a daily cap on what beats may cost per use, and Today shows what was spent against it.",
       "Each quest can have a budget. Quests (Long-running work) shows what it spent against it, and a quest whose budget is spent waits.",
       "Clockwork (Schedule) runs what is due, and a repeat that does something is a turn of Rouh each time. Pause one from its row's menu.",
@@ -922,7 +923,7 @@
       "Before an answer, two small models read your message and Synapse (Memory) searches your memory. Simple chat and incognito skip this.",
       "Searching by meaning uses a separate service, with its own key and bill (Search by meaning, under Settings, Connections, Keys).",
       "At night, dreaming tidies memory with model calls, up to a spend cap. Synapse (Memory), Dreams shows each night's cost; Tune sets the cap.",
-      "On the API, General sends only its newest messages and a short summary of the rest, and every other chat is sent whole each time, so a long chat costs more for every message. A new chat starts cheap again. A chat on Claude Code keeps its own session and uses your plan instead."
+      "On the API, General sends only its newest messages and a short summary of the rest, and every other chat is sent whole each time, so a long chat costs more for every message. A new chat starts cheap again. A chat on Claude Code keeps its own session and uses your plan's allowance instead."
      ],
      "glyph": "words",
      "id": "cost-memory"
@@ -936,7 +937,7 @@
      "how": [
       "Choose Saver, or Balanced with Cheaper used more often (Models, Customise, When Balanced uses Cheaper). Or, in a chat answered with the API, pick Cheap for that chat.",
       "Put single uses on Cheaper, or Off where that is offered, on the Models page under Customise, Each use.",
-      "Sign in your Claude and ChatGPT plans, so your chats and long work run on them instead of per use.",
+      "Sign in your Claude and ChatGPT plans, so your chats and long work use the plan's allowance instead of your key.",
       "Use Simple chat for plain questions, and start a new chat instead of carrying on a very long one.",
       "Keep the heartbeat off or paused, give quests a budget, and turn off night jobs you do not need under What Rouh keeps and runs.",
       "Turn off Compare answers blind on the Models page: each comparison asks a second model too.",
@@ -950,15 +951,15 @@
      "id": "cost-less"
     },
     {
-     "title": "Set a spending limit",
+     "title": "A limit at the AI company too",
      "minutes": 2,
      "summary": [
-      "Rouh has caps for its own background work, but no cap on everything at once. The limit that holds for everything is the one you set with the AI company."
+      "Rouh's own spending limit stops what it pays per use through your key. For a second guard that Rouh cannot pass, set a monthly limit on the key itself, with the AI company."
      ],
      "how": [
       "In each company's own console, set a monthly spending limit on your key. The key steps on Rouh's first start show where.",
       "When a company refuses because its limit is reached, Rouh says once that its spending limit is reached, and where to raise it. Until then, chats and anything else on that company's models fail.",
-      "Inside Rouh: the heartbeat's daily cap, each quest's budget, and dreaming's cap a night.",
+      "Inside Rouh: the spending limit on everything paid per use, the heartbeat's daily cap, each quest's budget, dreaming's cap a night, and $50 at most for one run on your key alone.",
       "A card's caps on Anatomy (Settings), Money, Payments are for real purchases, which always wait for your yes. They are not model costs."
      ],
      "glyph": "shield",
@@ -973,7 +974,7 @@
      "how": [
       "Voice, hearing and speaking, is ElevenLabs, on its own key. Voice replies off means nothing is spoken.",
       "Search by meaning, LinkedIn look-ups, YouTube and others each use their own key under Anatomy (Settings), Connections, Keys, with their own bills.",
-      "Runs on your Claude or ChatGPT plan are paid by the plan, and a Claude Code run that fell back to your Anthropic key shows only on Anthropic's console.",
+      "Runs on your Claude or ChatGPT plan use the plan's allowance, and a Claude Code run on your Anthropic key shows only on Anthropic's console.",
       "Pictures are counted: they show under their own use on What the models cost."
      ],
      "glyph": "card",
@@ -993,11 +994,11 @@
      "tag": "Setup",
      "minutes": 2,
      "summary": [
-      "Your chats are answered in one of two ways. If you run this Rouh, they are answered by a live Claude Code session (Anthropic's agent, which runs on your Claude plan). Everyone else's are answered by the API (the AI company answers through your own key and bills each message).",
+      "Your chats are answered in one of two ways. If you run this Rouh, they are answered by a live Claude Code session (Anthropic's agent, on your Claude plan). Everyone else's are answered by the API (the AI company answers through your key, paid per use).",
       "A chat answered by the API needs a key: until one is connected, the chat says Chat is not set up yet. Everything else in Rouh still works."
      ],
      "how": [
-      "For Claude Code: sign in your Claude plan once, on the Subscriptions card under Anatomy (Settings), Connections, or on the Models page under Agents' sign-ins. Press Sign in with Claude and follow its steps.",
+      "For Claude Code: sign in your Claude plan once, on the Subscriptions and keys card under Anatomy (Settings), Connections, or on the Models page under Agents' sign-ins. Press Sign in with Claude and follow its steps.",
       "For the API: press Set up chat in the message Chat is not set up yet. It opens the Models page; follow what it says for the AI company you choose. Each answer costs a little, usually a few cents.",
       "If someone else set up Rouh for you, ask them to do this."
      ],
@@ -1191,7 +1192,7 @@
      "minutes": 2,
      "summary": [
       "If you run this Rouh, every chat of yours is answered by a live Claude Code session: your main chat, which the purple Chat link opens, and every other chat. It is the same chat as always, with the same messages; only what writes the answers is different.",
-      "In your chats, Claude Code can do everything a chat can: your mail, calendar, Drive, tasks, the canvas, the live browser and the rest of Rouh's tools, with the same questions before anything is sent or bought. It can also work in your workspace's files. It runs on your Claude plan, so a chat uses the plan's allowance rather than costing per message. Anyone else's chats on Claude Code run on their own Claude plan with Claude Code's own file tools only, not Rouh's: for those, Answer with API."
+      "In your chats, Claude Code can do everything a chat can: your mail, calendar, Drive, tasks, the canvas, the live browser and the rest of Rouh's tools, with the same questions before anything is sent or bought. It can also work in your workspace's files. It runs on your Claude plan, so today a chat uses the plan's allowance rather than your key. Anyone else's chats on Claude Code run on their own Claude plan with Claude Code's own file tools only, not Rouh's: for those, Answer with API."
      ],
      "how": [
       {

@@ -526,7 +526,7 @@
 
 {% elif screen == "brain" %}
  <h2>Choose the AI <span class="rn">{{ name }}</span> thinks with</h2>
- <p class="lead">Choose a company and paste its key. One is enough.</p>{% if works %}
+ <p class="lead">Choose a company and paste its key. One is enough. The key pays per use: prepaid credit you buy from the company, and <span class="rn">{{ name }}</span> stops at a daily limit, $20 to start.</p>{% if works %}
  <p class="worked" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Your {{ works.name }} key works.</b> <span class="rn">{{ name }}</span> can think with {{ works.product }} now. Press Start talking, or add another company's key too.</span></p>{% endif %}
  {% if kept %}<p class="worked" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>{{ kept.address }}</b> is your Rouh&rsquo;s address. {{ service }} is emailing it, with the rest, to {{ kept.to }}.</span></p>{% endif %}
  <div class="tiles">
@@ -592,7 +592,7 @@
   {% csrf_token %}<input type="hidden" name="do" value="done">
   <button type="submit">Start talking</button>
  </form>{% if claude_later and keys.anthropic == 'ok' %}
- <p class="small">Have a Claude Pro or Max plan? Long jobs in Claude Code can run on it instead of your key, any time: <a href="/setup/claude">Sign in with Claude</a>.</p>{% endif %}{% endif %}
+ <p class="small">Have a Claude Pro or Max plan? Today Anthropic lets it run long work in Claude Code, such as builds, on the plan's allowance instead of your key: <a href="/setup/claude">Sign in with Claude</a>.</p>{% endif %}{% endif %}
 
 {% elif screen == "voice" %}
  <span class="opt">Optional</span>

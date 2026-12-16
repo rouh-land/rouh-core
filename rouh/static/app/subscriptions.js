@@ -139,9 +139,9 @@ function show(provider, s, pressed) {
       'Press Sign in for one that lasts a year.', 'subscription-warning'));
     else if (s.on_plan) body.append(el('p', 'Jobs use this account. To use another, sign in with it; it replaces this one.', 'subscription-muted'));
   }
-  if (s.api_key_chosen) body.append(el('p', 'Jobs are currently billed to the OpenAI API key. Sign in to use your ChatGPT plan.', 'subscription-warning'));
+  if (s.api_key_chosen) body.append(el('p', 'Jobs are on your OpenAI key, paid per use. Sign in to use your ChatGPT plan instead.', 'subscription-warning'));
   if (!s.on_plan && provider === 'claude') body.append(el('p', s.proxy ?
-    'Without a Claude plan, jobs fall back to the Anthropic key.' :
+    'Without a Claude plan, jobs use your Anthropic key, paid per use.' :
     'Without a Claude plan, jobs need an Anthropic key. No key proxy is configured.', 'subscription-muted'));
   const capacity = el('div', null, 'subscription-capacity');
   const limits = s.limits || {};

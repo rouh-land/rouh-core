@@ -84,7 +84,7 @@
  {% if failed %}
  <div class="bad" role="alert" id="failed"><p>Codex did not sign in. It said: {{ failed }}</p></div>
  {% endif %}
- <p>Rouh's Codex runs, such as the nightly code tidy-up, use your ChatGPT plan. Press the button, then approve the code on OpenAI's page. No terminal needed.</p>
+ <p>Rouh's Codex runs, such as the nightly code tidy-up, use your ChatGPT plan's allowance, as OpenAI allows today. Press the button, then approve the code on OpenAI's page. No terminal needed.</p>
  <form method="post" action="/setup/codex">
   {% csrf_token %}<input type="hidden" name="do" value="start">
   <button type="submit" id="start">{% if failed %}Try again{% else %}Sign in Codex with ChatGPT{% endif %}</button>
@@ -95,13 +95,13 @@
  <details id="key"{% if key_problem or api_key_chosen %} open{% endif %}>
   <summary>No ChatGPT plan? Use the OpenAI key instead</summary>
   {% if api_key_chosen %}
-  <p class="good">Codex runs are billed to your OpenAI API key, per use (per token).{% if not has_openai_key %} No OpenAI key is kept yet, so they cannot start until you add one below.{% endif %}</p>
+  <p class="good">Codex runs are on your OpenAI key, paid per use.{% if not has_openai_key %} No OpenAI key is kept yet, so they cannot start until you add one below.{% endif %}</p>
   <form method="post" action="/setup/codex#key">
    {% csrf_token %}<input type="hidden" name="do" value="api_key"><input type="hidden" name="on" value="0">
    <button type="submit" class="quiet">Stop using the key{% if state == "signed_in" and method != "api_key" %}; use the ChatGPT plan{% endif %}</button>
   </form>
   {% else %}
-  <p>Off. With it on, every Codex run is billed to your OpenAI API key, per use (per token), instead of a ChatGPT plan. Only you can turn it on.</p>
+  <p>Off. With it on, every Codex run is on your OpenAI key, paid per use, instead of a ChatGPT plan. Only you can turn it on.</p>
   <form method="post" action="/setup/codex#key">
    {% csrf_token %}<input type="hidden" name="do" value="api_key"><input type="hidden" name="on" value="1">
    <button type="submit" class="quiet" id="useKey">Bill Codex runs to the OpenAI key</button>

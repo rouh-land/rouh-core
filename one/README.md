@@ -309,7 +309,7 @@ whole of it; in short:
 one start "what to do" --codex --api   # this run billed to the API key
 ```
 
-In both Start boxes, the one program's and Rouh's, **Billed to** appears once
+In both Start boxes, the one program's and Rouh's, **Paid by** appears once
 Codex is picked, on the subscription by default. By voice, Rouh passes
 `billing: "api"` only when the person asks for the key by name. Every screen
 says who pays: the row's **Codex · subscription** or, in orange, **Codex · API
@@ -347,7 +347,7 @@ the same session file, the earlier conversation sent with the next request,
 and only the key on the wire. If the API refuses the carried-over
 conversation (its reasoning was written under the subscription, and whether
 the API accepts that could not be tried without real spend), the first turn
-fails, and the run asks again: **Start fresh on the API key** - a new Codex
+fails, and the run asks again: **Start fresh on the key, paid per use** - a new Codex
 session in the same checkout, told where the old conversation is - or **Leave
 it stopped**. It is never started over without that second yes.
 

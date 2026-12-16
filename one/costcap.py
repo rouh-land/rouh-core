@@ -151,8 +151,8 @@ def warning(spent: float, cap: float) -> str:
 
 def stop_why(spent: float, cap: float) -> str:
     """Why a run was stopped, said on it and to the person ("<title> <why>.")."""
-    return (f"was stopped for spending {money(spent)}, over the {money(cap)} one run may spend "
-            "(ONE_RUN_COST_MAX)")
+    return (f"was stopped at {money(spent)}: a run paid per use on your key may spend "
+            f"{money(cap)} at most (a limit, not a price)")
 
 
 class CostCap:

@@ -979,9 +979,10 @@ def _pool_for(who) -> str:
 #: on an API key alone may cost up to its own cap (ONE_RUN_COST_MAX, $50) every night with no monthly ceiling:
 #: the top reason testers, and the owners they stand for, gave for not installing. A run the owner asks for is
 #: theirs to start on a key; one nobody asked for starts only where it costs nothing by the token.
-KEY_ALONE = ("Rouh's runs are signed in with an API key, not a Claude or ChatGPT plan, so a night could cost up to "
-             "$50 on the key with no monthly limit. The nightly run waits until a plan is signed in (Anatomy, "
-             "Connections); nothing was started and nothing was spent.")
+KEY_ALONE = ("The nightly run waits: Rouh's runs are signed in with your key, paid per use, not a Claude or "
+             "ChatGPT plan. On the key each night could cost up to $50 (a limit, not a price), every night. "
+             "Sign in a plan under Settings, Connections, and the nightly run uses the plan's allowance "
+             "instead. Nothing was started and nothing was spent.")
 
 
 async def on_key_alone(agent: str) -> str:

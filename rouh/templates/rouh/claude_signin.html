@@ -72,7 +72,7 @@
  </div>
 
 {% else %}
- <p>Rouh's work is done by Claude Code. Sign it in with your Claude account, or use an Anthropic API key.</p>
+ <p>Rouh's long work, such as builds and jobs, is done by Claude Code. Sign it in with your Claude plan, and today that work uses the plan's allowance, as Anthropic allows now; that can change. Or use your Anthropic key, paid per use.</p>
  <form method="post" action="/setup/claude">
   {% csrf_token %}<input type="hidden" name="do" value="start">
   <button type="submit">Sign in with Claude</button>
@@ -83,7 +83,7 @@
  <section class="chats" id="chats" aria-labelledby="chatsTitle">
   <h3 id="chatsTitle">Rouh's own chats</h3>{% if chats_key and not chat_problem %}
   <p class="good">Rouh's chats answer with your {{ chats_key }} key.</p>{% else %}
-  <p>Your Claude account signs in Claude Code only. Rouh's own chats need an Anthropic, OpenAI or Google API key, billed by what they use. Claude Code stays on your account.</p>{% if chat_problem %}
+  <p>Your Claude account signs in Claude Code only. Rouh's own chats need an Anthropic, OpenAI or Google key, paid per use. Claude Code stays on your account.</p>{% if chat_problem %}
   <div class="bad" role="alert"><p>{{ chat_problem }}</p></div>{% endif %}
   <form method="post" action="/setup/claude#chats" class="field">
    {% csrf_token %}<input type="hidden" name="do" value="chat_key">
@@ -108,7 +108,7 @@
   </form>{% endif %}
   <form method="post" action="/setup/claude" class="field">
    {% csrf_token %}<input type="hidden" name="do" value="api_key">
-   <label for="key">Anthropic API key for Claude Code, billed by use instead of your Claude account{% if has_key %} (one is kept; a new one replaces it){% endif %}</label>
+   <label for="key">Anthropic key for Claude Code, paid per use instead of your Claude plan{% if has_key %} (one is kept; a new one replaces it){% endif %}</label>
    <input id="key" name="key" type="password" autocomplete="off" spellcheck="false" required>
    <button type="submit" class="quiet">Use this key</button>
   </form>

@@ -259,8 +259,9 @@ def chat_setup(org_id: str | None = None, cfg=None) -> dict | None:
         "head": "Chat is not set up yet",
         "said": "Rouh needs an AI service to answer you in the chat, and none is connected yet. "
                 "Everything else in Rouh still works.",
-        "cost": "Setting it up costs money: the AI company charges a little for each answer, usually "
-                "a few cents. If someone else set up Rouh for you, ask them to do this.",
+        "cost": "Setting it up costs money: a key is paid per use, a little for each answer, usually "
+                "a few cents, and Rouh stops at a daily limit. If someone else set up Rouh for you, "
+                "ask them to do this.",
         "button": "Set up chat",
         "href": setup_href(),
     }

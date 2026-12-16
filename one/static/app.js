@@ -378,10 +378,10 @@
 
   function billingWords(run) {
     if (run.engine !== "codex") return "";
-    if (!billedToKey(run)) return "Billed to the ChatGPT subscription";
+    if (!billedToKey(run)) return "On the ChatGPT plan";
     return run.billing_was === "subscription"
-      ? "Billed per token to the OpenAI API key, since the person moved it off the subscription"
-      : "Billed per token to the OpenAI API key";
+      ? "On the OpenAI key, paid per use, since the person moved it off the ChatGPT plan"
+      : "On the OpenAI key, paid per use";
   }
 
   function subline(run) {
@@ -1021,7 +1021,7 @@
         : ["Not asked", `${b.what || b.tool} ran without the program being asked first; Claude Code allowed it by itself`, "bad"];
       case "question.asked": return ["Asked you", b.text, "bad"];
       case "question.answered": return ["Answered", b.said ? `${deviceName(e.by)} chose "${b.said}"` : `${deviceName(e.by)} said ${b.answer === "yes" ? "allow" : "deny"}`, "person"];
-      case "run.billing": return ["Billing changed", `Now billed to the ${b.billing === "api" ? "OpenAI API key, per token" : "ChatGPT subscription"}${b.fresh ? ", in a fresh session" : ""}: ${b.why || ""}`, "person"];
+      case "run.billing": return ["Who pays changed", `Now on the ${b.billing === "api" ? "OpenAI key, paid per use" : "ChatGPT plan"}${b.fresh ? ", in a fresh session" : ""}: ${b.why || ""}`, "person"];
       case "codex.turn-failed": return ["Codex stopped", b.message || b.info, "bad"];
       case "codex.resume-failed": return ["Did not carry over", b.why, "bad"];
       case "codex.not-switched": return ["Not moved to the API key", b.why, "bad"];
@@ -1300,10 +1300,10 @@
     keyOption.disabled = !can;
     if (!can && $("start-billing").value === "api") $("start-billing").value = "subscription";
     $("start-billing-hint").textContent = !can
-      ? "The OpenAI API key has not reached the program here, so only the subscription can be used."
+      ? "The OpenAI key has not reached the program here, so only the ChatGPT plan can be used."
       : $("start-billing").value === "api"
-        ? "Billed per token to the OpenAI API account, for this run only. Every other run stays on the subscription."
-        : "If the subscription runs out, the run pauses and asks before anything is billed to the API key.";
+        ? "Paid per use on the OpenAI key, for this run only. Every other run stays on the ChatGPT plan."
+        : "If the plan runs out, the run pauses and asks before anything goes on the OpenAI key.";
   }
   $("start-engine").addEventListener("change", showBilling);
   $("start-billing").addEventListener("change", showBilling);

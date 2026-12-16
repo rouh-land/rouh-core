@@ -2749,7 +2749,8 @@ function costPaint(v) {
     b.classList.toggle('reached', reached);
     // Near or at a limit, the limit's own words say it all; otherwise what was spent.
     var whole = (lim.words || ('Spent today: ' + lim.said.today +
-      (lim.daily > 0 ? ' of your ' + lim.said.daily + ' daily limit' : '') + '.')) +
+      (lim.daily > 0 ? ' of your ' + lim.said.daily + ' daily limit' : '') +
+      ', paid per use on your key. Work on your Claude or ChatGPT plan is not in it.')) +
       ' Press to see what the models cost.';
     b.setAttribute('aria-label', whole);
     b.title = whole;

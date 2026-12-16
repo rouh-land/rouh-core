@@ -1056,12 +1056,12 @@ function oneRenderHead() {
   if (run.engine === 'codex') {
     var api = run.billing === 'api';
     var paid = el('span', 'one-billing' + (api ? ' api' : ''),
-      api ? 'Codex · billed per token to the OpenAI API key'
+      api ? 'Codex · on the OpenAI key, paid per use'
           : 'Codex · ChatGPT subscription');
     paid.title = api
       ? (run.billing_was === 'subscription'
-        ? 'Moved off the ChatGPT subscription onto the API key, because somebody said yes to it.'
-        : 'Started on the OpenAI API key.')
+        ? 'Moved off the ChatGPT plan onto the OpenAI key, paid per use, because somebody said yes to it.'
+        : 'Started on the OpenAI key, paid per use.')
       : "On Codex's own ChatGPT login. If that runs out, the run pauses and asks before the API key is used.";
     meta.appendChild(paid);
   }
@@ -2739,10 +2739,10 @@ function oneAgentShow() {
   pick.querySelector('option[value="api"]').disabled = !can;
   if (!can && pick.value === 'api') pick.value = 'subscription';
   $('oneStartBillingHint').textContent = !can
-    ? 'The OpenAI API key has not reached the one program, so only the subscription can be used.'
+    ? 'The OpenAI key has not reached the one program, so only the ChatGPT plan can be used.'
     : pick.value === 'api'
-      ? 'Billed per token to the OpenAI API account, for this run only. Every other run stays on the subscription.'
-      : 'If the subscription runs out, the run pauses and asks before anything is billed to the API key.';
+      ? 'Paid per use on the OpenAI key, for this run only. Every other run stays on the ChatGPT plan.'
+      : 'If the plan runs out, the run pauses and asks before anything goes on the OpenAI key.';
 }
 
 function oneFillSpaces() {
