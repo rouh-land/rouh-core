@@ -2255,9 +2255,14 @@ function boxLeave(from, to) {
 
 function sendTyped(asFork) {
   asFork = asFork === true;
+  var text = input.value.trim();
+  // "/repro colors" (or noorb, noblur, nomask, zbody, all, off): the test switches of index.html,
+  // kept on this phone across reloads, for a home-screen app that has no address bar to type #repro= in.
+  var repro = /^\/repro\s+([a-z][a-z+,\s-]*)$/i.exec(text);
+  var switches = /** @type {any} */ (window).RouhRepro;
+  if (repro && switches) { input.value = ''; growInput(); switches.set(repro[1]); return; }
   // The box is asking for a picture rather than a reply.
   if (PICS.on && !asFork) { sendPicture(); return; }
-  var text = input.value.trim();
   var files = attReady();
   // A message can be a screenshot with nothing typed under it.
   if (!text && !files.length) return;
