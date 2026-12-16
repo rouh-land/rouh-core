@@ -4449,6 +4449,11 @@ function brightWrite(key, value) {
 var BRIGHT_AT = { canvas: '', name: '', since: 0 };
 /** Opened at Rouh's plain address (the front door or a chat), so nothing was asked for beside it. */
 var BRIGHT_PLAIN = location.pathname === '/' || /^\/chat\//.test(location.pathname);
+/* Opened at a chat's own address. On a phone, which shows one pane at a time, the screen brought back
+   took the pane, and the chat the address named was behind it: Petar, 16 December 2026, a side chat's
+   link opened the Guide instead ("I lose the chat"). So there the chat stays in front, and nothing
+   is brought back over it; at a desk it comes back beside the chat as before. */
+var BRIGHT_CHAT_NAMED = /^\/chat\/./.test(location.pathname);
 var BRIGHT_BOOTED = false;
 var BRIGHT_HOUR = 3600 * 1000;
 
@@ -4460,6 +4465,7 @@ function brightBack(canvas) {
   if (!brightOn('canvas_back')) return false;
   var last = brightRead('rouh.brightLast', null);
   if (canvas || !BRIGHT_PLAIN || location.hash || !last || !last.p) return false;
+  if (BRIGHT_CHAT_NAMED && narrow()) return false;
   if (Date.now() - Number(last.at || 0) > 12 * BRIGHT_HOUR) return false;
   if (!goToAddress(String(last.p))) return false;
   BRIGHT_BACK = { p: String(last.p), at: Date.now(), told: false };

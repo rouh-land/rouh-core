@@ -2260,7 +2260,10 @@ function sendTyped(asFork) {
   // kept on this phone across reloads, for a home-screen app that has no address bar to type #repro= in.
   var repro = /^\/repro\s+([a-z][a-z+,\s-]*)$/i.exec(text);
   var switches = /** @type {any} */ (window).RouhRepro;
-  if (repro && switches) { input.value = ''; growInput(); switches.set(repro[1]); return; }
+  if (repro && switches) {
+    // Cleared the way typing would clear it, so the kept unsent words (app/first_week.js) are cleared too.
+    input.value = ''; input.dispatchEvent(new Event('input')); growInput(); switches.set(repro[1]); return;
+  }
   // The box is asking for a picture rather than a reply.
   if (PICS.on && !asFork) { sendPicture(); return; }
   var files = attReady();
