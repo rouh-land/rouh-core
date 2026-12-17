@@ -41,7 +41,7 @@ You do not have to take our word for any of it. Everything below is in this repo
 - **Who wrote this code.** `git shortlog -sn` on this repository: 1,029 of its 1,045 commits since 7 November 2026 are by Rouh, the Rouh that makes Rouh's releases, at its owner's asking or by itself at night; 3 are by a person; 13 are release stamps (17 December 2026).
 - **What it built at night, with nobody asking.** The commits named "night 52" to "night 76" are its nightly feature run, which picks the work itself from its owner's list of ideas: one commit a night, about eight small features each, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
 - **What it cannot change.** The checks every change must pass live in the protected core, [`guard/`](guard/README.md), a separate signed image the Rouh cannot edit: 15 frozen security checks, such as "somebody else's email can never send, forward or post" and "the browser never presses pay, book or submit by itself".
-- **How a change is taken back.** Each change that goes live is an undo point. Take it back on the change's run starts a short run, about three minutes, that puts the code back. Meta, Changes can put back any earlier point.
+- **How a change is taken back.** Each change that goes live is an undo point. Meta, Changes can put back any earlier point, and Rouh starts again on it.
 
 ## Three plain answers
 
@@ -59,7 +59,7 @@ You talk to it or type; it answers out loud and puts anything worth reading on a
 
 ## Install
 
-Pick the machine it will run on. Both ways are free and need no account.
+Pick the machine it will run on. Installing is free and needs no account; setup then makes a free rouh.land account by email (a Connected Rouh).
 Have an Anthropic or OpenAI API key with credit ready first (see below); getting one takes about ten minutes if you have none.
 On Linux, clean servers went from the command below to Rouh's first answer in six to eight minutes, setup typed in by hand; it downloads about 2 GB, so a line slower than about 40 Mbit/s takes longer.
 
@@ -88,10 +88,10 @@ Setup asks one question first.
 - **Connected Rouh** (recommended): you make a free rouh.land account with your email.
   Your Rouh gets its own address, `https://<its name>.rouh.is`, which works from your phone anywhere, behind any router, with no port opened.
   It can share pages privately and join the Gene Pool (where Rouhs share abilities).
-- **Independent Rouh**: no account anywhere. Your data stays on your machine.
-  See the limits below before you choose it.
+- **Independent Rouh** (coming soon; it cannot be chosen yet): no account anywhere. Your data stays on your machine.
+  See the limits below.
 
-Both are free, and an Independent Rouh can be connected later.
+Both are free. Until the Independent Rouh opens, setup makes a Connected one.
 
 ## What you need, and what it doesn't do yet
 
