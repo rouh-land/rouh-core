@@ -7,14 +7,14 @@ Tell it what you wish it did, like "chase my late invoices", and it sets that up
 When it needs a skill it does not have, it writes that into its own code.
 
 Every change it makes to itself is tested before it goes live, listed for you to see, and can be taken back.
-It drafts; you send. Anything that sends, publishes or deletes in your name waits for your yes.
+You decide how free it is: on Ask first, anything it sends, shares or runs in your name waits for your yes. Spending past your limit, deleting for good and giving anyone access always wait for you.
 
 Free and open source under the Apache License 2.0 (`LICENSE`, `NOTICE`). Self-hosted, in Docker: your data stays on your machine, and only what a request needs goes to the AI company you choose.
 
-**In one minute:** a Mac app, or `curl -fsSL https://rouh.land/install.sh | sh` on Linux ([install](#install)); Windows soon.
+**In one minute:** a Mac app, or `curl -fsSL https://rouh.land/install.sh | sh` on Linux ([install](#install)), or [hosted for you](https://rouh.land/hosted/); not on Windows itself yet.
 $0 for Rouh; you bring an Anthropic or OpenAI key, and can add a model of your own (Ollama, LM Studio, vLLM) after setup.
 The key is prepaid; answers stop at a limit you set ($20 a day to start), and on a key alone each build stops at $50.
-The nightly run that builds new features by itself builds on its own only on a Claude or ChatGPT plan: on an API key alone the scheduled night waits, so it never costs by the token unasked (in Rouh's code since 2 December; new installs get it with the next signed release). You can turn it off, or change its time, on its own page.
+The nightly run that builds new features by itself builds on its own only on a Claude or ChatGPT plan: on an API key alone the scheduled night waits, so it never costs by the token unasked (in every release since 9 December). You can turn it off, or change its time, on its own page.
 Docs: [rouh.land/docs](https://rouh.land/docs/).
 
 ## What really happened, on our test install (1 December 2026)
@@ -38,14 +38,14 @@ Alex Morgan is a made-up owner; the install, the builds, the numbers and the cos
 You do not have to take our word for any of it. Everything below is in this repository.
 
 - **One change, line by line.** On 25 November its owner said a video on a page would not play. Rouh found why, changed 5 files (212 lines added, 10 taken out), proved it in a real browser, and shipped it: commit [`67f47e40`](https://github.com/rouh-land/rouh-core/commit/67f47e40). Its message is the job's own report. [rouh.land/docs/changes](https://rouh.land/docs/changes/) walks through it step by step.
-- **Who wrote this code.** `git shortlog -sn` on this repository: 570 of its 577 commits since 7 November 2026 are by Rouh, the Rouh that makes Rouh's releases, at its owner's asking or by itself at night; 3 are by a person; 4 are release stamps.
-- **What it built at night, with nobody asking.** The commits named "night 52" to "night 61" are its nightly feature run, which picks the work itself from its owner's list of ideas: one commit a night, about eight small features each, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
+- **Who wrote this code.** `git shortlog -sn` on this repository: 1,029 of its 1,045 commits since 7 November 2026 are by Rouh, the Rouh that makes Rouh's releases, at its owner's asking or by itself at night; 3 are by a person; 13 are release stamps (17 December 2026).
+- **What it built at night, with nobody asking.** The commits named "night 52" to "night 76" are its nightly feature run, which picks the work itself from its owner's list of ideas: one commit a night, about eight small features each, each behind its own switch, such as "a key in your message is caught before it is sent" (night 61, [`4e4bf5f3`](https://github.com/rouh-land/rouh-core/commit/4e4bf5f3)). [CHANGELOG.md](CHANGELOG.md) lists every release, written by itself.
 - **What it cannot change.** The checks every change must pass live in the protected core, [`guard/`](guard/README.md), a separate signed image the Rouh cannot edit: 15 frozen security checks, such as "somebody else's email can never send, forward or post" and "the browser never presses pay, book or submit by itself".
 - **How a change is taken back.** Each change that goes live is an undo point. Take it back on the change's run starts a short run, about three minutes, that puts the code back. Meta, Changes can put back any earlier point.
 
 ## Three plain answers
 
-- **Which computer?** A Mac, or Linux (a small rented server from about $10 a month works, opened from any browser or phone). It runs as a few Docker containers on your own hardware ([deploy/stack/compose.yml](deploy/stack/compose.yml)); nothing is hosted for you. Windows: the installer is built and waits to be signed, so: soon.
+- **Which computer?** A Mac, or Linux (a small rented server from about $10 a month works, opened from any browser or phone). It runs as a few Docker containers on your own hardware ([deploy/stack/compose.yml](deploy/stack/compose.yml)); or [we host one for you](https://rouh.land/hosted/) on a server of its own, from EUR 88 a month. Windows: not yet; an installer exists but has not been tested on a real Windows computer or signed. A Windows laptop opens a Rouh running elsewhere in its browser.
 - **What does it cost?** Rouh itself is $0. Its thinking comes from Anthropic or OpenAI, paid to them: a key for quick answers, prepaid (you buy about $20 of credit and nothing more is charged unless you top it up; a busy first day on our test install cost $7.24), and, recommended, a Claude or ChatGPT plan, on which building new features today uses the plan's allowance rather than your key (Anthropic's and OpenAI's rule today, which can change). Chats, briefs and other answers stop at a daily and monthly limit ($20 a day and $300 a month to start, [rouh/spending_limit.py](rouh/spending_limit.py)); build runs are not in it: on a key alone each build stops at $50 ([one/costcap.py](one/costcap.py)); on our test install they cost $1 to $14 each.
 - **Your data, and your clients' data?** It stays on your own computer or server. Only what a request needs goes to the AI company you chose, under your key. rouh.land never sees it. Rouh sends no telemetry, analytics or crash reports anywhere.
 
@@ -61,7 +61,7 @@ You talk to it or type; it answers out loud and puts anything worth reading on a
 
 Pick the machine it will run on. Both ways are free and need no account.
 Have an Anthropic or OpenAI API key with credit ready first (see below); getting one takes about ten minutes if you have none.
-On Linux, clean servers went from the command below to Rouh's first answer in six to eight minutes, setup typed in by hand; it downloads about 1.6 GB, so a line slower than about 40 Mbit/s takes longer.
+On Linux, clean servers went from the command below to Rouh's first answer in six to eight minutes, setup typed in by hand; it downloads about 2 GB, so a line slower than about 40 Mbit/s takes longer.
 
 **On a Mac** (Apple silicon or Intel, macOS 14 or newer, 8 GB memory, 40 GB free):
 download Rouh for Mac from [rouh.land/start](https://rouh.land/start/), drag it into Applications, open it and press **Set up Rouh**.
@@ -79,7 +79,7 @@ Run it as a normal user with sudo, not as root.
 It says what it will install before it changes anything, installs Docker if it is missing, checks Rouh's release against its signature, starts it, and then sets Rouh up right there in the terminal.
 The whole guide, with every `rouh` command, updates, backups and reaching it from a phone: [deploy/container/INSTALL-LINUX.md](deploy/container/INSTALL-LINUX.md).
 
-**Windows**: soon. The installer is built and waits to be signed.
+**Windows**: not yet. An installer exists but has not been tested on a real Windows computer or signed. Until then, run Rouh on a Mac, on Linux or [hosted](https://rouh.land/hosted/), and open it from your Windows browser.
 
 ### Connected or Independent
 
@@ -111,14 +111,14 @@ Read this before you install. It is the honest list.
   Setup itself still checks one cloud key for the chat's first answers.
 - **For voice: an ElevenLabs key.** Rouh hears and speaks through ElevenLabs.
   Without it, Rouh works fully by typing.
-- **Your own machine, kept on.** Rouh is not a hosted service: it runs where you installed it, and when that machine is off, Rouh is off.
+- **Your own machine, kept on.** Rouh runs where you installed it, and when that machine is off, Rouh is off. A [hosted Rouh](https://rouh.land/hosted/) is the same Rouh on a rented server of its own, kept on for you, from EUR 88 a month.
 
 **It reaches you through:** its own web page (desk and phone), Telegram, Slack, Discord, Signal, WhatsApp, iMessage (through a Mac, `docs/imessage.md`), a phone number of its own that answers calls and takes messages (Twilio first, being proved; `docs/phone-calls.md`), and email through your Google account (Gmail, plus Calendar, Drive and Contacts).
 
 **It does not do yet:**
 
-- **Windows.** Soon: the installer is built and waits to be signed. Mac and Linux today.
-- **A hosted version.** There is no "sign up and use it in the browser" Rouh. You run your own.
+- **Windows.** Not yet: an installer exists but has not been tested on a real Windows computer or signed. Mac, Linux and hosted today.
+- **Free hosting.** None. You run your own, or pay for a [hosted Rouh](https://rouh.land/hosted/) (from EUR 88 a month); either way you bring your own AI key.
 
 **What an Independent Rouh still reads from rouh.land.**
 It has no account and sends nothing about you, but it downloads, like every Rouh, with nothing of yours in the request:
@@ -155,7 +155,7 @@ A Rouh changes its own program, screens and connections included: it writes the 
 - **The conversation and the canvas.** You talk or type in the conversation; tables, charts, pages and pictures go on the canvas beside it.
 - **Jobs.** Anything longer than an answer becomes a job: Claude Code or Codex in a checkout of its own, which reports back when it is done. Work is kept as tasks and steps in your own workspace, a git repository separate from this code.
 - **Memory.** Synapse keeps your tasks, files, chats, contacts and the mail and calendar you connect, and finds them by meaning.
-- **It drafts; you send.** Anything that sends, publishes, shares or deletes in your name waits for your yes. It pays for nothing, with one exception you choose: with a payment card in its vault, the nightly build may pay up to $100 a night for a service a new feature needs.
+- **You decide how free it is.** A new Rouh acts when you ask (Unrestricted) until you choose Ask first in Settings, Behaviour, Permissions; then anything that sends, publishes, shares or runs in your name waits for your yes. Spending past your limit, deleting for good and giving anyone access always wait. It pays for nothing, with one exception you choose: with a payment card in its vault, the nightly build may pay up to $100 a night for a service a new feature needs.
 - **It changes itself.** Ask for a new ability and Rouh writes it into its own code as a gene. Every change passes the protected core's checks (`guard/`), which Rouh cannot edit, and every change can be taken back.
 - **Models are settings, not code.** Which model answers each use is set on the Models page, from the model standard published on rouh.land.
 
