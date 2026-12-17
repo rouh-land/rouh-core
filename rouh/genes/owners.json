@@ -596,6 +596,7 @@
     "rouh/people.py",
     "rouh/models/memory.py",
     "rouh/web/synapse.py",
+    "rouh/memory_lab.py",
     "rouh/web/people.py",
     "rouh/static/synapse.*",
     "rouh/static/personlinks.*",

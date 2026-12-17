@@ -905,7 +905,9 @@ async def _synapse_nightly_ready() -> None:
             who = tenancy.identity_of(row["user_id"])
             if who is None or str(who.org_id) != str(row["org_id"]):
                 continue
-            improvements.backfill(row["org_id"], row["user_id"])
+            from . import memory_lab
+            if memory_lab.allowed(str(row["org_id"])):
+                improvements.backfill(row["org_id"], row["user_id"])
             if nightly.ensure(who) is not None:
                 made += 1
             # The nightly dream at 01:00, paused until the evaluation gate turns it on (D86).

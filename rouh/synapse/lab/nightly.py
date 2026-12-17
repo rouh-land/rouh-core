@@ -50,12 +50,20 @@ def ensure(who) -> Any | None:
     A row the owner paused or moved stays as they left it; a deleted one is made again, since it is Rouh's own job
     and pausing is how it is stopped. Only for a person with a Synapse Master, and not made while
     the nightly try is off here (`rouh/lean.py`): a row already there stays, and skips when due."""
-    from ... import clock, lean, reminders
+    from ... import clock, lean, memory_lab, reminders
     from .. import db, master
 
     if not db.ready() or not master.of(str(who.org_id), str(who.user_id)):
         return None
     got = reminders.server_row(who, JOB)
+    if not memory_lab.allowed(str(who.org_id)):
+        # The memory lab is the Creator Rouh's alone (Petar, 17 December 2026): on any other Rouh the row
+        # made before is taken off Clockwork, and none is made.
+        if got is not None and memory_lab.surely_not(str(who.org_id)):
+            reminders._mine(who).filter(id=got.id).delete()
+            log.info("the nightly Synapse run's row %s is taken off %s: the memory lab is the Creator Rouh's",
+                     got.id, who.org_id)
+        return None
     if got is not None or not lean.runs("synapse_nightly", str(who.org_id)):
         return got
     with clock.person(who):

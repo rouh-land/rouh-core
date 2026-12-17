@@ -241,6 +241,27 @@ def _who() -> tuple[str, str] | None:
     return (str(who.org_id), str(who.user_id)) if who else None
 
 
+_lab_seen: dict[tuple, tuple[float, bool]] = {}
+
+
+def lab_here() -> bool:
+    """Whether this turn's person has the memory lab: the Creator Rouh's owner (`rouh/memory_lab.py`).
+    Looked up at most every 30 s."""
+    from types import SimpleNamespace
+
+    from .. import memory_lab
+
+    who = _who()
+    if not who:
+        return False
+    seen = _lab_seen.get(who)
+    if seen and time.time() - seen[0] < 30:
+        return seen[1]
+    got = memory_lab.allowed_for(SimpleNamespace(org_id=who[0], user_id=who[1]))
+    _lab_seen[who] = (time.time(), got)
+    return got
+
+
 def master_for_turn() -> dict | None:
     """The master dataset of the person this turn is for, or None (looked up at most every 30 s)."""
     from . import master
@@ -406,6 +427,10 @@ GEN_SCHEMA = {
 def generate(args, emit=None):
     from . import ai
     from datetime import datetime, timedelta, timezone
+
+    if not lab_here():
+        from .. import memory_lab
+        return memory_lab.SAID
 
     ds, why = _ds_or_say(args)
     if not ds:
@@ -774,6 +799,9 @@ def settings(args, emit=None):
 
 
 def eval_tool(args, emit=None):
+    if not lab_here():
+        from .. import memory_lab
+        return memory_lab.SAID
     ds, why = _ds_or_say(args)
     if not ds:
         return why
@@ -1052,7 +1080,16 @@ def improvements_tool(args, emit=None):
     who = _who()
     if not who:
         return "Nobody is signed in for this turn, so there are no attempts to read."
+    if not lab_here():
+        from .. import memory_lab
+        return memory_lab.SAID
     return improvements.tool(who[0], who[1], args or {})
+
+
+def _lab_tools() -> tuple[str, ...]:
+    from .. import memory_lab
+
+    return memory_lab.TOOLS
 
 
 #: All a reader limited to some of the person's silos may use: reading, kept to those silos.
@@ -1066,6 +1103,8 @@ def visible(name: str) -> bool:
     if not name.startswith(PREFIX):
         return True
     if _limit() is not None and name not in LIMITED:
+        return False
+    if name in _lab_tools() and not lab_here():
         return False
     if current() is not None:
         return True

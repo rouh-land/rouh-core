@@ -1039,8 +1039,24 @@
       add(card, title, d.about ? el('p', 'syn-ds-about', d.about) : null, counts, filling, actions);
       grid.appendChild(card);
     });
-    if (!(h.datasets || []).length) grid.appendChild(el('p', 'syn-note', 'No datasets yet. Make one below, or add an example.'));
+    // Without the memory lab (only on the Creator Rouh, `rouh/memory_lab.py`) Synapse is the person's memory
+    // alone: no made-up datasets, no examples, no Improvements.
+    var lab = h.lab !== false;
+    if (!(h.datasets || []).length) grid.appendChild(el('p', 'syn-note', lab ? 'No datasets yet. Make one below, or add an example.'
+      : 'Your memory is made the first time you chat with Rouh.'));
     sets.appendChild(grid);
+    if (lab) labTools(sets);
+
+    var peopleCard = homePeople(h.people || {});
+    var mailCard = homeMail(h.mail || {});
+    var calendarCard = homeCalendar(h.calendar || {});
+    var meetingsCard = homeMeetings(h.meetings || {});
+    var improveCard = lab ? homeImprovements(h.improvements || {}) : null;
+    renderHomeRest(body, wrap, sets, improveCard, peopleCard, mailCard, calendarCard, meetingsCard, h);
+  }
+
+  function labTools(sets) {
+    var h = S.home;
 
     var form = el('div', 'syn-newds');
     var nameIn = el('input', 'syn-in'); nameIn.placeholder = 'Name of the new dataset'; nameIn.setAttribute('aria-label', 'Name of the new dataset');
@@ -1066,12 +1082,9 @@
       }, x.about), 'a-syn-example'));
     });
     sets.appendChild(ex);
+  }
 
-    var peopleCard = homePeople(h.people || {});
-    var mailCard = homeMail(h.mail || {});
-    var calendarCard = homeCalendar(h.calendar || {});
-    var meetingsCard = homeMeetings(h.meetings || {});
-    var improveCard = homeImprovements(h.improvements || {});
+  function renderHomeRest(body, wrap, sets, improveCard, peopleCard, mailCard, calendarCard, meetingsCard, h) {
     var kindsCard = kindsView(h.kinds || []);
 
     var models = el('section', 'syn-card');

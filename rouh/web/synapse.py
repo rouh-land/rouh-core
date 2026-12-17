@@ -94,6 +94,12 @@ async def api(request: HttpRequest, rest: str = ""):
     try:
         if not parts or parts == ["home"]:
             return answer(await asyncio.to_thread(_home, person), headers=NO_STORE)
+        lab = await asyncio.to_thread(_lab, person)
+        if not lab and (parts in (["datasets"], ["examples"]) and request.method == "POST"
+                        or parts[:1] == ["improvements"]):
+            # The memory lab is the Creator Rouh's alone (`rouh/memory_lab.py`).
+            from rouh import memory_lab
+            return refuse(memory_lab.SAID, 403)
         if parts == ["datasets"] and request.method == "POST":
             got = body_of(request)
             from rouh.synapse import datasets
@@ -132,13 +138,21 @@ async def api(request: HttpRequest, rest: str = ""):
         if parts[0] == "ds" and len(parts) >= 2:
             from rouh.synapse import datasets
             ds = await asyncio.to_thread(datasets.mine, parts[1], person)
-            if ds is None:
+            if ds is None or not (lab or ds.get("master")):
+                # Without the lab, a person's Synapse is their memory, Master, and nothing made up beside it.
                 return refuse("There is no such dataset.", 404)
             return await _dataset(request, ds, parts[2:])
     except Exception as exc:  # noqa: BLE001
         log.exception("Synapse's API failed on %s", rest)
         return refuse(f"That did not work: {type(exc).__name__}: {exc}", 500)
     return refuse("There is nothing at that address.", 404)
+
+
+def _lab(person) -> bool:
+    """Whether this person has the memory lab: on the Creator Rouh, its owner (`rouh/memory_lab.py`)."""
+    from rouh import memory_lab
+
+    return memory_lab.allowed_for(person)
 
 
 def _chat(person, dataset: str, active: str) -> dict:
@@ -207,17 +221,22 @@ def _home(person) -> dict:
     from rouh.synapse import ai, datasets, kinds, numbers, seeds, worker
 
     worker.start()
-    seeds.seed_on_first_visit(person)
+    lab = _lab(person)
+    if lab:
+        # The example datasets are made up to experiment on: the memory lab's (`rouh/memory_lab.py`).
+        seeds.seed_on_first_visit(person)
     status = ai.decisions_status(str(person.org_id))
+    sets = datasets.listing(person)
     return {
-        "datasets": datasets.listing(person),
+        "lab": lab,
+        "datasets": sets if lab else [d for d in sets if d.get("master")],
         "people": _people_home(person),
         "mail": _mail_home(person),
         "calendar": _calendar_home(person),
         "meetings": _meetings_home(person),
-        "improvements": _improvements_home(person),
+        "improvements": _improvements_home(person) if lab else {},
         "kinds": kinds.catalogue(),
-        "examples": seeds.examples(),
+        "examples": seeds.examples() if lab else [],
         "settings": numbers.catalogue({}),
         "backends": {
             "openai_key": ai.have_key(),

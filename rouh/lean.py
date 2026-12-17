@@ -56,8 +56,8 @@ PRESET_SAID = {"installed": "Installed", "developer": "Developer", "creator": "C
 PRESET_ABOUT = {
     "installed": "Every new install: the nightly feature run on, the creator's other night jobs and test tools off, "
                  "records kept for a while.",
-    "developer": "Someone who builds Rouh: test tools, the nightly feature run and Synapse's nightly try on, "
-                 "records kept longer.",
+    "developer": "Someone who builds Rouh: test tools and the nightly feature run on, records kept longer. "
+                 "The memory lab stays the Creator Rouh's.",
     "creator": "The Rouh that makes Rouh's releases: everything on and every record kept.",
 }
 #: The days a kept record offers, besides its preset's own value (a value set another way, 1 to
@@ -581,10 +581,25 @@ def choice(item_id: str, org_id=None) -> dict:
             row = None
         if row is not None and row.mode in item.modes:
             value = {"mode": row.mode, "days": row.days, "from": "yours", "by": row.by or ""}
+    if item_id in _lab_jobs() and name not in _lab_roles():
+        # The memory lab's jobs are the Creator Rouh's alone (`rouh/memory_lab.py`), whatever was chosen.
+        value = {"mode": "off", "days": None, "from": "creator", "by": ""}
     _keep(key, value)
     with _lock:
         _last[(org, item_id)] = value["mode"]
     return value
+
+
+def _lab_jobs() -> tuple[str, ...]:
+    from . import memory_lab
+
+    return memory_lab.JOBS
+
+
+def _lab_roles() -> tuple[str, ...]:
+    from . import memory_lab
+
+    return memory_lab.ROLES
 
 
 def refresh(org_id=None) -> None:
@@ -638,6 +653,10 @@ def runs(item_id: str, org_id=None) -> bool:
 def require(item_id: str, org_id=None) -> None:
     """Off, with the words to say, when the job is off here."""
     if not runs(item_id, org_id):
+        if item_id in _lab_jobs() and choice(item_id, org_id)["from"] == "creator":
+            from . import memory_lab
+
+            raise Off(memory_lab.SAID)
         raise Off(f"{BY_ID[item_id].name} is off on this Rouh. Turn it on in Anatomy, Meta, "
                   "What Rouh keeps and runs.")
 
@@ -668,6 +687,11 @@ def keeps(item_id: str, org_id=None) -> bool:
 
 def skipped_line(item_id: str) -> str:
     """What a scheduled row says it did when its job is off."""
+    if item_id in _lab_jobs():
+        from . import memory_lab
+
+        if not memory_lab.allowed():
+            return memory_lab.SKIPPED
     return f"skipped: {BY_ID[item_id].name} is off in Anatomy, Meta, What Rouh keeps and runs"
 
 
@@ -1161,6 +1185,10 @@ def set_choice(item_id: str, mode_: str, days=None, *, by: str, org_id=None, con
     org = _org(org_id)
     if preset(org) is None:
         raise Refused("Rouh cannot tell yet which kind of Rouh this is, so nothing can be changed. Try again in a minute.")
+    if item_id in _lab_jobs() and preset(org) not in _lab_roles():
+        from . import memory_lab
+
+        raise Refused(memory_lab.SAID)
     mode_, days = _clean_value(item, mode_, days)
     held = ""
     if _removes(item):
@@ -1750,6 +1778,8 @@ def page(org_id=None, *, look: bool = True) -> dict:
     rows = []
     sizes: dict[str, int] = {}
     for item in ITEMS:
+        if item.id in _lab_jobs() and name not in _lab_roles():
+            continue  # the memory lab's, shown only where it can run (`rouh/memory_lab.py`)
         value = choice(item.id, org)
         base = preset_value(item.id, name)
         size, size_said, shares = _size_of(item, sizes) if item.kind == "record" else (None, "", "")

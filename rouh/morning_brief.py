@@ -1753,9 +1753,11 @@ def _report_since(who, today: date) -> float:
 
 def _synapse_report(who, since: float) -> dict | None:
     """Last night's Synapse attempt in one plain paragraph, or why there was none. None where there is no loop."""
-    from . import reminders
+    from . import memory_lab, reminders
     from .synapse import db as synapse_db, improvements, nightly
 
+    if not memory_lab.allowed_for(who):
+        return None  # the memory lab's nights are the Creator Rouh's alone (`rouh/memory_lab.py`)
     if not synapse_db.ready() or not improvements.ready():
         return None
     org, user = str(who.org_id), str(who.user_id)
