@@ -12662,15 +12662,17 @@ body.cot-open { overflow: hidden; }
   }
 }
 
-/* A fork's cross on a phone is in the top row, between the dots and the canvas glyph, where the brief of
-   19 November 2026 put it: the second row is the chip's alone. It is fixed to the window as the head is,
+/* A fork's cross on a phone is in the top row, after the dots, at the right-hand edge (the brief of
+   19 November 2026 put it in the top row): the second row is the chip's alone. It is fixed to the window as the head is,
    and the head's row ends one circle sooner to make room for it. Only the chat being talked in has one up
    there; a copy beside it is closed from its own chat once slid in. */
 @media (max-width: 640px) {
   .col-chat.stripped:has(#chatTabs[hidden]) .chat-self > .fork-x {
     position: fixed; z-index: 9;
     top: calc(var(--screen-top, 0px) + env(safe-area-inset-top, 0px) + var(--top-air));
-    right: calc(var(--sb-pad) + var(--top-chip) + var(--top-gap));
+    /* In the corner itself since 17 December 2026: the canvas glyph it stood beside is gone from the top
+       (the switch at the foot of the screen took its place), and Petar drew the row reaching the edge. */
+    right: var(--sb-pad);
     box-shadow: none;
     background: color-mix(in srgb, var(--panel-2) 86%, transparent);
     -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -12678,7 +12680,7 @@ body.cot-open { overflow: hidden; }
   .col-chat.stripped:has(#chatTabs[hidden]) .fork-pane > .fork-x { display: none; }
   .col-chat.stripped:has(#chatTabs[hidden]):has(.chat-self > .fork-x) .crumb,
   .col-chat.stripped:has(#chatTabs[hidden]):has(.chat-self > .fork-x) .crumb:has(#chatMenuBtn[hidden]) {
-    right: calc(var(--sb-pad) + (var(--top-chip) + var(--top-gap)) * 2);
+    right: calc(var(--sb-pad) + var(--top-chip) + var(--top-gap));
   }
   /* With the cross gone from the second row, the chip's button reaches to the card's edge. */
   .col-chat.stripped .chat-self:has(> .fork-x) .reading-strip { max-width: calc(100% - 16px); }

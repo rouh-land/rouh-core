@@ -183,10 +183,18 @@ function chatIsTask() {
 function chatsBackPaint() {
   var back = $('chatsBack');
   if (!back) return;
-  var chat = chatById(CHATS.active);
-  var root = FORKS.strip.length > 1 ? chatById(FORKS.strip[0].id) || FORKS.strip[0] : null;
-  if (root && !chatOfTask(root) && FORKS.strip[0].task) root = FORKS.strip[0];
-  back.hidden = chatOfTask(chat) || (!!chat && !!chat.fork_of && chatOfTask(root));
+  var mine = chatOfTask(chatById(CHATS.active));
+  // A sub-chat is a task's when any chat of its strip is, itself included: one that came off General and
+  // was filed in a task is that task's too (Petar's screenshot of 17 December 2026, a task's chat whose
+  // parent strip is General). The strip's own rows carry `task` from the server, so this holds before the
+  // lists have the parent's row.
+  for (var i = 0; !mine && FORKS.strip.length > 1 && i < FORKS.strip.length; i++) {
+    mine = chatOfTask(FORKS.strip[i]) || chatOfTask(chatById(FORKS.strip[i].id));
+  }
+  // And a sub-chat opened on a task, whatever its parent: "If we are on a task, and this is a chat related
+  // to a task" (Petar, with a task's sub-chat whose parent strip was General).
+  if (!mine && FORKS.strip.length > 1 && tasksViewing()) mine = true;
+  back.hidden = mine;
 }
 
 /** @param {any} chat */
