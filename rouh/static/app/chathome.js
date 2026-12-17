@@ -8,9 +8,11 @@
  * chat with what is typed and attached in it (`listSend`, app/controls.js). The bar at the foot, the menu
  * and the content side are the page's as always, because nothing covers them.
  *
- * Each row: the chat's name and its state ("needs you" in yellow, "working", "done" in green), then its
- * 📁 task, or "not filed", with the first line of its last message after it. A chat's sub-chats are folded
- * under it with their count ("↳ 12 sub-chats"), and open with one press. General is named General.
+ * Each chat is one card, all alike: a bar down its left in its project's colour, then its name and its
+ * state ("needs you" in yellow, "working", "done" in green) or time; its 📁 task, or "not filed", with how
+ * many sub-chats it has at the far right; and the first line of its last message. A chat with sub-chats
+ * has a chevron on its bar: the bar folds and unfolds them, as a notice's strip does, and the rest of the
+ * card opens the chat. Unfolded, the sub-chats are the same cards, a step in. General is named General.
  *
  * Read from `GET /api/chathome` (`rouh/chathome.py`) while the list is on the screen, and again when the
  * chats change (`rouh:chats`, from `applyChats`), never in the background (`rouh/background_guard.py`).
@@ -88,26 +90,67 @@ function chFiled(c) {
   return ((num ? num + ' ' : '') + (c.task_title || '')).trim() || 'a task';
 }
 
-/** One row of the list. @param {any} c @param {boolean} sub */
-function chRow(c, sub) {
-  var b = el('button', 'chm-row' + (sub ? ' chm-sub' : ''));
-  b.type = 'button';
-  b.setAttribute('role', 'listitem');
-  b.setAttribute('data-chat', c.id);
-  if (sub) b.appendChild(el('span', 'chm-hook'));
-  var main = el('span', 'chm-main');
-  var top = el('span', 'chm-top');
+/** The colour of a chat's bar, as a task's mark draws it (`taskMark`, app/chats.js): a name of the
+    palette or a hex; '' for none. @param {string} cc */
+function chColour(cc) {
+  if (!cc) return '';
+  return /^#[0-9a-f]{6}$/i.test(cc) ? cc : 'var(--cat-' + cc + ')';
+}
+
+/** One chat, a card like every other (Petar, 17 December 2026: "Every line is different size, look,
+    etc. ... so much neater, because they are all the same"): the bar down its left in the colour of its
+    project, with the chevron that folds its sub-chats when it has any; then three lines, always three:
+    the name with its state or time; its 📁 task or "not filed" with how many sub-chats it has at the far
+    right; and the first line of its last message. The bar and its chevron fold and unfold, as a notice's
+    strip does; the rest of the card opens the chat.
+    A sub-chat filed in nothing of its own is in its parent's task, and says that one.
+    @param {any} c @param {number} depth @param {number} subs @param {any} [up] its parent */
+function chRow(c, depth, subs, up) {
+  var card = el('div', 'chm-card' + (depth ? ' chm-sub' : ''));
+  card.setAttribute('role', 'listitem');
+  card.setAttribute('data-chat', c.id);
+  if (depth) card.style.setProperty('--depth', String(Math.min(depth, 3)));
+  var cc = chColour(String(c.color || ''));
+  if (cc) card.style.setProperty('--cc', cc);
   // The chat every Rouh begins with is General, whatever it was titled (Petar: "That must be the general
   // chat, but it is not labeled so").
   var title = c.general ? 'General' : (c.title || 'New chat');
+  var open = !!CH.open[c.id];
+  var side;
+  if (subs) {
+    side = el('button', 'chm-side');
+    side.type = 'button';
+    side.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var says = (open ? 'Fold the ' : 'Show the ') + subs + (subs === 1 ? ' sub-chat of ' : ' sub-chats of ') + title;
+    side.setAttribute('aria-label', says);
+    side.title = says;
+    var chev = el('span', 'chm-chev');
+    chev.setAttribute('aria-hidden', 'true');
+    chev.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"' +
+      ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6.5l5 5 5-5M7 12.5l5 5 5-5"/></svg>';
+    side.appendChild(chev);
+    side.addEventListener('click', function () {
+      CH.open[c.id] = !CH.open[c.id];
+      chPaint();
+      var again = /** @type {HTMLElement | null} */ (document.querySelector('#chomeList .chm-card[data-chat="' + c.id + '"] .chm-side'));
+      if (again) again.focus({ preventScroll: true });
+    });
+  } else {
+    side = el('span', 'chm-side');
+    side.setAttribute('aria-hidden', 'true');
+  }
+  card.appendChild(side);
+  var b = el('button', 'chm-row');
+  b.type = 'button';
+  var top = el('span', 'chm-top');
   top.appendChild(el('span', 'chm-title', title));
   var state = (CHATS && CHATS.answering && CHATS.answering.indexOf(c.id) >= 0 && !c.state) ? 'working' : c.state;
   if (state) top.appendChild(el('span', 'chm-state chm-s-' + state, CH_WORDS[state] || state));
   else top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
-  main.appendChild(top);
-  // Its task, or "not filed", and then how its last message begins.
+  b.appendChild(top);
+  // Its task, or "not filed", any job running for it, and at the far right how many sub-chats it has.
   var line = el('span', 'chm-line');
-  var filed = chFiled(c);
+  var filed = chFiled(c) || (up ? chFiled(up) : '');
   if (filed) {
     var tag = el('span', 'chm-tag', '📁 ' + filed);
     tag.title = 'Filed in task ' + filed;
@@ -119,30 +162,17 @@ function chRow(c, sub) {
   }
   if (c.jobs && c.jobs.n) {
     var since = c.jobs.since && CH.data ? CH.data.now - c.jobs.since : 0;
-    line.appendChild(el('span', 'chm-tag chm-job',
+    line.appendChild(el('span', 'chm-job',
       c.jobs.n + (c.jobs.n === 1 ? ' job' : ' jobs') + (since > 0 ? ' · ' + chSpan(since) : '')));
   }
-  if (c.last) line.appendChild(el('span', 'chm-last', (c.last_role === 'user' ? 'You: ' : '') + c.last));
-  if (line.firstChild) main.appendChild(line);
-  b.appendChild(main);
+  if (subs) line.appendChild(el('span', 'chm-count', subs + (subs === 1 ? ' sub-chat' : ' sub-chats')));
+  b.appendChild(line);
+  // How its last message begins, on a line of its own.
+  var last = c.last ? (c.last_role === 'user' ? 'You: ' : '') + c.last : 'Nothing said yet';
+  b.appendChild(el('span', 'chm-last' + (c.last ? '' : ' is-none'), last));
   b.addEventListener('click', function () { chOpen(c.id); });
-  return b;
-}
-
-/** The fold under a chat with sub-chats: "↳ 12 sub-chats", and "Fold the sub-chats" once open.
-    @param {string} id @param {number} n */
-function chFold(id, n) {
-  var open = !!CH.open[id];
-  var b = el('button', 'chm-fold');
-  b.type = 'button';
-  b.setAttribute('aria-expanded', open ? 'true' : 'false');
-  b.appendChild(el('span', 'chm-hook'));
-  b.appendChild(el('span', '', open ? 'Fold the ' + n + ' sub-chats' : n + (n === 1 ? ' sub-chat' : ' sub-chats')));
-  b.addEventListener('click', function () {
-    CH.open[id] = !CH.open[id];
-    chPaint();
-  });
-  return b;
+  card.appendChild(b);
+  return card;
 }
 
 function chPaint() {
@@ -151,18 +181,25 @@ function chPaint() {
   var rows = d.chats || [], kids = /** @type {Record<string, any[]>} */ ({}), ids = {};
   rows.forEach(function (/** @type {any} */ c) { ids[c.id] = true; });
   rows.forEach(function (/** @type {any} */ c) {
-    if (c.parent && ids[c.parent]) (kids[c.parent] = kids[c.parent] || []).push(c);
+    if (c.parent && ids[c.parent] && c.parent !== c.id) (kids[c.parent] = kids[c.parent] || []).push(c);
   });
   list.textContent = '';
+  /** A chat and, unfolded, its sub-chats and theirs, each a card a step further in.
+      @param {HTMLElement} into @param {any} c @param {number} depth @param {Record<string, boolean>} seen
+      @param {any} [up] */
+  function put(into, c, depth, seen, up) {
+    if (seen[c.id]) return;
+    seen[c.id] = true;
+    var mine = kids[c.id] || [];
+    into.appendChild(chRow(c, depth, mine.length, up));
+    // Its own task, or the one it is in through its parent.
+    var through = (chFiled(c) || !up) ? c : up;
+    if (mine.length && CH.open[c.id]) mine.forEach(function (k) { put(into, k, depth + 1, seen, through); });
+  }
   rows.forEach(function (/** @type {any} */ c) {
     if (c.parent && ids[c.parent]) return;
     var group = el('div', 'chm-group');
-    group.appendChild(chRow(c, false));
-    var mine = kids[c.id] || [];
-    if (mine.length) {
-      group.appendChild(chFold(c.id, mine.length));
-      if (CH.open[c.id]) mine.forEach(function (k) { group.appendChild(chRow(k, true)); });
-    }
+    put(group, c, 0, {});
     list.appendChild(group);
   });
   if (!rows.length) {

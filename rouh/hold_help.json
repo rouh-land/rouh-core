@@ -1021,7 +1021,7 @@
     ".chm-row"
    ],
    "name": "A chat",
-   "say": "Opens this chat where you left it. The row says whether Rouh is working, needs you or is done, the task it is filed in after the folder (or not filed), how its last message begins, and any job running for it.",
+   "say": "Opens this chat where you left it. The card says whether Rouh is working, needs you or is done; the task it is filed in after the folder (or not filed) and how many sub-chats it has; and, on its own line, how its last message begins. The bar on its left is in the colour of its project.",
    "guide": [
     "chat-threads"
    ],
@@ -1034,15 +1034,15 @@
   },
   "c1-chats-more-subs": {
    "at": [
-    ".chm-fold"
+    "button.chm-side"
    ],
    "name": "Sub-chats",
-   "say": "Unfolds the sub-chats that branched off the chat above, each with its own row, and folds them again on a second press. The count says how many there are.",
+   "say": "Unfolds the sub-chats of this chat, each a card of its own a step in, and folds them again on a second press. The chevron on the coloured bar is the press; the rest of the card opens the chat itself.",
    "guide": [
     "chat-threads"
    ],
    "area": "chat",
-   "where": "under a chat in Chats",
+   "where": "on the bar of a chat in Chats",
    "first": {
     "say": "Shows the sub-chats of this chat. Press again to fold them away."
    }

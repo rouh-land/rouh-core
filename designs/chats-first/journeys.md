@@ -26,3 +26,13 @@ Petar's nine points replace parts of the above: the Needs you strip is gone (jou
 5. **Find a chat by its words.** Starts: Chats. Question: "where is that chat?" Data: Search, open on Chats. Action: tap the magnifier, type. Target: 1 tap, results are chats.
 
 Must-keep items these touch: the orb circle and its menu; the bar at the foot; the composer and its keyboard behaviour; Incognito; every chat reachable; sub-chats; filing; Search.
+
+## 17 December 2026, the rows made alike (small change, no critic loop)
+
+Petar, on his iPhone, comparing the list with the old "Continued in sub-chat" marks: "This looks messy to me. Every line is different size, look, etc. ... so much neater, because they are all the same." The coloured bar down each card's left is his own ask ("consider using the color of the chat ... The old design had it"), so the guide's rule against left-border cards gives way to it here.
+
+1. **Scan the list at a glance.** Starts: Chats. Question: "what are my chats, and which is which?" Data: one card per chat, every card the same size and look: the bar in the project's colour; line 1 the name and state (needs you yellow, done green) or time; line 2 📁 task or "not filed", with "N sub-chats" at the far right; line 3 the first line of the last message, plain words. Action: none. Target: 0 taps, 3 s a row; every card the same height.
+2. **Unfold a chat's sub-chats.** Starts: Chats. Question: "what side chats does this have?" Data: the chevron on the card's bar, "N sub-chats" on line 2. Action: tap the bar or its chevron. Target: 1 tap to unfold, 1 to fold; the sub-chats are the same cards a step in; the chat does not open.
+3. **Open a chat.** Starts: Chats. Question: "take me into that chat." Data: the card. Action: tap anywhere on the card but its bar. Target: 1 tap, 2 s.
+
+Must-keep items these touch: every chat reachable; sub-chats; filing; the states; the composer below the list.

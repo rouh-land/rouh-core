@@ -416,10 +416,14 @@ def all_chats(*, limit: int = 300) -> list[dict]:
     if counted:
         rows = rows[:limit]
     said = st.message_counts()
-    tasks = {t.id: t for t in st.list_tasks(limit=limit * 2)}
     links = st.refs(objects.OWNS)
     owners = {(link.dst_type, link.dst_id): (link.src_type, link.src_id)
               for link in links}
+    # The tasks that own these chats, read by id: the most recent few hundred tasks once stood in for
+    # them, and a chat filed in an older task then said it was filed in nothing.
+    owning_tasks = {owners[("chat", row.id)][1] for row in rows
+                    if owners.get(("chat", row.id), ("", ""))[0] == "task"}
+    tasks = st.get_tasks(sorted(owning_tasks)) if owning_tasks else {}
     # Each task's own conversation: the oldest chat it owns, which is the one
     # `_chat_of` answers with. The links come oldest first.
     threads: dict[str, str] = {}

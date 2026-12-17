@@ -14,8 +14,8 @@ nothing hidden and nothing moving (designs/chats-first/).
   the list for being filed. Each carries `last`, its last line, and `jobs`, the jobs started from it
   that are still going (how many, and since when), and `state`: `needs` when something of it waits on
   the person, `working` while a job of it runs, `done` when its last job finished in the last day, or
-  "". The page adds the chats being answered this instant (`answering` on `chats`), which are working
-  too.
+  "". `color` is its project's colour (a sub-chat's parent's when it has none). The page adds the
+  chats being answered this instant (`answering` on `chats`), which are working too.
 
 What waits on the person is no section of its own (Petar, 17 December 2026: "Needs you definitely
 shouldn't exist as a section ... a chat that needs me, can have a yellow tag"): it is only each chat's
@@ -171,6 +171,32 @@ def _decisions(who, chat_of_run: dict[str, str]) -> tuple[list[dict], int]:
     return out, len(out)
 
 
+def _colours(rows: list[dict]) -> None:
+    """Each chat's colour, as its task's or project's mark has it everywhere else: the colour of the
+    nearest project above the task it is filed in, or above the project it sits in (`project_colors`),
+    a name of the palette or a hex; a sub-chat with none of its own takes its parent's (Petar, 17
+    December 2026: "consider using the color of the chat, which I believe usually comes from the project
+    color"). "" for a chat in nothing coloured. One read of the tree for them all."""
+    from . import conversations
+    from .objectindex import _Tree, project_colors
+
+    st = conversations.store()
+    tree = _Tree(st)
+    colours = project_colors(tree, st.colors())
+    for r in rows:
+        colour, up, depth = "", r.get("task_id") or r.get("folder_id") or "", 0
+        while up and depth < 24:
+            if up in colours:
+                colour = colours[up]
+                break
+            up, depth = tree.owner.get(up), depth + 1
+        r["color"] = colour
+    by_id = {r["id"]: r for r in rows}
+    for r in rows:
+        if not r["color"] and r.get("parent") in by_id:
+            r["color"] = by_id[r["parent"]].get("color", "")
+
+
 def read(who) -> dict:
     """The whole of the Chats screen (the module's own words say what each part is)."""
     from . import conversations
@@ -194,6 +220,12 @@ def read(who) -> dict:
     for r in rows:
         r.setdefault("parent", "")
         r["general"] = r["id"] == conversations.GENERAL
+    try:
+        _colours(rows)
+    except Exception:  # noqa: BLE001
+        log.exception("the colours could not be read for the home")
+        for r in rows:
+            r.setdefault("color", "")
     try:
         lines = _last_lines(ids)
     except Exception:  # noqa: BLE001
