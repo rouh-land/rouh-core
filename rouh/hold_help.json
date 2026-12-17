@@ -28388,6 +28388,45 @@
    "first": {
     "say": "Opens your phone's Send to with a message asking whoever set up Rouh to set up chat. You pick who it goes to."
    }
+  },
+  "nav-back": {
+   "at": [
+    "#bbBack",
+    "#navBack"
+   ],
+   "name": "Back",
+   "say": "Goes back to the screen you were on before this one: a chat, a task, a page, Active or your search, scrolled to where you left it. Hold it to see the last screens you opened, each by its name, and press one to jump straight there. At a desk Alt+Left and your mouse's back button do the same. It is dim when there is nothing before this screen yet.",
+   "guide": [
+    "chat-phone"
+   ],
+   "area": "top",
+   "where": "at the left end of the bar at the foot of a phone, and at the left of the top of the screen at a desk"
+  },
+  "nav-fwd": {
+   "at": [
+    "#bbFwd",
+    "#navFwd"
+   ],
+   "name": "Forward",
+   "say": "After you have gone back, goes forward again to the screen you came back from. Hold it to see every screen ahead and jump to one. At a desk Alt+Right and your mouse's forward button do the same. It stays in its place, dim, when there is nothing ahead.",
+   "guide": [
+    "chat-phone"
+   ],
+   "area": "top",
+   "where": "at the right end of the bar at the foot of a phone, and beside Back at the top left at a desk"
+  },
+  "nav-list-row": {
+   "at": [
+    ".nav-list-row"
+   ],
+   "name": "A screen you opened",
+   "own_name": true,
+   "say": "One of the screens you opened in this tab, by its name, with what kind of screen it is. Press it to go straight back (or forward) to it, scrolled where you left it; the screens in between stay in your history.",
+   "area": "top",
+   "where": "in the list a held Back or Forward opens",
+   "guide": [
+    "chat-phone"
+   ]
   }
  },
  "aside": {

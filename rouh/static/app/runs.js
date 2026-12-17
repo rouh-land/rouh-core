@@ -8351,7 +8351,8 @@ function canvasMessage(m) {
 $('tasksView').addEventListener('keydown', function (e) {
   if (!tasksViewing() || e.defaultPrevented || e.ctrlKey) return;
   if (e.key === 'Escape') { e.preventDefault(); tasksUp(); return; }
-  if (e.key === 'Backspace' || (e.key === 'ArrowLeft' && (e.altKey || e.metaKey))) {
+  // Alt+Left is Back through the history now (app/address.js, `navKey`), which takes it first.
+  if (e.key === 'Backspace' || (e.key === 'ArrowLeft' && e.metaKey)) {
     e.preventDefault();
     tasksUp();
     return;

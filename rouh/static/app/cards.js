@@ -31,7 +31,7 @@ import { ASK, askDelete, askFromPage, briefClose, briefViewing, BROWSE_ROOT, bro
   tasksFrame, tasksUp, tasksViewing } from 'app/runs.js';
 import { chatById, chatIsTask, CHATS, openChat } from 'app/chats.js';
 import { findShow } from 'app/search.js';
-import { ADDR, ADDR_BROWSER, addrAsk, addrOnCanvas, addrRead, addrTouch } from 'app/address.js';
+import { ADDR, ADDR_BROWSER, addrAsk, addrOnCanvas, addrRead, addrTouch, navGo } from 'app/address.js';
 import { canvasIsWanted, canvasShown, chatIsWanted, growInput, input, narrow, paintPaneButton, pane, sendTyped,
   setPane } from 'app/controls.js';
 import { attSize, editorOpen } from 'app/attachments.js';
@@ -5646,6 +5646,12 @@ window.addEventListener('message', function (e) {
   // check below for which frame this was.
   if ((m.key === 'k' || m.key === 'K') && (m.meta || m.ctrl)) {
     findShow(true);
+    return;
+  }
+  // Alt+Left and Alt+Right are Back and Forward, through the one history (Petar, 17 December 2026),
+  // from inside any page in a frame as from Rouh's own page (app/address.js, `navKey`).
+  if ((m.key === 'ArrowLeft' || m.key === 'ArrowRight') && m.alt && !m.meta && !m.ctrl) {
+    navGo(m.key === 'ArrowLeft' ? -1 : 1);
     return;
   }
   // Escape and Back belong to the tasks in the canvas, and to nothing else

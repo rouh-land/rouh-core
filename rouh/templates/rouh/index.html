@@ -576,12 +576,31 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
        So the menu and the orb are the one circle again (`orbMenuButton` in app/orb.js), floating just above the
        text box, which stands on this bar. Under 900 px only: at a desk both panes are on the screen and there is
        nothing to switch. designs/bottom-bar-signposts/. {% endcomment %}
-  <div id="bottomBar" class="bbar" role="toolbar" aria-label="The chat, or what is open">
+  {% comment %} Back and Forward at its two ends (Petar, 17 December 2026: "back is to the left of chat, and
+       forward is on the very right, to the right of the content tab"), each on the side it points to, with
+       curved arrows so they are never taken for the side rails' chat arrows. Forward stays, dimmed, when
+       there is nothing ahead, so the switch never changes width. Held, either lists the screens that way
+       (app/bottombar.js, the history in app/address.js). {% endcomment %}
+  <div id="bottomBar" class="bbar" role="toolbar" aria-label="Back, the chat or what is open, and Forward">
+    <button id="bbBack" class="bbar-nav nav-back" type="button" aria-label="Back" title="Back" aria-disabled="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <div id="bbSwitch" class="bbar-switch" role="group" aria-label="The chat, or what is open">
       <button id="bbChat" class="bbar-side" type="button" aria-pressed="true"><span>Chats</span></button>
       <button id="bbOpen" class="bbar-side" type="button" aria-pressed="false"
               aria-label="Show what is open: Your work"><span id="bbOpenName">Your work</span></button>
     </div>
+    <button id="bbFwd" class="bbar-nav nav-fwd" type="button" aria-label="Forward" title="Forward" aria-disabled="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  </div>
+
+  {% comment %} The same two at a desk, at the left end of the head of whichever pane is leftmost (moved
+       there by app/bottombar.js), with Alt+Left and Alt+Right and a mouse's side buttons. And the list a
+       held (or right-pressed) Back or Forward opens: the last screens that way, each by its name. {% endcomment %}
+  <div id="navPair" class="nav-pair" role="group" aria-label="Back and Forward" hidden>
+    <button id="navBack" class="nav-btn nav-back" type="button" aria-label="Back" title="Back (Alt+Left). Hold for the screens before" aria-disabled="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button id="navFwd" class="nav-btn nav-fwd" type="button" aria-label="Forward" title="Forward (Alt+Right)" aria-disabled="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M18 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  </div>
+  <div id="navList" class="nav-list" role="dialog" aria-modal="false" aria-labelledby="navListHead" hidden>
+    <p id="navListHead" class="nav-list-head">Screens before</p>
+    <ol id="navListRows" class="nav-list-rows"></ol>
   </div>
 
   {% comment %} The two panels, at a desk: each hides itself from its own head, and

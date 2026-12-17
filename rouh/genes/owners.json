@@ -936,6 +936,22 @@
     "rouh/web/addresses.py"
    ]
   },
+  "back-forward": {
+   "name": "Back and Forward",
+   "what": "Back and Forward through the screens opened in this tab: the ends of the phone's bottom bar and the top left of the desk, a held Back listing the last screens by name, Alt+Left and Alt+Right, the mouse's side buttons, and a swipe from the left edge in the phone's home screen app, each screen coming back where it was scrolled to.",
+   "files": [
+    "rouh/static/app/address.js",
+    "rouh/static/app/bottombar.js",
+    "rouh/static/app/cards.js",
+    "rouh/static/app/hold_help.js",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app/runs.js",
+    "rouh/static/app.css",
+    "rouh/templates/rouh/index.html",
+    "rouh/hold_help.json",
+    "rouh/pages.py"
+   ]
+  },
   "self-link-resolution": {
    "name": "Self-link resolution",
    "what": "Rouh recognizes links to its own pages and reads them directly as the signed-in person instead of fetching them over the web.",

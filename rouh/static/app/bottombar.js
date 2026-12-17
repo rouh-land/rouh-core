@@ -18,10 +18,18 @@
  * Under 900 px only (app.css, `.bbar`): at a desk both panes are on the screen side by side and there is
  * nothing to switch. While the keyboard is up the bar steps aside, so the text box sits on the keyboard.
  * designs/bottom-bar-signposts/ has the design.
+ *
+ * Back and Forward (Petar, 17 December 2026) stand at the bar's two ends, Back before Chats and Forward
+ * after what is open; at a desk the same two stand at the left end of the leftmost pane's head
+ * (`navPlace`). Both move through the one history of the address (app/address.js, "Back and Forward"),
+ * which is the browser's own, so Alt+Left and Alt+Right, a mouse's side buttons and the browser's Back
+ * all agree with them. Held (or pressed with the right button), either lists the last screens that way,
+ * each by its name, to jump straight to one. On the phone's home screen app, where no browser swipes
+ * back, a swipe in from the left edge goes back, unless that edge already opens the menu (`edge_swipe`).
  */
 import { $ } from 'app/helpers.js';
-import { setPane, typingHere } from 'app/controls.js';
-import { addrFolder, addrName } from 'app/address.js';
+import { narrow, SB, setPane, typingHere } from 'app/controls.js';
+import { addrFolder, addrName, navCan, navGo, navList } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
 import { chShow } from 'app/chathome.js';
 import { pageChatShow } from 'app/chats.js';
@@ -125,4 +133,230 @@ function bbKeyboard() {
   bbPaint();
 }());
 
-export { bbOpenName, bbPaint };
+/* ---------- Back and Forward ---------- */
+
+/** The four buttons: the bar's two ends on a phone, the pair at a desk. */
+function navButtons() {
+  return [['bbBack', -1], ['bbFwd', 1], ['navBack', -1], ['navFwd', 1]].map(function (b) {
+    return { el: $(/** @type {string} */ (b[0])), way: /** @type {number} */ (b[1]) };
+  }).filter(function (b) { return !!b.el; });
+}
+
+function navPaint() {
+  navButtons().forEach(function (b) {
+    var can = navCan(b.way);
+    var next = navList(b.way)[0];
+    var word = b.way < 0 ? 'Back' : 'Forward';
+    b.el.setAttribute('aria-disabled', can ? 'false' : 'true');
+    var label = can && next ? word + ' to ' + String(next.n).slice(0, 60) : (b.way < 0 ? 'Back: nothing before this yet' : 'Forward: nothing ahead');
+    b.el.setAttribute('aria-label', label);
+    b.el.title = label + (narrow() ? '' : (b.way < 0 ? ' (Alt+Left)' : ' (Alt+Right)')) + (can ? '. Hold for the list' : '');
+  });
+}
+
+/* The list a held button opens. */
+var NAVL = { open: false, way: -1, from: /** @type {HTMLElement | null} */ (null) };
+
+/** @param {number} way @param {HTMLElement} from */
+function navListOpen(way, from) {
+  var box = $('navList'), rows = $('navListRows'), head = $('navListHead');
+  if (!box || !rows || !head) return;
+  var list = navList(way);
+  if (!list.length) return;
+  head.textContent = way < 0 ? 'Back to' : 'Forward to';
+  rows.textContent = '';
+  list.forEach(function (it) {
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'nav-list-row';
+    var name = document.createElement('span');
+    name.className = 'nav-list-name';
+    name.textContent = it.n;
+    var kind = document.createElement('span');
+    kind.className = 'nav-list-kind';
+    var said = navKind(it.p);
+    kind.textContent = said;
+    b.appendChild(name);
+    // "Guide" beside "Guide" says nothing twice.
+    if (said.toLowerCase() !== String(it.n).toLowerCase()) b.appendChild(kind);
+    b.setAttribute('aria-label', (way < 0 ? 'Back to ' : 'Forward to ') + it.n
+      + (said.toLowerCase() !== String(it.n).toLowerCase() ? ', ' + said.toLowerCase() : ''));
+    b.addEventListener('click', function () { navListClose(false); navGo(it.delta); });
+    li.appendChild(b);
+    rows.appendChild(li);
+  });
+  box.hidden = false;
+  NAVL.open = true;
+  NAVL.way = way;
+  NAVL.from = from;
+  // Beside the button it came from: over the bar on a phone, under the pair at a desk.
+  var r = from.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+  var w = Math.min(340, vw - 16);
+  box.style.width = w + 'px';
+  var left = way < 0 ? r.left : r.right - w;
+  box.style.left = Math.max(8, Math.min(vw - w - 8, left)) + 'px';
+  if (r.top > vh / 2) { box.style.top = ''; box.style.bottom = Math.round(vh - r.top + 6) + 'px'; }
+  else { box.style.bottom = ''; box.style.top = Math.round(r.bottom + 6) + 'px'; }
+  var first = /** @type {HTMLElement | null} */ (rows.querySelector('button'));
+  if (first) first.focus({ preventScroll: true });
+}
+
+/** @param {boolean} refocus */
+function navListClose(refocus) {
+  var box = $('navList');
+  if (!box || !NAVL.open) return;
+  box.hidden = true;
+  NAVL.open = false;
+  if (refocus && NAVL.from) NAVL.from.focus({ preventScroll: true });
+}
+
+/** What kind of screen an address is, in a word, beside its name in the list. @param {string} p */
+function navKind(p) {
+  var seg = String(p || '').split('?')[0].split('/')[1] || '';
+  var KINDS = /** @type {Record<string, string>} */ ({ chat: 'Chat', task: 'Task', project: 'Project', run: 'Run',
+    artifact: 'Card', tasks: 'Your work', settings: 'Settings', guide: 'Guide', search: 'Search', live: 'Active',
+    memory: 'Rules', synapse: 'Synapse', evolution: 'Evolution', decisions: 'Decisions', actions: 'Actions' });
+  return KINDS[seg] || (seg ? seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ') : 'Chats');
+}
+
+/** A few words beside a button for a moment. @param {HTMLElement} btn @param {string} words */
+function navHint(btn, words) {
+  var old = document.querySelector('.nav-hint');
+  if (old) old.remove();
+  var tip = document.createElement('div');
+  tip.className = 'nav-hint';
+  tip.setAttribute('role', 'status');
+  tip.textContent = words;
+  document.body.appendChild(tip);
+  var r = btn.getBoundingClientRect(), w = tip.offsetWidth, vw = window.innerWidth;
+  tip.style.left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  if (r.top > window.innerHeight / 2) tip.style.bottom = Math.round(window.innerHeight - r.top + 6) + 'px';
+  else tip.style.top = Math.round(r.bottom + 6) + 'px';
+  window.setTimeout(function () { tip.remove(); }, 1800);
+}
+
+/* A press goes one screen; a hold (half a second) or a right press opens the list. */
+/** @param {HTMLElement} btn @param {number} way */
+function navWire(btn, way) {
+  var timer = 0, held = false;
+  btn.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    held = false;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(function () {
+      held = true;
+      if (navCan(way)) navListOpen(way, btn);
+    }, 500);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) {
+    btn.addEventListener(k, function () { window.clearTimeout(timer); });
+  });
+  btn.addEventListener('click', function (e) {
+    if (held) { held = false; e.preventDefault(); return; }
+    if (NAVL.open) navListClose(false);
+    // A dimmed one pressed says why it does nothing, beside itself, for a moment.
+    if (!navGo(way)) navHint(btn, way < 0 ? 'Nothing to go back to yet' : 'Nothing ahead: go back first');
+  });
+  btn.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    if (NAVL.open && NAVL.from === btn) return;
+    if (navCan(way)) navListOpen(way, btn);
+  });
+}
+
+/* At a desk: the pair at the start of the head of whichever pane is leftmost. */
+function navHead() {
+  // The pane at the top left of what is really on the screen (a pane laid out under another is not),
+  // past the menu when it stands open at the left.
+  var pane = null;
+  for (var x = 24; x < Math.min(window.innerWidth, 900) && !pane; x += 48) {
+    var at = document.elementFromPoint(x, 30);
+    pane = at ? at.closest('#chatCol, #canvasPanel') : null;
+  }
+  if (!pane) return null;
+  var canvas = $('canvasPanel');
+  if (pane.id === 'chatCol') {
+    var lift = $('chatHeadLift');
+    if (lift && !lift.hidden) return lift;
+    return /** @type {HTMLElement | null} */ (document.querySelector('#chatSelf .panel-transcript > .crumb'));
+  }
+  var bar = $('canvasBar');
+  if (bar && !bar.hidden) return bar;
+  var layers = canvas ? canvas.querySelectorAll('.canvas-layer') : [];
+  for (var i = layers.length - 1; i >= 0; i--) {
+    var layer = /** @type {HTMLElement} */ (layers[i]);
+    if (layer.hidden || !layer.getClientRects().length) continue;
+    var h = /** @type {HTMLElement | null} */ (layer.querySelector('.run-head'));
+    if (h && h.getClientRects().length) return h;
+  }
+  return canvas;
+}
+
+function navPlace() {
+  var pair = $('navPair');
+  if (!pair) return;
+  if (narrow()) { if (!pair.hidden) pair.hidden = true; return; }
+  var head = navHead();
+  if (!head) { pair.hidden = true; return; }
+  var floating = head.id === 'canvasPanel';
+  pair.classList.toggle('nav-pair-float', floating);
+  if (pair.parentElement !== head || head.firstElementChild !== pair) head.insertBefore(pair, head.firstChild);
+  if (pair.hidden) pair.hidden = false;
+}
+
+/** The left edge of the phone's home screen app swipes back: no browser is there to do it. */
+function navEdgeSwipes() {
+  var nav = /** @type {any} */ (navigator);
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+  var app = nav.standalone === true || /RouhMobile\//.test(navigator.userAgent || '');
+  if (!ios || !app) return false;
+  // The menu's own edge swipe (`edge_swipe`, rouh/first_easy.py) has the left edge when it is on.
+  try {
+    var node = document.getElementById('rouhFirstEasy');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    if (Array.isArray(got.on) && got.on.indexOf('edge_swipe') >= 0) return false;
+  } catch (err) {}
+  return true;
+}
+
+(function () {
+  navButtons().forEach(function (b) { navWire(b.el, b.way); });
+  document.addEventListener('rouh:nav', navPaint);
+  document.addEventListener('rouh:nav', function () { window.setTimeout(navPlace, 0); });
+  document.addEventListener('rouh:bbar', function () { window.setTimeout(navPlace, 0); });
+  window.addEventListener('resize', function () { navPlace(); navListClose(false); });
+  // The heads are drawn again as screens open and close; the pair follows the one on the left.
+  window.setInterval(function () { if (!document.hidden) navPlace(); }, 800);
+  document.addEventListener('keydown', function (e) {
+    // Alt+Left and Alt+Right are the history's own (app/address.js, `navKey`).
+    if (NAVL.open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); navListClose(true); }
+  }, true);
+  document.addEventListener('pointerdown', function (e) {
+    if (!NAVL.open) return;
+    var t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest('#navList')) return;
+    if (t && NAVL.from && NAVL.from.contains(t)) return;
+    navListClose(false);
+  }, true);
+  if (navEdgeSwipes()) {
+    var edge = /** @type {{x: number, y: number} | null} */ (null);
+    window.addEventListener('touchstart', function (e) {
+      edge = null;
+      if (e.touches.length !== 1 || !narrow() || SB.open || document.querySelector('dialog[open]')) return;
+      var t = e.touches[0];
+      if (t.clientX <= 20) edge = { x: t.clientX, y: t.clientY };
+    }, { capture: true, passive: true });
+    window.addEventListener('touchend', function (e) {
+      var f = edge;
+      edge = null;
+      if (!f || !e.changedTouches.length) return;
+      var t = e.changedTouches[0], dx = t.clientX - f.x, dy = Math.abs(t.clientY - f.y);
+      if (dx > 70 && dy < dx * 0.5) navGo(-1);
+    }, { capture: true, passive: true });
+  }
+  navPaint();
+  navPlace();
+}());
+
+export { bbOpenName, bbPaint, navPaint };

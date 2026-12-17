@@ -974,8 +974,10 @@ function addrShow() {
   if (want !== here) {
     try {
       var overDrawer = drawerEntryTaken();
-      if (ADDR.settled && !ADDR.replace && !overDrawer && !handshake) history.pushState(null, '', want);
-      else history.replaceState(null, '', want);
+      // Each entry carries its place in this tab's trail (`NAV`, below). The drawer's entry the new
+      // address takes over sits one past the screen under it, so that write is a step forward too.
+      if (ADDR.settled && !ADDR.replace && !overDrawer && !handshake && !navTraveling()) history.pushState(navStep(want), '', want);
+      else history.replaceState(overDrawer ? navStep(want) : navStay(want), '', want);
     } catch (err) { return; }
   }
   ADDR.at = want;
@@ -990,12 +992,313 @@ function addrShow() {
     else if (ADDR.half !== want) { ADDR.thread = ''; ADDR.half = ''; }
   }
   document.title = addrTitle();
+  navNamed(want);
   // The bar at the foot of a phone names what is open (app/bottombar.js).
   document.dispatchEvent(new CustomEvent('rouh:bbar'));
   var shownTo = ADDR_SHOWN || [];
   for (var h = 0; h < shownTo.length; h++) {
     try { shownTo[h](want, addrOnCanvas(), addrName()); } catch (err) {}
   }
+}
+
+/* ---------------------------------------------------------------- Back and Forward
+
+   Petar, 17 December 2026: "I constantly switch between different things - pages, chats, etc. ... because
+   I am juggling so many things, I feel like I sometimes need back button. And accordingly forward
+   button." The history above already holds one entry for every screen the person moves to, and only
+   for that (a scroll, a menu, a sheet or a message sent writes no address), so Back and Forward are
+   that history and nothing else: the buttons (app/bottombar.js), Alt+Left and Alt+Right, a mouse's side
+   buttons, a phone's swipe and the browser's own Back all move through the same entries, and the
+   page goes where the address then names (`popstate`, above).
+
+   What the browser does not tell a page is where in that history the tab stands, what each entry was
+   called or how far down it was read. So each entry Rouh writes carries its place in its state (`rn`),
+   and this tab keeps the rest beside it, in the tab's own storage (it is the tab's history, so another
+   tab has its own): the address, the name the tab had, when it was last on the screen, and where each
+   of its scrolling parts stood, read only from the person's own scrolling, so a screen being drawn
+   anew never writes over where they were. Back to an entry scrolls its parts back there. A screen's
+   own "Back to <name>" in its head (`screen_back`, app/new_here.js) reads the entry before from here
+   and goes there the same way, so there is one history, never two. */
+var NAV_KEY = 'rouh.navTrail';
+/** How many entries behind the one on the screen are kept, and how many the held Back lists. */
+var NAV_KEEP = 60;
+var NAV_SHOWN = 15;
+/** @typedef {{p: string, n: string, at: number, s: Record<string, number>, pane?: string}} NavEntry */
+/** @type {{cur: number, top: number, list: Record<string, NavEntry>}} */
+var NAV = navLoad();
+
+function navLoad() {
+  var st = history.state;
+  // A new tab, or a page opened from a link or a bookmark: its own history starts here.
+  if (!st || typeof st.rn !== 'number') return { cur: 0, top: 0, list: {} };
+  try {
+    var got = JSON.parse(sessionStorage.getItem(NAV_KEY) || 'null');
+    if (got && got.list && typeof got.top === 'number') { got.cur = st.rn; return got; }
+  } catch (err) {}
+  return { cur: st.rn, top: st.rn, list: {} };
+}
+
+function navSave() {
+  try { sessionStorage.setItem(NAV_KEY, JSON.stringify(NAV)); } catch (err) {}
+}
+var navSaveTimer = 0;
+function navSaveSoon() {
+  if (navSaveTimer) return;
+  navSaveTimer = window.setTimeout(function () { navSaveTimer = 0; navSave(); }, 400);
+}
+
+/** The state of a new entry, one step on from the screen: what was ahead of it is gone, as in the browser.
+    @param {string} want */
+function navStep(want) {
+  var i = NAV.cur + 1;
+  Object.keys(NAV.list).forEach(function (k) { if (+k >= i || +k < i - NAV_KEEP) delete NAV.list[k]; });
+  NAV.cur = i;
+  NAV.top = i;
+  NAV.list[i] = { p: want, n: '', at: Date.now(), s: {}, pane: navPaneNow() };
+  navSave();
+  return { rn: i };
+}
+
+/** The state of the entry on the screen, written over with a new address: the same place in the trail.
+    @param {string} want */
+function navStay(want) {
+  var st = history.state;
+  var i = st && typeof st.rn === 'number' ? st.rn : NAV.cur;
+  NAV.cur = i;
+  var was = NAV.list[i];
+  NAV.list[i] = { p: want, n: was ? was.n : '', at: Date.now(), s: was ? was.s : {}, pane: was ? was.pane : navPaneNow() };
+  navSave();
+  return Object.assign({}, st && typeof st === 'object' && !st.rouhDrawer ? st : {}, { rn: i });
+}
+
+/** An entry's name: what is open on the canvas ("The rail", "Morning brief", "Guide"), else what the tab
+    is called ("Rouh launch positioning"). The tab names a task's chat beside any page by the task, so
+    the canvas goes first. */
+function navTitle() {
+  var place = '';
+  try { place = addrOnCanvas() ? addrName() : ''; } catch (err) { place = ''; }
+  if (place) return place;
+  // "Chats | The rail" is the list of chats beside the task: the screen is the task.
+  var t = String(document.title || '').replace(/\s+-\s+Rouh$/, '').replace(/^Chats \| /, '').trim();
+  return t || 'Rouh';
+}
+
+/** The address is settled and the tab named: the entry on the screen takes both.
+    @param {string} want */
+function navNamed(want) {
+  var st = history.state;
+  // An entry written by something else here without its place (the front door's, a reload on the
+  // drawer's) is given the place the trail says the tab is at.
+  if (!st || st.rn !== NAV.cur) {
+    if (st && st.rouhDrawer) return;
+    try { history.replaceState(Object.assign({}, st && typeof st === 'object' ? st : {}, { rn: NAV.cur }), '', location.href); } catch (err) {}
+  }
+  var e = NAV.list[NAV.cur] || (NAV.list[NAV.cur] = { p: want, n: '', at: 0, s: {} });
+  e.p = want;
+  e.n = navTitle();
+  e.at = Date.now();
+  navSave();
+  navTell();
+}
+
+/* Back or Forward happened, from anywhere: the tab is now at that entry, and its parts scroll back to
+   where they were read to. */
+function navArrived() {
+  var st = history.state;
+  if (!st || typeof st.rn !== 'number') return;
+  NAV_TRAVEL = { at: Date.now(), input: NAV_INPUT };
+  NAV.cur = st.rn;
+  if (st.rn > NAV.top) NAV.top = st.rn;
+  navSave();
+  navTell();
+  var e = NAV.list[st.rn];
+  if (e) navRestore(e.s || {}, e.pane || '');
+}
+
+/* On a phone one side shows at a time, the chat or what is open, and which is not in the address. An
+   entry keeps the side the person was looking at, so Back to a page read beside a chat shows the page,
+   not the chat the address also names. */
+function navPaneNow() {
+  var app = $('app');
+  return (app && app.getAttribute('data-pane')) || '';
+}
+if (window.MutationObserver && $('app')) {
+  new MutationObserver(function () {
+    // While a screen reached by Back is settling, the side is the entry's, not a new choice.
+    if (navTraveling()) return;
+    var e = NAV.list[NAV.cur];
+    if (e && navPaneNow()) { e.pane = navPaneNow(); navSaveSoon(); }
+  }).observe(/** @type {HTMLElement} */ ($('app')), { attributes: true, attributeFilter: ['data-pane'] });
+}
+
+/* A screen reached by Back or Forward often settles in more than one write (the page, then the chat
+   beside it). Each is the same entry being arrived at, never a step on, until the person presses, types
+   or scrolls something themselves: a step written then would take away every screen ahead. */
+var NAV_TRAVEL = { at: 0, input: -1 };
+function navTraveling() { return Date.now() - NAV_TRAVEL.at < 2500 && NAV_INPUT === NAV_TRAVEL.input; }
+
+function navTell() { document.dispatchEvent(new CustomEvent('rouh:nav')); }
+
+/* An entry by the same name as the one beside it is the same screen settling (the Guide's front, then
+   its path), not a screen of its own: Back and Forward pass over it, and the list names it once. */
+
+/** How many entries away the next screen is, back (-1) or forward (1), or 0 when there is none.
+    @param {number} dir */
+function navNext(dir) {
+  var way = dir < 0 ? -1 : 1, here = NAV.list[NAV.cur], name = here ? here.n : '';
+  for (var d = way; Math.abs(d) <= NAV_KEEP; d += way) {
+    var e = NAV.list[NAV.cur + d];
+    if (!e || NAV.cur + d < 0 || NAV.cur + d > NAV.top) return 0;
+    if (!name || e.n !== name) return d;
+  }
+  return 0;
+}
+
+/** Whether there is a screen to go to, back (-1) or forward (1). @param {number} dir */
+function navCan(dir) { return navNext(dir) !== 0; }
+
+/** The screen `delta` screens away (-1 the one before), if this tab knows it. @param {number} delta */
+function navEntry(delta) {
+  var list = navList(delta < 0 ? -1 : 1), it = list[Math.abs(delta) - 1];
+  return it ? NAV.list[NAV.cur + it.delta] || null : null;
+}
+
+/** Go back (negative) or forward to an entry `delta` away, as the browser's own buttons would; -1 and 1
+    are the next screen that way. @param {number} delta */
+function navGo(delta) {
+  if (delta === -1 || delta === 1) delta = navNext(delta);
+  var i = NAV.cur + delta;
+  if (!delta || i < 0 || i > NAV.top || !NAV.list[i]) return false;
+  history.go(delta);
+  return true;
+}
+
+/** The screens behind the one on the screen, nearest first (`way` -1), or ahead of it (1), named.
+    @param {number} way */
+function navList(way) {
+  /** @type {{delta: number, n: string, p: string, at: number}[]} */
+  var out = [];
+  var here = NAV.list[NAV.cur], last = here ? here.n : '';
+  for (var d = way; Math.abs(d) <= NAV_KEEP && out.length < NAV_SHOWN; d += way) {
+    var e = NAV.list[NAV.cur + d];
+    if (!e) break;
+    var n = e.n || e.p;
+    if (n === last) continue;
+    last = n;
+    out.push({ delta: d, n: n, p: e.p, at: e.at });
+  }
+  return out;
+}
+
+/* Where each part was scrolled to. Only the person's own scrolling counts: a wheel, a finger, the
+   scrolling keys, or the scrollbar held; a press anywhere else ends it, so the screen a press opens,
+   drawn into the same part from its top, never writes over the place left behind. */
+var NAV_USER = 0;
+/** Counts every press, key, wheel and finger: a scroll back that is under way stops at the next one. */
+var NAV_INPUT = 0;
+var NAV_SCROLL_KEYS = { ArrowUp: 1, ArrowDown: 1, PageUp: 1, PageDown: 1, Home: 1, End: 1, ' ': 1 };
+function navUserScrolls() { NAV_USER = Date.now(); NAV_INPUT++; }
+/** @param {Window} win */
+function navWatch(win) {
+  win.addEventListener('wheel', navUserScrolls, { capture: true, passive: true });
+  win.addEventListener('touchmove', navUserScrolls, { capture: true, passive: true });
+  win.addEventListener('keydown', function (e) {
+    if (NAV_SCROLL_KEYS[/** @type {keyof typeof NAV_SCROLL_KEYS} */ (e.key)]) navUserScrolls();
+    navKey(e);
+  }, true);
+  win.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    NAV_INPUT++;
+    // Held on a scrollbar: the press lands on the part that scrolls itself.
+    if (t instanceof Element && t.scrollHeight > t.clientHeight + 1 && e.offsetX > t.clientWidth) navUserScrolls();
+    else NAV_USER = 0;
+  }, true);
+}
+navWatch(window);
+
+/* Alt+Left and Alt+Right, wherever the focus is: in the page, or in a page of the workspace in its frame
+   (the task browser puts it in its filter box). A box being typed in keeps them (a word at a time on a
+   Mac), unless it is empty. */
+/** @param {KeyboardEvent} e */
+function navKey(e) {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  var t = /** @type {any} */ (e.target);
+  if (t && (t.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(t.tagName) && t.value))) return;
+  e.preventDefault();
+  navGo(e.key === 'ArrowLeft' ? -1 : 1);
+}
+
+/** A name for a part that scrolls, found again on the same screen: its id, or its class under the
+    nearest id. @param {Element} t */
+function navPartKey(t) {
+  if (t.id) return '#' + CSS.escape(t.id);
+  var cls = (t.classList && t.classList[0]) ? '.' + CSS.escape(t.classList[0]) : t.tagName.toLowerCase();
+  var up = t.parentElement ? t.parentElement.closest('[id]') : null;
+  return up ? '#' + CSS.escape(up.id) + ' ' + cls : cls;
+}
+
+/** @param {Event} e @param {HTMLIFrameElement | null} frame */
+function navScrolled(e, frame) {
+  if (!NAV_USER || Date.now() - NAV_USER > 1500) return;
+  var t = e.target, doc = frame ? frame.contentDocument : document;
+  if (!doc) return;
+  var part = t === doc || t === doc.documentElement || t === doc.body ? doc.scrollingElement : t;
+  if (!part || typeof (/** @type {any} */ (part)).scrollTop !== 'number') return;
+  var key = frame ? 'frame|' + navPartKey(frame) : (part === document.scrollingElement ? 'page' : navPartKey(/** @type {Element} */ (part)));
+  var entry = NAV.list[NAV.cur];
+  if (!entry) return;
+  entry.s = entry.s || {};
+  entry.s[key] = Math.round(/** @type {Element} */ (part).scrollTop);
+  var keys = Object.keys(entry.s);
+  if (keys.length > 8) delete entry.s[keys[0]];
+  navSaveSoon();
+}
+document.addEventListener('scroll', function (e) { navScrolled(e, null); }, { capture: true, passive: true });
+// A page of the workspace in its frame scrolls inside it, where this page hears nothing: each frame
+// of the same origin is listened to as it loads.
+document.addEventListener('load', function (e) {
+  if (!(e.target instanceof HTMLIFrameElement)) return;
+  var f = e.target;
+  try {
+    var w = f.contentWindow, d = f.contentDocument;
+    if (!w || !d) return;
+    navWatch(w);
+    d.addEventListener('scroll', function (ev) { navScrolled(ev, f); }, { capture: true, passive: true });
+  } catch (err) { /* another origin's page keeps its own */ }
+}, true);
+
+/** The part a key names, on the screen now. @param {string} key */
+function navPart(key) {
+  try {
+    if (key === 'page') return document.scrollingElement;
+    if (key.indexOf('frame|') === 0) {
+      var f = document.querySelector(key.slice(6));
+      return f instanceof HTMLIFrameElement && f.contentDocument ? f.contentDocument.scrollingElement : null;
+    }
+    return document.querySelector(key);
+  } catch (err) { return null; }
+}
+
+/* Scrolled back as the screen fills: each part goes back to its place once it is long enough to,
+   for two and a half seconds, or until the person scrolls or presses something themselves. */
+/** @param {Record<string, number>} spots @param {string} side */
+function navRestore(spots, side) {
+  var keys = Object.keys(spots || {});
+  if (!keys.length && !side) return;
+  var until = Date.now() + 2500, input = NAV_INPUT;
+  NAV_USER = 0;
+  var tick = function () {
+    if (NAV_INPUT !== input || Date.now() > until) return;
+    if (side && narrow() && navPaneNow() && navPaneNow() !== side) setPane(side);
+    keys.forEach(function (k) {
+      var part = navPart(k), y = spots[k];
+      if (!part || !part.getClientRects().length) return;
+      if (part.scrollHeight - part.clientHeight >= y - 2 && Math.abs(part.scrollTop - y) > 2) part.scrollTop = y;
+    });
+    window.setTimeout(tick, 120);
+  };
+  window.setTimeout(tick, 60);
 }
 
 /* Told of every address the bar settles on, with what is beside the chat and its name: set by
@@ -1473,8 +1776,10 @@ function addrBack() {
    as a replacement rather than as a new entry - the person moved through
    the history, they did not add to it. */
 window.addEventListener('popstate', function () {
-  // The navigation drawer's own entry on a phone, which is not a place.
+  // The navigation drawer's own entry on a phone, which is not a place, and not a move through the
+  // history either: the screen under it stays where it is in the trail.
   if (drawerPopped()) return;
+  navArrived();
   ADDR.settled = true;
   ADDR.replace = true;
   ADDR.asked = false;
@@ -1811,5 +2116,6 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
+export { navCan, navEntry, navGo, navList, NAV,
+  addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };

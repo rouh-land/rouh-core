@@ -61,7 +61,9 @@ var MOVE = 10;
 var WAIT_HINT = 1000;
 /* What owns its own hold, or is read rather than pressed. */
 var OWN = '[draggable="true"], textarea, input, select, [contenteditable=""], [contenteditable="true"], img, video, canvas,'
-  + ' iframe, #orbOpen, #orbBox, .orb-layer, .transcript a, .msg a, .md a, .one-term-wrap, .web-screen';
+  + ' iframe, #orbOpen, #orbBox, .orb-layer, .transcript a, .msg a, .md a, .one-term-wrap, .web-screen,'
+  // Back and Forward: held, they list the screens that way (app/bottombar.js).
+  + ' .nav-back, .nav-fwd';
 /* What a hold may be about when it has no entry of its own: a control that names itself. */
 var CONTROL = 'button, [role="button"], a[data-inapp], summary, [role="tab"], [role="menuitem"]';
 /* Words someone wrote, drawn as a page: a link or button inside them is theirs, not Rouh's interface. */

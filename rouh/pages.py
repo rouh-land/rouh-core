@@ -500,7 +500,7 @@ ASK_PREFIX = "/api/"
 #: to work from anywhere is the one that stops working the moment you open a
 #: task. A `k` with neither of those held is the page's, like every other
 #: letter, and is dropped below before it is handed up.
-FRAME_KEYS = ("Escape", "Backspace", "ArrowLeft", "k", "K")
+FRAME_KEYS = ("Escape", "Backspace", "ArrowLeft", "ArrowRight", "k", "K")
 
 #: What the stand-in answers when a page asks how it should be drawn. Rouh
 #: is dark, and only dark, so a page framed inside it is too.
@@ -724,8 +724,11 @@ def keys_script() -> bytes:
     Keys pressed inside a frame stay inside it, and keys pressed outside it
     stay outside. Both halves of the tasks view's keyboard need to cross.
 
-    Up: Escape, Backspace and Alt/Cmd + Left are Rouh's - they climb one
-    level of the canvas's breadcrumb - so the page hands them up. Escape goes
+    Up: Escape, Backspace and Cmd + Left are Rouh's - they climb one
+    level of the canvas's breadcrumb - so the page hands them up, and so are
+    Alt + Left and Alt + Right, Back and Forward through Rouh's history
+    (17 December 2026), which the page stops so the browser's own Back does
+    not move the frame as well. Escape goes
     up even where the page has a use of its own for it: backing out of what is
     loaded is what a reader means by Escape, and it is the one key they cannot
     get wrong. Cmd+K, or Ctrl+K, goes up too: it opens search, which is
@@ -750,7 +753,12 @@ def keys_script() -> bytes:
         b"if(e.defaultPrevented||M.indexOf(e.key)<0)return;"
         b"var a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);"
         b"if(e.key==='Backspace'&&typing)return;"
-        b"if(e.key==='ArrowLeft'&&!e.altKey&&!e.metaKey)return;"
+        b"if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&!e.altKey&&!e.metaKey)return;"
+        b"if(e.key==='ArrowRight'&&!e.altKey)return;"
+        b"if(e.altKey&&typing&&a.value)return;"
+        # Alt+Left and Alt+Right are Rouh's Back and Forward: the browser's own would move only
+        # this frame's history, so they are stopped here and handed up.
+        b"if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.altKey)e.preventDefault();"
         b"if((e.key==='k'||e.key==='K')&&!e.metaKey&&!e.ctrlKey)return;"
         b"try{p.postMessage({type:'" + up + b"',key:e.key,alt:!!e.altKey,meta:!!e.metaKey,"
         b"ctrl:!!e.ctrlKey},'*')}catch(err){}"

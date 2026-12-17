@@ -27,7 +27,7 @@ import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
-import { addrWhenShown } from 'app/address.js';
+import { addrWhenShown, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
 import { threadName, WS } from 'app/runs.js';
@@ -5181,11 +5181,9 @@ function clearWhere(fromMenu) {
   head.after(line);
 }
 
-/* screen_back: back to the screen before. */
-
-/** @type {{p: string, n: string, at: number}[]} */
-var CLEAR_TRAIL = [];
-var CLEAR_GOING_BACK = false;
+/* screen_back: back to the screen before. Since 17 December 2026 the screen before is the one Back
+   goes to (the one history of the address, app/address.js, "Back and Forward"), and the press is that
+   Back: one history, never a second trail of its own beside it. */
 
 function clearBackBtn() {
   var layer = clearLayer();
@@ -5195,12 +5193,12 @@ function clearBackBtn() {
   if (!clearOn('screen_back') || !layer || !CLEAR_AT.canvas) return;
   var head = layer.querySelector('.run-head');
   if (!head || head.querySelector('.clear-back')) return;
-  var before = CLEAR_TRAIL[CLEAR_TRAIL.length - 1];
+  var before = navEntry(-1);
   if (!before || Date.now() - before.at > 30 * 60 * 1000) return;
   // Two addresses of one screen (the Guide's front and its path) are not a screen before.
-  if (before.n && before.n === CLEAR_AT.name) return;
+  if (before.n && (before.n === CLEAR_AT.name || before.n === document.title.replace(/\s+-\s+Rouh$/, ''))) return;
   // A screen with a Back of its own (Settings' way back to Anatomy) keeps only its own.
-  var own = head.querySelector('.settings-back, [aria-label^="Back"]');
+  var own = head.querySelector('.settings-back, [aria-label^="Back"]:not(.nav-btn)');
   if (own && /** @type {HTMLElement} */ (own).getClientRects().length) return;
   var b = el('button', 'clear-back');
   b.type = 'button';
@@ -5210,12 +5208,9 @@ function clearBackBtn() {
   b.appendChild(el('span', 'clear-back-name', name));
   b.setAttribute('aria-label', 'Back to ' + name);
   b.title = 'Back to ' + name;
+  var to = before;
   b.addEventListener('click', function () {
-    var to = CLEAR_TRAIL.pop();
-    if (!to) return;
-    CLEAR_GOING_BACK = true;
-    if (!goToAddress(to.p)) { CLEAR_GOING_BACK = false; return; }
-    clearUsed('screen_back', 'back', to.n || to.p);
+    if (navGo(-1)) clearUsed('screen_back', 'back', to.n || to.p);
   });
   head.insertBefore(b, head.firstChild);
 }
@@ -5366,13 +5361,6 @@ if (CLEAR.on.length && window.MutationObserver) {
 addrWhenShown(function (want, canvas, name) {
   if (!CLEAR.on.length) return;
   var changed = canvas !== CLEAR_AT.canvas;
-  if (changed && clearOn('screen_back')) {
-    if (CLEAR_GOING_BACK) CLEAR_GOING_BACK = false;
-    else if (CLEAR_AT.canvas && canvas && brightBare(canvas) !== brightBare(CLEAR_AT.canvas) && name !== CLEAR_AT.name) {
-      CLEAR_TRAIL.push({ p: CLEAR_AT.canvas, n: CLEAR_AT.name, at: Date.now() });
-      if (CLEAR_TRAIL.length > 10) CLEAR_TRAIL.shift();
-    } else if (!canvas) CLEAR_TRAIL = [];
-  }
   CLEAR_AT = { canvas: canvas, name: name, since: changed ? Date.now() : CLEAR_AT.since };
   var fromMenu = Date.now() - CLEAR_MENU_AT < 2500;
   window.setTimeout(function () {
