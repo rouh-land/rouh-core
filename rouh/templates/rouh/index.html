@@ -2126,11 +2126,13 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                    autocomplete="off" spellcheck="false" enterkeyhint="send">
             <label class="sr-only" for="shareRole">What they can do</label>
             <select id="shareRole" class="share-role">
-              {% comment %} Decide is for a task, goal, quest or step, and only one of your trusted
-                 contacts may hold it (`rouh/task_access.py`): the server says so otherwise. {% endcomment %}
-              <option value="decide" id="shareRoleDecide" hidden>Decide</option>
+              {% comment %} Read first and picked: sharing with somebody starts at reading it (Petar,
+                 17 December 2026). Decide is for a task, goal, quest or step, and only one of your
+                 trusted contacts may hold it (`rouh/task_access.py`): the server says so otherwise.
+                 Last, because iOS Safari shows a hidden option anyway. {% endcomment %}
+              <option value="view" selected>Read</option>
               <option value="edit">Edit</option>
-              <option value="view">Read</option>
+              <option value="decide" id="shareRoleDecide" hidden disabled>Decide</option>
             </select>
             <button id="shareInvite" class="ctl small" type="button"
                     title="Share this page with that address, and email them the link">Send</button>
@@ -2147,7 +2149,7 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <label class="sr-only" for="shareMessage">Message</label>
             <textarea id="shareMessage" class="share-message" rows="3" maxlength="2000"
                       placeholder="Message"></textarea>
-            <p class="share-help" id="shareNoMail" hidden>Rouh has no mail service set up, so no email can go from here.</p>
+            <p class="share-help" id="shareNoMail" hidden>Rouh has no mail service and no mailbox of its own connected (Settings, Connections), so no email can go from here.</p>
             {% comment %} Who they are is rouh.land's word, not an account here (`rouh/landshare.py`). {% endcomment %}
             <p class="share-help" id="shareLandNote">They open it by signing in with rouh.land as that address: an email link, no password.</p>
           </div>

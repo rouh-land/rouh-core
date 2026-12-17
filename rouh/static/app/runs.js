@@ -8841,11 +8841,13 @@ function shareWords() {
       + 'Its chats and runs stay yours.'
     : 'The page as it is now, and nothing else in the workspace.';
   $('shareOwnerSub').textContent = 'This ' + word + ' is in your workspace.';
-  var role = $('shareRole');
-  if (role) role.value = task ? 'view' : 'edit';
   // Deciding for the owner is over a task, a goal, a quest or a step, never one page.
   var decide = $('shareRoleDecide');
   if (decide) { decide.hidden = !task; decide.disabled = !task; }
+  // Sharing with somebody starts at reading it, a page's or a task's (Petar, 17 December 2026):
+  // never Decide, which iOS Safari would otherwise show first.
+  var role = $('shareRole');
+  if (role) role.value = 'view';
   shareNotifyDraw();
 }
 
@@ -8875,6 +8877,7 @@ function shareNotifyDraw() {
   box.hidden = !(email && email.value.trim());
   words.hidden = !tick.checked;
   if (go) {
+    go.classList.toggle('is-ready', !!(email && email.value.trim()));
     go.textContent = tick.checked ? 'Send' : 'Share';
     go.title = 'Share this ' + shareWord() + ' with that address'
       + (tick.checked ? ', and email them the link' : ', without emailing them');
@@ -9145,7 +9148,8 @@ function sharePerson(p) {
   var main = el('span', 'share-row-main');
   main.appendChild(el('span', 'share-row-title', p.email));
   // Joined: they have signed in to open it (through rouh.land, or an account from before).
-  var how = p.joined ? 'Has signed in' : 'Invited';
+  // Said plainly when the letter went, so nobody has to wonder (a tester, 17 December 2026).
+  var how = p.joined ? 'Has signed in' : (p.mailed ? 'Invited, and emailed the link' : 'Invited');
   if (p.mail_error) how += ', and the email did not go';
   else if (!p.mailed) how = (p.joined ? 'Has signed in' : 'Not signed in yet') + ', not emailed';
   // Kept by a ticked project on their page in Trusted contacts (rouh/task_access.py).

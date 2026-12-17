@@ -183,3 +183,84 @@ class Mailer:
         sent_id = str((body or {}).get("messageId") or "") if isinstance(body, dict) else ""
         log.info("a letter went out through Brevo: %s", sent_id or "no id given")
         return sent_id
+
+
+# --- Rouh's own mailbox, when there is no Brevo ------------------------------------------------
+#
+# Petar, 17 December 2026: the Share panel said "Rouh has no mail service set up" while Rouh had
+# its own working inbox, its Google connection (`google_oauth.py`, GOOGLE.md), which already sends
+# its password resets (`password_reset.py`). So a letter of Rouh's own goes through Brevo when this
+# installation has it, else from that mailbox, as one of Rouh's own letters (unsigned), and only
+# with neither is there nothing to send with. The Share panel and the assistant's
+# `share_with_person` both go through `send_own`, so they can never disagree about it again.
+
+#: The grant a Google connection needs for Rouh to send a letter through it.
+GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send"
+
+
+def _own_mailbox(who):
+    """The person's Google connection, when it may send a letter, else None. Synchronous."""
+    from . import runtime
+
+    if who is None or runtime.google_store is None or runtime.google_auth is None:
+        return None
+    try:
+        held = runtime.google_store.connection(str(who.user_id), str(who.org_id))
+    except Exception:  # noqa: BLE001 - said as no mailbox
+        log.warning("the Google connection could not be read to send a letter")
+        return None
+    if held is None or not held.google_email or held.needs_reconnect:
+        return None
+    if held.scopes and GMAIL_SEND not in held.scopes:
+        return None
+    from .google_oauth import missing_for_every_call
+
+    if held.scopes and missing_for_every_call(held.scopes):
+        # A grant older than what Rouh asks for is refused before any call (`GoogleAuth._check_scopes`).
+        return None
+    return held
+
+
+def can_send(cfg, who) -> bool:
+    """Whether a letter of Rouh's can go for this person: Brevo, or Rouh's own mailbox. Synchronous."""
+    return Mailer(cfg).configured() or _own_mailbox(who) is not None
+
+
+async def send_own(cfg, letter: Letter, who) -> str:
+    """Send one of Rouh's own letters for `who`: through Brevo when it is set up, else from Rouh's
+    own Google mailbox. Returns where it went from. Raises `NotSetUp` with neither, and `NotSent`
+    when the one asked said no."""
+    import asyncio
+
+    mailer = Mailer(cfg)
+    if mailer.configured():
+        await mailer.send(letter)
+        return mailer.from_address
+    held = await asyncio.to_thread(_own_mailbox, who)
+    if held is None:
+        raise NotSetUp("Rouh has no mail service set up and no mailbox of its own connected that may "
+                       "send, so the letter could not be sent.")
+    to = str(letter.to or "").strip()
+    if not to:
+        raise NotSent("There was nobody to send it to.")
+    from . import owner, runtime
+    from .google_api import GoogleClients, Gmail
+
+    subject = " ".join(owner.say(str(letter.subject or ""), letter.who or who).split())[:SUBJECT_MAX] \
+        or "Rouh"
+    text = owner.say(letter.text, letter.who or who)
+    html = owner.say(letter.html, letter.who or who) if letter.html else ""
+    try:
+        gmail = Gmail(GoogleClients(runtime.google_auth, cfg), who)
+        sent = await gmail.send(to, subject, text, html=html, signed=False)
+    except Exception as exc:  # noqa: BLE001 - said by its kind, never its text, which may hold a token
+        log.warning("a letter was not sent from Rouh's own mailbox: %s", type(exc).__name__)
+        raise NotSent(f"Rouh's own mailbox could not send it ({type(exc).__name__}).") from None
+    audit = getattr(runtime, "google_audit", None)
+    if audit is not None:
+        audit.wrote(
+            "send_mail", to, f"{subject} - one of Rouh's own letters, message id "
+            f"{(sent or {}).get('id') or 'unknown'}",
+            user_id=str(who.user_id), org_id=str(who.org_id), account=held.google_email)
+    log.info("a letter went out from Rouh's own mailbox")
+    return held.google_email

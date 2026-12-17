@@ -3668,6 +3668,8 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
 .share-invite input:disabled { color: var(--dimmer); cursor: not-allowed; }
 .share-invite .ctl { flex: 0 0 auto; height: 31px; }
 .share-invite .ctl:disabled { cursor: not-allowed; }
+/* An address is typed: Send is ready, so it stops looking switched off (Copy link stays the one primary). */
+.share-invite .ctl.is-ready:not(:disabled) { color: var(--text); border-color: var(--accent); }
 .share-role {
   flex: 0 0 auto; height: 31px;
   background: var(--bg-2); color: var(--text);

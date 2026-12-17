@@ -232,11 +232,12 @@ def _letter(owner: str, share: dict, has_account: bool, message: str = "") -> ma
                          text=text, html=body)
 
 
-async def _send(owner: str, share: dict, has_account: bool, message: str = "") -> str:
-    """Send the letter. Empty when it went, or the sentence saying why not."""
+async def _send(me, owner: str, share: dict, has_account: bool, message: str = "") -> str:
+    """Send the letter, through Brevo or else Rouh's own mailbox (`mailer.send_own`). Empty when it
+    went, or the sentence saying why not."""
     letter = _letter(owner, share, has_account, message)
     try:
-        await mailer.Mailer(config).send(letter)
+        await mailer.send_own(config, letter, me)
     except (mailer.NotSetUp, mailer.NotSent) as exc:
         await asyncio.to_thread(_store().mailed, share["token"], str(exc))
         return str(exc)
@@ -296,7 +297,7 @@ async def share_and_tell(me, owner: str, rel: str, title: str, email: str, role:
     if not again and not new and share.get("mailed"):
         told.already = True
         return told
-    told.trouble = await _send(owner, share, account is not None, message)
+    told.trouble = await _send(me, owner, share, account is not None, message)
     return told
 
 

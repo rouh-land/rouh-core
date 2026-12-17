@@ -2489,7 +2489,7 @@ def _share_state_now(me, rel: str, title: str) -> dict:
         "inherited": _inherited(me, rel),
         # Whether an invitation can be sent from here at all, so the panel can
         # say so before anybody types an address rather than after.
-        "can_mail": mailer.Mailer(config).configured(),
+        "can_mail": mailer.can_send(config, me),
     }
 
 
