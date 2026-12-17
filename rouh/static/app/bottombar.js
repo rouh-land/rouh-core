@@ -23,7 +23,7 @@ import { $ } from 'app/helpers.js';
 import { setPane, typingHere } from 'app/controls.js';
 import { addrFolder, addrName } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
-import { chHide, chShow } from 'app/chathome.js';
+import { chShow } from 'app/chathome.js';
 import { pageChatShow } from 'app/chats.js';
 
 /** What the person calls the task browser when nothing is open on the canvas. */
@@ -85,7 +85,7 @@ function bbKeyboard() {
   // 17 December 2026: "I press chat and I expect to go to a chat that is relevant to the tasks"); pressed
   // again on the chat side, the list.
   $('bbChat').addEventListener('click', function () {
-    if (bbToPageChat() && pageChatShow()) { chHide(); return; }
+    if (bbToPageChat() && pageChatShow()) return;
     chShow();
     setPane('chat');
   });

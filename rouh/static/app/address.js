@@ -24,7 +24,7 @@ import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, control
   remindersViewing, renderThreads, runsOpen, RUNSVIEW, runsViewing, SETTINGS, settingsAddress, settingsGroupName, anatomyOnly,
   settingsOpen, settingsRead, settingsViewing, SYNAPSE, synapseOpen, synapseViewing, TASK_PREFIX, tasksOpen,
   TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects } from 'app/runs.js';
-import { chatById, CHATS, chatShow, forkTip, showCrumb } from 'app/chats.js';
+import { chatById, CHATS, chatShow, chatWanted, forkTip, showCrumb } from 'app/chats.js';
 import { offlineOpen, offlineViewing } from 'app/offlineview.js';
 import { canvasShown, chatIsWanted, panelsChoseCanvas, cols, drawerEntryTaken, drawerPopped, drawerUnwinding, narrow, setPane, TASKS_FULL,
   tasksTakeChat } from 'app/controls.js';
@@ -1047,6 +1047,8 @@ function addrAsk() {
     if (!panelsChoseCanvas()) {
       chatIsWanted();
       if (narrow()) setPane('chat');
+      // On the screen means the chat itself, never Chats, the list, left standing over it (`chatWanted`).
+      chatWanted(want.id, true);
     }
     addrTouch();
     return;

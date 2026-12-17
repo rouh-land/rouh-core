@@ -481,7 +481,10 @@ function chHide() {
   };
   window.addEventListener('pointerdown', press, true);
   window.addEventListener('keydown', press, true);
-  document.addEventListener('rouh:chat-wanted', function () { if (CH.on && (CH.from || pressed)) chHide(); });
+  document.addEventListener('rouh:chat-wanted', function (e) {
+    var asked = !!(/** @type {CustomEvent} */ (e).detail || {}).asked;
+    if (CH.on && (asked || CH.from || pressed)) chHide();
+  });
   // The chat the box started is open, with what was typed in it.
   document.addEventListener('rouh:chats-list-done', chHide);
   // A voice conversation is the chat's: it is had in the chat on the screen, so the list shows it.

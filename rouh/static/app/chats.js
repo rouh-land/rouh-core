@@ -973,6 +973,8 @@ function ownerFollow() {
 /** @param {string} id @param {string} [strip] the end of the strip to lay out with it, when an address names one */
 function openChat(id, strip) {
   if (!id) return;
+  var asked = OPEN_ASKED;
+  OPEN_ASKED = false;
   // With no connection there is no server to ask: a chat this device keeps opens from its copy,
   // forks and all, on the Offline page (app/offlineview.js).
   var off = window.RouhOffline;
@@ -980,7 +982,7 @@ function openChat(id, strip) {
   chatIsWanted();
   // Opened on purpose, even the chat already open behind Chats, the list of every chat: the list gives
   // way to it (app/chathome.js).
-  document.dispatchEvent(new CustomEvent('rouh:chat-wanted', { detail: { id: id } }));
+  chatWanted(id, asked);
   /** @type {import('./protocol').ToServer<'open_chat'>} */
   var ask = { type: 'open_chat', id: id };
   if (typeof strip === 'string') ask.strip = strip;
@@ -1003,7 +1005,23 @@ var CHAT_SHOW = '';
 function chatShow(id, strip) {
   if (!id) return;
   if (narrow()) { CHAT_SHOW = id; setPane('chat'); }
+  OPEN_ASKED = true;
   openChat(id, strip);
+}
+
+/* A chat asked for on purpose - a link to it, on a task's page or anywhere, a row, a search result - goes on
+   the screen, and Chats, the list of every chat, gives way to it (app/chathome.js). Every road that shows a
+   chat by its id says so here, the one already open behind the list included. Petar, 17 December 2026: "in
+   the task, there is a chat link on the page. If I click it, it loads the list of chats, not the chat itself.
+   So something major is broken, not the chat button itself." The link named the chat already open, and the
+   road for that (`addrAsk`) moved the phone to the chat side without saying so, so the list stayed; and a
+   press inside the task's page never reaches this page, so the list could not tell it was a press at all.
+   `asked` is a person's own asking (`chatShow`), which the list always obeys; without it, the list gives way
+   only once the page has been pressed or has a chat of its own behind the list (a chat the page opens by
+   itself as it starts is not asked for). @param {string} id @param {boolean} [asked] */
+var OPEN_ASKED = false;
+function chatWanted(id, asked) {
+  document.dispatchEvent(new CustomEvent('rouh:chat-wanted', { detail: { id: id, asked: !!asked } }));
 }
 
 /* The bottom bar's Chats, pressed on a task's or a step's own page on a phone: that page's chat, never the
@@ -1019,6 +1037,8 @@ function pageChatShow() {
   var place = CANVAS.step || CANVAS.task;
   var here = CHATS && CHATS.active ? chatHome(CHATS.active) : '';
   setPane('chat');
+  // The chat, never the list over it, whether it is the one open already or one the server picks.
+  chatWanted(CHATS && CHATS.active ? String(CHATS.active) : '', true);
   if (here && (here === place || (!CANVAS.step && here === CANVAS.task))) return true;
   /** @type {import('./protocol').ToServer<'open_thread'>} */
   var ask = { type: 'open_thread', task: place, page: true };
@@ -3319,4 +3339,4 @@ $('deleteChatBtn').addEventListener('click', function () {
 export { hintPut, applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, forkBehind, forkBtnPaint, forkTip,
   composerKey, forkComeNow, forkHold, forkKeptStale, forkPeeked, forkKeys, keysHintPaint, touchTyping, forkMarksDraw, forkPark, forkRefused, forkReplay,
   forkResume, FORKS, forksNamed, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
-  chatIconButton, chatIconParts, pageChatShow, showCrumb, withSendKeys };
+  chatIconButton, chatIconParts, chatWanted, pageChatShow, showCrumb, withSendKeys };

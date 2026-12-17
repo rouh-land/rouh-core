@@ -49,3 +49,9 @@ Petar, 17 December 2026, on the iPhone app on step 197-09: "As I'm in task 197-0
 17. **Open a chat from the list**. Starts: the Chats list, a phone just back from the background. Question: "what happened in that chat?" Data: the chat pressed. Action: press its row. Target: 1 press, the chat on screen; a socket the phone left dead is replaced and the same chat opens within 6 s, never nothing.
 
 Must-keep items these touch: the switch's two sides and their 44 px targets; Chats as the list from the chat side; every row of the list opening its chat; ‹ Chats at a chat's head.
+
+## 18. A chat link on a task's page opens that chat (17 December 2026)
+Starts on a task's page on a phone, with Chats, the list of chats, left on the chat side.
+In the person's head: "I want that chat."
+Action: tap the chat's row under "Chats about this".
+Target: 1 tap, the chat itself in 3 s, never the list, also when it is the chat already open behind the list.
