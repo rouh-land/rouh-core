@@ -180,7 +180,9 @@ function findWords() {
 
 /* ---------- opening and closing the box ---------- */
 
-function findShow(on) {
+/** @param {boolean} on @param {string} [kind] the pill it opens on: Chats opens it on Chat (Petar, 17
+    December 2026: "It should be defaulted to chat only, as we are here in chats"), everything else on All. */
+function findShow(on, kind) {
   var dlg = $('searchDialog'), box = $('findInput');
   if (!dlg || !box) return;
   on = !!on;
@@ -198,7 +200,7 @@ function findShow(on) {
   // front of you, not a setting: coming back a day later and being told
   // "nothing here is a task" because that is what you pressed last time is a
   // papercut every single time.
-  FIND.kind = 'all';
+  FIND.kind = kind || 'all';
   box.value = FIND.q;
   box.focus();
   box.select();

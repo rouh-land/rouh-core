@@ -1207,13 +1207,18 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           </svg>
           Incognito
         </span>
-        {% comment %} Back to Chats, on a phone (app/chathome.js, designs/chats-first/): the list of every
-             chat is the home, and a chat is one step into it. {% endcomment %}
+        {% comment %} Back to Chats (app/chathome.js): the list of every chat is the home, and a chat is one
+             step into it. {% endcomment %}
         <button id="chatsBack" class="crumb-act chats-back" type="button" aria-label="Back to Chats" title="Back to Chats">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
           <span>Chats</span>
         </button>
+        {% comment %} Chats, the list of every chat, is this column's own screen and not a page over it
+             (Petar, 17 December 2026: "general chat screen should become the list of chats"): while it is
+             on (`html.chats-list`, app/chathome.js) the head says Chats, with Search and Incognito, and
+             what belongs to one chat (its name, its dots, Add to Active, what it reads) is not drawn. {% endcomment %}
+        <h1 class="chome-h" id="chomeHead">Chats</h1>
         <div class="crumb-line" id="crumbLine">
           {% comment %} In a fork, the fork glyph - the one on Fork beside Send - in
                front of the fork's own name, which is the head of the screen.
@@ -1326,6 +1331,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
                content/canvas icon. Only on general chat. Any other chat or fork should not have that icon there");
                the style sheet shows it only while the head is General's (`#crumbProject.is-general`). An incognito chat
                has its own close beside it. {% endcomment %}
+          <button id="chomeFind" class="crumb-act chome-find" type="button" aria-label="Search chats"
+                  title="Search your chats">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          </button>
           <button id="incogBtn" data-first="incognito" data-first-name="Incognito"
                   data-first-tip="A private chat: nothing in it is kept, and it is deleted when you leave it."
                   class="crumb-act incog-btn" type="button" aria-pressed="false" aria-label="Incognito"
@@ -1472,6 +1482,8 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
           <ul class="chat-setup-guide-list" id="chatSetupGuideList"></ul>
         </div>
       </div>
+      {% comment %} Every chat, newest first, each with its sub-chats folded under it (app/chathome.js). {% endcomment %}
+      <div id="chomeList" class="chm-list" role="list" aria-label="Every chat, newest first"></div>
       <div id="transcript" class="transcript" role="log" aria-live="polite" aria-relevant="additions text" tabindex="0">
         {% comment %} The chat's own name, at the very top of its own conversation and
              nowhere else. It used to be in the row above, beside the project,

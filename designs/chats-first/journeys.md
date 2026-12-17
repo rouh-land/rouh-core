@@ -14,3 +14,15 @@ Petar's points are the spine, in his order. Most frequent: 1 and 2.
 10. **A brand-new Rouh**. Starts: the very first open. Question: "what do I do here?" Data: an empty Chats with one first chat whose first message says that every chat is still Rouh and it remembers the others. Action: type in "New chat…". Target: read in 5 s, 1 tap.
 
 Must-keep items these touch: the orb circle; the pill; every chat reachable; sub-chats and their marks; filing; Search and the menu; jobs and their questions; the task's page.
+
+## 17 December 2026, after Petar saw it on his iPhone (small change, no critic loop)
+
+Petar's nine points replace parts of the above: the Needs you strip is gone (journey 4 is now the yellow "needs you" label on the chat's own row); the "New chat…" box is the composer every chat already has; Chats is the chat column's own screen, made from the old General screen, not a page over the app; the desk's left column is gone with it.
+
+1. **Get out of Chats without opening a chat.** Starts: Chats on a phone. Question: "I want the menu, or what is open on the other side." Data: the orb menu, the bar at the foot. Action: tap the circle and an item, or the content side of the bar. Target: 1 tap each, nothing in the way.
+2. **Start a new chat from the box I know.** Starts: Chats. Question: "how do I ask something new?" Data: the composer (paper clip, voice, microphone) saying "New chat…". Action: type, send. Target: 1 tap into the box, typing stays visible above the keyboard, the new chat opens with the words sent, 5 s.
+3. **See what a chat is, at a glance.** Starts: Chats. Question: "what is each chat, where is it filed, how did it end?" Data: name and state (needs you in yellow, done in green), 📁 task or "not filed", the first line of the last message. Action: none. Target: 0 taps, 3 s a row.
+4. **Look into a chat's sub-chats.** Starts: Chats. Question: "how many side chats does this have?" Data: "↳ N sub-chats", folded by default; General with its count. Action: tap the count. Target: 1 tap to unfold, 1 to fold.
+5. **Find a chat by its words.** Starts: Chats. Question: "where is that chat?" Data: Search, open on Chats. Action: tap the magnifier, type. Target: 1 tap, results are chats.
+
+Must-keep items these touch: the orb circle and its menu; the bar at the foot; the composer and its keyboard behaviour; Incognito; every chat reachable; sub-chats; filing; Search.

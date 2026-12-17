@@ -7373,7 +7373,9 @@ function showLayer(id) {
   // may not be the pane on screen, and a layer opened onto a pane nobody is
   // looking at is a button that did nothing. Closing one leaves the person
   // where they are: they are already looking at the canvas.
-  if (id && narrow() && !CANVAS.redraw) setPane('canvas');
+  // Not while a phone opens at the front door on Chats, the list of every chat (`shared.chatsBoot`,
+  // app/chathome.js): the Guide that is opened behind it stays behind it until the person moves.
+  if (id && narrow() && !CANVAS.redraw && !shared.chatsBoot) setPane('canvas');
   // At a desk the same is the canvas opened, if it was put away.
   if (id && !narrow() && !CANVAS.redraw) canvasIsWanted();
   // And the corner cross says what it will close, which is this.

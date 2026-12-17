@@ -61,3 +61,11 @@ So Enter sends in the chat, as Send does.
 "New sub-chat from here", beside Send (⌘↩ or Ctrl+Enter), is the one deliberate way to branch.
 What a sub-chat carries over is unchanged.
 The first trial showed why: a tester opened their chat, saw "Ask in a new sub-chat" in the box, and could not tell whether typing would carry it on.
+
+## Replaced (17 December 2026, after Petar's nine points)
+
+- **Replaced:** Chats is no longer a page of its own over the app (`.chome`, the `chome-on` class) nor a left column at a desk (`--chome-w`). It is the chat column's own screen while `html.chats-list` is on: the head says Chats with Search and Incognito, the list stands where the conversation was, and the chat's own parts are not drawn (`chathome.css`).
+- **Replaced:** the "New chat…" box and its button (`#chomeBox`, `#chomeGo`) are gone: the composer every chat has starts the new chat (`listSend` in `controls.js`), and says "New chat…" on Chats (`hintPut` in `chats.js`).
+- **Replaced:** the Needs you strip is gone; a chat that needs the person has the yellow "needs you" label on its row, as "done" is green.
+- **Replaced:** three sub-chats then "+N more" became every sub-chat folded under "↳ N sub-chats". Each row: name and state, then 📁 task or "not filed", then the first line of the last message, markdown marks taken off (`_line` in `chathome.py`). General is named General.
+- Search from Chats opens on the Chats pill (`findShow(true, 'chat')`). General's own conversation no longer draws its "Continued in sub-chat" lines, since they are under General in Chats.

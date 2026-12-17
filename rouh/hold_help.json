@@ -996,7 +996,7 @@
     "chat-threads"
    ],
    "area": "chat",
-   "where": "at the head of a chat, on a phone",
+   "where": "at the head of a chat",
    "first": {
     "say": "Goes back to Chats, the list of all your chats, newest first. The chat you are in stays as it is."
    }
@@ -1005,30 +1005,15 @@
    "at": [
     "#chomeFind"
    ],
-   "name": "Search",
-   "say": "Opens Search, to find any chat, task, page or job by its words, including chats far down the list.",
+   "name": "Search chats",
+   "say": "Opens Search on your chats, to find one by its words, including chats far down the list. Press All in Search to look through tasks, pages and jobs too.",
    "guide": [
     "chat-threads"
    ],
    "area": "chat",
    "where": "at the top of Chats",
    "first": {
-    "say": "Opens Search, to find a chat, task or page by the words in it."
-   }
-  },
-  "c1-chats-go": {
-   "at": [
-    "#chomeGo"
-   ],
-   "name": "Start this chat",
-   "say": "Starts a new chat with the words in the box and opens it. Rouh is the same in every chat and remembers the others; to carry an old chat on, press its row instead.",
-   "guide": [
-    "chat-threads"
-   ],
-   "area": "chat",
-   "where": "at the foot of Chats",
-   "first": {
-    "say": "Starts a new chat with what you typed. To carry an old chat on, press its row in the list."
+    "say": "Opens Search on your chats. All, in Search, looks through everything else too."
    }
   },
   "c1-chats-row": {
@@ -1036,7 +1021,7 @@
     ".chm-row"
    ],
    "name": "A chat",
-   "say": "Opens this chat where you left it. The row shows its last line, whether Rouh is working or needs you, the task it is filed in after the folder, and any job running for it.",
+   "say": "Opens this chat where you left it. The row says whether Rouh is working, needs you or is done, the task it is filed in after the folder (or not filed), how its last message begins, and any job running for it.",
    "guide": [
     "chat-threads"
    ],
@@ -1047,50 +1032,19 @@
    },
    "own_name": true
   },
-  "c1-chats-need": {
-   "at": [
-    ".chm-need"
-   ],
-   "name": "Waiting on you",
-   "say": "Opens the question a chat or a job has asked you, in the chat or the decision it came from, so you can answer it there and the work carries on.",
-   "guide": [
-    "chat-threads"
-   ],
-   "area": "chat",
-   "where": "in Needs you, at the top of Chats",
-   "first": {
-    "say": "Opens the question waiting for your answer, in the chat or decision it came from."
-   },
-   "own_name": true
-  },
-  "c1-chats-need-more": {
-   "at": [
-    ".chm-need-more"
-   ],
-   "name": "More that needs you",
-   "say": "Opens the Decisions page, with everything waiting on your answer, including what the strip at the top of Chats had no room to name.",
-   "guide": [
-    "chat-threads"
-   ],
-   "area": "chat",
-   "where": "in Needs you, at the top of Chats",
-   "first": {
-    "say": "Opens the Decisions page with everything that is waiting on you."
-   }
-  },
   "c1-chats-more-subs": {
    "at": [
-    ".chm-more"
+    ".chm-fold"
    ],
-   "name": "More sub-chats",
-   "say": "Shows every sub-chat of the chat above, not only its newest three. Each opens like any other chat, and none of them has left the list.",
+   "name": "Sub-chats",
+   "say": "Unfolds the sub-chats that branched off the chat above, each with its own row, and folds them again on a second press. The count says how many there are.",
    "guide": [
     "chat-threads"
    ],
    "area": "chat",
-   "where": "under a chat's sub-chats, in Chats",
+   "where": "under a chat in Chats",
    "first": {
-    "say": "Shows the rest of this chat's sub-chats, right here in the list."
+    "say": "Shows the sub-chats of this chat. Press again to fold them away."
    }
   },
   "s1-free-connect": {

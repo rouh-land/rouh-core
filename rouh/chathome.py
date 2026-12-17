@@ -16,8 +16,10 @@ nothing hidden and nothing moving (designs/chats-first/).
   the person, `working` while a job of it runs, `done` when its last job finished in the last day, or
   "". The page adds the chats being answered this instant (`answering` on `chats`), which are working
   too.
-- `needs`: what waits on the person, as named items that each open where they are answered (the chat a
-  job's question is in, else the decision's own page), and `needs_count`, all of them.
+
+What waits on the person is no section of its own (Petar, 17 December 2026: "Needs you definitely
+shouldn't exist as a section ... a chat that needs me, can have a yellow tag"): it is only each chat's
+`needs` state.
 
 Read only: nothing here writes, and a part that fails leaves its field empty rather than the screen.
 """
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 
 log = logging.getLogger("rouh.chathome")
@@ -32,9 +35,6 @@ log = logging.getLogger("rouh.chathome")
 #: The most chats the list carries. A busy Rouh has a few hundred; the list is newest first, so the
 #: oldest are the ones left for Search.
 MOST = 300
-
-#: How many items the Needs you strip is sent by name; the rest are counted.
-NEEDS_NAMED = 6
 
 #: How long a chat whose last job finished says done.
 DONE_FOR = 24 * 3600.0
@@ -45,8 +45,21 @@ LINE = 160
 _RUNNING = frozenset({"starting", "running", "queued", "saving"})
 
 
+#: Markdown's own marks, which a row shows as plain words: bold and italic stars, headings, quotes,
+#: bullets and code ticks (Petar, 17 December 2026: rows said "**✅ Done: ...**" with the stars).
+_MARKS = re.compile(r"(\*\*|__|(?<!\w)[*_](?=\S)|(?<=\S)[*_](?!\w)|`+|^\s*(#{1,6}|>|[-*+]\s)\s*)")
+
+
 def _line(text: str) -> str:
-    words = " ".join(str(text or "").split())
+    """The first line of a message that has words on it, as plain words: the row says how it begins,
+    never the whole of it run together."""
+    first = ""
+    for part in str(text or "").splitlines():
+        part = _MARKS.sub("", part).strip()
+        if part:
+            first = part
+            break
+    words = " ".join(first.split())
     return words if len(words) <= LINE else words[: LINE - 1].rstrip() + "…"
 
 
@@ -193,10 +206,10 @@ def read(who) -> dict:
         jobs, waiting_runs = {}, []
     chat_of_run = {w["run"]: w["chat"] for w in waiting_runs}
     try:
-        decided, count = _decisions(who, chat_of_run)
+        decided, _count = _decisions(who, chat_of_run)
     except Exception:  # noqa: BLE001
         log.exception("the decisions could not be read for the home")
-        decided, count = [], 0
+        decided = []
     # A job's question is a decision as well (`decision_desk`): it is named once.
     asked = {d["run"] for d in decided if d.get("run")}
     loose = [{"run": w["run"], "name": w["name"], "chat": w["chat"], "href": "",
@@ -219,8 +232,7 @@ def read(who) -> dict:
         else:
             r["state"] = ""
     rows.sort(key=lambda r: -(r.get("updated_at") or 0.0))
-    return {"chats": rows, "needs": needs[:NEEDS_NAMED], "needs_count": len(loose) + count,
-            "general": conversations.GENERAL, "now": now}
+    return {"chats": rows, "general": conversations.GENERAL, "now": now}
 
 
 __all__ = ["read"]

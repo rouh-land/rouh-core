@@ -8,6 +8,8 @@
  * variable used to be declared; the values below are the same ones.
  */
 export const shared = {
+  /** A phone opening at the front door on Chats, until the person first touches the page (app/chathome.js). */
+  chatsBoot: false,
   askedTreeAt: 0, // orb.js
   orbSizedAt: -1e9, // orb.js: when the orb's canvas was last measured
   stick: true, // transcript.js

@@ -952,6 +952,9 @@ function openChat(id, strip) {
   var off = window.RouhOffline;
   if (off && !off.online() && off.hasChat(id)) { off.open('chats', id); return; }
   chatIsWanted();
+  // Opened on purpose, even the chat already open behind Chats, the list of every chat: the list gives
+  // way to it (app/chathome.js).
+  document.dispatchEvent(new CustomEvent('rouh:chat-wanted', { detail: { id: id } }));
   /** @type {import('./protocol').ToServer<'open_chat'>} */
   var ask = { type: 'open_chat', id: id };
   if (typeof strip === 'string') ask.strip = strip;
@@ -995,6 +998,8 @@ function onChatSwitched(m) {
   // move along a strip of forks, where the canvas is the strip's.
   if (chat.id && !FORKS.within && !FORKS.same) panelsForChat(chat);
   panelsHold(true);
+  // Chats, the list of every chat, gives way to a chat being opened (app/chathome.js).
+  if (chat.id && !FORKS.same) document.dispatchEvent(new CustomEvent('rouh:chat-opened', { detail: { id: chat.id } }));
   if (chat.id) {
     CHATS.active = chat.id;
     tabChatKeep(chat.id);
@@ -3025,14 +3030,17 @@ var FORK_SAID = 'Asks in a new sub-chat';
 //: it is opened, so the line stays one line (Petar, 7 December 2026).
 var IDLE_SAID = 'Message Rouh';
 var IDLE_FORK_SAID = 'Ask in a new sub-chat';
+//: On Chats, the list of every chat, the box starts a new chat (`data-new-chat`, app/chathome.js).
+var NEW_SAID = 'New chat\u2026';
 /** @param {HTMLTextAreaElement} box */
 function hintPut(box) {
   var was = box.getAttribute('placeholder') || '';
   var keys = newLineSaid().slice(3);
   var words = was.split(' \u00b7 ').filter(function (p) {
-    return p !== SLASH_SAID && p !== keys && p !== FORK_SAID && p !== IDLE_SAID && p !== IDLE_FORK_SAID;
+    return p !== SLASH_SAID && p !== keys && p !== FORK_SAID && p !== IDLE_SAID && p !== IDLE_FORK_SAID && p !== NEW_SAID;
   }).join(' \u00b7 ');
-  var want = box.dataset.idle ? (box.dataset.forkOnly ? IDLE_FORK_SAID : words || IDLE_SAID) : [box.dataset.forkOnly ? FORK_SAID : '', words, box.dataset.slash ? SLASH_SAID : '',
+  var want = box.dataset.newChat ? (box.dataset.idle ? NEW_SAID : [NEW_SAID, touchTyping() ? '' : keys].filter(Boolean).join(' \u00b7 '))
+    : box.dataset.idle ? (box.dataset.forkOnly ? IDLE_FORK_SAID : words || IDLE_SAID) : [box.dataset.forkOnly ? FORK_SAID : '', words, box.dataset.slash ? SLASH_SAID : '',
     touchTyping() ? '' : keys].filter(Boolean).join(' \u00b7 ');
   if (want !== was) box.setAttribute('placeholder', want);
 }
@@ -3297,7 +3305,7 @@ $('deleteChatBtn').addEventListener('click', function () {
   askDelete('chat', chat.id, threadName(chat));
 });
 
-export { applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, forkBehind, forkBtnPaint, forkTip,
+export { hintPut, applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, forkBehind, forkBtnPaint, forkTip,
   composerKey, forkComeNow, forkHold, forkKeptStale, forkPeeked, forkKeys, keysHintPaint, touchTyping, forkMarksDraw, forkPark, forkRefused, forkReplay,
   forkResume, FORKS, forksNamed, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
   chatIconButton, chatIconParts, showCrumb, withSendKeys };

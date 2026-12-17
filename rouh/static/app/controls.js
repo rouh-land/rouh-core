@@ -17,8 +17,8 @@ import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs,
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip } from 'app/chats.js';
-import { ADDR, addrChatIsShowing, addrTouch, freshChatFirst } from 'app/address.js';
-import { attReady, attUploading, clearAttachments, drawTurnFiles, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
+import { ADDR, addrChatIsShowing, addrTouch, FRESH, freshChatFirst } from 'app/address.js';
+import { attReady, attUploading, clearAttachments, drawAttachments, drawTurnFiles, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
 
 /* ----------------------------------------------------------------- 11 */
 
@@ -2262,6 +2262,8 @@ function sendTyped(asFork) {
     // Cleared the way typing would clear it, so the kept unsent words (app/first_week.js) are cleared too.
     input.value = ''; input.dispatchEvent(new Event('input')); growInput(); switches.set(repro[1]); return;
   }
+  // On Chats, the list of every chat, the box starts a new chat with what is in it (`listSend`).
+  if (!asFork && document.documentElement.classList.contains('chats-list')) { listSend(); return; }
   // The box is asking for a picture rather than a reply.
   if (PICS.on && !asFork) { sendPicture(); return; }
   var files = attReady();
@@ -2457,6 +2459,36 @@ function drawTyped(text, files) {
   setState('thinking');
   // Nothing else may be sent until the reply lands. Typing carries on.
   setBusy(true);
+}
+
+/* The composer on Chats, the list of every chat (app/chathome.js; Petar, 17 December 2026: "We already
+   have a minimal input form ... Use that one and don't make a new one"): what is typed and attached starts
+   a new chat. The chat is asked for, and once it is open (`freshChatOpened`) the words and the files are
+   put back in its box and sent from there, exactly as anything typed in a chat is; the list gives way to
+   it then (`rouh:chats-list-done`). Nothing is lost when Rouh is not connected: it stays in the box. */
+function listSend() {
+  var text = input.value.trim();
+  if (!text && !attReady().length) return;
+  if (attUploading()) {
+    shared.sendWhenUploaded = true;
+    notify('Starting the chat as soon as the upload finishes.', { tone: 'info' });
+    return;
+  }
+  if (FRESH.asked) return;
+  if (!send({ type: 'new_chat' })) {
+    notify('Not connected, so the chat was not started. Your words are still in the box.', { tone: 'error' });
+    return;
+  }
+  var files = shared.attached.slice();
+  FRESH.asked = true;
+  FRESH.waiting.push(function () {
+    document.dispatchEvent(new CustomEvent('rouh:chats-list-done'));
+    input.value = text;
+    shared.attached = files;
+    drawAttachments();
+    growInput();
+    sendTyped();
+  });
 }
 
 $('composer').addEventListener('submit', function (e) {
