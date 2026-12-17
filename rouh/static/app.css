@@ -2927,6 +2927,10 @@ a.fc-session[aria-current="true"] .task-title { color: var(--accent); }
    beside the rail (Petar, 16 December 2026: "Put settings between profile and notifications"). */
 .sb-foot-tab { margin-left: auto; }
 .sb-foot-tab ~ .nt-bell { margin-left: 0; }
+/* The bell and Search sit after Help at the top, and Demo and the house before Settings at the foot
+   (Petar, 17 December 2026), so only the first of each group pushes to the right edge. */
+.sb-help ~ .nt-bell, .sb-reload ~ .nt-bell { margin-left: 0; }
+.sb-demo ~ .sb-foot-tab, .sb-home ~ .sb-foot-tab { margin-left: 0; }
 .sb-foot-tab[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .sb-foot-tab .sb-tab-dot { top: 6px; right: 6px; box-shadow: 0 0 0 1.5px var(--bg-2); }
 /* The house across from Rouh's name, lit while Home is open (`homeMark`, app/runs.js). */

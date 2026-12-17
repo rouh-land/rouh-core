@@ -677,23 +677,38 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         </svg>
         <span class="sb-help-word">Help</span>
       </a>
-      <button id="demoBtn" class="sb-tool sb-demo" type="button" data-creator-key="gene:demo-mode" aria-pressed="false"
-              aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
-              aria-label="Turn on demo mode" title="Demo mode">
+      {% comment %} The bell and Search, up here beside Help since 17 December 2026. Petar: "I think search
+           and notification buttons from the navigation should go up, where house and demo are. And house
+           and demo should go down to the left of settings." {% endcomment %}
+      {% comment %} The way back to the notifications (`rouh/notices.py`): since 26
+           November 2026 a link to their own page, `/notifications`, with every
+           one ever kept (`noticespage.js`). Petar asked for it "somewhere
+           around the versions and the connect button, where the profile is",
+           since a swipe down from the top is the phone's own. The count is how
+           many are still to read. {% endcomment %}
+      <a id="noticeBell" class="sb-tool nt-bell" href="/notifications"
+              title="Notifications" aria-label="Notifications">
         <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>
-          <circle cx="12" cy="12" r="2.8"/><path class="demo-slash" d="M4 20L20 4"/>
+          <path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/>
+          <path d="M10 20a2.2 2.2 0 0 0 4 0"/>
         </svg>
-        <span class="demo-word" aria-hidden="true"></span>
-      </button>
-      <a id="homeBtn" class="sb-tool sb-home" href="/home" data-inapp data-nav="home"
-         aria-label="Home" title="Home">
-        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
-             stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>
-        </svg>
+        <span class="nt-count" id="noticeCount" data-dot hidden></span>
       </a>
+      {% comment %} Search, over everything there is, and with nothing typed the
+           latest chats (`findRecent`). At the very end of the row, a
+           magnifier and nothing else, since 10 October 2026; it was a link
+           in the list above until then. Petar: "Put search in the profile
+           bar, flushed right, icon only." Its key is in its hover text
+           (`title`, from app/welcome.js, which kept only Search's wiring once the welcome went). {% endcomment %}
+      <button id="searchBtn" class="sb-tool sb-search" type="button" data-nav="search"
+              aria-haspopup="dialog" aria-controls="searchDialog"
+              aria-label="Search" title="Search everything">
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+             stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
+        </svg>
+      </button>
     </div>
 
     <div class="sb-body">
@@ -880,6 +895,25 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
         </button>
         <span id="conn" class="sr-only" role="status" aria-live="polite"
               data-state="offline" aria-label="Offline">Offline</span>
+        {% comment %} Demo and the house, down here to the left of Settings since 17 December 2026 (they were
+             up by Help; the bell and Search went up in their place). {% endcomment %}
+        <button id="demoBtn" class="sb-tool sb-demo" type="button" data-creator-key="gene:demo-mode" aria-pressed="false"
+                aria-haspopup="menu" aria-controls="demoMenu" aria-expanded="false"
+                aria-label="Turn on demo mode" title="Demo mode">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>
+            <circle cx="12" cy="12" r="2.8"/><path class="demo-slash" d="M4 20L20 4"/>
+          </svg>
+          <span class="demo-word" aria-hidden="true"></span>
+        </button>
+        <a id="homeBtn" class="sb-tool sb-home" href="/home" data-inapp data-nav="home"
+           aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
+               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>
+          </svg>
+        </a>
         {% comment %} Settings, between the person's name and the bell. Petar, 16 December 2026:
              "Put settings between profile and notifications, rather than staying there." It was the
              last box of the rail; it is the same group still (`machine`, `genes.FOOT_GROUP`), so a
@@ -893,35 +927,6 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
             <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 5 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
           </svg><span class="sb-tab-name sr-only">{{ g.name }}</span><span class="sb-tab-dot" aria-hidden="true" hidden></span>
         </button>{% endif %}{% endfor %}
-        {% comment %} The way back to the notifications (`rouh/notices.py`): since 26
-             November 2026 a link to their own page, `/notifications`, with every
-             one ever kept (`noticespage.js`). Petar asked for it "somewhere
-             around the versions and the connect button, where the profile is",
-             since a swipe down from the top is the phone's own. The count is how
-             many are still to read. {% endcomment %}
-        <a id="noticeBell" class="sb-tool nt-bell" href="/notifications"
-                title="Notifications" aria-label="Notifications">
-          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
-               stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/>
-            <path d="M10 20a2.2 2.2 0 0 0 4 0"/>
-          </svg>
-          <span class="nt-count" id="noticeCount" data-dot hidden></span>
-        </a>
-        {% comment %} Search, over everything there is, and with nothing typed the
-             latest chats (`findRecent`). At the very end of the row, a
-             magnifier and nothing else, since 10 October 2026; it was a link
-             in the list above until then. Petar: "Put search in the profile
-             bar, flushed right, icon only." Its key is in its hover text
-             (`title`, from app/welcome.js, which kept only Search's wiring once the welcome went). {% endcomment %}
-        <button id="searchBtn" class="sb-tool sb-search" type="button" data-nav="search"
-                aria-haspopup="dialog" aria-controls="searchDialog"
-                aria-label="Search" title="Search everything">
-          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none"
-               stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
-          </svg>
-        </button>
       </div>
       {% comment %} Everything about the person, behind the person's own name: Edit,
            About You (the name, a nickname, the email, the password and

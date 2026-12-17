@@ -97,7 +97,7 @@
    "means": "Synapse (Memory) is Rouh's memory: what it knows about people, places and your work, and where it learned it."
   },
   "Anatomy": {
-   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves. Its button is the cog at the foot of the menu, between your name and the bell."
+   "means": "Anatomy (Settings) is the group of the menu with Rouh's own settings: what it is made of and how it behaves. Its button is the cog at the foot of the menu, at the end of the row with your name, Demo and the house."
   },
   "Evolution": {
    "means": "Evolution is where Rouh tries out new abilities, and you keep or reject them."
@@ -1656,7 +1656,7 @@
       "Chat, the purple link in the menu, always takes you back to General, your main chat.",
       "To start a chat about a task, open the task's page and press Start chat at the bottom right. The task's chats are listed on its page under Chats.",
       "There is no New chat button in the conversation: a new chat comes from a task, a sub-chat, incognito, or asking Rouh to make a task.",
-      "To find an old chat, open Search: the magnifying glass at the foot of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
+      "To find an old chat, open Search: the magnifying glass at the top of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
       "The three dots at the top of a chat rename it, move it to a project or task, make it a task, pin it or delete it. General can never be deleted."
      ],
      "says": [
