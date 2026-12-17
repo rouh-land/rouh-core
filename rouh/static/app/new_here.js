@@ -214,6 +214,25 @@ function answerBodies(turn) {
     function (/** @type {Element} */ b) { return !b.classList.contains('dots'); });
 }
 
+/* An answer's words as they read (innerText), read once for each body drawn. innerText lays the page out,
+   and the genes below read it for every answer of the chat after any change in it: in a long chat that was
+   a layout of the whole page per answer, and the screen froze (17 December 2026). A body drawn again is a
+   new element, so it is read again. */
+/** @type {WeakMap<Element, string>} */
+var READ_WORDS = new WeakMap();
+/** @param {Element} turn */
+function answerRead(turn) {
+  return answerBodies(turn).map(function (b) {
+    var got = READ_WORDS.get(b);
+    if (got === undefined) {
+      got = String(/** @type {HTMLElement} */ (b).innerText || b.textContent || '');
+      // Not kept while the body is not drawn: innerText is then only its textContent.
+      if (/** @type {HTMLElement} */ (b).offsetParent !== null) READ_WORDS.set(b, got);
+    }
+    return got;
+  }).join(' ');
+}
+
 /** @param {Element} turn */
 function answerLength(turn) {
   return answerBodies(turn).reduce(function (/** @type {number} */ n, /** @type {Element} */ b) {
@@ -628,8 +647,7 @@ var REPLY_LONG = 160;
 /** @param {Element} turn */
 function replyQuote(turn) {
   // innerText, as it is read: a space between its lines and list items, which textContent runs together.
-  var words = answerBodies(turn).map(function (b) { return String(/** @type {HTMLElement} */ (b).innerText || b.textContent || ''); })
-    .join(' ').replace(/\s+/g, ' ').trim();
+  var words = answerRead(turn).replace(/\s+/g, ' ').trim();
   return words.length > REPLY_LONG ? words.slice(0, REPLY_LONG).replace(/\s+\S*$/, '') + '…' : words;
 }
 
@@ -655,7 +673,8 @@ var REPLY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" st
 function replyButtonsDraw() {
   answersDone().forEach(function (turn) {
     var row = turn.querySelector(':scope > .turn-acts');
-    if (!row || row.querySelector('.act-reply') || !replyQuote(turn)) return;
+    // Whether it has words, without laying the page out: the quote itself is read when it is pressed.
+    if (!row || row.querySelector('.act-reply') || !answerLength(turn)) return;
     var b = el('button', 'act act-reply');
     b.type = 'button';
     b.title = 'Reply to this answer';
@@ -970,8 +989,7 @@ function keepWrite(list) {
 
 /** An answer's first words, as it is kept and found again. @param {Element} turn */
 function keepQuote(turn) {
-  var words = answerBodies(turn).map(function (b) { return String(/** @type {HTMLElement} */ (b).innerText || b.textContent || ''); })
-    .join(' ').replace(/\s+/g, ' ').trim();
+  var words = answerRead(turn).replace(/\s+/g, ' ').trim();
   return words.length > KEEP_LONG ? words.slice(0, KEEP_LONG).replace(/\s+\S*$/, '') + '…' : words;
 }
 
@@ -1025,11 +1043,17 @@ var KEEP_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" str
 
 function keepButtonsDraw() {
   var kept = keepRead().map(function (k) { return k.q; });
+  // Every answer's words read first, and only then a button drawn: a button put in between two reads
+  // makes the next read lay the whole page out again, once per answer of the chat.
+  /** @type {{row: Element, q: string}[]} */
+  var rows = [];
   answersDone().forEach(function (turn) {
     var row = turn.querySelector(':scope > .turn-acts');
-    if (!row) return;
+    if (row) rows.push({ row: row, q: keepQuote(turn) });
+  });
+  rows.forEach(function (r) {
+    var row = r.row, q = r.q;
     var b = /** @type {HTMLButtonElement | null} */ (row.querySelector('.act-keep'));
-    var q = keepQuote(turn);
     if (!q) return;
     if (!b) {
       b = /** @type {HTMLButtonElement} */ (el('button', 'act act-keep'));
@@ -1046,6 +1070,7 @@ function keepButtonsDraw() {
       row.insertBefore(b, copy ? copy.nextSibling : row.firstChild);
     }
     var on = kept.indexOf(q) >= 0;
+    if (b.getAttribute('aria-pressed') === (on ? 'true' : 'false')) return;
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.title = on ? 'Kept at the top of this chat: press to take it off' : 'Keep this answer at the top of the chat';
     b.setAttribute('aria-label', on ? 'Take it off the top of the chat' : 'Keep this answer at the top of the chat');
@@ -1870,6 +1895,22 @@ function kindWrap(table) {
 
 /* table_more */
 
+/** Many tables at once, measured before any is marked. @param {HTMLTableElement[]} tables */
+function moreAll(tables) {
+  var seen = tables.map(function (t) {
+    return t.parentElement ? { t: t, sw: t.scrollWidth, cw: t.clientWidth, sl: t.scrollLeft } : null;
+  });
+  seen.forEach(function (m) {
+    if (!m) return;
+    var box = /** @type {HTMLElement} */ (m.t.parentElement);
+    var over = m.sw > m.cw + 2;
+    box.classList.toggle('kind-more-right', over && m.sl + m.cw < m.sw - 2);
+    box.classList.toggle('kind-more-left', over && m.sl > 2);
+    var firstRow = m.t.rows[0];
+    m.t.classList.toggle('kind-held', over && !!firstRow && firstRow.cells.length >= 3);
+  });
+}
+
 /** @param {HTMLTableElement} table */
 function moreSides(table) {
   var box = table.parentElement;
@@ -1883,9 +1924,11 @@ function moreSides(table) {
 }
 
 function moreDraw() {
-  kindTables().forEach(function (table) {
-    kindWrap(table);
-    moreSides(table);
+  var tables = kindTables();
+  // Every box first, then every measure, then every mark: one layout for the lot, not one a table.
+  tables.forEach(kindWrap);
+  moreAll(tables);
+  tables.forEach(function (table) {
     if (table.dataset.kindMore) return;
     table.dataset.kindMore = '1';
     table.addEventListener('scroll', function () {
@@ -2152,7 +2195,7 @@ if (kindOn('table_more') || kindOn('table_copy')) {
       timer = window.setTimeout(draw, 700);
     }).observe(tr, { childList: true, subtree: true });
     window.addEventListener('resize', function () {
-      if (kindOn('table_more')) kindTables().forEach(moreSides);
+      if (kindOn('table_more')) moreAll(kindTables());
     });
     window.setTimeout(draw, 700);
   }());
@@ -3559,11 +3602,13 @@ function snugDesk() {
 /** The row of pills sits left of the pills already over the chat (Your questions, Find, Files), whichever show.
  * @param {HTMLElement} bar */
 function snugPlace(bar) {
-  bar.style.right = '';
+  // Its own place is written once at the end, and only when it moved: it was cleared and written again on
+  // every look, a change of the page that woke all its watchers each time (17 December 2026).
+  var put = function (/** @type {string} */ v) { if (bar.style.right !== v) bar.style.right = v; };
   var cs = getComputedStyle(bar);
-  if (bar.hidden || cs.position !== 'absolute') return;
+  if (bar.hidden || cs.position !== 'absolute') { put(''); return; }
   var parent = bar.offsetParent;
-  if (!parent) return;
+  if (!parent) { put(''); return; }
   var left = Infinity;
   ['myQuestions', 'chatFindBar', 'chatFilesBar', 'chatActiveBar'].forEach(function (id) {
     var other = $(id);
@@ -3573,8 +3618,8 @@ function snugPlace(bar) {
       if (r.width) left = Math.min(left, r.left);
     });
   });
-  if (left === Infinity) return;
-  bar.style.right = Math.max(8, Math.round(parent.getBoundingClientRect().right - left + 6)) + 'px';
+  if (left === Infinity) { put(''); return; }
+  put(Math.max(8, Math.round(parent.getBoundingClientRect().right - left + 6)) + 'px');
 }
 
 /** A list under the row of pills, inside the chat's own room: right to its right edge, never under a fork's rail.
@@ -3651,8 +3696,9 @@ if (snugOn('phone_qr')) {
       if (e.target instanceof Node && !bar.contains(e.target)) close();
     }, true);
     var draw = function () {
-      phone.hidden = !(snugDesk() && !!(CHATS && CHATS.active));
-      bar.hidden = phone.hidden;
+      var off = !(snugDesk() && !!(CHATS && CHATS.active));
+      if (phone.hidden !== off) phone.hidden = off;
+      if (bar.hidden !== off) bar.hidden = off;
       if (bar.hidden) close();
       snugPlace(bar);
     };
@@ -4052,9 +4098,16 @@ function gentleRows(add) {
   var tr = $('transcript');
   if (!tr) return;
   var host = tr;
+  // Each row is looked at once. Until 17 December 2026 every row of the chat was looked at again
+  // after any change in it, a word of a streaming answer included, and the print button's look
+  // laid out the whole page once per answer: a long chat froze for 17 s at a desk and over a
+  // minute on a phone, with each answer.
+  var done = new WeakSet();
   var all = function () {
     host.querySelectorAll('.turn:not(.user):not(.partial):not(.typing) > .turn-acts').forEach(function (row) {
-      if (row.parentElement) add(row.parentElement, row);
+      if (done.has(row) || !row.parentElement) return;
+      done.add(row);
+      add(row.parentElement, row);
     });
   };
   var later = 0;
@@ -4286,7 +4339,9 @@ function printAnswer(turn) {
 if (gentleOn('print_answer')) {
   gentleRows(function (turn, row) {
     if (row.querySelector('.act-print') || turn.classList.contains('notice')) return;
-    if (gentleWords(turn).length < PRINT_LONG) return;
+    // Its length without laying anything out: the words are read in full only when it is printed.
+    var body = turn.querySelector(':scope > .turn-body');
+    if (!body || String(body.textContent || '').replace(/\s+/g, ' ').trim().length < PRINT_LONG) return;
     var b = gentleAct('print', 'Print this answer', 'Puts only this answer on paper, with the chat\'s name and the day.',
       'M7 9V3h10v6|M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2|M7 14h10v7H7z');
     b.addEventListener('click', function () {
@@ -4841,7 +4896,7 @@ function clearRoom() {
        last lines clear by itself; padding it would lift that bar into the middle of the screen. */
     if (clearStuckFoot(sc)) {
       if (sc.dataset.clearPad !== undefined) { sc.style.paddingBottom = ''; delete sc.dataset.clearPad; }
-      sc.dataset.clearRoom = '0';
+      if (sc.dataset.clearRoom !== '0') sc.dataset.clearRoom = '0';
       return;
     }
     var had = sc.dataset.clearPad;
@@ -4853,7 +4908,7 @@ function clearRoom() {
     var want = Math.max(Number(had), room);
     var now = parseFloat(sc.style.paddingBottom || '') || Number(had);
     if (Math.abs(now - want) >= 2) sc.style.paddingBottom = want + 'px';
-    sc.dataset.clearRoom = String(room);
+    if (sc.dataset.clearRoom !== String(room)) sc.dataset.clearRoom = String(room);
     if (!sc.dataset.clearHeard) {
       sc.dataset.clearHeard = '1';
       sc.addEventListener('scroll', function () {
@@ -5426,8 +5481,9 @@ function lightClearTop() {
     var base = parseFloat(getComputedStyle(layer).paddingTop) || 0;
     if (layer.dataset.lightRoom) base -= Number(layer.dataset.lightRoom);
     if (room > 0) {
-      layer.style.paddingTop = Math.max(0, base) + room + 'px';
-      layer.dataset.lightRoom = String(room);
+      var top = Math.max(0, base) + room + 'px';
+      if (layer.style.paddingTop !== top) layer.style.paddingTop = top;
+      if (layer.dataset.lightRoom !== String(room)) layer.dataset.lightRoom = String(room);
     } else if (layer.dataset.lightRoom) {
       layer.style.paddingTop = had;
       delete layer.dataset.lightRoom;

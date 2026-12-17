@@ -2765,7 +2765,7 @@ function costPlace() {
   var any = !!lim && (lim.today > 0 || lim.daily > 0);
   var shown = any && COST.watching && layer.getAttribute('data-orb') === 'corner' &&
     box.offsetWidth > 0 && !box.classList.contains('moving');
-  b.hidden = !shown;
+  if (b.hidden !== !shown) b.hidden = !shown;
   if (!shown) return;
   // In the orb's own layer, placed in the layer's terms, the ones the box is set in, the
   // way the red dot and the plug are (orbDotPlace, plugPlace): whatever slides the layer,
@@ -2776,8 +2776,11 @@ function costPlace() {
   var w = b.offsetWidth, lw = layer.clientWidth || window.innerWidth;
   var bl = box.offsetLeft, bw = box.offsetWidth;
   var left = (bl + bw / 2 < lw / 2) ? bl + bw + 4 : bl - 4 - w;
-  b.style.left = Math.round(Math.max(4, Math.min(left, lw - 4 - w))) + 'px';
-  b.style.top = Math.round(box.offsetTop + box.offsetHeight - b.offsetHeight - 2) + 'px';
+  // Both read before either is written, and written only when they moved.
+  var x = Math.round(Math.max(4, Math.min(left, lw - 4 - w))) + 'px';
+  var y = Math.round(box.offsetTop + box.offsetHeight - b.offsetHeight - 2) + 'px';
+  if (b.style.left !== x) b.style.left = x;
+  if (b.style.top !== y) b.style.top = y;
 }
 
 function costWatch(on) {
@@ -2796,11 +2799,18 @@ function costWatch(on) {
     e.stopPropagation();
     window.dispatchEvent(new Event('rouh:costs'));
   });
+  // At most once a frame: the orb's box changes its style many times a frame while it settles, and each
+  // look measured the page again (17 December 2026).
+  var queued = 0;
+  var soon = function () {
+    if (queued) return;
+    queued = requestAnimationFrame(function () { queued = 0; costPlace(); });
+  };
   var box = $('orbBox');
   if (box && window.MutationObserver) {
-    new MutationObserver(costPlace).observe(box, { attributes: true, attributeFilter: ['style', 'class'] });
+    new MutationObserver(soon).observe(box, { attributes: true, attributeFilter: ['style', 'class'] });
   }
-  window.addEventListener('resize', costPlace);
+  window.addEventListener('resize', soon);
 })();
 
 /* ---------- where the orb sits ----------
@@ -3718,12 +3728,17 @@ function dbPct(v) {
 
 setInterval(function () {
   var pct = dbPct(A.level);
-  $('meterFill').style.width = pct.toFixed(1) + '%';
-  $('meter').setAttribute('aria-valuenow', Math.round(pct));
-  $('meterOpen').style.left = dbPct(openThreshold()).toFixed(1) + '%';
+  // Written only when it changed. Ten times a second the same values were written again, and every
+  // write woke the page's watchers of the whole screen, which then wrote again themselves: with the
+  // microphone off the screen was never still (17 December 2026).
+  var fill = $('meterFill'), meter = $('meter'), opens = $('meterOpen'), val = $('meterVal');
+  var w = pct.toFixed(1) + '%', o = dbPct(openThreshold()).toFixed(1) + '%', now = String(Math.round(pct));
+  if (fill.style.width !== w) fill.style.width = w;
+  if (meter.getAttribute('aria-valuenow') !== now) meter.setAttribute('aria-valuenow', now);
+  if (opens.style.left !== o) opens.style.left = o;
   // "off" means off: no track, nothing open, no dot in anybody's status bar.
-  $('meterVal').textContent = S.micReady ? Math.round(pct) + '%'
-    : (MIC.opening ? 'opening' : 'off');
+  var said = S.micReady ? Math.round(pct) + '%' : (MIC.opening ? 'opening' : 'off');
+  if (val.textContent !== said) val.textContent = said;
   // The numbers in Settings, Voice detection, worked out only while they
   // can be read.
   var voice = /** @type {HTMLElement | null} */ (document.querySelector('#settingsView .settings-section[data-section="voice"]'));

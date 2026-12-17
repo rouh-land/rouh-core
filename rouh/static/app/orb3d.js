@@ -832,6 +832,10 @@ function orb3dFrame(v) {
   }
   resize(v.w, v.h, mode);
   var moving = sync(v);
+  // The slow turn alone (4 degrees a second) is drawn five times a second in the small circle and the row:
+  // fifteen times a second it cost a phone half of its time with nothing else happening, a step too small
+  // to see at either rate (17 December 2026). Anything else moving is still drawn at fifteen.
+  var turnOnly = !moving && mode !== 'open';
   if (!slowMo && REC.size) { group.rotation.y += dt * 0.07; moving = true; }
   if (mode === 'open') {
     if (viewTween) {
@@ -854,7 +858,7 @@ function orb3dFrame(v) {
     frameStill(mode, v.w, v.h);
   }
   paintCore(mode, O3.waiting);
-  var due = mode === 'open' || dirty || (moving && v.t - lastRender >= 1 / 15);
+  var due = mode === 'open' || dirty || (moving && v.t - lastRender >= (turnOnly ? 1 / 5 : 1 / 15));
   if (!due) return;
   group.updateMatrixWorld();
   render(mode);

@@ -2228,11 +2228,35 @@ function onDelta(text, turnId) {
   a.segText += text;
   a.text += text;
   // Plain while it is still arriving: the caret lives in this node and it is
-  // rewritten on every delta. `settleWords` draws the finished answer as the
+  // rewritten as words come. `settleWords` draws the finished answer as the
   // text block it is.
   a.seg.__raw = a.segText;
-  a.seg.textContent = a.segText;
-  placeSign('writing');
+  // Drawn at most once a frame (`deltasNow`), not once a word: each drawing
+  // and the scroll after it lays out the page, and in a long chat that is a
+  // tenth of a second or more. A word every 25 ms then kept the screen busy
+  // for many times as long as the answer took (17 December 2026: an
+  // 11-second answer froze a desk for 99 s and a phone for over 3 minutes). A
+  // slow screen now draws several words at once and keeps up.
+  DELTA.seg = a.seg;
+  DELTA.a = a;
+  if (!DELTA.raf) DELTA.raf = requestAnimationFrame(deltasNow);
+}
+
+/** @type {{raf: number, seg: any, a: any}} */
+var DELTA = { raf: 0, seg: null, a: null };
+
+/* The words that arrived since the last frame, drawn now. Called by the frame,
+   and first thing for every other message (app/socket.js) and every change of
+   the answer's parts here, so nothing ever lands before words that came ahead
+   of it. A hidden page draws no frames: its words wait for the next message
+   or for the page to be looked at. */
+function deltasNow() {
+  if (DELTA.raf) { cancelAnimationFrame(DELTA.raf); DELTA.raf = 0; }
+  var seg = DELTA.seg, a = DELTA.a;
+  DELTA.seg = DELTA.a = null;
+  if (!seg || !seg.isConnected || typeof seg.__raw !== 'string') return;
+  seg.textContent = seg.__raw;
+  if (a && T.assistant === a && a.seg === seg) placeSign('writing');
 }
 
 // A reply that was opened and never written. The turn is over, so a sign
@@ -2252,6 +2276,7 @@ function closeEmptyAssistant() {
 }
 
 function closeAssistant() {
+  deltasNow();
   var a = T.assistant;
   if (a && a.caret && a.caret.parentNode) a.caret.remove();
   if (T.dots && T.dots.parentNode) T.dots.remove();
@@ -2305,6 +2330,7 @@ function onDone(text, usage, turnId, spent) {
 // final text whole, as it always did, since it has any word the stream
 // missed. Pieces written either side of tools keep their places.
 function settleWords(a, final) {
+  deltasNow();
   var segs = [], i;
   for (i = 0; i < a.turn.children.length; i++) {
     var c = a.turn.children[i];
@@ -2333,6 +2359,7 @@ function settleWords(a, final) {
 // what they had said so far goes: from the screen, as it goes from what the
 // model is sent. A tool it had already run stays in view, because it ran.
 function onRetract(turnId) {
+  deltasNow();
   placeSign(null);
   var t = transcriptEl();
   var bubbles = t ? [].slice.call(t.querySelectorAll('.turn.assistant[data-turn="' + turnId + '"]')) : [];
@@ -2447,8 +2474,10 @@ function showStop() {
   // When it takes Send's place, under a pointer that has just pressed Send, so a double press is not a
   // stop of the answer it asked for (the click handler, app/controls.js).
   if (b && stop && b.hidden) b.dataset.since = String(Date.now());
-  if (b) b.hidden = !stop;
-  if (go) go.hidden = stop;
+  // Set only when it changes: this runs every second, and a write of the same value still wakes every
+  // watcher of the page (17 December 2026).
+  if (b && b.hidden !== !stop) b.hidden = !stop;
+  if (go && go.hidden !== stop) go.hidden = stop;
   composerShape();
 }
 
@@ -2904,6 +2933,7 @@ function toolsRow(turnId) {
     a.tools = el('div', 'tools');
     addPart(a, a.tools);
     // Words written after this go below it, not into the words above.
+    deltasNow();
     a.seg = null;
   }
   return a.tools;
@@ -3172,6 +3202,7 @@ function cardInLiveAnswer(slot, call) {
     slot.__at = at;
     addPart(a, slot);
   }
+  deltasNow();
   a.seg = null;
   a.tools = null;
   return true;
@@ -3335,7 +3366,7 @@ function onToolEnd(m) {
 export { actBtn, emptyWords, movedBySelf, branchFocus, onTaskRefs, hideTyping, drawTranscriptInto, addPart, addTurnFromElsewhere, onRecallMessage, askaiSaid, atBottom, cardInAnswer,
   cardInLiveAnswer, closeAssistant,
   closeEmptyAssistant, copyFrom, drawWords, dropEmpty, editTurn, endTurnOnScreen,
-  drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,
+  deltasNow, drawWaiting, ensureAssistant, fitActs, markStopped, newTurn, noteTurnSign, onDelta, onDone, onExchange,
   onSteerTaken, onTrace,
   onPermissionAsk, onPermissionDone, onRetract, onRetryStart, onStt, onToolEnd, onToolStart,
   onToolUpdate, onTranscriptScroll, onTurnEnd, onVersionPicked, openTheStream,

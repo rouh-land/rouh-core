@@ -12,7 +12,7 @@ import { debug, endUtterance } from 'app/voice.js';
 import { onAudioChunk, onAudioEnd, onAudioStart, PB, stopPlayback } from 'app/playback.js';
 import { applyTree, noteServerClock, ORB_SOUND, orbExpand, orbFromServer, setState } from 'app/orb.js';
 import { addTurnFromElsewhere, askaiSaid, closeEmptyAssistant, endTurnOnScreen, markStopped,
-  noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace,
+  deltasNow, noteTurnSign, onDelta, onDone, onTaskRefs, onExchange, onPermissionAsk, onPermissionDone, onRecallMessage, onRetract, onTrace,
   onRetryStart, onStt, onSteerTaken, onToolEnd, onToolStart, onToolUpdate, onTurnEnd, onVersionPicked,
   catchUp, olderFrom, openTheStream, pickUpRunningTurn, seenMissed, seenSet, seenUpTo, setBusy, showStop, turnIsRunning, branchFocus } from 'app/transcript.js';
 import { askSaid, cardFiled, cardsEarly, composeKept, composeSaid, contactNoteSaid, inboxChanged, inboxLost,
@@ -521,6 +521,9 @@ function handleMessage(m) {
     forkHold(m);
     return;
   }
+  // Words of an answer are drawn once a frame (`deltasNow`): anything else
+  // that comes finds the words that came before it already on the screen.
+  if (m.type !== 'assistant_delta') deltasNow();
   switch (m.type) {
     case 'ready':
       S.backoff = 500;

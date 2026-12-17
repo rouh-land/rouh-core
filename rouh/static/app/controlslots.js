@@ -561,11 +561,14 @@ function activeSay() {
   var id = CHATS && CHATS.active ? String(CHATS.active) : '';
   var holder = id ? slotHolding('chat', id) : null;
   var key = id + '|' + (holder ? [holder.id, holder.emoji, holder.colour, holder.word].join(',') : '');
-  bar.hidden = !id;
-  // Beside Your questions when that row is shown, rather than a row of its own over it.
+  // Beside Your questions when that row is shown, rather than a row of its own over it. Hidden or shown
+  // once, and only when that changes: it was shown and hidden again on every look, a change of the page
+  // that woke all its watchers each time (17 December 2026).
   var myq = $('myQuestions');
-  if (myq && !myq.hidden) { if (put.parentNode !== myq) myq.insertBefore(put, myq.firstChild); bar.hidden = true; }
+  var hide = !id;
+  if (myq && !myq.hidden) { if (put.parentNode !== myq) myq.insertBefore(put, myq.firstChild); hide = true; }
   else if (put.parentNode !== bar) bar.appendChild(put);
+  if (bar.hidden !== hide) bar.hidden = hide;
   if (key === HERE.chat) return;
   HERE.chat = key;
   var said = holder ? 'In Active, in ' + (holder.word || slotNow(holder).title) + ': open, change or move it' : 'Add to Active';

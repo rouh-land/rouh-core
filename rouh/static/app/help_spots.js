@@ -427,16 +427,29 @@ function soon() {
 }
 
 /* The orb's icon keeps to the orb's top left as it is dragged, flicked or moved, frame by frame while it
-   is there. */
+   is moving. Until 17 December 2026 it measured the orb on every frame of the page's life, moving or not:
+   a layout of the whole page each frame, which on a phone held the screen most of the time. Now it is
+   measured on the frame after the orb's box or layer changes (which is how the orb moves), and twice a
+   second besides, for what moves it without saying so (Safari's keyboard sliding the page). */
 var FOLLOWING = false;
 function follow() {
   if (FOLLOWING) return;
   FOLLOWING = true;
-  var tick = 0;
+  var queued = 0;
+  /** @type {MutationObserver | null} */
+  var watch = null;
+  var beat = 0;
+  var stop = function () {
+    FOLLOWING = false;
+    if (watch) watch.disconnect();
+    window.clearInterval(beat);
+    window.removeEventListener('resize', ask);
+  };
   var step = function () {
+    queued = 0;
     var icon = /** @type {HTMLElement | null} */ (document.querySelector('#orbLayer > .help-spot-orb'));
     var box = $('orbBox');
-    if (!icon || !box) { FOLLOWING = false; return; }
+    if (!icon || !box) { stop(); return; }
     var r = box.getBoundingClientRect();
     /* Top left: the top right is where the orb shows its own red dot. Wholly outside the circle, its
        bottom right corner 2 px short of the rim: on 17 December 2026 its pressing area reached over 15% of
@@ -447,14 +460,20 @@ function follow() {
     if (icon.style.left !== x) icon.style.left = x;
     if (icon.style.top !== y) icon.style.top = y;
     // The orb's layer is hidden and the circle itself made visible: the icon is seen when the circle is.
-    // Read a few times a second, not every frame.
-    if (!(tick++ % 10)) {
-      var seen = r.width > 0 ? getComputedStyle(box).visibility : 'hidden';
-      if (icon.style.visibility !== seen) icon.style.visibility = seen;
-    }
-    window.requestAnimationFrame(step);
+    var seen = r.width > 0 ? getComputedStyle(box).visibility : 'hidden';
+    if (icon.style.visibility !== seen) icon.style.visibility = seen;
   };
-  window.requestAnimationFrame(step);
+  function ask() { if (!queued) queued = window.requestAnimationFrame(step); }
+  var box0 = $('orbBox'), layer0 = $('orbLayer');
+  if (typeof MutationObserver === 'function') {
+    watch = new MutationObserver(ask);
+    var how = { attributes: true, attributeFilter: ['style', 'class', 'data-orb', 'hidden'] };
+    if (box0) watch.observe(box0, how);
+    if (layer0) watch.observe(layer0, how);
+  }
+  window.addEventListener('resize', ask);
+  beat = window.setInterval(function () { if (!document.hidden) ask(); }, 500);
+  ask();
 }
 
 /* ---------- used enough, it goes by itself ---------- */
@@ -486,11 +505,17 @@ function drawCard() {
   box.hidden = !S.on;
   if (!S.on) return;
   var read = Math.min(S.read, S.total);
-  $('helpSpotsCount').textContent = S.off ? 'All help icons are put away.'
+  // Each written only when it changed: a write is a change of the page, which wakes its watchers, this
+  // one's included, and the card was written again on every look, three times a second (17 December 2026).
+  var count = $('helpSpotsCount'), bar = /** @type {HTMLElement} */ ($('helpSpotsBar'));
+  var again = /** @type {HTMLButtonElement} */ ($('helpSpotsAgain')), hideBtn = /** @type {HTMLButtonElement} */ ($('helpSpotsHide'));
+  var said = S.off ? 'All help icons are put away.'
     : read + ' of ' + S.total + ' read' + (read >= S.total ? ': nothing left to show.' : '.');
-  /** @type {HTMLElement} */ ($('helpSpotsBar')).style.width = (S.off || !S.total ? 0 : Math.round(read / S.total * 100)) + '%';
-  /** @type {HTMLButtonElement} */ ($('helpSpotsAgain')).disabled = !S.off && read === 0;
-  /** @type {HTMLButtonElement} */ ($('helpSpotsHide')).disabled = S.off;
+  if (count.textContent !== said) count.textContent = said;
+  var w = (S.off || !S.total ? 0 : Math.round(read / S.total * 100)) + '%';
+  if (bar.style.width !== w) bar.style.width = w;
+  if (again.disabled !== (!S.off && read === 0)) again.disabled = !S.off && read === 0;
+  if (hideBtn.disabled !== S.off) hideBtn.disabled = S.off;
 }
 var again = $('helpSpotsAgain'), hide = $('helpSpotsHide');
 if (again) again.addEventListener('click', function () {
