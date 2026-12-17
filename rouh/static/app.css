@@ -10280,11 +10280,29 @@ a.att-name:hover { text-decoration: underline; }
    up from what it hit to the first fixed element nearly the size of the
    screen along that edge. It passes over one with a negative z-index and one
    whose own box is `visibility: hidden` with nothing visible in it but
-   children that paint themselves. So each of the page's full screen fixed
-   layers is made one of those, and nothing about how it looks changes:
+   children that paint themselves (RenderLayer::computeHasVisibleContent: a
+   child counts as painting itself when it is positioned). So each of the
+   page's full screen fixed layers is made the second kind, and nothing about
+   how it looks changes:
 
    - the body, which is fixed so that the keyboard cannot slide the page
-     (above), goes under the root, which paints nothing of its own;
+     (above), is hidden and every child of it shown again, with the app shell
+     positioned so that it paints itself. Its background is still the page's:
+     a body's background is the canvas's, and the canvas does not ask the
+     body whether it can be seen. Anything put straight into the body later
+     is shown by the same rule; one that is not positioned only makes Safari
+     see the body again, which costs the glass and nothing else.
+
+     It was the first kind until 17 December 2026, `z-index: -1`, and that
+     put the whole page in a layer under the root. On an iPhone WebKit then
+     splits the root into a background layer and a foreground layer with the
+     page between them, and the page's own composited layers (the orb's
+     animation, the scrollers, the blurred pills, the faded edges) came out
+     as patches of plain background over a chat's title and its messages,
+     still there for a tap or a long press, blinking as they scrolled. Petar,
+     17 December 2026: "the problem disappears when I tap on the input and
+     keyboard appears", which is the body being resized and the layers
+     rebuilt. So nothing here goes under the root any more;
    - the orb's layer is a transparent sheet over the whole screen that only
      carries the orb in its corner, so the sheet is hidden and the orb is not;
    - the Gene therapy drawer's sheet is the same while it is closed, and its
@@ -10294,7 +10312,9 @@ a.att-name:hover { text-decoration: underline; }
    With nothing at either edge for Safari to find, its bars stay glass, over
    the conversation's own colour. */
 @media (max-width: 899px) {
-  body { z-index: -1; }
+  body { visibility: hidden; }
+  :where(body > *), body::before, body::after { visibility: visible; }
+  body > .app { position: relative; }
   .orb-layer { visibility: hidden; }
   .orb-box, .orb-layer > .nt-orb-dot, .orb-layer > .orb-plug-corner, .orb-layer > .orb-cost { visibility: visible; }
   .gt-drawer { visibility: hidden; }
