@@ -64,6 +64,46 @@
   // A goal is on a page of its own (`goalpage.js`), and its task's page lists
   // it as one line among its chats and subtasks.
 
+  /* The Sub-tasks rule folds every sub-task card away and opens them again, so the chats under a
+     task with fifty sub-tasks are one tap away (Petar, 17 December 2026: "Where it says 'Sub-tasks
+     55' should have a little > so I can tap that and fold all tasks so I can get to the chats").
+     The rule is drawn open (`objectindex_panels._subtask_section`). Folding is remembered for this
+     task: the page is sandboxed and keeps nothing, so it hands the choice to Rouh's page around it,
+     which keeps it (`stateRelay` in cards.js) and hands it back when the task is opened again. */
+  (function foldSubs() {
+    var btn = document.getElementById('taskSubsFold');
+    var rows = document.getElementById('taskSubsRows');
+    var box = document.getElementById('taskSubs');
+    if (!btn || !rows || !box) { return; }
+    var KEY = 'subtasks-folded', touched = false;
+    function show(folded) {
+      btn.setAttribute('aria-expanded', folded ? 'false' : 'true');
+      rows.hidden = folded;
+      box.classList.toggle('folded', folded);
+    }
+    var up = null;
+    try { up = window.parent !== window ? window.parent : null; } catch (err) { up = null; }
+    function keep(folded) {
+      if (!up) { return; }
+      try { up.postMessage({ type: 'rouh-page-state', op: 'set', key: KEY, value: folded ? true : null }, '*'); }
+      catch (err) {}
+    }
+    btn.addEventListener('click', function () {
+      touched = true;
+      var folded = btn.getAttribute('aria-expanded') === 'true';
+      show(folded);
+      keep(folded);
+    });
+    if (!up) { return; }
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (e.source !== up || !m || m.type !== 'rouh-page-state' || m.op !== 'value' || m.key !== KEY) { return; }
+      // A tap made before the answer came is the newer word.
+      if (!touched) { show(m.value === true); }
+    });
+    try { up.postMessage({ type: 'rouh-page-state', op: 'get', key: KEY }, '*'); } catch (err) {}
+  })();
+
   if (!DATA.framed) { return; }
 
   var toastEl = null, toastTimer = null;

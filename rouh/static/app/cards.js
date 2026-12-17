@@ -4040,6 +4040,10 @@ function stateRelay(frame, m) {
   var doc;
   try { doc = decodeURIComponent(at.slice(WORKSPACE_ROUTE.length).split('?')[0]); }
   catch (err) { return; }
+  // A task's own page is drawn by Rouh, not a file the server can keep settings for, so what its
+  // reader chose on it (the Sub-tasks folded, `foldSubs` in taskpage.js) is kept in this browser,
+  // for that task.
+  if (doc.indexOf('_task/') === 0) { taskPageState(frame, at, doc.replace(/\/+$/, ''), m); return; }
   var where = STATE_ROUTE + '?doc=' + encodeURIComponent(doc);
   var value = m.value === undefined ? null : m.value;
   /** @type {Promise<unknown>} */
@@ -4064,6 +4068,25 @@ function stateRelay(frame, m) {
         } catch (err) {}
       });
   }).catch(function () {});
+}
+
+/** A task page's own setting, kept in this browser's storage under the task's folder.
+ * @param {any} frame @param {string} at @param {string} doc @param {any} m */
+function taskPageState(frame, at, doc, m) {
+  var name = 'rouh.taskpage.' + doc + '.' + m.key;
+  if (m.op === 'set') {
+    try {
+      if (m.value === null || m.value === undefined) localStorage.removeItem(name);
+      else localStorage.setItem(name, JSON.stringify(m.value));
+    } catch (err) {}
+    return;
+  }
+  var kept = null;
+  try { var raw = localStorage.getItem(name); kept = raw === null ? null : JSON.parse(raw); } catch (err) { kept = null; }
+  if (frame.rouhAt !== at) return;
+  try {
+    frame.contentWindow.postMessage({ type: 'rouh-page-state', op: 'value', key: m.key, value: kept }, '*');
+  } catch (err) {}
 }
 
 /* ---------- what the task browser saves ----------

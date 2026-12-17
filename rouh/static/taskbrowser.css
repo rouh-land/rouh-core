@@ -821,6 +821,19 @@ color:var(--on-fg);border-color:var(--primary)}
    its own page, like a folder. The page it built is a button of its own on
    the right, over the panel's link, so it is one press away. */
 .osubs .rows{gap:6px}
+/* The Sub-tasks rule folds its cards away, so a task with fifty of them still has its chats one
+   tap away (`objectindex_panels._subtask_section`, `foldSubs` in taskpage.js). The whole rule is
+   the button: its chevron points right folded and turns down open. */
+.ofoldable>.divider:after{display:none}
+.ofold{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;margin:-8px 0;padding:0;
+background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;
+cursor:pointer;text-align:left;border-radius:6px}
+.ofold:after{content:"";flex:1;height:1px;background:var(--border)}
+.ofold-ic{width:14px;height:14px;flex:none;transition:transform .2s ease}
+.ofold[aria-expanded="true"] .ofold-ic{transform:rotate(90deg)}
+.ofold:hover,.ofold:focus-visible{color:var(--copy)}
+.ofold:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.ofoldable.folded{margin-bottom:18px}
 .srow{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;
 align-items:center;gap:6px 14px;padding:11px 10px 11px 14px;border-radius:10px;
 background:var(--panel);border:1px solid var(--border)}

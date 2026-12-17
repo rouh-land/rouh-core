@@ -249,9 +249,21 @@ def _subtask_section(subs: list[dict], whole: bool = False, rel: str = "", perso
     live = [s for s in subs if whole or not s["archived"]]
     if not live:
         return ""
-    return _section("Sub-tasks", len(live),
-                    "".join(_subtask_row(s, 0, whole, rel, person) for s in live),
-                    cls="osubs", cut=False)
+    # Folded and opened by its rule (`taskpage.js`, `foldSubs`). Petar, 17 December 2026: "Where it
+    # says 'Sub-tasks 55' should have a little > so I can tap that and fold all tasks so I can get
+    # to the chats." Drawn open; the page folds it at once when the person folded it last time.
+    return (f'<section class="oset osubs ofoldable" id="taskSubs">'
+            f'<h2 class="divider"><button type="button" class="ofold" id="taskSubsFold" '
+            f'aria-expanded="true" aria-controls="taskSubsRows">{FOLD_SVG}'
+            f'<span class="ofold-name">Sub-tasks</span><span class="c">{len(live)}</span></button></h2>'
+            f'<div class="rows" id="taskSubsRows">'
+            f'{"".join(_subtask_row(s, 0, whole, rel, person) for s in live)}</div></section>')
+
+
+#: The chevron on a rule that folds its section: points right folded, turned down open.
+FOLD_SVG = ('<svg class="ofold-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" '
+            'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+            'stroke-linejoin="round"><path d="M9 5.5l6.5 6.5L9 18.5"/></svg>')
 
 
 def _archive_section(subs: list[dict], whole: bool = False, rel: str = "", person=None) -> str:
