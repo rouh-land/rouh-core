@@ -38,6 +38,8 @@ interface Window {
   RouhDecisionsHost: Record<string, any>;
   RouhActionsHost: Record<string, any>;
   RouhHandholdingHost: Record<string, any>;
+  RouhDotWhy?: () => string;
+  RouhGuideTopics?: () => {n: number, title: string, done: number, all: number, here: boolean, href: string}[];
   RouhReceiptsHost: Record<string, any>;
   RouhWatchHost: Record<string, any>;
   RouhAppsHost: Record<string, any>;

@@ -174,7 +174,9 @@ function show(icon, pin) {
   OPEN.pinned = pin || (OPEN.pinned && !first);
   icon.setAttribute('aria-expanded', 'true');
   $('helpCardName').textContent = s.name;
-  $('helpCardSay').textContent = s.say;
+  // The orb's own icon, while the menu carries a red dot, says first what the dot is for (night 76, dot_hold).
+  var why = icon.classList.contains('help-spot-orb') && window.RouhDotWhy ? window.RouhDotWhy() : '';
+  $('helpCardSay').textContent = why ? why + ' ' + s.say : s.say;
   var more = /** @type {HTMLAnchorElement} */ ($('helpCardMore'));
   more.href = s.route || '/guide';
   more.textContent = s.title ? 'Read more in the Guide: ' + s.title : 'Open the Guide';

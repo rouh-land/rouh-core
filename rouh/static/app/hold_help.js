@@ -408,10 +408,64 @@ function canHover() {
 
 var OPEN = { hit: /** @type {Hit | null} */ (null), back: /** @type {HTMLElement | null} */ (null) };
 
+/* Night 76 (`rouh/first_sure.py`, dot_hold): the round menu button, explained while it carries a red
+   dot (? then a click here, or its own (?) icon, app/help_spots.js), says which places want you, by name,
+   rather than what the button is in general. */
+var SURE_ON = (function () {
+  try {
+    var node = document.getElementById('rouhFirstSure');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return Array.isArray(got.on) ? got.on : [];
+  } catch (err) { return []; }
+}());
+/** The places with a red dot, as "Decisions, under Now", or [] when the menu has none. */
+function redPlaces() {
+  var nav = $('sbNav');
+  if (!nav || !nav.hasAttribute('data-lit')) return [];
+  var out = /** @type {string[]} */ ([]);
+  Array.prototype.forEach.call(document.querySelectorAll('.sb-tab[data-lit]'), function (/** @type {HTMLElement} */ tab) {
+    var g = tab.getAttribute('data-group') || '';
+    var box = ((tab.querySelector('.sb-tab-name') || tab).textContent || '').replace(/\u00ad/g, '').trim();
+    var panel = $('navGroup-' + g);
+    var rows = /** @type {string[]} */ ([]);
+    if (panel) Array.prototype.forEach.call(panel.querySelectorAll('[data-dot], .sb-row-dot'), function (/** @type {HTMLElement} */ d) {
+      var hid = d.closest('[hidden]');
+      if (hid && panel.contains(hid)) return;
+      var row = d.closest('a, button, .sb-row');
+      var name = row ? String(((row.querySelector('.sb-row-name') || row).textContent) || '').replace(/\s+/g, ' ').trim() : '';
+      if (name && rows.indexOf(name) < 0) rows.push(name.slice(0, 40));
+    });
+    if (box) out.push(rows.length ? rows.join(', ') + ', under ' + box : box);
+  });
+  return out;
+}
+/** What the menu button's red dot is for, in one sentence, or '' with no red dot; counted once a sentence. */
+var DOT_TOLD = { said: '' };
+function dotWhy() {
+  if (SURE_ON.indexOf('dot_hold') < 0) return '';
+  var places = redPlaces();
+  if (!places.length) return '';
+  var said = 'Its red dot: something waits on you in ' + places.join('; and in ') + '. Open the menu and follow the red to it.';
+  if (DOT_TOLD.said !== said) {
+    DOT_TOLD.said = said;
+    fetch('/api/first-sure', { method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ switch: 'dot_hold', event: 'asked', detail: places.join('; ').slice(0, 120) }) }).catch(function () {});
+  }
+  return said;
+}
+window.RouhDotWhy = dotWhy;
+/** @param {Hit} hit @returns {Hit} */
+function withDots(hit) {
+  if (!hit.el.closest('#orbOpen, #orbBox')) return hit;
+  var said = dotWhy();
+  return said ? Object.assign({}, hit, { e: Object.assign({}, hit.e, { say: said + ' ' + hit.e.say }) }) : hit;
+}
 /** @param {Hit} hit @param {boolean} [byKey] */
 function show(hit, byKey) {
   hideHint();
   helpShow(false);
+  hit = withDots(hit);
   $('hlName').textContent = hit.e.name;
   $('hlSay').textContent = hit.e.say;
   // The tip about holding only where it teaches: on a (?) icon's card, opened by a press. A card opened

@@ -799,3 +799,10 @@ mark.hh-land { background: color-mix(in srgb, var(--accent) 22%, transparent); c
 @container hhbody (max-width: 560px) { .hh-keys-hint { display: none; } }
 .hh-how > li { scroll-margin-top: 96px; }
 .hh-how > li > .hh-stopped { margin: 0; padding-top: 5px; border-top: 0; }
+
+/* ---------- Night 76 (`rouh/first_sure.py`): the screen for the words, and Ask Rouh with no chat ---------- */
+.hh-screen, .hh-ask-unset { margin: 4px 0 10px; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+.hh-screen-said { color: var(--text); }
+/* A link inside the sentence keeps the line's height and still has a 44 px press area. */
+.hh-screen .hh-screen-go, .hh-ask-unset .hh-ask-unset-go { display: inline-block; min-height: 0; padding: 12px 2px; margin: -12px 0; }
+.hh-ask-unset { color: var(--dim); }

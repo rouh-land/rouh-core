@@ -24,7 +24,7 @@
  * - answer_reply: Reply under an answer quotes it above the chat's box and sends it with the message.
  */
 import { goToAddress } from 'app/cards.js';
-import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, setPane } from 'app/controls.js';
+import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
 import { addrWhenShown } from 'app/address.js';
@@ -5933,7 +5933,8 @@ function steadyHeads() {
     var layer = /** @type {HTMLElement | null} */ (head.closest('.canvas-layer'));
     var x = head.querySelector(':scope > .layer-x');
     var bar = /** @type {HTMLElement | null} */ (head.querySelector(':scope > .steady-head'));
-    var parts = layer && steadyOn('screen_parts') ? steadyHeadings(layer).length >= 3 : false;
+    var parts = layer && steadyOn('screen_parts')
+      ? steadyHeadings(layer).length >= 3 || sureTip(layer) : false;
     if (!parts || !x || !layer || !layer.getClientRects().length) { if (bar) bar.hidden = true; return; }
     if (!bar) {
       bar = el('span', 'steady-head');
@@ -5964,7 +5965,8 @@ function steadyPartsPress(e) {
   var layer = /** @type {HTMLElement} */ (btn.closest('.canvas-layer'));
   var hs = steadyHeadings(layer);
   var top = Math.min.apply(null, hs.map(function (x) { return x.level; }));
-  p.appendChild(el('p', 'steady-panel-head', 'The contents of ' + (STEADY_HERE.name || 'this screen').replace(/^.*\|\s*/, '') + ', ' + hs.length + ':'));
+  // A Guide tip with too few parts of its own still has its Contents, for the Guide's topics (contents_topics).
+  if (hs.length) p.appendChild(el('p', 'steady-panel-head', 'The contents of ' + (STEADY_HERE.name || 'this screen').replace(/^.*\|\s*/, '') + ', ' + hs.length + ':'));
   var list = el('ul', 'steady-parts-list');
   hs.forEach(function (x) {
     var li = el('li');
@@ -5987,8 +5989,9 @@ function steadyPartsPress(e) {
     li.appendChild(b);
     list.appendChild(li);
   });
-  p.appendChild(list);
-  var first = /** @type {HTMLElement | null} */ (list.querySelector('button'));
+  if (hs.length) p.appendChild(list);
+  sureTopics(p, layer);
+  var first = /** @type {HTMLElement | null} */ (p.querySelector('button.steady-part'));
   if (first) first.focus();
 }
 
@@ -6062,6 +6065,7 @@ function steadyMenuDraw() {
   head.setAttribute('role', 'status');
   head.append('Finding ', el('b', null, STEADY_MENU.q), rows.length ? ': ' + rows.length + (rows.length === 1 ? ' screen' : ' screens') + '. Enter opens the first.' : ': no screen has it. Change a letter, or Escape to see the whole menu.');
   box.appendChild(head);
+  if (!rows.length) sureFindToGuide(box, STEADY_MENU.q);
   var list = el('ul', 'steady-menu-list');
   rows.slice(0, 10).forEach(function (r, i) {
     var li = el('li');
@@ -6230,3 +6234,226 @@ addrWhenShown(function (want, canvas, name) {
     steadySoon();
   }, 160);
 });
+
+
+/* ---------- Night 76: a sure footing in the first hours (`rouh/first_sure.py`) ----------
+
+   Told which are on in `#rouhFirstSure`; each use is told to the server (`POST /api/first-sure`).
+   - earlier_when: "Everything above is from earlier." says when, in a calm grey.
+   - unanswered_line: a message sent while chat is not set up says so under it, with Set up chat.
+   - sending_said: a message held at Sending… for a while says why, and that it goes by itself.
+   - find_to_guide: the menu's Find a screen with no screen for the words offers the Guide's tips.
+   - contents_topics: Contents on a Guide tip lists the Guide's topics under the tip's parts.
+   (guide_ask_unset and guide_screen_first are in handholdingpage.js, dot_hold in app/hold_help.js.) */
+
+/** @type {{on: string[]}} */
+var SURE = (function () {
+  try {
+    var node = document.getElementById('rouhFirstSure');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [] };
+  } catch (err) { return { on: [] }; }
+}());
+
+/** @param {string} name */
+function sureOn(name) { return !!SURE && SURE.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function sureUsed(name, event, detail) {
+  gentleFetch('/api/first-sure', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* earlier_when */
+
+var SURE_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+  'November', 'December'];
+var SURE_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** When a message was, in plain words, from where the person is now. @param {number} sec @param {Date} [now] */
+function sureWhen(sec, now) {
+  var d = new Date(sec * 1000);
+  var n = now || new Date();
+  var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  var day = function (/** @type {Date} */ x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+  var back = Math.round((day(n) - day(d)) / 86400000);
+  if (back <= 0) return 'earlier today, at ' + hm;
+  if (back === 1) return 'yesterday at ' + hm;
+  if (back < 7) return SURE_DAYS[d.getDay()] + ' at ' + hm;
+  return d.getDate() + ' ' + SURE_MONTHS[d.getMonth()] + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+
+var SURE_SEEN = /** @type {Record<string, boolean>} */ ({});
+function sureEarlier() {
+  var t = $('transcript');
+  if (!t || !sureOn('earlier_when')) return;
+  Array.prototype.forEach.call(t.querySelectorAll('.turn-note.from-earlier:not([data-sure])'), function (/** @type {HTMLElement} */ note) {
+    var turn = note.closest('.turn');
+    var at = turn ? Number(turn.getAttribute('data-at')) : 0;
+    note.setAttribute('data-sure', '');
+    if (!at) return;
+    var when = sureWhen(at);
+    note.textContent = 'Everything above is from ' + when + '.';
+    note.classList.add('sure-when');
+    if (!SURE_SEEN[when]) { SURE_SEEN[when] = true; sureUsed('earlier_when', 'seen', when); }
+  });
+}
+
+/* unanswered_line */
+
+/** The setup note's own address for setting chat up. */
+function sureSetupHref() {
+  var go = $('chatSetupGo');
+  return (go && go.getAttribute('href')) || '/anatomy/behaviour/models';
+}
+
+function sureUnanswered() {
+  if (!sureOn('unanswered_line')) return;
+  var t = $('transcript');
+  if (!t) return;
+  var turns = t.querySelectorAll('.turn.user');
+  var turn = /** @type {HTMLElement | null} */ (turns.length ? turns[turns.length - 1] : null);
+  if (!turn || turn.querySelector(':scope > .sure-unanswered')) return;
+  var body = turn.querySelector('.turn-body');
+  var words = String(body ? (/** @type {HTMLElement} */ (body)).innerText || body.textContent || '' : '').trim();
+  var line = el('p', 'sure-unanswered');
+  line.setAttribute('role', 'status');
+  line.dataset.words = words.slice(0, 4000);
+  line.appendChild(el('span', 'sure-unanswered-said', 'Rouh could not answer this: chat is not set up yet. '));
+  var a = /** @type {HTMLAnchorElement} */ (el('a', 'sure-unanswered-go', 'Set up chat'));
+  a.href = sureSetupHref();
+  a.addEventListener('click', function (e) {
+    sureUsed('unanswered_line', 'set_up', words.slice(0, 60));
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    goToAddress(a.getAttribute('href') || '/anatomy/behaviour/models');
+  });
+  line.appendChild(a);
+  var acts = turn.querySelector(':scope > .turn-acts');
+  if (acts) turn.insertBefore(line, acts); else turn.appendChild(line);
+}
+
+/** Chat came to be set up (its note gone): the lines saying it was not are stale, and go. The card
+    of what was asked before (`ask_again`, app/first_week.js) offers those words again. */
+function sureSetUp() {
+  var box = $('chatSetup');
+  if (!box || !box.hidden) return;
+  Array.prototype.forEach.call(document.querySelectorAll('#transcript .sure-unanswered'), function (/** @type {HTMLElement} */ line) { line.remove(); });
+}
+
+/* sending_said */
+
+/** @type {{shown: HTMLElement[]}} */
+var SURE_HELD = { shown: [] };
+/** A message held at "Sending…" for a while says why, and that it goes by itself; once it went, counted. */
+function sureSending() {
+  var now = Date.now();
+  Array.prototype.forEach.call(document.querySelectorAll('#transcript .turn.sending > .turn-sending'), function (/** @type {HTMLElement} */ said) {
+    if (!said.dataset.sureFrom) { said.dataset.sureFrom = String(now); return; }
+    if (said.hasAttribute('data-sure') || now - Number(said.dataset.sureFrom) < 8000) return;
+    said.setAttribute('data-sure', '');
+    said.classList.add('sure-sending');
+    said.textContent = navigator.onLine === false
+      ? 'Not sent yet: this device is offline. It goes by itself as soon as it is back online, and stays here until then.'
+      : 'Not sent yet: Rouh is not connected right now. It goes by itself the moment it is, and stays here until then.';
+    SURE_HELD.shown.push(said);
+  });
+  SURE_HELD.shown = SURE_HELD.shown.filter(function (said) {
+    if (said.isConnected) return true;
+    // Held no longer: it went, as the conversation came up (`earlyFlush`), or it came back into the box.
+    var t = $('transcript');
+    if (t && !t.querySelector('.turn.sending')) sureUsed('sending_said', 'waited', 'went after being told why');
+    return false;
+  });
+}
+
+if (sureOn('sending_said')) window.setInterval(sureSending, 1000);
+/** Coming back to a chat whose last message had no answer, while chat is still not set up: the same
+    line under it (trial 1654: "it had no 'not answered' mark" when found later, in its side chat). */
+var SURE_LAST = { timer: 0 };
+function sureUnansweredLast() {
+  clearTimeout(SURE_LAST.timer);
+  SURE_LAST.timer = window.setTimeout(function () {
+    var box = $('chatSetup'), t = $('transcript');
+    if (!box || box.hidden || !t) return;
+    var turns = t.querySelectorAll('.turn');
+    var last = /** @type {HTMLElement | null} */ (turns.length ? turns[turns.length - 1] : null);
+    if (last && last.classList.contains('user') && !last.classList.contains('sending')) sureUnanswered();
+  }, 300);
+}
+if (sureOn('unanswered_line')) {
+  window.addEventListener('rouh:chat-setup', function () { window.setTimeout(sureUnanswered, 0); });
+  var sureTr = $('transcript');
+  if (sureTr && window.MutationObserver) new MutationObserver(sureUnansweredLast).observe(sureTr, { childList: true });
+  sureUnansweredLast();
+}
+if (sureOn('unanswered_line') && window.MutationObserver) {
+  var sureSetupBox = $('chatSetup');
+  if (sureSetupBox) new MutationObserver(sureSetUp).observe(sureSetupBox, { attributes: true, attributeFilter: ['hidden'] });
+}
+if (sureOn('earlier_when') && window.MutationObserver) {
+  var sureT = $('transcript');
+  if (sureT) {
+    new MutationObserver(function () { sureEarlier(); }).observe(sureT, { childList: true, subtree: true });
+    sureEarlier();
+  }
+}
+
+/* find_to_guide */
+
+/** Under the menu's Find a screen that found no screen: the Guide's tips for the same words.
+    @param {HTMLElement} box @param {string} q */
+function sureFindToGuide(box, q) {
+  if (!sureOn('find_to_guide') || !q || q.trim().length < 3) return;
+  var p = el('p', 'sure-find-guide');
+  var b = /** @type {HTMLButtonElement} */ (el('button', 'sure-find-guide-go', 'Search the Guide’s tips for “' + q.trim() + '”'));
+  b.type = 'button';
+  b.addEventListener('click', function () {
+    var words = q.trim();
+    try { sessionStorage.setItem('rouh.sure.guideFind', words); } catch (err) { /* private mode: the Guide opens without them */ }
+    steadyMenuSet('');
+    var box2 = steadyMenuInput();
+    if (box2) box2.value = '';
+    CLEAR_MENU_AT = Date.now();
+    if (SB.size !== 'wide') sbSet(false);
+    goToAddress('/guide');
+    sureUsed('find_to_guide', 'searched', words.slice(0, 60));
+  });
+  p.appendChild(b);
+  box.appendChild(p);
+}
+
+/* contents_topics */
+
+/** Under a Guide tip's parts in Contents: the Guide's topics, each opening at its first tip not done.
+    @param {HTMLElement} p @param {HTMLElement} layer */
+/** A tip of the Guide, whose Contents lists the Guide's topics even when the tip has few parts (contents_topics). @param {HTMLElement} layer */
+function sureTip(layer) {
+  return sureOn('contents_topics') && !!window.RouhGuideTopics && !!layer.querySelector('.hh-lesson');
+}
+
+function sureTopics(p, layer) {
+  var topics = /** @type {any} */ (window).RouhGuideTopics;
+  if (!sureOn('contents_topics') || typeof topics !== 'function' || !layer.querySelector('.hh-lesson, [data-k="lesson"]')) return;
+  var all = /** @type {{n: number, title: string, done: number, all: number, here: boolean, href: string}[]} */ ([]);
+  try { all = topics() || []; } catch (err) { all = []; }
+  if (!all.length) return;
+  p.appendChild(el('p', 'steady-panel-head sure-topics-head', 'The Guide’s topics, ' + all.length + ':'));
+  var list = el('ul', 'steady-parts-list sure-topics');
+  all.forEach(function (x) {
+    var li = el('li');
+    var b = el('button', 'steady-part sure-topic' + (x.here ? ' here' : ''), 'Topic ' + x.n + ', ' + x.title);
+    b.type = 'button';
+    b.appendChild(el('span', 'sure-topic-done', x.here ? ' (this tip’s topic)' : ' · ' + x.done + ' of ' + x.all + ' done'));
+    if (x.here) b.setAttribute('aria-current', 'true');
+    b.addEventListener('click', function () {
+      steadyPanelClose();
+      goToAddress(x.href);
+      sureUsed('contents_topics', 'jumped', 'Topic ' + x.n);
+    });
+    li.appendChild(b);
+    list.appendChild(li);
+  });
+  p.appendChild(list);
+}

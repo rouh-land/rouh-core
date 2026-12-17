@@ -7633,6 +7633,162 @@
     "rouh/templates/rouh/index.html",
     "rouh/project/urls.py"
    ]
+  },
+  "n76-earlier-when": {
+   "name": "Everything above is from earlier says when",
+   "what": "The line under a chat's earlier messages says the day and time of the last of them, such as from yesterday at 22:14, in a calm grey rather than a warning orange.",
+   "switch": "earlier_when",
+   "signals": {
+    "events": {
+     "seen": "You came back to a chat and its line said when its earlier messages were from"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
+  },
+  "n76-guide-ask-unset": {
+   "name": "Ask Rouh in the Guide says when chat is not set up",
+   "what": "Under a Guide search that found no tip, while chat is not set up, Ask Rouh is replaced by one line that says chat is not set up yet, with Set up chat.",
+   "switch": "guide_ask_unset",
+   "signals": {
+    "events": {
+     "set_up": "You pressed Set up chat under a Guide search with no tip, where chat could not answer yet"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css"
+   ]
+  },
+  "n76-unanswered-line": {
+   "name": "A message chat could not answer says so under it",
+   "what": "A message sent while chat is not set up gets one quiet line under it at once: Rouh could not answer this, chat is not set up yet, with Set up chat.",
+   "switch": "unanswered_line",
+   "signals": {
+    "events": {
+     "set_up": "You pressed Set up chat under a message Rouh could not answer"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
+  },
+  "n76-guide-screen-first": {
+   "name": "The Guide's search puts the screen for your word first",
+   "what": "A Guide search whose words name one of Rouh's own screens, such as reminders, music or morning brief, says first which screen it is and where it is in the menu, one press away.",
+   "switch": "guide_screen_first",
+   "signals": {
+    "events": {
+     "opened": "You opened a screen the Guide's search named first for your words"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/handholdingpage.css"
+   ]
+  },
+  "n76-dot-hold": {
+   "name": "Asking what the menu button is says what its red dot is for",
+   "what": "The round menu button's own (?) icon, or ? then a click at a desk, while the button carries a red dot, names the places inside that want you, such as Decisions, under Now, before what the button is in general.",
+   "switch": "dot_hold",
+   "signals": {
+    "events": {
+     "asked": "You asked what the menu button is while it had a red dot, and it named what was waiting"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/hold_help.js",
+    "rouh/static/app/help_spots.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n76-find-to-guide": {
+   "name": "Find a screen that finds nothing searches the Guide",
+   "what": "When the menu's Find a screen has no screen for the words, one line under it offers the Guide's tips for the same words, and opens the Guide with them searched.",
+   "switch": "find_to_guide",
+   "signals": {
+    "events": {
+     "searched": "You pressed Search the Guide's tips under Find a screen that found no screen"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/static/handholdingpage.js"
+   ]
+  },
+  "n76-contents-topics": {
+   "name": "Contents on a Guide tip lists the Guide's topics too",
+   "what": "On a tip of the Guide, Contents lists the tip's parts and then every topic of the Guide with how many of its tips are done, each opening at its first tip not done.",
+   "switch": "contents_topics",
+   "signals": {
+    "events": {
+     "jumped": "You went to another topic of the Guide from Contents on a tip"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/static/handholdingpage.js",
+    "rouh/static/app/globals.d.ts"
+   ]
+  },
+  "n76-sending-said": {
+   "name": "A message waiting to be sent says why",
+   "what": "A message held at Sending… because Rouh is not connected says, after a few seconds, that it is not sent yet and why, and that it goes by itself the moment Rouh is.",
+   "switch": "sending_said",
+   "signals": {
+    "events": {
+     "waited": "Your message waited to be sent, said why, and then went by itself"
+    }
+   },
+   "files": [
+    "rouh/first_sure.py",
+    "rouh/web/first_sure.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

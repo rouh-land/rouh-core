@@ -589,6 +589,57 @@
       body: JSON.stringify({ switch: sw, event: ev, detail: String(detail || '').slice(0, 120) }) })
       .catch(function () {});
   }
+  /* Night 76's genes for a sure footing in the first hours (`rouh/first_sure.py`), from `#rouhFirstSure`:
+     which are on, the screens a search may name, and each use told to the server. */
+  var SURE = (function () {
+    try {
+      var node = document.getElementById('rouhFirstSure');
+      var got = node ? JSON.parse(node.textContent || '{}') : {};
+      return { on: Array.isArray(got.on) ? got.on : [], screens: Array.isArray(got.screens) ? got.screens : [] };
+    } catch (e) { return { on: [], screens: [] }; }
+  }());
+  function son(name) { return SURE.on.indexOf(name) >= 0; }
+  function sused(sw, ev, detail) {
+    fetch('/api/first-sure', { method: 'POST', keepalive: true, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ switch: sw, event: ev, detail: String(detail || '').slice(0, 120) }) })
+      .catch(function () {});
+  }
+  /** The screen of Rouh the words name, or null (guide_screen_first): the whole words one of its names
+      or everyday words, or one of those words in them as a whole word of five letters or more. */
+  function screenFor(q) {
+    var w = String(q || '').toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (w.length < 3) { return null; }
+    var best = null, rank = 9;
+    SURE.screens.forEach(function (sc) {
+      (sc.words || []).forEach(function (word, i) {
+        var r = word === w ? (i === 0 ? 0 : 1) : (word.length >= 5 && (' ' + w + ' ').indexOf(' ' + word + ' ') >= 0 ? 2 : 9);
+        if (r < rank) { rank = r; best = sc; }
+      });
+    });
+    return best;
+  }
+  /* The Guide's topics, for Contents on a tip (`rouh/first_sure.py`, contents_topics): each topic's
+     number, name, how many of its tips are done, and where it opens, at its first tip not done yet. */
+  if (son('contents_topics')) {
+    window.RouhGuideTopics = function () {
+      var here = H.lesson ? find(H.lesson) : null;
+      return (content().stages || []).map(function (stage) {
+        var ls = stage.lessons || [];
+        var open = null, doneN = 0;
+        ls.forEach(function (les) { if (isDone(les)) { doneN += 1; } else if (!open) { open = les; } });
+        open = open || ls[0];
+        return { n: stage.n, title: stage.title, done: doneN, all: ls.length,
+                 here: !!(here && here.stage && here.stage.id === stage.id),
+                 href: open ? lessonHref(open.id, 'contents') : '/guide' };
+      });
+    };
+  }
+  /** Chat cannot answer yet: its own note says so (`#chatSetup`, guide_ask_unset). */
+  function chatUnset() {
+    var cs = document.getElementById('chatSetup');
+    return !!cs && !cs.hidden;
+  }
   /* The search a tip was last opened from, whatever is on: for Back to results (back_to_results). */
   var FROM = { q: '', said: '', ids: [] };
   /** The words of the search this tip was opened from, while that search is still the one typed and the
@@ -1021,6 +1072,13 @@
     sec.id = 'hh-path';
     sec.setAttribute('aria-labelledby', 'hh-path-h');
     heading(sec, 'hh-path-h', def, 'Your path');
+    // Words carried over from the menu's Find a screen, which found no screen for them
+    // (`rouh/first_sure.py`, find_to_guide): searched here at once.
+    if (son('find_to_guide')) {
+      var carried = '';
+      try { carried = sessionStorage.getItem('rouh.sure.guideFind') || ''; sessionStorage.removeItem('rouh.sure.guideFind'); } catch (e) { carried = ''; }
+      if (carried) { H.find = carried.slice(0, 60); }
+    }
     if (def && def.intro) { sec.appendChild(el('p', 'hh-intro', def.intro)); }
     // Where the person stands and their next tip first, then the search, then the stages (Petar, 23 November 2026).
     sec.appendChild(overview());
@@ -1039,6 +1097,17 @@
         : 'No tip has “' + q + '”. Try another word, such as rules, email or task.');
       said.setAttribute('aria-live', 'polite');
       (stays || sec).appendChild(said);
+      // The screen of Rouh the words name, first, with where it is (`rouh/first_sure.py`, guide_screen_first).
+      var screen = son('guide_screen_first') ? screenFor(q) : null;
+      if (screen) {
+        var sp = k(el('p', 'hh-screen'), 'screen-first');
+        sp.appendChild(el('span', 'hh-screen-said', 'The screen for “' + q + '” is '));
+        var sa = link(screen.route, screen.name, 'hh-link hh-screen-go');
+        sa.addEventListener('click', function () { sused('guide_screen_first', 'opened', q.slice(0, 60) + ' > ' + screen.name); });
+        sp.appendChild(sa);
+        sp.appendChild(el('span', 'hh-screen-said', screen.where ? ', in the menu under ' + screen.where + '.' : '.'));
+        sec.appendChild(sp);
+      }
       var ul = el('ul', 'hh-cards');
       got.forEach(function (y, i) {
         var item = el('li');
@@ -1051,7 +1120,17 @@
       sec.appendChild(ul);
       if (!got.length) {
         // No tip for the words: the question to Rouh itself, in the chat's box (`rouh/guide_ease.py`, guide_ask_rouh).
-        if (eon('guide_ask_rouh') && host().ask) {
+        if (eon('guide_ask_rouh') && host().ask && son('guide_ask_unset') && chatUnset()) {
+          // Chat cannot answer yet: said, and the way to set it up, never a chat that will not answer
+          // (`rouh/first_sure.py`, guide_ask_unset).
+          var un = k(el('p', 'hh-ask-unset'), 'ask-unset');
+          un.appendChild(el('span', '', 'Rouh could answer “' + q + '” in the chat, but chat is not set up yet. '));
+          var go = document.getElementById('chatSetupGo');
+          var setup = link((go && go.getAttribute('href')) || '/anatomy/behaviour/models', 'Set up chat', 'hh-link hh-ask-unset-go');
+          setup.addEventListener('click', function () { sused('guide_ask_unset', 'set_up', q.slice(0, 80)); });
+          un.appendChild(setup);
+          sec.appendChild(un);
+        } else if (eon('guide_ask_rouh') && host().ask) {
           var ask = k(button('Ask Rouh about “' + q + '”', 'hh-quiet hh-ask-rouh', function () {
             var put = host().ask('The Guide has no tip on “' + q + '”. How does it work in Rouh?');
             if (put) {
