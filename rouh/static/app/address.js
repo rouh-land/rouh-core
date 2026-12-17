@@ -1019,6 +1019,9 @@ function addrWhenShown(fn) { (ADDR_SHOWN || (ADDR_SHOWN = [])).push(fn); }
 function addrAsk() {
   if (!ADDR.wanted || ADDR.asked) return;
   var want = ADDR.wanted;
+  // A chat address is a request to see it, including the already-active shortcut below.
+  // Otherwise Active, task links and notifications leave the Chats list over that chat.
+  if (want.kind === 'chat') document.dispatchEvent(new CustomEvent('rouh:chat-wanted', { detail: { id: want.id } }));
   // The conversation, unless it is already the one open: asking for a chat
   // that is active hands every tab its transcript again for nothing, and a
   // link followed while you are already in that conversation is the

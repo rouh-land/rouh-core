@@ -10,8 +10,8 @@
  *
  * Each chat is one card, all alike: a bar down its left in its project's colour, then its name with when it
  * was last written in at the right; under them its 📁 task, if it is in one. A chat in no task is one line.
- * Its state is a dot on the corner of its emoji (needs you yellow, working purple and pulsing, done green
- * and square), none when it has none. Nothing of its messages: the line that said how the last one
+ * Its state is a round emoji badge at the card's top right (needs you yellow, working purple and pulsing,
+ * done green), none when it has none. Nothing of its messages: the line that said how the last one
  * began is gone (Petar, 17 December 2026: "Does not give me any meaningful information"). A chat with
  * sub-chats has a chevron on its bar, a ">" that turns down when they are open, with how many there are
  * small under it: the bar folds and unfolds them, as a notice's strip does, and the rest of the card opens
@@ -82,6 +82,7 @@ function chWhen(at) {
 
 /** Whether this page was opened at the front door, `/`, itself or sent on from it to the Guide. */
 function chFrontDoor() {
+  if (new URLSearchParams(location.search).get('chat')) return false;
   var path = location.pathname;
   if (path === '/' || path === '') return true;
   var nav = /** @type {any} */ (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]);
@@ -198,7 +199,7 @@ function chLead(title) {
 /** One chat, a card like every other (Petar, 17 December 2026: "Every line is different size, look,
     etc. ... so much neater, because they are all the same"): the bar down its left in the colour of its
     project, with the chevron that folds its sub-chats when it has any and how many under it, level with
-    the second line; then the name, its state a dot on its emoji, with when it was last written in; and,
+    the second line; then the name and date, with its state in the card's top-right badge; and,
     when it is in a task, a second line with its 📁 task and any job running for it. A chat in no task is
     one line, with a running job's time after the date (Petar, 17 December 2026). The bar and its chevron fold and
     unfold, as a notice's strip does; the rest of the card opens the chat.
@@ -247,24 +248,20 @@ function chRow(c, depth, subs, up, open) {
   card.appendChild(side);
   var b = el('button', 'chm-row');
   b.type = 'button';
-  // Its state is a dot on the corner of its emoji, as an app's badge is (Petar, 17 December 2026: "Like a 1
-  // emoji size badge top right corner? Something that wouldn't require a second line"): green and square
-  // when done, yellow when it needs you, purple and gently pulsing while Rouh works; no dot, no state.
   var state = (CHATS && CHATS.answering && CHATS.answering.indexOf(c.id) >= 0 && !c.state) ? 'working' : c.state;
+  if (state) {
+    card.classList.add('chm-has-state');
+    var badge = el('span', 'chm-badge chm-s-' + state,
+      ({ done: '✅', needs: '✋', working: '⏳' })[state] || '');
+    badge.setAttribute('role', 'img');
+    badge.setAttribute('aria-label', CH_WORDS[state] || state);
+    badge.title = CH_WORDS[state] || state;
+    b.appendChild(badge);
+  }
   var top = el('span', 'chm-top');
   var name = el('span', 'chm-title');
   var lead = chLead(title);
-  if (lead || state) {
-    var face = el('span', 'chm-face' + (lead ? '' : ' chm-face-bare'), lead ? lead.emoji : '');
-    if (state) {
-      var dot = el('span', 'chm-dot chm-s-' + state);
-      dot.setAttribute('role', 'img');
-      dot.setAttribute('aria-label', CH_WORDS[state] || state);
-      dot.title = CH_WORDS[state] || state;
-      face.appendChild(dot);
-    }
-    name.appendChild(face);
-  }
+  if (lead) name.appendChild(el('span', 'chm-face', lead.emoji));
   name.appendChild(document.createTextNode(lead ? lead.words : title));
   top.appendChild(name);
   top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
@@ -302,10 +299,10 @@ function chRow(c, depth, subs, up, open) {
   return card;
 }
 
-/** What scrolls the list: the chat column's body, which holds it. */
+/** Only the list scrolls. Its transparent header has its own room above it. */
 function chScroller() {
   var list = $('chomeList');
-  return /** @type {HTMLElement | null} */ (list && list.parentElement);
+  return list;
 }
 
 /** How far the list is from its bottom now. */
@@ -368,6 +365,14 @@ function chPaint() {
     none.appendChild(el('p', 'chm-empty-head', 'No chats yet'));
     none.appendChild(el('p', '', 'Type below to start one. Rouh names it, and every chat remembers the others.'));
     fresh.appendChild(none);
+  }
+  if (rows.some(function (c) { return !!c.state; })) {
+    var key = el('div', 'chm-key');
+    key.setAttribute('aria-label', 'Chat status key');
+    ['✅ Done', '✋ Needs you', '⏳ Working'].forEach(function (words) {
+      key.appendChild(el('span', '', words));
+    });
+    fresh.appendChild(key);
   }
   var said = fresh.innerHTML;
   if (said !== CH.drawn || !list.querySelector('.chm-group, .chm-empty')) {

@@ -3246,6 +3246,7 @@ function openStepItem(s) {
 // been said in it or not and opening a task leaves nothing behind
 // (`open_thread` in PROTOCOL.md).
 function openTaskThread(t) {
+  document.dispatchEvent(new CustomEvent('rouh:chat-wanted'));
   send({ type: 'open_thread', task: t.folder });
   canvasTask(t.folder);
   chatIsWanted();
@@ -5917,6 +5918,7 @@ function threadUnread(chat) {
    is underneath it. */
 /** @param {any} chat @param {boolean} [alone] with no fork laid out beside it (`openGeneral`) */
 function openThread(chat, alone) {
+  document.dispatchEvent(new CustomEvent('rouh:chat-wanted', { detail: { id: chat.id } }));
   if (chat.task) openChat(chat.id);
   else {
     // The front door is in no chat, whichever one the server holds this tab

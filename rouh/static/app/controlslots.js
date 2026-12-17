@@ -907,7 +907,8 @@ function iconLink() {
 
 function drawTab() {
   var link = iconLink();
-  var slot = slotHere();
+  // Chats is its own screen; the active conversation underneath must not rename its tab.
+  var slot = document.documentElement.classList.contains('chats-list') ? null : slotHere();
   if (!slot) {
     if (TAB.icon && link) link.href = TAB.icon;
     TAB.icon = '';
