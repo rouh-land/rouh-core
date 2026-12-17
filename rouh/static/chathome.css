@@ -122,6 +122,10 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
 /* "‹ Chats" at the head of a chat. */
 .chats-back { display: inline-flex; align-items: center; gap: 2px; width: auto !important; padding: 0 8px 0 2px; color: var(--accent); font-weight: 600; }
 .chats-back span { font-size: 14px; }
+/* Not in a task's chat, nor in a sub-chat of one: the task is where that chat is reached from (Petar,
+   17 December 2026: "If we are on a task, and this is a chat related to a task, the chats back button
+   should not exist"; `showCrumb` in app/chats.js). */
+.chats-back[hidden] { display: none; }
 
 /* A phone: the head floats over the column, so on Chats it is a bar with the page's title in it, and the
    list starts under it; under the note that chat is not set up, it starts right after the note. */

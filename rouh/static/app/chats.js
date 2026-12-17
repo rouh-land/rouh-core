@@ -177,6 +177,23 @@ function chatIsTask() {
  * Pressing the project narrows the sidebar's list to it, which is the same
  * thing pressing it in the sidebar does: the chip is a way back up.
  */
+/* No "‹ Chats" in a task's chat, or in a sub-chat of one: the task is where it is reached from, and its
+   page is beside it. Petar, 17 December 2026: "If we are on a task, and this is a chat related to a task,
+   the chats back button should not exist." A sub-chat is a task's when the chat its strip starts from is. */
+function chatsBackPaint() {
+  var back = $('chatsBack');
+  if (!back) return;
+  var chat = chatById(CHATS.active);
+  var root = FORKS.strip.length > 1 ? chatById(FORKS.strip[0].id) || FORKS.strip[0] : null;
+  if (root && !chatOfTask(root) && FORKS.strip[0].task) root = FORKS.strip[0];
+  back.hidden = chatOfTask(chat) || (!!chat && !!chat.fork_of && chatOfTask(root));
+}
+
+/** @param {any} chat */
+function chatOfTask(chat) {
+  return !!chat && !!(chat.task || (chat.owned_by && chat.owned_by.type === 'task'));
+}
+
 function showCrumb() {
   if (!CHATS) return;
   var chat = chatById(CHATS.active);
@@ -201,6 +218,7 @@ function showCrumb() {
   // fork either: it is filed nowhere, pinned nowhere and numbered never, so
   // they go.
   var forkOf = chat && chat.fork_of ? chat.fork_of : '';
+  chatsBackPaint();
   var forkChip = $('crumbFork');
   if (forkChip) {
     forkChip.hidden = !forkOf;
@@ -1381,6 +1399,25 @@ function forkRoomFor(n) {
    drawn nowhere. */
 function forkWholeRow() { return false; }
 
+/* The chat's head over the whole column while there are strips either side of the chat (Petar, 17
+   December 2026, on a sub-chat of a task's chat: the strips "should not go all the way up ... the top
+   line which is the emoji icon, the title, the options and the X should take the entire space from the
+   very left to the very right"). At a desk the head is a row in the chat's card, so it is moved out of
+   the card into `#chatHeadLift`, above the row of strips, and back into the card when the strips go. On
+   a phone the head is fixed to the window already, and the style sheet keeps it at full width there
+   and starts the strips under it. @param {boolean} on */
+function headLift(on) {
+  var lift = $('chatHeadLift'), card = document.querySelector('#chatSelf .panel-transcript');
+  if (!lift || !card) return;
+  var up = on && !narrow();
+  var crumb = up ? card.querySelector(':scope > .crumb') : lift.querySelector(':scope > .crumb');
+  if (crumb) {
+    if (up) lift.appendChild(crumb);
+    else card.insertBefore(crumb, card.firstChild);
+  }
+  lift.hidden = !up;
+}
+
 function forksPaint() {
   var left = $('forkLeft'), right = $('forkRight'), col = $('chatCol'), row = $('forkRow');
   if (!left || !right || !col || !row) return;
@@ -1395,13 +1432,20 @@ function forksPaint() {
   right.hidden = !on || at === strip.length - 1;
   col.classList.toggle('stripped', on);
   forkNavPaint(on ? at : -1);
+  chatsBackPaint();
+  headLift(on);
   // The cross in the corner of the chat being talked in, when it is a fork.
   // Unlink is on its three dots since 4 November 2026, not a circle here.
-  var self = $('chatSelf'), had = self ? self.querySelectorAll(':scope > .fork-x') : [];
+  var self = $('chatSelf'), lifted = $('chatHeadLift');
+  var had = document.querySelectorAll('#chatSelf > .fork-x, #chatCol .crumb > .fork-x');
   for (i = 0; i < had.length; i++) had[i].remove();
   if (!on) { forkRoom(0); STRIP.ids = ''; STRIP.active = ''; STRIP.placed = false; return; }
   if (self && strip[at].fork_of) {
-    self.appendChild(forkX(strip[at]));
+    // In the head when the head is lifted over the strips (`headLift`), just before Hide, so the cross
+    // is the head's last glyph but one; otherwise floating in the chat's own corner, as before.
+    var crumbUp = lifted && !lifted.hidden ? lifted.querySelector('.crumb') : null;
+    if (crumbUp) crumbUp.insertBefore(forkX(strip[at]), $('chatHide'));
+    else self.appendChild(forkX(strip[at]));
   }
   if (!forkWholeRow()) {
     // The chat it came off and the fork from it are strips either side of

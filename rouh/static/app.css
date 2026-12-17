@@ -10576,6 +10576,29 @@ a.att-name:hover { text-decoration: underline; }
 .fork-strip.is-coming { cursor: default; }
 .fork-strip.is-coming .fork-strip-name { opacity: 0.7; }
 
+/* The chat's head over the strips, at a desk (`headLift` in app/chats.js): lifted out of the chat's card
+   while there are strips either side of it, it runs the column's whole width as a bar of its own, the
+   card's colour and edge, and the strips and the chat start under it. Petar, 17 December 2026: the strips
+   "should not go all the way up ... the top line which is the emoji icon, the title, the options and the X
+   should take the entire space from the very left to the very right". */
+.chat-head-lift[hidden] { display: none; }
+.chat-head-lift {
+  flex: 0 0 auto; min-width: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.chat-head-lift > .crumb { padding-right: 10px; }
+/* The fork's cross is a glyph of the head there, in the row's flow, just before Hide. */
+.chat-head-lift .fork-x {
+  position: static; flex: 0 0 auto; order: 2;
+  width: var(--top-chip); height: var(--top-chip);
+  color: var(--dim); background: transparent; border: 0; border-radius: 8px;
+  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.chat-head-lift .fork-x:hover { color: var(--text); background: var(--panel-2); }
+.chat-head-lift .fork-x svg { width: 18px; height: 18px; }
+/* Under the head the strips have no glyph to be level with, so their chevrons sit near their tops. */
+.col-chat.stripped:has(#chatHeadLift:not([hidden])) .fork-pane.fork-strip { padding-top: 12px; }
+
 @media (min-width: 900px) {
   .fork-nav:not([hidden]) {
     display: flex; align-items: stretch; flex: 0 0 auto;
@@ -12527,8 +12550,10 @@ body.cot-open { overflow: hidden; }
      8 pixels in from the card's edge, as the cross is from the other. The strip is the way back to that
      chat, so the fork glyph that went there too is not drawn in front of the title (Petar, 5 December
      2026: "The title bar is somehow offset by half a finger"). */
-  .col-chat.stripped:has(#forkLeft:not([hidden])) .crumb { left: calc(var(--strip-peek) + var(--strip-gap)); }
-  .col-chat.stripped:has(#forkLeft:not([hidden])) .crumb-line { padding-left: 8px; }
+  /* Replaced (17 December 2026): the row no longer starts inside the fork's card. Petar: "the top line
+     which is the emoji icon, the title, the options and the X should take the entire space from the very
+     left to the very right", so it runs from the window's edge as every chat's does, and the strips start
+     under it (`.fork-strip`, below). The fork glyph stays off: the strip is the way back. */
   .col-chat.stripped:has(#forkLeft:not([hidden])) .crumb-fork { display: none; }
   /* The fork's second row: the chip starts where the title starts, under it. The chip is a pill 32 tall,
      a step below the circles. */
@@ -13529,8 +13554,11 @@ body.chat-free #modelWrap, body.chat-free #pictureBtn, body.chat-free #incogBtn 
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 190px);
     background: var(--panel);
   }
-  .col-chat.stripped .fork-pane.fork-strip.is-right {
-    padding-top: calc(var(--top-air) * 2 + var(--top-chip) + var(--top-gap, 6px));
+  /* Both strips start under the head's row, which floats over the top of the column at its whole
+     width (Petar, 17 December 2026), rather than running up under it. */
+  .col-chat.stripped .fork-pane.fork-strip {
+    margin-top: calc(var(--top-air) * 2 + var(--top-chip));
+    padding-top: 12px;
   }
   .col-chat:has(#chatTabs[hidden]) .calm-myq {
     position: absolute; z-index: 8; right: 8px; left: auto;
