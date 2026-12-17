@@ -451,6 +451,9 @@ button { font: inherit; color: inherit; }
 /* The switch between a phone's two ways of reading a card. A desk has only
    one way, so it is drawn only in the phone's media query. */
 .cards-where { display: none; }
+/* Nothing is on the canvas until the page's code has run, so its empty line and the switch say
+   nothing true before then (`panes-ready`, app/controls.js). */
+html:not(.panes-ready) #cardsEmpty, html:not(.panes-ready) .cards-where { visibility: hidden; }
 
 /* A run or a task, over the canvas rather than instead of it: the cards stay
    where they are underneath, and closing the layer gives them back. */

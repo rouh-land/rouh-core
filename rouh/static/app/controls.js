@@ -1488,6 +1488,10 @@ function slidePane(was, next) {
 }
 
 applyPane();
+// The bare canvas's words and its switch wait for this (app.css, `panes-ready`): before the page's
+// code has run nothing is on the canvas yet, and a phone on a slow line read "Cards open in Chat |
+// Canvas" over an empty screen for a moment (Petar, 17 December 2026).
+document.documentElement.classList.add('panes-ready');
 
 /* One corner, two things to say. On the conversation it opens the canvas
    over the whole screen; on the canvas it is a speech bubble, and it goes

@@ -439,7 +439,20 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
 </div>
 {% endif %}
 
-<main class="app" id="app" data-orb="corner" data-sb="shut">
+<main class="app" id="app" data-orb="corner" data-sb="shut" data-pane="chat">
+{% comment %} Which pane a phone shows, from the first paint (Petar, 17 December 2026: on a slow
+     line a phone drew the bare canvas, with its "Cards open in Chat | Canvas" switch, for a
+     moment before the conversation came). Without `data-pane` neither pane was hidden, and the
+     canvas, last in the grid, covered the conversation until app/controls.js set it. The pane
+     this browser was left on, read the way `pane` in app/controls.js reads it. {% endcomment %}
+<script>
+(function () {
+  try {
+    var was = localStorage.getItem('rouh.pane.v1');
+    if (was === 'canvas') document.getElementById('app').setAttribute('data-pane', 'canvas');
+  } catch (e) { /* the conversation stands */ }
+}());
+</script>
 
   {% comment %} 1. The sidebar: where you are, and everywhere else you could be.
 
