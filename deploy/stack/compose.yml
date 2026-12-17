@@ -421,7 +421,7 @@ services:
       ONE_MAX_RUNS: ${ONE_MAX_RUNS:-30}
       # The most memory one run may hold; its holder ends a run over it, and everything the run
       # started (one/runprocs.py: no cgroup can be had in an unprivileged container).
-      ONE_RUN_MEMORY_MAX: ${ONE_RUN_MEMORY_MAX:-4G}
+      ONE_RUN_MEMORY_MAX: ${ONE_RUN_MEMORY_MAX:-8G}
       # Blank, whatever an older base said: the program's gates read the worker's own cgroup.
       ONE_CGROUP: ""
       ONE_EFFORT: ${ONE_EFFORT:-xhigh}

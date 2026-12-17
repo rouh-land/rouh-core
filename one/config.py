@@ -381,7 +381,7 @@ class Settings:
     #: not the program, nor the run next to it. Where no box can be made - the
     #: containers - its holder reads what the run holds and ends it over this
     #: instead (holder.Holder._watch).
-    run_memory_max: int = field(default_factory=lambda: _size("ONE_RUN_MEMORY_MAX", 4 << 30))
+    run_memory_max: int = field(default_factory=lambda: _size("ONE_RUN_MEMORY_MAX", 8 << 30))
     #: The most a run that pays by the token may spend, in dollars at list price, before it is
     #: stopped (`costcap.py`; 191-01 weak spot 21, 20 November 2026: "a run that keeps going stops
     #: at its cost cap"). It is told at ``run_cost_warn`` of it, so it can save and report first,
