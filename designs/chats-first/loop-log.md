@@ -15,3 +15,4 @@ Re-checked by the same critic: the blocker is fixed and nothing new blocks. Left
 ## After the build
 The screen check of the real page found Chats on a phone counted as "a fixed panel over the page"; on a phone it is the screen itself now (positioned in the page, with the panes behind it taken out), and the check found no fault at 1440 and 390 px, dark and light.
 The first trial found the box in a chat still said "Ask in a new sub-chat": fork only is gone (HANDOFF.md says why).
+Trial round 2 (did not pass, mostly on a test world with no AI service): on Chats the bar no longer fills either side, a phone's Chats no longer marks the chat that was open, and the ＋ in the head is gone, so the box at the foot is the one way to start a chat.

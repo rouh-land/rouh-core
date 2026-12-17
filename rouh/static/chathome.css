@@ -112,6 +112,11 @@
   html.chome-on .chome { display: flex; }
   html.chome-on #chatCol, html.chome-on .col-canvas { visibility: hidden; }
   html.chome-on body { position: relative; min-height: 100dvh; }
+  /* On Chats neither side of the bar is the screen, so neither is filled; a press of either leaves Chats. */
+  html.chome-on .bbar-side[aria-pressed="true"] { color: var(--dim); }
+  html.chome-on .bbar-side[aria-pressed="true"]::before { background: transparent; }
+  /* Nothing is picked yet on the home: the open chat is marked at a desk, where it is beside the list. */
+  .chm-row[aria-current="true"] { background: transparent; }
   .chm-box { bottom: 10px; }
   .chm-list { padding-bottom: 150px; }
 }

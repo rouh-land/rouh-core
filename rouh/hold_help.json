@@ -1016,21 +1016,6 @@
     "say": "Opens Search, to find a chat, task or page by the words in it."
    }
   },
-  "c1-chats-new": {
-   "at": [
-    "#chomeNew"
-   ],
-   "name": "New chat",
-   "say": "Puts the cursor in the box at the foot of Chats, where whatever you type starts a brand-new chat rather than carrying an old one on.",
-   "guide": [
-    "chat-threads"
-   ],
-   "area": "chat",
-   "where": "at the top of Chats",
-   "first": {
-    "say": "Takes you to the box at the foot of Chats, where typing starts a brand-new chat."
-   }
-  },
   "c1-chats-go": {
    "at": [
     "#chomeGo"

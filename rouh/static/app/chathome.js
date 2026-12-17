@@ -192,8 +192,6 @@ function chHide() {
   home.innerHTML = '<header class="chome-head"><h1 class="chome-h">Chats</h1>'
     + '<button id="chomeFind" class="chome-act" type="button" aria-label="Search" title="Search every chat, task and page">'
     + '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>'
-    + '<button id="chomeNew" class="chome-act" type="button" aria-label="New chat" title="Start a new chat">'
-    + '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>'
     + '</header>'
     + '<div id="chomeNeeds" class="chm-needs" role="group" aria-label="What needs you" hidden></div>'
     + '<div id="chomeList" class="chm-list" role="list" aria-label="Every chat, newest first"></div>'
@@ -222,7 +220,6 @@ function chHide() {
     chHide();
     if (narrow()) setPane('chat');
   });
-  $('chomeNew').addEventListener('click', function () { words.focus(); });
   $('chomeFind').addEventListener('click', function () { chHide(); findShow(true); });
   var back = $('chatsBack');
   if (back) back.addEventListener('click', chShow);
