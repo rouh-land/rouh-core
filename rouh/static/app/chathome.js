@@ -47,9 +47,10 @@ var CH_PAGE = 50;
     to its top; `more` whether a read is bringing the page before; `low` how far the list was from its
     bottom before it was drawn again, so it stays where the person had it (0 opens it at the bottom).
     `stick` holds it at the bottom until it has been drawn on the screen once after being opened.
-    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null, low: number, stick: boolean }} */
+    `drawn` is what the list last put on the screen, `touching` a finger on it, `owed` a drawing it held back.
+    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null, low: number, stick: boolean, drawn: string, touching: boolean, owed: boolean }} */
 var CH = { data: null, asked: false, again: false, timer: null, open: {}, on: false, from: '', want: CH_PAGE,
-  more: false, seen: null, low: 0, stick: true };
+  more: false, seen: null, low: 0, stick: true, drawn: '', touching: false, owed: false };
 
 /** @param {number} secs */
 function chSpan(secs) {
@@ -324,6 +325,11 @@ function chKeep() {
 function chPaint() {
   var d = CH.data, list = $('chomeList');
   if (!d || !list) return;
+  // Never under a finger: a row taken away between the press and the lift is a press that went nowhere
+  // (Petar, 17 December 2026, on the iPhone app: "often times I click on one of the active items and
+  // nothing happens"). Drawn as soon as it lifts.
+  if (CH.touching) { CH.owed = true; return; }
+  CH.owed = false;
   if (CH.stick || !CH.on) CH.low = 0;
   else if (list.childElementCount) CH.low = chLow();
   var rows = d.chats || [], kids = /** @type {Record<string, any[]>} */ ({}), ids = {};
@@ -331,7 +337,9 @@ function chPaint() {
   rows.forEach(function (/** @type {any} */ c) {
     if (c.parent && ids[c.parent] && c.parent !== c.id) (kids[c.parent] = kids[c.parent] || []).push(c);
   });
-  list.textContent = '';
+  // Drawn aside first, and put on the screen only when it says something new: every change to any chat
+  // reads the list again, and drawing the same rows again each time took the row being pressed away.
+  var fresh = el('div', '');
   /** A chat and, unfolded, its sub-chats and theirs, each a card a step further in.
       @param {HTMLElement} into @param {any} c @param {number} depth @param {Record<string, boolean>} seen
       @param {any} [up] */
@@ -353,15 +361,21 @@ function chPaint() {
     if (c.parent && ids[c.parent]) return;
     var group = el('div', 'chm-group');
     put(group, c, 0, {});
-    list.appendChild(group);
+    fresh.appendChild(group);
   });
-  chMoreFoot();
   if (!rows.length) {
     var none = el('div', 'chm-empty');
     none.appendChild(el('p', 'chm-empty-head', 'No chats yet'));
     none.appendChild(el('p', '', 'Type below to start one. Rouh names it, and every chat remembers the others.'));
-    list.appendChild(none);
+    fresh.appendChild(none);
   }
+  var said = fresh.innerHTML;
+  if (said !== CH.drawn || !list.querySelector('.chm-group, .chm-empty')) {
+    CH.drawn = said;
+    list.textContent = '';
+    while (fresh.firstChild) list.appendChild(fresh.firstChild);
+  }
+  chMoreFoot();
   chKeep();
 }
 
@@ -433,6 +447,18 @@ function chHide() {
 
 (function () {
   $('chomeFind').addEventListener('click', function () { findShow(true, 'chat'); });
+  // A finger on the list holds its rows still until it lifts (`chPaint`).
+  var list = $('chomeList');
+  if (list) {
+    list.addEventListener('pointerdown', function () { CH.touching = true; });
+    var lift = function () {
+      if (!CH.touching) return;
+      // After the click the lift sends, so the row pressed is still the one it lands on.
+      setTimeout(function () { CH.touching = false; if (CH.owed) chPaint(); }, 60);
+    };
+    window.addEventListener('pointerup', lift, true);
+    window.addEventListener('pointercancel', lift, true);
+  }
   var back = $('chatsBack');
   if (back) back.addEventListener('click', function () { chShow(); });
   // Another chat opened, from here or from anywhere (search, the menu, a link): the list gives way. The

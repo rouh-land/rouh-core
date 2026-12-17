@@ -20864,7 +20864,7 @@ window.RouhBeatsHost = {
 
 oneConnect();
 
-export { WS, APPS, appsAddress, appsClose, appsOpen, appsViewing, applyObjects, applyWorkspace, ASK, askDelete, askFromPage, askPageNow, BRIEF, briefClose, briefOpen,
+export { WS, APPS, chatHome, appsAddress, appsClose, appsOpen, appsViewing, applyObjects, applyWorkspace, ASK, askDelete, askFromPage, askPageNow, BRIEF, briefClose, briefOpen,
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,

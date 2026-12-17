@@ -853,6 +853,32 @@ def open_for_task(rel: str) -> dict | None:
     return draft_row(open_draft(task_id=task.id))
 
 
+def chat_for_page(rel: str, up: str = "") -> dict | None:
+    """The chat the bottom bar's Chats goes to from a task's or a step's own page.
+
+    Petar, 17 December 2026, on a phone on step 197-09: "I press chat and I expect to go to a chat that
+    is relevant to the tasks either the main 197 or the specific chat of 197-09 if it exists. Instead it
+    takes me to the list of chats." So: of the chats this task or step holds, the one last written in;
+    a step that holds none goes to its task's (`up`) own conversation, and a task that holds none is
+    handed the draft of its own (`open_for_task`), exactly as opening it would. None when there is no
+    such task.
+    """
+    task = _task_at(rel)
+    if task is None:
+        return open_for_task(up) if up else None
+    st = store()
+    held = [row for row in (st.get_chat(obj_id) for _kind, obj_id
+                            in st.children_of("task", task.id, "chat")) if row is not None]
+    if held:
+        newest = max(held, key=lambda row: (row.last_activity or 0, row.last_spoke or 0, row.created_at or 0))
+        return chat(newest.id)
+    if up and up.strip("/") != (rel or "").strip("/"):
+        found = open_for_task(up)
+        if found is not None:
+            return found
+    return open_for_task(rel)
+
+
 def start_for_task(rel: str) -> str | None:
     """A new conversation about this task, not written down yet, and its id.
 

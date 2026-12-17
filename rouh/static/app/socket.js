@@ -256,6 +256,8 @@ function sendBinary(buf) {
    is opened at one; or the one it was in before it was reloaded. None at
    the front door, which is in no chat (see 10g). */
 function tabChatWanted() {
+  // A chat pressed that has not arrived yet: the socket it was asked on died, or never was.
+  if (MOVE_ASKED.id) return MOVE_ASKED.id;
   if (ADDR.front) return '';
   if (CHATS && CHATS.active) return CHATS.active;
   var want = ADDR.wanted;
@@ -273,6 +275,64 @@ function tabStripWanted() {
   if (CHATS && CHATS.active) return forkTip();
   var want = ADDR.wanted;
   return (want && want.strip) || '';
+}
+
+/* A chat asked for on purpose (a row of Chats pressed, the bottom bar's Chats on a task's page) that
+   the server has not switched this tab to yet. Petar, 17 December 2026, on the iPhone app: "often times
+   I click on one of the active items and nothing happens ... maybe the navigation disappears but the
+   page I pressed does not load." A phone back from the background holds a socket that says it is open
+   and carries nothing, or none at all, and the press was sent into it and lost. So the press is kept
+   until its answer comes: a socket that is not open is opened now and asks for that chat in its hello
+   (`tabChatWanted`), and one that has not answered in MOVE_WAIT is let go and opened again, once. */
+var MOVE_WAIT = 4500;
+/** @type {{ id: string, msg: any, timer: any, tried: boolean }} */
+var MOVE_ASKED = { id: '', msg: null, timer: 0, tried: false };
+
+/** A move this page asked for: watched until its answer comes. `id` is the chat when it is known, and the
+    hello of a new socket asks for it; `msg` is the move to ask again once a new socket is ready when it is
+    not (the chat of a task's page, which the server picks).
+    @param {string} id @param {any} [msg] */
+function moveAsked(id, msg) {
+  clearTimeout(MOVE_ASKED.timer);
+  MOVE_ASKED.id = id || '';
+  MOVE_ASKED.msg = id ? null : (msg || null);
+  MOVE_ASKED.tried = false;
+  moveWatch();
+}
+
+function moveWatch() {
+  clearTimeout(MOVE_ASKED.timer);
+  if (!S.ws || S.ws.readyState > 1) {
+    // No socket at all, or one going: open one now rather than when the backoff says.
+    if (S.wantOpen) { clearTimeout(S.reconnectTimer); clearInterval(S.countdownTimer); connect(); }
+  }
+  MOVE_ASKED.timer = setTimeout(function () {
+    MOVE_ASKED.timer = 0;
+    if (MOVE_ASKED.tried) { moveDone(); return; }
+    MOVE_ASKED.tried = true;
+    var ws = S.ws;
+    if (ws && ws.readyState === 1) {
+      // Open by its word and silent: let it go, say it went, and open another.
+      var gone = ws.onclose;
+      ws.onclose = null;
+      ws.onmessage = null;
+      try { ws.close(); } catch (err) { /* it is let go all the same */ }
+      if (gone) gone.call(ws, /** @type {any} */ ({ code: 1006, reason: 'no answer to a press' }));
+    }
+    clearTimeout(S.reconnectTimer);
+    clearInterval(S.countdownTimer);
+    connect();
+    moveWatch();
+  }, MOVE_WAIT);
+}
+
+/** Its answer came (or there is none to wait for). */
+function moveDone() {
+  clearTimeout(MOVE_ASKED.timer);
+  MOVE_ASKED.timer = 0;
+  MOVE_ASKED.id = '';
+  MOVE_ASKED.msg = null;
+  MOVE_ASKED.tried = false;
 }
 
 function connect() {
@@ -527,6 +587,14 @@ function handleMessage(m) {
   switch (m.type) {
     case 'ready':
       S.backoff = 500;
+      // Its hello asked for the chat that was pressed; this is that chat, or the server's word that it is
+      // gone. A move the hello could not carry is asked again, after the handshake below has drawn.
+      // Only a handshake on an open socket: the copy an offline page is drawn from is not one.
+      if (!S.ws || S.ws.readyState !== 1) { /* still waiting */ }
+      else if (MOVE_ASKED.msg) {
+        var again = MOVE_ASKED.msg;
+        setTimeout(function () { if (MOVE_ASKED.msg === again) send(again); }, 0);
+      } else moveDone();
       // The session line over the box, when Claude Code answers this chat (app/codechat.js).
       ccHeard('ready', m);
       // Demo mode may have been turned on or off while the socket was away (`rouh/demo.py`).
@@ -872,6 +940,7 @@ function handleMessage(m) {
       onNoteSent(m);
       break;
     case 'chat_switched':
+      if (!MOVE_ASKED.id || (m.chat && m.chat.id === MOVE_ASKED.id)) moveDone();
       // The server's answer to a move along the strip this page has already
       // made (`stripGo`): the chat is on the screen. One followed by another
       // move of the page's own is behind it and is passed over whole; the last
@@ -1316,5 +1385,5 @@ function chatSetupShow(said) {
   window.dispatchEvent(new CustomEvent('rouh:chat-setup', { detail: said }));
 }
 
-export { connect, CONN_WORDS, handleMessage, heldMoved, holdMessages, releaseMessages, S, send, sendBinary, setConn,
-  tabChatWanted };
+export { connect, CONN_WORDS, handleMessage, heldMoved, holdMessages, moveAsked, releaseMessages, S, send, sendBinary,
+  setConn, tabChatWanted };

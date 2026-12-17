@@ -249,7 +249,7 @@ export interface ClientMessages {
   new_folder: { name: any; owner?: any; };
   rename_folder: { id: any; name: any; };
   delete_folder: { id: any; };
-  open_thread: { id?: any; task?: any; alone?: boolean; redraw?: boolean; };
+  open_thread: { id?: any; task?: any; alone?: boolean; redraw?: boolean; page?: boolean; up?: string; };
   promote_thread: { id?: any; };
   file_card: { id: any; };
   pin_thread: { id?: any; on: any; };

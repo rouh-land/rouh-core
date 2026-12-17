@@ -41,3 +41,11 @@ Then Petar's screenshot of the page he meant (the Invite a Rouh sheet on an iPho
 
 13. **Close or read the head of a full-screen sheet**. Starts: Live's Invite sheet (and Testing's picture view, Ideas' compare sheet) on an iPhone. Question: "how do I get out?" Data: the title and Close below the status bar, staying there as the sheet scrolls. Action: press Close. Target: 1 press, nothing of the head under the clock or the battery.
 14. **Give feedback**. Starts: the open menu. Question: "where do I tell them what I think?" Data: Feedback in the same form as Chat beside it: a flat orange pill, its words dark on it. Action: press it. Target: 1 press, found at a glance.
+
+Petar, 17 December 2026, on the iPhone app on step 197-09: "As I'm in task 197-09, I press chat and I expect to go to a chat that is relevant to the tasks either the main 197 or the specific chat of 197-09 if it exists ... Instead it takes me to the list of chats. ... it is now spinning endlessly ... when I had the list of chats, often times I click on one of the active items and nothing happens." Small tier: no screen changes its look; the presses go where they are meant to and the switch's words stay words.
+
+15. **Talk about the step I am reading** (most frequent of these). Starts: a task's or a step's own page on a phone. Question: "where is the chat about this?" Data: the step's chat it last talked in, else its task's own chat. Action: press Chats in the bar. Target: 1 press, the chat on screen within 2 s, never the list.
+16. **See all my chats**. Starts: any chat on a phone. Question: "what else is going on?" Data: the Chats list. Action: press Chats (again, from a task's chat). Target: 1 press from the chat side, 2 from a task's page; the switch says Chats, never a turning ring.
+17. **Open a chat from the list**. Starts: the Chats list, a phone just back from the background. Question: "what happened in that chat?" Data: the chat pressed. Action: press its row. Target: 1 press, the chat on screen; a socket the phone left dead is replaced and the same chat opens within 6 s, never nothing.
+
+Must-keep items these touch: the switch's two sides and their 44 px targets; Chats as the list from the chat side; every row of the list opening its chat; ‹ Chats at a chat's head.

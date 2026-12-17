@@ -28310,7 +28310,7 @@
     "#bbChat"
    ],
    "name": "Chats",
-   "say": "Shows Chats: every chat with Rouh, the newest at the bottom, and the box under them that starts a new one. Whatever is open on the other side stays open; a swipe to the right goes back to the chat you were in.",
+   "say": "Shows Chats: every chat with Rouh, the newest at the bottom, and the box under them that starts a new one. On a task's or a step's page it says Chat and opens that page's chat instead: the step's own when it has one, else its task's; press it again there for the list. Whatever is open on the other side stays open; a swipe to the right goes back to the chat you were in.",
    "guide": [
     "chat-phone"
    ],

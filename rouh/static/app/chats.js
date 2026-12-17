@@ -3,14 +3,14 @@
  * Imports app/runs.js first so that it runs after it, exactly where its
  * code ran in the one file: app.js says why that matters.
  */
-import { askDelete, CANVAS, canvasChatsFollow, canvasOn, canvasTask, CLOCK, goalsViewing, goNow,
+import { askDelete, CANVAS, canvasChatsFollow, chatHome, canvasOn, canvasTask, CLOCK, goalsViewing, goNow,
   openTaskThread, openUnder, ownerWords, projectById, projectParts, renderThreads, tasksFrame,
   settingsViewing, startsWithEmoji, tasksViewing, taskUrl, taskWords, threadName, copyChatLink } from 'app/runs.js';
 import { shared } from 'app/shared.js';
 import { $, el, linkFresh, linkTo, now } from 'app/helpers.js';
 import { tabChatKeep } from 'app/settings.js';
 import { notify } from 'app/notices.js';
-import { handleMessage, heldMoved, holdMessages, S, send } from 'app/socket.js';
+import { handleMessage, heldMoved, holdMessages, moveAsked, S, send } from 'app/socket.js';
 import { stopPlayback } from 'app/playback.js';
 import { setState } from 'app/orb.js';
 import { drawTranscriptInto, drawWords, editTurn, hideTyping, endTurnOnScreen, pickUpRunningTurn, restoreTranscript, setBusy,
@@ -985,6 +985,8 @@ function openChat(id, strip) {
   var ask = { type: 'open_chat', id: id };
   if (typeof strip === 'string') ask.strip = strip;
   send(ask);
+  // Watched until it is open, so a press into a socket a phone left dead is not lost (`moveAsked`).
+  moveAsked(id);
 }
 
 /* A chat opened by its own address - a chat's row pressed on a task's or a
@@ -1002,6 +1004,30 @@ function chatShow(id, strip) {
   if (!id) return;
   if (narrow()) { CHAT_SHOW = id; setPane('chat'); }
   openChat(id, strip);
+}
+
+/* The bottom bar's Chats, pressed on a task's or a step's own page on a phone: that page's chat, never the
+   list of every chat. Petar, 17 December 2026, on step 197-09: "I press chat and I expect to go to a chat
+   that is relevant to the tasks either the main 197 or the specific chat of 197-09 if it exists. Instead it
+   takes me to the list of chats." The chat on the screen already of that task or step (its own, one of its
+   chats, or a fork off either) is simply shown; otherwise the server opens the one the step last talked in,
+   else its task's own (`open_thread` with `page`, `conversations.chat_for_page`). False when the canvas is on
+   no task's page, and Chats is the list as always. */
+var PAGE_CHAT = { at: 0 };
+function pageChatShow() {
+  if (!tasksViewing() || !CANVAS.task) return false;
+  var place = CANVAS.step || CANVAS.task;
+  var here = CHATS && CHATS.active ? chatHome(CHATS.active) : '';
+  setPane('chat');
+  if (here && (here === place || (!CANVAS.step && here === CANVAS.task))) return true;
+  /** @type {import('./protocol').ToServer<'open_thread'>} */
+  var ask = { type: 'open_thread', task: place, page: true };
+  if (CANVAS.step) ask.up = CANVAS.task;
+  PAGE_CHAT.at = Date.now();
+  shared.THREAD_ASKED = place;
+  send(ask);
+  moveAsked('', ask);
+  return true;
 }
 
 // This tab's chat changed. What was on the screen belonged to the
@@ -1128,6 +1154,10 @@ function onChatSwitched(m) {
   ADDR.forChat = '';
   var shown = !!(CHAT_SHOW && CHAT_SHOW === chat.id);
   CHAT_SHOW = '';
+  // The chat of the task's or step's page on the canvas, which the bottom bar's Chats asked for
+  // (`pageChatShow`): the server picked which, and it is the one the person is taken to.
+  if (PAGE_CHAT.at && Date.now() - PAGE_CHAT.at < 20000 && !chat.fork_of) shown = true;
+  PAGE_CHAT.at = 0;
   if (within || same) {
     // Moving along the strip of forks, or the chat on screen with its strip
     // changed. Whatever the canvas holds - a card, a task's page, a run - is
@@ -3289,4 +3319,4 @@ $('deleteChatBtn').addEventListener('click', function () {
 export { hintPut, applyChats, chatById, chatIsTask, chatMenuShow, CHATS, chatShow, forkBehind, forkBtnPaint, forkTip,
   composerKey, forkComeNow, forkHold, forkKeptStale, forkPeeked, forkKeys, keysHintPaint, touchTyping, forkMarksDraw, forkPark, forkRefused, forkReplay,
   forkResume, FORKS, forksNamed, forkWithin, isSendKey, keysPlaceholder, onChatSwitched, onNoteSent, openChat, sendKeys, sendTip,
-  chatIconButton, chatIconParts, showCrumb, withSendKeys };
+  chatIconButton, chatIconParts, pageChatShow, showCrumb, withSendKeys };

@@ -9,7 +9,8 @@
  * pressed and the orb when held again (`orbMenuButton` in app/orb.js), and the bar is the switch alone.
  *
  * - The switch: Chats on the left, which opens the list of chats with its New chat box (app/chathome.js;
- *   Petar, 17 December 2026: there is no General, so the chat side's home is the list); on the right what is open on the canvas, by the name the tab's title
+ *   Petar, 17 December 2026: there is no General, so the chat side's home is the list), except from a
+ *   task's or a step's own page, where it opens that page's chat (`pageChatShow`, app/chats.js); on the right what is open on the canvas, by the name the tab's title
  *   already gives it (`addrName`): a task by its number and its title, else the screen's name, else Your
  *   work, which opens the task browser. The side on the screen is filled; only the words change. A
  *   swipe across it does what a press does: to the left goes to what is open, to the right to the chat.
@@ -21,8 +22,9 @@
 import { $ } from 'app/helpers.js';
 import { setPane, typingHere } from 'app/controls.js';
 import { addrFolder, addrName } from 'app/address.js';
-import { tasksOpen, tasksViewing } from 'app/runs.js';
-import { chShow } from 'app/chathome.js';
+import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
+import { chHide, chShow } from 'app/chathome.js';
+import { pageChatShow } from 'app/chats.js';
 
 /** What the person calls the task browser when nothing is open on the canvas. */
 var BB_NOTHING = 'Your work';
@@ -44,10 +46,22 @@ function bbPane() {
   return (app && app.getAttribute('data-pane')) || 'chat';
 }
 
+/** Whether a press on the left side goes to the chat of the task's or step's page on the screen
+    (`pageChatShow`) rather than to the list. */
+function bbToPageChat() {
+  return bbPane() === 'canvas' && tasksViewing() && !!CANVAS.task;
+}
+
 function bbPaint() {
   var chat = $('bbChat'), open = $('bbOpen'), words = $('bbOpenName');
   if (!chat || !open || !words) return;
   var onChat = bbPane() !== 'canvas';
+  // The left side says what a press there does: this page's chat, or the list of every chat (a tester,
+  // trial 1764: "'Chats' first opens one chat").
+  var side = chat.querySelector('span');
+  var said = bbToPageChat() ? 'Chat' : 'Chats';
+  if (side && side.textContent !== said) side.textContent = said;
+  chat.setAttribute('aria-label', said === 'Chat' ? 'Chat about this page' : 'Chats, the list of every chat');
   var name = bbOpenName();
   if (words.textContent !== name) words.textContent = name;
   chat.setAttribute('aria-pressed', onChat ? 'true' : 'false');
@@ -67,7 +81,14 @@ function bbKeyboard() {
   var bar = $('bottomBar');
   if (!bar) return;
   // Chats, the list and its New chat box, from either side (a swipe still goes back to the chat open).
-  $('bbChat').addEventListener('click', function () { chShow(); setPane('chat'); });
+  // Pressed on a task's or a step's own page, it is that page's chat instead (`pageChatShow`; Petar,
+  // 17 December 2026: "I press chat and I expect to go to a chat that is relevant to the tasks"); pressed
+  // again on the chat side, the list.
+  $('bbChat').addEventListener('click', function () {
+    if (bbToPageChat() && pageChatShow()) { chHide(); return; }
+    chShow();
+    setPane('chat');
+  });
   $('bbOpen').addEventListener('click', function () {
     // Nothing opened yet: the task browser, which is what the side says.
     if (bbOpenName() === BB_NOTHING && !tasksViewing()) tasksOpen();

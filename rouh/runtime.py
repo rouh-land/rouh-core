@@ -3467,7 +3467,8 @@ async def announce_task_chat() -> None:
 
 
 async def open_thread(tab: "Session", chat_id: str = "", task: str = "", *,
-                      alone: bool = False, redraw: bool = False) -> str:
+                      alone: bool = False, redraw: bool = False, page: bool = False,
+                      up: str = "") -> str:
     """Open a thread, by its own id or by the workspace task it is.
 
     Picking the thread is picking the task, so this is also how a task is
@@ -3490,6 +3491,10 @@ async def open_thread(tab: "Session", chat_id: str = "", task: str = "", *,
     the front door is in no chat, while its tab is still held in the chat it
     was in, and Rouh pressed there was answered with nothing at all
     (fr_5fcd2acebed7).
+
+    `page` is the bottom bar's Chats pressed on a task's or a step's own page: the chat of that
+    page rather than the task's own, the one it last talked in, else its task's (`up`) own
+    (`conversations.chat_for_page`).
     """
     task = (task or "").strip().strip("/")
     if chat_id and alone:
@@ -3503,7 +3508,10 @@ async def open_thread(tab: "Session", chat_id: str = "", task: str = "", *,
         return await switch_chat(chat_id, tab)
     if not task:
         return tab.session_id
-    row = await asyncio.to_thread(conversations.open_for_task, task)
+    if page:
+        row = await asyncio.to_thread(conversations.chat_for_page, task, (up or "").strip().strip("/"))
+    else:
+        row = await asyncio.to_thread(conversations.open_for_task, task)
     if row is None:
         log.warning("there is no task %s to open a thread for", task)
         return tab.session_id
@@ -6790,7 +6798,8 @@ class Session:
 
         elif kind == "open_thread":
             await open_thread(self, str(msg.get("id") or ""), str(msg.get("task") or ""),
-                              alone=bool(msg.get("alone")), redraw=bool(msg.get("redraw")))
+                              alone=bool(msg.get("alone")), redraw=bool(msg.get("redraw")),
+                              page=bool(msg.get("page")), up=str(msg.get("up") or ""))
 
         elif kind == "promote_thread":
             # "This one is work." A loose conversation becomes a numbered task:

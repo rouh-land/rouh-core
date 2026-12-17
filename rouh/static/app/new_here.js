@@ -4128,6 +4128,11 @@ var BUSY_MOST = 20000;
 /** @type {{btn: HTMLElement | null, at: number, said: number}} */
 var PRESSED = { btn: null, at: 0, said: 0 };
 
+/** Presses that go somewhere at once and only read fresh words behind them: the switch in the bar at the foot,
+    a row of Chats and its fold. They never wait on what they ask, so they never wear the ring, and are never
+    held from a second press. */
+var BUSY_NEVER = '.bbar-side, .chm-row, .chm-side, [data-no-busy]';
+
 /** The button waits on this request until it is answered. @param {HTMLElement} b @param {Promise<any>} p */
 function busyHold(b, p) {
   var n = /** @type {any} */ (b);
@@ -4155,7 +4160,11 @@ function busyHold(b, p) {
     done = true;
     window.clearTimeout(show);
     n.__gentleN = Math.max(0, (n.__gentleN || 1) - 1);
-    if (!n.__gentleN && on) {
+    // The last of its requests answered takes the ring off, whichever of them put it on. Until 17 December
+    // 2026 only the one that had put it on could, so a press whose first request was slow and whose second
+    // ended before its own half second left the ring turning for good, and the button, which cannot be
+    // pressed while it waits, dead: the phone's Chats in the bar at the foot, "spinning endlessly".
+    if (!n.__gentleN && (on || b.classList.contains('gentle-busy'))) {
       b.classList.remove('gentle-busy', 'gentle-busy-at', 'gentle-busy-swap');
       b.style.removeProperty('--gentle-ink');
       b.removeAttribute('aria-busy');
@@ -4170,6 +4179,7 @@ if (gentleOn('press_busy')) {
     document.addEventListener('click', function (e) {
       var t = e.target instanceof Element ? e.target : null;
       var b = t ? /** @type {HTMLElement | null} */ (t.closest('button, [role="button"], input[type="submit"]')) : null;
+      if (b && b.matches(BUSY_NEVER)) b = null;
       PRESSED.btn = b;
       PRESSED.at = Date.now();
     }, true);
