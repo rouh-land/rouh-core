@@ -448,12 +448,9 @@ button { font: inherit; color: inherit; }
 }
 /* Above the orb, so a card is never read through the shape behind it. */
 .canvas .cards { position: relative; z-index: 1; }
-/* The switch between a phone's two ways of reading a card. A desk has only
-   one way, so it is drawn only in the phone's media query. */
-.cards-where { display: none; }
-/* Nothing is on the canvas until the page's code has run, so its empty line and the switch say
-   nothing true before then (`panes-ready`, app/controls.js). */
-html:not(.panes-ready) #cardsEmpty, html:not(.panes-ready) .cards-where { visibility: hidden; }
+/* Nothing is on the canvas until the page's code has run, so its empty line says nothing true
+   before then (`panes-ready`, app/controls.js). */
+html:not(.panes-ready) #cardsEmpty { visibility: hidden; }
 
 /* A run or a task, over the canvas rather than instead of it: the cards stay
    where they are underneath, and closing the layer gives them back. */
@@ -6694,12 +6691,10 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 
 /* ---------- cards ---------- */
 
-/* A card is read on the canvas at a desk and in the conversation on a phone,
-   where its full screen glyph opens it on the canvas (or where a phone can be
-   switched to the desk's way: app.js, `cardsGoOut`). The canvas holds one at a
-   time, the newest, at the full width of the widest
-   column; the conversation keeps a line for each card in the place it was
-   drawn (app.js, `openOnCanvas`). */
+/* A card is read in the conversation, where it was drawn, at every width.
+   Open reads it in the card drawer; Keep open, at a desk, keeps it here on
+   the canvas, newest on top, each until its Close (app/cards.js, "where a
+   card is read"). */
 .cards {
   flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--canvas-inset, 12px);
   display: grid; gap: 12px; align-content: start; align-items: start;
@@ -6823,13 +6818,17 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 45%, var(--line));
 }
-/* The way to the canvas and back at the end of the head, at its very top
-   however many lines the title wraps to (Petar, 26 October 2026,
-   fr_4241e4d596a4). The button is words at a desk and the full screen glyph
-   on a phone. */
+/* Open, Keep open and Close at the end of the head, at its very top however
+   many lines the title wraps to (Petar, 26 October 2026, fr_4241e4d596a4;
+   what each does is under "where a card is read" in app/cards.js). Each is a
+   plain glyph with its word: not a pin, star or bookmark, since this is not
+   about favourites (Petar, 17 December 2026). */
 .card-tools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; align-self: flex-start; }
-.card-tools .to-canvas[hidden] { display: none; }
-.card-tools .to-canvas-glyph, .card-tools .to-canvas-back { display: none; }
+.card-way { display: inline-flex; align-items: center; gap: 6px; position: relative; white-space: nowrap; }
+.card-way-glyph { display: block; flex: 0 0 auto; }
+/* The small pills are 30 px to the eye and 44 px to a finger. */
+.card-way::after { content: ""; position: absolute; inset: -8px -2px; }
+.card-away > .card-way { flex: 0 0 auto; }
 .card-x {
   appearance: none; background: none; border: 0; cursor: pointer;
   color: var(--dimmer); line-height: 1; padding: 2px 4px;
@@ -6840,8 +6839,8 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 /* A desk's card on the canvas is headed as the conversation beside it is:
    one line the height of the chat's head and level with it, the card's
    number and time before its title, and at the end flat glyphs the size of
-   the chat's own - Bring it back here, and the canvas's Hide in the corner,
-   both on the head's top line. Petar, 26 October 2026 (fr_341089f4b07a), with a mockup of a
+   the chat's own - Open and Close, and the canvas's Hide in the corner,
+   all on the head's top line. Petar, 26 October 2026 (fr_341089f4b07a), with a mockup of a
    fork beside a card. The card starts at the top of the canvas, so its head
    is level with the chat's; a long title wraps rather than being cut. */
 @media (min-width: 900px) {
@@ -6865,17 +6864,7 @@ a.tool-result:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   .card.on-canvas > .card-head .card-desc { order: 3; flex: 1 0 100%; font-size: 11px; color: var(--dimmer); }
   .card.on-canvas > .card-head .card-no { font-size: 12px; padding: 2px 6px; border-radius: 6px; }
   .card.on-canvas > .card-head .card-when { font-family: var(--mono); font-size: 12.5px; color: var(--dim); }
-  .card.on-canvas > .card-head .card-tools { gap: 2px; }
-  .card.on-canvas > .card-head .card-tools .to-canvas {
-    width: var(--top-chip); height: var(--top-chip); padding: 0;
-    display: grid; place-items: center;
-    background: transparent; border: 0; border-radius: 999px;
-    color: var(--dim);
-  }
-  .card.on-canvas > .card-head .card-tools .to-canvas:hover { color: var(--text); background: var(--panel-2); }
-  .card.on-canvas > .card-head .card-tools .to-canvas .to-canvas-say { display: none; }
-  .card.on-canvas > .card-head .card-tools .to-canvas .to-canvas-back { display: block; }
-  .card.on-canvas > .card-head .card-tools .to-canvas[hidden] { display: none; }
+  .card.on-canvas > .card-head .card-tools { gap: 6px; }
 }
 /* One column exactly the card's width. Left to size itself, the column grew to
    the widest thing that will not wrap, a link's long address, and on a phone
@@ -8757,26 +8746,11 @@ a.att-name:hover { text-decoration: underline; }
      a wider screen goes now. A card that keeps its own width is not worth the
      whole app being zoomed to fit it. */
   .b-html iframe { width: 100%; max-width: 100%; }
-  /* The button that moves a card to the canvas is the full screen glyph
-     here, not the words: the canvas is the other pane, and the card fills it.
-     It was not drawn at all until 26 September 2026, when Petar asked for a
-     way to read a card at the size of the screen. A thumb's worth of target,
-     square. */
-  .card-tools .to-canvas {
-    width: 34px; height: 34px; padding: 0;
-    justify-content: center;
-  }
-  .card-tools .to-canvas .to-canvas-say { display: none; }
-  .card-tools .to-canvas .to-canvas-glyph { display: block; color: currentColor; }
-  /* On the canvas the card has nothing on its head to press. The cross in
-     the corner is the way back, and the card's own cross beside it would be
-     the two crosses a pane is never allowed (see `.canvas-layer > .run-head > .layer-x` below). */
-  .card.on-canvas .card-tools { display: none; }
+  /* A phone keeps nothing beside the conversation: Open, and the drawer is
+     the whole screen. */
+  .card-tools .card-keep { display: none; }
   #cardsEmpty .at-desk { display: none; }
   #cardsEmpty .on-phone { display: inline; }
-  /* A phone that reads cards on the canvas says what a desk says of it. */
-  .app[data-phone-cards="canvas"] #cardsEmpty .at-desk { display: inline; }
-  .app[data-phone-cards="canvas"] #cardsEmpty .on-phone { display: none; }
 
   /* The text box, at the foot of the conversation pane, and the last thing
      on the screen: the two button strip that used to sit under it is gone.
@@ -8971,39 +8945,6 @@ a.att-name:hover { text-decoration: underline; }
   .pane-leaving { z-index: 1; pointer-events: none; }
   .pane-arriving { z-index: 2; }
 
-  /* Where a phone reads a card: a switch between the two ways, in the row
-     between the corner glyphs at the top of the bare canvas, drawn as one of
-     the floating items the conversation's head is made of (`cardsWhere` in
-     app.js, and why in index.html). A layer over the canvas covers it, and
-     so does the canvas's own row when a task is loaded into it. */
-  .cards-where {
-    display: flex; align-items: center;
-    position: absolute; z-index: 1;
-    top: var(--top-air); left: 50%; transform: translateX(-50%);
-    height: var(--top-chip);
-    max-width: calc(100% - var(--rail) * 2 - 12px);
-    padding: 3px 3px 3px 12px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--panel-2) 86%, transparent);
-    border: 1px solid var(--line);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    font-size: 12px; white-space: nowrap;
-  }
-  .canvas.layered .cards-where, .canvas-bar:not([hidden]) ~ .cards-where { display: none; }
-  .cards-where-say { color: var(--dim); margin-right: 6px; }
-  .cards-where-short { display: none; }
-  .cards-where button {
-    appearance: none; cursor: pointer; flex: 0 0 auto;
-    height: 100%; padding: 0 12px;
-    border: 0; border-radius: 999px;
-    background: none; color: var(--dim); font: inherit;
-  }
-  .cards-where button:hover { color: var(--text); }
-  .cards-where button[aria-pressed="true"] {
-    background: var(--accent-soft); color: var(--accent); font-weight: 600;
-  }
-  .cards-where button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   .settings {
     right: 10px; left: 10px; width: auto;
@@ -9016,13 +8957,6 @@ a.att-name:hover { text-decoration: underline; }
 
 @keyframes pane-in { from { opacity: 0; } to { opacity: 1; } }
 
-/* The switch between a phone's two ways of reading a card, on the narrowest
-   phones: the short words, since the long ones would be cut to "Cards op..."
-   between the two corner glyphs. */
-@media (max-width: 374px) {
-  .cards-where-long { display: none; }
-  .cards-where-short { display: inline; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
@@ -14759,7 +14693,6 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
   .projects .pv-head, .gt-board-head { padding-left: var(--sb-pad); }
   .canvas-bar { padding-right: calc(var(--sb-pad) + env(safe-area-inset-right, 0px)); }
   .chat-tabs { margin: 8px var(--sb-pad) 0; }
-  .cards-where { max-width: calc(100% - var(--sb-pad) * 2); }
   /* "In the menu: Work, Live" under a title starts where the title does. */
   .canvas-layer > .clear-where { padding-left: 0; padding-right: 0; }
 }
@@ -14816,3 +14749,88 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 .sure-topics-head { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .sure-topic-done { color: var(--dim); font-size: 12px; }
 .sure-topic.here { font-weight: 600; }
+
+/* ---------- the card drawer, and cards kept open ----------
+
+   One card read over everything, in from the right as the Feedback drawer
+   comes in (`#cardDrawer` in index.html, `cardDrawerOpen` in app/cards.js):
+   wide at a desk, with the rest of the screen dimmed and a press there
+   closing it, and the whole screen on a phone. The card itself is in it,
+   head and all, so its number, versions and filing chip are there too. */
+.card-drawer {
+  position: fixed; inset: 0; z-index: 98;
+  pointer-events: none;
+}
+.card-drawer-scrim {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border: 0; padding: 0; margin: 0;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0; transition: opacity 260ms ease;
+  cursor: default;
+}
+.card-drawer-panel {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: min(1040px, max(640px, 62vw)); max-width: 100vw;
+  background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; min-height: 0;
+  transform: translateX(100%);
+  /* Hidden rather than merely off to one side, as the Feedback drawer is:
+     nothing behind a closed drawer is in the tab order or read out. */
+  visibility: hidden;
+  transition: transform 260ms ease, visibility 0s linear 260ms;
+}
+.card-drawer.is-open { pointer-events: auto; }
+.card-drawer.is-open .card-drawer-scrim { opacity: 1; }
+.card-drawer.is-open .card-drawer-panel { transform: none; visibility: visible; transition: transform 260ms ease; }
+/* The card fills the drawer: its head stays at the top, its body scrolls. */
+.card-drawer-panel > .card {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+  border: 0; border-radius: 0; box-shadow: none; background: var(--panel);
+}
+.card-drawer-panel > .card > .card-head {
+  flex: 0 0 auto; align-items: center;
+  padding: 10px 10px 10px 16px;
+}
+.card-drawer-panel > .card > .card-head .card-title { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.card-drawer-panel > .card > .card-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px; align-content: start; }
+.card-drawer-panel > .card > .card-acts { flex: 0 0 auto; }
+/* The drawer's cross is the size of every layer's own (`.layer-x`). */
+.card-drawer-panel .card-drawer-x {
+  flex: 0 0 auto; width: 40px; height: 40px; min-width: 40px;
+  display: inline-grid; place-items: center; position: relative;
+  border-radius: 999px;
+}
+.card-drawer-panel .card-drawer-x::after { content: ""; position: absolute; inset: -2px; }
+@media (max-width: 899px) {
+  .card-drawer-panel {
+    width: 100%; border-left: 0;
+    top: var(--screen-top, 0px); bottom: auto; height: var(--screen-h, 100dvh);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .card-drawer-panel > .card > .card-head { padding-left: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-drawer-scrim, .card-drawer-panel, .card-drawer.is-open .card-drawer-panel { transition: none; }
+}
+
+/* Over the cards kept open while a page is open under them: how many, and
+   the way to the page. And on the page, the way back to them, in the
+   canvas's bottom right corner, clear of every head. */
+.kept-bar {
+  flex: 0 0 auto; position: relative; z-index: 3;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  /* Clear of the canvas's corner glyph at the top left. */
+  padding: 8px var(--canvas-inset, 12px) 8px 56px;
+  min-height: var(--top-chip, 32px);
+  font-size: 12.5px; color: var(--dim);
+}
+.kept-bar[hidden] { display: none; }
+.kept-back {
+  position: absolute; z-index: 6; right: 14px; bottom: 14px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+  box-shadow: var(--shadow);
+}
+.kept-back:hover { background: var(--panel); }
+.kept-back[hidden] { display: none; }

@@ -7,7 +7,7 @@ import { actBtn, cardInAnswer, cardInLiveAnswer, copyFrom, dropEmpty, scrollDown
   putBackNow, turnIsRunning } from 'app/transcript.js';
 import { shared } from 'app/shared.js';
 import { $, clamp, el, esc, linkTo, scrollerUnsettled, siloChip, siloChips } from 'app/helpers.js';
-import { load, store } from 'app/settings.js';
+import { drop, load, store } from 'app/settings.js';
 import { notify } from 'app/notices.js';
 import { demoFrame } from 'app/demo.js';
 import { blocksUse, drawBlock, footnotes, HTML_FRAME_MAX, htmlFrameHeight, IMAGE_PROXY, mdCells, mdIsRule,
@@ -1196,16 +1196,13 @@ function personFace(src, name, cls) {
   return face;
 }
 
-// A card by its number, brought into view: out on the canvas at a desk,
-// scrolled to on a phone.
+// A card by its number, brought into view: lit where it is kept open on the
+// canvas, or scrolled to in the conversation.
 function showCardNumbered(no) {
   var card = document.querySelector('.card[data-card="' + no + '"]');
   if (!card) return false;
-  var slot = slotOf(card);
-  if (card.classList.contains('on-canvas') || (slot && slot.classList.contains('is-folded'))) {
-    showOnCanvas(card);
-  }
-  if (narrow() || !card.classList.contains('on-canvas')) {
+  if (card.classList.contains('on-canvas')) showOnCanvas(card);
+  else {
     card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   return true;
@@ -3357,19 +3354,10 @@ function settleConflict(rec, n, label, why) {
 function showConflictCard(id) {
   var found = document.querySelector('.b-conflict[data-conflict="' + String(id) + '"]');
   if (!found) return false;
-  // At a desk a card is read on the canvas: one folded to its line in the
-  // conversation is opened there, and one already there is brought out
-  // from under whatever page is loaded over it.
+  // A card is read in the conversation; one kept open on the canvas is
+  // brought out from under whatever page is open there.
   var card = found.closest('.card');
-  var slot = card ? slotOf(card) : null;
-  if (card && (card.classList.contains('on-canvas') ||
-               (slot && slot.classList.contains('is-folded')))) {
-    showOnCanvas(card);
-  }
-  var panel = $('canvasPanel');
-  if (panel && window.matchMedia && window.matchMedia('(max-width: 899px)').matches) {
-    panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
+  if (card && card.classList.contains('on-canvas')) showOnCanvas(card);
   found.scrollIntoView({ block: 'center', behavior: 'smooth' });
   found.classList.add('cf-lit');
   window.setTimeout(function () { found.classList.remove('cf-lit'); }, 1400);
@@ -5627,15 +5615,13 @@ var cardSeq = 0;
    Cards used to be drawn on the canvas and nowhere else, which meant the
    answer to a question was in one column and the words about it were in
    another, and on a phone they were on two different screens. So every card
-   has its place in the conversation, where it was drawn. On a phone it is
-   read there. At a desk it is read on the canvas beside it, and its place
-   holds a line naming it (`openOnCanvas`, and why, under "every card on the
-   canvas, at a desk").
+   has its place in the conversation, where it was drawn, and is read there
+   at every width; Open and Keep open take it elsewhere on purpose (under
+   "where a card is read").
 
-   There is exactly one of each card. Opening one on the canvas moves that
-   same element there and leaves the line in its place in the stream;
-   bringing it back puts it back. Nothing is ever built twice, so nothing can
-   drift. */
+   There is exactly one of each card. Opening or keeping one moves that same
+   element and leaves a line in its place in the stream; closing it puts it
+   back. Nothing is ever built twice, so nothing can drift. */
 
 // What the page holds of the canvas's history, which lives on the server.
 //
@@ -5654,15 +5640,8 @@ var CARD_PAGE = 10;
 // longer matches is dropped rather than drawn.
 // `keepCanvas`: the chat being read back is along a strip of forks from the
 // one before it, and the canvas stays as it is (`resetStreamCards`).
-// `bare`: the chat has just been opened and nothing has been put on the
-// canvas since. Its cards are read back as their lines in the conversation,
-// and the bare canvas does not pick the newest of them up by itself
-// (`cardsSettle`) until a card is drawn now or one is opened on it by hand.
-// Petar, 26 October 2026 (fr_9feadc24353b): "unless that canvas was
-// generated now, or I clicked show in canvas, the canvas should be blank and
-// also closed."
 var CARDS = { oldest: null, more: true, loading: false, restoring: 0, gen: 0,
-              keepCanvas: false, bare: false };
+              keepCanvas: false };
 
 function streamEl() { return $('transcript'); }
 
@@ -6073,38 +6052,14 @@ function renderCard(spec, older, stay) {
   }
   head.appendChild(titles);
   var tools = el('div', 'card-tools');
-  // One button, both ways, on every card. It used to be on the head of an
-  // `html` block and nowhere else, because that was the only card that went
-  // out on the canvas; every card does now, so every card carries the way
-  // back and forth. A card already on the canvas used to carry a button
-  // offering to open it on the canvas, which moved it home and straight back
-  // out: a press that flickered and did nothing. It says which way it goes,
-  // and `sayWhichWay` keeps the words honest.
-  //
-  // On a phone as well, since 26 September 2026, where it is the glyph for
-  // full screen rather than the words: the canvas slides in with this card
-  // on it, and the cross in the corner puts it back in the conversation
-  // where it was being read. Petar: "the cards displayed in chat, can those
-  // have a button that puts them full screen on the canvas? If I press it,
-  // canvas slides sideways to fill screen I can close it."
-  //
-  // There was a cross beside it until 26 October 2026, which took the card
-  // off the conversation until the next reload. Petar did not know what it
-  // did, and the canvas's own Hide is what he wants instead
-  // (fr_4241e4d596a4).
-  var way = el('button', 'ctl small to-canvas');
-  way.type = 'button';
-  way.appendChild(el('span', 'to-canvas-say', 'Open on the canvas'));
-  way.appendChild(fullScreenGlyph());
-  way.appendChild(bringBackGlyph());
-  sayWhichWay(card, way);
-  way.addEventListener('click', function () {
-    if (card.classList.contains('on-canvas')) bringCardHome(card, true);
-    else openOnCanvas(card, true);
-  });
-  tools.appendChild(way);
+  // Open, and at a desk Keep open, at the end of the head, at its very top
+  // however many lines the title wraps to (`cardToolsPaint`, under "where a
+  // card is read"). There was a cross here until 26 October 2026, which took
+  // the card off the conversation until the next reload; Petar did not know
+  // what it did (fr_4241e4d596a4).
   head.appendChild(tools);
   card.appendChild(head);
+  cardToolsPaint(card);
 
   var body = el('div', 'card-body');
   var blocks = sourcesLast(Array.isArray(spec.blocks) ? spec.blocks : []);
@@ -6140,18 +6095,27 @@ function renderCard(spec, older, stay) {
   card.__slot = slot;
 
   // Asking for a card again moves it, rather than leaving two of the same
-  // thing on screen at different heights. One that was out on the canvas is
-  // brought home first, so nothing of it is left behind there.
-  var placed = false, wasOut = false;
+  // thing on screen at different heights. A revision goes where the old one
+  // was being read: kept on the canvas, in its place in the stack; open in
+  // the drawer, in the drawer; else in the conversation.
+  var placed = false, keep = false, keepAt = /** @type {HTMLElement | string | null} */ (null), drawn = false;
   if (already) {
     var oldCard = already.querySelector('.card');
-    if (!oldCard) {
-      var out = $('cards');
-      oldCard = out && spec.card_id
-        ? out.querySelector('.card[data-card="' + spec.card_id + '"]') : null;
-      wasOut = !!oldCard;
-      if (oldCard) bringCardHome(oldCard);
-    }
+    if (!oldCard && spec.card_id) {
+      oldCard = /** @type {HTMLElement | null} */ (document.querySelector(
+        '#cards .card[data-card="' + spec.card_id + '"], #cardDrawerBody .card[data-card="' + spec.card_id + '"]'));
+      if (oldCard && CARD_DRAWER.card === oldCard) {
+        drawn = true;
+        keep = !!oldCard.__keep && CARD_DRAWER.from === 'kept';
+        if (keep) keepAt = cardKeptPlace(CARD_DRAWER.next);
+        cardDrawerClose(true);
+      } else if (oldCard) {
+        keep = true;
+        keepAt = cardKeptPlace(oldCard.nextSibling);
+      }
+      if (oldCard) oldCard.remove();
+    } else if (oldCard) keep = !!oldCard.__keep;
+    if (oldCard) card.__keptAt = oldCard.__keptAt;
     if (stay && !older && already.parentNode) {
       slot.__place = already.__place;
       slot.__at = already.__at;
@@ -6161,450 +6125,388 @@ function renderCard(spec, older, stay) {
     already.remove();
   }
   if (older) {
+    // Read back from the history, so nobody asked for it this minute: it is
+    // read in the conversation, where it was drawn.
     placeByAnchor(slot, spec.after_message_id, spec.placed_at || spec.at, spec.after_call,
                   spec.in_answer);
-    // Read back from the history, so nobody asked for it this minute. At a
-    // desk it is the line that opens it on the canvas, and the newest of
-    // the chat's is put out there once the page of them is in
-    // (`loadOlderCards`, through `cardsSettle`). A phone that reads cards
-    // on the canvas does the same (`cardsGoOut`).
-    if (cardsGoOut()) foldCard(card);
     return;
   }
   // Drawn now, so it goes at the end of the conversation: under everything
-  // said so far, and above the sign that Rouh is still working.
-  if (placed) {
-    // Where it was, and out on the canvas again if that is where it was
-    // being read when it was changed - on a phone as well, where it was
-    // being read full screen.
-    if (wasOut) openOnCanvas(card, false, 'again');
-    return;
+  // said so far, and above the sign that Rouh is still working - unless it
+  // is a revision kept in place. Nothing takes it out of the conversation by
+  // itself; only where the old one was being read does.
+  if (!placed) {
+    // In the answer being written, when one is: under the call that drew it,
+    // and the words written after it below it.
+    if (cardInLiveAnswer(slot, spec.after_call)) { /* placed */ }
+    else if (T.typing && T.typing.parentNode === host) host.insertBefore(slot, T.typing);
+    else host.appendChild(slot);
   }
-  // In the answer being written, when one is: under the call that drew it,
-  // and the words written after it below it.
-  if (cardInLiveAnswer(slot, spec.after_call)) { /* placed */ }
-  else if (T.typing && T.typing.parentNode === host) host.insertBefore(slot, T.typing);
-  else host.appendChild(slot);
-  // At a desk every card goes out on the canvas as it is drawn, which is
-  // the whole of this split: the canvas beside the conversation at a desk,
-  // the conversation it was drawn in on a phone. `openOnCanvas` is the one
-  // that knows where a phone reads a card (`cardsGoOut`) and that a page
-  // loaded over the canvas is not to be covered, so neither is asked twice.
-  // A card asked for again while a phone was reading it full screen stays
-  // there, the same as one revised in place.
-  openOnCanvas(card, false, wasOut && !cardsGoOut() ? 'again' : 'arriving');
-  scrollDown();
+  if (keep) cardKeep(card, keepAt || undefined);
+  if (drawn) cardDrawerOpen(card);
+  if (!placed) scrollDown();
 }
 
-/* ---------- every card on the canvas, at a desk ----------
+/* ---------- where a card is read ----------
 
-   Petar, 24 September 2026: "The card is squeezed into the chat while the
-   big black half of the screen stays empty. I expected that cards should go
-   on canvas by default on desktop experience. They should only be squeezed
-   in chat on mobile."
+   Petar, 17 December 2026, after a phone showed him the bare canvas and its
+   "Cards open in Chat | Canvas" switch for a moment as it loaded: "should
+   this content ever go to canvas on its own or not? I might have a page
+   opened on the side. Maybe the widgets should open in a drawer, covering
+   other stuff if someone wants them full display? Like how feedback does
+   it." And of keeping one beside the chat: "because I will have more widgets
+   coming in the follow up conversation". So, at every width:
 
-   Until then only a card carrying an `html` block went out, because that is
-   the one block that cannot reflow. Every other card - a table, a list, a
-   job's report - was read in a third of the window, beside a canvas with
-   nothing on it. So where a card is read is decided by the width of the
-   screen, for every card, and by nothing else:
+   - **A card is read in the conversation, where it was drawn.** Nothing
+     takes it out of there by itself, and nothing a card does touches what is
+     open on the canvas. Until that day a desk sent every card out on the
+     canvas as it was drawn, one at a time, folding the one before to its
+     line, and a phone could be switched to do the same.
+   - **Open** puts that card in a drawer over everything (`cardDrawerOpen`),
+     the whole screen on a phone; Close or Escape puts it back where it was
+     and the conversation where it was scrolled.
+   - **Keep open**, at a desk, puts it on the canvas on purpose
+     (`cardKeep`). Kept cards stay while new ones arrive in the chat,
+     newest kept on top, each with Close; nothing closes or replaces one by
+     itself. Not called Pin: "Pin is associated these days with favorites",
+     and Pin is the Control Room's.
 
-   - **At a desk it goes out on the canvas, by itself, as it is drawn.** The
-     same card is moved across, never copied, and the conversation keeps a
-     line in its place saying which card it is and that it is on the canvas,
-     so the words either side of it still read in order.
-   - **One at a time.** The canvas holds the newest card. The one it held
-     folds to its line in the conversation, and pressing that line puts it
-     back on the canvas. So at a desk no card is squeezed into the chat at
-     all, and scrolling back through a conversation is scrolling through
-     what was shown, each of it one press from the canvas.
-   - **On a phone it stays in the conversation**, because there is no second
-     column to move it to. Below 900px there are no lines and every card is
-     in the stream in full. Its button is the full screen glyph, which
-     slides the canvas in with the card on it, and the cross in the corner
-     puts it back (since 26 September 2026). A phone can be switched to the
-     desk's way as well, from the bare canvas (`cardsGoOut`).
+   There is still exactly one of each card. It is moved between its place in
+   the conversation, the drawer and the canvas, never drawn twice, and its
+   place in the conversation keeps a line naming it while it is elsewhere
+   (`cardLine`). */
 
-   A page loaded over the canvas - a task, a run, Settings - is never covered
-   by a card. It is what the person put there, and a card sent out under it
-   would be an answer nobody can see. So a card drawn while one is open is
-   read in the conversation, and goes out when the canvas is bare again
-   (`cardsSettle`, from `showLayer`).
-
-   A press overrules all of it for that card. Bringing one home by hand
-   marks it `__kept`, and nothing afterwards folds it or sends it out on its
-   own: the person has said where they want to read it, and a later resize
-   changing its mind under them would be the page arguing. Opening it on the
-   canvas by hand takes that back. */
-
-// The button on a card's head, which is one button going both ways. What it
-// says has to be where the card actually is, not where it was when it was
-// drawn, or it offers to do the thing it has already done. `only` is the
-// one button of a card still being built, before it has a head to look in.
-//
-// On a phone the words are not drawn - the glyph is - and a card on the
-// canvas there has no buttons on its head at all: the cross in the corner
-// is the way back (see `.card.on-canvas .card-tools` in the stylesheet).
-function sayWhichWay(card, only) {
-  if (!card) return;
-  var away = card.classList.contains('on-canvas');
-  var buttons = only ? [only] : card.querySelectorAll('.card-head .to-canvas');
-  var said = away ? 'Bring it back here' : 'Open on the canvas';
-  for (var i = 0; i < buttons.length; i++) {
-    var words = buttons[i].querySelector('.to-canvas-say');
-    if (words) words.textContent = said;
-    buttons[i].setAttribute('aria-label', said);
-    buttons[i].title = away
-      ? 'Read it in the conversation instead, in among the words about it'
-      : narrow() ? 'Open this card full screen, on the canvas'
-        : 'Open this card on the canvas, beside the conversation';
-  }
-}
-
-// Four corners pulled out to the edges: full screen, which is what the
-// button is on a phone, where the words would take the card's title's room.
-function fullScreenGlyph() {
+// The three glyphs of a card's head. Open is the four corners of full
+// display; Keep open a panel with an arrow into its side; Close a cross.
+function cardGlyph(kind) {
   var svg = svgEl('svg', {
-    class: 'to-canvas-glyph', viewBox: '0 0 24 24', width: '16', height: '16',
+    class: 'card-way-glyph', viewBox: '0 0 24 24', width: '15', height: '15',
     fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8',
     'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-  svg.appendChild(svgEl('path', { d: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' }));
+  if (kind === 'open') svg.appendChild(svgEl('path', { d: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' }));
+  else if (kind === 'keep') {
+    svg.appendChild(svgEl('rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }));
+    svg.appendChild(svgEl('path', { d: 'M14 4v16M6 12h5M9 9.5l2.5 2.5L9 14.5' }));
+  } else svg.appendChild(svgEl('path', { d: 'M6 6l12 12M18 6L6 18' }));
   return svg;
 }
 
-// An arrow back to the edge the conversation is on: Bring it back here, as
-// the glyph a desk's card on the canvas has in its head instead of the words
-// (Petar's mockup of 26 October 2026, fr_341089f4b07a).
-function bringBackGlyph() {
-  var svg = svgEl('svg', {
-    class: 'to-canvas-back', viewBox: '0 0 24 24', width: '18', height: '18',
-    fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7',
-    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-  svg.appendChild(svgEl('path', { d: 'M4 5v14M14 7l-5 5 5 5M9 12h11' }));
-  return svg;
+function cardWay(cls, words, kind, title) {
+  var b = el('button', 'ctl small card-way ' + cls);
+  b.type = 'button';
+  b.appendChild(cardGlyph(kind));
+  b.appendChild(el('span', 'card-way-say', words));
+  b.title = title;
+  return b;
 }
 
-/* ---------- where a phone reads a card ----------
+// Where a card is this minute: in the drawer, kept on the canvas, or in the
+// conversation.
+function cardWhere(card) {
+  if (CARD_DRAWER.card === card) return 'drawer';
+  return card.classList.contains('on-canvas') ? 'kept' : 'chat';
+}
 
-   At a desk every card goes out on the canvas as it is drawn. On a phone it
-   is read in the conversation, and its full screen glyph puts it on the
-   canvas by hand. That is "chat", and it is what a phone did before this.
-
-   "canvas" is the desk's way on a phone: every card goes out on the canvas
-   as it is drawn, and the canvas slides in to show it; the conversation
-   keeps the line in its place that it keeps at a desk, and the corner glyph
-   is orange for as long as the canvas holds one. Petar, 26 September 2026:
-   "Maybe the canvas should have a button that toggles between chat and
-   canvas display for mobile to be the default. So I can try the two
-   experiences." Read as where a card is displayed on a phone, since the
-   way between the two panes is the corner glyph and a phone already comes
-   back to the pane it was left on. The switch is on the bare canvas
-   (`#cardsWhere` in index.html), and the choice is kept in this browser.
-
-   Below 900px only. At a desk the answer is always the canvas, and the
-   switch is not drawn. */
-var KEY_PHONE_CARDS = 'rouh.phonecards.v1';
-var PHONE_CARDS = load(KEY_PHONE_CARDS) === 'canvas' ? 'canvas' : 'chat';
-
-// Whether a card drawn now goes out on the canvas by itself.
-// At a desk, while the canvas is on the screen: put away, a card is read in
-// the conversation it was drawn in, as on a phone (`canvasShown`).
-function cardsGoOut() { return narrow() ? PHONE_CARDS === 'canvas' : canvasShown(); }
-
-function paintCardsWhere() {
-  var app = $('app');
-  if (app) app.setAttribute('data-phone-cards', PHONE_CARDS);
-  var box = $('cardsWhere');
-  if (!box) return;
-  var buttons = box.querySelectorAll('[data-where]');
-  for (var i = 0; i < buttons.length; i++) {
-    buttons[i].setAttribute('aria-pressed',
-      buttons[i].getAttribute('data-where') === PHONE_CARDS ? 'true' : 'false');
+// The buttons on a card's head, by where it is. Keep open is drawn at every
+// width and the stylesheet takes it away on a phone, which keeps nothing
+// beside the conversation.
+function cardToolsPaint(card) {
+  var tools = card.querySelector(':scope > .card-head > .card-tools');
+  if (!tools) return;
+  tools.textContent = '';
+  var at = cardWhere(card);
+  if (at !== 'drawer') {
+    var open = cardWay('card-open', 'Open', 'open',
+      'Open this card in a drawer over everything; Close or Escape brings you back here');
+    open.addEventListener('click', function () { cardDrawerOpen(card); });
+    tools.appendChild(open);
+  }
+  if (at === 'kept') {
+    var shut = cardWay('card-close', 'Close', 'close',
+      'Close it beside the chat; it stays in the conversation where Rouh drew it');
+    shut.addEventListener('click', function () { bringCardHome(card, true); });
+    tools.appendChild(shut);
+    return;
+  }
+  if (at === 'chat' || CARD_DRAWER.from !== 'kept') {
+    var keep = cardWay('card-keep', 'Keep open', 'keep',
+      'Keep this card open beside the chat while you talk; new cards still arrive in the chat');
+    keep.addEventListener('click', function () { cardKeep(card, null, true); });
+    tools.appendChild(keep);
+  }
+  if (at === 'drawer') {
+    var x = el('button', 'layer-x card-drawer-x');
+    x.type = 'button';
+    x.innerHTML = '&times;';
+    x.title = 'Close (Esc)';
+    x.setAttribute('aria-label', 'Close the card');
+    x.addEventListener('click', function () { cardDrawerClose(); });
+    tools.appendChild(x);
   }
 }
 
-// A press on one side of the switch: remembered, and shown straight away,
-// so the two can be tried one after the other. "Chat" puts every card back
-// in the conversation and goes there to read them; "Canvas" puts the newest
-// out on the canvas this switch is on.
-function cardsWhere(want) {
-  var next = want === 'canvas' ? 'canvas' : 'chat';
-  PHONE_CARDS = next;
-  store(KEY_PHONE_CARDS, next);
-  paintCardsWhere();
-  // A card kept in the conversation by hand was kept under the other way of
-  // doing it. Changing the way is asking to see this one.
-  var every = document.querySelectorAll('.card');
-  for (var i = 0; i < every.length; i++) every[i].__kept = false;
-  if (next === 'chat' && narrow() && !layerOpen()) setPane('chat');
-  cardsSettle();
-}
-
-(function () {
-  paintCardsWhere();
-  var box = $('cardsWhere');
-  if (!box) return;
-  box.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('[data-where]') : null;
-    if (b) cardsWhere(b.getAttribute('data-where'));
-  });
-})();
-
-/* The line a card leaves in its place in the conversation while it is not
-   drawn there: which card it is, where it is, and the way to it.
-
-   Two ways of saying it. `away` is the card that is on the canvas this
-   minute: the line says so and offers to bring it back. `folded` is one the
-   canvas has moved on from, and the line is the way back to it. In both,
-   the card's number and title are a press that shows it on the canvas, so
-   the conversation reads "#4 Grok as the voice: two routes" where the card
-   was, and that is where it is found again. */
+/* The line a card leaves in its place in the conversation while it is read
+   elsewhere: which card it is, and where. `kept` is a card kept open on the
+   canvas: its number and title light it there, and Close brings it back.
+   `drawer` is the card open in the drawer, which is over this line. */
 function cardLine(card, how) {
   var slot = slotOf(card);
   if (!slot) return;
   var was = slot.querySelector('.card-away');
   if (was) was.remove();
-  var out = how === 'away';
-  var line = el('div', 'card-away' + (out ? ' is-out' : ''));
+  if (!how) return;
+  var kept = how === 'kept';
+  var line = el('div', 'card-away' + (kept ? ' is-out' : ''));
   var go = el('button', 'card-away-go');
   go.type = 'button';
   if (card.__no) go.appendChild(el('span', 'card-no', '#' + card.__no));
   go.appendChild(el('span', 'card-away-title', card.__title || 'Rouh'));
-  if (out) go.appendChild(el('span', 'card-away-say', 'On the canvas'));
-  go.title = out ? 'Show it on the canvas' : 'Open this card on the canvas';
-  go.addEventListener('click', function () { showOnCanvas(card); });
+  go.appendChild(el('span', 'card-away-say', kept ? 'Kept open beside the chat' : 'Open in the drawer'));
+  go.title = kept ? 'Show it beside the chat' : 'It is open in the drawer';
+  go.addEventListener('click', function () { if (kept) showOnCanvas(card); });
   line.appendChild(go);
-  var act = el('button', 'ctl small', out ? 'Bring it back here' : 'Open on the canvas');
-  act.type = 'button';
-  act.title = out ? 'Read it in the conversation instead, in among the words about it'
-    : 'Open this card on the canvas, beside the conversation';
-  act.addEventListener('click', function () {
-    if (out) bringCardHome(card, true);
-    else openOnCanvas(card, true);
-  });
-  line.appendChild(act);
+  if (kept) {
+    var act = cardWay('card-close', 'Close', 'close', 'Close it beside the chat and read it here again');
+    act.addEventListener('click', function () { bringCardHome(card, true); });
+    line.appendChild(act);
+  }
   slot.appendChild(line);
 }
 
 // The line on a bare canvas, which is said by the canvas having no card on
-// it and nothing else: every way a card leaves ends here. Two sentences and
-// the stylesheet picks one, because what is true of this column is not the
-// same at a desk and on a phone, where a card is put out here only to be
-// read full screen and the pane is where pages, tasks and runs open - unless
-// the phone reads cards here (`cardsGoOut`), when it says what a desk says.
-// The same markup is in the page (index.html) for the moment before any of
-// this has run.
+// it and nothing else. Two sentences and the stylesheet picks one: at a desk
+// the canvas is where a card kept open goes; on a phone, which keeps none,
+// it is where pages, tasks and runs open. The same markup is in the page
+// (index.html) for the moment before any of this has run.
 function canvasEmptyLine() {
   var out = $('cards');
   if (!out || out.querySelector('.card') || out.querySelector('#cardsEmpty')) return;
   var p = el('p', 'empty');
   p.id = 'cardsEmpty';
-  p.appendChild(el('span', 'at-desk', 'Anything Rouh shows you appears here.'));
-  p.appendChild(el('span', 'on-phone',
-    'What Rouh shows you is in the conversation. Pages, tasks and runs open here.'));
+  p.appendChild(el('span', 'at-desk', 'Cards you keep open appear here.'));
+  p.appendChild(el('span', 'on-phone', 'Pages, tasks and runs open here.'));
   out.insertBefore(p, out.firstChild);
 }
 
-// `byHand` is a person pressing one of the buttons that say this. A press
-// takes back a card kept in the conversation, and it stands down whatever is
-// loaded over the canvas, because the person is asking to see this card.
-// Without one - a card arriving, the window changing - neither happens, and
-// a page on the canvas keeps the canvas.
-//
-// `how` is why it is going out without a press: 'arriving' is a card drawn
-// this minute, and 'again' a card revised, or asked for again, while it was
-// out here. On a phone
-// the canvas is a pane of its own, so a press, or a card arriving on a
-// phone that reads cards here, slides it in; and a phone that reads cards
-// in the conversation puts one out here by a press and by nothing else,
-// except to keep the card it is showing when that card is revised.
-function openOnCanvas(card, byHand, how) {
+/* Keep a card open beside the conversation, on the canvas.
+
+   `place` is where in the stack: nothing for the top, which is where a card
+   kept now goes; or, for one going back to the place it had (a revision,
+   the drawer closing), the kept card it was in front of, or 'end' when it
+   was the oldest. `byHand` is the person pressing Keep open, which is the one
+   thing that brings the canvas out, and that lays the kept cards over a
+   page open there rather than closing it (`cardsCover`).
+
+   On a phone nothing is kept: the card is marked, and is kept again the
+   moment the window is wide enough (`cardsSettle`). */
+var KEPT_AT = 0;
+
+// A phone's old choice of where cards open ("Cards open in Chat | Canvas"),
+// taken out on 17 December 2026: nothing goes to the canvas by itself now.
+drop('rouh.phonecards.v1');
+
+function cardKeep(card, place, byHand) {
   var host = $('cards');
   var slot = slotOf(card);
   if (!host || !slot) return false;
-  // A card drawn in this chat this minute, one shown again, or one a person
-  // asked to read here opens the canvas at a desk if it was away.
-  // Not for a card arriving under a page that is open there: that one is
-  // read in the conversation, as it is with the canvas on the screen.
-  if (!narrow() && (byHand || how === 'arriving' || how === 'again') && !canvasShown()
-      && (byHand || !layerOpen() || CARDS_UP)) canvasIsWanted(true);
-  if (!cardsGoOut() && !byHand && how !== 'again') return false;
-  if (layerOpen() && !CARDS_UP) {
-    if (!byHand) return false;
-    // Over the content, not in place of it: only what is already over the
-    // content stands down.
-    standDownLayersExcept(null, true);
-    if (contentOpen()) CARDS_UP = true;
-  }
-  if (byHand) card.__kept = false;
-  CARDS.bare = false;
-  // Where the conversation was being read, if this is being taken out of
-  // it on a phone, so the way back lands there (`cardsBackInPlace`).
-  if (byHand && narrow() && pane !== 'canvas') {
-    var box = streamEl();
-    CARD_BACK = box && slot.isConnected ? { card: card,
-      at: slot.getBoundingClientRect().top - box.getBoundingClientRect().top } : null;
-  }
-  // One at a time: the canvas is the wide surface, not a second stream. The
-  // one it held folds to its line in the conversation - or, on a phone that
-  // reads cards in the conversation, goes back into it whole.
-  var was = host.querySelectorAll('.card');
-  for (var i = 0; i < was.length; i++) {
-    if (was[i] === card) continue;
-    if (cardsGoOut()) foldCard(was[i]);
-    else bringCardHome(was[i]);
-  }
-  // After the others have gone, not before. Taking the last one off leaves
-  // an empty canvas, and an empty canvas puts the line saying so back - so a
-  // line taken away first came straight back, and sat above the card that
-  // replaced it saying a card appears here.
+  card.__keep = true;
+  if (byHand || !card.__keptAt) card.__keptAt = ++KEPT_AT;
+  if (narrow()) return false;
+  if (CARD_DRAWER.card === card) cardDrawerClose(true);
   var e = $('cardsEmpty');
   if (e) e.remove();
-  slot.classList.remove('is-folded');
   slot.classList.add('is-away');
-  cardLine(card, 'away');
-  host.appendChild(card);
   card.classList.add('on-canvas');
-  sayWhichWay(card);
-  host.scrollTop = 0;
+  var top = host.querySelector(':scope > .card');
+  host.insertBefore(card, place === 'end' ? null
+    : place && typeof place === 'object' && place.parentNode === host ? place : top);
+  cardLine(card, 'kept');
+  cardToolsPaint(card);
+  if (byHand) {
+    if (!canvasShown()) canvasIsWanted(true);
+    if (layerOpen() && !CARDS_UP) {
+      standDownLayersExcept(null, true);
+      if (contentOpen()) cardsCover(true);
+    }
+    host.scrollTop = 0;
+  }
   paintCovered();
-  if (narrow() && (byHand || how === 'arriving')) setPane('canvas');
   return true;
 }
 
-// The card taken out of the conversation on a phone, and how far down the
-// conversation's box its place was at that moment. Coming back, the place
-// is put at the same height, so the person lands where they were rather
-// than where the conversation's box happened to scroll to without it.
-var CARD_BACK = null;
-
-// The conversation, on a phone, as it comes back on screen: a card that was
-// only out on the canvas to be read full screen goes back into it
-// (`cardsSettle`), and the place it was read from is where it was.
-function cardsBackInPlace() {
-  cardsSettle();
-  var back = CARD_BACK;
-  CARD_BACK = null;
-  var box = streamEl();
-  var slot = back ? slotOf(back.card) : null;
-  if (!box || !slot || !slot.isConnected) return;
-  box.scrollTop += slot.getBoundingClientRect().top - box.getBoundingClientRect().top - back.at;
-}
-
-// The press on a card's line: that card, on the canvas, in front of
-// whatever was loaded over it. One already there is lit for a moment, so a
-// press on the line of the card in plain view still visibly answers - and
-// on a phone, where the canvas is the other pane, is slid in to be seen.
+// The press on a kept card's line: that card, on the canvas, in front of
+// whatever page is open there, lit for a moment so the press visibly answers.
 function showOnCanvas(card) {
-  if (!card.classList.contains('on-canvas')) { openOnCanvas(card, true); return; }
+  if (!card.classList.contains('on-canvas')) return;
   if (layerOpen() && !CARDS_UP) {
     standDownLayersExcept(null, true);
     if (contentOpen()) cardsCover(true);
   }
-  if (narrow()) setPane('canvas');
-  var host = $('cards');
-  if (host) host.scrollTop = 0;
+  card.scrollIntoView({ block: 'nearest' });
   card.classList.add('lit');
   window.setTimeout(function () { card.classList.remove('lit'); }, 1400);
 }
 
-// Back into its place in the conversation as the line that opens it, and
-// not as the card: at a desk a card is read on the canvas, and the canvas
-// has moved on from this one.
-function foldCard(card) {
+// Back into the conversation in full. `byHand` is a person pressing Close,
+// which is the only thing that stops it being kept; a window gone narrow
+// brings it home and keeps the mark, so it is kept again when it widens.
+function bringCardHome(card, byHand) {
+  if (!card) return;
+  if (byHand) card.__keep = false;
   var slot = slotOf(card);
   if (!slot) { card.remove(); return; }
   slot.classList.remove('is-away');
-  slot.classList.add('is-folded');
+  cardLine(card, '');
   card.classList.remove('on-canvas');
   slot.appendChild(card);
-  cardLine(card, 'folded');
-  sayWhichWay(card);
+  cardToolsPaint(card);
   canvasEmptyLine();
+  paintCovered();
 }
 
-// Back into the conversation in full. `byHand` is a person pressing one of
-// the buttons that say this, rather than the window having become too
-// narrow for a canvas. Only a press is a decision, and only a decision is
-// remembered.
-function bringCardHome(card, byHand) {
-  if (!card) return;
-  if (byHand) card.__kept = true;
-  var slot = slotOf(card);
-  if (!slot) { card.remove(); return; }
-  slot.classList.remove('is-away', 'is-folded');
-  var line = slot.querySelector('.card-away');
-  if (line) line.remove();
-  card.classList.remove('on-canvas');
-  slot.appendChild(card);
-  sayWhichWay(card);
-  canvasEmptyLine();
-}
-
-// Each card's own way between the conversation and the canvas, offered
-// wherever the card has a place in the conversation on screen to go back to.
+// Each card's buttons again, wherever it is.
 function cardWaysSay() {
-  var ways = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.card-head .to-canvas'));
-  for (var i = 0; i < ways.length; i++) {
-    var card = ways[i].closest('.card');
-    ways[i].hidden = cardAdrift(card);
-    sayWhichWay(card, ways[i]);
-  }
+  var all = document.querySelectorAll('.card');
+  for (var i = 0; i < all.length; i++) cardToolsPaint(/** @type {HTMLElement} */ (all[i]));
 }
 
-/* Every card where the screen says it belongs, from wherever they are.
-
-   Called when something other than a card arriving has changed the answer:
-   a chat read back off the server, the window crossing 900px, a page taken
-   off the canvas, a card on it taken off the conversation. Safe to call as
-   often as a resize fires - a second call finds nothing to move.
-
-   - Below 900px every card is in the conversation in full, unless the
-     phone reads cards on the canvas (`cardsGoOut`), when it is the same as
-     a desk. The one exception is a card opened full screen by hand, which
-     stays on the canvas for as long as the canvas is the pane on screen.
-   - With a page loaded over the canvas nothing moves under it.
-   - Otherwise the canvas holds the newest card: a card read in the
-     conversation because it arrived while a page was up (or while the
-     window was narrow) goes out, the newest of them, and a bare canvas takes
-     the conversation's newest. Every other card folds to its line. A card
-     kept by hand is left exactly where it is, and a bare canvas stays bare
-     when the newest card is one of those: the person is reading it here.
-
-   It never takes the canvas off a card nobody has asked about since: one
-   already out is newer, or is the one opened by hand to be read. */
+/* Every kept card where the width of the window says it belongs: on the
+   canvas at a desk, back in the conversation on a phone, which keeps none,
+   and out again when the window is wide again. Nothing else moves: a card
+   goes nowhere by itself. Safe to call as often as a resize fires. */
 function cardsSettle() {
   var out = $('cards');
   var host = streamEl();
   if (!out || !host) return;
   var i;
+  if (narrow()) {
+    var on = out.querySelectorAll('.card');
+    for (i = 0; i < on.length; i++) bringCardHome(on[i]);
+    if (CARDS_UP) cardsCover(false);
+  } else {
+    // In the order they were kept, each on top of the last, so the newest
+    // kept is on top again.
+    var back = [].slice.call(host.querySelectorAll('.card-slot > .card'))
+      .filter(function (c) { return c.__keep && c !== CARD_DRAWER.card; })
+      .sort(function (a, b) { return (a.__keptAt || 0) - (b.__keptAt || 0); });
+    for (i = 0; i < back.length; i++) cardKeep(back[i]);
+  }
   cardWaysSay();
-  if (!cardsGoOut()) {
-    var away = pane === 'canvas' ? [] : out.querySelectorAll('.card');
-    for (i = 0; i < away.length; i++) bringCardHome(away[i]);
-    var folded = host.querySelectorAll('.card-slot.is-folded > .card');
-    for (i = 0; i < folded.length; i++) bringCardHome(folded[i]);
-    return;
-  }
-  if (layerOpen()) return;
-  var loose = [];
-  var inStream = host.querySelectorAll('.card-slot:not(.is-folded):not(.is-away) > .card');
-  for (i = 0; i < inStream.length; i++) if (!inStream[i].__kept) loose.push(inStream[i]);
-  // Nothing has been put on the canvas since the chat was opened: the cards
-  // it was read back with are older than this visit, and the canvas coming
-  // back (its rail, a phone switched to Canvas) folds them to their lines
-  // rather than putting the newest of them out (`CARDS.bare`).
-  if (loose.length && !CARDS.bare) {
-    openOnCanvas(loose[loose.length - 1]);
-  } else if (!out.querySelector('.card') && !CARDS.bare) {
-    var slots = host.querySelectorAll('.card-slot');
-    var newest = slots.length ? slots[slots.length - 1].querySelector('.card') : null;
-    if (newest && !newest.__kept) openOnCanvas(newest);
-  }
-  for (i = 0; i < loose.length; i++) {
-    if (!loose[i].classList.contains('on-canvas')) foldCard(loose[i]);
-  }
 }
+
+/* ---------- the drawer a card opens in ----------
+
+   Over everything, from the right, the way the Feedback drawer comes in
+   (`#cardDrawer` in index.html): wide at a desk, with the rest of the screen
+   dimmed and a press on it closing the drawer, and the whole screen on a
+   phone. The card itself goes in, head and all, so its number, versions and
+   filing chip are on the bigger view too, and comes back to where it was:
+   its place in the conversation, scrolled where it was, or its place in the
+   stack of kept cards. Everything behind it is inert while it is up. */
+var CARD_DRAWER = { card: /** @type {HTMLElement | null} */ (null), from: '', next: /** @type {Node | null} */ (null),
+                    at: 0, focus: /** @type {HTMLElement | null} */ (null) };
+
+function cardDrawerShown(on) {
+  var box = $('cardDrawer');
+  if (box) box.classList.toggle('is-open', on);
+  // Everything behind it: the app, and the orb that floats over it.
+  ['app', 'orbLayer'].forEach(function (id) {
+    var node = $(id);
+    if (!node) return;
+    if (on) node.setAttribute('inert', '');
+    else node.removeAttribute('inert');
+  });
+}
+
+function cardDrawerOpen(card) {
+  var body = $('cardDrawerBody');
+  if (!body || !card || CARD_DRAWER.card === card) return;
+  if (CARD_DRAWER.card) cardDrawerClose();
+  var from = cardWhere(card);
+  var stream = streamEl();
+  CARD_DRAWER.from = from;
+  CARD_DRAWER.next = card.nextSibling;
+  CARD_DRAWER.at = stream ? stream.scrollTop : 0;
+  CARD_DRAWER.focus = /** @type {HTMLElement | null} */ (document.activeElement);
+  CARD_DRAWER.card = card;
+  var slot = slotOf(card);
+  if (from === 'chat' && slot) {
+    slot.classList.add('is-away');
+    cardLine(card, 'drawer');
+  }
+  body.appendChild(card);
+  body.setAttribute('aria-label', card.__title || 'Card');
+  card.classList.add('in-drawer');
+  cardToolsPaint(card);
+  paintKeptGone();
+  cardDrawerShown(true);
+  window.setTimeout(function () {
+    var x = card.querySelector('.card-drawer-x');
+    if (x) /** @type {HTMLElement} */ (x).focus();
+  }, 0);
+}
+
+// `leave`: the card is going somewhere else (kept, redrawn, the chat
+// changing), so it is not put back and nothing is scrolled.
+function cardDrawerClose(leave) {
+  var card = CARD_DRAWER.card;
+  if (!card) return false;
+  CARD_DRAWER.card = null;
+  cardDrawerShown(false);
+  card.classList.remove('in-drawer');
+  if (!leave) {
+    if (CARD_DRAWER.from === 'kept' && card.__keep && !narrow()) {
+      cardKeep(card, cardKeptPlace(CARD_DRAWER.next));
+    } else {
+      var slot = slotOf(card);
+      if (slot) {
+        slot.classList.remove('is-away');
+        cardLine(card, '');
+        slot.appendChild(card);
+      } else card.remove();
+      cardToolsPaint(card);
+      var stream = streamEl();
+      if (stream) stream.scrollTop = CARD_DRAWER.at;
+    }
+    // Back to the card's own Open, which its head has just drawn again.
+    var again = /** @type {HTMLElement | null} */ (card.querySelector(':scope > .card-head .card-open'));
+    var back = again && card.isConnected ? again : CARD_DRAWER.focus;
+    if (back && back.isConnected) { try { back.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  paintKeptGone();
+  return true;
+}
+
+// Where in the stack of kept cards a card goes back to, from what was after
+// it there.
+function cardKeptPlace(next) {
+  var host = $('cards');
+  return next && host && next.parentNode === host ? /** @type {HTMLElement} */ (next) : 'end';
+}
+
+// The chat going: a card in the drawer goes with it.
+function cardDrawerDrop() {
+  var card = CARD_DRAWER.card;
+  if (!card) return;
+  cardDrawerClose(true);
+  card.remove();
+}
+
+// While a kept card is in the drawer the canvas would otherwise say it is
+// bare: the place it comes back to stays, as the stack it will rejoin.
+function paintKeptGone() {
+  var out = $('cards');
+  if (!out) return;
+  if (out.querySelector('.card') || (CARD_DRAWER.card && CARD_DRAWER.from === 'kept')) {
+    var e = $('cardsEmpty');
+    if (e) e.remove();
+  } else canvasEmptyLine();
+}
+
+(function () {
+  var scrim = $('cardDrawerScrim');
+  if (scrim) scrim.addEventListener('click', function () { cardDrawerClose(); });
+})();
 
 /* ---------- one card, opened by itself ----------
 
@@ -7018,10 +6920,10 @@ function loadOlderCards() {
   CARDS.loading = true;
   var gen = CARDS.gen;
   // The first page of a chat is the chat being opened. Its cards are read
-  // back as their lines in the conversation and none of them goes out on
-  // the canvas: what was drawn an hour ago is not what the person opened the
-  // chat to look at (`CARDS.bare`). A card goes out when it is drawn now, or
-  // when its line's Open on the canvas is pressed.
+  // back into the conversation and none of them goes out on the canvas
+  // (Petar, 26 October 2026, fr_9feadc24353b: "unless that canvas was
+  // generated now, or I clicked show in canvas, the canvas should be blank
+  // and also closed"); since 17 December 2026 not even one drawn now does.
   var opening = CARDS.oldest == null;
   var note = olderNote();
   // Not for the first page of a chat slid into place along a strip of forks
@@ -7112,6 +7014,8 @@ function clearTheCards() {
     for (var k = 0; k < away.length; k++) away[k].remove();
     canvasEmptyLine();
   }
+  cardDrawerDrop();
+  if (CARDS_UP) cardsCover(false);
   var on = host.querySelectorAll('.card-slot');
   for (var i = 0; i < on.length; i++) on[i].remove();
   CARDS.gen++;
@@ -7119,7 +7023,6 @@ function clearTheCards() {
   CARDS.more = true;
   CARDS.loading = false;
   CARDS.keepCanvas = false;
-  CARDS.bare = true;
   return true;
 }
 
@@ -7133,12 +7036,11 @@ function resetCanvas() {
 
 /* The same, for a move along a strip of forks, where the canvas is the
    strip's and not the chat's (`rouh/forks.py`): this chat's cards are read
-   back into its conversation, and whatever is out on the canvas stays out.
-   They arrive as their lines, as a card the canvas has moved on from does,
-   unless the canvas is bare, when the newest goes out as it always would. */
+   back into its conversation, and whatever is kept on the canvas stays. */
 function resetStreamCards() {
   var host = streamEl();
   if (!host) return;
+  cardDrawerDrop();
   var on = host.querySelectorAll('.card-slot');
   for (var i = 0; i < on.length; i++) on[i].remove();
   CARDS.gen++;
@@ -7149,27 +7051,27 @@ function resetStreamCards() {
   return loadOlderCards();
 }
 
-// Every card read back into the conversation folded to its line, leaving
-// the canvas as it was - except the card the canvas is holding, when it is
-// one of this chat's: the copy just read back goes out in its place, so its
-// line says it is on the canvas and "Bring it back here" has somewhere to
-// bring it.
+// A move along a strip of forks keeps what is kept on the canvas (`resetStreamCards`). A
+// kept card the chat just read back holds is the same card: the copy read back takes its
+// place in the stack, so its line in this conversation says it is kept and Close has a
+// place to bring it back to.
 function cardsFoldLoose() {
   var host = streamEl();
-  if (!host || !cardsGoOut()) { cardsSettle(); return; }
   var out = $('cards');
-  var shown = out ? out.querySelector('.card') : null;
-  var same = shown && cardAdrift(shown) ? shown.getAttribute('data-card') : '';
-  // Read back from history, a card is already its line (`renderCard`); one
-  // drawn at the moment the chat opened is not yet.
-  var read = host.querySelectorAll('.card-slot > .card');
-  for (var i = 0; i < read.length; i++) {
-    var card = read[i], slot = slotOf(card);
-    if (card.__kept) continue;
-    if (same && card.getAttribute('data-card') === same) openOnCanvas(card);
-    else if (slot && !slot.classList.contains('is-folded')) foldCard(card);
+  if (!host || !out) return;
+  var kept = out.querySelectorAll('.card');
+  for (var i = 0; i < kept.length; i++) {
+    var was = /** @type {HTMLElement} */ (kept[i]);
+    var no = was.getAttribute('data-card');
+    if (!no || !cardAdrift(was)) continue;
+    var same = /** @type {HTMLElement | null} */ (host.querySelector('.card-slot > .card[data-card="' + no + '"]'));
+    if (!same) continue;
+    same.__keptAt = was.__keptAt;
+    var place = cardKeptPlace(was.nextSibling);
+    was.remove();
+    cardKeep(same, place);
   }
-  cardsAdriftSay();
+  cardsSettle();
 }
 
 // A card on the canvas whose place in a conversation is not on the screen:
@@ -7183,14 +7085,9 @@ function cardAdrift(card) {
 }
 
 function cardsAdriftSay() {
-  var out = $('cards');
-  if (!out) return;
-  var cards = out.querySelectorAll('.card');
-  for (var i = 0; i < cards.length; i++) {
-    if (!cardAdrift(cards[i])) continue;
-    var ways = cards[i].querySelectorAll('.card-head .to-canvas');
-    for (var k = 0; k < ways.length; k++) ways[k].hidden = true;
-  }
+  // A kept card drawn in another chat of the strip keeps its Close, which puts it away; its
+  // place in a conversation is that chat's (`cardAdrift`).
+  cardWaysSay();
 }
 
 // The stream scrolls inside its own box at every width - on a phone it is
@@ -7417,6 +7314,9 @@ function showLayer(id) {
   // A page put on the screen, by a press or out loud: what it reads now is read for the person
   // (`ASKED` in app/build_more.js, the slow-screen notice).
   if (id) window.rouhAskedAt = Date.now();
+  // A page opened from a card in the drawer (a link in it) is read on the
+  // canvas, which the drawer would cover: the card goes back where it was.
+  if (id) cardDrawerClose();
   var cover = !!id && isCover(id);
   if (id) standDownLayersExcept(id, cover);
   // Anything opened takes the place of a card that was over the content.
@@ -7517,22 +7417,48 @@ function paintCovered() {
     panel.classList.toggle('covered', over && !!contentOpen());
     panel.classList.toggle('cards-up', CARDS_UP);
   }
+  paintKeptWays();
 }
 
-// Back from a card over the content: it goes back to the conversation the
-// way the canvas moves on from a card - to its line at a desk, or whole into
-// the conversation on a phone - and the content shows again.
+// Show the page, or Escape, over kept cards laid over a page: the page is in
+// front again, and the cards stay kept under it, a press of `#keptBack` away.
 function cardsUncover() {
   if (!CARDS_UP) return false;
-  var out = $('cards');
-  var on = out ? out.querySelectorAll('.card') : [];
-  for (var i = 0; i < on.length; i++) {
-    if (cardsGoOut()) foldCard(on[i]);
-    else bringCardHome(on[i]);
-  }
   cardsCover(false);
   return true;
 }
+
+// The two ways between a page open on the canvas and the cards kept over it:
+// the bar over the kept cards says how many there are and offers the page;
+// the page, while kept cards wait under it, offers them back.
+function paintKeptWays() {
+  var out = $('cards');
+  var n = out ? out.querySelectorAll(':scope > .card').length : 0;
+  var bar = $('keptBar'), back = $('keptBack');
+  var top = layerOpen();
+  if (bar) {
+    bar.hidden = !(CARDS_UP && n);
+    var say = $('keptSay');
+    if (say) say.textContent = n === 1 ? '1 card kept open. The page is still open under it.'
+      : n + ' cards kept open, newest on top. The page is still open under them.';
+  }
+  if (back) {
+    back.hidden = !(n && !CARDS_UP && !!top && !isCover(top) && !narrow());
+    var words = back.querySelector('.kept-back-say');
+    if (words) words.textContent = n === 1 ? 'Show the kept card' : 'Show the ' + n + ' kept cards';
+  }
+}
+
+(function () {
+  var page = $('keptShowPage');
+  if (page) page.addEventListener('click', function () { cardsUncover(); });
+  var back = $('keptBack');
+  if (back) back.addEventListener('click', function () {
+    var out = $('cards');
+    var first = out ? out.querySelector(':scope > .card') : null;
+    if (first) showOnCanvas(/** @type {HTMLElement} */ (first));
+  });
+})();
 
 // Whatever else Escape already closes and is open right now: the orb over the
 // whole screen, a picture opened full size. One press
@@ -7556,6 +7482,9 @@ function somethingElseIsOver() {
 // program running in it.
 document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || e.defaultPrevented || somethingElseIsOver()) return;
+  // The card drawer is over everything else on the page, so it closes first,
+  // and nothing under it.
+  if (CARD_DRAWER.card) { e.preventDefault(); cardDrawerClose(); return; }
   var where = document.activeElement;
   if (where && where.closest &&
       where.closest('.one-term-wrap, .web-screen.mine, input, textarea, select, dialog')) return;
@@ -7597,7 +7526,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape' || e.defaultPrevented || !turnIsRunning()) return;
   var where = document.activeElement;
   var composing = !!(where && where.closest && where.closest('#composer'));
-  if (!composing && (somethingElseIsOver() || layerOpen())) return;
+  if (!composing && (somethingElseIsOver() || layerOpen() || CARD_DRAWER.card)) return;
   // A run's terminal keeps its own Escape: it belongs to the program in it.
   if (where && where.closest && where.closest('.one-term-wrap')) return;
   e.preventDefault();
@@ -7605,7 +7534,7 @@ document.addEventListener('keydown', function (e) {
 });
 
 export { ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
-  cardsAdriftSay, cardsBackInPlace, cardsGoOut, cardsSettle, cardsUncover, CARDVIEW, cardViewClose,
+  cardsAdriftSay, cardsSettle, cardsUncover, CARDVIEW, cardViewClose,
   cardViewing, cardWaysSay, clearTheCards, clockOf, composeKept, composeSaid, contactNoteSaid,
   contentOpen, drawnClose, drawnOpen, FILING, footnotes, frameLoad, goalMapTell, goalShown, goToAddress,
   inboxChanged, inboxLost, inboxSaid, layerOpen, LAYERS, loadOlderCards, mdCells, mdIsRule,

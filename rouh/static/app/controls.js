@@ -14,7 +14,7 @@ import { PB, speakerReady, stopPlayback } from 'app/playback.js';
 import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
 import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
   emptyWords, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
-import { CARDS_UP, cardsBackInPlace, cardsGoOut, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
+import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
 import { askPageNow, canvasTask, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip } from 'app/chats.js';
 import { ADDR, addrChatIsShowing, addrTouch, freshChatFirst } from 'app/address.js';
@@ -1015,16 +1015,16 @@ function accountMenuPlace(menu, button) {
 
    A chat that is not a task's always opens with the conversation alone,
    whatever it was left with: it has nothing of its own for the canvas, and
-   the cards it drew earlier are read as their lines in the conversation
-   (`CARDS.bare`). Petar, 26 October 2026 (fr_9feadc24353b): "unless that
-   canvas was generated now, or I clicked show in canvas, the canvas should
-   be blank and also closed." The canvas used to stand open beside every chat,
-   holding whatever an older chat of the same task had drawn there. Nothing
-   is deleted or renumbered by this: with the canvas away a card is read in
-   the conversation, where it was drawn (`cardsGoOut`).
+   the cards it drew are read in the conversation. Petar, 26 October 2026
+   (fr_9feadc24353b): "unless that canvas was generated now, or I clicked
+   show in canvas, the canvas should be blank and also closed." The canvas
+   used to stand open beside every chat, holding whatever an older chat of
+   the same task had drawn there.
 
-   And the canvas opens by itself for what is put on it: a card drawn in this
-   chat, one shown again, a page, a run or Settings opened from anywhere. */
+   And the canvas opens by itself for what is put on it on purpose: a card
+   kept open, a page, a run or Settings opened from anywhere. Never for a
+   card being drawn (17 December 2026, "where a card is read" in
+   app/cards.js). */
 var KEY_PANELS = 'rouh.panels.v1';
 //: How many chats' choices are kept before the oldest is let go.
 var PANELS_KEPT = 400;
@@ -1373,10 +1373,9 @@ function paintPaneButton() {
   var open = pane === 'canvas';
   var holds = canvasHolds();
   var out = $('cards');
-  var borrowed = (CARDS_UP || !cardsGoOut()) && !!(out && out.querySelector('.card'));
   var label = !open ? (holds ? 'Open the canvas, which has something on it' : 'Open the canvas')
-    : borrowed && (CARDS_UP || !layerOpen()) ? 'Put this card back in the conversation'
-      : layerOpen() ? 'Show the conversation, and keep this open' : 'Show the conversation';
+    : layerOpen() || (out && out.querySelector('.card')) ? 'Show the conversation, and keep this open'
+      : 'Show the conversation';
   // While its first-use tip speaks for it (app/firsttips.js), the browser's own waits.
   if (btn.dataset.firstTitle != null) btn.dataset.firstTitle = label; else btn.title = label;
   btn.setAttribute('aria-label', label);
@@ -1427,10 +1426,8 @@ function setPane(next) {
   // from the one that went, and the orb, the text box and a run's terminal
   // all measure themselves against whatever they are in.
   window.dispatchEvent(new Event('resize'));
-  // A card that was only on the canvas to be read full screen goes back
-  // into the conversation as the conversation comes back, at the place it
-  // was read from.
-  if (next === 'chat') { cardsUncover(); cardsBackInPlace(); }
+  // Kept cards over a page are a desk's; a phone keeps none (`cardsSettle`).
+  if (next === 'chat') { cardsUncover(); cardsSettle(); }
 }
 
 /* The slide. The pane that arrives comes in from its own side - the canvas
@@ -1513,11 +1510,8 @@ document.documentElement.classList.add('panes-ready');
    cross is still not drawn on a phone, and nothing there needs it: opening
    anything else from the navigation puts it in place of what was open.
 
-   A card opened full screen from the conversation is not one of those
-   layers: giving the conversation back is what puts it back in its place
-   there (`cardsBackInPlace`, in `setPane`). On a phone that reads cards on
-   the canvas (`cardsGoOut`) the card stays out, as it would at a desk, and
-   the glyph the corner turns back into is orange. */
+   A card read full screen on a phone is not on the canvas at all: it opens
+   in the card drawer over everything (`cardDrawerOpen` in app/cards.js). */
 function canvasCross() {
   setPane('chat');
 }

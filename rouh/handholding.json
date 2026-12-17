@@ -19,7 +19,7 @@
   "done": "You have done every tip on the path."
  },
  "talk_note": {
-  "text": "Say it in the message box at the bottom of the chat, typed or with the microphone. The answer appears in the chat; pages and tables appear on the canvas.",
+  "text": "Say it in the message box at the bottom of the chat, typed or with the microphone. The answer appears in the chat, tables and pages with it; Open shows one bigger.",
   "not_on": "talk"
  },
  "renamed": {
@@ -1156,7 +1156,7 @@
          }
         },
         "Press Enter to send, or press the blue arrow at the right end of the box. Shift with Enter starts a new line.",
-        "Rouh's answer appears in the chat, under your words. Pages, tables and pictures appear on the canvas, the space beside the chat where pages open (the next tips show it).",
+        "Rouh's answer appears in the chat, under your words, with any table, page or picture it shows you. The canvas, the space beside the chat, is where pages you open appear (the next tips show it).",
         {
          "text": "If you cannot see the chat, it has been put away to a narrow bar at the left of the screen. Press that bar, Show the chat, and it comes back.",
          "image": {
@@ -1397,11 +1397,11 @@
       "h": 625
      },
      "summary": [
-      "The canvas is Rouh's content space: the wide panel beside the conversation, where Rouh puts what is easier to see than to read, such as a page, a table, a plan or a picture. Every card on it has its own address, so you can open it again later or send it to someone."
+      "The canvas is Rouh's content space: the wide panel beside the conversation, where pages, tasks and runs open, and where you keep a card open while you talk. Every card has its own address, so you can open it again later or send it to someone."
      ],
      "how": [
       {
-       "text": "Ask for something to look at, such as a page or a table. It opens on the canvas, to the right of the chat.",
+       "text": "Ask for something to look at, such as a page or a table. It appears in the chat as a card; Keep open puts it on the canvas, to the right of the chat.",
        "image": {
         "src": "handholding/canvas.webp",
         "alt": "The chat and the canvas side by side, numbered, with the button that puts the canvas away.",
@@ -1452,9 +1452,11 @@
        ]
       },
       {
-       "title": "Cards on a phone",
+       "title": "Cards in the chat",
        "text": [
-        "On a phone, the switch on the bare canvas decides where the cards Rouh draws open: in the chat, each with a corner button to open it full screen, or out on the canvas, as on a desk. The phone remembers your choice."
+        "A card Rouh draws stays in the chat, where it was said, and nothing on the canvas moves for it: a page you have open there stays open.",
+        "Open, on the card, shows it in a drawer over everything, the whole screen on a phone. Close or Escape puts it back where it was.",
+        "At a desk, Keep open puts the card on the canvas beside the chat while you go on talking. Keep as many as you like, newest on top; each stays until you press its Close."
        ]
       }
      ]
@@ -1474,7 +1476,7 @@
       "Ask for a change to the card on the screen and Rouh revises it in place. Every version is kept, so you can go back."
      ],
      "how": [
-      "With a card on the canvas, say what to change in it.",
+      "With a card in front of you, say what to change in it.",
       "Rouh revises that card in place and keeps every version.",
       "Ask what it said before to go back to an earlier version."
      ],
@@ -1493,7 +1495,7 @@
      ],
      "how": [
       "Scroll up the conversation to the card's line, such as #4 and its title.",
-      "While the card is out on the canvas, the line says On the canvas, with Bring it back here. Once the canvas has moved on, it says Open on the canvas.",
+      "While a card is kept open beside the chat, its place in the chat says so, with Close; while it is open in the drawer, its place says that.",
       "Press it, or just ask for the card by its number.",
       "To keep a card with your work for good, ask Rouh to file it into a task."
      ],
@@ -1544,7 +1546,7 @@
        }
       },
       "On the canvas the same button is a speech bubble, Show the conversation. Press it to go back.",
-      "On a phone, cards stay in the conversation and open full screen when pressed. Cards open in Chat or Canvas, over the canvas, changes that: Canvas sends every new card out to the canvas as it is drawn.",
+      "On a phone, cards stay in the conversation; Open on a card shows it full screen, and the cross brings you back to the same place.",
       "The return key starts a new line; send with the blue arrow. Until you press into the message box it is one short line, with only the paperclip on its left; Make a picture and the chat's settings show once it opens."
      ],
      "glyph": "phone"
@@ -2688,7 +2690,7 @@
      ],
      "how": [
       "Ask about a person.",
-      "Rouh answers in the chat and opens their card on the canvas, with Call, Text and Directions.",
+      "Rouh answers in the chat with their card, with Call, Text and Directions.",
       "When someone new writes to you, Rouh offers to save them to your contacts."
      ],
      "says": [
@@ -3134,7 +3136,7 @@
       "A card worth keeping can become a step of a task, so it is found with everything else about it."
      ],
      "how": [
-      "With the card on the canvas, say which task to file it in.",
+      "With the card in the chat, say which task to file it in.",
       "It becomes a numbered step of that task, found with everything else about it."
      ],
      "says": [

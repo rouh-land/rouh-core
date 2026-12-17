@@ -798,15 +798,10 @@ function htmlFrameDoc(markup) {
 
    Every other block reflows: a table scrolls sideways inside its own box, a
    chart shrinks with the column, a list wraps. This one cannot, because its
-   widths are whatever the model wrote them as. At a desk that is no matter,
-   because every card is read on the canvas there (`openOnCanvas`). On a
-   phone there is no second column, so it is drawn as what it is - an
-   ordinary page - and allowed to scroll sideways inside the stream rather
-   than being squashed or cut off.
-
-   It carried the button that opens its card on the canvas until 24
-   September 2026, when it was the only card that went there. Every card
-   does now, so the button is on every card's head (`renderCard`). */
+   widths are whatever the model wrote them as. It is drawn as what it is -
+   an ordinary page - and allowed to scroll sideways inside the stream
+   rather than being squashed or cut off; Open on its card's head reads it
+   in the wide drawer, and Keep open at a desk on the canvas (`renderCard`). */
 /** @param {import('./protocol').BlockOf<'html'>} b */
 function htmlBlock(b) {
   var markup = typeof b.html === 'string' ? b.html

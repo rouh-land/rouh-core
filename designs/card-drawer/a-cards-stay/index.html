@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards stay in the chat</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0c10; --bg-2: #0e1116; --panel: #12161c; --panel-2: #171c24;
+  --line: #232a34; --line-soft: #1b2129; --text: #e7ecf3; --dim: #8d9aac; --dimmer: #6f7b8b;
+  --accent: #5ec2ff; --accent-ink: #04121c; --accent-soft: rgba(94,194,255,.14);
+  --good: #57d9a3; --void: #000; --scrim: rgba(0,0,0,.55);
+  --radius: 14px; --radius-s: 9px; --gutter: 12px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --drawer-w: min(1040px, max(640px, 62vw));
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f3f5f8; --bg-2: #eceff3; --panel: #ffffff; --panel-2: #f1f4f8;
+    --line: #d5dbe3; --line-soft: #e3e7ed; --text: #111820; --dim: #4d5866; --dimmer: #5f6a78;
+    --accent: #0b6fb0; --accent-ink: #ffffff; --accent-soft: rgba(11,111,176,.10);
+    --void: #e6e9ee; --scrim: rgba(10,14,20,.35);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(0, 1.6fr); height: 100vh; gap: var(--gutter); padding: var(--gutter); }
+
+/* the conversation */
+.chat { min-width: 0; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+.chat-head h1 { font-size: 14px; margin: 0; font-weight: 600; }
+.stream { flex: 1 1 auto; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.turn { max-width: 92%; padding: 9px 12px; border-radius: 12px; background: var(--panel-2); }
+.turn.user { align-self: flex-end; background: var(--accent-soft); }
+.composer { border-top: 1px solid var(--line-soft); padding: 10px 12px; display: flex; gap: 8px; align-items: center; }
+.composer .box { flex: 1 1 auto; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 22px; padding: 11px 16px; color: var(--dimmer); background: var(--bg-2); }
+
+/* a card */
+.slot { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.card { min-width: 0; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.card-head { display: flex; align-items: flex-start; gap: 10px; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--line-soft); }
+.card-titles { flex: 1 1 auto; min-width: 0; }
+.card-title { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.card-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
+.card-no { font-family: var(--mono); color: var(--dim); }
+.card-tools { display: flex; gap: 6px; flex: 0 0 auto; }
+.ctl { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 12.5px; white-space: nowrap; position: relative; }
+.ctl::after { content: ""; position: absolute; inset: -6px -2px; } /* 44 px to press */
+.ctl:hover { background: var(--panel-2); }
+.ctl svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.card-body { padding: 12px 14px; overflow: auto; }
+.card-body table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+.card-body th, .card-body td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.card-body th { color: var(--dim); font-weight: 500; }
+.card-body ul { margin: 0; padding-left: 18px; }
+.card-foot { padding: 4px 10px 8px; display: flex; gap: 6px; }
+.act { min-height: 32px; padding: 4px 10px; border-radius: 8px; border: 0; background: transparent; color: var(--dim); cursor: pointer; font-size: 12px; }
+.act:hover { color: var(--text); background: var(--panel-2); }
+
+/* the line a card leaves while it is read elsewhere */
+.away { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px 8px 14px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--dim); }
+.away-title { color: var(--text); font-weight: 600; font-size: 13px; overflow-wrap: anywhere; flex: 1 1 200px; min-width: 0; }
+.away-say { font-size: 12px; }
+
+/* the canvas */
+.canvas { min-height: 0; position: relative; background: var(--void); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.page { flex: 1 1 auto; overflow: auto; padding: 18px 22px; }
+.crumb { font-size: 12.5px; color: var(--dim); margin-bottom: 10px; }
+.page h2 { font-size: 20px; margin: 0 0 6px; }
+.page p { color: var(--dim); max-width: 64ch; margin: 0 0 14px; }
+.steps { display: grid; gap: 8px; max-width: 720px; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 14px; display: flex; justify-content: space-between; gap: 12px; }
+.step span:last-child { color: var(--dim); font-size: 12.5px; }
+.kept { position: absolute; inset: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--void); }
+.kept[hidden] { display: none; }
+.kept-say { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--dim); font-size: 12.5px; }
+.bare { color: var(--dim); padding: 22px; }
+
+/* the drawer: over everything, in from the right, as Feedback is */
+.scrim { position: fixed; inset: 0; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity 260ms ease; z-index: 40; border: 0; padding: 0; width: 100%; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: var(--drawer-w); max-width: 100vw; z-index: 41;
+  background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column;
+  transform: translateX(100%); visibility: hidden; transition: transform 260ms ease, visibility 0s linear 260ms; }
+.drawer.on { transform: none; visibility: visible; transition: transform 260ms ease; }
+.drawer > .card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; background: var(--panel); }
+.drawer > .card > .card-head { padding: 12px 12px 10px 16px; }
+.drawer > .card > .card-body { flex: 1 1 auto; overflow: auto; padding: 16px; }
+.x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 20px; line-height: 1; flex: 0 0 auto; }
+.chip { font-size: 11.5px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--dim); }
+.ver { display: inline-flex; align-items: center; gap: 2px; font-family: var(--mono); font-size: 11.5px; color: var(--accent); }
+.ver button { min-width: 28px; min-height: 28px; border: 0; background: transparent; color: inherit; cursor: pointer; border-radius: 6px; }
+.ver button:disabled { opacity: .35; cursor: default; }
+.scroller { overflow-x: auto;
+  background: linear-gradient(to right, var(--bg-2) 30%, transparent) left / 24px 100% no-repeat local,
+              linear-gradient(to left, var(--bg-2) 30%, transparent) right / 24px 100% no-repeat local,
+              radial-gradient(farthest-side at 100% 50%, rgba(127,140,160,.45), transparent) right / 10px 100% no-repeat scroll; }
+.drawer .scroller { background-color: var(--panel); }
+.kept-bar { position: sticky; top: -14px; margin: -14px -14px 0; padding: 10px 14px; background: var(--void); z-index: 1; }
+.kept-back { position: absolute; top: 12px; right: 14px; z-index: 2; }
+.kept-back[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer.on, .scrim { transition: none; } }
+
+/* a phone: one pane, the conversation; no Keep open */
+.bbar { display: none; }
+@media (max-width: 899px) {
+  .app { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 0; height: calc(100vh - 60px); }
+  .chat { border: 0; border-radius: 0; }
+  .canvas { display: none; }
+  .app.on-canvas .chat { display: none; }
+  .app.on-canvas .canvas { display: flex; border-radius: 0; }
+  .keep { display: none; }
+  .composer .ctl { padding: 5px 9px; }
+  .drawer { width: 100vw; border-left: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .bbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: 60px; padding: 8px 12px; gap: 6px; background: var(--bg); border-top: 1px solid var(--line-soft); }
+  .bbar button { min-height: 44px; border-radius: 22px; border: 0; background: transparent; color: var(--dim); cursor: pointer; }
+  .bbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .bbar .b-chat { flex: 0 0 26%; }
+  .bbar .b-open { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <section class="chat" aria-label="Conversation">
+    <div class="chat-head"><h1>Kitchen renovation</h1></div>
+    <div class="stream" id="stream"></div>
+    <div class="composer">
+      <div class="box">Message Rouh</div>
+      <button class="ctl" id="draw" type="button">New card</button>
+      <button class="ctl" id="revise" type="button">Revise #41</button>
+    </div>
+  </section>
+  <section class="canvas" aria-label="Canvas">
+    <div class="page" id="page">
+      <div class="crumb">Your work / Home / 131 Kitchen renovation</div>
+      <h2>131 Kitchen renovation</h2>
+      <p>Choosing a builder and a worktop before the end of January. Three quotes are in; one visit is still to book.</p>
+      <div class="steps" id="steps"></div>
+    </div>
+    <div class="kept" id="kept" hidden>
+      <div class="kept-say kept-bar"><span id="keptSay"></span><button class="ctl" id="showPage" type="button">Show the page</button></div>
+    </div>
+    <button class="ctl kept-back" id="keptBack" type="button" hidden></button>
+  </section>
+</main>
+<nav class="bbar" aria-label="Switch">
+  <button class="b-chat" id="bChat" type="button" aria-pressed="true">Chat</button>
+  <button class="b-open" id="bOpen" type="button" aria-pressed="false">131 Kitchen renovation</button>
+</nav>
+<button class="scrim" id="scrim" type="button" aria-label="Close the card" tabindex="-1"></button>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Card"></aside>
+
+<script>
+var DATA = {
+  steps: [['131-01 Three quotes', 'done'], ['131-02 Worktop samples', 'done'], ['131-03 Visit the second builder', 'waiting on you'], ['131-04 Decide', 'not started']],
+  cards: [
+    { no: 41, title: 'Three builders compared', when: '09:12', kind: 'table', filed: 'Filed in 131-01',
+      cols: ['Builder', 'Quote', 'Start', 'Guarantee', 'Reviews', 'Distance'],
+      versions: [
+        [['Northline Works', '18,400', '12 Jan', '5 years', '4.7 (212)', '6 km'], ['Fennick & Sons', '16,950', '2 Feb', '3 years', '4.4 (98)', '14 km'], ['Oakridge Build', '19,800', '8 Jan', '10 years', '4.8 (41)', '22 km']]
+      ] },
+    { no: 42, title: 'Worktop samples: what each costs fitted, per metre, including the cut-outs for the sink and the hob', when: '09:20', kind: 'list',
+      items: ['Quartz, grey: 410 a metre', 'Oak, oiled: 260 a metre', 'Compact laminate: 180 a metre'] }
+  ],
+  later: [
+    { no: 43, title: 'Visit times this week', when: '09:31', kind: 'list', items: ['Tuesday 10:00', 'Wednesday 15:30', 'Friday 09:00'] },
+    { no: 44, title: 'What the guarantee covers', when: '09:34', kind: 'list', items: ['Workmanship: all three', 'Materials: Oakridge only', 'Water damage: none'] },
+    { no: 45, title: 'Deposit asked', when: '09:40', kind: 'list', items: ['Northline: 20%', 'Fennick: 30%', 'Oakridge: 10%'] }
+  ],
+  revision: [['Northline Works', '17,900', '12 Jan', '5 years', '4.7 (212)', '6 km'], ['Fennick & Sons', '16,950', '2 Feb', '3 years', '4.4 (98)', '14 km'], ['Oakridge Build', '19,800', '8 Jan', '10 years', '4.8 (41)', '22 km']],
+  said: ['Compare the three builders for me.', 'Here they are side by side. Oakridge is dearest but guarantees ten years.', 'And the worktops?', 'Fitted prices, per metre:']
+};
+var $ = function (id) { return document.getElementById(id); };
+function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+var ICON_OPEN = SVG + '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+var ICON_KEEP = SVG + '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M6 12h5M9 9.5l2.5 2.5L9 14.5"/></svg>';
+var ICON_CLOSE = SVG + '<path d="M6 6l12 12M18 6L6 18"/></svg>';
+function btn(cls, words, icon, title) { var b = el('button', 'ctl ' + cls); b.type = 'button'; b.innerHTML = icon; b.appendChild(el('span', '', words)); b.title = title; return b; }
+function narrow() { return matchMedia('(max-width: 899px)').matches; }
+
+var DRAWER = { card: null, from: '', next: null, at: 0, focus: null };
+var CARDS = {};
+
+function drawBody(card) {
+  var c = card.__c, body = card.querySelector('.card-body'); body.textContent = '';
+  if (c.kind === 'table') {
+    var wrap = el('div', 'scroller'), tb = el('table'), tr = el('tr');
+    c.cols.forEach(function (h) { tr.appendChild(el('th', '', h)); }); tb.appendChild(tr);
+    c.versions[card.__v].forEach(function (r) { var row = el('tr'); r.forEach(function (v) { row.appendChild(el('td', '', v)); }); tb.appendChild(row); });
+    wrap.appendChild(tb); body.appendChild(wrap);
+  } else { var ul = el('ul'); c.items.forEach(function (i) { ul.appendChild(el('li', '', i)); }); body.appendChild(ul); }
+}
+function drawMeta(card) {
+  var c = card.__c, meta = card.querySelector('.card-meta'); meta.textContent = '';
+  meta.appendChild(el('span', 'card-no', '#' + c.no));
+  if (c.versions && c.versions.length > 1) {
+    var v = el('span', 'ver'), back = el('button', '', '‹'), on = el('span', '', 'v' + (card.__v + 1) + ' of ' + c.versions.length), fwd = el('button', '', '›');
+    back.type = fwd.type = 'button'; back.setAttribute('aria-label', 'The version before'); fwd.setAttribute('aria-label', 'The version after');
+    back.disabled = card.__v === 0; fwd.disabled = card.__v === c.versions.length - 1;
+    back.onclick = function () { card.__v--; drawMeta(card); drawBody(card); };
+    fwd.onclick = function () { card.__v++; drawMeta(card); drawBody(card); };
+    v.appendChild(back); v.appendChild(on); v.appendChild(fwd); meta.appendChild(v);
+  }
+  meta.appendChild(el('span', '', c.when));
+  if (c.filed) meta.appendChild(el('span', 'chip', c.filed));
+}
+function renderCard(c) {
+  var card = el('article', 'card'); card.__c = c; card.__v = c.versions ? c.versions.length - 1 : 0;
+  var head = el('div', 'card-head'), t = el('div', 'card-titles');
+  t.appendChild(el('div', 'card-title', c.title)); t.appendChild(el('div', 'card-meta'));
+  head.appendChild(t); head.appendChild(el('div', 'card-tools')); card.appendChild(head);
+  card.appendChild(el('div', 'card-body'));
+  var foot = el('div', 'card-foot'); foot.appendChild(el('button', 'act', 'Copy')); card.appendChild(foot);
+  var slot = el('div', 'slot'); slot.appendChild(card); card.__slot = slot;
+  drawMeta(card); drawBody(card); paintTools(card);
+  CARDS[c.no] = card;
+  return slot;
+}
+function where(card) { return DRAWER.card === card ? 'drawer' : card.__where === 'kept' ? 'kept' : 'chat'; }
+
+// The buttons a card's head has, by where the card is.
+function paintTools(card) {
+  var tools = card.querySelector('.card-tools'), w = where(card); tools.textContent = '';
+  if (w !== 'drawer') {
+    var o = btn('', 'Open', ICON_OPEN, 'Open this card in a drawer over everything');
+    o.onclick = function () { openDrawer(card); }; tools.appendChild(o);
+  }
+  if (w === 'kept') {
+    var c = btn('', 'Close', ICON_CLOSE, 'Close it here; it stays in the conversation');
+    c.onclick = function () { home(card); }; tools.appendChild(c);
+    return;
+  }
+  if (w === 'chat' || DRAWER.from !== 'kept') {
+    var k = btn('keep', 'Keep open', ICON_KEEP, 'Keep this card open beside the chat while you talk');
+    k.onclick = function () { keepOpen(card); }; tools.appendChild(k);
+  }
+  if (w === 'drawer') {
+    var x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close the card');
+    x.onclick = function () { closeDrawer(); }; tools.appendChild(x);
+  }
+}
+
+function line(card, say) {
+  var slot = card.__slot, was = slot.querySelector('.away'); if (was) was.remove();
+  if (!say) return;
+  var l = el('div', 'away');
+  l.appendChild(el('span', 'card-no', '#' + card.__c.no));
+  l.appendChild(el('span', 'away-title', card.__c.title));
+  l.appendChild(el('span', 'away-say', say));
+  if (card.__where === 'kept') { var c = btn('', 'Close', ICON_CLOSE, 'Close it beside the chat and read it here'); c.onclick = function () { home(card); }; l.appendChild(c); }
+  slot.appendChild(l);
+}
+
+function home(card) {
+  card.__where = 'chat'; line(card, ''); card.__slot.appendChild(card); paintTools(card); paintKept();
+}
+
+// Kept: on the canvas, newest on top unless it is going back to the place it had.
+var KEPT_AT = 0;
+function keepOpen(card, back, at) {
+  if (DRAWER.card === card) closeDrawer(true);
+  card.__where = 'kept'; card.__keptAt = at || (back && card.__keptAt) || ++KEPT_AT;
+  var k = $('kept');
+  if (back) k.insertBefore(card, back.next && back.next.parentNode === k ? back.next : null);
+  else k.insertBefore(card, k.children[1] || null);
+  paintTools(card); line(card, 'Kept open beside the chat'); COVER = true; paintKept();
+}
+
+var COVER = true; // kept cards in front of the page
+function paintKept() {
+  var n = $('kept').querySelectorAll('.card').length + (DRAWER.card && DRAWER.from === 'kept' ? 1 : 0);
+  $('kept').hidden = !n || !COVER;
+  $('keptSay').textContent = n === 1 ? '1 card kept open' : n + ' cards kept open, newest on top';
+  $('keptBack').hidden = !n || COVER;
+  $('keptBack').textContent = n === 1 ? 'Show the kept card' : 'Show the ' + n + ' kept cards';
+}
+$('showPage').onclick = function () { COVER = false; paintKept(); $('keptBack').focus(); };
+$('keptBack').onclick = function () { COVER = true; paintKept(); };
+
+function openDrawer(card) {
+  if (DRAWER.card) closeDrawer();
+  DRAWER.from = where(card) === 'kept' ? 'kept' : 'chat'; DRAWER.card = card;
+  DRAWER.next = card.nextSibling; DRAWER.at = $('stream').scrollTop; DRAWER.focus = document.activeElement;
+  if (DRAWER.from === 'chat') line(card, 'Open in the drawer');
+  $('drawer').appendChild(card); paintTools(card); $('drawer').setAttribute('aria-label', card.__c.title);
+  $('drawer').classList.add('on'); $('scrim').classList.add('on'); $('app').inert = true; document.querySelector('.bbar').inert = true;
+  setTimeout(function () { var x = card.querySelector('.x'); if (x) x.focus(); }, 0);
+}
+
+function closeDrawer(silent) {
+  var card = DRAWER.card; if (!card) return;
+  DRAWER.card = null;
+  $('drawer').classList.remove('on'); $('scrim').classList.remove('on'); $('app').inert = false; document.querySelector('.bbar').inert = false;
+  if (!silent) {
+    if (DRAWER.from === 'kept') keepOpen(card, { next: DRAWER.next });
+    else { line(card, ''); card.__slot.appendChild(card); paintTools(card); }
+    $('stream').scrollTop = DRAWER.at;
+    var again = card.querySelector('.card-tools .ctl'); if (again) again.focus();
+  }
+  paintKept();
+}
+$('scrim').onclick = function () { closeDrawer(); };
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  if (DRAWER.card) { e.preventDefault(); closeDrawer(); return; }
+  if (COVER && $('kept').querySelector('.card')) { e.preventDefault(); COVER = false; paintKept(); }
+});
+
+function say(text, who) { $('stream').appendChild(el('div', 'turn' + (who ? ' user' : ''), text)); }
+function start() {
+  DATA.steps.forEach(function (s) { var r = el('div', 'step'); r.appendChild(el('span', '', s[0])); r.appendChild(el('span', '', s[1])); $('steps').appendChild(r); });
+  say(DATA.said[0], true); say(DATA.said[1]); $('stream').appendChild(renderCard(DATA.cards[0]));
+  say(DATA.said[2], true); say(DATA.said[3]); $('stream').appendChild(renderCard(DATA.cards[1]));
+  paintKept();
+}
+$('draw').onclick = function () {
+  var c = DATA.later.shift();
+  if (!c) return;
+  say('One more for you:'); $('stream').appendChild(renderCard(c));
+  $('stream').scrollTop = $('stream').scrollHeight;
+  if (!DATA.later.length) $('draw').disabled = true;
+};
+// A revision changes the card where it is: in the chat, kept in its place, or in the drawer.
+$('revise').onclick = function () {
+  var card = CARDS[41], c = card.__c;
+  if (c.versions.length > 1) return;
+  c.versions.push(DATA.revision); card.__v = c.versions.length - 1;
+  drawMeta(card); drawBody(card); $('revise').disabled = true;
+};
+$('bChat').onclick = function () { $('app').classList.remove('on-canvas'); $('bChat').setAttribute('aria-pressed', 'true'); $('bOpen').setAttribute('aria-pressed', 'false'); };
+$('bOpen').onclick = function () { $('app').classList.add('on-canvas'); $('bChat').setAttribute('aria-pressed', 'false'); $('bOpen').setAttribute('aria-pressed', 'true'); };
+// A desk narrowed to a phone keeps nothing; widened again, what was kept is kept again.
+// The card in the drawer stays in it (the drawer is the whole screen on a phone), and goes back
+// to the conversation when it closes; kept again in the order they were kept, newest on top.
+matchMedia('(max-width: 899px)').addEventListener('change', function (m) {
+  if (m.matches) {
+    if (DRAWER.card && DRAWER.from === 'kept') { DRAWER.card.__keepAgain = true; DRAWER.card.__where = 'chat'; DRAWER.from = 'chat'; line(DRAWER.card, 'Open in the drawer'); }
+    document.querySelectorAll('#kept .card').forEach(function (c) { c.__keepAgain = true; home(c); });
+  } else {
+    [].slice.call(document.querySelectorAll('#stream .card')).filter(function (c) { return c.__keepAgain; })
+      .sort(function (a, b) { return a.__keptAt - b.__keptAt; })
+      .forEach(function (c) { c.__keepAgain = false; keepOpen(c, null, c.__keptAt); });
+  }
+});
+start();
+</script>
+</body>
+</html>

@@ -157,6 +157,7 @@
    "core": true,
    "files": [
     "designs/phone-chat-head/**",
+    "designs/card-drawer/**",
     "designs/bottom-bar-signposts/**",
     "rouh/static/app/bottombar.js",
     "designs/chat-composer-circles/**",

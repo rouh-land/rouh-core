@@ -1941,7 +1941,11 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
        moved here and back, so there is never a second copy of anything. On a
        phone there is no column beside the conversation, and cards are read
        in it, each a press from being read here full screen - or, switched to
-       the desk's way on the bare canvas (`#cardsWhere` below), here.
+       the desk's way on the bare canvas, here. Since 17 December 2026 a card
+       is read in the conversation at every width and goes nowhere by itself:
+       Open reads it in the card drawer (`#cardDrawer`), and Keep open, at a
+       desk, keeps it here beside the conversation (app/cards.js, "where a
+       card is read").
 
        A run, the tasks, Settings and the list of chats open as a layer over
        it, and closing one gives the void back. A card never covers one of
@@ -2286,29 +2290,23 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
       </div>
     </div>
 
+    {% comment %} Over the cards kept open, while a page open on the canvas is under them: how
+         many there are, and the way to the page (`paintKeptWays` in app/cards.js). {% endcomment %}
+    <div class="kept-bar" id="keptBar" hidden>
+      <span class="kept-say" id="keptSay"></span>
+      <button type="button" class="ctl small" id="keptShowPage"
+              title="Show the page that is open under the kept cards; they stay kept">Show the page</button>
+    </div>
+
     <div id="cards" class="cards" tabindex="0">
-      <p class="empty" id="cardsEmpty"><span class="at-desk">Anything Rouh shows you appears here.</span><span class="on-phone">What Rouh shows you is in the conversation. Pages, tasks and runs open here.</span></p>
+      <p class="empty" id="cardsEmpty"><span class="at-desk">Cards you keep open appear here.</span><span class="on-phone">Pages, tasks and runs open here.</span></p>
     </div>
 
-    {% comment %} Where a phone reads a card, and the switch between the two ways of it
-         (`cardsWhere` in app.js). "Chat" is how a phone always did it: every
-         card in the conversation, each with a glyph that opens it full screen
-         here. "Canvas" is a desk's way: every card comes out here as it is
-         drawn, and the canvas slides in to show it. Petar, 26 September 2026:
-         "Maybe the canvas should have a button that toggles between chat and
-         canvas display for mobile to be the default. So I can try the two
-         experiences." The choice is kept in this browser.
+    {% comment %} On a page open on the canvas while cards kept open wait under it: the way
+         back to them. {% endcomment %}
+    <button type="button" class="ctl small kept-back" id="keptBack" hidden
+            title="Show the cards you kept open, over this page; the page stays open under them"><span class="kept-back-say">Show the kept cards</span></button>
 
-         Drawn only below 900px, floating in the row between the two corner
-         glyphs, and only over the canvas itself: a layer opened over the
-         canvas covers it. After the cards, so it floats over them too. {% endcomment %}
-    <div class="cards-where" id="cardsWhere" role="group" aria-label="Where cards open on this phone">
-      <span class="cards-where-say" aria-hidden="true"><span class="cards-where-long">Cards open in</span><span class="cards-where-short">Cards in</span></span>
-      <button type="button" data-where="chat" aria-pressed="true"
-              title="Cards stay in the conversation, and each opens full screen here">Chat</button>
-      <button type="button" data-where="canvas" aria-pressed="false"
-              title="Every card comes out here on the canvas as it is drawn">Canvas</button>
-    </div>
 
     {% comment %} A run of the one program, opened from the task list, over the canvas:
          its terminal live, what it did, a message box and Stop (D45). {% endcomment %}
@@ -5527,6 +5525,17 @@ html[data-repro~="noveil"] .boot-veil { display: none !important; }
   </section>
 
 </main>
+{% comment %} The card drawer: one card, read over everything, in from the right the way
+     Feedback comes in. Wide at a desk with the rest of the screen dimmed (a press there
+     closes it), the whole screen on a phone. The card itself is moved in, head and all,
+     and back to where it was when it closes (`cardDrawerOpen` in app/cards.js). Petar,
+     17 December 2026: "Maybe the widgets should open in a drawer, covering other stuff if
+     someone wants them full display? Like how feedback does it." Outside the app's grid,
+     which is inert while it is open. {% endcomment %}
+<div class="card-drawer" id="cardDrawer">
+  <button type="button" class="card-drawer-scrim" id="cardDrawerScrim" tabindex="-1" aria-label="Close the card"></button>
+  <aside class="card-drawer-panel" id="cardDrawerBody" role="dialog" aria-modal="true" aria-label="Card"></aside>
+</div>
 <div class="menu demo-menu" id="demoMenu" role="menu" aria-label="Demo mode" hidden></div>
 <div class="demo-said" id="demoSaid" role="status" aria-live="polite" hidden></div>
 

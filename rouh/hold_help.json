@@ -12853,23 +12853,134 @@
     "line": "Find something older without scrolling"
    }
   },
-  "b2-card-way": {
+  "b2-card-open": {
    "at": [
-    ".card-head .to-canvas"
+    ".card-head .card-way.card-open"
    ],
-   "name": "Open on the canvas",
-   "say": "Moves this card out of the conversation onto the canvas beside it, where it has more room; on a phone it opens full screen. On a card already out there, the same button brings it back into the chat.",
+   "name": "Open",
+   "say": "Opens this card in a drawer over everything, as big as the screen allows: the whole screen on a phone. Close, Escape or a press beside it puts it back where it was, with the chat where you left it.",
    "guide": [
-    "canvas",
-    "pro-file-card"
+    "canvas#Cards in the chat",
+    "chat-cards"
    ],
-   "line": "Move this card between chat and canvas",
-   "area": "canvas",
+   "line": "Read this card bigger",
+   "area": "chat",
    "where": "the top right of a card",
    "own_name": true,
    "first": {
-    "say": "Moves this card out of the conversation onto the canvas beside it, where it has more room; on a phone it opens full screen. On a card already out there, the same button brings it back into the chat.",
-    "line": "Move this card between chat and canvas"
+    "say": "Opens this card in a drawer over everything, as big as the screen allows: the whole screen on a phone. Close, Escape or a press beside it puts it back where it was, with the chat where you left it.",
+    "line": "Read this card bigger"
+   }
+  },
+  "b2-card-keep": {
+   "at": [
+    ".card-head .card-way.card-keep"
+   ],
+   "name": "Keep open",
+   "say": "At a desk, keeps this card open on the canvas beside the chat while you go on talking. New cards still arrive in the chat; you can keep several, newest on top, and each stays until you close it.",
+   "guide": [
+    "canvas#Cards in the chat",
+    "chat-cards"
+   ],
+   "line": "Keep this card beside the chat",
+   "area": "chat",
+   "where": "the top right of a card, at a desk",
+   "own_name": true,
+   "first": {
+    "say": "At a desk, keeps this card open on the canvas beside the chat while you go on talking. New cards still arrive in the chat; you can keep several, newest on top, and each stays until you close it.",
+    "line": "Keep this card beside the chat"
+   }
+  },
+  "b2-card-close": {
+   "at": [
+    ".card-head .card-way.card-close",
+    ".card-away > .card-way.card-close"
+   ],
+   "name": "Close",
+   "say": "Closes this kept card beside the chat. It stays in the conversation, where Rouh drew it, and can be opened or kept again from there.",
+   "guide": [
+    "canvas#Cards in the chat",
+    "chat-cards"
+   ],
+   "line": "Put this kept card away",
+   "area": "chat",
+   "where": "on a card kept open, and on its line in the chat",
+   "own_name": true,
+   "first": {
+    "say": "Closes this kept card beside the chat. It stays in the conversation, where Rouh drew it, and can be opened or kept again from there.",
+    "line": "Put this kept card away"
+   }
+  },
+  "b2-card-drawer-x": {
+   "at": [
+    ".card-drawer-x"
+   ],
+   "name": "Close the card",
+   "say": "Closes the drawer and puts the card back where it was: in the chat, scrolled where you left it, or beside the chat if you had kept it open. Escape does the same.",
+   "guide": [
+    "canvas#Cards in the chat",
+    "chat-cards"
+   ],
+   "line": "Put the card back where it was",
+   "area": "chat",
+   "where": "the top right of the card drawer",
+   "first": {
+    "say": "Closes the drawer and puts the card back where it was: in the chat, scrolled where you left it, or beside the chat if you had kept it open. Escape does the same.",
+    "line": "Put the card back where it was"
+   }
+  },
+  "b2-card-drawer-scrim": {
+   "at": [
+    "#cardDrawerScrim"
+   ],
+   "name": "Beside the card",
+   "say": "The dimmed screen beside the card drawer. A press on it closes the drawer and puts the card back where it was, the same as the cross.",
+   "guide": [
+    "canvas#Cards in the chat",
+    "chat-cards"
+   ],
+   "line": "Close the drawer by pressing beside it",
+   "area": "chat",
+   "where": "the dimmed screen beside an open card",
+   "first": {
+    "say": "The dimmed screen beside the card drawer. A press on it closes the drawer and puts the card back where it was, the same as the cross.",
+    "line": "Close the drawer by pressing beside it"
+   }
+  },
+  "b2-kept-show-page": {
+   "at": [
+    "#keptShowPage"
+   ],
+   "name": "Show the page",
+   "say": "Shows the page that is open under the cards you kept open. The cards stay kept; Show the kept cards, on the page, brings them back.",
+   "guide": [
+    "canvas#Cards in the chat",
+    "chat-cards"
+   ],
+   "line": "See the page under the kept cards",
+   "area": "chat",
+   "where": "over the cards kept open beside the chat",
+   "first": {
+    "say": "Shows the page that is open under the cards you kept open. The cards stay kept; Show the kept cards, on the page, brings them back.",
+    "line": "See the page under the kept cards"
+   }
+  },
+  "b2-kept-back": {
+   "at": [
+    "#keptBack"
+   ],
+   "name": "Show the kept cards",
+   "say": "Brings the cards you kept open back over the page that is open on the canvas. The page stays open under them.",
+   "guide": [
+    "canvas#Cards in the chat",
+    "chat-cards"
+   ],
+   "line": "See the cards you kept open",
+   "area": "chat",
+   "where": "the bottom right of a page on the canvas",
+   "first": {
+    "say": "Brings the cards you kept open back over the page that is open on the canvas. The page stays open under them.",
+    "line": "See the cards you kept open"
    }
   },
   "b2-card-copy": {
@@ -12968,35 +13079,18 @@
    "at": [
     ".card-away > .card-away-go"
    ],
-   "name": "The card on the canvas",
-   "say": "This card's place in the conversation while it is shown on the canvas, with its number and title. Press it to show that card on the canvas.",
+   "name": "The card's place",
+   "say": "This card's place in the conversation while it is kept open beside the chat or open in the drawer, with its number and title. Press it to light the kept card beside the chat.",
    "guide": [
-    "canvas",
-    "pro-file-card"
+    "canvas#Cards in the chat",
+    "chat-cards"
    ],
-   "line": "Jump to where the card is now",
-   "area": "canvas",
+   "line": "Find the card this line stands for",
+   "area": "chat",
    "where": "where a card was in the chat",
    "first": {
-    "say": "This card's place in the conversation while it is shown on the canvas, with its number and title. Press it to show that card on the canvas.",
-    "line": "Jump to where the card is now"
-   }
-  },
-  "b2-card-away-act": {
-   "at": [
-    ".card-away > .ctl.small"
-   ],
-   "name": "Bring it back here",
-   "say": "Either brings the card back into the conversation, among the words about it, or opens it on the canvas beside the chat, as its words say.",
-   "guide": [
-    "canvas",
-    "pro-file-card"
-   ],
-   "area": "canvas",
-   "where": "where a card was in the chat",
-   "own_name": true,
-   "first": {
-    "say": "Either brings the card back into the conversation, among the words about it, or opens it on the canvas beside the chat, as its words say."
+    "say": "This card's place in the conversation while it is kept open beside the chat or open in the drawer, with its number and title. Press it to light the kept card beside the chat.",
+    "line": "Find the card this line stands for"
    }
   },
   "b2-card-view-open-page": {
@@ -27438,42 +27532,6 @@
    "first": {
     "say": "The one thing to do about this notification, right on it: Reload loads Rouh's page again as the newest version the server is running, and other notices name what they do, such as opening a run.",
     "line": "Do what this notification offers"
-   }
-  },
-  "s6-cards-in-chat": {
-   "at": [
-    "#cardsWhere button[data-where=\"chat\"]"
-   ],
-   "name": "Cards open in the chat",
-   "say": "On a phone, keeps every card Rouh draws (a table, a page, a list) inside the conversation where it was made, each with a corner button that opens it full screen. This phone remembers the choice.",
-   "guide": [
-    "canvas#Cards on a phone",
-    "chat-phone"
-   ],
-   "line": "Keep cards inside the conversation",
-   "area": "canvas",
-   "where": "the switch on the bare canvas, on a phone",
-   "first": {
-    "say": "On a phone, keeps every card Rouh draws (a table, a page, a list) inside the conversation where it was made, each with a corner button that opens it full screen. This phone remembers the choice.",
-    "line": "Keep cards inside the conversation"
-   }
-  },
-  "s6-cards-on-canvas": {
-   "at": [
-    "#cardsWhere button[data-where=\"canvas\"]"
-   ],
-   "name": "Cards open on the canvas",
-   "say": "On a phone, sends every card Rouh draws (a table, a page, a list) out to the canvas as it arrives, and slides the canvas in to show it, the way a desk does. This phone remembers the choice.",
-   "guide": [
-    "canvas#Cards on a phone",
-    "chat-phone"
-   ],
-   "line": "Show each new card full screen at once",
-   "area": "canvas",
-   "where": "the switch on the bare canvas, on a phone",
-   "first": {
-    "say": "On a phone, sends every card Rouh draws (a table, a page, a list) out to the canvas as it arrives, and slides the canvas in to show it, the way a desk does. This phone remembers the choice.",
-    "line": "Show each new card full screen at once"
    }
   },
   "s6-ht-tab-texts": {
