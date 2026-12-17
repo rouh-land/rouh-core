@@ -936,6 +936,10 @@ async def act(job: str, action: str, tool: str = "", args=None, run_token: str =
             from . import claude_code_chats
 
             bridge = claude_code_chats.bridge_for_job(job)
+            if bridge is None and action == "list":
+                # Its process asks with no turn running and no start of it on record here (this Rouh started
+                # again since): still the chat's own tools, never a job's.
+                bridge = await claude_code_chats.listing_bridge(job)
             if bridge is not None:
                 if action == "list":
                     return {"ok": True, "scope": "chat", "tools": await bridge.tools()}

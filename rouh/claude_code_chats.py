@@ -786,6 +786,41 @@ def bridge_for_job(job_id: str) -> "Bridge | None":
     return None
 
 
+
+async def listing_bridge(job_id: str) -> "WarmBridge | None":
+    """The chat's tools for its process to list when no turn is running and no start ahead of a message is on
+    record here: a Rouh that has just started again has neither, while the chat's Claude Code process, started
+    by the Rouh before it, asks its list now (17 December 2026: a deploy at 22:05 stopped Rouh while chat
+    "Scroll clipping bug" had its process started; `rouh/worker_mcp.py` asks again once Rouh answers). Listed
+    in the chat's own context, as `warm` would list them, and runs none. None when the job is no chat on Claude
+    Code of an administrator with the switch on."""
+    from . import memory as memory_mod, replymode, rules as rules_mod
+    from .tenancy import speaking
+
+    chat = chat_of(job_id)
+    if not chat:
+        return None
+    found = await asyncio.to_thread(scope, job_id)
+    if found is None:
+        return None
+    from . import runtime
+
+    brain = getattr(runtime, "brain", None)
+    if brain is None:
+        return None
+    who = found[1]
+
+    def made() -> "WarmBridge":
+        with speaking(who):
+            memory_mod.ANSWERING.set(chat)
+            replymode.NOW.set(replymode.of(replymode.heard_as("typed", note=False), spoken_reply=False,
+                                           answer_now=False))
+            rules_mod.TURN_WORDS.set("")
+            return WarmBridge(brain, chat, _noop, None)
+
+    # In a context of its own, so nothing set for the listing reaches the gateway's caller.
+    return contextvars.copy_context().run(made)
+
 # ---------------------------------------------------------------------------------------------
 # A turn
 # ---------------------------------------------------------------------------------------------

@@ -60,6 +60,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -630,26 +632,90 @@ def gateway_url() -> str:
 #: Rouh's tools for this job, as Rouh listed them, kept for this process (`gateway_tools`).
 _listed: list[dict] | None = None
 
+#: A listing that failed is never kept, and is asked again in the background until Rouh answers
+#: (`_ask_again`). Chat "Scroll clipping bug", 17 December 2026: a deploy stopped Rouh at 22:05:10, the
+#: chat's Claude Code process was started ahead of its message at 22:05:11, this server found Rouh not
+#: answering, listed notify_owner alone, and Claude Code, told the list never changes, never asked
+#: again: every one of Rouh's tools was gone from that session until its process ended. So this server
+#: says its list can change, and once Rouh answers it tells Claude Code with
+#: ``notifications/tools/list_changed``, which asks for the list again.
+#: Seconds between tries: fast first, while Rouh starts again after a deploy, then slower.
+ASK_AGAIN_SECONDS = (2.0, 3.0, 5.0, 5.0, 10.0, 10.0, 15.0, 30.0)
+#: How long it keeps asking, in seconds: past any restart, short of asking a gone Rouh for ever.
+ASK_AGAIN_FOR = 6 * 3600.0
+_LIST_LOCK = threading.Lock()
+_asking_again = False
+#: One message at a time on standard output: an answer and a notification never interleave.
+_OUT_LOCK = threading.Lock()
 
-def gateway_tools() -> list[dict]:
-    """The tools Rouh's gateway gives this job (`rouh/job_gateway.py`), asked once and kept.
-    None of them when this is no job of Rouh's or Rouh is not answering. Never raises."""
-    global _listed
-    if _listed is not None:
-        return _listed
+
+def _send(message: dict) -> None:
+    with _OUT_LOCK:
+        sys.stdout.write(json.dumps(message) + "\n")
+        sys.stdout.flush()
+
+
+def _ask_gateway() -> list[dict] | None:
+    """Rouh's tools for this job, or None when Rouh did not give them (not answering, or refused)."""
     job = job_id()
     if not job:
-        return []
+        return None
     try:
         status, answer = _post(gateway_url(), {"job": job, "action": "list"}, timeout=30.0)
     except OSError:
-        return []
+        return None
     tools = answer.get("tools") if status == 200 and answer.get("ok") else None
     if not isinstance(tools, list):
+        return None
+    return [t for t in tools if isinstance(t, dict) and t.get("name") and t["name"] not in OWN_NAMES]
+
+
+def gateway_tools() -> list[dict]:
+    """The tools Rouh's gateway gives this job (`rouh/job_gateway.py`), asked once and kept once given.
+    None of them when this is no job of Rouh's; when Rouh is not answering or refuses, none for now, and
+    asked again until it gives them (`_ask_again`). Never raises."""
+    global _listed
+    with _LIST_LOCK:
+        if _listed is not None:
+            return _listed
+    if not job_id():
         return []
-    _listed = [t for t in tools if isinstance(t, dict) and t.get("name")
-               and t["name"] not in OWN_NAMES]
-    return _listed
+    tools = _ask_gateway()
+    if tools is None:
+        _start_asking_again()
+        return []
+    with _LIST_LOCK:
+        _listed = tools
+    return tools
+
+
+def _start_asking_again() -> None:
+    global _asking_again
+    with _LIST_LOCK:
+        if _asking_again or _listed is not None:
+            return
+        _asking_again = True
+    threading.Thread(target=_ask_again, name="rouh-list-again", daemon=True).start()
+
+
+def _ask_again() -> None:
+    """Rouh asked for this job's tools until it gives them, then Claude Code told the list changed."""
+    global _listed, _asking_again
+    began, tries = time.monotonic(), 0
+    try:
+        while time.monotonic() - began < ASK_AGAIN_FOR:
+            time.sleep(ASK_AGAIN_SECONDS[min(tries, len(ASK_AGAIN_SECONDS) - 1)])
+            tries += 1
+            tools = _ask_gateway()
+            if tools is None:
+                continue
+            with _LIST_LOCK:
+                _listed = tools
+            _send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+            return
+    finally:
+        with _LIST_LOCK:
+            _asking_again = False
 
 
 def gateway_call(name: str, arguments) -> tuple[str, bool]:
@@ -884,7 +950,7 @@ def _dispatch_method(method, params) -> tuple:
         asked = str(params.get("protocolVersion") or "")
         return _result, {
             "protocolVersion": asked if asked in VERSIONS else VERSIONS[-1],
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": True}},
             "serverInfo": {"name": "rouh", "version": "1"},
             "instructions": INSTRUCTIONS,
         }, None
@@ -936,8 +1002,7 @@ def main() -> int:
                 said = f"{type(error).__name__}: {error}"
                 reply = _result(message.get("id"), error={"code": -32603, "message": said})
         if reply is not None:
-            sys.stdout.write(json.dumps(reply) + "\n")
-            sys.stdout.flush()
+            _send(reply)
     return 0
 
 
