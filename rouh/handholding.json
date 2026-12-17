@@ -1656,6 +1656,7 @@
       "Chats, the purple link in the menu, or Chats on the bar at the foot of a phone, takes you to the list of chats with the box that starts a new one.",
       "To start a chat, type in the box under Chats. To start one about a task, open the task's page and press Start chat at the bottom right. The task's chats are listed on its page under Chats.",
       "Scroll up in Chats for older chats; they load as you go. A chat with sub-chats folds them under it: press the bar on its left to see them.",
+      "A dot on the corner of a chat's emoji says where it stands: yellow when it needs you, purple and pulsing while Rouh works on it, a green square when it is done. No dot, nothing to see. A chat filed in a task shows the task on a second line; one in no task is a single line.",
       "To find an old chat, open Search: the magnifying glass at the foot of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
       "The three dots at the top of a chat rename it, move it to a project or task, make it a task, pin it or delete it."
      ],

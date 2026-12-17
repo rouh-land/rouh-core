@@ -74,10 +74,14 @@ html.chats-list #chatCol #chomeList { display: block; flex: none; margin-top: au
    for a thumb, as a notice's strip is (`.nt-side`, notices.css). The chevron sits on the name's line and
    the number on the second line's. A chat with no sub-chats keeps the same strip, empty, so every name
    starts at the same place. */
+/* The strip's rows are the card's: the chevron on the name's line (20 px) and the number on the folder's
+   line (18 px), 4 px apart as the lines are, so the number reads level with the folder (Petar, 17 December
+   2026: "should be aligned with the second line - the folder"). A one-line card puts the number beside
+   the chevron, on the one line, so the card is no taller. */
 .chm-side {
-  flex: 0 0 36px; align-self: stretch; display: flex; flex-direction: column; align-items: center;
-  justify-content: flex-start; gap: 4px;
-  padding: 13px 0 0; margin: 0; border: 0; background: none; color: var(--dim); font: inherit;
+  flex: 0 0 36px; align-self: stretch; display: grid; grid-template-rows: 20px 18px; row-gap: 4px;
+  justify-items: center; align-items: center; align-content: start;
+  padding: 10px 0 0; margin: 0; border: 0; background: none; color: var(--dim); font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 button.chm-side { cursor: pointer; min-height: 44px; border-radius: 0; }
@@ -87,6 +91,10 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
 .chm-chev svg { display: block; }
 .chm-side[aria-expanded="true"] .chm-chev { transform: rotate(90deg); }
 .chm-side .chm-count { font-size: 10.5px; line-height: 14px; font-weight: 600; color: var(--dimmer); font-variant-numeric: tabular-nums; }
+.chm-one .chm-side { grid-template-rows: 20px; grid-template-columns: auto auto; column-gap: 1px; justify-content: center; padding-top: 12px; }
+.chm-one .chm-side .chm-count { font-size: 10px; }
+/* A chat in no task is one line, as tall as a thumb, no less. */
+.chm-one .chm-row { padding-top: 12px; padding-bottom: 12px; }
 button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-row {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px;
@@ -97,13 +105,28 @@ button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-row:focus-visible, button.chm-side:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chm-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .chm-title { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14.5px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The chat's emoji, and its state as a dot on its top right corner, as an app's badge (Petar, 17 December
+   2026). The dot has a ring of the card's ground so it reads on any emoji; each state has its own shape or
+   motion as well as its colour, and its word is read out and shown on hover. A name with no emoji keeps
+   the dot alone in the emoji's place. */
+.chm-face { position: relative; display: inline-block; margin-right: 8px; line-height: 20px; }
+.chm-face-bare { width: 10px; height: 20px; vertical-align: top; }
+.chm-dot {
+  position: absolute; top: 0; right: -4px; width: 9px; height: 9px; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 0 2px var(--chm-ground, var(--panel));
+}
+.chm-face-bare .chm-dot { top: 6px; right: 1px; }
+.chm-dot.chm-s-needs { color: var(--warn); }
+.chm-dot.chm-s-working { color: var(--user); animation: chm-beat 1.8s ease-in-out infinite; }
+.chm-dot.chm-s-done { color: var(--good); border-radius: 2px; }
+@keyframes chm-beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+@media (prefers-reduced-motion: reduce) { .chm-dot.chm-s-working { animation: none; } }
 .chm-when { flex: none; font-size: 11.5px; color: var(--dimmer); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* The second line: the task's tag (empty when the chat is in none), a running job, and at the right,
-   under the time, the state; always the line's height, so a chat with none of these is no shorter. */
+/* The second line, only for a chat in a task: the task's tag and a running job. */
 .chm-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 18px; color: var(--dim); }
 .chm-tag { flex: 0 1 auto; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chm-job { flex: none; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
-.chm-line .chm-state { margin-left: auto; }
+.chm-top .chm-job { font-size: 11px; color: var(--dimmer); }
 /* The end of the list: the next page of chats comes by itself as this scrolls into view, or on a press. */
 .chm-foot { display: flex; justify-content: center; padding: 6px 0 10px; }
 .chm-more {
@@ -115,13 +138,6 @@ button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-more:active:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .chm-more:disabled { cursor: default; opacity: 0.75; }
 .chm-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* A state is a word with a dot, never a colour alone; working is not the accent of buttons. */
-.chm-state { flex: none; display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; }
-.chm-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.chm-state.chm-s-needs { color: var(--warn); }
-.chm-state.chm-s-working { color: var(--user); }
-.chm-state.chm-s-done { color: var(--good); }
-.chm-state.chm-s-done::before { border-radius: 2px; }
 .chm-empty { padding: 28px 16px; color: var(--dim); }
 .chm-empty-head { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
 .chm-empty p { margin: 0 0 4px; }
