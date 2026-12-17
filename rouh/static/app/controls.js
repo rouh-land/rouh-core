@@ -1647,6 +1647,32 @@ function typingHere() {
   return tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
 }
 
+/* Installed to the home screen and held upright, the window is the glass.
+
+   iOS 26 starts a home-screen app with the web view's idea of its own size
+   not yet final, and puts it right only when something changes the size
+   again, which is what the keyboard does. Petar, 15 to 17 December 2026, an
+   iPhone: a band of pure black 34 pixels tall at the foot of the screen,
+   exactly the home indicator's room (`safe-area-inset-bottom`), because the
+   page was measured 898 tall on 932 pixels of glass, gone for good once the
+   keyboard had been up. So when nothing has the focus (no keyboard, and no
+   field in the canvas's frame shrinking the window for one) and the
+   shortfall is no bigger than a safe area, the screen's own height is the
+   answer. A keyboard is two hundred pixels and more, and is never mistaken
+   for this; turned on its side `screen.width` is not the window's width any
+   more, and nothing is changed. */
+function wholeGlass(page) {
+  var nav = /** @type {any} */ (navigator);
+  var standalone = nav.standalone === true ||
+    !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (!standalone) return page;
+  var el = document.activeElement;
+  if (el && el !== document.body && el !== document.documentElement) return page;
+  if (!screen.height || Math.abs(screen.width - window.innerWidth) > 1) return page;
+  var short = screen.height - page;
+  return short > 0 && short <= 64 ? screen.height : page;
+}
+
 function screenMetrics() {
   var vv = window.visualViewport;
   // The pannable area. Never the visual viewport, which lies in both
@@ -1670,7 +1696,10 @@ function screenMetrics() {
      is not one of this page's: the frame is the active element then, and
      the layout viewport, which `interactive-widget=resizes-content` shrinks
      for a keyboard, is the measure for it. */
-  if (!typingHere()) return { page: page, seen: page, top: 0 };
+  if (!typingHere()) {
+    page = wholeGlass(page);
+    return { page: page, seen: page, top: 0 };
+  }
   var seen = Math.round(vv.height);
   /* Zoomed out - which Safari does to itself as it collapses its toolbars -
      the visual viewport covers more of the page than there is window to put
@@ -1775,20 +1804,74 @@ function screenMetrics() {
     settleTimers = [setTimeout(setScreenHeight, 300), setTimeout(setScreenHeight, 900)];
   }
 
+  /* Doing what the keyboard does, once the page has settled.
+
+     Petar, 15 to 17 December 2026, an iPhone, Rouh on the home screen: a band
+     of pure black under the top bar on every screen (a side chat, Thoughts,
+     History, the canvas's pages), the content under it cut off at a hard
+     straight edge, there for a tap, a long press and a selection but never
+     drawn, blinking as it scrolled; and "the problem disappears when I tap on
+     the input and keyboard appears", until the next load. What goes missing
+     is only what iOS draws in tiles (a scroller's contents, a framed page,
+     the page's own background, which is why the band is the black behind
+     the page and not a colour of the page's), while the small layers drawn
+     whole (the bars, the pills, the orb) are all there. WebKit on an iPhone
+     paints tiles only inside the part of the page it has been told is on
+     the glass, and a home-screen app launched with that not yet final (the
+     34 pixels at the foot, under `wholeGlass`, are the same fault) keeps the
+     wrong part for as long as nothing changes the page's size. The keyboard
+     changes it: the page shrinks, WebKit works out the visible part afresh
+     and every layer is tiled again. It never happened in desktop Chromium,
+     Playwright's WebKit or the simulator, none of which start that way.
+
+     So once the page has loaded, and again whenever it is shown, the
+     document and the body are made one pixel taller for two frames and put
+     back: WebKit reads a new page size, works the visible part out again
+     and lays the screen out again, which is the whole of what the keyboard
+     did. The pixel is below the foot of the glass, inside a document that
+     hides its overflow, so nothing moves on the screen. Not while a field
+     has the focus, when the keyboard's own measuring is in charge, nor
+     zoomed in, when the page is not pinned. */
+  var refreshing = false;
+  function refreshGeometry() {
+    if (refreshing || typingHere() || root.classList.contains('zoomed')) return;
+    if (!window.matchMedia || !window.matchMedia('(max-width: 899px)').matches) return;
+    refreshing = true;
+    setScreenHeight();
+    root.classList.add('geometry-refresh');
+    void root.offsetHeight;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        root.classList.remove('geometry-refresh');
+        refreshing = false;
+        setScreenHeight();
+      });
+    });
+  }
+  var refreshTimers = [];
+  function refreshOnceSettled() {
+    refreshTimers.forEach(clearTimeout);
+    // Over LTE the page goes on arriving after `load`, and the frame in the
+    // canvas later still, so the refresh is made again as it settles.
+    refreshTimers = [0, 1000, 3000, 8000].map(function (ms) { return setTimeout(refreshGeometry, ms); });
+  }
+  if (document.readyState === 'complete') refreshOnceSettled();
+  else window.addEventListener('load', refreshOnceSettled, { once: true });
+
   vv.addEventListener('resize', measureAndSettle);
   vv.addEventListener('scroll', measureAndSettle);
   window.addEventListener('resize', measureAndSettle);
   window.addEventListener('focus', measureAndSettle);
   window.addEventListener('blur', measureAndSettle);
-  window.addEventListener('pageshow', measureAndSettle);
+  window.addEventListener('pageshow', function () { measureAndSettle(); refreshOnceSettled(); });
   document.addEventListener('focusout', measureAndSettle);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) measureAndSettle();
+    if (!document.hidden) { measureAndSettle(); refreshOnceSettled(); }
   });
   window.addEventListener('orientationchange', function () {
     // The measurement is wrong until the turn is over, and the glass is a
     // different width now, so the width is worth pinning again.
-    setTimeout(function () { pinTheViewport(); setScreenHeight(); }, 120);
+    setTimeout(function () { pinTheViewport(); setScreenHeight(); refreshOnceSettled(); }, 120);
   });
   /* A field taking focus is the moment the browser does the shoving, and it
      does it after the focus event rather than during it - sometimes twice,

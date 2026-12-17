@@ -8599,6 +8599,12 @@ a.att-name:hover { text-decoration: underline; }
      20 September 2026. Zoomed in, the page is an ordinary document again and
      pans over its own content the way every other page does.
      setScreenHeight() in app.js puts the class on. */
+  /* One pixel taller for two frames, below the foot of the glass: a new page
+     size for WebKit to work out what is on the screen from, which is what the
+     keyboard gave it (`refreshGeometry` in app/controls.js). The body's pixel
+     is a border, so what is inside it keeps its size and nothing moves. */
+  html.geometry-refresh { height: calc(100% + 1px); }
+  html.geometry-refresh body { height: calc(var(--screen-h, 100dvh) + 1px); border-bottom: 1px solid transparent; }
   html.zoomed, html.zoomed body {
     position: static;
     height: auto;
