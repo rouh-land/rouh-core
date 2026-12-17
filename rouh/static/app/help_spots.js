@@ -438,8 +438,12 @@ function follow() {
     var box = $('orbBox');
     if (!icon || !box) { FOLLOWING = false; return; }
     var r = box.getBoundingClientRect();
-    // Top left: the top right is where the orb shows its own red dot.
-    var x = Math.round(r.left - 1) + 'px', y = Math.round(r.top - 1) + 'px';
+    /* Top left: the top right is where the orb shows its own red dot. Wholly outside the circle, its
+       bottom right corner 2 px short of the rim: on 17 December 2026 its pressing area reached over 15% of
+       the circle, so a tap on the menu button's upper left opened this card and no menu (task 232, R4,
+       nine trials). Its pressing area reaches only up and left from here (app.css), away from the circle. */
+    var w = icon.offsetWidth || 16, gap = Math.max(0, Math.floor(r.width / 2 * (1 - Math.SQRT1_2)) - 2);
+    var x = Math.round(r.left + gap - w) + 'px', y = Math.round(r.top + gap - w) + 'px';
     if (icon.style.left !== x) icon.style.left = x;
     if (icon.style.top !== y) icon.style.top = y;
     // The orb's layer is hidden and the circle itself made visible: the icon is seen when the circle is.

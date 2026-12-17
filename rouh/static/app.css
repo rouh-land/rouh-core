@@ -12952,6 +12952,9 @@ html.pointing, html.pointing * { cursor: crosshair !important; }
 /* On the orb's rim, at its top left (its own red dot is at the top right), kept there by app/help_spots.js. */
 .help-spot.help-spot-orb { position: fixed; left: -100px; top: -100px; z-index: 3; margin: 0; background: var(--panel); }
 .help-spot.help-spot-orb:hover, .help-spot.help-spot-orb[aria-expanded="true"] { background: var(--panel-2); }
+/* Its pressing area reaches up and left only, never over the circle: a tap on the menu button is the
+   button's (task 232, R4). */
+.help-spot.help-spot-orb::before { inset: -14px 0 0 -14px; }
 /* Beside a page's name, the way What is this page? sat. */
 .run-heading.has-help-spot { display: flex; flex-wrap: wrap; align-items: center; }
 .run-heading.has-help-spot > h3 { flex: 0 1 auto; min-width: 0; }
