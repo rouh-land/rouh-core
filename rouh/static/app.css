@@ -10586,7 +10586,17 @@ a.att-name:hover { text-decoration: underline; }
   flex: 0 0 auto; min-width: 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
 }
-.chat-head-lift > .crumb { padding-right: 10px; }
+/* On the grid of the strips under it (Petar, 17 December 2026: "Top X right is not aligned with the
+   vertical line going down"): the cross is centred over the right-hand strip and the count's back arrow
+   over the left-hand one, so each end of the bar stands half a strip less half a circle in from its
+   edge, less the bar's 1 pixel border; and the dots end on the chat's own right edge, a strip's gap
+   before that strip. */
+.chat-head-lift > .crumb {
+  --lift-in: calc((var(--strip-peek) - var(--top-chip)) / 2 - 1px);
+  padding-left: var(--lift-in); padding-right: var(--lift-in);
+}
+/* 10 pixels already stand between the dots and the cross (the row's gap and the acts' own end). */
+.chat-head-lift > .crumb > .fork-x { margin-left: calc(var(--strip-gap) + var(--lift-in) + 1px - 10px); }
 /* The fork's cross is a glyph of the head there, in the row's flow, just before Hide. */
 .chat-head-lift .fork-x {
   position: static; flex: 0 0 auto; order: 2;
@@ -14893,3 +14903,81 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 }
 .kept-back:hover { background: var(--panel); }
 .kept-back[hidden] { display: none; }
+
+/* ---------- a chat's head on a phone, on one grid (Petar, 17 December 2026) ----------
+
+   His two iPhone screenshots, a task's sub-chat with strips either side and a chat with none, and his
+   words: "Look at this alignment - of everything! Nothing matches. Top X right is not aligned with the
+   vertical line going down, sizing, spacing, left alignment of title with the left column for parent
+   chats... spacing between ... and X and the stuff underneath... margin/padding from the edge of the
+   screen", and "second row (context and add to active) should also be aligned with the other stuff on
+   top". Measured at 390 pixels before this: the strips ran flush to the glass (0 and 390) while the head
+   stood 10 in, the dots ended 8 short of the chat's edge, "‹ Chats" touched the glass, the title stood 16
+   after it, and the second row was 1, 8 or 16 in from whatever was under it.
+
+   Now one grid, from four numbers every chat already has: the edge (`--sb-pad`, 10), a circle
+   (`--top-chip`, 38), the gap (`--top-gap`, 6) and the air (`--top-air`, 8).
+
+     edge | strip 38 | gap | the chat ................................ | gap | strip 38 | edge
+          [icon     ] title ................................... [ ··· ]       [   X    ]
+          [  ‹      ]       [ included ]            [ Add to Active ]          [   ›    ]
+
+   - Columns. Nothing touches the glass: everything starts 10 in and ends 10 in. A strip is a circle
+     wide, so the cross stands exactly over the strip it leaves to, and the chat's icon (a circle wide
+     too, at the title's left) exactly over the strip back to its parent; the title's words then start
+     on the chat's left edge, and the dots end on its right edge.
+   - Rows. The head is a row of circles 38 tall at 8 from the top; the second row is pills 32 tall, 8
+     under it, and the strips start on that row too, their chevrons on its middle line. The chat's words
+     start 8 under the pills.
+   - The second row is the chat's: its pills run from the chat's left edge to its right edge, which is
+     the column between the strips, or 10 in from the glass where there are none. */
+@media (max-width: 640px) {
+  #chatCol {
+    --row2-top: calc(var(--top-air) * 2 + var(--top-chip));
+    --row2-pill: 32px;
+  }
+  /* Columns: the strips are a circle wide, 10 in from the glass. */
+  #chatCol.stripped { --strip-peek: var(--top-chip); --strip-gap: var(--top-gap); }
+  #chatCol.stripped > .fork-row { padding: 0 var(--sb-pad); box-sizing: border-box; gap: var(--top-gap); }
+  /* Rows: a strip starts on the second row, its chevron on that row's middle line. */
+  #chatCol.stripped .fork-pane.fork-strip {
+    margin-top: var(--row2-top);
+    /* Less its 1 pixel border: the 16 pixel chevron's middle is the pills' middle. */
+    padding-top: calc((var(--row2-pill) - 16px) / 2 - 1px);
+  }
+
+  /* The head's row. "‹ Chats" stands 10 in like everything else, and the title a gap after it. */
+  #chatCol .crumb > #chatsBack:not([hidden]) { margin-left: var(--sb-pad); }
+  #chatCol .crumb:has(> #chatsBack:not([hidden])) .crumb-line { padding-left: 0; }
+  /* The chat's icon is a circle's width at the pill's left, so with a strip under it, it is centred on
+     the strip, and the words start where the chat does. */
+  #chatCol .crumb-title { padding-left: 0; }
+  #chatCol .crumb-title > .chat-icon {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    width: calc(var(--top-chip) - 2px); margin: 0; padding: 0;
+  }
+  /* The words a gap after the icon's circle, which is the chat's edge. */
+  #chatCol .crumb-title > .chat-icon + .chat-name { margin-left: var(--top-gap); padding-left: 0; }
+
+  /* The second row: Included and Add to Active, pills 32 tall on one line 8 under the head, from the
+     chat's left edge to its right edge. Their buttons are 44 tall for the thumb, the pill in the middle. */
+  #chatCol:has(#chatTabs[hidden]) .reading-strip,
+  #chatCol:has(#chatTabs[hidden]):has(.fork-x) .reading-strip,
+  #chatCol:has(#chatTabs[hidden]) .calm-myq,
+  #chatCol:has(#chatTabs[hidden]):has(.fork-x) .calm-myq {
+    top: calc(var(--row2-top) - (44px - var(--row2-pill)) / 2);
+  }
+  #chatCol:has(#chatTabs[hidden]) .reading-strip,
+  #chatCol:has(#chatTabs[hidden]):has(.fork-x) .reading-strip { left: 0; margin-left: 0; padding-left: var(--sb-pad); }
+  #chatCol:has(#chatTabs[hidden]) .calm-myq { right: var(--sb-pad); }
+  #chatCol:has(#chatTabs[hidden]) .calm-myq > .ctl { margin: 0; }
+  /* In a chat between strips its card's edge is the line: the pills stand on it, as the dots do above. */
+  #chatCol.stripped:has(#chatTabs[hidden]) .chat-self .reading-strip { left: -1px; padding-left: 0; }
+  #chatCol.stripped:has(#chatTabs[hidden]) .chat-self .calm-myq { right: -1px; }
+  /* The words start 8 under the pills. */
+  #chatCol:has(#chatTabs[hidden]):has(#readingStrip:not([hidden])) .transcript,
+  #chatCol:has(#chatTabs[hidden]):has(.fork-x):has(#readingStrip:not([hidden])) .transcript,
+  #chatCol:has(#chatTabs[hidden]):has(#myQuestions:not([hidden])) .transcript {
+    padding-top: calc(var(--row2-top) + var(--row2-pill) + var(--top-air));
+  }
+}
