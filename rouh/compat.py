@@ -253,8 +253,10 @@ def friendly(exc, model: str) -> str:
     if status is None and "Connection" in type(exc).__name__:
         return (f"The connection to {who} dropped before my answer was finished. "
                 "Nothing was lost on your side: send your message again.")
-    return (f"{model_name(model)} could not answer just now ({llm.failure(exc)}). "
-            "Ask me again in a minute.")
+    # The provider's own words only when they are words, never its codes or body (task 232, R3).
+    from . import plain_failure
+
+    return f"{model_name(model)} could not answer just now. " + plain_failure.words(llm.failure(exc), who=who)
 
 
 async def turn(brain, session_id: str, user_content, emit, on_sentence, model: str,

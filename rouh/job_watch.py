@@ -376,10 +376,28 @@ def alarm_title(result: dict) -> str:
     return f"{n} of Rouh's night jobs did not work" if n != 1 else "One of Rouh's night jobs did not work"
 
 
+def _plain_why(job: dict) -> str:
+    """Why a job did not work, for the notice a person reads: in plain words, never an exception's name, an
+    errno or a local address (task 232, R3: "ConnectError, Errno 111, a 127.0.0.1 URL. This is a log line, not
+    a message for a person"). server_health and Clockwork keep the whole reason for whoever mends it."""
+    from . import plain_failure
+
+    why = str(job.get("why") or "")
+    if not plain_failure.looks_raw(why):
+        return why
+    if job.get("job") == "rules.defaults":
+        found = plain_failure.reason(why, "rouh.land") or "rouh.land did not give them"
+        return (f"{found}, so this Rouh could not fetch them. It keeps the rules it has; new ones reach it once "
+                "rouh.land answers again. Nothing to do unless it lasts a few days")
+    found = plain_failure.reason(why, "a service it needs")
+    return (found[0].upper() + found[1:] if found else "It stopped with a technical error") + \
+        ". The details are on Clockwork (Schedule)"
+
+
 def alarm_text(result: dict) -> str:
     """The failures first, each with why, then the jobs that did work, by name, so the notice alone says
     how the whole night went."""
-    bad = [f"{j['title']}: {j['why']}" for j in result["jobs"] if j["ok"] is False]
+    bad = [f"{j['title']}: {_plain_why(j)}" for j in result["jobs"] if j["ok"] is False]
     good = [j["title"] for j in result["jobs"] if j["ok"] is True and not str(j.get("job", "")).startswith("secret.")]
     text = (f"Rouh's scheduled jobs: {len(bad)} did not work last time.\n"
             + "\n".join(f"- Did not work: {line}" for line in bad))

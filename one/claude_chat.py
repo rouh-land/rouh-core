@@ -110,6 +110,24 @@ def session_env(settings, user: str, connection: str = "own") -> dict[str, str]:
     return env
 
 
+#: Claude Code's own failure, which it writes as the model's words: "API Error: 529 {...}".
+API_ERROR = re.compile(r"\s*API Error\b", re.I)
+
+
+def retry_words(event: dict) -> str:
+    """Claude Code trying a request again by itself, in one plain sentence (`rouh/plain_failure.py`)."""
+    from rouh import plain_failure
+
+    raw = " ".join(str(event.get(k) or "") for k in ("error_status", "error", "message"))
+    why = plain_failure.reason(raw) or "Anthropic did not answer the first time"
+    tries = ""
+    with contextlib.suppress(TypeError, ValueError):
+        most = int(event.get("max_retries") or 0)
+        if most:
+            tries = f" (it tries up to {most} times)"
+    return f"{why[0].upper()}{why[1:]}, so Claude Code is trying again by itself{tries}. Nothing is wrong on your side."
+
+
 def limit_words(text: str) -> str:
     """Claude Code's usage-limit words, with a reset time written as one a person reads."""
     def when(m):
@@ -296,6 +314,10 @@ class Reading:
         self.overage = False
         #: What Claude Code said it is signed in with, when it is not the person's own subscription.
         self.foreign = ""
+        #: Whether Claude Code has said this turn that it is trying a request again (`retry_words`).
+        self.retrying = False
+        #: Claude Code's own "API Error: ..." line, held back from the answer's words (`line`).
+        self.api_error = ""
         #: What Claude Code said it answers with (``apiKeySource`` of its ``init``): "none" for a subscription's
         #: sign-in, anything else an API key paid per use; "" until it has said.
         self.source = ""
@@ -346,6 +368,11 @@ class Reading:
             for block in message.get("content") or []:
                 if not isinstance(block, dict):
                     continue
+                if block.get("type") == "text" and API_ERROR.match(str(block.get("text") or "")):
+                    # Claude Code's own failure, written as if the model had said it ("API Error: 529
+                    # {...overloaded_error...}"): never the answer. Kept for `answer`, which says it plainly.
+                    self.api_error = str(block["text"])
+                    continue
                 if block.get("type") == "text" and mid not in self.streamed and block.get("text"):
                     # No deltas came for this message (an older Claude Code): its words whole.
                     words = limit_words(str(block["text"]))
@@ -386,9 +413,12 @@ class Reading:
             words = str(event.get("message") or event.get("text") or event.get("content") or event.get("subtype") or "")
             await self._send({"k": "limit", "text": limit_words(_short(words))})
         elif kind == "system" and "retry" in str(event.get("subtype") or ""):
-            # Claude Code trying a request again by itself (a 429, an overloaded API): shown, never hidden.
-            await self._send({"k": "limit", "text": "Claude Code is trying again: "
-                              + _short(event.get("error") or event.get("message") or event.get("subtype"))})
+            # Claude Code trying a request again by itself (a 429, an overloaded API): shown, never hidden,
+            # in plain words and once a turn (task 232, R3): its first try again comes within seconds, so
+            # a busy model is said within a minute, never as the raw "overloaded_error" once a try.
+            if not self.retrying:
+                self.retrying = True
+                await self._send({"k": "busy", "text": retry_words(event)})
         elif kind == "result":
             self.result = event
             self.session = str(event.get("session_id") or self.session)
@@ -403,9 +433,10 @@ class Reading:
                 + int(u.get("cacheCreationInputTokens") or 0)
             tokens["output_tokens"] += int(u.get("outputTokens") or 0)
         said = limit_words("".join(self.text).strip())
-        error = bool(r.get("is_error"))
+        error = bool(r.get("is_error")) or (bool(self.api_error) and not said)
         return {"session": self.session, "model": self.model, "text": said or ("" if error else str(r.get("result") or "")),
-                "error": limit_words(str(r.get("result") or r.get("subtype") or "an error"))[:600] if error else "",
+                "error": limit_words(str(r.get("result") or self.api_error or r.get("subtype") or "an error"))[:600]
+                if error else "",
                 "usage": tokens, "list_usd": float(r.get("total_cost_usd") or 0), "turns": int(r.get("num_turns") or 0),
                 "tools": self.tools}
 

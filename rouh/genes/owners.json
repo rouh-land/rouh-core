@@ -88,6 +88,7 @@
     "rouh/server.py",
     "rouh/stopping.py",
     "rouh/retrying.py",
+    "rouh/plain_failure.py",
     "rouh/context_editing.py",
     "rouh/recall.py",
     "rouh/toolresults.py",

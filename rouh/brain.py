@@ -2213,6 +2213,12 @@ class Brain:
                     # like a chat past its window: it lasts until someone acts.
                     # So do no credit and a refused key, with the one button that fixes them.
                     fix = None if spending_limit.words_of(exc) is not None else key_trouble.button(exc, ANTHROPIC)
+                    if (fix is None and spending_limit.words_of(exc) is None and retrying.capped(exc) is False
+                            and not "".join(full_text).strip()):
+                        # Nothing said yet: the plain sentence is Rouh's answer, under the question and kept
+                        # with it, rather than a notice gone in nine seconds that left the question with no
+                        # answer at all (task 232, R3: an overloaded model looked like minutes of silence).
+                        return await self._fixed(session_id, question, (_friendly(exc),) * 2, emit, on_sentence)
                     await emit({"type": "error", "message": _friendly(exc),
                                 "fatal": False,
                                 "lasting": retrying.capped(exc) is not False
@@ -3123,8 +3129,8 @@ def _server_result(block) -> dict:
 #: a person can do anything about, or wait out, are worth a sentence of their
 #: own; the rest fall through to the status.
 _SAID_OF = {
-    "overloaded_error": "Anthropic is too busy to answer right now. Nothing is wrong on your side: "
-                        "ask me again in a minute.",
+    "overloaded_error": "Anthropic, the AI service Rouh thinks with, is too busy to answer right now. Nothing is "
+                        "wrong on your side: ask me again in a minute.",
     "billing_error": "Anthropic will not take the request because of a billing problem on the account "
                      "Rouh's key belongs to. Check its billing page, then ask again.",
     "permission_error": "Rouh's Anthropic key is not allowed to do that. Check the key in Anatomy, "
@@ -3144,7 +3150,8 @@ def _friendly(exc: anthropic.APIStatusError) -> str:
     failed (200)", which reads as a bug in Rouh rather than a busy model.
     """
     if isinstance(exc, retrying.Quiet):
-        return ("Anthropic took my question and then said nothing for minutes: it is too busy right now. "
+        return ("Anthropic, the AI service Rouh thinks with, took my question and then said nothing for minutes: "
+                "it is too busy right now. "
                 "Nothing is wrong on your side: ask me again in a few minutes.")
     mine = spending_limit.words_of(exc)
     if mine:
@@ -3155,8 +3162,8 @@ def _friendly(exc: anthropic.APIStatusError) -> str:
     if plain:
         return plain
     if isinstance(exc, anthropic.RateLimitError):
-        return ("Anthropic asked Rouh to slow down: too many requests at once. Nothing is wrong on your "
-                "side: ask me again in a minute.")
+        return ("Anthropic, the AI service Rouh thinks with, asked Rouh to slow down: too many requests at once. "
+                "Nothing is wrong on your side: ask me again in a minute.")
     # The line to the model dropped part way through (workspace task 197, step 197-22): plain
     # words and the next step, rather than a failure that "did not say why", which reads as a bug.
     if isinstance(exc, anthropic.APIConnectionError):
@@ -3169,9 +3176,9 @@ def _friendly(exc: anthropic.APIStatusError) -> str:
     if kind in _SAID_OF:
         return _SAID_OF[kind]
     if retrying.is_failure_status(retrying.status_of(exc)):
-        return (f"Anthropic could not answer just now (error {exc.status_code}). "
+        # No status code in the sentence (task 232, R3): what it means, and what to do.
+        return ("Anthropic, the AI service Rouh thinks with, had a problem on its side and could not answer just now. "
                 "Ask me again in a minute; if it keeps happening, the cause is on Anthropic's status page.")
     if kind:
-        return (f"Anthropic stopped part way through my answer ({kind.replace('_', ' ')}). "
-                "Send your message again.")
+        return "Anthropic stopped part way through my answer. Send your message again."
     return "Anthropic stopped part way through my answer without saying why. Send your message again."

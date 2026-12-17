@@ -105,7 +105,23 @@ import re
 import threading
 import time
 
+from . import plain_failure
+
 log = logging.getLogger("rouh.claude_code_chats")
+
+_PREFIX = re.compile(r"^(?:\s*Claude Code could not answer(?: the side question)?\s*:\s*)+", re.I)
+
+
+def _without_prefix(words: str) -> str:
+    """The one program's failure without its "Claude Code could not answer:", which the chat says itself."""
+    return _PREFIX.sub("", str(words or "")).strip()
+
+
+def could_not_answer(words: str) -> str:
+    """A Claude Code turn that failed, as the chat says it: what went wrong and what to do, in plain words,
+    never Claude Code's raw "API Error: 529 {...}" (task 232, R3). The raw words stay in the log."""
+    said = plain_failure.words(_without_prefix(words))
+    return "Claude Code could not answer. " + said
 
 #: The person's switch, a row of `user_settings`: true when their chats are answered by Claude Code, false
 #: when by the API ("Answer with API" in Chat Options). A new key since Claude Code became the default (Petar,
@@ -964,6 +980,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                 said.append(line + "\n\n")
                 await emit({"type": "assistant_delta", "text": line + "\n\n"})
             record["context"] = {"used": int(m.get("post") or 0), "window": int((record.get("context") or {}).get("window") or 0)}
+        elif k == "busy":
+            # The model busy and Claude Code trying again by itself: one plain line, once a turn (task 232, R3).
+            write_question()
+            note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + "*" + str(m.get("text") or "") + "*\n\n"
+            said.append(note)
+            await emit({"type": "assistant_delta", "text": note})
         elif k in ("limit", "lost"):
             write_question()
             note = ("Claude Code could not carry on this chat's earlier session, so it started a fresh one and was "
@@ -1068,7 +1090,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
                         "the message box).")
             else:
                 await emit({"type": "error", "fatal": False, "lasting": True,
-                            "message": "Claude Code could not answer: " + words[:300]})
+                            "message": could_not_answer(words)})
                 text = "".join(said).strip()
                 if text:
                     brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
@@ -1099,7 +1121,7 @@ async def turn(brain, session_id: str, question, user_content, emit, stop, on_se
         text += landed
         await emit({"type": "assistant_delta", "text": landed})
     if got.get("error") and str(got["error"]).strip() not in text:
-        error = ("\n\n" if text else "") + "**Claude Code stopped:** " + str(got["error"]).strip()
+        error = ("\n\n" if text else "") + "**Claude Code stopped:** " + plain_failure.words(str(got["error"]).strip())
         text += error
         await emit({"type": "assistant_delta", "text": error})
     write_question()
@@ -1756,7 +1778,8 @@ async def _btw(brain, session_id: str, question, words: str, emit, who, record: 
         ok = True
     except (OneUnavailable, OneRefused) as exc:
         ok = False
-        note = ("Claude Code could not answer the side question: " + str(exc)[:300])
+        note = ("Claude Code could not answer the side question. "
+                + plain_failure.words(_without_prefix(str(exc)), who="Claude Code"))
         said.append(note)
         await emit({"type": "assistant_delta", "text": note})
     await emit({"type": "tool_end", "id": line, "name": "Claude Code", "ok": ok,

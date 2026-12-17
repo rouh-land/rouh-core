@@ -596,11 +596,14 @@ def friendly(exc) -> str:
     if status == 429:
         return "OpenAI asked Rouh to slow down: too many requests at once. Ask me again in a minute."
     if isinstance(exc, LunaFailed):
-        return ("Luna stopped part way through (" + (exc.message or exc.code or "no reason given") + "). "
-                "Send your message again.")
+        # Its own words only when they are words (task 232, R3); a code is said as what it means.
+        from . import plain_failure
+
+        return "Luna stopped part way through. " + plain_failure.words(
+            f"{exc.code or ''} {exc.message or ''}".strip() or "no reason given", who="OpenAI")
     if retrying.is_failure_status(status):
-        return (f"OpenAI could not answer just now (error {status}). Ask me again in a minute; if it keeps "
-                "happening, the cause is on OpenAI's status page.")
+        return ("OpenAI had a problem on its side and could not answer just now. Ask me again in a minute; if it "
+                "keeps happening, the cause is on OpenAI's status page.")
     if type(exc).__name__ in ("APIConnectionError", "APITimeoutError"):
         return ("The connection to OpenAI dropped before my answer was finished. Nothing was lost on your side: "
                 "send your message again.")
@@ -1118,6 +1121,9 @@ async def turn(brain, session_id: str, user_content, emit, on_sentence, model: s
                     return "".join(now.full_text)
                 log.exception("the call to %s failed", model)
                 fix = None if spending_limit.words_of(exc) is not None else key_trouble.button(exc, OPENAI)
+                if fix is None and spending_limit.words_of(exc) is None and not "".join(now.full_text).strip():
+                    # Nothing said yet: the plain sentence is the answer, kept under the question (task 232, R3).
+                    return await brain._fixed(session_id, question, (friendly(exc),) * 2, emit, on_sentence)
                 await emit({"type": "error", "message": friendly(exc), "fatal": False,
                             "lasting": spending_limit.words_of(exc) is not None or fix is not None,
                             "costs": spending_limit.words_of(exc) is not None, "link": fix})

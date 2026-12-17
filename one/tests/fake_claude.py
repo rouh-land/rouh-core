@@ -272,6 +272,19 @@ def free_chat(args):
                 {"type": "text", "text": "Invalid API key · Please run /login"}]}})
             result("Invalid API key · Please run /login", is_error=True, turns=1)
             return
+        if "OVERLOADED" in words:
+            # Anthropic too busy, as Claude Code 2.1 says it: a try again by itself, then its own failure written
+            # as the model's words, with the request's raw body (task 232, R3).
+            out({"type": "system", "subtype": "api_retry", "attempt": 1, "max_retries": 10, "retry_delay_ms": 500,
+                 "error_status": 529, "error": "overloaded", "session_id": session})
+            out({"type": "system", "subtype": "api_retry", "attempt": 2, "max_retries": 10, "retry_delay_ms": 1000,
+                 "error_status": 529, "error": "overloaded", "session_id": session})
+            raw = ('API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},'
+                   '"request_id":"req_011CW7exampleexample"}')
+            out({"type": "assistant", "message": {"id": "msg_busy", "model": "<synthetic>", "content": [
+                {"type": "text", "text": raw}]}})
+            result(raw, is_error=True, turns=1)
+            return
         if "EXTRA" in words:
             # Drawing from extra usage, with Claude Code's own notice of it.
             out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "isUsingOverage": True,

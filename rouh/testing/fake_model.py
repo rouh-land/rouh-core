@@ -261,6 +261,9 @@ _call_ids = (f"toolu_fake{n:04d}" for n in itertools.count(1))
 #: countdown.
 _overloads: dict[str, int] = {}
 
+#: A file of this name in the records folder makes every request overloaded until it is removed.
+BUSY_FILE = "BUSY"
+
 
 def failing(body: dict) -> tuple[int, str, str] | None:
     """The status this request should come back as, and why, or nothing.
@@ -3473,6 +3476,10 @@ def build_app(record_dir: str) -> FastAPI:
         # A refusal a test asked for in words, for the retries: a test about
         # them is a test about how many identical bodies went out.
         trouble = None if naming else failing(body)
+        if trouble is None and not naming and os.path.exists(os.path.join(record_dir, BUSY_FILE)):
+            # The whole model busy, whatever is typed, while `BUSY` is in the records folder: for a
+            # tester who types ordinary words (task 232, R3).
+            trouble = (529, "overloaded_error", "overloaded_error")
         if trouble is not None:
             status, kind, words = trouble
             return JSONResponse(

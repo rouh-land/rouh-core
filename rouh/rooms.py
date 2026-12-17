@@ -555,7 +555,10 @@ async def answer(cfg, reader, asked: dict):
                     await brain.run_turn(chat, content, emit, model=model, answer_now=True, heard="typed")
             except Exception as exc:  # noqa: BLE001 - the reader gets a sentence
                 log.exception("a guest's message on %s was not answered", reader.rel)
-                await events.put({"type": "error", "message": f"Rouh could not answer that: {exc}"})
+                from . import plain_failure
+
+                await events.put({"type": "error", "message": "Rouh could not answer that. "
+                                  + plain_failure.words(str(exc)[:600], who="Rouh")})
             finally:
                 page_in_chat.NOW.reset(beside)
         await events.put(None)

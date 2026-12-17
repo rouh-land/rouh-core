@@ -612,6 +612,11 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
                 + str(m.get("text") or "") + "\n\n"
             said.append(note)
             await emit({"type": "assistant_delta", "text": note})
+        elif k == "busy":
+            # The model busy and Claude Code trying again by itself: one plain line, once a turn (task 232, R3).
+            note = ("" if not said or "".join(said).endswith("\n\n") else "\n\n") + "*" + str(m.get("text") or "") + "*\n\n"
+            said.append(note)
+            await emit({"type": "assistant_delta", "text": note})
         elif k == "lost":
             note = ("The earlier session could not be carried on, so this answer starts a fresh one: it does not "
                     "remember the messages above.\n\n")
@@ -669,8 +674,9 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
                 spent.update(cost=0.0, priced=True, money=costs.money(0.0))
                 await emit({"type": "assistant_done", "text": note, "usage": usage, "spent": spent})
                 return note
-            await emit({"type": "error", "fatal": False, "lasting": True,
-                        "message": "Claude Code could not answer: " + words[:300]})
+            from .claude_code_chats import could_not_answer
+
+            await emit({"type": "error", "fatal": False, "lasting": True, "message": could_not_answer(words)})
             text = "".join(said).strip()
             if text:
                 brain.memory.add_message(session_id, "assistant", [{"type": "text", "text": text}],
@@ -689,10 +695,12 @@ async def turn(brain, session_id: str, question, user_content, emit, stop) -> st
         landed = ("\n\n" if text else "") + landed
         text += landed
         await emit({"type": "assistant_delta", "text": landed})
+    from . import plain_failure
+
     if got.get("error") and str(got["error"]).strip() not in text:
         # A usage limit, a 429, "Third-party apps now draw from your extra usage": as Claude Code said it,
         # after whatever was written before it, and never tried again on another account.
-        error = ("\n\n" if text else "") + "**Claude Code stopped:** " + str(got["error"]).strip()
+        error = ("\n\n" if text else "") + "**Claude Code stopped:** " + plain_failure.words(str(got["error"]).strip())
         text += error
         await emit({"type": "assistant_delta", "text": error})
     if text:

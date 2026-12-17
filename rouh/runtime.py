@@ -4896,7 +4896,11 @@ class Turn:
                 await self.emit({"type": "error", "message": providerkeys.where_to_add_a_key(),
                                  "fatal": False, "lasting": True, "chat_setup": setup})
             else:
-                await self.emit({"type": "error", "message": str(exc)[:300], "fatal": False})
+                # Plain words, never the exception's own (task 232, R3); the log above keeps those.
+                from . import plain_failure
+
+                await self.emit({"type": "error", "fatal": False,
+                                 "message": plain_failure.words(str(exc)[:600], who="Rouh")})
         finally:
             # A turn that ended before the brain took the router's decision over.
             if asyncio.isfuture(model) and not model.done():
