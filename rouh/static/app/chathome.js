@@ -8,12 +8,13 @@
  * chat with what is typed and attached in it (`listSend`, app/controls.js). The bar at the foot, the menu
  * and the content side are the page's as always, because nothing covers them.
  *
- * Each chat is one card, all alike: a bar down its left in its project's colour, then its name and its
- * state ("needs you" in yellow, "working", "done" in green) or time; and its 📁 task, or "not filed", with
- * how many sub-chats it has at the far right. Nothing of its messages: the line that said how the last one
+ * Each chat is one card, all alike: a bar down its left in its project's colour, then its name with when it
+ * was last written in at the right; under them its 📁 task, if it is in one (nothing if not), with its state
+ * ("needs you" in yellow, "working", "done" in green) at the right, under the time. Nothing of its messages: the line that said how the last one
  * began is gone (Petar, 17 December 2026: "Does not give me any meaningful information"). A chat with
- * sub-chats has a chevron on its bar: the bar folds and unfolds them, as a notice's strip does, and the
- * rest of the card opens the chat. Unfolded, the sub-chats are the same cards, a step in, oldest first.
+ * sub-chats has a chevron on its bar, a ">" that turns down when they are open, with how many there are
+ * small under it: the bar folds and unfolds them, as a notice's strip does, and the rest of the card opens
+ * the chat (Petar, 17 December 2026). Unfolded, the sub-chats are the same cards, a step in, oldest first.
  * There is no General (`conversations.GENERAL`): what was said in it is a chat like the others.
  *
  * The list reads as a conversation does: the oldest chat at the top, the newest at the bottom right above
@@ -57,16 +58,24 @@ function chSpan(secs) {
   return h + ' h' + (m ? ' ' + m + ' min' : '');
 }
 
-/** @param {number} at */
+/** When a chat was last written in, short and friendly (Petar, 17 December 2026: "Top right should be
+    date/time in short friendly format"): the time today ("07:00"), "Yesterday", the weekday within the
+    week ("Mon"), the day and month this year ("12 Dec"), and the year too before that ("12 Dec 2025").
+    The words are the page's own English, so the day comes before the month everywhere.
+    @param {number} at */
 function chWhen(at) {
   if (!at) return '';
   var d = new Date(at * 1000), now = new Date();
   if (d.toDateString() === now.toDateString()) {
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
-  var days = (now.getTime() - d.getTime()) / 86400000;
-  if (days < 6) return d.toLocaleDateString(undefined, { weekday: 'short' });
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  var day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  var then0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  var days = Math.round((day0 - then0) / 86400000);
+  if (days === 1) return 'Yesterday';
+  if (days > 1 && days < 7) return d.toLocaleDateString('en-GB', { weekday: 'short' });
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Whether this page was opened at the front door, `/`, itself or sent on from it to the Guide. */
@@ -178,10 +187,10 @@ function chColour(cc) {
 
 /** One chat, a card like every other (Petar, 17 December 2026: "Every line is different size, look,
     etc. ... so much neater, because they are all the same"): the bar down its left in the colour of its
-    project, with the chevron that folds its sub-chats when it has any; then two lines, always two: the
-    name with its state or time; and its 📁 task or "not filed" with how many sub-chats it has at the far
-    right. The bar and its chevron fold and unfold, as a notice's strip does; the rest of the card opens
-    the chat.
+    project, with the chevron that folds its sub-chats when it has any and how many under it; then two
+    lines, always two: the name with when it was last written in; and its 📁 task (empty when it is in
+    none) and any job running for it, with its state under the time. The bar and its chevron fold and
+    unfold, as a notice's strip does; the rest of the card opens the chat.
     A sub-chat filed in nothing of its own is in its parent's task, and says that one.
     @param {any} c @param {number} depth @param {number} subs @param {any} [up] its parent
     @param {() => void} [open] what pressing it does, if not opening the chat here */
@@ -205,13 +214,20 @@ function chRow(c, depth, subs, up, open) {
     var chev = el('span', 'chm-chev');
     chev.setAttribute('aria-hidden', 'true');
     chev.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"' +
-      ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6.5l5 5 5-5M7 12.5l5 5 5-5"/></svg>';
+      ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg>';
     side.appendChild(chev);
+    side.appendChild(el('span', 'chm-count', String(subs)));
     side.addEventListener('click', function () {
       CH.open[c.id] = !CH.open[c.id];
       chPaint();
       var again = /** @type {HTMLElement | null} */ (document.querySelector('#chomeList .chm-card[data-chat="' + c.id + '"] .chm-side'));
-      if (again) again.focus({ preventScroll: true });
+      if (again) {
+        again.focus({ preventScroll: true });
+        // The list holds its distance from the bottom, so sub-chats opened under a chat push it up: keep
+        // the chat itself on the screen, under the head, with its sub-chats below it.
+        var mine = /** @type {HTMLElement | null} */ (again.closest('.chm-card'));
+        if (mine && CH.open[c.id]) mine.scrollIntoView({ block: 'nearest' });
+      }
     });
   } else {
     side = el('span', 'chm-side');
@@ -222,28 +238,24 @@ function chRow(c, depth, subs, up, open) {
   b.type = 'button';
   var top = el('span', 'chm-top');
   top.appendChild(el('span', 'chm-title', title));
-  var state = (CHATS && CHATS.answering && CHATS.answering.indexOf(c.id) >= 0 && !c.state) ? 'working' : c.state;
-  if (state) top.appendChild(el('span', 'chm-state chm-s-' + state, CH_WORDS[state] || state));
-  else top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
+  top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
   b.appendChild(top);
-  // Its task, or "not filed", any job running for it, and at the far right how many sub-chats it has.
+  // Its task (nothing when it is in none, Petar: "Just empty if not in a project/task"), any job running
+  // for it, and at the right, under the time, its state.
   var line = el('span', 'chm-line');
   var filed = chFiled(c) || (up ? chFiled(up) : '');
   if (filed) {
     var tag = el('span', 'chm-tag', '📁 ' + filed);
     tag.title = 'Filed in task ' + filed;
     line.appendChild(tag);
-  } else {
-    var loose = el('span', 'chm-tag chm-loose', 'not filed');
-    loose.title = 'Not filed in any task. File it from the chat\'s menu, or Rouh files it when it belongs to one.';
-    line.appendChild(loose);
   }
   if (c.jobs && c.jobs.n) {
     var since = c.jobs.since && CH.data ? CH.data.now - c.jobs.since : 0;
     line.appendChild(el('span', 'chm-job',
       c.jobs.n + (c.jobs.n === 1 ? ' job' : ' jobs') + (since > 0 ? ' · ' + chSpan(since) : '')));
   }
-  if (subs) line.appendChild(el('span', 'chm-count', subs + (subs === 1 ? ' sub-chat' : ' sub-chats')));
+  var state = (CHATS && CHATS.answering && CHATS.answering.indexOf(c.id) >= 0 && !c.state) ? 'working' : c.state;
+  if (state) line.appendChild(el('span', 'chm-state chm-s-' + state, CH_WORDS[state] || state));
   b.appendChild(line);
   b.addEventListener('click', function () { if (open) open(); else chOpen(c.id); });
   card.appendChild(b);

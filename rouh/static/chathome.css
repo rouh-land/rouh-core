@@ -69,12 +69,15 @@ html.chats-list #chatCol #chomeList { display: block; flex: none; margin-top: au
   background: color-mix(in srgb, var(--cc, transparent) 5%, transparent);
 }
 .chm-card:hover { border-color: color-mix(in srgb, var(--bar) 45%, var(--line)); border-left-color: var(--bar); }
-/* The bar's strip: the chevron and the press that folds and unfolds the sub-chats, the card's whole
-   height and wide enough for a thumb, as a notice's strip is (`.nt-side`, notices.css). A chat with no
-   sub-chats keeps the same strip, empty, so every name starts at the same place. */
+/* The bar's strip: the chevron, a ">" that turns down when the sub-chats are open, with how many there
+   are small under it, and the press that folds and unfolds them, the card's whole height and wide enough
+   for a thumb, as a notice's strip is (`.nt-side`, notices.css). The chevron sits on the name's line and
+   the number on the second line's. A chat with no sub-chats keeps the same strip, empty, so every name
+   starts at the same place. */
 .chm-side {
-  flex: 0 0 36px; align-self: stretch; display: flex; justify-content: center; align-items: flex-start;
-  padding: 12px 0 0; margin: 0; border: 0; background: none; color: var(--dim); font: inherit;
+  flex: 0 0 36px; align-self: stretch; display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; gap: 4px;
+  padding: 13px 0 0; margin: 0; border: 0; background: none; color: var(--dim); font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 button.chm-side { cursor: pointer; min-height: 44px; border-radius: 0; }
@@ -82,7 +85,9 @@ button.chm-side:hover { background: color-mix(in srgb, var(--text) 5%, transpare
 button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .chm-chev { display: grid; place-items: center; transition: transform 180ms ease; }
 .chm-chev svg { display: block; }
-.chm-side[aria-expanded="true"] .chm-chev { transform: rotate(180deg); }
+.chm-side[aria-expanded="true"] .chm-chev { transform: rotate(90deg); }
+.chm-side .chm-count { font-size: 10.5px; line-height: 14px; font-weight: 600; color: var(--dimmer); font-variant-numeric: tabular-nums; }
+button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-row {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px;
   padding: 10px 12px 10px 2px; border: 0; background: transparent; color: var(--text);
@@ -92,14 +97,13 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
 .chm-row:focus-visible, button.chm-side:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chm-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .chm-title { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14.5px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chm-when { flex: none; font-size: 11.5px; color: var(--dimmer); }
-/* The second line: the task's tag (or "not filed"), a running job, and at the far right how many
-   sub-chats; always the line's height, so a chat with none of these is no shorter. */
+.chm-when { flex: none; font-size: 11.5px; color: var(--dimmer); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The second line: the task's tag (empty when the chat is in none), a running job, and at the right,
+   under the time, the state; always the line's height, so a chat with none of these is no shorter. */
 .chm-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 18px; color: var(--dim); }
 .chm-tag { flex: 0 1 auto; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chm-tag.chm-loose { flex: none; color: var(--dimmer); font-style: italic; }
-.chm-job { flex: none; font-size: 11.5px; color: var(--dim); }
-.chm-count { flex: none; margin-left: auto; font-size: 11.5px; color: var(--dimmer); white-space: nowrap; }
+.chm-job { flex: none; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.chm-line .chm-state { margin-left: auto; }
 /* The end of the list: the next page of chats comes by itself as this scrolls into view, or on a press. */
 .chm-foot { display: flex; justify-content: center; padding: 6px 0 10px; }
 .chm-more {
@@ -112,7 +116,7 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
 .chm-more:disabled { cursor: default; opacity: 0.75; }
 .chm-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A state is a word with a dot, never a colour alone; working is not the accent of buttons. */
-.chm-state { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; }
+.chm-state { flex: none; display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; }
 .chm-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .chm-state.chm-s-needs { color: var(--warn); }
 .chm-state.chm-s-working { color: var(--user); }
@@ -133,10 +137,22 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
 /* A phone: the head floats over the column, so on Chats it is a bar with the page's title in it, and the
    list starts under it; under the note that chat is not set up, it starts right after the note. */
 @media (max-width: 899px) {
-  html.chats-list #chatCol .crumb { background: var(--panel); border-bottom: 1px solid var(--line); }
+  html.chats-list #chatCol .crumb { background: var(--panel); }
+  /* The head's row is narrower than the screen (its acts stand outside it, app.css "the same room") and
+     floats under the clock, so the list scrolled past it showed beside and above it: a "done" peeking
+     out behind the buttons (Petar's screenshot, 17 December 2026). A cover the whole width, from the top
+     of the glass to the head's foot, under the head's own chips, hides the rows there and takes the
+     presses they would have had. */
+  html.chats-list #chatCol .crumb::before {
+    content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0;
+    height: calc(var(--screen-top, 0px) + env(safe-area-inset-top, 0px) + var(--top-air) * 2 + var(--top-chip));
+    background: var(--panel); border-bottom: 1px solid var(--line); pointer-events: auto;
+  }
   html.chats-list #chatCol .chome-h { padding-left: 10px; }
   html.chats-list #chatCol #chomeList { padding-top: calc(var(--top-air) * 2 + var(--top-chip) + 6px); }
   html.chats-list #chatCol .chat-setup:not([hidden]) + #chomeList { padding-top: 10px; }
+  /* A chat brought back into view after its sub-chats open stops under the head, not behind it. */
+  html.chats-list #chatCol .chm-card { scroll-margin-top: calc(var(--screen-top, 0px) + env(safe-area-inset-top, 0px) + var(--top-air) * 2 + var(--top-chip) + 8px); }
 }
 
 /* Room under the last row for the menu circle that floats over the foot of the column. */

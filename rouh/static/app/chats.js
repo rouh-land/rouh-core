@@ -2758,7 +2758,7 @@ function forkMark(mk) {
   // A card of the Chats list, the very same (`chCard`, app/chathome.js). Petar, 17 December 2026, of the old
   // "Continued in sub-chat ... · 2 messages · Open it" with its name a word a line on a phone: "Remove 'open
   // it' and remove 'continued' ... Relayout it nicely, you have a model - the new chats page." Its bar in
-  // its colour, its name on one line with its state or time, its task or "not filed"; nothing of what was
+  // its colour, its name on one line with its time, its task (if any) with its state; nothing of what was
   // said in it, which stays in the tooltip.
   var task = mk.task || null;
   var titled = !!mk.titled && !!String(mk.title || '').trim();
