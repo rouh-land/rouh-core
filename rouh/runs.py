@@ -1109,7 +1109,7 @@ def chat_of(run_id: str, depth: int = 4) -> str:
 
     "" for a run no conversation started, for one whose chat has since been
     deleted, and when the register is off. Where such a run reports is
-    `reports_to`'s answer, General, and never the thread the person happens to
+    `reports_to`'s answer, the standing chat for jobs, and never the thread the person happens to
     be looking at.
     """
     st = store()
@@ -1152,17 +1152,16 @@ def reports_to(run_id: str) -> str:
     about a draggable divider and the Latest pill, because that was the chat on
     the screen when those builds finished (feedback fr_9e9cea243870).
 
-    General is where a result with no conversation of its own has always been
-    meant to go ("notifications, job results, loose talk, anything with no home
-    yet", `conversations.GENERAL`), and it is always there. A finished run no
-    conversation started still keeps its own report out of it
-    (`report_stays`): this answers General all the same, so a run's question
+    A run no conversation started goes to the standing chat for jobs, "Jobs"
+    (`conversations.standing`): it was General until 17 December 2026, when
+    General went (`conversations.GENERAL`). Its report still stays on the run
+    (`report_stays`): this answers that chat all the same, so a run's question
     and its conflict go on reaching the person there, and the reporters ask
     `report_stays` before they draw or say anything.
     """
-    from .conversations import GENERAL
+    from . import conversations
 
-    return chat_of(run_id) or GENERAL
+    return chat_of(run_id) or conversations.standing("jobs", "\N{HAMMER AND WRENCH}\N{VARIATION SELECTOR-16} Jobs")
 
 
 def report_chat(run_id: str) -> str:
@@ -1208,7 +1207,7 @@ def report_stays(run_id: str) -> bool:
     """Whether a finished run's report stays on the run, out of every chat.
 
     True when there is no chat to report into (`report_chat`). Two things that
-    are not a report still reach General even then: a question a run is
+    are not a report still reach the standing chat for jobs even then (`reports_to`): a question a run is
     stopped on and a conflict waiting for a pick, which need the person to
     answer before any work goes on. And a report whose job queued a note to be
     emailed still asks about the note there, and says nothing else

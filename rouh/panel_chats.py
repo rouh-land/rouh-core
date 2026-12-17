@@ -30,13 +30,13 @@ All of it rides on the device's own signed socket (`rouh/device_socket.py`), nev
 Only the owner of this Rouh may do any of it, the same rule as the panel's old "Tell Rouh"
 (`your_browser._on_say`, kept for extension 0.1.x).
 
-**Nothing from the extension is ever a turn in General.** Petar, 10 December 2026 (task 219): "A chrome
+**A panel message with no chat starts a chat of its own.** Petar, 10 December 2026 (task 219): "A chrome
 plugin shouldn't post in general. If chat is not defined, it should start a new fork from the general. and
-have it's own chat for the session." So a panel message with no chat (0.2.x's Start new conversation, or
-the old Tell Rouh box of 0.1.x) starts a new fork off General (`fork_of_general`), and that fork is the
-panel's chat from then on: 0.2.x is told which chat it went to (`chat_said`) and pairs its tab with it,
-and 0.1.x's messages all go to the one fork its panel session has (`session_chat`). General itself is
-never offered in the panel's picker, never opened there, and a message aimed at it is refused with why.
+have it's own chat for the session." Since 17 December 2026 there is no General (`conversations.GENERAL`),
+so a panel message with no chat (0.2.x's Start new conversation, or the old Tell Rouh box of 0.1.x)
+starts a new chat (`fresh_chat`), and that chat is the panel's from then on: 0.2.x is told which chat it
+went to (`chat_said`) and pairs its tab with it, and 0.1.x's messages all go to the one chat its panel
+session has (`session_chat`). `general` on the wire is "" for the extensions that still read it.
 """
 from __future__ import annotations
 
@@ -71,10 +71,7 @@ SEARCHED = 25
 #: "at"}}: kept across a restart of Rouh, and a fresh fork once the panel has been quiet this long.
 SESSION_KEY = "panel_session_forks"
 SESSION_QUIET = 6 * 3600
-GENERAL_REFUSED = ("Messages from the side panel never go into General. Press Start new conversation: "
-                   "it starts a chat of its own, off General.")
-GENERAL_NOT_HERE = ("General is not opened in the side panel. Continue another conversation, or start "
-                    "a new one, which comes off General as a chat of its own.")
+GENERAL_NOT_HERE = "Pick a conversation to continue, or start a new one."
 
 
 def watching(device_id: str) -> str:
@@ -190,17 +187,6 @@ def row_of(chat: dict, general: str) -> dict:
             "at": chat.get("updated_at"), "general": chat["id"] == general}
 
 
-def _general_forks(general: str, most: int = 40) -> list[dict]:
-    """General's newest forks, which no list of chats shows (they hang off General), so the ones the panel
-    started can be continued from it. From a thread."""
-    from . import conversations
-    from .models import ChatFork
-
-    ids = list(ChatFork.objects.filter(parent_id=general, cut_at__isnull=True)
-               .order_by("-created_at").values_list("chat_id", flat=True)[:most])
-    return [c for c in (conversations.chat(i) for i in ids) if c]
-
-
 def _matches(chat: dict, q: str) -> bool:
     """Whether a chat answers a search: its title, or its task's number or name."""
     words = " ".join([str(chat.get("title") or ""), str(chat.get("number") or ""),
@@ -209,16 +195,15 @@ def _matches(chat: dict, q: str) -> bool:
 
 
 def recent(q: str = "") -> dict:
-    """The chats the panel offers, newest first, or those a search finds; never General, which takes nothing
-    from the panel (Petar, 10 December 2026). From a thread."""
+    """The chats the panel offers, newest first, or those a search finds. From a thread."""
     from . import runtime
 
-    general = runtime.memory.ensure_general()
-    rows = runtime.memory.chats() + _general_forks(general)
+    general = _general()
+    rows = runtime.memory.chats()
     rows.sort(key=lambda r: float(r.get("updated_at") or 0), reverse=True)
     q = " ".join(str(q or "").split())[:120]
     pool = [r for r in rows if _matches(r, q)] if q else rows
-    out, seen = [], {general}
+    out, seen = [], set()
     for c in pool:
         if c["id"] in seen:
             continue
@@ -264,9 +249,8 @@ def snapshot(chat: str) -> dict | None:
     """A chat as a panel opens it, or None when there is no such chat. From a thread."""
     from . import runtime
 
-    general = runtime.memory.ensure_general()
-    chat = chat or general
-    if not runtime.chat_is_there(chat):
+    general = _general()
+    if not chat or not runtime.chat_is_there(chat):
         return None
     row = runtime.memory.chat(chat) or {}
     if row.get("draft"):
@@ -397,19 +381,15 @@ def plain_for_old_panel(content: str, rec: dict) -> str:
 
 
 def _general() -> str:
-    from . import runtime
+    """"": there is no General since 17 December 2026 (`conversations.GENERAL`), and the wire says so."""
+    return ""
 
-    return runtime.memory.ensure_general()
 
+def fresh_chat() -> str:
+    """A new chat, as a panel's own. From a thread."""
+    from . import conversations
 
-def fork_of_general() -> str:
-    """A new fork off General, as a panel's own chat: never a turn in General itself. From a thread.
-
-    General with nothing in it yet has nothing to carry, and a fork of nothing is a new chat (`forks.make`)."""
-    from . import forks, runtime
-
-    general = runtime.memory.ensure_general()
-    return forks.make(general) or runtime.memory.new_chat()
+    return conversations.fresh()
 
 
 def _sessions() -> dict:
@@ -432,19 +412,18 @@ def _keep_sessions(all_: dict) -> None:
 
 def session_chat(device_id: str, now: float | None = None) -> tuple[str, bool]:
     """The chat an old panel (0.1.x, which knows no chats) writes in, and whether it was made now: its
-    session's fork off General while that is still there and the panel was not quiet for `SESSION_QUIET`,
-    else a new fork off General. From a thread."""
+    session's chat while that is still there and the panel was not quiet for `SESSION_QUIET`, else a new
+    chat. From a thread."""
     from . import runtime
 
     now = time.time() if now is None else now
     all_ = _sessions()
     had = all_.get(device_id) if isinstance(all_.get(device_id), dict) else None
-    general = runtime.memory.ensure_general()
-    if (had and had.get("chat") and had["chat"] != general and now - float(had.get("at") or 0) < SESSION_QUIET
+    if (had and had.get("chat") and now - float(had.get("at") or 0) < SESSION_QUIET
             and runtime.chat_is_there(had["chat"])):
         chat, made = had["chat"], False
     else:
-        chat, made = fork_of_general(), True
+        chat, made = fresh_chat(), True
     all_ = {k: v for k, v in all_.items() if isinstance(v, dict) and now - float(v.get("at") or 0) < 30 * 86400}
     all_[device_id] = {"chat": chat, "at": now}
     _keep_sessions(all_)
@@ -452,7 +431,7 @@ def session_chat(device_id: str, now: float | None = None) -> tuple[str, bool]:
 
 
 async def _made(rec: dict, chat: str) -> None:
-    """A fork off General was made for a panel: on every screen's list of chats, and counted as a fork."""
+    """A chat was made for a panel: on every screen's list of chats, and counted as one started there."""
     from . import events, runtime
     from .tenancy import Identity
 
@@ -463,13 +442,13 @@ async def _made(rec: dict, chat: str) -> None:
 
 
 async def ask_in(rec: dict, chat: str, words: str, content: str):
-    """The person's words from the panel as a turn of `chat` (never General), on every screen showing it.
+    """The person's words from the panel as a turn of `chat`, on every screen showing it.
     Returns the turn that answers it: a new one, or the one already running there that took the words."""
     from . import events, runtime, thoughts
     from .tenancy import SPEAKER, Identity
 
-    if chat == await asyncio.to_thread(_general):
-        raise ValueError("a side-panel message aimed at General")
+    if not chat:
+        raise ValueError("a side-panel message aimed at no chat")
     who = Identity(user_id=rec["user_id"], org_id=rec["org_id"])
     events.emit("chat.message_sent", who=who, actor="person", source="browser", chat_id=chat,
                 object_type="chat", object_id=chat, count=len(words),
@@ -505,11 +484,8 @@ async def on_say(rec: dict, frame: dict) -> None:
     asked = str(frame.get("chat") or "")[:200]
     new = asked in ("", "new")
     if new:
-        chat = await asyncio.to_thread(fork_of_general)
+        chat = await asyncio.to_thread(fresh_chat)
         await _made(rec, chat)
-    elif asked == await asyncio.to_thread(_general):
-        await _send(rec, {"type": "chat_said", "id": ident, "ok": False, "chat": asked, "why": GENERAL_REFUSED})
-        return
     elif await asyncio.to_thread(runtime.chat_is_there, asked):
         chat = asked
     else:
@@ -613,5 +589,5 @@ def register() -> None:
     device_socket.on_event("tab_pairs", on_tab_pairs)
 
 
-__all__ = ["ask_in", "chat_id_in", "fork_of_general", "forward", "pairs_of", "recent", "register", "session_chat",
+__all__ = ["ask_in", "chat_id_in", "fresh_chat", "forward", "pairs_of", "recent", "register", "session_chat",
            "snapshot", "unpair", "watching"]

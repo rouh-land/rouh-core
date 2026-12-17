@@ -10,14 +10,16 @@ its place, General Chat (`threadName` in rouh/static/app/runs.js); the panel now
 
 These hold it, on throwaway chats of the check's own database:
 
-- a fork of General, with General titled by the model, is written down as General's, and the strip
-  under its title and the tree in its panel both say General Chat and never General's title;
+- there is no General since 17 December 2026: a new chat is a chat of the list on its own, no chat is
+  answered on General's model but the long chat that was General, and a fork of that chat is an ordinary
+  fork named by its title;
 - a fork of a plain chat names that chat by its own title, and a fork of that fork names both,
   nearest first in the strip and in order in the tree.
 """
 from __future__ import annotations
 
 import json
+import threading
 import time
 
 from . import check, expect
@@ -32,42 +34,35 @@ def _say(chat_id: str, *lines: str) -> None:
                                          content=text if mine else json.dumps([{"type": "text", "text": text}]))
 
 
-def _general_titled(title: str) -> str:
-    from rouh import conversations
+@check("fork_names", "there is no General",
+       "a new chat stands on its own, nothing but the old General answers on its model, a fork of the old "
+       "General is an ordinary fork named by its title, and with no chat open Rouh opens a new one",
+       needs_db=True)
+def no_general() -> None:
+    from rouh import chatkinds, conversations, forks, reading
+    from rouh.memory import Memory
 
-    general = conversations.GENERAL
-    conversations.ensure_chat(general)
-    _say(general, "Why did the deploy service restart twice?", "It was the health check timing out.")
-    conversations.rename(general, title)
-    return general
-
-
-@check("fork_names", "a fork of General says it came off General",
-       "a fork of General is a chat of its own that carries General and answers on its model, and its "
-       "strip and its panel's tree say General Chat, never the title the model last gave General", needs_db=True)
-def fork_of_general() -> None:
-    from rouh import conversations, forks, reading
-
-    general = _general_titled("🚀 Deploy service restart issue")
-    expect((conversations.store().get_chat(general).title or "").endswith("Deploy service restart issue"),
-           "General could not be given a title for the check")
-    fork = forks.make(general)
-    expect(fork, "General could not be forked")
-    # A fork of General is a chat of its own at the top of the list of chats (Petar, 17 December 2026:
-    # "Make each of the forks of the general chat a root level chat"), still carrying General and on its model.
-    expect(forks.parent_of(fork) == "", f"the fork is still laid out under {forks.parent_of(fork)!r}")
-    expect([p for p, _ in forks.carried_chain(fork)] == [general], "the fork does not carry General")
-    from rouh import chatkinds
-    expect(chatkinds.of_general(fork), "the fork no longer answers on General's model")
-    expect(not [c for c in forks.children(general) if c.get("id") == fork or c.get("chat_id") == fork],
-           "General still marks the fork it no longer holds")
+    fresh = conversations.fresh()
+    expect(forks.parent_of(fresh) == "" and not forks.carried_chain(fresh),
+           "a new chat still hangs off something")
+    expect(not chatkinds.of_general(fresh), "a new chat answers on General's model")
+    earlier = conversations.GENERAL
+    conversations.ensure_chat(earlier)
+    _say(earlier, "Why did the deploy service restart twice?", "It was the health check timing out.")
+    conversations.rename(earlier, "🗂️ Earlier messages")
+    fork = forks.make(earlier)
+    expect(fork and forks.parent_of(fork) == earlier, "the old General could not be forked as any chat is")
+    expect(not chatkinds.of_general(fork), "a fork of the old General still answers on its model")
     said = reading.strip(fork)
-    expect("General Chat" in said, f"the strip does not name General: {said!r}")
-    expect("Deploy service" not in said, f"the strip names General by its title: {said!r}")
-    rows = reading.tree(reading.items(fork)[1])
-    expect(rows and rows[0]["id"] == general, f"the tree does not start at General: {rows!r}")
-    expect("General Chat" in rows[0]["label"] and "Deploy service" not in rows[0]["label"],
-           f"the tree names General {rows[0]['label']!r}")
+    expect("Earlier messages" in said and "General" not in said, f"the strip names it {said!r}")
+    stand = conversations.standing("check", "🧪 Standing")
+    expect(conversations.standing("check", "🧪 Standing") == stand, "a standing chat is made twice")
+    mem = object.__new__(Memory)    # never Memory(): its first start folds a database's old sessions together
+    mem._lock = threading.Lock()
+    mem._set_state("active_chat", "gone-" + fresh)
+    opened = mem.active_chat()
+    expect(opened != earlier and conversations.draft(opened) is not None,
+           f"with no chat open Rouh opened {opened!r}, not a new chat")
 
 
 @check("fork_names", "a fork of a chat names that chat, and a fork of a fork names both",

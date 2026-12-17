@@ -13,14 +13,19 @@
  * how many sub-chats it has at the far right. Nothing of its messages: the line that said how the last one
  * began is gone (Petar, 17 December 2026: "Does not give me any meaningful information"). A chat with
  * sub-chats has a chevron on its bar: the bar folds and unfolds them, as a notice's strip does, and the
- * rest of the card opens the chat. Unfolded, the sub-chats are the same cards, a step in. General is named
- * General.
+ * rest of the card opens the chat. Unfolded, the sub-chats are the same cards, a step in, oldest first.
+ * There is no General (`conversations.GENERAL`): what was said in it is a chat like the others.
+ *
+ * The list reads as a conversation does: the oldest chat at the top, the newest at the bottom right above
+ * the box, and it opens scrolled to the bottom (Petar, 17 December 2026). A chat written in again moves to
+ * the bottom; one the box starts is the last row.
  *
  * Read from `GET /api/chathome` (`rouh/chathome.py`) while the list is on the screen, and again when the
  * chats change (`rouh:chats`, from `applyChats`), never in the background (`rouh/background_guard.py`).
- * One read is the 50 chats at the top with all their sub-chats; the next 50 come as the person scrolls to
- * the end, or presses "More chats" there (Petar, the same day: "we shouldn't list all chats. Load 50 root
- * level chats. And their children"). Search finds every chat, loaded or not.
+ * One read is the 50 newest chats with all their sub-chats; the 50 before them come as the person scrolls
+ * up to the top, or presses "Older chats" there, and the list stays where it was while they are put above
+ * (Petar, the same day: "we shouldn't list all chats. Load 50 root level chats. And their children").
+ * Search finds every chat, loaded or not.
  * Opening any chat, here or anywhere else, puts the list away (`rouh:chat-opened`); "‹ Chats" at a chat's
  * head (`#chatsBack`) brings it back.
  */
@@ -29,17 +34,20 @@ import { shared } from 'app/shared.js';
 import { narrow, setPane } from 'app/controls.js';
 import { CHATS, chatShow, hintPut } from 'app/chats.js';
 import { findShow } from 'app/search.js';
+import { addrTitle } from 'app/address.js';
 
 var CH_WORDS = { working: 'working', needs: 'needs you', done: 'done' };
 
 /** How many chats at the top one read brings (`chathome.PAGE`). */
 var CH_PAGE = 50;
 
-/** `want` is how many chats at the top the list shows, which grows by a page each time the person comes to
-    its end; `more` whether a read is bringing the next page.
-    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null }} */
+/** `want` is how many of the newest chats the list shows, which grows by a page each time the person comes
+    to its top; `more` whether a read is bringing the page before; `low` how far the list was from its
+    bottom before it was drawn again, so it stays where the person had it (0 opens it at the bottom).
+    `stick` holds it at the bottom until it has been drawn on the screen once after being opened.
+    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null, low: number, stick: boolean }} */
 var CH = { data: null, asked: false, again: false, timer: null, open: {}, on: false, from: '', want: CH_PAGE,
-  more: false, seen: null };
+  more: false, seen: null, low: 0, stick: true };
 
 /** @param {number} secs */
 function chSpan(secs) {
@@ -83,7 +91,7 @@ function chAsk() {
     });
 }
 
-/** The next page of chats, after the last one the list has, put at its end. */
+/** The page of chats before the oldest one the list has, put above it. */
 function chMore() {
   var d = CH.data;
   if (!CH.on || CH.more || !d || !d.more || !d.after) return;
@@ -114,8 +122,8 @@ function chRoots(rows) {
   return n;
 }
 
-/** The end of the list: "More chats" while there are more, which comes by itself as it scrolls into view;
-    "Loading more chats…" while they come. */
+/** The top of the list: "Older chats" while there are more, which come by itself as it scrolls into view;
+    "Loading older chats…" while they come. */
 function chMoreFoot() {
   var list = $('chomeList');
   if (!list) return;
@@ -129,16 +137,17 @@ function chMoreFoot() {
     b.id = 'chomeMore';
     b.addEventListener('click', chMore);
     foot.appendChild(b);
-    list.appendChild(foot);
+    list.insertBefore(foot, list.firstChild);
     if (!CH.seen && 'IntersectionObserver' in window) {
       CH.seen = new IntersectionObserver(function (seen) {
-        if (seen.some(function (e) { return e.isIntersecting; })) chMore();
-      }, { rootMargin: '0px 0px 600px 0px' });
+        // Not while the list is being opened at its bottom: only once the person has scrolled up to it.
+        if (seen.some(function (e) { return e.isIntersecting; }) && !CH.stick) chMore();
+      }, { rootMargin: '600px 0px 0px 0px' });
     }
     if (CH.seen) { CH.seen.disconnect(); CH.seen.observe(foot); }
   }
   var btn = /** @type {HTMLButtonElement} */ (foot.querySelector('.chm-more'));
-  btn.textContent = CH.more ? 'Loading more chats…' : 'More chats';
+  btn.textContent = CH.more ? 'Loading older chats…' : 'Older chats';
   btn.disabled = CH.more;
 }
 
@@ -160,7 +169,7 @@ function chFiled(c) {
   return ((num ? num + ' ' : '') + (c.task_title || '')).trim() || 'a task';
 }
 
-/** The colour of a chat's bar, as a task's mark draws it (`taskMark`, app/chats.js): a name of the
+/** The colour of a chat's bar, as a task's mark has always drawn it: a name of the
     palette or a hex; '' for none. @param {string} cc */
 function chColour(cc) {
   if (!cc) return '';
@@ -174,24 +183,23 @@ function chColour(cc) {
     right. The bar and its chevron fold and unfold, as a notice's strip does; the rest of the card opens
     the chat.
     A sub-chat filed in nothing of its own is in its parent's task, and says that one.
-    @param {any} c @param {number} depth @param {number} subs @param {any} [up] its parent */
-function chRow(c, depth, subs, up) {
+    @param {any} c @param {number} depth @param {number} subs @param {any} [up] its parent
+    @param {() => void} [open] what pressing it does, if not opening the chat here */
+function chRow(c, depth, subs, up, open) {
   var card = el('div', 'chm-card' + (depth ? ' chm-sub' : ''));
   card.setAttribute('role', 'listitem');
   card.setAttribute('data-chat', c.id);
   if (depth) card.style.setProperty('--depth', String(Math.min(depth, 3)));
   var cc = chColour(String(c.color || ''));
   if (cc) card.style.setProperty('--cc', cc);
-  // The chat every Rouh begins with is General, whatever it was titled (Petar: "That must be the general
-  // chat, but it is not labeled so").
-  var title = c.general ? 'General' : (c.title || 'New chat');
-  var open = !!CH.open[c.id];
+  var title = c.title || 'New chat';
+  var unfolded = !!CH.open[c.id];
   var side;
   if (subs) {
     side = el('button', 'chm-side');
     side.type = 'button';
-    side.setAttribute('aria-expanded', open ? 'true' : 'false');
-    var says = (open ? 'Fold the ' : 'Show the ') + subs + (subs === 1 ? ' sub-chat of ' : ' sub-chats of ') + title;
+    side.setAttribute('aria-expanded', unfolded ? 'true' : 'false');
+    var says = (unfolded ? 'Fold the ' : 'Show the ') + subs + (subs === 1 ? ' sub-chat of ' : ' sub-chats of ') + title;
     side.setAttribute('aria-label', says);
     side.title = says;
     var chev = el('span', 'chm-chev');
@@ -225,7 +233,7 @@ function chRow(c, depth, subs, up) {
     var tag = el('span', 'chm-tag', '📁 ' + filed);
     tag.title = 'Filed in task ' + filed;
     line.appendChild(tag);
-  } else if (!c.general) {
+  } else {
     var loose = el('span', 'chm-tag chm-loose', 'not filed');
     loose.title = 'Not filed in any task. File it from the chat\'s menu, or Rouh files it when it belongs to one.';
     line.appendChild(loose);
@@ -237,14 +245,36 @@ function chRow(c, depth, subs, up) {
   }
   if (subs) line.appendChild(el('span', 'chm-count', subs + (subs === 1 ? ' sub-chat' : ' sub-chats')));
   b.appendChild(line);
-  b.addEventListener('click', function () { chOpen(c.id); });
+  b.addEventListener('click', function () { if (open) open(); else chOpen(c.id); });
   card.appendChild(b);
   return card;
+}
+
+/** What scrolls the list: the chat column's body, which holds it. */
+function chScroller() {
+  var list = $('chomeList');
+  return /** @type {HTMLElement | null} */ (list && list.parentElement);
+}
+
+/** How far the list is from its bottom now. */
+function chLow() {
+  var s = chScroller();
+  return s ? Math.max(0, s.scrollHeight - s.scrollTop - s.clientHeight) : 0;
+}
+
+/** Back where it was, as far from the bottom as before it was drawn: chats put above leave it in place. */
+function chKeep() {
+  var s = chScroller();
+  if (!s || !CH.on) return;
+  s.scrollTop = Math.max(0, s.scrollHeight - s.clientHeight - CH.low);
+  if (s.clientHeight > 0) CH.stick = false;
 }
 
 function chPaint() {
   var d = CH.data, list = $('chomeList');
   if (!d || !list) return;
+  if (CH.stick || !CH.on) CH.low = 0;
+  else if (list.childElementCount) CH.low = chLow();
   var rows = d.chats || [], kids = /** @type {Record<string, any[]>} */ ({}), ids = {};
   rows.forEach(function (/** @type {any} */ c) { ids[c.id] = true; });
   rows.forEach(function (/** @type {any} */ c) {
@@ -263,7 +293,12 @@ function chPaint() {
     var through = (chFiled(c) || !up) ? c : up;
     if (mine.length && CH.open[c.id]) mine.forEach(function (k) { put(into, k, depth + 1, seen, through); });
   }
-  rows.forEach(function (/** @type {any} */ c) {
+  // Sub-chats oldest first, top to bottom.
+  Object.keys(kids).forEach(function (k) {
+    kids[k].sort(function (a, b) { return (a.created_at || 0) - (b.created_at || 0); });
+  });
+  // The read is newest first; the list is oldest at the top, newest at the bottom.
+  rows.slice().reverse().forEach(function (/** @type {any} */ c) {
     if (c.parent && ids[c.parent]) return;
     var group = el('div', 'chm-group');
     put(group, c, 0, {});
@@ -273,10 +308,22 @@ function chPaint() {
   if (!rows.length) {
     var none = el('div', 'chm-empty');
     none.appendChild(el('p', 'chm-empty-head', 'No chats yet'));
-    none.appendChild(el('p', '', 'Type below to start one. Every chat is still Rouh, and it remembers the others.'));
+    none.appendChild(el('p', '', 'Type below to start one. Rouh names it, and every chat remembers the others.'));
     list.appendChild(none);
   }
+  chKeep();
 }
+
+/** A chat as a card of the list, to stand for it somewhere else: a sub-chat's mark in its parent's
+    conversation (`forkMark`, app/chats.js; Petar, 17 December 2026: "Relayout it nicely, you have a model -
+    the new chats page"). The same card, with nothing it holds folded in it; pressing it opens the chat, or
+    does `open`. @param {any} c @param {any} [up] the chat it is under @param {() => void} [open] */
+function chCard(c, up, open) {
+  var card = chRow(c, 0, 0, up, open);
+  card.removeAttribute('role');
+  return card;
+}
+shared.chCard = chCard;
 
 /** @param {string} id */
 function chOpen(id) {
@@ -297,7 +344,10 @@ function chShow(boot) {
   CH.from = CHATS && CHATS.active ? String(CHATS.active) : '';
   if (!CH.on) {
     CH.on = true;
+    CH.stick = true;   // it opens at its bottom, on the newest
+    if (CH.data) chPaint();
     document.documentElement.classList.add('chats-list');
+    document.title = addrTitle();
     chBox(true);
   }
   // On a phone the list is the chat side's, so that side is the one shown; a page opening at the front
@@ -315,9 +365,10 @@ function chShow(boot) {
       };
       window.addEventListener('pointerdown', moved, true);
       window.addEventListener('keydown', moved, true);
-      setTimeout(function () { if (CH.on && narrow()) setPane('chat'); }, 0);
+      setTimeout(function () { if (CH.on && narrow()) { setPane('chat'); chKeep(); } }, 0);
     }
   }
+  requestAnimationFrame(chKeep);
   chAsk();
 }
 
@@ -325,6 +376,7 @@ function chHide() {
   if (!CH.on) return;
   CH.on = false;
   document.documentElement.classList.remove('chats-list');
+  document.title = addrTitle();
   chBox(false);
 }
 
@@ -359,10 +411,12 @@ function chHide() {
   var talk = $('micBtn');
   if (talk) talk.addEventListener('click', function () { chHide(); }, true);
   document.addEventListener('rouh:chats', chSoon);
+  // Whatever opened General opens Chats now (`openGeneral`, app/runs.js).
+  document.addEventListener('rouh:chats-show', function () { chShow(); });
   // A page opened at the front door opens on Chats; a chat's or a page's own address opens that.
   if (chFrontDoor()) chShow(true);
   // Kept fresh while it is on the screen: jobs' minutes move.
   setInterval(function () { if (CH.on && !document.hidden) chAsk(); }, 60000);
 }());
 
-export { chHide, chShow };
+export { chCard, chHide, chShow };

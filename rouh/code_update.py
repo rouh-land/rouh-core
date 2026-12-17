@@ -838,7 +838,7 @@ async def update(who, *, by: str = "a press") -> dict:
         raise Refused(reason)
     run = await start_run(rel, by, who=who)
     return {"said": f"Updating to {label(rel['commit'], rel)}, in the run {run}. It takes a few minutes; "
-                    "Rouh starts again on each change it takes, and says in General how it went.",
+                    "Rouh starts again on each change it takes, and says in its Rouh updates chat how it went.",
             "release": rel["commit"], "run": run}
 
 
@@ -1085,7 +1085,7 @@ async def finish_run(s: dict, args: dict) -> str:
                 "evolution_failure": outcome != "updated"}
     _change(last={**last, "run": run["id"], "told": False})
     await tell()
-    return "Kept. Rouh says it in General, with a link to this run. You can end now."
+    return "Kept. Rouh says it in its Rouh updates chat, with a link to this run. You can end now."
 
 
 async def act(job: str, action: str, args: dict) -> dict:
@@ -1102,7 +1102,7 @@ async def act(job: str, action: str, args: dict) -> dict:
         if action == "done" and done.get("by_rouh") and done.get("outcome") in ("updated", "stopped"):
             # Rouh wrote the finished update down a moment before its run said so (`check_run`).
             return {"ok": True, "text": "Kept. Rouh had already written this update down as "
-                                        f"{done['outcome']}, and says it in General. You can end now."}
+                                        f"{done['outcome']}, and says it in its Rouh updates chat. You can end now."}
         return {"ok": False, "text": "This update has already been said to be over."}
     if not run.get("done"):
         _change(run={**run, "tool_at": time.time()})
@@ -1463,7 +1463,9 @@ async def tell() -> None:
         text += f" [The update's run, step by step]({run_url(last['run'])})."
     if _say is not None:
         with contextlib.suppress(Exception):
-            await _say(conversations.GENERAL, text)
+            # Said in the standing chat for Rouh's own updates: it was General until 17 December 2026.
+            chat = await asyncio.to_thread(conversations.standing, "updates", "\N{CLOCKWISE DOWNWARDS AND UPWARDS OPEN CIRCLE ARROWS} Rouh updates")
+            await _say(chat, text)
     if not last.get("ok"):
         with contextlib.suppress(Exception):
             await notices.notify(title="Rouh did not update itself", body=text[:900],

@@ -128,7 +128,7 @@ def _row(r: dict) -> dict:
     if conversations.is_untitled(title):
         title = ""
     return {"id": r["id"], "title": title or conversations.UNTITLED, "updated_at": r["last_activity"],
-            "created_at": r["created_at"], "parent": "", "general": r["id"] == conversations.GENERAL}
+            "created_at": r["created_at"], "parent": ""}
 
 
 def _roots(limit: int, after: tuple[float, str] | None, hidden: set[str], laid: set[str]) -> tuple[list[dict], bool]:
@@ -247,7 +247,6 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
         log.exception("the sub-chats could not be read for the home")
         subs = []
     rows = top + subs
-    ids = [r["id"] for r in rows]
     try:
         _filed(rows)
     except Exception:  # noqa: BLE001
@@ -257,17 +256,29 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
             r.setdefault("number", None)
             r.setdefault("task_title", "")
             r.setdefault("color", "")
+    now = _stated(who, rows)
+    last = top[-1] if top else None
+    # There is no General since 17 December 2026 (`conversations.GENERAL`): "" says so to the page.
+    return {"chats": rows, "general": "", "now": now, "more": more,
+            "after": f"{last['updated_at']!r} {last['id']}" if (more and last) else ""}
+
+
+def _stated(who, rows: list[dict]) -> float:
+    """Each row's jobs and state, "needs" (a job or a decision waits on the person), "working", "done" (a
+    job finished in the last `DONE_FOR`) or "". `who` None reads no decisions, only the jobs. The time now."""
+    ids = [r["id"] for r in rows]
     try:
         jobs, waiting_runs = _jobs(set(ids))
     except Exception:  # noqa: BLE001
         log.exception("the jobs could not be read for the home")
         jobs, waiting_runs = {}, []
     chat_of_run = {w["run"]: w["chat"] for w in waiting_runs}
-    try:
-        decided, _count = _decisions(who, chat_of_run)
-    except Exception:  # noqa: BLE001
-        log.exception("the decisions could not be read for the home")
-        decided = []
+    decided = []
+    if who is not None:
+        try:
+            decided, _count = _decisions(who, chat_of_run)
+        except Exception:  # noqa: BLE001
+            log.exception("the decisions could not be read for the home")
     # A job's question is a decision as well (`decision_desk`): it is named once.
     asked = {d["run"] for d in decided if d.get("run")}
     waits = {w["chat"] for w in waiting_runs if w["run"] not in asked and w["chat"]}
@@ -284,9 +295,24 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
             r["state"] = "done"
         else:
             r["state"] = ""
-    last = top[-1] if top else None
-    return {"chats": rows, "general": conversations.GENERAL, "now": now, "more": more,
-            "after": f"{last['updated_at']!r} {last['id']}" if (more and last) else ""}
+    return now
 
 
-__all__ = ["read"]
+def faces(rows: list[dict]) -> None:
+    """What a Chats card draws, put on rows that name a chat by `id`: its task, colour, jobs and state, as
+    the list has them. For the sub-chat cards in a conversation (`forks.children`), which are the same
+    cards (Petar, 17 December 2026: "you have a model - the new chats page"). A row with a `parent` in the
+    same list takes its colour when it has none."""
+    if not rows:
+        return
+    try:
+        _filed(rows)
+    except Exception:  # noqa: BLE001
+        log.exception("the tasks and colours of the sub-chats could not be read")
+    try:
+        _stated(None, rows)
+    except Exception:  # noqa: BLE001
+        log.exception("the state of the sub-chats could not be read")
+
+
+__all__ = ["faces", "read"]

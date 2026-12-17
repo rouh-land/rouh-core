@@ -48,7 +48,7 @@ import { attUploading, drawAttachments } from 'app/attachments.js';
 
 var CHATS = { list: [], folders: [], active: null,
               // Which of them is the thread that is always there.
-              general: 'conversation',
+              general: '',   // there is no General since 17 December 2026 (`conversations.GENERAL`)
               // The threads being answered this instant. A turn belongs to
               // the thread it was asked in and goes on there after the
               // person has walked off to another one, so the rail says which
@@ -907,8 +907,8 @@ function applyChats(m) {
   // which is in none. The list is still drawn from this message; which of
   // its rows is open is the one thing not taken from it (see 10g).
   if (m.active_chat && !ADDR.front) CHATS.active = m.active_chat;
+  if (m.general !== undefined) CHATS.general = String(m.general || '');
   if (m.general) {
-    CHATS.general = m.general;
     // Rouh's row in the sidebar is a link to it (`linkTo`), from now on.
     if ($('generalRow')) linkFresh($('generalRow'));
   }
@@ -2021,8 +2021,6 @@ function forkLook(chat) {
     for (var k = 0; k < marks.length; k++) {
       var open = forkIds().indexOf(marks[k].getAttribute('data-fork')) >= 0;
       marks[k].classList.toggle('is-open', open);
-      var state = marks[k].querySelector('.fork-mark-state');
-      if (state) state.textContent = open ? 'On the right' : 'Open it';
     }
     var box = /** @type {HTMLTextAreaElement|null} */ (look.querySelector('textarea[data-was="input"]'));
     if (box) box.value = kept.typed || '';
@@ -2706,7 +2704,7 @@ function forkMarksDraw() {
 /* The signpost at the top of a chat that came off another: "← From your conversation on Tuesday 15
    December", a link back to the chat it left, open at that point. Petar, 16 December 2026: a chat moved
    or forked by Rouh on its own (a Clockwork question, a chat made a task) must say where it came from,
-   as the place it left says where it went (`forkMark`, "Continued in"). From the chat's own row,
+   as the place it left says where it went (`forkMark`). From the chat's own row,
    `came_from` (`forks.came_off`). Drawn once, above the first message drawn; above older messages still
    to be read, it waits until they are.
    @param {HTMLElement} t */
@@ -2728,68 +2726,59 @@ function cameFromDraw(t) {
         { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
     } catch (err) { day = ''; }
   }
-  line.appendChild(document.createTextNode(from.general ? 'From your conversation'
-    : 'From ' + String(from.name || 'a chat')));
+  line.appendChild(document.createTextNode('From ' + String(from.name || 'a chat')));
   var go = linkTo(el('a', 'came-from-go', day ? ' on ' + day : ''), addrOf('chat', from.id));
-  if (!day) go.textContent = from.general ? ' in General' : ', open it';
+  if (!day) go.textContent = ', open it';
   go.addEventListener('click', function (e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
     openChat(from.id);
   });
   line.appendChild(go);
-  line.title = 'Where this conversation started: ' + (from.general ? 'General' : String(from.name || 'a chat'))
+  line.title = 'Where this conversation started: ' + String(from.name || 'a chat')
     + '. Press to go back there.';
   var first = t.querySelector('.turn');
   if (first) t.insertBefore(line, first);
   else t.insertBefore(line, t.firstChild);
 }
 
-/* One mark: a short line saying it is a fork, and under it the whole of
-   what was asked in it. Petar, 26 September 2026 (fr_a3aadda7007c): "I
-   would like to see the full original message, not just the first few
-   words of a summary" - the fork's title, which is the model's summary of
-   it. The message it came off is the one just above; the mark is what
-   split from it, and the whole mark is the press that opens the fork.
+/* One mark: the sub-chat as a card of the Chats list, under the message it
+   came off; the whole card is the press that opens it.
 
    A fork that became a task is cut from this chat (`forks.cut`,
    fr_3702d01d197d): it is that task's own chat now, so its mark names the
    task and opens it, with its page, rather than laying the chat out beside
    this one. */
 function forkMark(mk) {
-  if (mk.task) return taskMark(mk);
-  if (mk.detached) return detachedMark(mk);
   // On the right is this tab's strip, which is the only strip there is.
   var open = forkIds().indexOf(mk.id) >= 0;
-  var line = el('div', 'fork-mark' + (open ? ' is-open' : ''));
+  var line = el('div', 'fork-mark' + (open ? ' is-open' : '') + (mk.task ? ' is-task' : '')
+    + (mk.detached ? ' is-detached' : ''));
   line.setAttribute('data-fork', mk.id);
-  // A link to the fork's own address, so it opens in a tab of its own too.
-  var go = linkTo(el('a', 'fork-mark-go'), addrOf('chat', mk.id));
-  var head = el('span', 'fork-mark-head');
-  head.appendChild(forkIcon(14));
-  // The branch and the fork's own title, whole. Petar, 29 October 2026
-  // (fr_b4f079029d4a): "keep the sign of fork but then have the title of the
-  // chat instead of the word FORK". A fork whose title is not written yet
-  // says Fork until it is, and a renamed one its new name: the marks come
-  // again with every change to a chat, and are drawn again when they differ.
+  // A card of the Chats list, the very same (`chCard`, app/chathome.js). Petar, 17 December 2026, of the old
+  // "Continued in sub-chat ... · 2 messages · Open it" with its name a word a line on a phone: "Remove 'open
+  // it' and remove 'continued' ... Relayout it nicely, you have a model - the new chats page." Its bar in
+  // its colour, its name on one line with its state or time, its task or "not filed"; nothing of what was
+  // said in it, which stays in the tooltip.
+  var task = mk.task || null;
   var titled = !!mk.titled && !!String(mk.title || '').trim();
-  var title = titled ? String(mk.title).trim() : 'New chat';
-  // "Continued in" before the name: the conversation went on over there (Petar, 16 December 2026).
-  if (titled) head.appendChild(el('span', 'fork-mark-lead', 'Continued in sub-chat'));
-  head.appendChild(el('span', 'fork-mark-word' + (titled ? ' is-named' : ''), titled ? title : 'Sub-chat'));
-  var n = Number(mk.messages) || 0;
-  head.appendChild(el('span', 'fork-mark-count', n + (n === 1 ? ' message' : ' messages')));
-  head.appendChild(el('span', 'fork-mark-state', open ? 'On the right' : 'Open it'));
-  go.appendChild(head);
-  // Nothing of what was said in it under the head: the head is the whole mark.
-  // Petar, 5 December 2026: "the main chat after summarizing the fork should
-  // not include content. It always has the title, icon and color and task
-  // number". What was asked stays in the tooltip.
+  var name = titled ? String(mk.title).trim()
+    : task ? (task.name || (task.number != null ? 'Task ' + task.number : 'Task')) : 'New chat';
+  var c = { id: mk.id, title: name, state: mk.state || '', updated_at: mk.updated_at, jobs: mk.jobs || null,
+    color: mk.color || (task && task.color) || '',
+    task: mk.folder || (task && task.folder) || '',
+    number: mk.number != null ? mk.number : (task ? task.number : null),
+    task_title: mk.task_title || (task && task.name) || '' };
+  var up = { task: mk.up_folder || '', number: mk.up_number, task_title: mk.up_title || '' };
+  var go = function () { forkMarkOpen(mk); };
+  var card = shared.chCard ? shared.chCard(c, up, go) : el('button', 'chm-row', name);
+  if (!shared.chCard) card.addEventListener('click', go);
   var asked = String(mk.asked || '').trim();
-  go.title = (open ? 'Go to this fork, open on the right' : 'Open this fork again, on the right of this chat')
-    + ': ' + title + (asked && asked !== title ? '\n' + asked : '');
-  go.addEventListener('click', function () { forkMarkOpen(mk); });
-  line.appendChild(go);
+  var row = card.querySelector('.chm-row') || card;
+  row.setAttribute('title', (task ? 'A sub-chat from here, now the chat of ' + taskWords({ number: task.number, label: name })
+    : mk.detached ? 'A sub-chat from here, filed on its own now' : 'A sub-chat from here')
+    + '. Press to open it: ' + name + (asked && asked !== name ? '\n' + asked : ''));
+  line.appendChild(card);
   return line;
 }
 
@@ -2835,66 +2824,6 @@ function forksNamed(q) {
     out.push({ id: c.id, name: name, kind: i === 0 ? 'main' : 'fork', open: function () { stripTo(c.id); } });
   });
   return out;
-}
-
-/* A fork that was detached (Unlink, `detachAsk`): it is a chat of its own now, and
-   its mark says so and opens it as one, on its own. */
-function detachedMark(mk) {
-  var line = el('div', 'fork-mark is-detached');
-  line.setAttribute('data-fork', mk.id);
-  var go = linkTo(el('a', 'fork-mark-go'), addrOf('chat', mk.id));
-  var head = el('span', 'fork-mark-head');
-  head.appendChild(forkIcon(14));
-  head.appendChild(el('span', 'fork-mark-word', 'Detached'));
-  var n = Number(mk.messages) || 0;
-  head.appendChild(el('span', 'fork-mark-count', n + (n === 1 ? ' message' : ' messages')));
-  head.appendChild(el('span', 'fork-mark-state', 'Open the chat'));
-  // Its name in the head, and nothing of what was said in it (`forkMark`).
-  var title = mk.title || 'New chat';
-  head.insertBefore(el('span', 'fork-mark-word is-named', title), head.querySelector('.fork-mark-count'));
-  go.appendChild(head);
-  go.title = 'A sub-chat from here, filed on its own now. Press to open it: ' + title;
-  go.addEventListener('click', function () { forkMarkOpen(mk); });
-  line.appendChild(go);
-  return line;
-}
-
-function taskMark(mk) {
-  var task = mk.task;
-  var line = el('div', 'fork-mark is-task');
-  line.setAttribute('data-fork', mk.id);
-  var go = linkTo(el('a', 'fork-mark-go'), task.folder ? addrOf('task', task.folder) : '');
-  // The rail in the colour of the task's project: a name of the palette or a hex.
-  var cc = String(task.color || '');
-  if (cc) go.style.setProperty('--cc', /^#[0-9a-f]{6}$/i.test(cc) ? cc : 'var(--cat-' + cc + ')');
-  var head = el('span', 'fork-mark-head');
-  // The task's own icon, an emoji or a small picture (`rouh/taskicons.py`).
-  if (task.img || task.icon) {
-    var mark = el('span', 'fork-mark-icon');
-    mark.setAttribute('aria-hidden', 'true');
-    if (task.img) {
-      var img = /** @type {HTMLImageElement} */ (el('img'));
-      img.src = task.img;
-      img.alt = '';
-      mark.appendChild(img);
-    } else {
-      mark.textContent = task.icon;
-    }
-    head.appendChild(mark);
-  }
-  head.appendChild(el('span', 'fork-mark-lead', 'Continued in sub-chat'));
-  if (task.number != null) head.appendChild(el('span', 'fork-mark-num', String(task.number)));
-  var named = task.name || (task.number != null ? 'Task ' + task.number : 'Task');
-  head.appendChild(el('span', 'fork-mark-word', named));
-  head.appendChild(el('span', 'fork-mark-state', 'Open the task'));
-  // The task's icon, colour, number and name are the mark: nothing of what was
-  // said in it (`forkMark`).
-  go.appendChild(head);
-  go.title = 'Started ' + taskWords({ number: task.number, label: named })
-    + ' from here. Press to open it.';
-  go.addEventListener('click', function () { forkMarkOpen(mk); });
-  line.appendChild(go);
-  return line;
 }
 
 /* Fork, beside Send. Drawn in a chat that has something in it to fork, or

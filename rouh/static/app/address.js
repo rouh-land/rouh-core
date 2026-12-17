@@ -909,6 +909,9 @@ function addrName() {
    task; any other chat with something open is "Its name | Guide"; nothing open is the chat's name. */
 function addrTitle() {
   var place = addrName();
+  // Chats on the screen is what the tab names, not the chat behind it (trial 1687: "I'm on the chat list,
+  // but the tab says '🚆 Second sub-chat'").
+  if (document.documentElement.classList.contains('chats-list')) return place ? 'Chats | ' + place : 'Chats - Rouh';
   var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
   if (!chat) return place ? place + ' - Rouh' : 'Rouh';
   // A chat folded away beside a page is not in the address (`addrNow`), so
@@ -1522,15 +1525,20 @@ function addrEarly() {
 
    It is done here and not by the server, because the service worker keeps
    its copy of the page by asking `/` for it, and a redirect there would stop
-   it keeping one (`sw.js`). */
+   it keeping one (`sw.js`).
+
+   Since 17 December 2026 there is no General (`conversations.GENERAL`): an
+   address that names nothing is the front door again, which is Chats with its
+   New chat box (app/chathome.js), and the first thing said there starts a new
+   chat (`freshChatFirst`). Only `/?chat=<id>` is turned into that chat. */
 function frontDoorShut() {
   var found = /[?&]chat=([^&#]*)/.exec(location.search || '');
   var chat = '';
   if (found) {
     try { chat = decodeURIComponent(found[1]); } catch (err) { chat = found[1]; }
   }
-  // General's id, written out: `CHATS` may not be made yet when this runs.
-  var to = addrOf('chat', chat || 'conversation');
+  if (!chat) return null;
+  var to = addrOf('chat', chat);
   try { history.replaceState(null, '', to + location.hash); } catch (err) {}
   return addrRead(to, '');
 }
@@ -1602,9 +1610,8 @@ function addrSocketGone() {
   }
   if (!want) want = frontDoorShut();
   // The Guide opened as the page's own address - the root sends a person here until they say
-  // "Don't show this link" - opens beside General, the conversation on the left and the Guide on
-  // the canvas (Petar, 21 November 2026). General's id, written out, as `frontDoorShut` has it.
-  if (want && want.handholding !== undefined && !want.chat) want.chat = 'conversation';
+  // "Don't show this link" - opens beside Chats, the list on the left and the Guide on the canvas
+  // (app/chathome.js, `chFrontDoor`); it opened beside General until 17 December 2026.
   if (want && /^#./.test(location.hash || '')) want.hash = location.hash;
   ADDR.wanted = want;
   ADDR.front = !want;
@@ -1690,9 +1697,10 @@ bootWatch();
  * start. Every other address is untouched - `/task/…`, `/chat/…` and the
  * rest open exactly what they name, which is what they are for.
  *
- * Shut since 21 October 2026 (`frontDoorShut`): an address that names
- * nothing opens General, at `/chat/conversation`, and nothing below is
- * reached from an address any more.
+ * Shut from 21 October to 17 December 2026 (`frontDoorShut`), when an
+ * address that names nothing opened General. With General gone it is open
+ * again, and it is Chats: the list of chats with the New chat box under it
+ * (app/chathome.js).
  *
  * Three rules, and they are the whole of it.
  *
@@ -1798,5 +1806,5 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { addrFolder, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
+export { addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };

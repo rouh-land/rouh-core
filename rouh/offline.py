@@ -572,8 +572,6 @@ def pack_chats(who, page: int = 0) -> dict:
     it came off after (`fork_at`), which is how the Offline page shows what it carried."""
     from . import artifacts, conversations, runtime
 
-    from .memory import CONVERSATION as general
-
     now = time.time()
     every = _chat_ids(now)
     parents = {row.get("fork_of") for _c, row in every if row.get("fork_of")}
@@ -603,9 +601,6 @@ def pack_chats(who, page: int = 0) -> dict:
         if not said and not cards and not listed.get("fork_of") and chat_id not in parents:
             continue
         title = row.get("title") or ""
-        if chat_id == general:
-            # The thread that is always there is General, whatever its own title says.
-            title = "General" + (f" · {title}" if row.get("titled") else "")
         out.append({"id": chat_id, "title": title, "task": row.get("task") or "",
                     "number": row.get("number"), "updated": row.get("updated_at") or 0,
                     "fork_of": listed.get("fork_of") or "", "fork_at": listed.get("fork_at"),
@@ -1136,17 +1131,18 @@ async def _task(who, row) -> None:
 
 
 async def _note(who, row) -> None:
-    """A note recorded offline, given to Rouh as his own message in General.
+    """A note recorded offline, given to Rouh as his own message in a new chat of its own.
 
     A voice note is written out first, by the same ears that hear him on Telegram; if they
     cannot, the sound is attached and the message says it could not be heard.
     """
-    from . import attachments, runtime, uploads
+    from . import attachments, conversations, runtime, uploads
     from .tenancy import SPEAKER
 
     p = row.payload or {}
     text = str(p.get("text") or "").strip()
     records = []
+    chat = ""
     heard = ""
     audio = str(p.get("audio") or "")
     if audio:
@@ -1159,9 +1155,10 @@ async def _note(who, row) -> None:
         if runtime.ears.ready:
             with contextlib.suppress(Exception):
                 heard = (await runtime.ears.transcribe_file(sound, "voice-note.wav", "audio/wav")).strip()
-        general = await asyncio.to_thread(runtime.memory.ensure_general)
+        # An offline note is a chat of its own, which Rouh names: there is no General since 17 December 2026.
+        chat = await asyncio.to_thread(conversations.fresh)
         with contextlib.suppress(Exception):
-            records = [await asyncio.to_thread(runtime.files.save, general, "voice-note.wav", sound,
+            records = [await asyncio.to_thread(runtime.files.save, chat, "voice-note.wav", sound,
                                                content_type="audio/wav")]
     when = _when(who, row.made_at)
     where = row.device_name or row.device_kind or "a device"
@@ -1172,7 +1169,7 @@ async def _note(who, row) -> None:
     message = f"{kind} I made offline on {where}, {when}:\n\n{words}"
     if text and heard:
         message += f"\n\n{text}"
-    chat = await asyncio.to_thread(runtime.memory.ensure_general)
+    chat = chat or await asyncio.to_thread(conversations.fresh)
     content = attachments.stored_content(records, message) if records else message
     if records:
         with contextlib.suppress(Exception):
@@ -1186,7 +1183,7 @@ async def _note(who, row) -> None:
                                   heard="typed")
     finally:
         SPEAKER.reset(token)
-    await asyncio.to_thread(_finish, row, "done", "Given to Rouh in General.", chat=chat)
+    await asyncio.to_thread(_finish, row, "done", "Given to Rouh in a chat of its own.", chat=chat)
 
 
 # Clockwork, the goals and the quests: a change made on their pages offline, carried out through

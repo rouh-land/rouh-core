@@ -767,6 +767,11 @@ class Memory:
         """
         if self._state(FOLDED):
             return
+        # A Rouh with nothing said yet has nothing to fold, and makes no chat for it: there is no General to
+        # make since 17 December 2026 (`conversations.GENERAL`).
+        if not TranscriptMessage.objects.exists() and not LegacySession.objects.exists():
+            self._set_state(FOLDED, "1")
+            return
         now = time.time()
         with self._lock, transaction.atomic():
             first = LegacySession.objects.aggregate(first=Min("created_at"))["first"] or now
@@ -846,9 +851,7 @@ class Memory:
                 conversations.take_in_chat(
                     row["id"], title=row["title"], created_at=row["created_at"],
                     last_spoke=row["updated_at"], unread=bool(row["unread"]),
-                    # The one thread that is always there is loose and has to
-                    # stay, so it is pinned rather than left to the clock.
-                    pinned=row["id"] == CONVERSATION,
+                    pinned=False,
                     task=(row["task"] or ""), project_id=(row["folder_id"] or ""),
                     said=spoken)
             except Exception:
@@ -904,15 +907,17 @@ class Memory:
         opened and not yet talked about, or New chat pressed and nothing said
         yet (`conversations.open_draft`). A pointer at a chat that has been
         deleted, and a first run with nothing in the database at all, both come
-        back as the first chat, which is made here if it is not there.
+        back as a new chat not written down yet, which the page shows as Chats
+        with its New chat box: there is no General to fall back to since
+        17 December 2026 (`conversations.GENERAL`).
         """
         wanted = self._state(ACTIVE_CHAT)
         if wanted and (conversations.chat(wanted) is not None
                        or conversations.draft(wanted) is not None):
             return wanted
-        self.ensure_general()
-        self._set_state(ACTIVE_CHAT, CONVERSATION)
-        return CONVERSATION
+        made = conversations.open_draft()
+        self._set_state(ACTIVE_CHAT, made)
+        return made
 
     def set_active_chat(self, chat_id: str) -> str:
         """Make this the chat everything said next belongs to.
@@ -1048,27 +1053,6 @@ class Memory:
     def task_of(self, chat_id: str) -> str:
         """Which workspace task a chat is, as its folder, or an empty string."""
         return conversations.folder_of(chat_id)
-
-    def ensure_general(self) -> str:
-        """The thread that is always there, and its id.
-
-        Notifications, job results, loose talk, anything with no home yet. It
-        exists so the person is never made to file something before they can
-        say it, and it is the one conversation everything was folded into on
-        16 September, so a year of history is in it.
-
-        General is a *role* rather than a name written into the row. The rail
-        calls this thread General because of which thread it is, and the chat
-        keeps its own title, which the model still writes from what is said in
-        it. Writing the name into the row was tried first and was wrong: it
-        stops the automatic naming reaching this chat at all, and the automatic
-        naming is not this feature's to take away.
-
-        It is marked as kept, because it is the one thread that is always
-        there and the rail says so.
-        """
-        conversations.ensure_chat(CONVERSATION, pinned=True)
-        return CONVERSATION
 
     def move_chat(self, chat_id: str, folder_id: str | None) -> dict | None:
         """Into a project, or out of every project when `folder_id` is empty."""

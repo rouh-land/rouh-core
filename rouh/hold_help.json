@@ -365,7 +365,7 @@
   },
   "nav:rouh": {
    "name": "Rouh",
-   "say": "Opens General, your main chat with Rouh that is always there and can never be deleted. Type or speak to ask for anything; Rouh answers here and can start work, open pages and use your connected accounts.",
+   "say": "Opens Chats: every chat with Rouh, the newest at the bottom, and the box under them that starts a new chat. Type or speak to ask for anything; Rouh names the new chat, files it, and can start work, open pages and use your connected accounts.",
    "guide": [
     "talk",
     "chat-threads"
@@ -621,12 +621,12 @@
     "#deleteChatBtn"
    ],
    "name": "Delete",
-   "say": "Opens a dialog that names this chat and counts what would be deleted with it; nothing goes until you confirm. Afterwards you land in General, which itself can never be deleted.",
+   "say": "Opens a dialog that names this chat and counts what would be deleted with it; nothing goes until you confirm. Afterwards you are in a new, empty chat.",
    "guide": [
     "chat-threads"
    ],
    "first": {
-    "say": "Deletes this chat. A dialog first shows what goes with it, and asks you to confirm. General can never be deleted."
+    "say": "Deletes this chat. A dialog first shows what goes with it, and asks you to confirm."
    },
    "area": "chat",
    "where": "in a chat's own menu"
@@ -1021,12 +1021,12 @@
     ".chm-row"
    ],
    "name": "A chat",
-   "say": "Opens this chat where you left it. The card says whether Rouh is working, needs you or is done; the task it is filed in after the folder (or not filed) and how many sub-chats it has. The bar on its left is in the colour of its project.",
+   "say": "Opens this chat where you left it. The card says whether Rouh is working, needs you or is done; the task it is filed in after the folder (or not filed) and how many sub-chats it has. The bar on its left is in the colour of its project. In a conversation, the same card stands for a sub-chat that came off there.",
    "guide": [
     "chat-threads"
    ],
    "area": "chat",
-   "where": "in Chats",
+   "where": "in Chats, and in a conversation under the message a sub-chat came off",
    "first": {
     "say": "Opens this chat. Its row says where it is filed, and whether it is working, needs you or is done."
    },
@@ -1112,13 +1112,13 @@
    "at": [
     "#generalRow"
    ],
-   "name": "Chat",
-   "say": "Opens General, your main chat with Rouh that is always there and can never be deleted. A red dot on it means a new message arrived while you were elsewhere.",
+   "name": "Chats",
+   "say": "Opens Chats: every chat with Rouh, the newest at the bottom right above the box, and the box itself, which starts a new chat with whatever you type.",
    "guide": [
     "chat-threads"
    ],
    "first": {
-    "say": "Opens General, your main chat with Rouh that is always there. A red dot means something new is in it."
+    "say": "Opens Chats, the list of every chat, with the box that starts a new one."
    },
    "area": "chat",
    "where": "at the top of the chat list"
@@ -1174,7 +1174,7 @@
     "#incogClose"
    ],
    "name": "Close incognito chat",
-   "say": "Leaves the incognito chat, deleting it, and puts you back in the chat you were in before (or General). If anything was said in it, a line first asks Keep chatting or Delete and close.",
+   "say": "Leaves the incognito chat, deleting it, and puts you back in the chat you were in before (or on Chats). If anything was said in it, a line first asks Keep chatting or Delete and close.",
    "guide": [
     "chat-incognito"
    ],
@@ -1188,7 +1188,7 @@
     "#incogAskGo"
    ],
    "name": "Delete and close",
-   "say": "Confirms leaving: the incognito chat and every message in it are deleted for good, and you go back to the chat you were in before, or General.",
+   "say": "Confirms leaving: the incognito chat and every message in it are deleted for good, and you go back to the chat you were in before, or to Chats.",
    "guide": [
     "chat-incognito"
    ],
@@ -14032,57 +14032,6 @@
     "say": "One chat on the path from the main chat to this sub-chat, each set in one step from the one it came off; the one you are in is marked. Press another to go to it."
    }
   },
-  "b2-fork-mark": {
-   "at": [
-    ".fork-mark:not(.is-detached):not(.is-task) > .fork-mark-go"
-   ],
-   "name": "A sub-chat from here",
-   "say": "A sub-chat that branched off at this point, with its title and how many messages it has. Press it to open the sub-chat on the right of this chat.",
-   "guide": [
-    "chat-fork"
-   ],
-   "line": "Open this sub-chat on the right",
-   "area": "chat",
-   "where": "in the conversation where a sub-chat began",
-   "first": {
-    "say": "A sub-chat that branched off at this point, with its title and how many messages it has. Press it to open the sub-chat on the right of this chat.",
-    "line": "Open this sub-chat on the right"
-   }
-  },
-  "b2-fork-mark-detached": {
-   "at": [
-    ".fork-mark.is-detached > .fork-mark-go"
-   ],
-   "name": "A detached sub-chat",
-   "say": "A sub-chat that branched off here and was detached into a chat of its own. Press it to open that chat by itself.",
-   "guide": [
-    "chat-fork"
-   ],
-   "line": "Open the chat it became",
-   "area": "chat",
-   "where": "in the conversation where a sub-chat began",
-   "first": {
-    "say": "A sub-chat that branched off here and was detached into a chat of its own. Press it to open that chat by itself.",
-    "line": "Open the chat it became"
-   }
-  },
-  "b2-fork-mark-task": {
-   "at": [
-    ".fork-mark.is-task > .fork-mark-go"
-   ],
-   "name": "A sub-chat that became a task",
-   "say": "A sub-chat started here that Rouh later turned into a task of its own, shown with the task's icon, number and name. Press it to open the task with its page and chat.",
-   "guide": [
-    "chat-fork"
-   ],
-   "line": "Go to the task with its page and chat",
-   "area": "chat",
-   "where": "in the conversation where a sub-chat began",
-   "first": {
-    "say": "A sub-chat started here that Rouh later turned into a task of its own, shown with the task's icon, number and name. Press it to open the task with its page and chat.",
-    "line": "Go to the task with its page and chat"
-   }
-  },
   "b2-chat-ref": {
    "at": [
     "a.task-ref"
@@ -15938,14 +15887,14 @@
   },
   "b2-off-note-give": {
    "name": "Give it to Rouh",
-   "say": "Keeps your note for Rouh in the outbox; it becomes a message in General when this device is back online, and Rouh answers it then.",
+   "say": "Keeps your note for Rouh in the outbox; it becomes a chat of its own with Rouh when this device is back online, and Rouh answers it then.",
    "guide": [
     "settings-behaviour#Offline"
    ],
    "area": "top",
    "where": "in Notes on the Offline page",
    "first": {
-    "say": "Keeps your note for Rouh in the outbox; it becomes a message in General when this device is back online, and Rouh answers it then."
+    "say": "Keeps your note for Rouh in the outbox; it becomes a chat of its own with Rouh when this device is back online, and Rouh answers it then."
    }
   },
   "b2-off-record": {
@@ -28360,8 +28309,8 @@
    "at": [
     "#bbChat"
    ],
-   "name": "Chat",
-   "say": "Shows the chat with Rouh. Whatever is open on the other side stays open, so you can talk about it and come back to it with one press, or swipe the bar to the right.",
+   "name": "Chats",
+   "say": "Shows Chats: every chat with Rouh, the newest at the bottom, and the box under them that starts a new one. Whatever is open on the other side stays open; a swipe to the right goes back to the chat you were in.",
    "guide": [
     "chat-phone"
    ],

@@ -453,7 +453,7 @@ UPDATE = [
     ("update_done", "done",
      "Say once, last, how the update ended: updated (it reached the release), stopped (it stopped "
      "at a change it could not take; say which and why, in Rouh's words) or failed (say what you "
-     "saw). Rouh says it in General with a link to this run.",
+     "saw). Rouh says it in its Rouh updates chat with a link to this run.",
      {"outcome": {"type": "string", "enum": ["updated", "stopped", "failed"]},
       "said": {"type": "string", "description": "How it ended, in two or three plain sentences: the "
                                                 "release reached, how many changes came in, and where "

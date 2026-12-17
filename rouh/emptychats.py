@@ -176,7 +176,7 @@ def survey(get, *, data_dir: str, now: float | None = None) -> dict:
                 or abs(float(chat.last_spoke or 0) - float(chat.created_at or 0)) > SAME):
             why.append("it was used after it was made")
         if chat.id == GENERAL:
-            why.append("it is General")
+            why.append("it holds the earlier messages")
         if active and chat.id == active:
             why.append("it is the chat open right now")
         if now - float(chat.created_at or 0) < QUIET:

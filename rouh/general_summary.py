@@ -83,14 +83,20 @@ def _write(key: str, value: dict) -> None:
     _state().objects.update_or_create(key=key, defaults={"value": json.dumps(value)})
 
 
-def block() -> str:
-    """What a General turn is told: the summary, labelled, or ""."""
+def block(*, here: bool = True) -> str:
+    """What a turn is told: the summary, labelled, or "". `here` is a turn of the chat it sums up, "Earlier
+    messages"; every other chat is told it too since General went on 17 December 2026, as what the person
+    and Rouh said before in their long conversation (`brain._general_summary_block`)."""
     got = read()
     text = str(got.get("text") or "").strip()
     if not text:
         return ""
-    return ("What was said earlier in this conversation, before the newest messages, as a running summary "
-            "(the newest messages follow in full and win where they differ):\n" + text)
+    if here:
+        return ("What was said earlier in this conversation, before the newest messages, as a running summary "
+                "(the newest messages follow in full and win where they differ):\n" + text)
+    return ("What the person and you said before in your long earlier conversation, \"Earlier messages\", as a "
+            "running summary. It is background you share, not this chat: this chat's own messages win where "
+            "they differ, and bring it up only when it helps:\n" + text)
 
 
 def _rows(chat_id: str, after: int, upto: int) -> list[tuple[int, str, str]]:

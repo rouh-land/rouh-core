@@ -1115,7 +1115,7 @@ function saidRow(m) {
 
 function notesTab() {
   var wrap = el('div', 'off-sec');
-  wrap.appendChild(el('p', 'off-hint', 'A note or a voice note becomes a message to Rouh in General when this device '
+  wrap.appendChild(el('p', 'off-hint', 'A note or a voice note becomes a chat of its own with Rouh when this device '
     + 'is back online, and Rouh answers it then.'));
   var f = el('form', 'off-form');
   var text = field(f, 'A note for Rouh', 'textarea', '');

@@ -28,4 +28,8 @@ export const shared = {
   /** @type {(chat: string) => Record<string, any> | null} A chat's Chat Options as the panel draws them, for a
       fork of it to start with; app/reading.js sets it, outside the chain. */
   forkOptions: function (/** @type {string} */ _chat) { return null; }, // reading.js
+  /** @type {null | ((c: any, up?: any, open?: () => void) => HTMLElement)} A chat as a card of the Chats list,
+      for a sub-chat's mark in a conversation; app/chathome.js sets it (it imports app/chats.js, which draws
+      the marks, so the two cannot import each other). */
+  chCard: null, // chathome.js
 };

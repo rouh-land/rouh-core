@@ -94,7 +94,7 @@ SHORT = {
 _TURN_TITLES = {
     "What this chat is reading": "turn_task", "The task's family": "turn_task",
     "The task a fork is part of": "turn_task", "The task's files": "turn_task",
-    "What General said before": "turn_task",
+    "Earlier messages, summed up": "turn_task", "What General said before": "turn_task",
     "The page beside the chat": "turn_page",
     "What the message found in Synapse": "turn_memory", "Background memory": "turn_memory",
     "Genes on offer": "turn_genes", "Genes on the fly": "turn_genes",
@@ -571,9 +571,7 @@ def _chat(r: dict, messages: int) -> dict | None:
     if not chat.startswith("chat-") and not chatkinds.is_general(chat):
         return None
     if chatkinds.is_general(chat):
-        kind = "General: only its newest messages are sent, with a summary of the rest."
-    elif chatkinds.of_general(chat):
-        kind = "A side chat of General: it carries General's messages up to where it came off, then all of its own."
+        kind = "Earlier messages: only its newest messages are sent, with a summary of the rest."
     else:
         kind = "Sent whole: every message this chat has goes with every call."
     q = TranscriptMessage.objects.filter(session_id=chat)

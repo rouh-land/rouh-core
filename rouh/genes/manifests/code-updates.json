@@ -37,7 +37,7 @@
     "accounts": [],
     "tables": [],
     "jobs": [
-      "the ride along and the Creator Rouh's releases, every half hour (code_update.Watch), and every minute while an update's run is out; the note in General after an update, with a link to its run"
+      "the ride along and the Creator Rouh's releases, every half hour (code_update.Watch), and every minute while an update's run is out; the note in the Rouh updates chat after an update, with a link to its run"
     ],
     "remove": "Delete rouh/code_update.py, rouh/code_evolution.py, rouh/code_release.py, the updates part of rouh/web/changes.py and its three routes in rouh/project/urls.py, drawUpdates and its helpers in changespage.js and the cu- rules in changespage.css, code_updates in rouh/runtime.py, the update_rouh tool in rouh/tools.py and its names in toolsearch.py, protected.py and job_policy.py, the code-updates entry in rouh/genes/owners.json, and this manifest. The code a Rouh already took stays as it is."
   }

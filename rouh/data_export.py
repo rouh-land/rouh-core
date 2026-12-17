@@ -131,7 +131,7 @@ def chats() -> list[dict]:
         if not said:
             continue
         c = rows.get(cid)
-        title = "General" if cid == conversations.GENERAL else ((c.title if c else "") or "Untitled chat")
+        title = (c.title if c else "") or "Untitled chat"
         out.append({"id": cid, "title": title, "started": _iso(c.created_at) if c else (said[0]["at"]),
                     "messages": said})
     return out

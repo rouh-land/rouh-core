@@ -256,9 +256,7 @@ def _destinations(run_id: str, *, chat: str, page: str, files) -> list[dict]:
     out = [{"to": RUN, "label": LABELS[RUN], "href": run_address(run_id),
             "title": "Open the run: what it did and how it ended"}] if run_id else []
     if chat:
-        from .conversations import GENERAL
-
-        said = "General" if chat == GENERAL else "the chat it reported into"
+        said = "the chat it reported into"
         out.append({"to": CHAT, "label": LABELS[CHAT], "href": chat_address(chat),
                     "title": f"Open {said}"})
     if folder:

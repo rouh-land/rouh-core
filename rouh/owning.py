@@ -223,14 +223,12 @@ SUBTASK_WORDS: dict[str, tuple[str, str]] = dict(WORDS, task=("subtask", "subtas
 STILL_GOING: tuple[str, ...] = ("running", "waiting", "conflict")
 
 #: What a cascade may never take, however deep under the thing being deleted
-#: it is. There is one: **General**, the thread everything with no home yet is
-#: said in, so a project holding it is still a project that can be deleted and
-#: General comes out of it unowned rather than going with it.
+#: it is. There was one, **General**, until 17 December 2026; there is none now.
 #:
 #: It is a set rather than a check in `plan`, because the same set is handed to
 #: the walk that counts and to the walk that deletes (`objects.owned_tree`),
 #: and a thing spared by one and taken by the other is the confirmation lying.
-KEEP: frozenset[tuple[str, str]] = frozenset({("chat", conversations.GENERAL)})
+KEEP: frozenset[tuple[str, str]] = frozenset()
 
 
 def _count_words(counts: Mapping[str, int], forked: int = 0,
@@ -287,8 +285,7 @@ def _may_not_go(kind: str, obj_id: str) -> str:
     if kind not in objects.KINDS:
         return f"There is no such thing as a {kind}."
     if (kind, obj_id) in KEEP:
-        return ("General is the thread that is always there, and it is never "
-                "deleted: it is where anything with no home yet is said.")
+        return "That is never deleted."
     return ""
 
 
@@ -921,16 +918,10 @@ def attach(kind: str, obj_id: str, owner_kind: str, owner_id: str) -> dict:
     it out of the project it was in and attaching it to a project takes it away
     from its task. Which project a chat is in **is** this link since step
     three; there is no folder column beside it to keep in step.
-
-    General is the one chat that is never given an owner: it is loose and
-    stays loose (`conversations.GENERAL`, `conversations.let_general_go`).
     """
     st = store()
     if st is None:
         return {"ok": False, "why": "The object model is not on."}
-    if kind == "chat" and obj_id == conversations.GENERAL:
-        return {"ok": False, "why": "General is never in a project: it is where "
-                "anything with no home yet is said, whichever project you work in."}
     try:
         st.attach(owner_kind, owner_id, kind, obj_id)
     except objects.Refused as exc:

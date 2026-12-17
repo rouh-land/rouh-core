@@ -50,7 +50,6 @@ def _world() -> dict:
     root = Path(os.environ.get("ROUH_CHECK_DATA") or tempfile.mkdtemp(prefix="rouh-check-ws-")) / "decisions-ws"
     root.mkdir(parents=True, exist_ok=True)
     conversations._root = lambda: str(root)  # the check's own workspace, for this process only
-    conversations.ensure_chat(conversations.GENERAL)  # every new chat is written down as General's
     _WORLD.update(ds=ds, root=root, user=user)
     return _WORLD
 

@@ -736,31 +736,20 @@ class Timekeeper:
         forks, so a row with no chat, one asked for in General, or one whose chat was deleted is said in a
         fork of General made for it, named "Clockwork: " and its title, the first time it is due; the row keeps that fork as its
         chat (`reminders.settle_in`), so every later time is said there too and General shows one mark for
-        it. A General with nothing in it yet has nothing to fork from, and the row gets a chat that belongs
-        to General and started fresh instead (`forks.belong`), in the list of chats."""
-        from . import conversations, forks
+        it. Since 17 December 2026 there is no General (`conversations.GENERAL`): the row's chat is a chat
+        of its own in the list of chats, made the first time it is due, and kept."""
+        from . import conversations
 
-        general = self.memory.ensure_general()
         chat = str(getattr(row, "chat_id", "") or "")
-        if chat and chat != general and self.memory.chat(chat) is not None:
+        if chat and chat != conversations.GENERAL and self.memory.chat(chat) is not None:
             return chat, False
-        made = forks.make(general)
-        forked = made is not None
-        if made is None:
-            made = conversations.new_chat()
+        made = conversations.new_chat()
         mark = "\U0001F501" if getattr(row, "kind", "") == "do" else "\u23F0"
         title = reminders.title_of(row) or "Clockwork"
         # Named for where it comes from as well as what it is: a bare sign left the person guessing (trial 1190).
         conversations.rename(made, f"{mark} Clockwork: {title}")
         reminders.settle_in(who, row.id, made)
-        # A conversation Rouh started off General by itself: the first one on this Rouh says so, in
-        # General, where the person is (`rouh/signposts.py`), under the fork's mark, "Continued in".
-        from . import signposts
-
-        if forked:
-            signposts.first_move(conversations.GENERAL, f"{mark} Clockwork: {title}",
-                                 memory=self.memory)
-        log.info("clockwork item %s is said in its own chat %s, off General, from now on", row.id, made)
+        log.info("clockwork item %s is said in its own chat %s from now on", row.id, made)
         return made, True
 
     def _settle_strays(self) -> int:
@@ -776,7 +765,8 @@ class Timekeeper:
 
         from .models import TranscriptMessage
 
-        general = self.memory.ensure_general()
+        from .conversations import GENERAL as general
+
         moved = 0
         for row in reminders._model().objects.filter(state="on", chat_id__in=["", general]).exclude(
                 kind=reminders.SERVER):
@@ -802,8 +792,6 @@ class Timekeeper:
 
     def _chat_named(self, chat: str) -> str:
         row = self.memory.chat(chat) or {}
-        if row.get("id") == self.memory.ensure_general() or chat == self.memory.ensure_general():
-            return "General"
         return row.get("title") or "its chat"
 
     async def phone(self, text: str) -> bool:

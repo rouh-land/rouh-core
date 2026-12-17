@@ -122,8 +122,8 @@ NOT_READ = ("I can read what you type here, photos, files and voice notes, and n
             "that kind of message yet.")
 NO_OWNER = ("This Rouh has no account for your phone to speak as, so I cannot answer "
             "here. Sign in to Rouh on the screen.")
-HELP = ("Everything you write to me here is in General, as if you had typed it on the "
-        "screen, and I answer here.\n\n"
+HELP = ("Everything you write to me here is in its own chat in Rouh, Telegram, as if you had typed it "
+        "on the screen, and I answer here.\n\n"
         "• /fork, as a reply to one of my answers: a side conversation from that point. "
         "/fork followed by words makes it with those words as its first message; /fork "
         "alone asks what it is about, and what you send next is its first message. Not "
@@ -600,13 +600,13 @@ class Heard:
 
 def reply_for(heard: Heard, *, answered: bool, pictures: int = 0, public_url: str = "",
               chat: str = "", card_link: Callable[[dict], str] | None = None,
-              voice: str = "", place: str = "General") -> str:
+              voice: str = "", place: str = "") -> str:
     """What goes back to the phone, as plain text, from what the turn did.
 
-    `place` is what the chat it was answered in is called on the phone:
-    General, or the fork's name, in the sentences that say where something is.
+    `place` is what the chat it was answered in is called on the phone, its
+    name, in the sentences that say where something is; "" is "this chat".
     """
-    within = place if place == "General" else f"“{place}”"
+    within = f"“{place}”" if place else "this chat"
     words, pages = heard.words()
     body = plain(words)
     out: list[str] = []
@@ -693,10 +693,10 @@ MENUS_AGAIN = 600.0
 NOT_A_FORK = ("This group is not one of the forks any more - its fork has been deleted, or "
               "it never was one - so this was not sent anywhere. Write to me in our private "
               "chat, or reply to one of my answers there with /fork.")
-ALWAYS_GENERAL = ("Our private chat is always General now: everything you write to me "
-                  "there is in General on the screen too. Each fork has a group of its own.")
+ALWAYS_GENERAL = ("Our private chat is always its own chat in Rouh, Telegram: everything you write "
+                  "to me there is in that chat on the screen too. Each fork has a group of its own.")
 GROUP_CHATS = ("This group is one fork, and everything written here goes to it. Our private "
-               "chat is General.")
+               "chat is the Telegram chat in Rouh.")
 
 
 class PhoneChat:
@@ -1305,11 +1305,11 @@ class PhoneChat:
                 return
         # Without a group, the fork is on the screen: its first message is
         # answered there, and the answer comes here once. What is written here
-        # next is in General again.
+        # next is in the private chat's own chat again.
         said_first.append(f"New fork of {_called(name)}"
                           + (f", on the screen:\n{on_screen}" if on_screen else "."))
         said_first.append("My answer to its first message, which is there too:")
-        after = (["Anything you write here next is in General again."]
+        after = (["Anything you write here next is in our Telegram chat again."]
                  if where == self._private() else [])
         if trouble:
             after.append(trouble + ".")
@@ -1538,7 +1538,7 @@ class PhoneChat:
             elif data == tf.CANCEL:
                 await self._cancel_pressed(qid, on)
             elif data.startswith(tf.CHAT):
-                await self.telegram.pressed(qid, "Our private chat is always General now.")
+                await self.telegram.pressed(qid, "Our private chat is always the Telegram chat in Rouh.")
                 await self.telegram.rebutton(on, None)
             elif decisions.read_press(data) is not None:
                 await self._decision_pressed(qid, on, decisions.read_press(data))
@@ -1636,8 +1636,8 @@ class PhoneChat:
 
 
 def _called(name: str) -> str:
-    """A chat's name in a sentence: General as it is, anything else in quotes."""
-    return name if name == "General" else f"“{name}”"
+    """A chat's name in a sentence, in quotes."""
+    return f"“{name}”"
 
 
 def _telegram_id(value):

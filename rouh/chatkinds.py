@@ -94,30 +94,18 @@ class Profile:
 
 
 def is_general(chat_id: str | None) -> bool:
+    """Whether this is the long chat that was General, whose messages are "Earlier messages" now
+    (`conversations.GENERAL`): an ordinary chat in every way the person sees, still sent as a window of its
+    newest messages because it runs to thousands of them (`profile`)."""
     return (chat_id or "") == GENERAL
 
 
 def of_general(chat_id: str | None) -> bool:
-    """Whether this chat is General or a fork that came off it, at any depth.
-
-    A fork of General answers on General's tier, so a question asked on the
-    side of General is asked of the same model. Petar, 28 September 2026
-    (fr_430486e07b11): "When I said that I want general chat to default to
-    Luna, all forks of the general chat should also default to Luna." Only the
-    model follows General: a fork is still sent whole, like every chat but
-    General (`profile`).
-    """
-    if is_general(chat_id):
-        return True
-    if not chat_id:
-        return False
-    from . import forks
-    try:
-        # Its forks made chats of their own still answer on General's model (`forks.general_root`).
-        return forks.general_root(chat_id)
-    except Exception:                      # the default answers instead
-        log.exception("where chat %s was forked from could not be read", chat_id)
-        return False
+    """Whether this chat answers on the use "general": only the long chat that was General, "Earlier
+    messages" now (`is_general`). Until 17 December 2026 General's forks did too (Petar, 28 September 2026,
+    fr_430486e07b11); there is no General since (`conversations.GENERAL`), so every other chat, those that
+    came off it included, answers on "chats", as every chat of its own does."""
+    return is_general(chat_id)
 
 
 def profile(chat_id: str | None, cfg=None) -> Profile:
@@ -343,7 +331,7 @@ def tier_model(chat_id: str | None, tier: str, cfg=None) -> str:
 
 def _sent_whole(chat_id: str | None) -> str:
     if is_general(chat_id):
-        return ("That is General cut down to its newest messages, with its old "
+        return ("That is this chat cut down to its newest messages, with its old "
                 "tool results trimmed.")
     return ("Nothing in it was cut to make it fit. If its history is set to Full "
             "text in What this chat reads, setting it to Summary sends its older "
@@ -358,7 +346,7 @@ def too_long(chat_id: str | None, model: str, sent: int = 0, holds: int = 0) -> 
     (`retrying.overflowed`).
     """
     name = model_name(model) or "the model"
-    what = "General" if is_general(chat_id) else "This chat"
+    what = "This chat"
     size = (f" It comes to {sent:,} tokens, and {name} reads {holds:,}."
             if sent and holds else "")
     return (f"{what} is longer than {name} can read at once, so it was not "
@@ -369,6 +357,6 @@ def filled(chat_id: str | None, model: str) -> str:
     """What the person is told when the window filled while the answer was
     being written, and the answer stopped part way."""
     name = model_name(model) or "the model"
-    what = "General" if is_general(chat_id) else "this chat"
+    what = "this chat"
     return (f"The answer stopped part way: {what} filled all that {name} can read "
             f"while it was being written. {_sent_whole(chat_id)}")

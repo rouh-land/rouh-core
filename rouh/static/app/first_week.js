@@ -53,7 +53,7 @@ var input = /** @type {HTMLTextAreaElement | null} */ ($('input'));
 var form = /** @type {HTMLFormElement | null} */ ($('composer'));
 
 /** The chat the box is in now. */
-function chatNow() { return String(CHATS.active || CHATS.own || CHATS.general || 'conversation'); }
+function chatNow() { return String(CHATS.active || CHATS.own || CHATS.general || ''); }
 
 /** Put words in the box as if typed, so it grows to them. @param {string} text */
 function fillBox(text) {

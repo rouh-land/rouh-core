@@ -47,3 +47,15 @@ Petar: "we shouldn't list all chats. Load 50 root level chats. And their childre
 4. **Use General.** Starts: Chats. Question: "back to my main chat." Data: the General card. Action: tap it. Target: 1 tap; only what was said in General, no "Continued in sub-chat" lines.
 
 Must-keep items these touch: every chat reachable (by scrolling or Search); sub-chats under their own parents; filing; the states; General opening and answering as it did; what a chat that came off General carries.
+
+## 17 December 2026, no General, the list reversed, and sub-chats as cards (small change, no critic loop)
+
+Petar's decisions the same evening: "no General at all ... The 'New chat…' box is the one place to write", the bottom tab "Chat" becomes "Chats", the list reads newest at the bottom right above the box and opens scrolled there, older chats load in fifties as he scrolls up, and the sub-chat signpost inside a chat ("↳ Continued in sub-chat ... · 2 messages · Open it", its name a word a line on a phone) becomes exactly a Chats card: "Remove 'open it' and remove 'continued' ... Relayout it nicely, you have a model - the new chats page."
+
+1. **Say something new.** Starts: Chats, or Chats on the bar at the foot from anywhere. Question: "I want to ask Rouh something." Data: the list, newest at the bottom, the box under it saying "New chat…". Action: type, send. Target: 1 tap on Chats, 1 into the box; the new chat opens with the words and is the last row when Chats opens again, 5 s.
+2. **Carry on with what I just did.** Starts: Chats. Question: "where is the chat I was just in?" Data: the newest chats at the bottom, by the box, where the list opens. Action: tap it. Target: 0 scrolling, 1 tap, 2 s.
+3. **Reach an older chat.** Starts: Chats. Question: "where is last week's chat?" Data: older chats above, the next 50 coming by themselves at the top ("Older chats"), the view staying where it was. Action: scroll up. Target: 0 taps, under 1 s for each 50; Search for anything older.
+4. **Go into a sub-chat from its parent.** Starts: a chat with sub-chats. Question: "where did that side conversation go?" Data: under the message it came off, a card like a Chats row: bar in its colour, emoji and title on one line with its state or time, its task or "not filed". Action: tap the card. Target: 1 tap; the title on one line at 390 px, however long.
+5. **Find what used to be in General.** Starts: Chats. Question: "where is everything I said in General?" Data: one chat named "Earlier messages", where its last message puts it; every chat that came off General is a chat of its own. Action: tap it, or Search. Target: 1 tap.
+
+Must-keep items these touch: the composer and its keyboard behaviour; the bar at the foot; every chat reachable by scrolling or Search; sub-chats folded under their parents (oldest first when unfolded); filing and states; Incognito; what a new chat knows of the person (told the summary of the earlier messages).

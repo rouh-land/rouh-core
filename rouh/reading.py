@@ -1047,8 +1047,8 @@ def _carried_tokens(chat_id: str, chain: list[tuple[str, int]]) -> dict[str, int
     `history_turns` up to the fork, for any other chat all of it, each cut where the one below it was forked
     from it; repaired, earlier tool results as stubs and older pictures as lines), with the files that go
     whole read as they are sent, counted by `tokencount`. A parent chat is sized by itself, with every
-    other left out, so its size is the same whether it is on or off. General's running summary is told in
-    General alone (`brain._general_summary_block`), so it is not part of it."""
+    other left out, so its size is the same whether it is on or off. The running summary of earlier messages
+    is told on its own (`brain._general_summary_block`), so it is not part of it."""
     from django.db.models import Count, Q
 
     from . import attachments, case_lines, chatkinds, context_editing, forks, objects, tokencount
@@ -1138,9 +1138,8 @@ def _case_items(chat_id: str) -> list[Item]:
                  tokens=max(1, got["short_tokens"] + got["whole_tokens"]))]
 
 
-#: What the chats with a fixed place are called, whatever their own titles say: the same words the page puts
-#: on them (`threadName` in rouh/static/app/runs.js).
-GENERAL_NAME = "\N{SPEECH BALLOON} General Chat"
+#: What the chat with a fixed place is called, whatever its own title says: the same words the page puts
+#: on it (`threadName` in rouh/static/app/runs.js).
 ROBOT_NAME = "\N{ROBOT FACE} Robot Chat"
 
 
@@ -1153,8 +1152,6 @@ def chat_name(chat_id: str) -> str:
     as the fork having come off another chat."""
     from . import conversations, robotchat
 
-    if chat_id == conversations.GENERAL:
-        return GENERAL_NAME
     if robotchat.is_robot(chat_id):
         return ROBOT_NAME
     chat = conversations.store().get_chat(chat_id)
@@ -1441,8 +1438,8 @@ CONTEXT = (
     ("gene-drafts", "Genes on the fly", "tools", "Whether Rouh may offer to draft a gene."),
     ("meetings", "The meeting library", "tools", "When to read a meeting with the meeting tools."),
     ("catalogue", "The list of tools", "tools", "One line for each tool this chat can use."),
-    ("general-summary", "What General said before", "chat",
-     "General's running summary of what fell out of its window. Only in General."),
+    ("general-summary", "Earlier messages, summed up", "chat",
+     "The running summary of the long chat that was General, so every chat knows what was said before."),
     ("task", "This chat's task", "chat",
      "In a task's chat: the task, its goal, AGENTS.md, notes and pages, as set in the strip under the chat's "
      "title."),
@@ -1548,6 +1545,8 @@ def context_told(key: str, reads: dict) -> bool:
         return False
     if key in ("inboxes", "synapse"):   # about the person, and about the tools that read it
         return bool(reads["memory"]) and rouh_tools(reads)
+    if key == "general-summary":   # what was said in other chats is memory: off with Memory off
+        return bool(reads["memory"])
     if key == "catalogue":   # the list of whichever tools are offered
         return any_tools(reads)
     if src == "tools" and reads.get("light"):
@@ -1734,22 +1733,10 @@ class _nothing:
 
 
 def kind_of(chat_id: str) -> str:
-    from . import chatkinds, conversations
-
-    if chat_id == conversations.GENERAL:
-        return "general"
+    # There is no General since 17 December 2026 (`conversations.GENERAL`): a chat is a task's or a chat.
     if task_of(chat_id) is not None:
         return "task"
-    return "general-fork" if chatkinds.of_general(chat_id) or _of_general(chat_id) else "chat"
-
-
-def _of_general(chat_id: str) -> bool:
-    from . import conversations
-
-    try:
-        return chat_id in conversations._of_general([chat_id])
-    except Exception:  # noqa: BLE001
-        return False
+    return "chat"
 
 
 #: The choices of the strip's panel, in its order: (key, title, what it brings in, the chats it is for).

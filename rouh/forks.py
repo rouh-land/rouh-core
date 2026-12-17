@@ -72,10 +72,9 @@ loose (`owning.detach_fork_into`, fr_efa418fa7e82).
 2026: "Disassemble the general chat. Make each of the forks of the general
 chat a root level chat ... Leave in general only the messages directly written
 to it." General's forks were cut and marked unfolded (`unfolded_at`,
-`0319_general_unfolded`), and every fork of General made since is born that
-way (`make`): it is at the top of the list of chats, laid out on its own, and
-General marks none of them (`children`). It still carries what it carried, and
-answers on General's model as it did (`general_root`).
+`0319_general_unfolded`): each is at the top of the list of chats, laid out on
+its own, and General marks none of them (`children`). It still carries what it
+carried. The same day General itself went (`conversations.GENERAL`).
 
 **In search it is found under the chat it hangs off.** A search that matches
 words said in a fork draws the chat it all started in, with the fork as a
@@ -125,9 +124,9 @@ def came_off(chat_id: str) -> dict | None:
     """Where this chat came off, for the line at the top of its conversation: "← From your conversation
     on Tuesday 15 December", which opens that conversation at the point it left (Petar, 16 December
     2026, signposts for automatic moves). A fork, or a fork since made a task's chat (`cut`), both;
-    never a chat that belongs to General and started fresh (`belong`), which came from nothing said.
+    never a chat that started fresh (`belong`), which came from nothing said.
 
-    `id` the chat it came off, `name` what that chat is called (General is General), `at` the message
+    `id` the chat it came off, `name` what that chat is called, `at` the message
     it came off after, and `when` the moment it did. None for a chat that is nobody's fork, or whose
     parent is gone."""
     return came_off_many([chat_id]).get(chat_id) if chat_id else None
@@ -145,10 +144,10 @@ def came_off_many(chat_ids) -> dict[str, dict]:
         parent = r["parent_id"]
         if parent not in titles:
             continue
-        general = parent == conversations.GENERAL
         title = (titles[parent] or "").strip()
-        name = "General" if general else ("" if conversations.is_untitled(title) else title) or "a chat"
-        out[r["chat_id"]] = {"id": parent, "name": name, "general": general, "at": r["at"],
+        # There is no General since 17 December 2026: the chat that was is named by its title like any.
+        name = ("" if conversations.is_untitled(title) else title) or "a chat"
+        out[r["chat_id"]] = {"id": parent, "name": name, "general": False, "at": r["at"],
                              "when": r["created_at"]}
     return out
 
@@ -293,20 +292,6 @@ def detach(chat_id: str) -> str:
 def root_of(chat_id: str) -> str:
     line = lineage(chat_id)
     return line[0] if line else ""
-
-
-def general_root(chat_id: str) -> bool:
-    """Whether this chat came off General, through forks still laid out and forks of General made chats of
-    their own (`unfolded_at`): the chats that answer on General's model (`chatkinds.of_general`). A chat
-    cut into a task or detached by the person is not."""
-    def up(chat: str) -> str:
-        row = ChatFork.objects.filter(chat_id=chat).values("parent_id", "cut_at", "unfolded_at").first()
-        if row is None or (row["cut_at"] is not None and row["unfolded_at"] is None):
-            return ""
-        return row["parent_id"] or ""
-
-    line = _line(chat_id, up)
-    return bool(line) and line[0] == conversations.GENERAL
 
 
 def _last_message(chat_id: str, before: int | None = None,
@@ -486,12 +471,8 @@ def make(parent_id: str, before: int | None = None, *,
     reading = _with_options(reading, options)
     with transaction.atomic():
         chat_id = conversations.new_chat(fork=True)
-        now = time.time()
-        # A fork of General is a chat of its own at the top of the list from the start (the module's
-        # words), still carrying General up to here.
-        unfolded = now if parent_id == conversations.GENERAL else None
         ChatFork.objects.create(chat_id=chat_id, parent_id=parent_id, at=at,
-                                created_at=now, cut_at=unfolded, unfolded_at=unfolded)
+                                created_at=time.time())
         if chosen:
             Chat.objects.filter(id=chat_id).update(model_choice=chosen)
         reading = _closest_parent_only(chat_id, reading)
@@ -681,9 +662,9 @@ def children(chat_id: str) -> list[dict]:
     A handful of queries whatever the number of forks: the chats, their
     questions and their message counts are each read for all of them at once.
     """
-    # General marks none: it keeps only what was said in it, and every chat that came off it is in the list
-    # of chats on its own (Petar, 17 December 2026: "Leave in general only the messages directly written
-    # to it"), a fork cut into a task as well as one unfolded.
+    # The chat that was General marks none: it keeps only what was said in it, and every chat that came off
+    # it is in the list of chats on its own (Petar, 17 December 2026: "Leave in general only the messages
+    # directly written to it"), a fork cut into a task as well as one unfolded.
     if chat_id == conversations.GENERAL:
         return []
     rows = [r for r in ChatFork.objects.filter(parent_id=chat_id, unfolded_at__isnull=True)
@@ -732,7 +713,21 @@ def children(chat_id: str) -> list[dict]:
                     "asked": questions.get(chat.id, ""),
                     "at": row["at"], "ex": exchange.get(row["at"], row["at"]),
                     "task": task,
-                    "detached": detached})
+                    "detached": detached,
+                    "updated_at": chat.last_activity, "created_at": chat.created_at})
+    # Each mark is a card of the Chats list (`chathome.faces`): its folder, colour and state as there,
+    # with this chat's colour for a sub-chat filed in nothing of its own.
+    from . import chathome
+
+    if out:
+        here = {"id": chat_id, "title": "", "parent": ""}
+        cards = [dict(o, parent=chat_id) for o in out]
+        chathome.faces([here, *cards])
+        for o, c in zip(out, cards, strict=True):
+            o.update(color=c.get("color", ""), state=c.get("state", ""), jobs=c.get("jobs"),
+                     folder=c.get("task", ""), number=c.get("number"), task_title=c.get("task_title", ""),
+                     up_folder=here.get("task", ""), up_number=here.get("number"),
+                     up_title=here.get("task_title", ""))
     return out
 
 

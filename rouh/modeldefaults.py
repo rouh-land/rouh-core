@@ -274,8 +274,9 @@ USES: tuple[Use, ...] = (
         needs_key=False, subscription=True, can_ask=(ANTHROPIC, OPENAI)),
     # The chats themselves, which had a pair of their own each, a model and a level, until
     # 18 October 2026 (`default` and `general`), and before that a box beside the composer.
-    Use("general", "Chats", "Rouh",
-        "Rouh, the conversation that is always there, and every fork of it.", purposes=("turn",)),
+    Use("general", "Chats", "Earlier messages",
+        "The long chat that was General until 17 December 2026, when every chat became a chat of "
+        "its own.", purposes=("turn",)),
     Use("chats", "Chats", "Every other chat",
         "A topic, a task's chat, an email's own chat, and a fork of any of them. A turn about "
         "somebody else's email or message is Reading an email or message from somebody else.",
@@ -305,9 +306,10 @@ USES: tuple[Use, ...] = (
         purposes=("router_question",), effort="none"),
     # Petar, 15 November 2026 (Chat Change Planning, point 3): General's older turns compacted into a running
     # summary so it does not grow forever (`rouh/general_summary.py`).
-    Use("general_summary", "Chats", "General's running summary",
-        "Folds what fell out of General's window of newest messages into one running summary, told in every "
-        "General turn.", purposes=("general_summary",)),
+    Use("general_summary", "Chats", "Summary of earlier messages",
+        "Folds what fell out of the window of newest messages of Earlier messages, the long chat that was "
+        "General, into one running summary, told in every chat so each knows what was said before.",
+        purposes=("general_summary",)),
     # Petar, 25 November 2026 (task 182, step 182-21): every other chat sent as its newest messages and a running
     # summary of the rest, chosen in the strip's panel (`rouh/chat_window.py`).
     Use("chat_summary", "Chats", "Chats' running summaries",

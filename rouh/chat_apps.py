@@ -298,8 +298,9 @@ async def send_to_contact(app: str, ident: str, text: str) -> str:
 # --- the hub --------------------------------------------------------------------------------
 
 class Hub:
-    """Every message from the three apps: the owner's a turn in General, a linked trusted contact's a
-    case, anybody else's dropped.
+    """Every message from the three apps: the owner's a turn in that app's own chat (`general`, which is
+    `conversations.standing` for the app since General went on 17 December 2026), a linked trusted
+    contact's a case, anybody else's dropped.
 
     Handed Rouh's running pieces by runtime.py, as `telegram_chat.PhoneChat` is.
     """
@@ -372,13 +373,13 @@ class Hub:
             await asyncio.sleep(TYPING_EVERY)
 
     async def ask(self, who, incoming: Incoming) -> str:
-        """The owner's words as a finished turn in General, and the answer as plain text."""
+        """The owner's words as a finished turn in the app's own chat, and the answer as plain text."""
         from . import events, thoughts
         from . import telegram_chat as tc
         from .tenancy import SPEAKER
 
         text = incoming.text
-        general = await asyncio.to_thread(self.general)
+        general = await asyncio.to_thread(self.general, incoming.app)
         waited = 0.0
         while self.busy(general) and waited < FREE_WAIT:
             await asyncio.sleep(1.0)
@@ -406,7 +407,7 @@ class Hub:
         return tc.reply_for(heard, answered=bool(getattr(turn, "answered", False)),
                             pictures=len(getattr(turn, "shown", []) or []), public_url=self.public_url,
                             chat=general, card_link=(lambda spec: self.card_link(spec, general))
-                            if self.card_link is not None else None, place="General")
+                            if self.card_link is not None else None, place=NAMES[incoming.app])
 
     # --- a trusted contact ---------------------------------------------------------------
 

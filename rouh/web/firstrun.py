@@ -1447,14 +1447,15 @@ def _greet(user) -> None:
     turn is sent, whichever model and tier answers. It was a notice until 9 November 2026, which the
     page draws and the model is never sent, and the next "how do I do that?" was answered as if
     nothing had been said."""
-    from rouh import runtime, turnmarks
+    from rouh import conversations, runtime, turnmarks
 
     if record(user).get("greeted_at"):
         return
     name = (getattr(user, "first_name", "") or "").strip() or _greeting_fallback(user)
     try:
         memory = runtime.memory
-        general = memory.ensure_general()
+        # The greeting is the first chat of this Rouh (there is no General since 17 December 2026).
+        general = conversations.fresh("\N{WAVING HAND SIGN} Welcome")
         kind = KIND_SAID[bool(record(user).get("connected"))]
         asked = memory.add_message(general, "user", GREETED.format(note=turnmarks.NOTE, name=name, kind=kind),
                                    note=True)

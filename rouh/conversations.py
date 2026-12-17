@@ -129,7 +129,7 @@ import time
 import uuid
 from pathlib import Path
 
-from django.db import DatabaseError, IntegrityError
+from django.db import IntegrityError
 
 from . import chats as chat_titles
 from . import objects
@@ -139,13 +139,14 @@ from .models.objects import Chat, ChatFork, Link
 
 log = logging.getLogger("rouh.conversations")
 
-#: The one thread that is always there: the person and Rouh talking, loose talk,
-#: anything with no home yet. It is loose and stays loose however much work is
-#: started in it - it is the place things are said before they are anything -
-#: so it is the one conversation `promote` refuses. `memory.CONVERSATION` is
-#: this, and there is one of it. A run asked for here reports here, like a run
-#: asked for in any other chat; a run no conversation started keeps its report
-#: on the run (`runs.report_chat`, `runs.report_stays`).
+#: The id of the chat that was General, the one thread that was always there, until 17 December 2026.
+#: Petar that day: "Separate chats, and no General at all ... The 'New chat…' box is the one place to write,
+#: so a person never has to choose a chat before speaking. Rouh names the chat and files it, which covers
+#: General's job" ("Okay, do that."). Its messages are an ordinary chat now, "Earlier messages"
+#: (`0320_general_retired`, which keeps what it was so it can be undone), and nothing falls back to it:
+#: what used to be said in General is said in a chat of its own (`fresh`). The id is kept for two things
+#: only: that chat is long, so it is still sent as a window of its newest messages (`chatkinds.profile`),
+#: and the running summary of what fell out of that window is told in every chat (`general_summary`).
 GENERAL = "conversation"
 
 #: What a chat with no title of its own is called. The same standing title
@@ -364,22 +365,13 @@ def chat(chat_id: str) -> dict | None:
     # parent is the task (`forks.cut`).
     out["fork_of"] = (ChatFork.objects.filter(chat_id=chat_id, cut_at__isnull=True)
                       .values_list("parent_id", flat=True).first() or "")
-    out["of_general"] = task is None and chat_id in _of_general([chat_id])
+    out["of_general"] = False
     # Where it came from, for the line at the top of its conversation, "From your conversation on ..."
     # (`forks.came_off`): a fork, or a fork since made a task's chat, and never one that started fresh.
     from . import forks as _forks
 
     out["came_from"] = _forks.came_off(chat_id)
     return out
-
-
-def _of_general(chat_ids=None) -> set[str]:
-    """The chats that belong to General as forks that started fresh (`forks.belong`): in the list of chats,
-    and General's all the same."""
-    rows = ChatFork.objects.filter(parent_id=GENERAL, at__isnull=True, cut_at__isnull=False)
-    if chat_ids is not None:
-        rows = rows.filter(chat_id__in=list(chat_ids))
-    return set(rows.values_list("chat_id", flat=True))
 
 
 def all_chats(*, limit: int = 300) -> list[dict]:
@@ -432,7 +424,6 @@ def all_chats(*, limit: int = 300) -> list[dict]:
     for link in links:
         if link.src_type == "task" and link.dst_type == "chat":
             threads.setdefault(link.src_id, link.dst_id)
-    general = _of_general([row.id for row in rows])
     # Where each came off, for the line at the top of its conversation (`forks.came_off`), read for
     # them all at once: a fork made a task's chat is in this list, and says where it started.
     from . import forks as _forks
@@ -453,7 +444,7 @@ def all_chats(*, limit: int = 300) -> list[dict]:
                            said=int(said.get(row.id, 0)),
                            thread=task is not None and threads.get(task.id) == row.id,
                            filed_at=filed.get(row.id)))
-        out[-1]["of_general"] = task is None and row.id in general
+        out[-1]["of_general"] = False
         out[-1]["came_from"] = came.get(row.id)
     return out
 
@@ -493,10 +484,9 @@ def new_chat(title: str | None = None, project_id: str | None = None, *, fork: b
     """An empty conversation, and its id.
 
     Nothing has said it is a piece of numbered work, so it takes no number and
-    no folder; `promote` is what changes that. It is never loose: since
-    15 November 2026 it belongs to General as a fork that started fresh
-    (`forks.belong`), unless it is being made as a fork of another chat
-    (`fork`, `forks.make`), which writes its own row.
+    no folder; `promote` is what changes that. Since 17 December 2026 there is no General for it to
+    belong to (`GENERAL`): it is a chat at the top of the list, and a fork of
+    another chat (`fork`, `forks.make`) writes its own row.
     """
     st = store()
     named = ("" if is_untitled(title)
@@ -504,14 +494,34 @@ def new_chat(title: str | None = None, project_id: str | None = None, *, fork: b
     row = st.create_chat(id=fresh_id(), title=named or None)
     if project_id and st.get_project(project_id) is not None:
         st.attach("project", project_id, "chat", row.id)
-    if not fork:
-        from . import forks
-
-        try:
-            forks.belong(row.id)
-        except Exception:  # noqa: BLE001 - a new chat is never refused for its row
-            log.exception("chat %s could not be written down as General's", row.id)
     return row.id
+
+
+def fresh(title: str | None = None) -> str:
+    """A new chat for something said with no chat of its own: what used to be said in General (`GENERAL`).
+    Its title is the one given, or the one Rouh writes after its first exchange, as every chat's is."""
+    return new_chat(title)
+
+
+#: Where each standing chat's id is kept, in `app_state`, by its key (`standing`).
+STANDING = "standing_chat."
+
+
+def standing(key: str, title: str) -> str:
+    """The chat one recurring channel is said in, made the first time and kept: the private Telegram chat,
+    each messaging app. What was General's for them (`GENERAL`), the way a Clockwork item keeps the chat it
+    was first said in (`timekeeper`). A chat the person deleted is made again, with this title, the next
+    time; one they renamed keeps its name."""
+    from .models.memory import AppState
+
+    name = STANDING + (key or "other")
+    held = AppState.objects.filter(key=name).values_list("value", flat=True).first() or ""
+    if held and chat(held) is not None:
+        return held
+    made = new_chat(title)
+    AppState.objects.update_or_create(key=name, defaults={"value": made})
+    log.info("the standing chat %s is %s", key, made)
+    return made
 
 
 def rename(chat_id: str, title: str) -> dict | None:
@@ -593,19 +603,10 @@ def set_project(chat_id: str, project_id: str | None) -> dict | None:
     redraws it where it really is; the page does not offer the move at all.
 
     Filing a chat is using it, so it goes to the top of the list.
-
-    General is never filed. It is the one thread that is always there and
-    loose (`GENERAL`), so putting it under a project would draw the place
-    everything with no home is said as if it were a chat of that project -
-    which is what the person saw on 29 September 2026, General sitting under
-    Rouh (`let_general_go`).
     """
     st = store()
     if st.get_chat(chat_id) is None:
         return None
-    if chat_id == GENERAL and project_id:
-        log.info("General is not filed under a project (%s)", project_id)
-        return chat(chat_id)
     task = task_of(chat_id)
     if task is not None and _arranged_in_the_workspace(st, task):
         log.info("chat %s is task %s, which is arranged in the workspace at %s,"
@@ -1321,12 +1322,6 @@ def promote(chat_id: str, *, title: str = "", why: str = "asked",
     row = st.get_chat(chat_id)
     if row is None:
         return None
-    if chat_id == GENERAL:
-        # The thread that is always there is where anything with no home yet is
-        # said. Numbering it would file every loose remark under one task and
-        # leave the person nowhere to say the next thing.
-        log.info("the General thread is not promoted (%s)", why)
-        return None
     already = task_of(chat_id)
     if already is not None:
         return _task_row(already)
@@ -1423,7 +1418,7 @@ def adopt_made_task(run_id: str, files) -> objects.Task | None:
     st = store()
     run = st.get_run(run_id) if run_id else None
     chat_id = runs.chat_of(run_id) if run is not None else ""
-    if not chat_id or chat_id == GENERAL or chatkinds.of_heartbeat(chat_id):
+    if not chat_id or chatkinds.of_heartbeat(chat_id):
         return None
     owner = st.owner_of("chat", chat_id)
     if owner is not None and owner[0] != "project":
@@ -1732,31 +1727,6 @@ def _the_folder(base: Path, number: int, paths: list[Path], row) -> Path:
     return chosen[0]
 
 
-def let_general_go() -> bool:
-    """Take General out of whatever project holds it. True when it was in one.
-
-    General is loose and stays loose (`GENERAL`), and `set_project` refuses to
-    file it, but one row got there before that rule was written down: the old
-    chat folder 🪸Rouh held the thread that became General, and moving the
-    chats onto the object model (`memory.py`, `take_in_chat`) carried the
-    folder across with it. So General was drawn under Rouh in the chat list
-    and its header read "Rouh" - Petar, 29 September 2026: "general chat seems
-    to be located in Rouh". Asked on every reconcile, and one query when there
-    is nothing to do.
-    """
-    try:
-        st = store()
-        owner = st.owner_of("chat", GENERAL)
-        if owner is None or owner[0] != "project":
-            return False
-        st.detach("chat", GENERAL)
-    except (RuntimeError, DatabaseError):
-        log.exception("General could not be taken out of its project")
-        return False
-    log.info("General was filed under the project %s; it is loose again", owner[1])
-    return True
-
-
 def reconcile(root: str = "") -> dict:
     """Reconcile the rows with the workspace on disk. What changed, as counts.
 
@@ -1780,7 +1750,6 @@ def reconcile(root: str = "") -> dict:
 
     root = root or _root()
     out = {"took_in": 0, "renamed": 0, "written_out": 0, "steps": 0}
-    let_general_go()
     if not root:
         return out
     base = Path(root).resolve()

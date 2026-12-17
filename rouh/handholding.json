@@ -925,7 +925,7 @@
       "Before an answer, two small models read your message and Synapse (Memory) searches your memory. Simple chat and incognito skip this.",
       "Searching by meaning uses a separate service, with its own key and bill (Search by meaning, under Settings, Connections, Keys).",
       "At night, dreaming tidies memory with model calls, up to a spend cap. Synapse (Memory), Dreams shows each night's cost; Tune sets the cap.",
-      "On the API, General sends only its newest messages and a short summary of the rest, and every other chat is sent whole each time, so a long chat costs more for every message. A new chat starts cheap again. A chat on Claude Code keeps its own session and uses your plan's allowance instead."
+      "On the API, a long chat is sent as its newest messages and a short summary of the rest, and a short one whole, so a long chat costs more for every message. A new chat starts cheap again. A chat on Claude Code keeps its own session and uses your plan's allowance instead."
      ],
      "glyph": "words",
      "id": "cost-memory"
@@ -1650,14 +1650,14 @@
      "title": "Find a chat, start one, rename it",
      "minutes": 2,
      "summary": [
-      "General is the one chat that is always there. Every task has chats of its own, and old chats are found with Search."
+      "Chats lists every chat, the newest at the bottom right above the box. Typing there starts a new chat, which Rouh names and files; old chats are further up, or found with Search."
      ],
      "how": [
-      "Chat, the purple link in the menu, always takes you back to General, your main chat.",
-      "To start a chat about a task, open the task's page and press Start chat at the bottom right. The task's chats are listed on its page under Chats.",
-      "There is no New chat button in the conversation: a new chat comes from a task, a sub-chat, incognito, or asking Rouh to make a task.",
-      "To find an old chat, open Search: the magnifying glass at the top of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
-      "The three dots at the top of a chat rename it, move it to a project or task, make it a task, pin it or delete it. General can never be deleted."
+      "Chats, the purple link in the menu, or Chats on the bar at the foot of a phone, takes you to the list of chats with the box that starts a new one.",
+      "To start a chat, type in the box under Chats. To start one about a task, open the task's page and press Start chat at the bottom right. The task's chats are listed on its page under Chats.",
+      "Scroll up in Chats for older chats; they load as you go. A chat with sub-chats folds them under it: press the bar on its left to see them.",
+      "To find an old chat, open Search: the magnifying glass at the foot of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
+      "The three dots at the top of a chat rename it, move it to a project or task, make it a task, pin it or delete it."
      ],
      "says": [
       "Call this chat Holiday plans.",
@@ -1748,7 +1748,7 @@
      },
      "summary": [
       "Each chat uses as much of Rouh as you let it. The Settings button under the message box, with the sliders, sets that for this chat, and who answers it.",
-      "General keeps its newest 40 messages, with a running summary of what came before. Every other chat is read whole each time; if one grows longer than its model can read, Rouh says so and asks you to carry on in a new chat."
+      "A long chat is read as its newest messages, with a running summary of what came before. A short one is read whole; if one grows longer than its model can read, Rouh says so and asks you to carry on in a new chat. Every chat is also told a short summary of your earlier messages, so a new chat still knows you."
      ],
      "how": [
       "Press Settings. Chat Options opens.",

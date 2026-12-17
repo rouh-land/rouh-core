@@ -69,8 +69,8 @@
  *                           composer's line; outside the chain, and needs
  *                           app/chats.js, app/helpers.js, app/notices.js and
  *                           app/socket.js
- *   app/chathome.js         Chats, the home: every chat, newest first, and the box that starts one
- *   app/bottombar.js        the bar at the foot of a phone: the menu, Chat or what is
+ *   app/chathome.js         Chats, the home: every chat, newest at the bottom, and the box that starts one
+ *   app/bottombar.js        the bar at the foot of a phone: the menu, Chats or what is
  *                           open, and the orb; outside the chain
  *   app/navgroups.js        the navigation's five group tabs and the links
  *                           drawn from the gene registry (GENES.md);

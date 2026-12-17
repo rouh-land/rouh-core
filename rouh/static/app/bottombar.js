@@ -8,7 +8,8 @@
  * to keep my old orb/menu combined floating circle." So the circle above the text box is the menu when
  * pressed and the orb when held again (`orbMenuButton` in app/orb.js), and the bar is the switch alone.
  *
- * - The switch: Chat on the left; on the right what is open on the canvas, by the name the tab's title
+ * - The switch: Chats on the left, which opens the list of chats with its New chat box (app/chathome.js;
+ *   Petar, 17 December 2026: there is no General, so the chat side's home is the list); on the right what is open on the canvas, by the name the tab's title
  *   already gives it (`addrName`): a task by its number and its title, else the screen's name, else Your
  *   work, which opens the task browser. The side on the screen is filled; only the words change. A
  *   swipe across it does what a press does: to the left goes to what is open, to the right to the chat.
@@ -21,6 +22,7 @@ import { $ } from 'app/helpers.js';
 import { setPane, typingHere } from 'app/controls.js';
 import { addrFolder, addrName } from 'app/address.js';
 import { tasksOpen, tasksViewing } from 'app/runs.js';
+import { chShow } from 'app/chathome.js';
 
 /** What the person calls the task browser when nothing is open on the canvas. */
 var BB_NOTHING = 'Your work';
@@ -64,7 +66,8 @@ function bbKeyboard() {
 (function () {
   var bar = $('bottomBar');
   if (!bar) return;
-  $('bbChat').addEventListener('click', function () { setPane('chat'); });
+  // Chats, the list and its New chat box, from either side (a swipe still goes back to the chat open).
+  $('bbChat').addEventListener('click', function () { chShow(); setPane('chat'); });
   $('bbOpen').addEventListener('click', function () {
     // Nothing opened yet: the task browser, which is what the side says.
     if (bbOpenName() === BB_NOTHING && !tasksViewing()) tasksOpen();

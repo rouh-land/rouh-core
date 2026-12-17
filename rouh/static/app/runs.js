@@ -683,7 +683,7 @@ function runTaskPaint() {
     said.textContent = '';
     var name = (isStep(t) ? t.step : String(t.number)) + ', ' + (t.title || 'untitled');
     said.appendChild(el('strong', null, 'Its brief is about ' + (isStep(t) ? 'step ' : 'task ') + name));
-    said.appendChild(document.createTextNode('It belongs to nothing yet, so its report goes to General.'));
+    said.appendChild(document.createTextNode('It belongs to nothing yet, so its report stays on the run.'));
     RUN_TASK.run = id;
     RUN_TASK.task = t.id;
     $('oneBriefTaskGo').title = 'File this run under ' + (isStep(t) ? 'step ' : 'task ') + name;
@@ -5967,7 +5967,14 @@ function openThread(chat, alone) {
 /** @param {boolean} [alone] open it with no fork laid out beside it */
 function openGeneral(alone) {
   var id = CHATS && CHATS.general;
-  if (!id) return;
+  // There is no General since 17 December 2026 (`conversations.GENERAL`): what opened it opens Chats, the
+  // list of chats with the New chat box (app/chathome.js).
+  if (!id) {
+    if (CANVAS.mode !== 'now') goNow();
+    sidebarDone();
+    document.dispatchEvent(new CustomEvent('rouh:chats-show'));
+    return;
+  }
   if (CHATS.active !== id) {
     openThread(chatById(id) || { id: id }, alone);
     return focusTheBox();

@@ -1023,8 +1023,6 @@ async def _heartbeat_chat(title: str, task_id: str = "") -> str:
 def _heartbeat_busy() -> str:
     """Which chat a turn of Rouh's is running in, in words, or "" when none is."""
     for chat in list(Turns.running):
-        if chat == memory.ensure_general():
-            return "General"
         row = memory.chat(chat) or {}
         return f"\u201c{row.get('title') or 'a chat'}\u201d"
     return ""
@@ -1232,7 +1230,7 @@ gene_watch = genelab.Watch()
 #: Changes a run proposes for this Rouh's own code, and the doctor's word, picked up where a
 #: protected core is beside it (`rouh/codechanges.py`, guard/README.md). Asks nothing elsewhere.
 code_changes = codechanges.Watch(on_live=lambda commits: _gene_log_landed(commits))
-#: Rouh's updates: the ride along to the newest release, the note in General after an update's
+#: Rouh's updates: the ride along to the newest release, the note in the Rouh updates chat after an update's
 #: restart, and on the Creator Rouh the releases themselves (`rouh/code_update.py`,
 #: `rouh/code_release.py`). `_say_in_chat` is defined further up and is how the note is said.
 code_updates = code_update.Watch()
@@ -1543,7 +1541,8 @@ telegram_guests = telegram_guests_mod.Guests(
     public_url=config.public_url)
 phone_chat = telegram_chat.PhoneChat(
     tools.telegram, files=files, ears=ears, public_url=config.public_url,
-    general=lambda: memory.ensure_general(),
+    # The private chat's own chat in Rouh, since General went (`conversations.standing`, 17 December 2026).
+    general=lambda: conversations.standing("telegram", "\N{MOBILE PHONE} Telegram"),
     start_turn=lambda chat, content, heard: _phone_turn(chat, content, heard),
     busy=lambda chat: Turns.busy(chat),
     mirror=lambda chat, text, shown: Hub.mirror(None, "user", text, shown, chat=chat),
@@ -1567,14 +1566,16 @@ slack_listener = slack_listen_mod.Listener(
 
 
 #: Discord, Signal and WhatsApp (`rouh/chat_apps.py`, task 98 gap G24): the owner's own messages a turn in
-#: General like Telegram's, a trusted contact the owner linked a case, anybody else dropped. Discord and
+#: that app's own chat, as Telegram's are, a trusted contact the owner linked a case, anybody else dropped. Discord and
 #: Signal are read by a loop each; WhatsApp is Meta posting to /hooks/whatsapp (`rouh/web/chat_apps.py`).
 #: Each does nothing until it is set up on its page.
 from . import chat_apps as chat_apps_mod  # noqa: E402
 from . import discord_chat, imessage_chat, signal_chat, whatsapp_chat  # noqa: E402
 
 chat_app_hub = chat_apps_mod.Hub(
-    public_url=config.public_url, general=lambda: memory.ensure_general(),
+    public_url=config.public_url,
+    general=lambda app="": conversations.standing(
+        app or "apps", "\N{SPEECH BALLOON} " + chat_apps_mod.NAMES.get(app, "Messages")),
     start_turn=lambda chat, content, heard: _phone_turn(chat, content, heard),
     busy=lambda chat: Turns.busy(chat),
     mirror=lambda chat, text, shown: Hub.mirror(None, "user", text, shown, chat=chat),
@@ -3330,11 +3331,6 @@ def conversation_snapshot(active: str | None = None, tip: str = "") -> dict:
     (`Session.after_ready`): until then the page waited for all of it at once,
     714 KB built one piece after another, before it showed a single message.
     """
-    # The thread that is always there, made if it is not there yet. Asked for
-    # here rather than at start-up because this is the one place every tab goes
-    # through: a database restored from a backup, or one a test made a second
-    # ago, has a General in it by the time anybody can see the rail.
-    memory.ensure_general()
     if not active or not chat_is_there(active):
         active = memory.active_chat()
     row = memory.chat(active)
@@ -3349,7 +3345,8 @@ def conversation_snapshot(active: str | None = None, tip: str = "") -> dict:
         # beside them so the head of the conversation can still say whose it
         # is. Null when the active chat is a real one.
         "draft": conversations.draft_row(active),
-        "general": memory_mod.CONVERSATION,
+        # There is no General since 17 December 2026 (`conversations.GENERAL`): "" says so to the page.
+        "general": "",
         # Which threads are being answered this instant. A turn belongs to the
         # thread it was asked in and goes on there after the person has opened
         # another one, so the rail is where they can see that it is still
@@ -6806,16 +6803,7 @@ class Session:
             # belonged to was decided when it was drawn and never looked at
             # again.
             chat_id = str(msg.get("id") or "") or self.session_id
-            if chat_id == memory_mod.CONVERSATION:
-                # The one thread that is always there is where anything with no
-                # home yet is said. Numbering it would file every loose remark
-                # under one task and leave nowhere to say the next thing.
-                await self.emit({
-                    "type": "error",
-                    "message": "General is the thread that is always there, and it is "
-                               "never numbered. Start a chat for this and make that a task.",
-                    "fatal": False})
-            elif await promote_thread(chat_id) is None:
+            if await promote_thread(chat_id) is None:
                 await self.emit({"type": "error",
                                  "message": "There is no such chat to make a task of.",
                                  "fatal": False})
@@ -8088,12 +8076,12 @@ class Session:
             except Exception:
                 log.exception("the reminders in the deleted chats could not be dropped")
         await self.emit(dict(got, type="deleted"))
-        # A tab may be in one of the chats that just went, and every such tab
-        # is put back into General, which is always there.
+        # A tab may be in one of the chats that just went, and every such tab is put in a new chat not
+        # written down yet, behind Chats (there is no General to put it back in since 17 December 2026).
         if plan.get("chats"):
             gone = [tab for tab in open_tabs() if not chat_is_there(tab.session_id)]
             if gone:
-                await switch_chat(memory.ensure_general(), gone)
+                await switch_chat(await asyncio.to_thread(conversations.open_draft), gone)
         await announce_chats()
         await announce_objects()
         await _announce_workspace()
@@ -8943,7 +8931,8 @@ async def announce(note: str, chat: str = "", *, quiet: bool = False) -> bool:
 
     An empty `chat` is a note that belongs to no thread in particular - a
     question from the one program with no run behind it - and that one is said
-    in General, the thread that is always there for exactly that. It used to be
+    in a new chat of its own, which Rouh names (it was General's until
+    17 December 2026, when General went: `conversations.GENERAL`). It used to be
     answered wherever the person was, and that is how a chat about weekend
     plans came to be full of reports about Rouh's own code (feedback
     fr_9e9cea243870): nothing unprompted is ever said into the chat that merely
@@ -8957,7 +8946,9 @@ async def announce(note: str, chat: str = "", *, quiet: bool = False) -> bool:
         wanted = (chat or "").strip()
         if wanted and memory.chat(wanted) is None:
             wanted = ""
-        wanted = wanted or memory.ensure_general()
+        # A note that belongs to no chat is said in a new one of its own, which Rouh names (there is no
+        # General since 17 December 2026).
+        wanted = wanted or await asyncio.to_thread(conversations.fresh)
         while (running := Turns.of(wanted)) is not None and running.task is not None:
             await asyncio.wait({running.task})
         if memory.chat(wanted) is None:
@@ -8977,7 +8968,7 @@ async def announce(note: str, chat: str = "", *, quiet: bool = False) -> bool:
     if wanted and memory.chat(wanted) is None:
         wanted = ""
     if not wanted:
-        wanted = memory.ensure_general()
+        wanted = await asyncio.to_thread(conversations.fresh)
     # Is that thread already being answered? Asked of the register, because
     # that is where a turn lives, and a turn goes on in a thread nobody has on
     # screen.

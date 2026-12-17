@@ -347,9 +347,7 @@ def moved(old, new) -> bool:
 
 
 def name_of(chat_id: str, general: str) -> str:
-    """What a chat is called on the phone: General, its title, or what it asks."""
-    if chat_id == general:
-        return "General"
+    """What a chat is called on the phone: its title, or what it asks."""
     row = conversations.chat(chat_id) or {}
     title = str(row.get("title") or "").strip()
     if title and not conversations.is_untitled(title):

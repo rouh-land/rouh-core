@@ -59,6 +59,7 @@ import { $, el } from 'app/helpers.js';
 import { ASK } from 'app/runs.js';
 import { notify } from 'app/notices.js';
 import { shared } from 'app/shared.js';
+import { send as wsSend } from 'app/socket.js';
 
 /** @typedef {{ id: string, kind: string, label: string, owner: string, path: string, size: string,
  *              tokens: number, on: boolean, how: string, group?: string }} ReadItem */
@@ -223,7 +224,7 @@ function paintStrip(d) {
   if (incogAsk && !(d && d.incognito)) incogAsk.hidden = true;
   if (incogBtn) {
     incogBtn.setAttribute('aria-pressed', d && d.incognito ? 'true' : 'false');
-    incogBtn.dataset.tip = d && d.incognito ? 'Leave incognito: this chat is deleted, and you go back to General'
+    incogBtn.dataset.tip = d && d.incognito ? 'Leave incognito: this chat is deleted, and you go back to the chat you were in, or to Chats'
       : 'Incognito: a new chat where nothing is kept, deleted when you leave it';
   }
   if (!strip) return;
@@ -1453,14 +1454,17 @@ onIncognito(function (on) {
     });
 });
 
-/** Out of the incognito chat, back to the chat the person was in before it, else General. Opening another
-    chat ends the incognito one, which deletes it (rouh/runtime.py `incognito_left`). */
+/** Out of the incognito chat, back to the chat the person was in before it, else to Chats with a new chat
+    not written down yet (there is no General since 17 December 2026). Opening another chat ends the
+    incognito one, which deletes it (rouh/runtime.py `incognito_left`). */
 function leaveIncognito() {
   if (incogAsk) incogAsk.hidden = true;
   if (pop && !pop.hidden) openPop(false);
   var back = READ.from && READ.from !== currentChat() ? READ.from : String(CHATS.general || '');
   READ.from = '';
-  openChat(back);
+  if (back) { openChat(back); return; }
+  wsSend({ type: 'new_chat' });
+  document.dispatchEvent(new CustomEvent('rouh:chats-show'));
 }
 
 /** The X at the top right of an incognito chat: at once when nothing was said in it, else after one line. */

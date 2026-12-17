@@ -330,11 +330,16 @@ def _page_block() -> str:
 
 
 def _general_summary_block(chat_id: str = "") -> str:
-    """General's running summary, in General only (`rouh/general_summary.py`)."""
-    from . import general_summary
+    """The running summary of the long chat that was General (`rouh/general_summary.py`), in every chat but
+    an incognito one. Until 17 December 2026 it was told in General alone; General went that day
+    (`conversations.GENERAL`) and every message started a chat of its own, so this is what keeps a new chat
+    knowing the person and their recent work, as General did."""
+    from . import general_summary, incognito
     from .conversations import GENERAL
 
-    return general_summary.block() if chat_id == GENERAL else ""
+    if chat_id and incognito.quiet(chat_id):
+        return ""
+    return general_summary.block(here=chat_id == GENERAL)
 
 
 def _task_files_block(chat_id: str = "") -> str:
@@ -1234,8 +1239,8 @@ class Brain:
                 (45, "What this chat is reading", "rouh/reading.py", lambda: _reading_block(chat)),
                 # The page open on the canvas beside the chat, and what of it they selected or pointed at.
                 (47, "The page beside the chat", "rouh/page_in_chat.py", _page_block),
-                # General's running summary of what fell out of its window (`rouh/general_summary.py`).
-                (35, "What General said before", "rouh/general_summary.py", lambda: _general_summary_block(chat)),
+                # The running summary of Earlier messages, the long chat that was General, in every chat.
+                (35, "Earlier messages, summed up", "rouh/general_summary.py", lambda: _general_summary_block(chat)),
                 (40, "The person's goals", "rouh/goals.py", lambda: _goals_block(chat)),
                 # A subtask's parent as background, or a task's notes from its subtasks.
                 (50, "The task's family", "rouh/subtasknotes.py", lambda: _subtask_block(chat)),

@@ -343,7 +343,7 @@ class ChatFork(models.Model):
     `unfolded_at` is when a fork of General was made a chat of its own at the
     top of the list of chats, as General was taken apart (`forks.unfold`,
     `0319_general_unfolded`): it is cut too, and the mark is what lets that be
-    undone and what keeps it on General's model (`chatkinds.of_general`).
+    undone.
     """
 
     chat = models.OneToOneField(Chat, on_delete=models.DO_NOTHING, db_constraint=False,

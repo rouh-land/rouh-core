@@ -51,11 +51,14 @@ html.chats-list #chatCol #incogBtn { display: grid; }
    with it rather than holding the top and leaving the list a sliver under it. */
 html.chats-list #chatCol .panel-transcript { overflow-y: auto !important; overscroll-behavior: contain; }
 html.chats-list #chatCol .panel-transcript > * { flex-shrink: 0; }
-html.chats-list #chatCol #chomeList { display: block; flex: none; padding: 6px 10px 96px; }
+/* Newest at the bottom, by the box (app/chathome.js): a short list sits down there too, not at the top. */
+html.chats-list #chatCol #chomeList { display: block; flex: none; margin-top: auto; padding: 6px 10px 96px; }
 /* Every chat is one card, all alike (Petar, 17 December 2026: "Every line is different size, look, etc.
    ... so much neater, because they are all the same"), drawn as a sub-chat's mark in a conversation
    is (`.fork-mark-go`, app.css): a soft box with a bar down its left in the colour of the chat's
    project (`--cc`, `chColour`), the same padding, type and height for every chat and sub-chat. */
+/* The same card standing for a sub-chat in its parent's conversation (`chCard`, `forkMark` in app/chats.js). */
+.fork-mark > .chm-card { flex: 1 1 auto; }
 .chm-group { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
 .chm-card {
   --bar: var(--cc, color-mix(in srgb, var(--accent) 55%, var(--line)));

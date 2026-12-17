@@ -164,7 +164,7 @@ if (ASK.show && ASK.words && !answeredHere()) {
   document.addEventListener('rouh:said', function () {
     window.setTimeout(function () {
       var id = String(CHATS.active || '');
-      if (id && id !== String(CHATS.general || 'conversation') && seen.indexOf(id) < 0) seen.push(id);
+      if (id && id !== String(CHATS.general || '') && seen.indexOf(id) < 0) seen.push(id);
       if (seen.length >= Number(ASK.need || 3)) due = true;
       check();
     }, 4000);
