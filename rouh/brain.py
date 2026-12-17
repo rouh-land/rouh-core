@@ -438,6 +438,12 @@ def _master_now():
 
 
 
+#: Told the words of every turn a person starts, as it starts, so a chat with no name yet is
+#: named from its first message while the answer is still being written (`runtime.ChatNames.early`).
+#: Set by the runtime; None where there is none, as in a check of the brain alone.
+FIRST_WORDS: Callable[[str, str], None] | None = None
+
+
 def _plain(user_content) -> str:
     """The words of what the person said, whether a string or blocks."""
     if isinstance(user_content, str):
@@ -1390,6 +1396,13 @@ class Brain:
         rules_mod.TURN_WORDS.set(_plain(user_content))
         question = Question(self.memory, session_id, user_content, taken, slot, note=note,
                             spoken=mode.spoken_in)
+        # A new chat is named from these words now, beside its first answer and not after it
+        # (`runtime.ChatNames.early`). Never from a note: those are not the person's words.
+        if not note and FIRST_WORDS is not None:
+            try:
+                FIRST_WORDS(session_id, _plain(user_content))
+            except Exception:  # noqa: BLE001 - a title is never worth a turn
+                log.exception("the naming of %s could not be started", session_id)
         # A free chat is answered by its Claude Code session, before anything is looked up or any
         # model is asked (`rouh/freechat.py`).
         from . import freechat

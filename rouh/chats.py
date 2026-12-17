@@ -35,8 +35,9 @@ log = logging.getLogger("rouh.chats")
 #: own system prompt: this is not Rouh talking to the person, it is a
 #: labelling job, and the assistant's prompt would have it answer in sentences.
 SYSTEM = (
-    "You name conversations. You are given the first exchange of one and you "
-    "answer with a title for it, and with nothing else.\n"
+    "You name conversations. You are given the first exchange of one, or only "
+    "the person's first message, and you answer with a title for it, and with "
+    "nothing else.\n"
     "\n"
     "The rules for a title:\n"
     "- It starts with exactly one emoji, and the emoji matches what the "
@@ -190,6 +191,20 @@ def exchange_text(transcript: list[dict], turns: int = TURNS) -> str:
         said = " ".join((row.get("text") or "").split())[:CHARS]
         lines.append(f"{who}: {said}")
     return "\n".join(lines)
+
+
+def first_words_text(words: str) -> str:
+    """The person's first message alone, as the lines the model is asked to name.
+
+    What a chat is named from the moment it starts, beside the first answer
+    rather than after it (Petar, 17 December 2026: "Can we trigger the call
+    immediately and set it up right away first thing in parallel with the first
+    response?"). The question is what a chat is about; the answer only says it
+    again at more length. "" when there are no words, such as a message of a
+    picture alone, which is then named after its exchange as before.
+    """
+    said = " ".join((words or "").split())[:CHARS]
+    return f"Person: {said}" if said else ""
 
 
 async def suggest(exchange: str, limit: int = 60, *, session_id: str = "") -> str:
