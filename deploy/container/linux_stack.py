@@ -22,6 +22,9 @@ INSTALL-LINUX.md done by hand, and nothing stopped a stack that failed its check
 An update, in this order; nothing is started before the last step, and a failure anywhere before
 it changes nothing:
 
+0. the settings file's run memory, when it is still the old default (fit_run_memory): moved to 8G,
+   and on a machine with the memory an untouched worker given 10g for room; an update that finds no
+   newer release makes the stack in use again with it, as `apply` does;
 1. the release: rouh.land's newest of this Rouh's line (or --release FILE), its signature checked with
    the public key in mac_release.py beside this, then its shape (mac_release.check_release). One
    that is not newer than the release in use, or that failed here before, changes nothing;
@@ -229,6 +232,27 @@ class Machine:
         if cur.exists():
             (self.releases / "previous.json").write_bytes(cur.read_bytes())
         cur.write_bytes(data)
+
+    def fit_run_memory(self, machine: int | None = None) -> bool:
+        """The settings file's untouched run memory moved to today's default (fit_run_memory), the
+        file before kept beside it; whether it changed. Read by the stack when it is next made."""
+        try:
+            text = self.settings.read_text()
+        except OSError:
+            return False
+        new, said = fit_run_memory(text, machine_memory() if machine is None else machine)
+        if new == text:
+            return False
+        keep = self.settings.with_name(self.settings.name + time.strftime(".before-run-memory-%Y%m%d-%H%M%S"))
+        shutil.copy2(self.settings, keep)
+        os.chmod(keep, 0o600)
+        tmp = self.settings.with_name(self.settings.name + ".new")
+        tmp.write_text(new)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, self.settings)
+        for line in said:
+            say(f"The settings file: {line}; the one before is {keep.name}")
+        return True
 
     # ------------------------------------------------------------ Compose
 
@@ -655,6 +679,110 @@ class Machine:
         say(f"Base {r['level']} passed this Rouh's own checks")
 
 
+# ---------------------------------------------------------------- the run memory a settings file left at the old default
+
+#: One run's memory went from 4G to 8G by default on 17 December 2026 (Petar: "Can we set it for
+#: everybody to be default 8G? I don't want other people's work to fail too."), but a settings
+#: file copied from the example before then says ONE_RUN_MEMORY_MAX=4G itself, so a new default
+#: alone never reached it. An update moves the line on, but only where it is the example's own,
+#: untouched: the value 4G under the example's comment that says "such as 4G". Any other value, or
+#: a 4G line written without that comment, was set on purpose and is left as it is.
+RUN_MEMORY_WAS = "# The most memory one run may hold, such as 4G; a run over it is ended, with"
+RUN_MEMORY_NOW = "# The most memory one run may hold, such as 8G; a run over it is ended, with"
+RUN_MEMORY = 8 << 30
+#: The worker's own default and the comment the example puts right above it: a worker of 6g has
+#: no room for a run of 8G beside the program, so on a machine with the memory for it the update
+#: gives an untouched worker 10g, and on a smaller one the run gets what the worker leaves.
+WORKER_MEMORY_COMMENT = "# Past 85% of it no run starts and the one left unwatched longest is closed."
+WORKER_DEFAULT, WORKER_ROOMY = 6 << 30, 10 << 30
+#: What the worker keeps besides its biggest run: the program and the runs left at their prompt
+#: (one/scheduler.py, WORKER_KEEPS, which keeps a run to the same room whatever the file says).
+WORKER_KEEPS = 2 << 30
+#: The least memory a machine has for an untouched worker to be given 10g: 10g, about 2 GB for
+#: the rest of the stack, and some for the machine itself. A machine sold as 16 GB says a little less.
+MACHINE_FOR_ROOMY = 15 << 30
+
+
+def _bytes(value: str) -> int | None:
+    """A size as Compose and the one program read it (6g, 8G, 6144m, 512MiB, a plain number of
+    bytes), in bytes; None when it is not one."""
+    m = re.fullmatch(r"\s*['\"]?(\d+(?:\.\d+)?)\s*([kmgt]?)i?b?['\"]?\s*", value, re.I)
+    if not m:
+        return None
+    return int(float(m.group(1)) * {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30, "t": 1 << 40}[m.group(2).lower()])
+
+
+def _gb(n: int) -> str:
+    return f"{n >> 30}G" if n % (1 << 30) == 0 else f"{n >> 20}M"
+
+
+def machine_memory(meminfo: str = "/proc/meminfo") -> int:
+    """This machine's memory, in bytes; 0 when it cannot be read."""
+    try:
+        for line in Path(meminfo).read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
+def run_memory_room(worker: int) -> int:
+    """The most one run may hold in a worker of ``worker`` bytes (one/scheduler.py run_memory_room)."""
+    return max(worker - WORKER_KEEPS, worker // 2)
+
+
+def fit_run_memory(text: str, machine: int) -> tuple[str, list[str]]:
+    """The settings file's text with an untouched ONE_RUN_MEMORY_MAX moved to 8G and, where an
+    untouched worker has no room for that and the machine has, the worker given 10g; with what
+    changed, in words. Nothing to change: the same text and no words.
+
+    Untouched is the example's own line under the example's own comment: 4G, the default until 17
+    December 2026, or 8G, the default since, when the worker has no room for it. A worker is
+    untouched when it is 6g right under the example's comment, or has no line at all.
+    """
+    lines = text.splitlines()
+    run_at = [i for i, line in enumerate(lines) if line.startswith("ONE_RUN_MEMORY_MAX=")]
+    if not run_at:
+        return text, []
+    i = run_at[-1]
+    value = lines[i].split("=", 1)[1].strip().strip("'\"")
+    above = lines[max(0, i - 5):i]
+    if value.upper() == "4G" and RUN_MEMORY_WAS in above:
+        old = True
+    elif value.upper() == "8G" and RUN_MEMORY_NOW in above:
+        old = False
+    else:
+        return text, []
+    worker_at = [j for j, line in enumerate(lines) if line.startswith("ROUH_WORKER_MEMORY=")]
+    worker_value = lines[worker_at[-1]].split("=", 1)[1] if worker_at else ""
+    worker = _bytes(worker_value) if worker_value.strip() else WORKER_DEFAULT
+    if worker is None:
+        return text, []
+    worker_untouched = (not worker_at or not worker_value.strip()
+                        or (worker == WORKER_DEFAULT and worker_at[-1] > 0 and lines[worker_at[-1] - 1] == WORKER_MEMORY_COMMENT))
+    said: list[str] = []
+    if run_memory_room(worker) < RUN_MEMORY and worker_untouched and machine >= MACHINE_FOR_ROOMY:
+        if worker_at:
+            lines[worker_at[-1]] = f"ROUH_WORKER_MEMORY={WORKER_ROOMY >> 30}g"
+        else:
+            lines.append(f"ROUH_WORKER_MEMORY={WORKER_ROOMY >> 30}g")
+        said.append(f"The worker may hold {WORKER_ROOMY >> 30}g, not {_gb(worker).lower()}, so a run of 8G has room "
+                    f"beside the program (this machine has {(machine + (1 << 29)) >> 30} GB)")
+        worker = WORKER_ROOMY
+    want = min(RUN_MEMORY, run_memory_room(worker) // (1 << 30) << 30)
+    if old and want > (4 << 30):
+        lines[i] = f"ONE_RUN_MEMORY_MAX={_gb(want)}"
+        lines[max(0, i - 5) + above.index(RUN_MEMORY_WAS)] = RUN_MEMORY_NOW
+        said.append(f"One run may hold {_gb(want)}, not 4G, the old default"
+                    + ("" if want == RUN_MEMORY else f": all a worker of {_gb(worker).lower()} has room for"))
+    # A worker too small for more, on a machine too small for a bigger one, keeps 4G as it is: the
+    # program would keep a run to that room anyway (one/scheduler.py run_memory_max).
+    if not said:
+        return text, []
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else ""), said
+
+
 # ---------------------------------------------------------------- the commands
 
 
@@ -739,12 +867,15 @@ def update(m: Machine, release_file: str | None) -> int:
             say(f"Taken as the release in use: release.json, base {cur[0]['level']}")
         except (ValueError, KeyError, json.JSONDecodeError):
             cur = None
+    # Before the release is read, so a machine already up to date takes it too, below.
+    fitted = m.fit_run_memory()
     new, data = newest_release(release_file, cur[0]["line"] if cur else mac_release.CHANNEL)
     if cur and new["line"] != cur[0]["line"]:
         raise Stop(f"refused: a release of line {new['line']}, and this Rouh is on line {cur[0]['line']}; nothing changed")
     if cur and new["version"] <= cur[0]["version"]:
         say(f"Up to date: base {cur[0]['level']}, release {cur[0]['version']}")
-        return 0
+        # The settings file changed: the stack in use is made again with it, as `apply` does.
+        return apply(m) if fitted and (m.releases / "current.json").exists() else 0
     if new["version"] in m.failed():
         raise Stop(f"release {new['version']} failed here before and is not tried again; nothing changed")
     say(f"Updating to base {new['level']}, release {new['version']}, from base {cur[0]['level']}" if cur else
@@ -869,6 +1000,7 @@ def apply(m: Machine) -> int:
     cur = m.read_release("current.json")
     if cur is None:
         raise Stop("no release in use yet: run update first")
+    m.fit_run_memory()
     before = m.stack_file.read_bytes() if m.stack_file.exists() else None
     kept = m.keep()
     try:

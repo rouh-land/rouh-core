@@ -636,7 +636,7 @@ class Holder:
                 self._warn(used)
             return
         self.over_memory = (f"was ended for holding {_mb(used)} of memory, over the "
-                            f"{_mb(self.limit)} one run may hold (ONE_RUN_MEMORY_MAX)")
+                            f"{_mb(self.limit)} one run may hold ({_limit_named()})")
         sys.stderr.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} holder: the run "
                          f"{self.over_memory}; ending all of it\n")
         sys.stderr.flush()
@@ -725,6 +725,14 @@ def _memory_limit() -> int:
         return max(0, int(os.environ.get("ONE_RUN_MEMORY_MAX", "").strip() or 0))
     except ValueError:
         return 0
+
+
+def _limit_named() -> str:
+    """Where the run's limit came from, as the report names it: the setting, or the worker's room
+    when the setting asked for more than the worker has (scheduler.Scheduler.run_memory_max)."""
+    if os.environ.get("ONE_RUN_MEMORY_FROM") == "worker":
+        return "all the worker has room for, ROUH_WORKER_MEMORY less 2 GB; ONE_RUN_MEMORY_MAX asks for more"
+    return "ONE_RUN_MEMORY_MAX"
 
 
 def _mb(size: int) -> str:

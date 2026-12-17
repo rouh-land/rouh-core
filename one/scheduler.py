@@ -288,6 +288,17 @@ def _overlap(mine: set[str], theirs: set[str]) -> set[str]:
     return shared
 
 
+#: What the worker keeps besides the run that holds the most: the program itself and the runs left
+#: open at their prompt (about 300 MB each, settings.env.example).
+WORKER_KEEPS = 2 << 30
+
+
+def run_memory_room(worker: int) -> int:
+    """The most one run may hold in a worker of ``worker`` bytes: all of it but WORKER_KEEPS, and
+    at least half of it on a small worker."""
+    return max(worker - WORKER_KEEPS, worker // 2)
+
+
 def _rounded(share: float) -> str:
     """A share as a percentage in steps of five: "90%", "95%".
 
@@ -778,6 +789,21 @@ class Scheduler:
         if self._memory_from != how:
             self._memory_from = how
             log.info("the memory gates read %s: %s", how, why)
+
+    def run_memory_max(self) -> int:
+        """The most memory one run may hold, in bytes, as its holder is told it: ONE_RUN_MEMORY_MAX,
+        but never more than the worker leaves room for (``run_memory_room``), so a run on a small
+        worker is ended by its own limit before it fills the worker and the runs beside it are
+        killed with it. 0, no limit but the worker's, stays 0: the owner chose it.
+
+        Petar, 17 December 2026: the default went from 4G to 8G for every Rouh, and a worker of
+        6g, the settings file's own default, has no room for a run of 8G.
+        """
+        want = self.s.run_memory_max
+        if want <= 0:
+            return want
+        _used, cap = self.memory()
+        return min(want, run_memory_room(cap)) if cap else want
 
     def memory_share(self) -> float | None:
         used, limit = self.memory()

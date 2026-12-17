@@ -1071,12 +1071,15 @@ class Runs(_RunInteraction):
                                                       hardware=hardware))
 
     async def _hold(self, run_id: str, argv: list[str]) -> None:
+        most = self.p.scheduler.run_memory_max()
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/"),
                "LANG": "C.UTF-8", "TERM": "xterm-256color",
                # What the holder writes onto this run's own cgroup, so that a
                # run that leaks is the thing that dies for it and not the
                # program nor the run beside it (holder.Holder._ceiling).
-               "ONE_RUN_MEMORY_MAX": str(self.s.run_memory_max)}
+               "ONE_RUN_MEMORY_MAX": str(most)}
+        if 0 < most < self.s.run_memory_max:
+            env["ONE_RUN_MEMORY_FROM"] = "worker"
         # A world a test stands up gives its agents a home of its own
         # (tests/dev_server.py), and the agent has to be given it too. Until
         # 24 September 2026 only the program's own calls of asuser.py were,
