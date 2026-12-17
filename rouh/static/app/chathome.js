@@ -9,13 +9,18 @@
  * and the content side are the page's as always, because nothing covers them.
  *
  * Each chat is one card, all alike: a bar down its left in its project's colour, then its name and its
- * state ("needs you" in yellow, "working", "done" in green) or time; its 📁 task, or "not filed", with how
- * many sub-chats it has at the far right; and the first line of its last message. A chat with sub-chats
- * has a chevron on its bar: the bar folds and unfolds them, as a notice's strip does, and the rest of the
- * card opens the chat. Unfolded, the sub-chats are the same cards, a step in. General is named General.
+ * state ("needs you" in yellow, "working", "done" in green) or time; and its 📁 task, or "not filed", with
+ * how many sub-chats it has at the far right. Nothing of its messages: the line that said how the last one
+ * began is gone (Petar, 17 December 2026: "Does not give me any meaningful information"). A chat with
+ * sub-chats has a chevron on its bar: the bar folds and unfolds them, as a notice's strip does, and the
+ * rest of the card opens the chat. Unfolded, the sub-chats are the same cards, a step in. General is named
+ * General.
  *
  * Read from `GET /api/chathome` (`rouh/chathome.py`) while the list is on the screen, and again when the
  * chats change (`rouh:chats`, from `applyChats`), never in the background (`rouh/background_guard.py`).
+ * One read is the 50 chats at the top with all their sub-chats; the next 50 come as the person scrolls to
+ * the end, or presses "More chats" there (Petar, the same day: "we shouldn't list all chats. Load 50 root
+ * level chats. And their children"). Search finds every chat, loaded or not.
  * Opening any chat, here or anywhere else, puts the list away (`rouh:chat-opened`); "‹ Chats" at a chat's
  * head (`#chatsBack`) brings it back.
  */
@@ -27,8 +32,14 @@ import { findShow } from 'app/search.js';
 
 var CH_WORDS = { working: 'working', needs: 'needs you', done: 'done' };
 
-/** @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string }} */
-var CH = { data: null, asked: false, again: false, timer: null, open: {}, on: false, from: '' };
+/** How many chats at the top one read brings (`chathome.PAGE`). */
+var CH_PAGE = 50;
+
+/** `want` is how many chats at the top the list shows, which grows by a page each time the person comes to
+    its end; `more` whether a read is bringing the next page.
+    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null }} */
+var CH = { data: null, asked: false, again: false, timer: null, open: {}, on: false, from: '', want: CH_PAGE,
+  more: false, seen: null };
 
 /** @param {number} secs */
 function chSpan(secs) {
@@ -62,7 +73,7 @@ function chAsk() {
   if (!CH.on) return;
   if (CH.asked) { CH.again = true; return; }
   CH.asked = true;
-  fetch('/api/chathome', { credentials: 'same-origin', cache: 'no-store' })
+  fetch('/api/chathome?limit=' + CH.want, { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (d) { if (d) { CH.data = d; chPaint(); } })
     .catch(function () {})
@@ -70,6 +81,65 @@ function chAsk() {
       CH.asked = false;
       if (CH.again) { CH.again = false; chSoon(); }
     });
+}
+
+/** The next page of chats, after the last one the list has, put at its end. */
+function chMore() {
+  var d = CH.data;
+  if (!CH.on || CH.more || !d || !d.more || !d.after) return;
+  CH.more = true;
+  chMoreFoot();
+  fetch('/api/chathome?limit=' + CH_PAGE + '&after=' + encodeURIComponent(d.after),
+    { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (got) {
+      // A read of the whole list that landed meanwhile is newer than this page's start: only a list still
+      // ending where this page starts takes it.
+      if (!got || CH.data !== d) return;
+      var have = /** @type {Record<string, boolean>} */ ({});
+      d.chats.forEach(function (/** @type {any} */ c) { have[c.id] = true; });
+      var fresh = (got.chats || []).filter(function (/** @type {any} */ c) { return !have[c.id]; });
+      CH.data = { chats: d.chats.concat(fresh), general: d.general, now: got.now, more: got.more, after: got.after };
+      CH.want = chRoots(CH.data.chats) || CH_PAGE;
+    })
+    .catch(function () {})
+    .then(function () { CH.more = false; chPaint(); });
+}
+
+/** How many chats at the top level a list has. @param {any[]} rows */
+function chRoots(rows) {
+  var ids = /** @type {Record<string, boolean>} */ ({}), n = 0;
+  rows.forEach(function (/** @type {any} */ c) { ids[c.id] = true; });
+  rows.forEach(function (/** @type {any} */ c) { if (!(c.parent && ids[c.parent])) n += 1; });
+  return n;
+}
+
+/** The end of the list: "More chats" while there are more, which comes by itself as it scrolls into view;
+    "Loading more chats…" while they come. */
+function chMoreFoot() {
+  var list = $('chomeList');
+  if (!list) return;
+  var foot = /** @type {HTMLElement | null} */ (list.querySelector('.chm-foot'));
+  var d = CH.data;
+  if (!d || !d.more) { if (foot) foot.remove(); return; }
+  if (!foot) {
+    foot = el('div', 'chm-foot');
+    var b = el('button', 'chm-more');
+    b.type = 'button';
+    b.id = 'chomeMore';
+    b.addEventListener('click', chMore);
+    foot.appendChild(b);
+    list.appendChild(foot);
+    if (!CH.seen && 'IntersectionObserver' in window) {
+      CH.seen = new IntersectionObserver(function (seen) {
+        if (seen.some(function (e) { return e.isIntersecting; })) chMore();
+      }, { rootMargin: '0px 0px 600px 0px' });
+    }
+    if (CH.seen) { CH.seen.disconnect(); CH.seen.observe(foot); }
+  }
+  var btn = /** @type {HTMLButtonElement} */ (foot.querySelector('.chm-more'));
+  btn.textContent = CH.more ? 'Loading more chats…' : 'More chats';
+  btn.disabled = CH.more;
 }
 
 function chSoon() {
@@ -99,10 +169,10 @@ function chColour(cc) {
 
 /** One chat, a card like every other (Petar, 17 December 2026: "Every line is different size, look,
     etc. ... so much neater, because they are all the same"): the bar down its left in the colour of its
-    project, with the chevron that folds its sub-chats when it has any; then three lines, always three:
-    the name with its state or time; its 📁 task or "not filed" with how many sub-chats it has at the far
-    right; and the first line of its last message. The bar and its chevron fold and unfold, as a notice's
-    strip does; the rest of the card opens the chat.
+    project, with the chevron that folds its sub-chats when it has any; then two lines, always two: the
+    name with its state or time; and its 📁 task or "not filed" with how many sub-chats it has at the far
+    right. The bar and its chevron fold and unfold, as a notice's strip does; the rest of the card opens
+    the chat.
     A sub-chat filed in nothing of its own is in its parent's task, and says that one.
     @param {any} c @param {number} depth @param {number} subs @param {any} [up] its parent */
 function chRow(c, depth, subs, up) {
@@ -167,9 +237,6 @@ function chRow(c, depth, subs, up) {
   }
   if (subs) line.appendChild(el('span', 'chm-count', subs + (subs === 1 ? ' sub-chat' : ' sub-chats')));
   b.appendChild(line);
-  // How its last message begins, on a line of its own.
-  var last = c.last ? (c.last_role === 'user' ? 'You: ' : '') + c.last : 'Nothing said yet';
-  b.appendChild(el('span', 'chm-last' + (c.last ? '' : ' is-none'), last));
   b.addEventListener('click', function () { chOpen(c.id); });
   card.appendChild(b);
   return card;
@@ -202,6 +269,7 @@ function chPaint() {
     put(group, c, 0, {});
     list.appendChild(group);
   });
+  chMoreFoot();
   if (!rows.length) {
     var none = el('div', 'chm-empty');
     none.appendChild(el('p', 'chm-empty-head', 'No chats yet'));
@@ -272,8 +340,19 @@ function chHide() {
     if (!CH.from) { CH.from = id; return; }
     if (id !== CH.from) chHide();
   });
-  // A chat opened on purpose, from a row, Search or a link, even the one already open behind the list.
-  document.addEventListener('rouh:chat-wanted', function () { if (CH.on && CH.from) chHide(); });
+  // A chat opened on purpose, from a row, Search or a link, even the one already open behind the list. One
+  // the page opens by itself as it starts is not: until it has, or until the person first presses or types,
+  // the list stays (a page whose start opened nothing left the first search result behind the list: trial
+  // 1681).
+  var pressed = false;
+  var press = function () {
+    pressed = true;
+    window.removeEventListener('pointerdown', press, true);
+    window.removeEventListener('keydown', press, true);
+  };
+  window.addEventListener('pointerdown', press, true);
+  window.addEventListener('keydown', press, true);
+  document.addEventListener('rouh:chat-wanted', function () { if (CH.on && (CH.from || pressed)) chHide(); });
   // The chat the box started is open, with what was typed in it.
   document.addEventListener('rouh:chats-list-done', chHide);
   // A voice conversation is the chat's: it is had in the chat on the screen, so the list shows it.

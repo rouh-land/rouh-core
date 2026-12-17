@@ -339,6 +339,11 @@ class ChatFork(models.Model):
     says nothing of the chat it came off, and the row is kept only for what
     the model still reads above its first words and for the mark in the
     parent, which now opens the task.
+
+    `unfolded_at` is when a fork of General was made a chat of its own at the
+    top of the list of chats, as General was taken apart (`forks.unfold`,
+    `0319_general_unfolded`): it is cut too, and the mark is what lets that be
+    undone and what keeps it on General's model (`chatkinds.of_general`).
     """
 
     chat = models.OneToOneField(Chat, on_delete=models.DO_NOTHING, db_constraint=False,
@@ -349,6 +354,7 @@ class ChatFork(models.Model):
     open = models.BooleanField(default=True)
     created_at = models.FloatField()
     cut_at = models.FloatField(null=True, blank=True)
+    unfolded_at = models.FloatField(null=True, blank=True)
 
     class Meta:
         db_table = "chat_fork"

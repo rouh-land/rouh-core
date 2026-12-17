@@ -5,17 +5,22 @@ in one General chat that forked by itself and in chats that moved into tasks wit
 the first screen on a phone and at a desk is the list of chats, newest first, one topic per chat,
 nothing hidden and nothing moving (designs/chats-first/).
 
-`read(who)` is the whole of what that screen draws, read when the screen is open (`GET /api/chathome`,
-`app/chathome.js`) and again when the chats change:
+`read(who)` is one page of what that screen draws, read when the screen is open (`GET /api/chathome`,
+`app/chathome.js`), again when the chats change, and for the next page as the person scrolls:
 
-- `chats`: every chat a person can open, General among them as an ordinary chat by its own title, and
-  every sub-chat (a fork, `rouh/forks.py`) with `parent`, the chat it came off, so the list can draw it
-  under that chat. A chat filed in a task carries the task's number and name: it is never taken out of
-  the list for being filed. Each carries `last`, its last line, and `jobs`, the jobs started from it
-  that are still going (how many, and since when), and `state`: `needs` when something of it waits on
-  the person, `working` while a job of it runs, `done` when its last job finished in the last day, or
-  "". `color` is its project's colour (a sub-chat's parent's when it has none). The page adds the
-  chats being answered this instant (`answering` on `chats`), which are working too.
+- `chats`: the 50 chats at the top of the list (`PAGE`), most recently used first, General among them
+  as an ordinary chat, and every sub-chat under them (a fork, `rouh/forks.py`) with `parent`, the chat
+  it came off, so the list can draw it under that chat. `more` and `after` say whether there are more
+  and how to ask for them (Petar, 17 December 2026: "we shouldn't list all chats. Load 50 root level
+  chats. And their children").
+- Each carries only what its row draws (Petar, the same day: "don't load the full chat, load just the
+  minimum we need"): its id, title (its emoji is in it), when it was made and last used, `color` (its
+  project's colour, a sub-chat's parent's when it has none), the task it is filed in (`task`, `number`,
+  `task_title`), `jobs`, the jobs started from it still going (how many, and since when), and `state`:
+  `needs` when something of it waits on the person, `working` while a job of it runs, `done` when its
+  last job finished in the last day, or "". The page adds the chats being answered this instant
+  (`answering` on `chats`), which are working too. No message is read: the line that said how its last
+  message began is gone ("Does not give me any meaningful information").
 
 What waits on the person is no section of its own (Petar, 17 December 2026: "Needs you definitely
 shouldn't exist as a section ... a chat that needs me, can have a yellow tag"): it is only each chat's
@@ -25,93 +30,23 @@ Read only: nothing here writes, and a part that fails leaves its field empty rat
 """
 from __future__ import annotations
 
-import json
 import logging
-import re
 import time
 
 log = logging.getLogger("rouh.chathome")
 
-#: The most chats the list carries. A busy Rouh has a few hundred; the list is newest first, so the
-#: oldest are the ones left for Search.
-MOST = 300
+#: How many chats at the top of the list one read carries, with all their sub-chats (Petar, 17 December
+#: 2026: "we shouldn't list all chats. Load 50 root level chats. And their children"). The page asks for
+#: the next ones as the person scrolls; Search finds every chat whatever is loaded.
+PAGE = 50
+
+#: The most a page may ask for at once: what it already shows, read again when the chats change.
+MOST = 500
 
 #: How long a chat whose last job finished says done.
 DONE_FOR = 24 * 3600.0
 
-#: How much of a last line is sent: one line on a phone, never a whole answer.
-LINE = 160
-
 _RUNNING = frozenset({"starting", "running", "queued", "saving"})
-
-
-#: Markdown's own marks, which a row shows as plain words: bold and italic stars, headings, quotes,
-#: bullets and code ticks (Petar, 17 December 2026: rows said "**✅ Done: ...**" with the stars).
-_MARKS = re.compile(r"(\*\*|__|(?<!\w)[*_](?=\S)|(?<=\S)[*_](?!\w)|`+|^\s*(#{1,6}|>|[-*+]\s)\s*)")
-
-
-def _line(text: str) -> str:
-    """The first line of a message that has words on it, as plain words: the row says how it begins,
-    never the whole of it run together."""
-    first = ""
-    for part in str(text or "").splitlines():
-        part = _MARKS.sub("", part).strip()
-        if part:
-            first = part
-            break
-    words = " ".join(first.split())
-    return words if len(words) <= LINE else words[: LINE - 1].rstrip() + "…"
-
-
-def _last_lines(ids: list[str]) -> dict[str, dict]:
-    """Each chat's last line, who said it and when, in one query (`messages`, live rows only, never a
-    note the page does not draw)."""
-    if not ids:
-        return {}
-    from .memory import _words
-    from .models.memory import TranscriptMessage
-
-    out: dict[str, dict] = {}
-    rows = (TranscriptMessage.objects.filter(session_id__in=ids, live=True, note=False)
-            .order_by("session_id", "-id").distinct("session_id")
-            .values_list("session_id", "role", "content", "ts"))
-    for chat, role, content, ts in rows:
-        try:
-            blocks = json.loads(content) if content and content[:1] in "[{\"" else content
-        except ValueError:
-            blocks = content
-        try:
-            words = _words(role, blocks)
-        except Exception:  # noqa: BLE001 - a line that cannot be read is left out, not the list
-            words = ""
-        out[chat] = {"text": _line(words), "role": role, "at": ts}
-    return out
-
-
-def _forks() -> list[dict]:
-    """Every sub-chat, as the list draws it: the chat's own row with `parent`. A fork made a task's chat
-    was cut from where it came off and is an ordinary chat of its task (`forks.cut`), already listed."""
-    from . import conversations, freechat, incognito
-    from .models.objects import ChatFork
-    from .models.objects import Chat as ChatTable
-    from .objects import _chat
-
-    parents = dict(ChatFork.objects.filter(cut_at__isnull=True).values_list("chat_id", "parent_id"))
-    if not parents:
-        return []
-    hidden = incognito.ids() | freechat.ids()
-    rows = (ChatTable.objects.filter(id__in=list(parents)).exclude(state="archived")
-            .order_by("-last_activity", "id").values())
-    st = conversations.store()
-    said = st.message_counts(list(parents))
-    out = []
-    for row in rows:
-        if row["id"] in hidden:
-            continue
-        item = conversations._as_row(_chat(row), said=int(said.get(row["id"], 0)))
-        item["parent"] = parents.get(row["id"]) or ""
-        out.append(item)
-    return out
 
 
 def _jobs(chat_ids: set[str]) -> tuple[dict[str, dict], list[dict]]:
@@ -171,20 +106,99 @@ def _decisions(who, chat_of_run: dict[str, str]) -> tuple[list[dict], int]:
     return out, len(out)
 
 
-def _colours(rows: list[dict]) -> None:
-    """Each chat's colour, as its task's or project's mark has it everywhere else: the colour of the
-    nearest project above the task it is filed in, or above the project it sits in (`project_colors`),
-    a name of the palette or a hex; a sub-chat with none of its own takes its parent's (Petar, 17
-    December 2026: "consider using the color of the chat, which I believe usually comes from the project
-    color"). "" for a chat in nothing coloured. One read of the tree for them all."""
+def _hidden() -> set[str]:
+    """The chats no list shows: an incognito chat, a free chat (Free Chat's own list has those) and an
+    archived one."""
+    from . import freechat, incognito
+    from .models.objects import Chat as ChatTable
+
+    out = incognito.ids() | freechat.ids()
+    out |= set(ChatTable.objects.filter(state="archived").values_list("id", flat=True))
+    return out
+
+
+#: The columns of `chat` a row is made of, and nothing else: no message, no setting of the chat.
+_COLS = ("id", "title", "last_activity", "created_at")
+
+
+def _row(r: dict) -> dict:
     from . import conversations
+
+    title = (r["title"] or "").strip()
+    if conversations.is_untitled(title):
+        title = ""
+    return {"id": r["id"], "title": title or conversations.UNTITLED, "updated_at": r["last_activity"],
+            "created_at": r["created_at"], "parent": "", "general": r["id"] == conversations.GENERAL}
+
+
+def _roots(limit: int, after: tuple[float, str] | None, hidden: set[str], laid: set[str]) -> tuple[list[dict], bool]:
+    """The chats at the top of the list, most recently used first, from just after `after` (the last one
+    the page has: when it was used, and its id): every chat but a sub-chat still under the chat it came
+    off. Whether there are more after them."""
+    from django.db.models import Q
+
+    from .models.objects import Chat as ChatTable
+
+    rows = ChatTable.objects.exclude(id__in=hidden | laid).exclude(incognito=True)
+    if after is not None:
+        at, ident = after
+        rows = rows.filter(Q(last_activity__lt=at) | Q(last_activity=at, id__gt=ident))
+    got = list(rows.order_by("-last_activity", "id").values(*_COLS)[: limit + 1])
+    return [_row(r) for r in got[:limit]], len(got) > limit
+
+
+def _subs(top: list[str], parents: dict[str, str], hidden: set[str]) -> list[dict]:
+    """Every sub-chat under these chats, at any depth, each with `parent`, the chat it came off."""
+    from .models.objects import Chat as ChatTable
+
+    kids: dict[str, list[str]] = {}
+    for chat, parent in parents.items():
+        kids.setdefault(parent, []).append(chat)
+    wanted: dict[str, str] = {}
+    todo = list(top)
+    while todo:
+        here = todo.pop()
+        for k in kids.get(here, ()):
+            if k not in wanted and k not in hidden and k not in top:
+                wanted[k] = here
+                todo.append(k)
+    if not wanted:
+        return []
+    out = []
+    for r in (ChatTable.objects.filter(id__in=list(wanted)).exclude(incognito=True)
+              .order_by("-last_activity", "id").values(*_COLS)):
+        row = _row(r)
+        row["parent"] = wanted[r["id"]]
+        out.append(row)
+    return out
+
+
+def _filed(rows: list[dict]) -> None:
+    """Each chat's task (its folder, number and name) and colour, as its task's or project's mark has it
+    everywhere else: the colour of the nearest project above the task it is filed in, or above the project
+    it sits in (`project_colors`), a name of the palette or a hex; a sub-chat with none of its own takes
+    its parent's (Petar, 17 December 2026: "consider using the color of the chat, which I believe usually
+    comes from the project color"). "" for a chat in nothing coloured. One read of the tree for them all."""
+    from . import conversations, objects
+    from .models.objects import Link
     from .objectindex import _Tree, project_colors
 
+    ids = [r["id"] for r in rows]
+    owner = dict((d, (t, s)) for d, t, s in Link.objects.filter(rel=objects.OWNS, dst_type="chat", dst_id__in=ids)
+                 .values_list("dst_id", "src_type", "src_id"))
     st = conversations.store()
+    tasks = st.get_tasks(sorted({s for t, s in owner.values() if t == "task"}))
     tree = _Tree(st)
     colours = project_colors(tree, st.colors())
     for r in rows:
-        colour, up, depth = "", r.get("task_id") or r.get("folder_id") or "", 0
+        kind, src = owner.get(r["id"], ("", ""))
+        task = tasks.get(src) if kind == "task" else None
+        r["task"] = task.folder if task else ""
+        r["number"] = task.number if task else None
+        r["task_title"] = task.title if task else ""
+        if task is not None:
+            r["title"] = conversations._unnumbered(r["title"], task.number)
+        colour, up, depth = "", src, 0
         while up and depth < 24:
             if up in colours:
                 colour = colours[up]
@@ -197,40 +211,52 @@ def _colours(rows: list[dict]) -> None:
             r["color"] = by_id[r["parent"]].get("color", "")
 
 
-def read(who) -> dict:
-    """The whole of the Chats screen (the module's own words say what each part is)."""
-    from . import conversations
+def _after(text: str | None) -> tuple[float, str] | None:
+    """The page's "after this one" (`<when it was used> <id>`), or None for the top of the list."""
+    if not text:
+        return None
+    at, _, ident = str(text).partition(" ")
+    try:
+        return float(at), ident
+    except ValueError:
+        return None
 
+
+def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
+    """One page of the Chats screen: `limit` chats from the top of the list (or from just after `after`),
+    each with every sub-chat under it, and only what a row draws (the module's own words say what each
+    part is). `more` says whether there are chats after these, and `after` is what to ask for them with."""
+    from . import conversations
+    from .models.objects import ChatFork
+
+    limit = max(1, min(int(limit or PAGE), MOST))
     try:
         conversations.store()
     except Exception:  # noqa: BLE001
         pass
+    hidden = _hidden()
+    parents = dict(ChatFork.objects.filter(cut_at__isnull=True).values_list("chat_id", "parent_id"))
     try:
-        top = conversations.all_chats(limit=MOST)
+        top, more = _roots(limit, _after(after), hidden, set(parents))
     except Exception:  # noqa: BLE001
         log.exception("the chats could not be read for the home")
-        top = []
+        top, more = [], False
     try:
-        subs = _forks()
+        subs = _subs([r["id"] for r in top], parents, hidden)
     except Exception:  # noqa: BLE001
         log.exception("the sub-chats could not be read for the home")
         subs = []
     rows = top + subs
     ids = [r["id"] for r in rows]
-    for r in rows:
-        r.setdefault("parent", "")
-        r["general"] = r["id"] == conversations.GENERAL
     try:
-        _colours(rows)
+        _filed(rows)
     except Exception:  # noqa: BLE001
-        log.exception("the colours could not be read for the home")
+        log.exception("the tasks and colours could not be read for the home")
         for r in rows:
+            r.setdefault("task", "")
+            r.setdefault("number", None)
+            r.setdefault("task_title", "")
             r.setdefault("color", "")
-    try:
-        lines = _last_lines(ids)
-    except Exception:  # noqa: BLE001
-        log.exception("the last lines could not be read for the home")
-        lines = {}
     try:
         jobs, waiting_runs = _jobs(set(ids))
     except Exception:  # noqa: BLE001
@@ -244,15 +270,10 @@ def read(who) -> dict:
         decided = []
     # A job's question is a decision as well (`decision_desk`): it is named once.
     asked = {d["run"] for d in decided if d.get("run")}
-    loose = [{"run": w["run"], "name": w["name"], "chat": w["chat"], "href": "",
-              "decision": None} for w in waiting_runs if w["run"] not in asked]
-    needs = loose + decided
-    waits = {n["chat"] for n in needs if n.get("chat")}
+    waits = {w["chat"] for w in waiting_runs if w["run"] not in asked and w["chat"]}
+    waits |= {d["chat"] for d in decided if d.get("chat")}
     now = time.time()
     for r in rows:
-        line = lines.get(r["id"]) or {}
-        r["last"] = line.get("text", "")
-        r["last_role"] = line.get("role", "")
         job = jobs.get(r["id"]) or {}
         r["jobs"] = {"n": job["n"], "since": job["since"]} if job.get("n") else None
         if r["id"] in waits or job.get("waiting"):
@@ -263,8 +284,9 @@ def read(who) -> dict:
             r["state"] = "done"
         else:
             r["state"] = ""
-    rows.sort(key=lambda r: -(r.get("updated_at") or 0.0))
-    return {"chats": rows, "general": conversations.GENERAL, "now": now}
+    last = top[-1] if top else None
+    return {"chats": rows, "general": conversations.GENERAL, "now": now, "more": more,
+            "after": f"{last['updated_at']!r} {last['id']}" if (more and last) else ""}
 
 
 __all__ = ["read"]

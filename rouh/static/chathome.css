@@ -97,9 +97,17 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
 .chm-tag.chm-loose { flex: none; color: var(--dimmer); font-style: italic; }
 .chm-job { flex: none; font-size: 11.5px; color: var(--dim); }
 .chm-count { flex: none; margin-left: auto; font-size: 11.5px; color: var(--dimmer); white-space: nowrap; }
-/* The third line, on its own: how the last message begins. */
-.chm-last { display: block; min-width: 0; font-size: 13px; line-height: 18px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chm-last.is-none { color: var(--dimmer); font-style: italic; }
+/* The end of the list: the next page of chats comes by itself as this scrolls into view, or on a press. */
+.chm-foot { display: flex; justify-content: center; padding: 6px 0 10px; }
+.chm-more {
+  min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px;
+  background: none; color: var(--dim); font: inherit; font-size: 13px; cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+.chm-more:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.chm-more:active:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.chm-more:disabled { cursor: default; opacity: 0.75; }
+.chm-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A state is a word with a dot, never a colour alone; working is not the accent of buttons. */
 .chm-state { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; }
 .chm-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -124,11 +132,6 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
   html.chats-list #chatCol .chat-setup:not([hidden]) + #chomeList { padding-top: 10px; }
 }
 
-/* General's own conversation does not list its sub-chats as well: they are under General in Chats, so its
-   "Continued in sub-chat" lines would be a second list of chats (Petar, 17 December 2026: "We can't have
-   two pages with list of chats ... Only one such page should exist"). Every other chat keeps its lines. */
-.col-chat:has(#crumbProject.is-general:not([hidden])) #transcript .fork-mark { display: none; }
-
 /* Room under the last row for the menu circle that floats over the foot of the column. */
 @media (max-width: 899px) {
   html.chats-list #chatCol #chomeList { padding-bottom: 96px; }
@@ -139,4 +142,4 @@ button.chm-side:active { background: color-mix(in srgb, var(--text) 9%, transpar
   html.chats-list #chatCol .crumb { position: sticky; top: 0; z-index: 2; background: var(--panel); }
 }
 
-@media (prefers-reduced-motion: reduce) { .chm-chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .chm-chev, .chm-more { transition: none; } }

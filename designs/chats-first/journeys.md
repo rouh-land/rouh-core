@@ -36,3 +36,14 @@ Petar, on his iPhone, comparing the list with the old "Continued in sub-chat" ma
 3. **Open a chat.** Starts: Chats. Question: "take me into that chat." Data: the card. Action: tap anywhere on the card but its bar. Target: 1 tap, 2 s.
 
 Must-keep items these touch: every chat reachable; sub-chats; filing; the states; the composer below the list.
+
+## 17 December 2026, a lighter list and General taken apart (small change, no critic loop)
+
+Petar: "we shouldn't list all chats. Load 50 root level chats. And their children", "Remove the line that is first line of the last message. Does not give me any meaningful information", and "Disassemble the general chat. Make each of the forks of the general chat a root level chat ... Leave in general only the messages directly written to it." The third line of every card goes; General's sub-chats are chats at the top level, each where its own last use puts it; the list reads 50 at a time.
+
+1. **Scan the list at a glance.** Starts: Chats. Question: "what are my chats, and which is which?" Data: one card per chat, two lines each: name and state or time; 📁 task or "not filed" with "N sub-chats" at the far right. Action: none. Target: 0 taps, 2 s a row; the first 50 drawn in under 1 s on a phone.
+2. **Reach an older chat.** Starts: Chats, scrolled to the end. Question: "where is the chat from last week?" Data: the next 50 chats, which come by themselves at the end, or "More chats". Action: scroll on (or tap More chats). Target: 0 taps, under 1 s for each 50; Search for anything older.
+3. **Find a chat that used to be under General.** Starts: Chats. Question: "where did the side chat I started from General go?" Data: it is a card of its own, where its last use puts it, with its emoji and title; inside, "← From your conversation" still says it came from General. Action: tap it. Target: 1 tap, as any chat.
+4. **Use General.** Starts: Chats. Question: "back to my main chat." Data: the General card. Action: tap it. Target: 1 tap; only what was said in General, no "Continued in sub-chat" lines.
+
+Must-keep items these touch: every chat reachable (by scrolling or Search); sub-chats under their own parents; filing; the states; General opening and answering as it did; what a chat that came off General carries.

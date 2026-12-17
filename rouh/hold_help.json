@@ -1021,16 +1021,31 @@
     ".chm-row"
    ],
    "name": "A chat",
-   "say": "Opens this chat where you left it. The card says whether Rouh is working, needs you or is done; the task it is filed in after the folder (or not filed) and how many sub-chats it has; and, on its own line, how its last message begins. The bar on its left is in the colour of its project.",
+   "say": "Opens this chat where you left it. The card says whether Rouh is working, needs you or is done; the task it is filed in after the folder (or not filed) and how many sub-chats it has. The bar on its left is in the colour of its project.",
    "guide": [
     "chat-threads"
    ],
    "area": "chat",
    "where": "in Chats",
    "first": {
-    "say": "Opens this chat. Its row says what was said last, and whether it is working, needs you or is done."
+    "say": "Opens this chat. Its row says where it is filed, and whether it is working, needs you or is done."
    },
    "own_name": true
+  },
+  "c1-chats-more": {
+   "at": [
+    "#chomeMore"
+   ],
+   "name": "More chats",
+   "say": "Brings the next 50 chats, older than the ones shown, with their sub-chats. It also happens by itself as you scroll to the end of the list. Search finds any chat, however far down it is.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "at the end of Chats",
+   "first": {
+    "say": "Brings the next 50 older chats. Scrolling to the end does it too."
+   }
   },
   "c1-chats-more-subs": {
    "at": [

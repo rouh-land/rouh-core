@@ -1,7 +1,8 @@
 """Chats, the home of Rouh, over the web (`rouh/chathome.py`).
 
-``GET /api/chathome``: every chat, its sub-chats, each one's last line, state and jobs, and what waits on
-the person, read by the Chats screen while it is open (`app/chathome.js`).
+``GET /api/chathome``: one page of the Chats screen, read while it is open (`app/chathome.js`): `limit`
+chats from the top of the list, or from just `after` the last one the page has, each with its sub-chats,
+state and jobs, and only what a row draws.
 """
 from __future__ import annotations
 
@@ -20,7 +21,12 @@ async def home(request: HttpRequest):
     me = await sync_to_async(who)(request)
     if me is None:
         return refuse("Sign in first.", 401)
-    return answer(await sync_to_async(chathome.read)(me), headers=NO_STORE)
+    try:
+        limit = int(request.GET.get("limit") or chathome.PAGE)
+    except ValueError:
+        limit = chathome.PAGE
+    after = request.GET.get("after") or None
+    return answer(await sync_to_async(chathome.read)(me, limit=limit, after=after), headers=NO_STORE)
 
 
 __all__ = ["home"]

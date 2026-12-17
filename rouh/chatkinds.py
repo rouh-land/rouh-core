@@ -113,7 +113,8 @@ def of_general(chat_id: str | None) -> bool:
         return False
     from . import forks
     try:
-        return forks.root_of(chat_id) == GENERAL
+        # Its forks made chats of their own still answer on General's model (`forks.general_root`).
+        return forks.general_root(chat_id)
     except Exception:                      # the default answers instead
         log.exception("where chat %s was forked from could not be read", chat_id)
         return False

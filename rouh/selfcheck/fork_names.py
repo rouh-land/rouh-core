@@ -43,8 +43,8 @@ def _general_titled(title: str) -> str:
 
 
 @check("fork_names", "a fork of General says it came off General",
-       "a fork of General is written down as General's, and its strip and its panel's tree say General "
-       "Chat, never the title the model last gave General", needs_db=True)
+       "a fork of General is a chat of its own that carries General and answers on its model, and its "
+       "strip and its panel's tree say General Chat, never the title the model last gave General", needs_db=True)
 def fork_of_general() -> None:
     from rouh import conversations, forks, reading
 
@@ -53,8 +53,14 @@ def fork_of_general() -> None:
            "General could not be given a title for the check")
     fork = forks.make(general)
     expect(fork, "General could not be forked")
-    expect(forks.parent_of(fork) == general, f"the fork says it came off {forks.parent_of(fork)!r}, not General")
+    # A fork of General is a chat of its own at the top of the list of chats (Petar, 17 December 2026:
+    # "Make each of the forks of the general chat a root level chat"), still carrying General and on its model.
+    expect(forks.parent_of(fork) == "", f"the fork is still laid out under {forks.parent_of(fork)!r}")
     expect([p for p, _ in forks.carried_chain(fork)] == [general], "the fork does not carry General")
+    from rouh import chatkinds
+    expect(chatkinds.of_general(fork), "the fork no longer answers on General's model")
+    expect(not [c for c in forks.children(general) if c.get("id") == fork or c.get("chat_id") == fork],
+           "General still marks the fork it no longer holds")
     said = reading.strip(fork)
     expect("General Chat" in said, f"the strip does not name General: {said!r}")
     expect("Deploy service" not in said, f"the strip names General by its title: {said!r}")

@@ -68,6 +68,15 @@ had, and the parent's mark opens it as one. Since 6 October 2026 it is always
 detached into a task the person picks, in the same step, so it is never left
 loose (`owning.detach_fork_into`, fr_efa418fa7e82).
 
+**A fork of General is a chat of its own from the start.** Petar, 17 December
+2026: "Disassemble the general chat. Make each of the forks of the general
+chat a root level chat ... Leave in general only the messages directly written
+to it." General's forks were cut and marked unfolded (`unfolded_at`,
+`0319_general_unfolded`), and every fork of General made since is born that
+way (`make`): it is at the top of the list of chats, laid out on its own, and
+General marks none of them (`children`). It still carries what it carried, and
+answers on General's model as it did (`general_root`).
+
 **In search it is found under the chat it hangs off.** A search that matches
 words said in a fork draws the chat it all started in, with the fork as a
 line under it that opens the fork, at the message that matched
@@ -286,6 +295,20 @@ def root_of(chat_id: str) -> str:
     return line[0] if line else ""
 
 
+def general_root(chat_id: str) -> bool:
+    """Whether this chat came off General, through forks still laid out and forks of General made chats of
+    their own (`unfolded_at`): the chats that answer on General's model (`chatkinds.of_general`). A chat
+    cut into a task or detached by the person is not."""
+    def up(chat: str) -> str:
+        row = ChatFork.objects.filter(chat_id=chat).values("parent_id", "cut_at", "unfolded_at").first()
+        if row is None or (row["cut_at"] is not None and row["unfolded_at"] is None):
+            return ""
+        return row["parent_id"] or ""
+
+    line = _line(chat_id, up)
+    return bool(line) and line[0] == conversations.GENERAL
+
+
 def _last_message(chat_id: str, before: int | None = None,
                   through: int | None = None) -> int | None:
     """The chat's last message in the order it reads, or the last one above
@@ -463,8 +486,12 @@ def make(parent_id: str, before: int | None = None, *,
     reading = _with_options(reading, options)
     with transaction.atomic():
         chat_id = conversations.new_chat(fork=True)
+        now = time.time()
+        # A fork of General is a chat of its own at the top of the list from the start (the module's
+        # words), still carrying General up to here.
+        unfolded = now if parent_id == conversations.GENERAL else None
         ChatFork.objects.create(chat_id=chat_id, parent_id=parent_id, at=at,
-                                created_at=time.time())
+                                created_at=now, cut_at=unfolded, unfolded_at=unfolded)
         if chosen:
             Chat.objects.filter(id=chat_id).update(model_choice=chosen)
         reading = _closest_parent_only(chat_id, reading)
@@ -649,10 +676,17 @@ def children(chat_id: str) -> list[dict]:
     A fork the person detached (`detach`) is cut with no task: its mark stays
     too, with `detached` set, and opens it as the chat of its own it is now.
 
+    General marks none of its forks: it keeps only what was said in it.
+
     A handful of queries whatever the number of forks: the chats, their
     questions and their message counts are each read for all of them at once.
     """
-    rows = [r for r in ChatFork.objects.filter(parent_id=chat_id)
+    # General marks none: it keeps only what was said in it, and every chat that came off it is in the list
+    # of chats on its own (Petar, 17 December 2026: "Leave in general only the messages directly written
+    # to it"), a fork cut into a task as well as one unfolded.
+    if chat_id == conversations.GENERAL:
+        return []
+    rows = [r for r in ChatFork.objects.filter(parent_id=chat_id, unfolded_at__isnull=True)
             .order_by("created_at").values("chat_id", "at", "cut_at")
             # A chat that belongs to General and started fresh is in the list of chats, not marked in it.
             if not fresh(r)]
