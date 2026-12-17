@@ -758,7 +758,7 @@ class Timekeeper:
         from . import signposts
 
         if forked:
-            signposts.first_move(conversations.GENERAL, f"{mark} Clockwork: {title}", fork=True,
+            signposts.first_move(conversations.GENERAL, f"{mark} Clockwork: {title}",
                                  memory=self.memory)
         log.info("clockwork item %s is said in its own chat %s, off General, from now on", row.id, made)
         return made, True

@@ -8,8 +8,12 @@ in the chat list tagged with the task, and - this module - "the first time this 
 Rouh adds one plain sentence in the chat saying what happened and that the conversation is still
 reachable".
 
-One sentence, once per Rouh, as one of Rouh's messages where the person is (the chat that was made a
-task, or General for a conversation forked off it) (`Memory.add_notice`: the
+A chat filed into a task says nothing more: Petar, 17 December 2026, on General on his phone, where the
+line "Continued in task 237 ... Open the task" already said it: "I think that paragraph here is not
+needed 'I moved…'". So only a conversation Rouh forked off General by itself is told in a sentence.
+
+One sentence, once per Rouh, as one of Rouh's messages in General, under the fork's mark
+(`Memory.add_notice`: the
 page draws it, the model is never sent it), and every tab in that chat is told at once (`TELL`, wired
 to the page's socket in `runtime`). What it said is kept in `AppState` under `KEY`, so a second move,
 on any device, says nothing.
@@ -29,32 +33,11 @@ KEY = "signposts.first_move_told"
 TELL: list = []
 
 
-def words(where: str, *, fork: bool, general: bool = False) -> str:
-    """The one sentence, for a chat moved into `where` ("task 132", which the page draws as a link with its name), or for a
-    conversation Rouh started off General by itself and named `where` (`fork`), said in General."""
-    if fork:
-        return (f"I carried on in a conversation of its own, {where}, so General stays easy to read; "
-                "the line above leads to it, and nothing is lost.")
-    if general:
-        return (f"I moved our conversation about it into {where}, and nothing is lost: the line \u201cContinued "
-                "in\u201d above leads there, and it is still in your chat list, tagged with the task.")
-    return (f"I moved this conversation into {where}, and nothing is lost: it is still in your chat list, "
-            "tagged with the task.")
-
-
-def moved(chat_id: str, where: str) -> int | None:
-    """A chat was filed into `where` (a task). The sentence is said where the person is: in General when
-    the chat came off General (a fork made into a task while they talked on there), naming the task,
-    which General's line "Continued in" leads to; else in the chat itself."""
-    try:
-        from . import conversations, forks
-
-        came = forks.came_off(chat_id)
-    except Exception:                      # noqa: BLE001
-        came = None
-    if came and came.get("general"):
-        return first_move(conversations.GENERAL, where, fork=False, general=True)
-    return first_move(chat_id, where)
+def words(where: str) -> str:
+    """The one sentence for a conversation Rouh started off General by itself and named `where`, said
+    in General."""
+    return (f"I carried on in a conversation of its own, {where}, so General stays easy to read; "
+            "the line above leads to it, and nothing is lost.")
 
 
 def told() -> bool:
@@ -63,8 +46,7 @@ def told() -> bool:
     return AppState.objects.filter(key=KEY).exists()
 
 
-def first_move(chat_id: str, where: str = "", *, fork: bool = False, general: bool = False,
-               memory=None) -> int | None:
+def first_move(chat_id: str, where: str = "", *, memory=None) -> int | None:
     """Say the sentence in `chat_id`, the first time a conversation is moved on this Rouh. The row it
     became, or None when it was said before (or there is nowhere to say it). Never raises: a move is
     never held up by its signpost."""
@@ -85,7 +67,7 @@ def first_move(chat_id: str, where: str = "", *, fork: bool = False, general: bo
             from . import runtime
 
             memory = runtime.memory
-        text = words(where, fork=fork, general=general)
+        text = words(where)
         row = memory.add_notice(chat_id, text)
         if row is not None:
             for tell in list(TELL):

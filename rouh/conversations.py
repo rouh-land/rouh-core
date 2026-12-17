@@ -1358,10 +1358,6 @@ def promote(chat_id: str, *, title: str = "", why: str = "asked",
     # Saying a conversation is work is the largest edit there is to one, so it
     # goes to the top of the list like any other.
     touched(chat_id)
-    # The first move on this Rouh says so, in one plain sentence (`rouh/signposts.py`).
-    from . import signposts
-
-    signposts.moved(chat_id, f"task {number}")
     root = _root()
     # And what it drew comes with it: every card the chat owned is given to the
     # task and written out as one of its numbered steps. That is the half of
@@ -1505,10 +1501,6 @@ def adopt_made_task(run_id: str, files) -> objects.Task | None:
         .update(created_at=task.created_at)
     forks.cut(chat_id)
     touched(chat_id)
-    # The first move on this Rouh says so, in one plain sentence (`rouh/signposts.py`).
-    from . import signposts
-
-    signposts.moved(chat_id, f"task {task.number}")
     log.info("chat %s asked for run %s, which made task %s (%s): it is that task's chat",
              chat_id, run_id, task.number, task.folder)
     return task
