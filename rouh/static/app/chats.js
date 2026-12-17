@@ -1151,6 +1151,15 @@ function onChatSwitched(m) {
   var asked = shown || (!!chat.task && chat.task === shared.TASK_CHAT_ASKED);
   shared.TASK_CHAT_ASKED = '';
   if (!narrow()) return;
+  // A move along the strip of forks - the parent's strip pressed, an arrow,
+  // a slide - is made from the conversation and is the conversation the
+  // person asked for, and so is the server's answer to it, the chat on
+  // screen sent again: the phone stays on the pane it is on. Petar, 17
+  // December 2026: the parent chat's strip of a fork of a task's chat
+  // pressed "switches me to the content tab, instead of keeping at chat
+  // and just going to parent chat", because the parent is the task's own
+  // chat and the task's page was on the canvas.
+  if (within || same) return;
   setPane(!asked && tasksViewing() && canvasOn(chat.task) ? 'canvas' : 'chat');
 }
 
