@@ -1837,7 +1837,7 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
     chain = [i for i in got if i.kind == "fork"]
     if task is not None:
         step = subtasknotes.parent_of(task.id) is not None
-        name = (f"Subtask {subtasknotes.step_number(task)}" if step and subtasknotes.step_number(task)
+        name = (f"Sub-task {subtasknotes.step_number(task)}" if step and subtasknotes.step_number(task)
                 else f"Task {_label(task).split(' · ')[0]}")
         if not s["task"]:
             bits.append(f"{name} left out")
@@ -1855,13 +1855,13 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
             bits.append(_plural(others, "other file"))
         if subs:
             if s["subtasks"] == "none":
-                bits.append("subtasks left out")
+                bits.append("sub-tasks left out")
             else:
                 n = len({i.owner for i in on if i.group == "steps" and i.kind == "task"})
                 what = {"md": " (notes)", "html": " (pages)"}.get(s["steps_what"], "")
-                bits.append(_plural(n, "subtask") + what)
+                bits.append(_plural(n, "sub-task") + what)
         if any(i.group == "step_histories" for i in on):
-            bits.append("subtasks' chats")
+            bits.append("sub-tasks' chats")
         if any(i.group == "parent_task" for i in on):
             bits.append("parent task")
         if any(i.group == "parent_task_history" for i in on):
@@ -1880,7 +1880,7 @@ def strip(chat_id: str, s: dict | None = None, got: list[Item] | None = None, ta
             said = "parent chat included"
         else:
             said = f"{k} of {n} parent chats"
-        bits.append(f"Forked from {chain[0].label} · {said}" if task is None else f"forked, {said}")
+        bits.append(f"Sub-chat of {chain[0].label} · {said}" if task is None else f"a sub-chat, {said}")
     if not s.get("history", True):
         bits.append("this chat's history left out")
     return " · ".join(bits)

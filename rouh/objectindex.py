@@ -2464,18 +2464,19 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
     step_of = _goal_step_panel(store, under, ident)
     if step_of:
         body.append(step_of)
-    if chats:
-        body.append(_section("Chats", len(chats),
-                             "".join(_chat_rows(under, chats[:MOST_LISTED], drew, person)),
-                             cls="ochats"))
+    # Chats first (Petar, 17 December 2026, designs/chats-first/): a task's page is one page, in this
+    # order - what needs the person, its sub-tasks, the chats about it, its pages - and the rest under
+    # them. Where each goes is said where it is drawn; this is where the four are put in that order.
+    chats_sec = (_section("Chats about this", len(chats),
+                          "".join(_chat_rows(under, chats[:MOST_LISTED], drew, person)),
+                          cls="ochats") if chats else "")
     # A goal is one thing on its task's page, opened like a page: its streams
     # and what they wait on the person for are on a page of its own
     # (`goal_page`). Petar, 27 September 2026 (fr_b083c37a634d): "the
     # homepage should remain with list of things (chats, subtasks, etc), and
     # just like HTML can be clicked the goal can be clicked to go to the
     # specialized page."
-    if goal_row:
-        body.append(_section("Goal", 1, goal_row, cls="opages one ogoalrow", cut=False))
+    goal_sec = _section("Goal", 1, goal_row, cls="opages one ogoalrow", cut=False) if goal_row else ""
     if built:
         def page_dots(row: str, one: dict) -> str:
             inside = one["rel"][len(rel) + 1:] if one["rel"].startswith(rel + "/") else ""
@@ -2486,9 +2487,11 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
             return (_item_line(row, rel, inside, person, one["title"], rename=names)
                     if inside else row)
 
-        body.append(_section("Page" if len(built) == 1 else "Pages", len(built),
+        pages_sec = _section("Page" if len(built) == 1 else "Pages", len(built),
                              _page_rows(built, page_dots),
-                             cls="opages one" if len(built) == 1 else "opages", cut=False))
+                             cls="opages one" if len(built) == 1 else "opages", cut=False)
+    else:
+        pages_sec = ""
     # What it asks the person, drawn the one way every question is drawn
     # (`decision.js`): its decision, answered right here and on the Decisions
     # page alike (`rouh/decisions.py`). Only on Rouh's own page for its owner;
@@ -2498,13 +2501,13 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
     decided = _decision_of(person, "goal" if step_of else "task",
                            rel if step_of else ident) if (asking is not None or step_of) else None
     if decided is not None:
-        body.append(_section("Decision", 1, _decision_mount(decided), cls="odecide", cut=False))
+        body.append(_section("Needs you", 1, _decision_mount(decided), cls="odecide", cut=False))
     elif asking is not None:
         # A task that is done draws it only when it still asks something,
         # which is then optional.
         panel = _waiting_panel(rel, shown, asking, state, into=_answered_in(ident))
         if panel:
-            body.append(_section("Decision", 1, panel, cls="odecide", cut=False))
+            body.append(_section("Needs you", 1, panel, cls="odecide", cut=False))
     # What its subtasks' own chats sent up to it (`rouh/subtasknotes.py`):
     # the decisions that belong to the whole task, each opening the chat it
     # was made in.
@@ -2515,6 +2518,8 @@ def _level(store: objects.ObjectStore, root, tree: _Tree, here: dict, rel: str,
                              cls="onotes"))
     if subs:
         body.append(_subtask_section(subs, whole=shelved, rel=rel, person=person))
+    # Then the chats about it, its goal and its pages, after what needs the person and its sub-tasks.
+    body.extend(part for part in (chats_sec, goal_sec, pages_sec) if part)
     # What the person uploaded to it with Upload in its header, newest last,
     # just above what is directly in it (`_task_files_section`).
     body.append(_task_files_section(ident))

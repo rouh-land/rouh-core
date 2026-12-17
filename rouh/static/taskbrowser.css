@@ -651,9 +651,22 @@ letter-spacing:.04em;color:var(--subtle);white-space:nowrap}
 .ocounts{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;
 font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--subtle)}
 .ocounts span:not(:last-child):after{content:"";}
-/* Start chat, the one chat button on a task's or a step's page: the project
-   page's floating New, with a bubble where New has its plus (`taskpage.js`). */
-.tknew svg{width:17px;height:17px}
+/* The box at the foot of a task's or a sub-task's page, "New chat about this task…" (`taskpage.js`,
+   designs/chats-first/): it replaced the floating Start chat on 17 December 2026. The page keeps room
+   under its last row so the box never covers it. */
+.tkbox{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;display:flex;align-items:flex-end;gap:6px;
+max-width:760px;margin:0 auto;background:var(--panel);border:1px solid var(--border-strong);border-radius:24px;
+padding:4px 4px 4px 16px;box-shadow:var(--shadow)}
+.tkbox:focus-within{border-color:var(--primary)}
+.tkbox-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tkbox textarea{flex:1 1 auto;min-width:0;border:0;outline:none;background:transparent;color:var(--copy);
+font-family:var(--sans);font-size:15px;line-height:1.4;padding:10px 0;resize:none;max-height:140px}
+.tkbox textarea::placeholder{color:var(--subtle)}
+.tkbox-go{flex:none;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
+background:var(--copy);color:var(--bg)}
+.tkbox-go svg{width:18px;height:18px}
+.tkbox-go:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+body.has-tkbox{padding-bottom:96px}
 .olinks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
 .obtn{font-size:12.5px;color:var(--muted);background:var(--panel);
 border:1px solid var(--border);border-radius:8px;padding:6px 12px;text-decoration:none}

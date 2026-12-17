@@ -249,7 +249,7 @@ def _subtask_section(subs: list[dict], whole: bool = False, rel: str = "", perso
     live = [s for s in subs if whole or not s["archived"]]
     if not live:
         return ""
-    return _section("Subtasks", len(live),
+    return _section("Sub-tasks", len(live),
                     "".join(_subtask_row(s, 0, whole, rel, person) for s in live),
                     cls="osubs", cut=False)
 

@@ -208,7 +208,7 @@ function showCrumb() {
     if (forkOf) {
       var from = forkName(forkOf);
       $('crumbForkName').textContent = from;
-      forkChip.setAttribute('aria-label', 'Forked from ' + from + '. Go back to it');
+      forkChip.setAttribute('aria-label', 'Sub-chat of ' + from + '. Go back to it');
     }
   }
   var menu = $('chatMenuBtn');
@@ -264,8 +264,19 @@ function showCrumb() {
   var promote = $('promoteChatBtn'), pin = $('pinChatBtn'), unlink = $('unlinkChatBtn');
   // General is the system's own chat, never renamed or moved: Copy link is all its dots hold.
   var mainChat = !!chat && chat.id === CHATS.general && !forkOf;
-  if ($('renameChatBtn')) $('renameChatBtn').hidden = mainChat;
-  if ($('ownChatBtn')) $('ownChatBtn').hidden = mainChat;
+  // General is a chat like the others (Chats first, 17 December 2026): it is renamed like any, and
+  // only filing stays off it, as it is every chat's beginning rather than a task's.
+  if ($('renameChatBtn')) $('renameChatBtn').hidden = false;
+  if ($('ownChatBtn')) {
+    $('ownChatBtn').hidden = mainChat;
+    RouhMenu.label($('ownChatBtn'), chat && chat.task && !forkOf ? 'File in another task…' : 'File in a task…');
+  }
+  // Unfile: a chat filed in a task, never a task's own first chat, which is the task.
+  var unfile = $('unfileChatBtn');
+  if (unfile) {
+    unfile.hidden = !chat || !chat.task || !!forkOf || !!(chat.number != null && chat.thread);
+    unfile.title = 'Take this chat out of its task. It stays in your Chats either way.';
+  }
   var linkItem = $('copyChatLinkBtn');
   if (linkItem) {
     linkItem.title = 'Copy this chat\'s link. Paste it into another chat and Rouh reads this one'
@@ -893,6 +904,8 @@ function applyChats(m) {
   // the canvas is showing nothing of its own (see 10f). So this is where a
   // page that opened at the front door settles on an address.
   addrTouch();
+  // And Chats, the home, reads its list again (app/chathome.js).
+  document.dispatchEvent(new CustomEvent('rouh:chats'));
 }
 
 /* The canvas follows the chat on screen into the task it has just become.
@@ -2005,7 +2018,7 @@ function forkPane(chat, index) {
   pane.setAttribute('data-chat', chat.id);
   pane.setAttribute('role', 'group');
   var name = forkName(chat.id);
-  pane.setAttribute('aria-label', (index === 0 ? 'Main chat: ' : 'Fork: ') + name);
+  pane.setAttribute('aria-label', (index === 0 ? 'Main chat: ' : 'Sub-chat: ') + name);
   pane.title = name;
   var look = forkLook(chat);
   // Looked at, not used: nothing in it takes a press or a focus, and a press
@@ -2040,7 +2053,7 @@ function forkStrip(chat, index, side) {
   var b = el('button', 'fork-pane fork-strip is-' + side);
   b.type = 'button';
   b.setAttribute('data-chat', chat.id);
-  b.setAttribute('aria-label', (index === 0 ? 'Main chat' : 'Fork ' + (index + 1)) + ': ' + name);
+  b.setAttribute('aria-label', (index === 0 ? 'Main chat' : 'Sub-chat ' + index) + ': ' + name);
   b.title = name;
   b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"'
     + ' stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
@@ -2099,7 +2112,7 @@ function forkNavPaint(at) {
   prev.disabled = !before;
   next.disabled = !after;
   var back = before ? 'Back to ' + forkName(before.id) : 'This is the main chat';
-  var on2 = after ? 'On to the fork ' + forkName(after.id) : 'No fork from this chat';
+  var on2 = after ? 'On to the sub-chat ' + forkName(after.id) : 'No fork from this chat';
   prev.setAttribute('aria-label', back); prev.title = back;
   next.setAttribute('aria-label', on2); next.title = on2;
 }
@@ -2533,7 +2546,7 @@ function forkX(chat) {
   var x = el('button', 'fork-x');
   x.type = 'button';
   x.setAttribute('data-fork', chat.id);
-  x.setAttribute('aria-label', 'Close the fork ' + name + ', and every fork from it');
+  x.setAttribute('aria-label', 'Close the sub-chat ' + name + ', and every fork from it');
   x.title = 'Close this fork and every fork from it. Each stays marked in the chat it came'
     + ' off, and opens again from there.';
   x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none"'
@@ -2563,6 +2576,12 @@ function forkX(chat) {
 
    It was a chain-link circle beside each fork's cross until 4 November
    2026, when Petar asked for it on the three dots (fr_ad19bb8be13e). */
+$('unfileChatBtn').addEventListener('click', function () {
+  var chat = CHATS && chatById(CHATS.active);
+  chatMenuShow(false);
+  if (!chat) return;
+  send({ type: 'attach', kind: 'chat', id: chat.id });
+});
 $('unlinkChatBtn').addEventListener('click', function () {
   chatMenuShow(false);
   var chat = chatById(CHATS.active);
@@ -2699,8 +2718,8 @@ function forkMark(mk) {
   var titled = !!mk.titled && !!String(mk.title || '').trim();
   var title = titled ? String(mk.title).trim() : 'New chat';
   // "Continued in" before the name: the conversation went on over there (Petar, 16 December 2026).
-  if (titled) head.appendChild(el('span', 'fork-mark-lead', 'Continued in'));
-  head.appendChild(el('span', 'fork-mark-word' + (titled ? ' is-named' : ''), titled ? title : 'Fork'));
+  if (titled) head.appendChild(el('span', 'fork-mark-lead', 'Continued in sub-chat'));
+  head.appendChild(el('span', 'fork-mark-word' + (titled ? ' is-named' : ''), titled ? title : 'Sub-chat'));
   var n = Number(mk.messages) || 0;
   head.appendChild(el('span', 'fork-mark-count', n + (n === 1 ? ' message' : ' messages')));
   head.appendChild(el('span', 'fork-mark-state', open ? 'On the right' : 'Open it'));
@@ -2777,7 +2796,7 @@ function detachedMark(mk) {
   var title = mk.title || 'New chat';
   head.insertBefore(el('span', 'fork-mark-word is-named', title), head.querySelector('.fork-mark-count'));
   go.appendChild(head);
-  go.title = 'Forked from here and detached: a chat of its own now. Press to open it: ' + title;
+  go.title = 'A sub-chat from here, filed on its own now. Press to open it: ' + title;
   go.addEventListener('click', function () { forkMarkOpen(mk); });
   line.appendChild(go);
   return line;
@@ -2806,7 +2825,7 @@ function taskMark(mk) {
     }
     head.appendChild(mark);
   }
-  head.appendChild(el('span', 'fork-mark-lead', 'Continued in'));
+  head.appendChild(el('span', 'fork-mark-lead', 'Continued in sub-chat'));
   if (task.number != null) head.appendChild(el('span', 'fork-mark-num', String(task.number)));
   var named = task.name || (task.number != null ? 'Task ' + task.number : 'Task');
   head.appendChild(el('span', 'fork-mark-word', named));
@@ -2841,7 +2860,11 @@ function forkBtnPaint() {
   var can = !ADDR.front && !!chat && (chat.draft ? FORKS.bare && !turns
     : FORKS.bare || turns);
   b.hidden = !can;
-  forkOnlyPaint(can && !chat.fork_of && !S.busy);
+  // Never fork only any more. From 5 December 2026 the main chat only forked, because it was the one
+  // long chat everything began in. Chats first (Petar, 17 December 2026: task chats "currently behave in
+  // fork-only mode, but something there also needs to be rethought") makes every chat an ordinary one:
+  // typing carries it on, and New sub-chat from here, beside Send, is the one deliberate way to branch.
+  forkOnlyPaint(false);
   keysHintPaint();
   var typed = !!(input && input.value.trim()) || (shared.attached && shared.attached.length > 0);
   b.disabled = !typed || !!S.busy;
@@ -2886,7 +2909,7 @@ function forkOnlyPaint(on) {
   b.dataset.key = on ? (touch ? '' : 'Enter') : (onMac() ? '⌘' : 'Ctrl') + '+Enter';
   b.setAttribute('aria-keyshortcuts', on ? 'Enter Meta+Enter Control+Enter'
     : 'Meta+Enter Control+Enter Meta+Shift+Enter Control+Shift+Enter');
-  b.setAttribute('aria-label', on ? 'Ask in a new fork' : 'Fork this chat');
+  b.setAttribute('aria-label', on ? 'Ask in a new sub-chat' : 'New sub-chat from here');
 }
 
 function onMac() {
@@ -2997,11 +3020,11 @@ function hinted() {
    put on, so setting the words again, or reading them back, never doubles them. */
 var SLASH_SAID = '/ for more';
 // And first, while the box only forks (`forkOnlyPaint`), what it does with what is typed.
-var FORK_SAID = 'Asks in a new side chat (a fork)';
+var FORK_SAID = 'Asks in a new sub-chat';
 //: The idle one-line box's own words (`composerShape`, app/transcript.js): the keys and "/ for more" wait until
 //: it is opened, so the line stays one line (Petar, 7 December 2026).
 var IDLE_SAID = 'Message Rouh';
-var IDLE_FORK_SAID = 'Ask in a new side chat';
+var IDLE_FORK_SAID = 'Ask in a new sub-chat';
 /** @param {HTMLTextAreaElement} box */
 function hintPut(box) {
   var was = box.getAttribute('placeholder') || '';

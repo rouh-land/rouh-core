@@ -79,7 +79,7 @@ def fork_of_a_chat() -> None:
     c = forks.make(b)
     expect(c and forks.parent_of(c) == b, "the fork could not be forked")
     said = reading.strip(c)
-    expect("Forked from 🏛 Venue deposit" in said, f"the strip does not name the nearest parent: {said!r}")
+    expect("Sub-chat of 🏛 Venue deposit" in said, f"the strip does not name the nearest parent: {said!r}")
     rows = reading.tree(reading.items(c)[1])
     expect([r["id"] for r in rows[:2]] == [a, b], f"the tree is not the chats it came off, in order: {rows!r}")
     expect(rows[0]["label"] == "🧪 Budget for the offsite" and rows[1]["label"] == "🏛 Venue deposit",

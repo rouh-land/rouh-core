@@ -94,6 +94,8 @@ WHOLE_LISTS: dict[str, tuple[str, ...]] = {
     "/api/settings/genes": ("genespage.js",),
     "/api/watch": ("watchlistpage.js",),
     "/api/notifications": ("noticespage.js",),
+    # The Chats screen, the home: read while it is on the screen (Petar, 17 December 2026).
+    "/api/chathome": ("app/chathome.js",),
 }
 
 #: The files that may read every whole list, on purpose.

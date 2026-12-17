@@ -126,24 +126,58 @@
     var said = { task: String(DATA.task || '') };
     if (more && typeof more.say === 'string' && more.say) { said.say = more.say; }
     if (more && more.answers) { said.answers = more.answers; }
+    // A new chat with these words in it, never the task's chat carried on (the box at the foot).
+    if (more && more.fresh) { said.fresh = true; }
     tell(CHAT, said, refused);
   }
 
-  /* A bubble where the project page's New has its plus, and the words say
-     what it does. The name a screen reader hears says what the chat is
-     about, which on a subtask's page is the subtask: its chat is its own. */
-  var start = document.createElement('button');
-  start.type = 'button';
-  start.className = 'pjnew tknew';
-  start.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" '
-    + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
-    + '<path d="M20.5 11.6a7.6 7.6 0 0 1-10.9 6.9L4 20l1.6-5.2A7.6 7.6 0 1 1 20.5 11.6z"/></svg>';
-  start.appendChild(document.createTextNode('Start chat'));
-  var named = 'Start a new chat about ' + (DATA.about || 'this task');
-  start.setAttribute('aria-label', named);
-  start.title = named;
-  start.addEventListener('click', function () { startChat(); });
+  /* The box at the foot of a task's page: "New chat about this task…" (Petar, 17 December 2026, Chats
+     first, designs/chats-first/). Typing there starts a fresh chat already filed in the task, with the
+     task's record loaded, and sends the words in it; it never continues a chat and is never a sub-chat
+     of one. Sent empty, it starts the chat and puts the cursor in it, which is what the floating Start
+     chat it replaces did. On a sub-task's page the chat is the sub-task's own. */
+  var aboutWhat = DATA.about || 'this task';
+  var subtaskPage = /^\d+-\d+/.test(String(DATA.task || '').split('/').pop() || '');
+  // A group, not a form: the page is framed in a sandbox that refuses a form's submit.
+  var start = document.createElement('div');
+  start.className = 'tkbox';
+  start.setAttribute('role', 'group');
+  start.setAttribute('aria-label', 'Start a new chat about ' + aboutWhat);
+  var startLabel = document.createElement('label');
+  startLabel.className = 'tkbox-label';
+  startLabel.htmlFor = 'tkboxWords';
+  startLabel.textContent = 'New chat about ' + aboutWhat;
+  var startWords = document.createElement('textarea');
+  startWords.id = 'tkboxWords';
+  startWords.rows = 1;
+  startWords.placeholder = subtaskPage ? 'New chat about this sub-task\u2026' : 'New chat about this task\u2026';
+  var startGo = document.createElement('button');
+  startGo.type = 'button';
+  startGo.className = 'tkbox-go';
+  startGo.setAttribute('aria-label', 'Start this chat');
+  startGo.title = 'Start a new chat about ' + aboutWhat + ', filed in it';
+  startGo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+    + 'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  start.appendChild(startLabel);
+  start.appendChild(startWords);
+  start.appendChild(startGo);
+  startWords.addEventListener('input', function () {
+    startWords.style.height = 'auto';
+    startWords.style.height = Math.min(startWords.scrollHeight, 140) + 'px';
+  });
+  startWords.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startSend(); }
+  });
+  startGo.addEventListener('click', startSend);
+  function startSend() {
+    var words = startWords.value.trim();
+    var kept = startWords.value;
+    startWords.value = '';
+    startWords.style.height = '';
+    startChat(words ? { say: words, fresh: true } : null, function () { startWords.value = kept; });
+  }
   document.body.appendChild(start);
+  document.body.classList.add('has-tkbox');
 
   /* A step of a goal: its buttons (`objectindex._goal_step_panel`). Start
      with Rouh, or Do it now, has Rouh start the step in the goal's chat,

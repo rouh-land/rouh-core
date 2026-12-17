@@ -7790,6 +7790,17 @@
     "rouh/static/app/new_here.js",
     "rouh/static/app.css"
    ]
+  },
+  "chats-home": {
+   "name": "Chats, the home",
+   "what": "The list of every chat, newest first, as the first screen on a phone and the left column at a desk: Needs you above it, sub-chats under their parents, a task's chats tagged and never moved, and the box that always starts a new chat.",
+   "files": [
+    "designs/chats-first/**",
+    "rouh/chathome.py",
+    "rouh/web/chathome.py",
+    "rouh/static/app/chathome.js",
+    "rouh/static/chathome.css"
+   ]
   }
  }
 }

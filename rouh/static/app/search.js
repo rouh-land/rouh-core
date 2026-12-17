@@ -529,7 +529,7 @@ function findRow(row, i, words) {
   // know it is not on the live list before they do.
   if (row.archived) node.appendChild(el('span', 'find-tag', 'Archived'));
   if (row.filed) node.appendChild(findFiled(row.filed));
-  if (row.branch) node.appendChild(el('span', 'find-tag', 'Fork'));
+  if (row.branch) node.appendChild(el('span', 'find-tag', 'Sub-chat'));
   // Found from a word a letter or two off (`rouh/newcomer.py`, search_typos).
   if (row.near) node.appendChild(el('span', 'find-tag', 'Close match'));
 

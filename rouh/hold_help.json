@@ -680,7 +680,7 @@
     "#chatMenuBtn"
    ],
    "name": "Chat menu",
-   "say": "Opens this chat's menu: Rename, Copy link, Find in this chat, Open Active, Move, Make it a task, Pin and Delete. Some only appear where they apply, such as Unlink on a side chat.",
+   "say": "Opens this chat's menu: Rename, Copy link, Find in this chat, Open Active, Move, Make it a task, Pin and Delete. Some only appear where they apply, such as Unlink on a sub-chat.",
    "guide": [
     "chat-threads"
    ],
@@ -693,8 +693,8 @@
    "at": [
     "#ownChatBtn"
    ],
-   "name": "Move",
-   "say": "Opens a picker to file this chat under a project or task, or take it out of one, so it is kept with the work it is about. A side chat (fork) is unlinked into the task you pick.",
+   "name": "File in a task",
+   "say": "Opens a picker to file this chat under a project or task, or take it out of one, so it is kept with the work it is about. A sub-chat is unlinked into the task you pick.",
    "guide": [
     "projects#Moving and renaming",
     "chat-threads"
@@ -704,6 +704,22 @@
    },
    "area": "chat",
    "where": "in a chat's own menu"
+  },
+  "c1-unfile": {
+   "at": [
+    "#unfileChatBtn"
+   ],
+   "name": "Unfile",
+   "say": "Takes this chat out of the task it was filed in. It stays in your Chats either way, with all its messages; only the task's tag goes.",
+   "guide": [
+    "projects#Moving and renaming",
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "in a chat's menu, the three dots",
+   "first": {
+    "say": "Takes this chat out of its task. It stays in your Chats with all its messages."
+   }
   },
   "s1-chat-open-active": {
    "at": [
@@ -817,28 +833,28 @@
     "#unlinkChatBtn"
    ],
    "name": "Unlink",
-   "say": "Only on a side chat (fork): detaches it from the chat it branched off and files it as a chat of a task you pick, so it stands on its own. Its messages are kept.",
+   "say": "Only on a sub-chat: detaches it from the chat it branched off and files it as a chat of a task you pick, so it stands on its own. Its messages are kept.",
    "guide": [
     "chat-fork",
     "chat-threads"
    ],
    "first": {
-    "say": "On a fork (a side chat), detaches it from the chat it came off and makes it a chat of a task you pick."
+    "say": "On a sub-chat, detaches it from the chat it came off and makes it a chat of a task you pick."
    },
    "area": "chat",
-   "where": "in a side chat's head"
+   "where": "in a sub-chat's head"
   },
   "s1-crumb-fork": {
    "at": [
     "#crumbFork"
    ],
-   "name": "Forked from",
-   "say": "Marks this chat as a fork, a side chat branched off another without changing it. Point at it to see the original chat's name; press it to go back to that chat.",
+   "name": "Sub-chat of",
+   "say": "Marks this chat as a sub-chat, branched off another without changing it. Point at it to see the original chat's name; press it to go back to that chat.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Shows this chat is a fork, a side chat that came off another one. Point at it to see which chat; press it to go back there."
+    "say": "Shows this chat is a sub-chat that came off another one. Point at it to see which chat; press it to go back there."
    },
    "area": "chat"
   },
@@ -932,13 +948,13 @@
    "at": [
     "#forkCount"
    ],
-   "name": "Fork path",
-   "say": "Shows which of the related side chats (forks) you are in, such as 2 of 3. Press it for a list of the whole path of forks and jump to any one.",
+   "name": "Sub-chat path",
+   "say": "Shows which of the related sub-chats you are in, such as 2 of 3. Press it for a list of the whole path of sub-chats and jump to any one.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Says where this chat stands among its forks (side chats that branch off a conversation) and how many there are. Press it to see the whole path and jump to any of them."
+    "say": "Says where this chat stands among its sub-chats and how many there are. Press it to see the whole path and jump to any of them."
    },
    "area": "chat"
   },
@@ -946,13 +962,13 @@
    "at": [
     "#forkNext"
    ],
-   "name": "On to the fork",
-   "say": "Opens the side chat (fork) made from this chat, moving forward along the path. The chat you are leaving stays exactly as it was.",
+   "name": "On to the sub-chat",
+   "say": "Opens the sub-chat made from this chat, moving forward along the path. The chat you are leaving stays exactly as it was.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Goes on to the fork made from this chat. A fork is a side chat that branches off a conversation without changing it."
+    "say": "Goes on to the sub-chat made from this chat. A sub-chat branches off a conversation without changing it."
    },
    "area": "chat"
   },
@@ -961,14 +977,136 @@
     "#forkPrev"
    ],
    "name": "Back to the parent chat",
-   "say": "Opens the chat this side chat (fork) branched off, moving back along the path. Both chats keep their own messages.",
+   "say": "Opens the chat this sub-chat branched off, moving back along the path. Both chats keep their own messages.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Goes back to the chat this fork came off. A fork is a side chat that branches off a conversation without changing it."
+    "say": "Goes back to the chat this sub-chat came off. A sub-chat branches off a conversation without changing it."
    },
    "area": "chat"
+  },
+  "c1-chats-back": {
+   "at": [
+    "#chatsBack"
+   ],
+   "name": "Back to Chats",
+   "say": "Goes back to Chats, the list of every chat, newest first, where the box at the foot starts a new one. The chat you leave stays as it is.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "at the head of a chat, on a phone",
+   "first": {
+    "say": "Goes back to Chats, the list of all your chats, newest first. The chat you are in stays as it is."
+   }
+  },
+  "c1-chats-find": {
+   "at": [
+    "#chomeFind"
+   ],
+   "name": "Search",
+   "say": "Opens Search, to find any chat, task, page or job by its words, including chats far down the list.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "at the top of Chats",
+   "first": {
+    "say": "Opens Search, to find a chat, task or page by the words in it."
+   }
+  },
+  "c1-chats-new": {
+   "at": [
+    "#chomeNew"
+   ],
+   "name": "New chat",
+   "say": "Puts the cursor in the box at the foot of Chats, where whatever you type starts a brand-new chat rather than carrying an old one on.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "at the top of Chats",
+   "first": {
+    "say": "Takes you to the box at the foot of Chats, where typing starts a brand-new chat."
+   }
+  },
+  "c1-chats-go": {
+   "at": [
+    "#chomeGo"
+   ],
+   "name": "Start this chat",
+   "say": "Starts a new chat with the words in the box and opens it. Rouh is the same in every chat and remembers the others; to carry an old chat on, press its row instead.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "at the foot of Chats",
+   "first": {
+    "say": "Starts a new chat with what you typed. To carry an old chat on, press its row in the list."
+   }
+  },
+  "c1-chats-row": {
+   "at": [
+    ".chm-row"
+   ],
+   "name": "A chat",
+   "say": "Opens this chat where you left it. The row shows its last line, whether Rouh is working or needs you, the task it is filed in after the folder, and any job running for it.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "in Chats",
+   "first": {
+    "say": "Opens this chat. Its row says what was said last, and whether it is working, needs you or is done."
+   },
+   "own_name": true
+  },
+  "c1-chats-need": {
+   "at": [
+    ".chm-need"
+   ],
+   "name": "Waiting on you",
+   "say": "Opens the question a chat or a job has asked you, in the chat or the decision it came from, so you can answer it there and the work carries on.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "in Needs you, at the top of Chats",
+   "first": {
+    "say": "Opens the question waiting for your answer, in the chat or decision it came from."
+   },
+   "own_name": true
+  },
+  "c1-chats-need-more": {
+   "at": [
+    ".chm-need-more"
+   ],
+   "name": "More that needs you",
+   "say": "Opens the Decisions page, with everything waiting on your answer, including what the strip at the top of Chats had no room to name.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "in Needs you, at the top of Chats",
+   "first": {
+    "say": "Opens the Decisions page with everything that is waiting on you."
+   }
+  },
+  "c1-chats-more-subs": {
+   "at": [
+    ".chm-more"
+   ],
+   "name": "More sub-chats",
+   "say": "Shows every sub-chat of the chat above, not only its newest three. Each opens like any other chat, and none of them has left the list.",
+   "guide": [
+    "chat-threads"
+   ],
+   "area": "chat",
+   "where": "under a chat's sub-chats, in Chats",
+   "first": {
+    "say": "Shows the rest of this chat's sub-chats, right here in the list."
+   }
   },
   "s1-free-connect": {
    "at": [
@@ -1457,12 +1595,12 @@
     "#readingStrip"
    ],
    "name": "What this chat reads",
-   "say": "A short line saying what this chat draws on, such as a task's notes and pages or the chat it forked from. Press it for a panel listing each source, with switches to leave any out.",
+   "say": "A short line saying what this chat draws on, such as a task's notes and pages or the chat it is a sub-chat of. Press it for a panel listing each source, with switches to leave any out.",
    "guide": [
     "chat-options"
    ],
    "first": {
-    "say": "Says in a few words what this chat knows, such as a task's pages or the chat it forked from. Press it to see the details and change what is included."
+    "say": "Says in a few words what this chat knows, such as a task's pages or the chat it is a sub-chat of. Press it to see the details and change what is included."
    },
    "area": "chat"
   },
@@ -1886,15 +2024,15 @@
    "at": [
     "#forkBtn"
    ],
-   "name": "Fork this chat",
-   "say": "Sends what you typed into a fork, a new side chat that already knows this whole conversation, so a side question does not clutter this chat. Cmd+Enter or Ctrl+Enter does the same.",
+   "name": "New sub-chat from here",
+   "say": "Sends what you typed into a new sub-chat that already knows this whole conversation, so a side question does not clutter this chat. Cmd+Enter or Ctrl+Enter does the same.",
    "guide": [
     "chat-fork"
    ],
-   "line": "Send this as a side chat that knows everything here",
+   "line": "Send this as a sub-chat that knows everything here",
    "first": {
-    "say": "Sends what you typed into a fork, a new side chat that has read this whole conversation. Use it for a side question so this chat stays as it is. Cmd+Enter or Ctrl+Enter does the same.",
-    "line": "Ask what you typed in a new side chat"
+    "say": "Sends what you typed into a new sub-chat that has read this whole conversation. Use it for a side question so this chat stays as it is. Cmd+Enter or Ctrl+Enter does the same.",
+    "line": "Ask what you typed in a new sub-chat"
    },
    "area": "chat"
   },
@@ -3888,12 +4026,12 @@
     "#tgPasswordGo"
    ],
    "name": "Connect Telegram account",
-   "say": "Sends the code Telegram texted you, or your two-step password, to finish signing Rouh in to your personal Telegram account. Rouh uses it only to create a new group for each fork, a side chat, and reads none of your chats.",
+   "say": "Sends the code Telegram texted you, or your two-step password, to finish signing Rouh in to your personal Telegram account. Rouh uses it only to create a new group for each sub-chat and reads none of your chats.",
    "guide": [
     "telegram"
    ],
    "first": {
-    "say": "Finishes signing Rouh in to your own Telegram account, with the code Telegram sent or your two-step password. Rouh uses it only to open a new group for each fork, a side chat, and reads none of your chats."
+    "say": "Finishes signing Rouh in to your own Telegram account, with the code Telegram sent or your two-step password. Rouh uses it only to open a new group for each sub-chat and reads none of your chats."
    },
    "area": "people"
   },
@@ -3902,12 +4040,12 @@
     "#tgDisconnect"
    ],
    "name": "Disconnect Telegram account",
-   "say": "Logs Rouh out of your personal Telegram account and forgets the session. Forks, side chats branched off a conversation, then stay in your private chat with the bot instead of opening a new group each.",
+   "say": "Logs Rouh out of your personal Telegram account and forgets the session. Sub-chats then stay in your private chat with the bot instead of opening a new group each.",
    "guide": [
     "telegram"
    ],
    "first": {
-    "say": "Signs Rouh out of your own Telegram account. Forks you make on Telegram then no longer open a group of their own. A fork is a side chat that branches off a conversation."
+    "say": "Signs Rouh out of your own Telegram account. Sub-chats you make on Telegram then no longer open a group of their own. A sub-chat branches off a conversation."
    },
    "area": "people"
   },
@@ -5366,12 +5504,12 @@
     "#detachClose"
    ],
    "name": "Cancel detach",
-   "say": "Stops detaching without picking a task. The side chat (a fork off your conversation) stays attached where it was, and nothing moves. Esc or a press outside does the same.",
+   "say": "Stops detaching without picking a task. The sub-chat stays attached where it was, and nothing moves. Esc or a press outside does the same.",
    "guide": [
     "chat-fork"
    ],
    "first": {
-    "say": "Stops detaching. The side chat (a fork off your conversation) stays where it was, and nothing is moved. Esc does the same."
+    "say": "Stops detaching. The sub-chat stays where it was, and nothing is moved. Esc does the same."
    },
    "area": "chat"
   },
@@ -10614,7 +10752,7 @@
   },
   "b1-fork-back": {
    "name": "Back to the chat it came from",
-   "say": "You are in a side chat. This takes you back to the chat it branched from, which is just as you left it, and stops this note showing again.",
+   "say": "You are in a sub-chat. This takes you back to the chat it branched from, which is just as you left it, and stops this note showing again.",
    "guide": [
     "chat-fork"
    ],
@@ -10622,15 +10760,15 @@
    "at": [
     "#forkToldBack"
    ],
-   "where": "the note about side chats",
+   "where": "the note about sub-chats",
    "own_name": true,
    "first": {
-    "say": "You are in a side chat. This takes you back to the chat it branched from, which is just as you left it, and stops this note showing again."
+    "say": "You are in a sub-chat. This takes you back to the chat it branched from, which is just as you left it, and stops this note showing again."
    }
   },
   "b1-fork-ok": {
    "name": "Got it",
-   "say": "Puts away the note explaining that this is a side chat and that what you write here stays here. It is not shown again on any device.",
+   "say": "Puts away the note explaining that this is a sub-chat and that what you write here stays here. It is not shown again on any device.",
    "guide": [
     "chat-fork"
    ],
@@ -10638,9 +10776,9 @@
    "at": [
     "#forkToldOk"
    ],
-   "where": "the note about side chats, above the message box",
+   "where": "the note about sub-chats, above the message box",
    "first": {
-    "say": "Puts away the note explaining that this is a side chat and that what you write here stays here. It is not shown again on any device."
+    "say": "Puts away the note explaining that this is a sub-chat and that what you write here stays here. It is not shown again on any device."
    }
   },
   "b1-fold": {
@@ -10740,7 +10878,7 @@
   },
   "b1-find-tab-find": {
    "name": "Search",
-   "say": "The tab of Find where you type words: it marks every place they occur in this chat and in side chat names, and Older and Newer step between them.",
+   "say": "The tab of Find where you type words: it marks every place they occur in this chat and in sub-chat names, and Older and Newer step between them.",
    "guide": [
     "chat-threads#Search inside one chat"
    ],
@@ -10750,7 +10888,7 @@
    ],
    "where": "a tab of Find in this chat",
    "first": {
-    "say": "The tab of Find where you type words: it marks every place they occur in this chat and in side chat names, and Older and Newer step between them."
+    "say": "The tab of Find where you type words: it marks every place they occur in this chat and in sub-chat names, and Older and Newer step between them."
    }
   },
   "b1-find-tab-list": {
@@ -10876,8 +11014,8 @@
    }
   },
   "b1-find-fork": {
-   "name": "A side chat that matches",
-   "say": "A side chat, task or main chat whose name holds the words you searched for. Pressing it closes Find and opens that chat.",
+   "name": "A sub-chat that matches",
+   "say": "A sub-chat, task or main chat whose name holds the words you searched for. Pressing it closes Find and opens that chat.",
    "guide": [
     "chat-threads#Search inside one chat"
    ],
@@ -10888,7 +11026,7 @@
    "where": "Find in this chat",
    "own_name": true,
    "first": {
-    "say": "A side chat, task or main chat whose name holds the words you searched for. Pressing it closes Find and opens that chat."
+    "say": "A sub-chat, task or main chat whose name holds the words you searched for. Pressing it closes Find and opens that chat."
    }
   },
   "b1-find-msg": {
@@ -12371,7 +12509,7 @@
     ".turn > .turn-acts > .act-edit"
    ],
    "name": "Edit this message and ask again",
-   "say": "Opens your message in a box where it stands so you can change the words. Send asks the changed question here instead of the old one, Fork asks it in a side chat, and Cancel or Esc leaves it as it was.",
+   "say": "Opens your message in a box where it stands so you can change the words. Send asks the changed question here instead of the old one, Sub-chat asks it in a sub-chat, and Cancel or Esc leaves it as it was.",
    "guide": [
     "chat-actions"
    ],
@@ -12379,7 +12517,7 @@
    "area": "chat",
    "where": "under your own message",
    "first": {
-    "say": "Opens your message in a box where it stands so you can change the words. Send asks the changed question here instead of the old one, Fork asks it in a side chat, and Cancel or Esc leaves it as it was.",
+    "say": "Opens your message in a box where it stands so you can change the words. Send asks the changed question here instead of the old one, Sub-chat asks it in a sub-chat, and Cancel or Esc leaves it as it was.",
     "line": "Change your words and ask again"
    }
   },
@@ -12628,18 +12766,18 @@
    "at": [
     ".turn-edit-acts > .fork-btn"
    ],
-   "name": "Send the edited message as a fork",
-   "say": "Asks your changed words in a fork, a new side chat that opens on the right and knows everything above this message. This chat stays exactly as it is.",
+   "name": "Send the edited message as a sub-chat",
+   "say": "Asks your changed words in a sub-chat, a new sub-chat that opens on the right and knows everything above this message. This chat stays exactly as it is.",
    "guide": [
     "chat-fork",
     "chat-actions"
    ],
-   "line": "Ask the new words in a side chat",
+   "line": "Ask the new words in a sub-chat",
    "area": "chat",
    "where": "under a message being edited",
    "first": {
-    "say": "Asks your changed words in a fork, a new side chat that opens on the right and knows everything above this message. This chat stays exactly as it is.",
-    "line": "Ask the new words in a side chat"
+    "say": "Asks your changed words in a sub-chat, a new sub-chat that opens on the right and knows everything above this message. This chat stays exactly as it is.",
+    "line": "Ask the new words in a sub-chat"
    }
   },
   "b2-edit-send": {
@@ -13893,17 +14031,17 @@
    "at": [
     "button.fork-strip"
    ],
-   "name": "Another chat on this fork path",
-   "say": "A narrow strip for a chat beside this one on the path of forks (side chats), with its number and name. Press it to slide that chat in; the current one becomes a strip.",
+   "name": "Another chat on this sub-chat path",
+   "say": "A narrow strip for a chat beside this one on the path of sub-chats, with its number and name. Press it to slide that chat in; the current one becomes a strip.",
    "guide": [
     "chat-fork"
    ],
    "line": "Slide this chat on the path in",
    "area": "chat",
-   "where": "at the side of a fork",
+   "where": "at the side of a sub-chat",
    "own_name": true,
    "first": {
-    "say": "A narrow strip for a chat beside this one on the path of forks (side chats), with its number and name. Press it to slide that chat in; the current one becomes a strip.",
+    "say": "A narrow strip for a chat beside this one on the path of sub-chats, with its number and name. Press it to slide that chat in; the current one becomes a strip.",
     "line": "Slide this chat on the path in"
    }
   },
@@ -13911,66 +14049,66 @@
    "at": [
     "button.fork-x"
    ],
-   "name": "Close the fork",
-   "say": "Closes this fork, a side chat, and every fork that came off it. Nothing is deleted: each stays marked in the chat it came off and opens again from there.",
+   "name": "Close the sub-chat",
+   "say": "Closes this sub-chat and every sub-chat that came off it. Nothing is deleted: each stays marked in the chat it came off and opens again from there.",
    "guide": [
     "chat-fork"
    ],
-   "line": "Close this side chat and its forks",
+   "line": "Close this sub-chat and its sub-chats",
    "area": "chat",
-   "where": "the corner cross of a fork",
+   "where": "the corner cross of a sub-chat",
    "first": {
-    "say": "Closes this fork, a side chat, and every fork that came off it. Nothing is deleted: each stays marked in the chat it came off and opens again from there.",
-    "line": "Close this side chat and its forks"
+    "say": "Closes this sub-chat and every sub-chat that came off it. Nothing is deleted: each stays marked in the chat it came off and opens again from there.",
+    "line": "Close this sub-chat and its sub-chats"
    }
   },
   "b2-fork-path-item": {
    "at": [
     "#forkPath .fork-path-item"
    ],
-   "name": "A chat on the fork path",
-   "say": "One chat on the path from the main chat to this fork, each set in one step from the one it came off; the one you are in is marked. Press another to go to it.",
+   "name": "A chat on the sub-chat path",
+   "say": "One chat on the path from the main chat to this sub-chat, each set in one step from the one it came off; the one you are in is marked. Press another to go to it.",
    "guide": [
     "chat-fork"
    ],
    "area": "chat",
-   "where": "in the fork path list",
+   "where": "in the sub-chat path list",
    "own_name": true,
    "first": {
-    "say": "One chat on the path from the main chat to this fork, each set in one step from the one it came off; the one you are in is marked. Press another to go to it."
+    "say": "One chat on the path from the main chat to this sub-chat, each set in one step from the one it came off; the one you are in is marked. Press another to go to it."
    }
   },
   "b2-fork-mark": {
    "at": [
     ".fork-mark:not(.is-detached):not(.is-task) > .fork-mark-go"
    ],
-   "name": "A fork from here",
-   "say": "A fork, a side chat, that branched off at this point, with its title and how many messages it has. Press it to open the fork on the right of this chat.",
+   "name": "A sub-chat from here",
+   "say": "A sub-chat that branched off at this point, with its title and how many messages it has. Press it to open the sub-chat on the right of this chat.",
    "guide": [
     "chat-fork"
    ],
-   "line": "Open this side chat on the right",
+   "line": "Open this sub-chat on the right",
    "area": "chat",
-   "where": "in the conversation where a fork began",
+   "where": "in the conversation where a sub-chat began",
    "first": {
-    "say": "A fork, a side chat, that branched off at this point, with its title and how many messages it has. Press it to open the fork on the right of this chat.",
-    "line": "Open this side chat on the right"
+    "say": "A sub-chat that branched off at this point, with its title and how many messages it has. Press it to open the sub-chat on the right of this chat.",
+    "line": "Open this sub-chat on the right"
    }
   },
   "b2-fork-mark-detached": {
    "at": [
     ".fork-mark.is-detached > .fork-mark-go"
    ],
-   "name": "A detached fork",
-   "say": "A side chat that branched off here and was detached into a chat of its own. Press it to open that chat by itself.",
+   "name": "A detached sub-chat",
+   "say": "A sub-chat that branched off here and was detached into a chat of its own. Press it to open that chat by itself.",
    "guide": [
     "chat-fork"
    ],
    "line": "Open the chat it became",
    "area": "chat",
-   "where": "in the conversation where a fork began",
+   "where": "in the conversation where a sub-chat began",
    "first": {
-    "say": "A side chat that branched off here and was detached into a chat of its own. Press it to open that chat by itself.",
+    "say": "A sub-chat that branched off here and was detached into a chat of its own. Press it to open that chat by itself.",
     "line": "Open the chat it became"
    }
   },
@@ -13978,16 +14116,16 @@
    "at": [
     ".fork-mark.is-task > .fork-mark-go"
    ],
-   "name": "A fork that became a task",
-   "say": "A side chat that started here and became a task, with the task's icon, number and name. Press it to open the task with its page and chat.",
+   "name": "A sub-chat that became a task",
+   "say": "A sub-chat started here that Rouh later turned into a task of its own, shown with the task's icon, number and name. Press it to open the task with its page and chat.",
    "guide": [
     "chat-fork"
    ],
    "line": "Go to the task with its page and chat",
    "area": "chat",
-   "where": "in the conversation where a fork began",
+   "where": "in the conversation where a sub-chat began",
    "first": {
-    "say": "A side chat that started here and became a task, with the task's icon, number and name. Press it to open the task with its page and chat.",
+    "say": "A sub-chat started here that Rouh later turned into a task of its own, shown with the task's icon, number and name. Press it to open the task with its page and chat.",
     "line": "Go to the task with its page and chat"
    }
   },
@@ -14576,16 +14714,16 @@
     ".content-tree .tree-name"
    ],
    "name": "A chat this one comes from",
-   "say": "A chat further up the path this fork came from. Press its name to open it.",
+   "say": "A chat further up the path this sub-chat came from. Press its name to open it.",
    "guide": [
     "chat-options",
     "chat-fork"
    ],
    "area": "chat",
-   "where": "in What this chat reads, on a fork",
+   "where": "in What this chat reads, on a sub-chat",
    "own_name": true,
    "first": {
-    "say": "A chat further up the path this fork came from. Press its name to open it."
+    "say": "A chat further up the path this sub-chat came from. Press its name to open it."
    }
   },
   "b2-tree-sw": {
@@ -14593,16 +14731,16 @@
     ".content-tree .tree-sw"
    ],
    "name": "Send this chat with each message",
-   "say": "Turns on or off whether that parent chat's conversation is sent along with each message of this fork.",
+   "say": "Turns on or off whether that parent chat's conversation is sent along with each message of this sub-chat.",
    "guide": [
     "chat-options",
     "chat-fork"
    ],
    "area": "chat",
-   "where": "in What this chat reads, on a fork",
+   "where": "in What this chat reads, on a sub-chat",
    "own_name": true,
    "first": {
-    "say": "Turns on or off whether that parent chat's conversation is sent along with each message of this fork."
+    "say": "Turns on or off whether that parent chat's conversation is sent along with each message of this sub-chat."
    }
   },
   "b2-told-filter": {
@@ -15589,7 +15727,7 @@
     ".off-step > summary"
    ],
    "name": "A step or what it carried",
-   "say": "Unfolds this step of a task, or the messages a fork carried from the chat it came off, as kept on this device.",
+   "say": "Unfolds this step of a task, or the messages a sub-chat carried from the chat it came off, as kept on this device.",
    "guide": [
     "settings-behaviour#Offline"
    ],
@@ -15597,7 +15735,7 @@
    "where": "on the Offline page",
    "own_name": true,
    "first": {
-    "say": "Unfolds this step of a task, or the messages a fork carried from the chat it came off, as kept on this device."
+    "say": "Unfolds this step of a task, or the messages a sub-chat carried from the chat it came off, as kept on this device."
    }
   },
   "b2-off-link": {

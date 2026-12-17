@@ -1,0 +1,123 @@
+/* Chats, the home (app/chathome.js; designs/chats-first/ has the design and HANDOFF.md its tokens).
+   At a desk a column of its own, left of everything; under 900 px it covers the page above the bar at
+   the foot until a chat is opened. Every colour is the page's own token, so both themes follow. */
+:root { --chome-w: 280px; }
+@media (max-width: 1199px) { :root { --chome-w: 248px; } }
+
+.chome {
+  position: fixed; z-index: 20; left: 0; top: 0; bottom: 0; width: var(--chome-w);
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--bg-2); border-right: 1px solid var(--line); color: var(--text);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@media (min-width: 900px) {
+  body { padding-left: var(--chome-w); }
+  .chats-back { display: none !important; }
+}
+.chome-head { display: flex; align-items: center; gap: 2px; padding: 10px 8px 6px 16px; }
+.chome-h { flex: 1 1 auto; margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+.chome-act {
+  width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px;
+  background: transparent; color: var(--dim); cursor: pointer;
+}
+.chome-act:hover { color: var(--text); background: var(--panel); }
+.chome-act:focus-visible, .chm-row:focus-visible, .chm-need:focus-visible, .chm-need-more:focus-visible,
+.chm-more:focus-visible, .chm-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* What needs the person: one strip, two named and "+N more". */
+.chm-needs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 10px 8px;
+  padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+}
+.chm-needs[hidden] { display: none; }
+.chm-needs-n { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--warn); font-size: 13px; }
+.chm-needs-n::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.chm-need {
+  max-width: 100%; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--bg-2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chm-need-more, .chm-more {
+  min-height: 32px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 6px;
+}
+
+/* The list. */
+.chm-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 96px; }
+.chm-row {
+  display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 44px; padding: 9px 10px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--text); text-align: left;
+  font: inherit; cursor: pointer;
+}
+.chm-row:hover { background: var(--panel); }
+.chm-row[aria-current="true"] { background: var(--accent-soft); }
+.chm-sub { padding-left: 14px; }
+/* ↳, drawn, so it is there whatever fonts the phone has. */
+.chm-hook {
+  flex: none; width: 14px; height: 14px; margin-top: 3px; background: var(--dimmer);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2v6a2 2 0 0 0 2 2h7'/%3E%3Cpath d='m10 7 3 3-3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2v6a2 2 0 0 0 2 2h7'/%3E%3Cpath d='m10 7 3 3-3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.chm-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chm-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.chm-title { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chm-when { flex: none; font-size: 12px; color: var(--dimmer); }
+.chm-last { font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; min-width: 0; }
+.chm-tag {
+  max-width: 100%; font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 6px;
+  padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* A state is a word with a dot, never a colour alone; working is not the accent of buttons. */
+.chm-state { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+.chm-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chm-state.chm-s-needs { color: var(--warn); }
+.chm-state.chm-s-working { color: var(--user); }
+.chm-state.chm-s-done { color: var(--good); }
+.chm-state.chm-s-done::before { border-radius: 2px; }
+.chm-empty { padding: 28px 16px; color: var(--dim); }
+.chm-empty-head { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
+.chm-empty p { margin: 0 0 4px; }
+
+/* The box at the foot: always a new chat. */
+.chm-box {
+  position: absolute; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+}
+.chm-box:focus-within { border-color: var(--accent); }
+.chm-box-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.chm-box textarea {
+  flex: 1 1 auto; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text);
+  font: inherit; font-size: 15px; line-height: 1.4; padding: 9px 0; resize: none; max-height: 140px;
+}
+.chm-box textarea::placeholder { color: var(--dimmer); }
+.chm-go {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); cursor: pointer;
+}
+
+/* "‹ Chats" at the head of a chat, on a phone. */
+.chats-back { display: inline-flex; align-items: center; gap: 2px; width: auto !important; padding: 0 8px 0 2px; color: var(--accent); font-weight: 600; }
+.chats-back span { font-size: 14px; }
+
+/* A phone: hidden until it is the home, then over the page and above the bar at the foot. */
+@media (max-width: 899px) {
+  /* The screen itself here, not a layer over one: the two panes behind it are taken out while it is on. */
+  .chome {
+    position: absolute; height: auto;
+    display: none; width: auto; right: 0; bottom: var(--bbar-h, 0px); z-index: 30;
+    border-right: 0; background: var(--bg);
+  }
+  html.chome-on .chome { display: flex; }
+  html.chome-on #chatCol, html.chome-on .col-canvas { visibility: hidden; }
+  html.chome-on body { position: relative; min-height: 100dvh; }
+  .chm-box { bottom: 10px; }
+  .chm-list { padding-bottom: 150px; }
+}
+
+/* At a desk the floating circle (the menu, and the orb when held) keeps its place at the bottom left of
+   the page, which now starts right of Chats, so it never covers the list (`orbTarget` measures it). */
+@media (min-width: 900px) {
+  #sidebarToggle { left: calc(var(--chome-w) + var(--sb-pad) + env(safe-area-inset-left, 0px)); }
+}

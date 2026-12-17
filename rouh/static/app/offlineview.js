@@ -1009,7 +1009,7 @@ function chatsTab() {
     var main = el('span', 'off-main');
     main.appendChild(el('span', 'off-title', (c.fork_of ? '↳ ' : '') + (c.title || 'Untitled chat')));
     var last = (c.messages || [])[(c.messages || []).length - 1];
-    main.appendChild(el('span', 'off-sub', (c.fork_of ? 'Fork · ' : '') + (c.messages || []).length + ' messages'
+    main.appendChild(el('span', 'off-sub', (c.fork_of ? 'Sub-chat · ' : '') + (c.messages || []).length + ' messages'
       + (c.cards && c.cards.length ? ' · ' + c.cards.length + ' cards' : '')
       + (last ? ' · ' + String(last.text || '').slice(0, 120) : '')));
     b.appendChild(main);

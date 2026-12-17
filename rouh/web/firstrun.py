@@ -140,11 +140,13 @@ LINK_COMMAND = "docker compose exec core python manage.py setup_link"
 #: and no "pays" (with a card saved, the nightly run may pay for a service without asking).
 GREETING = ("Hi {name}, I\u2019m {rouh}. Ask me anything you\u2019d ask an assistant, and anything about me too: "
             "\u201cWhere\u2019s what I asked yesterday?\u201d or \u201cHow do I connect my calendar?\u201d "
-            "When you\u2019re lost, just ask me.")
+            "When you\u2019re lost, just ask me. Every chat in your Chats is still me, and I remember the others.")
 #: Since 16 December 2026 it is this short invitation: Petar, after the first person other than him set up a Rouh of her
 #: own and could not tell where to go, asked for the first message to make a new person feel "when I need help,
 #: I just ask it": short, in Rouh's own name, inviting questions about anything and about Rouh itself, with
 #: two concrete examples. What Rouh is and the first reminder are the rule ``new-rouh``'s now (version 4).
+#: Since 17 December 2026 (Chats first, designs/chats-first/) it says once that every chat is Rouh and remembers
+#: the others, now that General is one chat among the rest.
 #: What the greeting answers, for the model alone: a conversation the model is sent starts with the person's
 #: turn (`memory.repair_history`), so Rouh's first words are the answer to this note, the way a finished job's
 #: report is answered (Petar, 9 November 2026, task 176: "the very first message that is sent doesn't get

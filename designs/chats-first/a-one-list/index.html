@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chats first</title>
+<style>
+:root {
+  --bg: #0a0c10; --bg-2: #0d1015; --panel: #12161c; --line: #232a34; --line-soft: #1b2129;
+  --text: #e7ecf3; --dim: #8d9aac; --dimmer: #7f8a9b; --accent: #5ec2ff; --accent-ink: #04121c;
+  --accent-soft: rgba(94,194,255,.14); --good: #57d9a3; --warn: #f2b45e; --bad: #ff7a70;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --r: 14px; --rs: 9px;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f6f7f9; --bg-2: #eef0f3; --panel: #ffffff; --line: #d5dae1; --line-soft: #e4e8ed;
+    --text: #141a22; --dim: #4c5869; --dimmer: #5d6878; --accent: #0b6fb0; --accent-ink: #ffffff;
+    --accent-soft: rgba(11,111,176,.10); --good: #137a4f; --warn: #8a5300; --bad: #b3261e; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 var(--sans); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.proto { display: flex; gap: 8px; align-items: center; padding: 6px 12px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); background: var(--bg-2); flex-wrap: wrap; }
+.proto button { border: 1px solid var(--line); background: var(--panel); border-radius: 20px; padding: 6px 12px; min-height: 32px; }
+.proto button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.shell { display: grid; grid-template-columns: 280px minmax(340px, 1fr) minmax(0, 1.2fr); height: calc(100% - 45px); }
+.col { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); position: relative; }
+.col:last-child { border-right: 0; }
+/* Chats */
+.ch-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 16px; }
+.ch-head h1 { font-size: 18px; margin: 0; }
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 50%; color: var(--dim); }
+.icon-btn:hover { background: var(--panel); color: var(--text); }
+.need { margin: 0 12px 8px; padding: 6px 8px; border: 1px solid var(--line); background: var(--bg-2); border-radius: var(--rs); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.need-n { font-weight: 600; color: var(--warn); font-size: 13px; margin-right: 2px; display: inline-flex; gap: 6px; align-items: center; }
+.need-n::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.need button { border: 0; background: var(--panel); border-radius: 20px; padding: 4px 12px; min-height: 36px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.need button:hover { background: var(--line); }
+.list { flex: 1 1 auto; overflow-y: auto; padding: 0 6px 150px; }
+.row { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: var(--rs); padding: 9px 10px; min-height: 44px; }
+.row:hover { background: var(--panel); }
+.row[aria-current="true"] { background: var(--accent-soft); }
+.row.sub { padding-left: 30px; position: relative; }
+.row.sub::before { content: ""; position: absolute; left: 10px; top: 12px; width: 14px; height: 14px; background: var(--dimmer); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M4 2v7h9M10 6l3 3-3 3'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M4 2v7h9M10 6l3 3-3 3'/%3E%3C/svg%3E") center/contain no-repeat; }
+.hk, .tk { display: inline-block; width: 14px; height: 14px; background: currentColor; vertical-align: -2px; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M4 2v7h9M10 6l3 3-3 3'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M4 2v7h9M10 6l3 3-3 3'/%3E%3C/svg%3E") center/contain no-repeat; }
+.tk { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E"); }
+.r1 { display: flex; gap: 8px; align-items: baseline; }
+.r-title { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-when { flex: none; font-size: 12px; color: var(--dimmer); }
+.r-last { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.r-meta { display: flex; gap: 6px; margin-top: 4px; font-size: 12px; min-width: 0; }
+.tag { color: var(--dim); background: var(--panel); border: 1px solid var(--line-soft); border-radius: 6px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.st { flex: none; font-size: 12px; border-radius: 6px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center; }
+.st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st.working { color: var(--accent); background: var(--accent-soft); }
+.st.needs { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.st.done { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.st.done::before { width: 10px; height: 10px; border-radius: 0; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E") center/contain no-repeat; }
+.more { display: block; border: 0; background: transparent; color: var(--accent); text-decoration: underline; padding: 6px 10px 6px 30px; min-height: 36px; font-size: 13px; }
+.box[hidden] { display: none; }
+.col::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 66px; background: var(--bg); pointer-events: none; z-index: 0; }
+.box, .orb, .pill, .composer-acts { z-index: 1; }
+.msgact { align-self: flex-start; margin-top: -6px; border: 0; background: transparent; color: var(--dim); font-size: 12px; min-height: 32px; padding: 0 4px; text-decoration: underline; text-decoration-color: var(--line); }
+.msgact:hover { color: var(--text); }
+.box { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); padding: 4px 4px 4px 14px; }
+.box input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; outline: none; min-height: 40px; }
+.box label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.send { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.orb { position: absolute; left: 12px; bottom: 70px; width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg-2); display: grid; place-items: center; color: var(--text); }
+.empty { padding: 20px 16px; color: var(--dim); font-size: 13px; }
+/* Chat */
+.c-head { padding: 12px 16px 4px; display: flex; align-items: center; gap: 6px; }
+.c-head h2 { font-size: 16px; margin: 0; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.back { display: none; }
+.place { padding: 0 16px 8px; font-size: 13px; color: var(--dim); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line-soft); }
+.place a { color: var(--dim); text-decoration: none; border-bottom: 1px dotted var(--dimmer); }
+.place a:hover { color: var(--text); }
+.convo { flex: 1 1 auto; overflow-y: auto; padding: 12px 16px 120px; display: flex; flex-direction: column; gap: 10px; }
+.m { max-width: 86%; padding: 8px 12px; border-radius: 14px; }
+.me { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
+.ro { align-self: flex-start; background: var(--panel); }
+.signpost { align-self: stretch; display: flex; align-items: center; gap: 8px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--line)); border-radius: var(--rs); padding: 8px 12px; color: var(--accent); background: transparent; text-align: left; min-height: 44px; }
+.from { align-self: flex-start; color: var(--dim); font-size: 13px; border: 0; background: transparent; padding: 4px 0; min-height: 32px; }
+.job { align-self: stretch; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--dim); padding: 6px 10px; border-radius: var(--rs); background: var(--bg-2); border: 1px solid var(--line-soft); }
+.job b { color: var(--text); font-weight: 600; }
+.job .ok { color: var(--good); margin-left: auto; }
+.job .go { color: var(--accent); margin-left: auto; }
+.subbtn { font-size: 13px; color: var(--dim); background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 4px 12px; min-height: 40px; }
+.pill { display: none; }
+/* Task */
+.t-head { padding: 12px 16px 4px; }
+.t-head h2 { margin: 0; font-size: 18px; }
+.t-sub { color: var(--dim); font-size: 13px; padding: 0 16px 6px; }
+.t-body { flex: 1 1 auto; overflow-y: auto; padding: 0 16px 120px; }
+.sec { margin: 14px 0 4px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--dimmer); }
+.it { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line-soft); background: transparent; padding: 10px 4px; min-height: 44px; }
+.it:hover { background: var(--panel); }
+.it .name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it .when { color: var(--dimmer); font-size: 12px; }
+.num { color: var(--dimmer); font-variant-numeric: tabular-nums; }
+.tick { color: var(--good); width: 16px; }
+.rec { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--rs); padding: 0 12px; }
+.rec summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #c79a74; font-weight: 600; }
+.rec p { margin: 0 0 12px; color: var(--dim); }
+@media (max-width: 899px) {
+  .shell { display: block; position: relative; height: calc(100% - 45px); }
+  .col { position: absolute; inset: 0; border: 0; display: none; }
+  .shell[data-at="chats"] .col-chats, .shell[data-at="chat"] .col-chat, .shell[data-at="task"] .col-task { display: flex; }
+  .back { display: grid; }
+  .pill { display: flex; position: absolute; left: 10px; right: 10px; bottom: 8px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); overflow: hidden; }
+  .pill button { border: 0; background: transparent; min-height: 40px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill button:first-child { flex: 0 0 22%; }
+  .pill button:last-child { flex: 1 1 auto; min-width: 0; }
+  .pill [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-radius: 20px; }
+  .col-chat .box, .col-task .box { bottom: 60px; }
+  .col-chat .orb { bottom: 164px !important; } .col-task .orb { bottom: 116px; } .col-chat .composer-acts { bottom: 112px; }
+}
+@media (min-width: 900px) { .col-chats .orb, .col-task .orb { display: none; } .col-chats .send, .col-task .send { background: var(--panel); color: var(--accent); border: 1px solid var(--line); } }
+.menu { position: absolute; right: 12px; top: 52px; z-index: 5; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--rs); padding: 4px; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.menu[hidden] { display: none; }
+.menu button { border: 0; background: transparent; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 6px; }
+.menu button:hover { background: var(--line-soft); }
+.toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 6; background: var(--text); color: var(--bg); border-radius: 20px; padding: 8px 14px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.toast[hidden] { display: none; }
+.toast button { border: 0; background: transparent; color: inherit; text-decoration: underline; min-height: 32px; }
+.composer-acts { position: absolute; left: 10px; bottom: 64px; display: flex; gap: 6px; }
+.blank { flex: 1 1 auto; display: grid; place-items: center; text-align: center; color: var(--dim); padding: 24px; }
+.blank b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+@media (prefers-reduced-motion: no-preference) { .row, .it, button { transition: background-color .15s ease; } }
+</style>
+</head>
+<body>
+<div class="proto" role="toolbar" aria-label="Prototype states">
+  <span>State:</span>
+  <button type="button" data-state="empty">A new Rouh</button>
+  <button type="button" data-state="busy" aria-pressed="true">A busy Rouh</button>
+</div>
+<div class="shell" id="shell" data-at="chats">
+  <section class="col col-chats" aria-label="Chats">
+    <div class="ch-head"><h1>Chats</h1><span style="flex:1"></span>
+      <button class="icon-btn" type="button" aria-label="Search every chat" id="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
+      <button class="icon-btn" type="button" aria-label="New chat" id="plus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div id="need"></div>
+    <div class="list" id="list" role="list"></div>
+    <button class="orb" type="button" aria-label="Menu, hold for the orb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <form class="box" id="newBox"><label for="newIn">New chat</label><input id="newIn" placeholder="New chat…" autocomplete="off"><button class="send" type="submit" aria-label="Start this chat">↑</button></form>
+  </section>
+  <section class="col col-chat" aria-label="The chat">
+    <div class="c-head"><button class="icon-btn back" type="button" data-go="chats" aria-label="Back to Chats"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="cTitle"></h2><button class="icon-btn" type="button" aria-label="This chat's menu" aria-haspopup="menu" aria-expanded="false" id="cMenuBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>
+    <div class="menu" id="cMenu" role="menu" hidden><button type="button" role="menuitem" data-act="unfile">Unfile</button><button type="button" role="menuitem" data-act="file">File in another task…</button><button type="button" role="menuitem" data-act="find">Find in this chat</button></div>
+    <div class="toast" id="toast" role="status" hidden><span id="toastWords"></span><button type="button" id="undo">Undo</button></div>
+    <div class="place" id="cPlace"></div>
+    <div class="convo" id="convo"></div>
+    <button class="orb" type="button" aria-label="Menu, hold for the orb" style="bottom:118px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <div class="composer-acts"><button class="subbtn" type="button" id="subBtn">New sub-chat from here</button></div>
+    <form class="box" id="replyBox"><label for="replyIn">Reply</label><input id="replyIn" placeholder="Reply…"><button class="send" type="submit" aria-label="Send">↑</button></form>
+    <div class="pill" role="group" aria-label="The chat, or what is open"><button type="button" aria-pressed="true">Chat</button><button type="button" data-go="task" id="pillTask">131 Bakery site</button></div>
+  </section>
+  <section class="col col-task" aria-label="The task">
+    <div class="t-head"><button class="icon-btn back" type="button" data-go="chats" aria-label="Back to Chats"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="tTitle"></h2></div>
+    <div class="t-sub" id="tSub"></div>
+    <div class="t-body" id="tBody"></div>
+    <button class="orb" type="button" aria-label="Menu, hold for the orb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <form class="box" id="taskBox"><label for="taskIn">New chat about this task</label><input id="taskIn" placeholder="New chat about this task…"><button class="send" type="submit" aria-label="Start this chat">↑</button></form>
+    <div class="pill" role="group" aria-label="The chat, or what is open"><button type="button" data-go="chat">Chat</button><button type="button" aria-pressed="true" id="pillTask2">131 Bakery site</button></div>
+  </section>
+</div>
+<script>
+var DATA = {
+  busy: {
+    needs: [{ name: 'Pick a logo', chat: 'logo' }, { name: 'Invoice for Acme: check the amount', chat: 'acme' }, { name: 'Lisbon: pay for the hotel?', chat: 'lisbon' }, { name: 'Take the domain?', chat: 'dom' }],
+    chats: [
+      { id: 'logo', title: '🥐 Logo for the bakery', last: '3 options ready, which one?', when: '10:42', state: 'needs', task: { n: 131, name: 'Bakery site' } },
+      { id: 'colours', parent: 'logo', title: '🎨 Colours', last: 'Trying 4 palettes on option B', when: '10:40', state: 'working', jobs: { n: 1, min: 6 } },
+      { id: 'lisbon', title: '✈️ Trip to Lisbon in January, flights and a hotel near the river with a quiet room', last: 'The hotel by the river is free: shall I pay for it? Flights for 12 January are still being compared', when: '10:31', state: 'needs', jobs: { n: 2, min: 130 } },
+      { id: 'general', title: '💬 Morning talk', last: 'Two meetings tomorrow, the first at 10:00', when: '09:58' },
+      { id: 'acme', title: '🧾 Invoice for Acme', last: 'Ready to send, check the amount', when: '09:12', state: 'needs', task: { n: 88, name: 'Acme retainer and the quarterly report for the board of directors' } },
+      { id: 'vac', title: '🧹 Vacuum to buy', last: 'Picked one, page ready', when: 'Mon', state: 'done', task: { n: 128, name: 'Home' } },
+      { id: 'mum', title: '🎂 Present for Mum', last: 'A scarf or the cooking class?', when: 'Sun' },
+      { id: 'dom', title: '🌐 Which domain?', last: 'bakery-lune.example is free, shall I take it?', when: 'Mon', state: 'needs', task: { n: 131, name: 'Bakery site' } }
+    ]
+  },
+  empty: {
+    needs: [],
+    chats: [{ id: 'first', title: '👋 Welcome', last: 'Every chat is still me, and I remember the others.', when: 'now' }]
+  }
+};
+var TASK = { n: 131, name: 'Bakery site', project: 'Bakery', subtasks: [
+  { n: '01', name: 'Domain', done: true }, { n: '02', name: 'Logo', state: 'needs' }, { n: '03', name: 'Menu page' }, { n: '04', name: 'Hosting', done: true }],
+  chats: [{ id: 'logo', title: '🥐 Logo for the bakery', when: 'today' }, { id: 'dom', title: '🌐 Which domain?', when: 'Mon' }],
+  pages: ['Site preview', 'Logo options A, B, C'] };
+(function () {
+  var more = ['🧾 Tax papers for 2026', '🚲 Bike repair', '📚 Book club picks', '🪴 Balcony plants', '🎧 Headphones', '🏠 Flat insurance', '🧑‍🍳 Dinner on Friday', '📸 Photos from the wedding', '🦷 Dentist', '🧳 Packing list', '📦 Return the lamp', '🎁 Gift for Sam', '🍝 Recipe for ragu', '📈 Savings plan', '🛠️ Fix the shelf', '🐈 Vet for the cat', '🚗 Car service', '🎟️ Concert tickets', '🧠 Notes from the talk', '🪪 Passport renewal', '🧺 Laundry service', '🗓️ Plan next week', '🍷 Wine for the party', '📮 Letter to the bank', '🧩 Puzzle for Leo', '☕ Coffee machine', '🎨 Paint for the hall', '🌍 Climate reading', '🧾 Utility bill', '🏃 Running plan', '🍰 Birthday cake', '📞 Call the plumber', '🛋️ New sofa'];
+  more.forEach(function (t, i) { DATA.busy.chats.push({ id: 'm' + i, title: t, last: 'Last said ' + (i + 2) + ' days ago', when: (i + 2) + 'd' }); });
+  ['Hotels by the river', 'Train from Porto', 'Museums', 'Restaurants', 'Day trip to Sintra', 'What to pack', 'Weather in January', 'Budget'].forEach(function (t, i) { DATA.busy.chats.push({ id: 'l' + i, parent: 'lisbon', title: '✈️ ' + t, last: 'Looking into it', when: '10:' + (29 - i) }); });
+})();
+var state = 'busy', open = 'logo', opened = {}, lastFiled = null;
+function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function jobs(j) { if (!j) return ''; var t = j.min >= 60 ? Math.floor(j.min / 60) + ' h ' + (j.min % 60) + ' min' : j.min + ' min'; return j.n + (j.n === 1 ? ' job · ' : ' jobs · ') + t; }
+var WORDS = { working: 'working', needs: 'needs you', done: 'done' };
+function byId(id) { return DATA[state].chats.filter(function (x) { return x.id === id; })[0]; }
+function openChat(id) { open = id; closeMenu(); draw(); go('chat'); }
+function row(c, sub) {
+  var b = el('button', 'row' + (sub ? ' sub' : '')); b.type = 'button'; b.setAttribute('role', 'listitem');
+  if (c.id === open) b.setAttribute('aria-current', 'true');
+  var r1 = el('div', 'r1'); r1.appendChild(el('span', 'r-title', c.title));
+  if (c.state) r1.appendChild(el('span', 'st ' + c.state, WORDS[c.state])); else r1.appendChild(el('span', 'r-when', c.when));
+  b.appendChild(r1); b.appendChild(el('div', 'r-last', c.last));
+  if (c.task || c.jobs) { var m = el('div', 'r-meta'); if (c.task) m.appendChild(el('span', 'tag', '📁 ' + c.task.n + ' ' + c.task.name)); if (c.jobs) m.appendChild(el('span', 'tag', jobs(c.jobs))); b.appendChild(m); }
+  b.addEventListener('click', function () { openChat(c.id); });
+  return b;
+}
+function draw() {
+  var d = DATA[state];
+  var need = document.getElementById('need'); need.textContent = '';
+  if (d.needs.length) {
+    var s = el('div', 'need'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Needs you');
+    var needs = d.needs.filter(function (n) { var c = byId(n.chat); return c && c.state === 'needs'; });
+    s.appendChild(el('span', 'need-n', 'Needs you · ' + needs.length));
+    needs.slice(0, 2).forEach(function (n) { var b = el('button', '', n.name); b.type = 'button'; b.addEventListener('click', function () { openChat(n.chat); }); s.appendChild(b); });
+    if (needs.length > 2) { var a = el('a', '', '+' + (needs.length - 2) + ' more'); a.href = '#decisions'; a.style.cssText = 'color:var(--accent);padding:8px 6px;'; s.appendChild(a); }
+    need.appendChild(s);
+  }
+  var list = document.getElementById('list'); list.textContent = '';
+  d.chats.filter(function (c) { return !c.parent; }).forEach(function (c) {
+    list.appendChild(row(c));
+    var kids = d.chats.filter(function (k) { return k.parent === c.id; });
+    var shown = opened[c.id] ? kids : kids.slice(0, 3);
+    shown.forEach(function (k) { list.appendChild(row(k, true)); });
+    if (kids.length > shown.length) { var mb = el('button', 'more', '+' + (kids.length - shown.length) + ' more sub-chats'); mb.type = 'button'; mb.onclick = function () { opened[c.id] = true; draw(); }; list.appendChild(mb); }
+  });
+  var c = byId(open) || d.chats[0];
+  document.getElementById('cTitle').textContent = c.title;
+  var place = document.getElementById('cPlace'); place.textContent = '';
+  var parent = c.parent && byId(c.parent);
+  var kids = d.chats.filter(function (k) { return k.parent === c.id; }).length;
+  if (parent) { var a0 = el('a', '', '← From ' + parent.title); a0.href = '#'; a0.onclick = function (e) { e.preventDefault(); openChat(parent.id); }; place.appendChild(a0); if (parent.task && !c.task) { var ap = el('a', '', 'in 📁 ' + parent.task.n + ' ' + parent.task.name); ap.href = '#'; ap.onclick = function (e) { e.preventDefault(); go('task'); }; place.appendChild(ap); } }
+  if (c.task) { var a = el('a', '', '📁 ' + c.task.n + ' ' + c.task.name); a.href = '#'; a.onclick = function (e) { e.preventDefault(); go('task'); }; place.appendChild(a); if (c.id === 'logo') place.appendChild(el('span', '', '› sub-task 02 Logo')); }
+  if (kids) place.appendChild(el('span', '', (place.childNodes.length ? '· ' : '') + kids + ' sub-chat' + (kids > 1 ? 's' : '')));
+  if (!parent && !c.task && !kids) place.appendChild(el('span', '', 'Not filed in a task'));
+  var home = c.task || (parent && parent.task); document.getElementById('pillTask').textContent = home ? home.n + ' ' + home.name : 'Your work';
+  var cv = document.getElementById('convo'); cv.textContent = '';
+  if (c.id === 'logo') {
+    cv.appendChild(el('div', 'm me', 'Make me a logo for the bakery'));
+    cv.appendChild(el('div', 'm ro', "On it. This belongs with your bakery site, so I've filed this chat in task 131. It stays in your Chats too."));
+    var j = el('div', 'job'); j.appendChild(el('b', '', 'Job')); j.appendChild(el('span', '', 'drawing 3 logos · about 4 min')); var ok = el('span', 'ok', 'done '); ok.appendChild(el('span', 'tk')); j.appendChild(ok); cv.appendChild(j);
+    cv.appendChild(el('div', 'm ro', 'Three options are on the right. Which one?')); cv.appendChild(subAct(c));
+    cv.appendChild(el('div', 'm me', 'B, but try other colours'));
+    var sp = el('button', 'signpost'); sp.type = 'button'; sp.innerHTML = '<span class="hk"></span> Continued in sub-chat <b>🎨 Colours</b> <span aria-hidden="true">›</span> open'; sp.onclick = function () { openChat('colours'); }; cv.appendChild(sp);
+  } else if (c.id === 'colours') {
+    cv.appendChild(el('div', 'm me', 'B, but try other colours'));
+    cv.appendChild(el('div', 'm ro', "I've started this sub-chat for the colours, so the logo chat stays easy to read. It sits under it in your Chats."));
+    var j2 = el('div', 'job'); j2.appendChild(el('b', '', 'Job')); j2.appendChild(el('span', '', 'trying 4 palettes · 6 min so far')); j2.appendChild(el('span', 'go', 'working')); cv.appendChild(j2);
+  } else if (c.mine) {
+    cv.appendChild(el('div', 'm me', c.mine));
+    if (c.task) cv.appendChild(el('div', 'm ro', "This chat is filed in task " + c.task.n + ", and I've read its record, its sub-tasks and what was done last. It stays in your Chats too."));
+  } else {
+    cv.appendChild(el('div', 'm ro', c.id === 'first' ? "Hi, I'm Rouh. Ask me anything. Every chat you start is still me, and I remember the others." : c.last));
+  }
+  cv.querySelectorAll('.m.ro').forEach(function (m, i, all) { if (i === all.length - 1 && !m.nextSibling) cv.appendChild(subAct(c)); });
+  drawTask();
+}
+function subAct(c) { var b = el('button', 'msgact', 'New sub-chat from here'); b.type = 'button'; b.onclick = function () { makeSub(c); }; return b; }
+function makeSub(c) { var id = 's' + Date.now(); var i = DATA[state].chats.indexOf(c); DATA[state].chats.splice(i + 1, 0, { id: id, parent: c.parent || c.id, title: '💬 New sub-chat', last: 'Carries on from ' + c.title, when: 'now', mine: 'A sub-chat of ' + c.title }); openChat(id); document.getElementById('replyIn').focus(); }
+function drawTask() {
+  var tb = document.getElementById('tBody'); tb.textContent = '';
+  if (state === 'empty') {
+    document.getElementById('tTitle').textContent = 'Your work'; document.getElementById('tSub').textContent = '';
+    var bl = el('div', 'blank'); bl.innerHTML = '<div><b>Nothing open yet</b>Tasks, pages and what Rouh shows you open here.</div>'; tb.appendChild(bl);
+    document.getElementById('taskBox').hidden = true; return;
+  }
+  document.getElementById('taskBox').hidden = false;
+  var done = TASK.subtasks.filter(function (x) { return x.done; }).length;
+  document.getElementById('tTitle').textContent = '131 Bakery site';
+  document.getElementById('tSub').textContent = 'Project: Bakery · ' + done + ' of ' + TASK.subtasks.length + ' sub-tasks done';
+  tb.appendChild(el('h3', 'sec', 'Needs you'));
+  DATA.busy.needs.filter(function (n) { var c = byId(n.chat); return c && c.task && c.task.n === 131 && c.state === 'needs'; }).forEach(function (n) { var n1 = el('button', 'it'); n1.type = 'button'; n1.appendChild(el('span', 'name', n.name)); n1.appendChild(el('span', 'st needs', 'needs you')); n1.onclick = function () { openChat(n.chat); }; tb.appendChild(n1); });
+  tb.appendChild(el('h3', 'sec', 'Sub-tasks'));
+  TASK.subtasks.forEach(function (s) { var b = el('button', 'it'); b.type = 'button'; var tk = el('span', 'tick'); if (s.done) { tk.appendChild(el('span', 'tk')); tk.setAttribute('aria-label', 'done'); } b.appendChild(tk); b.appendChild(el('span', 'num', '131-' + s.n)); b.appendChild(el('span', 'name', s.name)); if (s.state) b.appendChild(el('span', 'st ' + s.state, WORDS[s.state])); b.onclick = function () { document.getElementById('tSub').textContent = 'Sub-task 131-' + s.n + ' ' + s.name + ' opens here, with its own pages and chats'; }; tb.appendChild(b); });
+  tb.appendChild(el('h3', 'sec', 'Chats about this'));
+  DATA.busy.chats.filter(function (k) { return k.task && k.task.n === 131; }).forEach(function (k) { var b = el('button', 'it'); b.type = 'button'; b.appendChild(el('span', 'name', k.title)); b.appendChild(el('span', 'when', k.when)); b.onclick = function () { openChat(k.id); }; tb.appendChild(b); });
+  tb.appendChild(el('h3', 'sec', 'Pages'));
+  TASK.pages.forEach(function (p) { var b = el('button', 'it'); b.type = 'button'; b.appendChild(el('span', 'name', p)); b.appendChild(el('span', 'when', '›')); b.onclick = function () { document.getElementById('tSub').textContent = p + ' opens here'; }; tb.appendChild(b); });
+  tb.appendChild(el('h3', 'sec', 'Directly in this task'));
+  ['AGENTS.md, its record', 'Brief from the baker.pdf'].forEach(function (p) { var b = el('button', 'it'); b.type = 'button'; b.appendChild(el('span', 'name', p)); b.appendChild(el('span', 'when', '›')); tb.appendChild(b); });
+  var rec = el('details', 'rec'); var sum = el('summary', '', 'The record: where this stands'); rec.appendChild(sum);
+  rec.appendChild(el('p', '', 'Domain taken and hosting set up. The logo is waiting on your pick of A, B or C; the menu page comes after it. Open: the colours of option B, in their own sub-chat.'));
+  tb.appendChild(rec);
+  var pad = el('div'); pad.style.height = '140px'; tb.appendChild(pad);
+}
+function go(at) { document.getElementById('shell').setAttribute('data-at', at); }
+var menu = document.getElementById('cMenu'), menuBtn = document.getElementById('cMenuBtn');
+function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
+menuBtn.addEventListener('click', function () { var c = byId(open); menu.querySelector('[data-act="unfile"]').hidden = !(c && c.task); menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true'); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+function toast(words, undo) { var t = document.getElementById('toast'); document.getElementById('toastWords').textContent = words; t.hidden = false; document.getElementById('undo').onclick = function () { undo(); t.hidden = true; draw(); }; setTimeout(function () { t.hidden = true; }, 6000); }
+menu.addEventListener('click', function (e) {
+  var act = e.target.getAttribute('data-act'); var c = byId(open); closeMenu(); if (!c) return;
+  if (act === 'unfile' && c.task) { var was = c.task; c.task = null; draw(); toast('Unfiled from task ' + was.n + '. It stays in your Chats.', function () { c.task = was; }); }
+  if (act === 'file') { var was2 = c.task; c.task = { n: 128, name: 'Home' }; draw(); toast('Filed in task 128 Home. It stays in your Chats.', function () { c.task = was2; }); }
+});
+document.getElementById('subBtn').addEventListener('click', function () { makeSub(byId(open)); });
+document.getElementById('replyBox').addEventListener('submit', function (e) { e.preventDefault(); var v = document.getElementById('replyIn').value.trim(); if (!v) return; document.getElementById('convo').appendChild(el('div', 'm me', v)); document.getElementById('replyIn').value = ''; });
+document.getElementById('search').addEventListener('click', function () { document.getElementById('newIn').placeholder = 'Search opens over everything, as today'; });
+document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-go')); }); });
+document.querySelectorAll('[data-state]').forEach(function (b) { b.addEventListener('click', function () { state = b.getAttribute('data-state'); open = DATA[state].chats[0].id; document.querySelectorAll('[data-state]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); draw(); go('chats'); }); });
+document.getElementById('newBox').addEventListener('submit', function (e) { e.preventDefault(); var v = document.getElementById('newIn').value.trim(); if (!v) return; var id = 'n' + Date.now(); DATA[state].chats.unshift({ id: id, title: '💬 ' + v.slice(0, 40), last: v, when: 'now', state: 'working', mine: v }); document.getElementById('newIn').value = ''; openChat(id); });
+document.getElementById('taskBox').addEventListener('submit', function (e) { e.preventDefault(); var v = document.getElementById('taskIn').value.trim(); if (!v) return; var id = 't' + Date.now(); DATA.busy.chats.unshift({ id: id, title: '💬 ' + v.slice(0, 40), last: v, when: 'now', state: 'working', mine: v, task: { n: 131, name: 'Bakery site' } }); document.getElementById('taskIn').value = ''; openChat(id); });
+document.getElementById('plus').addEventListener('click', function () { document.getElementById('newIn').focus(); });
+draw();
+</script>
+</body>
+</html>

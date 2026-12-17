@@ -4235,6 +4235,25 @@ function taskChat(frame, m) {
     return;
   }
   TASK_SAY = null;
+  /* The box at the foot of a task's page, "New chat about this task…" (Petar, 17 December 2026, Chats
+     first): a fresh chat filed in the task (its sub-task's on a sub-task's page), with the words sent
+     in it once it is open, through the composer, exactly as the project page's box does
+     (`projectSaidIt`). Never the task's chat carried on, and never a sub-chat of anything. */
+  if (m.fresh && typeof m.say === 'string' && m.say.trim()) {
+    var fresh = CANVAS.step || task;
+    PENDING_SAY = m.say.trim().slice(0, 20000);
+    shared.TASK_CHAT_ASKED = fresh;
+    if (!send({ type: 'new_chat', task: fresh })) {
+      PENDING_SAY = '';
+      shared.TASK_CHAT_ASKED = '';
+      projectSay(frame, m.id, { ok: false, error: 'Rouh is not connected, so the chat was not started.' });
+      return;
+    }
+    chatIsWanted();
+    if (narrow()) setPane('chat');
+    projectSay(frame, m.id, { ok: true });
+    return;
+  }
   if (typeof m.say === 'string' && m.say.trim()) {
     var answers = m.answers && typeof m.answers === 'object' ? m.answers : null;
     TASK_SAY = {
@@ -5246,6 +5265,17 @@ function projectSaidIt() {
   input.value = words;
   growInput();
   sendTyped();
+}
+
+/* The box at the foot of Chats, "New chat…" (app/chathome.js): a new chat, never one carried on, with
+   the words sent in it once it is open, through the composer, exactly as the project page's box does.
+   False when Rouh is not connected, and the words stay where they were typed. */
+/** @param {string} words */
+function newChatSaying(words) {
+  PENDING_SAY = String(words || '').slice(0, 20000).trim();
+  chatIsWanted();
+  if (!send({ type: 'new_chat' })) { PENDING_SAY = ''; return false; }
+  return true;
 }
 
 /* A file chosen on a project's page.
@@ -7533,7 +7563,7 @@ document.addEventListener('keydown', function (e) {
   stopTheTurn();
 });
 
-export { ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
+export { newChatSaying, ANSWER_HELD, answerHeldGo, ASK_ROUTE, askSaid, browserOfflineSay, cardFiled, CARDS, cardsEarly, cardsUnpark, CARDS_UP,
   cardsAdriftSay, cardsSettle, cardsUncover, CARDVIEW, cardViewClose,
   cardViewing, cardWaysSay, clearTheCards, clockOf, composeKept, composeSaid, contactNoteSaid,
   contentOpen, drawnClose, drawnOpen, FILING, footnotes, frameLoad, goalMapTell, goalShown, goToAddress,

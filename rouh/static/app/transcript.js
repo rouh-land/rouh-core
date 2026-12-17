@@ -1218,8 +1218,8 @@ function editTurn(turn, words) {
   var cancel = el('button', 'ctl small', 'Cancel');
   cancel.type = 'button';
   cancel.title = 'Keep the message as it was (Esc)';
-  var fork = likeComposer('forkBtn', 'Send the edited message as a fork');
-  fork.title = 'Fork: ask this in a side chat to the right, from just above this message,'
+  var fork = likeComposer('forkBtn', 'Send the edited message as a sub-chat');
+  fork.title = 'New sub-chat from here: ask this in a sub-chat to the right, from just above this message,'
     + ' and keep this chat as it is (' + forkKeys() + ')';
   var sendIt = likeComposer('sendBtn', 'Send the edited message');
   sendIt.title = 'Send: ask this here, in place of what was asked (' + sendKeys() + ')';

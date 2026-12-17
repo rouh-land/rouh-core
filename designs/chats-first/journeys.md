@@ -1,0 +1,16 @@
+# Journeys
+
+Petar's points are the spine, in his order. Most frequent: 1 and 2.
+
+1. **See what is going on** (most frequent). Starts: opening Rouh on a phone, or looking at the left column at a desk. Question: "what is happening in my conversations, and does anything need me?" Data: the Chats list, newest first, each row with its title, last line and state; the "Needs you · N" strip above it. Action: none. Target: 0 presses, 3 s.
+2. **Start something new** (most frequent). Starts: Chats. Question: "how do I ask about something else?" Data: the box at the foot, "New chat…". Action: type, send. Target: 1 tap into the box, a new chat at the top of the list, opened, 5 s.
+3. **Carry on an old conversation**. Starts: Chats. Question: "where was that chat about the logo?" Data: the row, with its 📁 tag if filed. Action: tap the row. Target: 1 tap, 2 s; back to Chats in 1 tap.
+4. **Answer what needs me**. Starts: Chats. Question: "what is waiting on me?" Data: "Needs you · N" naming each item; rows marked needs you. Action: tap the item. Target: 1 tap to the place it is answered.
+5. **Know where a chat lives, and follow a sub-chat**. Starts: a chat. Question: "is this part of a task, and where did that side conversation go?" Data: the line at the top (📁 131 Bakery site · 1 sub-chat), "↳ Continued in sub-chat Colours → open" in the conversation, "← From Logo for the bakery" at the sub-chat's top, ↳ under the parent in Chats. Action: tap. Target: 0 taps to know, 1 tap each way.
+6. **Start a side conversation from a message**. Starts: a chat. Question: "can I try this in a separate chat without losing this one?" Data: "New sub-chat from here". Action: tap it, type. Target: 2 taps; the sub-chat appears under its parent in Chats.
+7. **Talk about a task**. Starts: a task's page (from the 📁 tag, the pill, or Your work). Question: "what is going on in this task, and how do I talk about it?" Data: Needs you, Sub-tasks, Chats about this, Pages; the box "New chat about this task…". Action: tap a chat, or type in the box. Target: 1 tap to an old chat; typing starts a new chat filed in the task, which shows the 📁 tag at once.
+8. **See that Rouh filed a chat, and undo it**. Starts: a chat Rouh filed. Question: "where did my chat go?" Data: Rouh's sentence in the chat ("I've filed this chat in task 131. It stays in your Chats too."), the row still in Chats with 📁 131. Action: the chat's menu, Unfile, or File in another task. Target: 0 taps to know, 2 taps to unfile.
+9. **A job I started**. Starts: a chat. Question: "is it still running, how long, is it done?" Data: one line in the conversation where it started ("Job · drawing 3 logos · 4 min · done ✓"), "1 job · 6 min" on the row in Chats. Action: none, or tap to open the job. Target: 0 taps.
+10. **A brand-new Rouh**. Starts: the very first open. Question: "what do I do here?" Data: an empty Chats with one first chat whose first message says that every chat is still Rouh and it remembers the others. Action: type in "New chat…". Target: read in 5 s, 1 tap.
+
+Must-keep items these touch: the orb circle; the pill; every chat reachable; sub-chats and their marks; filing; Search and the menu; jobs and their questions; the task's page.

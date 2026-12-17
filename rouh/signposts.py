@@ -80,3 +80,31 @@ def first_move(chat_id: str, where: str = "", *, memory=None) -> int | None:
     except Exception:                      # noqa: BLE001
         log.exception("could not say the first move in %s", chat_id)
         return None
+
+
+def filed(chat_id: str, where: str, *, title: str = "") -> int | None:
+    """A chat was filed in `where` ("task 131"), with the task's own words in `title`: said in that chat
+    itself, every time, and never in General.
+
+    Petar, 17 December 2026 (Chats first, designs/chats-first/): filing never moves a chat, and Rouh says
+    so in the chat: "This belongs with your bakery site, so I've filed this chat in task 131. It stays in
+    your Chats too." The same day he asked that General carry no paragraph about it, its "Continued in"
+    line saying it already, so this is said only in the chat that was filed. Never raises."""
+    if not chat_id:
+        return None
+    lead = f"This belongs with {title}, so " if title else "So it is easy to find, "
+    text = f"{lead}I've filed this chat in {where}. It stays in your Chats too."
+    try:
+        from . import runtime
+
+        row = runtime.memory.add_notice(chat_id, text)
+        if row is not None:
+            for tell in list(TELL):
+                try:
+                    tell(chat_id, row, text)
+                except Exception:          # noqa: BLE001 - the tabs read it with the chat next time
+                    log.exception("could not tell the tabs about the filing")
+        return row
+    except Exception:                      # noqa: BLE001
+        log.exception("could not say the filing in %s", chat_id)
+        return None

@@ -988,7 +988,7 @@
    "id": "chat",
    "n": 3,
    "title": "Mastering the Rouh Chat",
-   "topics": "Who answers your chats, typing and talking, the screen and its cards, files and pictures, chats and forks, what a chat knows, incognito, keys",
+   "topics": "Who answers your chats, typing and talking, the screen and its cards, files and pictures, chats and sub-chats, what a chat knows, incognito, keys",
    "lessons": [
     {
      "id": "chat-setup",
@@ -1512,7 +1512,7 @@
      "minutes": 1,
      "cover": {
       "src": "handholding/chat-phone.webp",
-      "alt": "A phone showing the chat: a question, Rouh's answer, the small buttons under each, a fork's mark, and the message box.",
+      "alt": "A phone showing the chat: a question, Rouh's answer, the small buttons under each, a sub-chat's mark, and the message box.",
       "w": 390,
       "h": 844,
       "cut": true
@@ -1584,7 +1584,7 @@
        }
       },
       "Under an answer: Answer this again, Copy this answer, Read this aloud, Say it more simply, and When this was written.",
-      "Edit opens your words in place with Cancel, Fork and Send. Send asks again with the new words.",
+      "Edit opens your words in place with Cancel, Sub-chat and Send. Send asks again with the new words.",
       "Once an answer has been asked again, arrows and a count such as 2 of 3 move between its versions."
      ],
      "says": [
@@ -1655,7 +1655,7 @@
      "how": [
       "Chat, the purple link in the menu, always takes you back to General, your main chat.",
       "To start a chat about a task, open the task's page and press Start chat at the bottom right. The task's chats are listed on its page under Chats.",
-      "There is no New chat button in the conversation: a new chat comes from a task, a fork, incognito, or asking Rouh to make a task.",
+      "There is no New chat button in the conversation: a new chat comes from a task, a sub-chat, incognito, or asking Rouh to make a task.",
       "To find an old chat, open Search: the magnifying glass at the foot of the menu, or Ctrl+K. Before you type, it shows Latest chats.",
       "The three dots at the top of a chat rename it, move it to a project or task, make it a task, pin it or delete it. General can never be deleted."
      ],
@@ -1670,7 +1670,7 @@
       {
        "title": "Search inside one chat",
        "text": [
-        "Find in this chat, in the chat's three dots menu, searches only this conversation: the messages, the days it ran on, its files and the side chats that came off it. Older and Newer step through what matched; Done or Escape closes it."
+        "Find in this chat, in the chat's three dots menu, searches only this conversation: the messages, the days it ran on, its files and the sub-chats that came off it. Older and Newer step through what matched; Done or Escape closes it."
        ]
       }
      ]
@@ -1755,7 +1755,7 @@
       "Full Rouh Capabilities uses everything: what Rouh remembers, your rules, Rouh Tools and LLM Tools. Simple chat is plain talk with the model, with web search.",
       "Custom has four switches: Memory, Your rules, Rouh Tools and LLM Tools. See everything this chat is told lists every rule and piece of context, each with a switch.",
       "Permission, privacy and safety stay on whatever you choose. Reset to defaults goes back to Full.",
-      "In a task's chat or a fork, the line under the title, Included content, says what else the chat reads, such as the task's pages. Press it to choose.",
+      "In a task's chat or a sub-chat, the line under the title, Included content, says what else the chat reads, such as the task's pages. Press it to choose.",
       "Who answers has the switch Answer with API: off, a live Claude Code session answers your chats; on, the API does. The tip Know who answers your chats explains it."
      ],
      "glyph": "gear"
@@ -1783,22 +1783,22 @@
     },
     {
      "id": "chat-fork",
-     "title": "Ask on the side with a fork",
+     "title": "Ask on the side with a sub-chat",
      "minutes": 2,
      "cover": {
       "src": "handholding/chat-fork.webp",
-      "alt": "A fork open beside the chat it came off: 2 / 2 at the top, Forked from Hello Rouh, and its own question and answer.",
+      "alt": "A sub-chat open beside the chat it came off: 2 / 2 at the top, Sub-chat of Hello Rouh, and its own question and answer.",
       "w": 1000,
       "h": 625
      },
      "summary": [
-      "A fork is a side chat that comes off the conversation where it is now. It has read everything above it, and nothing said in it comes back, so the main chat stays as it was. Use it when something was not clear, or to try an idea on the side."
+      "A sub-chat is a sub-chat that comes off the conversation where it is now. It has read everything above it, and nothing said in it comes back, so the main chat stays as it was. Use it when something was not clear, or to try an idea on the side."
      ],
      "how": [
-      "Type the side question, then press Fork, the branch arrow just left of Send. Or press Ctrl+Enter, Cmd+Enter on a Mac.",
-      "The fork opens to the right, and the chat it came from narrows to a strip on the left. The arrows and the count at the top, such as 2 / 2, move along the path of forks.",
+      "Type the side question, then press Sub-chat, the branch arrow just left of Send. Or press Ctrl+Enter, Cmd+Enter on a Mac.",
+      "The sub-chat opens to the right, and the chat it came from narrows to a strip on the left. The arrows and the count at the top, such as 2 / 2, move along the path of sub-chats.",
       {
-       "text": "The chat it came from keeps a mark where the fork came off. Press it to open the fork again.",
+       "text": "The chat it came from keeps a mark where the sub-chat came off. Press it to open the sub-chat again.",
        "image": {
         "src": "handholding/chat-phone.webp",
         "alt": "A phone showing the chat: a question, Rouh's answer, the small buttons under each, a fork's mark, and the message box.",
@@ -1815,8 +1815,8 @@
         ]
        }
       },
-      "To fork from an earlier message, press Edit this message and ask again under it, then Fork.",
-      "The three dots, then Unlink, turn a fork into a chat of a task you pick."
+      "To sub-chat from an earlier message, press Edit this message and ask again under it, then Sub-chat.",
+      "The three dots, then Unlink, turn a sub-chat into a chat of a task you pick."
      ],
      "says": [
       "What does that mean for me?"
@@ -1868,7 +1868,7 @@
       ],
       [
        "Ctrl+Enter",
-       "Fork: send it as a side chat of its own"
+       "Sub-chat: send it as a sub-chat of its own"
       ],
       [
        "Escape",
@@ -3078,7 +3078,7 @@
       "h": 562
      },
      "summary": [
-      "Every task has a number, like 58, and its steps are numbered after it, 58-01, 58-02, written the way the Task browser writes them. 58-02 means task 58, step 2: the 0 only keeps the numbers lined up, so you can say 58-2 just as well. Say the number and Rouh knows exactly what you mean."
+      "Every task has a number, like 58, and its sub-tasks are numbered after it, 58-01, 58-02, written the way the Task browser writes them. 58-02 means task 58, sub-task 2: the 0 only keeps the numbers lined up, so you can say 58-2 just as well. Say the number and Rouh knows exactly what you mean."
      ],
      "how": [
       "Ask Rouh to add a step to a task.",
@@ -3089,7 +3089,7 @@
       "Add a step to the offsite task: find three venues and compare them.",
       "What is happening with 58-02?"
      ],
-     "without_chat": "Without the chat: open the Task browser and open a task. Its steps are listed under it, each with its number, like 58-02, which means task 58, step 2.",
+     "without_chat": "Without the chat: open the Task browser and open a task. Its sub-tasks are listed under it, each with its number, like 58-02, which means task 58, step 2.",
      "open": {
       "label": "Task browser",
       "href": "/tasks"
@@ -3133,7 +3133,7 @@
       "h": 625
      },
      "summary": [
-      "A card worth keeping can become a step of a task, so it is found with everything else about it."
+      "A card worth keeping can become a sub-task of a task, so it is found with everything else about it."
      ],
      "how": [
       "With the card in the chat, say which task to file it in.",
@@ -4022,7 +4022,7 @@
        "text": [
         "In Rouh's database, on this machine: every chat, Rouh's memory (people, places, what it learned and where), contacts, reminders, decisions, rules, and a log of every question sent to an AI with its answer.",
         "Copies from your services, kept in memory so Rouh can find things fast: every event of your calendars, once Google is connected; the mail Rouh handles for you, and a whole inbox if you switch that inbox on; the Slack messages its app can see; your meetings' transcripts. Drive is read from Google when needed, not copied.",
-        "In the workspace, a folder on this machine: your tasks, their steps and their pages, with their history. Files you add, and their earlier versions, are on this machine's disk too.",
+        "In the workspace, a folder on this machine: your tasks, their sub-tasks and their pages, with their history. Files you add, and their earlier versions, are on this machine's disk too.",
         "Passwords, keys and sign-ins are sealed (encrypted) with this Rouh's own key, and never put into a chat or a question to an AI. Chats and memory are not sealed one by one: anyone who can open this machine can read them, so lock the machine, and encrypt its disk."
        ]
       },
