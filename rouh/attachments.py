@@ -1102,16 +1102,30 @@ class Attachments:
         shutil.rmtree(folder, ignore_errors=True)
         return record
 
-    def resolve(self, session_id: str, ids) -> tuple[list[dict], list[str]]:
+    def resolve(self, session_id: str, ids, *, who=None) -> tuple[list[dict], list[str]]:
         """The records for these ids, and the ids that were not found.
 
         An id that belongs to another conversation is not found either: the
         session is part of the path, so there is nothing to check separately.
+
+        Unless the page says which chat the file went up to (`{"id", "session_id"}`)
+        and `who` is the person it was kept for: a file attached before the message
+        that starts a new chat went up to the chat the page was in then - the list
+        of chats, General - and the message is sent in the new one. Until 17
+        December 2026 that file was "not found any more" and left out, on a phone
+        nearly every time a chat was started with a screenshot. It
+        is found where it went up, only for the same person, and the chat it is
+        sent in becomes one of its owners (`uploads.take_in`).
         """
         found, missing = [], []
         for raw in ids or []:
             att_id = raw.get("id") if isinstance(raw, dict) else raw
             record = self.get(session_id, str(att_id or ""))
+            went_to = str(raw.get("session_id") or "") if isinstance(raw, dict) else ""
+            if record is None and went_to and who is not None and safe_id(went_to) != safe_id(session_id):
+                record = self.get(went_to, str(att_id or ""))
+                if record is not None and not _kept_for(record, who):
+                    record = None
             if record is None:
                 missing.append(str(att_id or "")[:40])
             else:
@@ -1164,6 +1178,20 @@ class Attachments:
         self._write(os.path.join(folder, SEEN + (".png" if made["media_type"] == "image/png"
                                                  else ".jpg")), made["data"])
         return {**made, "written": True, "whole": _picture_size(body)}
+
+
+def _kept_for(record: dict, who) -> bool:
+    """Whether this file on the list was kept for `who`: the same organisation and the same
+    person. A file kept before the list said whose, with neither written down, is the
+    installation's own, which is one person's (`filestore.who`)."""
+    got = filestore.row(str(record.get("id") or ""))
+    if got is None:
+        return False
+    org, user = str(got.org_id or ""), str(got.user_id or "")
+    if not org and not user:
+        return True
+    return (org == str(getattr(who, "org_id", "") or "")
+            and user == str(getattr(who, "user_id", "") or ""))
 
 
 def _digest(data) -> str:

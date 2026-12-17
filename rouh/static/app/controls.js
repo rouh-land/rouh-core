@@ -2297,7 +2297,9 @@ function sendTyped(asFork) {
     return;
   }
   var broken = shared.attached.length - files.length;
-  var ids = files.map(function (a) { return a.id; });
+  // Each with the chat it went up to: one attached before this message started a new chat
+  // went up to the chat the page was in then, and is found there (`Attachments.resolve`).
+  var ids = files.map(function (a) { return a.session ? { id: a.id, session_id: a.session } : a.id; });
   /** @type {import('./protocol').ToServer<'fork'> | import('./protocol').ToServer<'text'>} */
   var msg = asFork ? { type: 'fork', from: CHATS.active, text: text, attachments: ids }
     : { type: 'text', text: text, attachments: ids };
@@ -2344,7 +2346,8 @@ function sendTyped(asFork) {
   var drawn = files.map(function (a) {
     return {
       id: a.id, name: a.name, size: a.size,
-      media_type: a.media_type || '', kind: a.kind || 'file'
+      media_type: a.media_type || '', kind: a.kind || 'file',
+      session_id: a.session || undefined
     };
   });
   clearAttachments();

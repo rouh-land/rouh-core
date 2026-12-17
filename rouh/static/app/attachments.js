@@ -269,7 +269,8 @@ function queueFile(file) {
     kind: '',
     thumb: null,
     error: '',
-    xhr: null
+    xhr: null,
+    session: ''
   };
   shared.attached.push(a);
 
@@ -347,7 +348,10 @@ function uploadFile(a, file) {
   form.append('file', file, a.name);
   var xhr = new XMLHttpRequest();
   a.xhr = xhr;
-  xhr.open('POST', '/attachments/' + encodeURIComponent(S.sessionId));
+  // The chat it goes up to, which the message carrying it names: a message
+  // that starts a new chat is sent in another one (`listSend`).
+  var into = S.sessionId;
+  xhr.open('POST', '/attachments/' + encodeURIComponent(into));
   xhr.upload.onprogress = function (e) {
     if (!e.lengthComputable) return;
     a.pct = e.total ? e.loaded / e.total : 0;
@@ -360,13 +364,14 @@ function uploadFile(a, file) {
     if (xhr.status >= 200 && xhr.status < 300 && body.id) {
       a.status = 'ready';
       a.id = body.id;
+      a.session = into;
       a.size = body.size || a.size;
       // What the file turned out to be is the server's answer, not the
       // browser's guess, and it is what the chip in the sent message is drawn
       // from. Without it a .heic would be asked to draw as a picture.
       a.media_type = body.media_type || '';
       a.kind = body.kind || 'file';
-      attTookIn(a, body, S.sessionId);
+      attTookIn(a, body, into);
     } else {
       a.status = 'failed';
       a.error = body.error || ('That upload came back ' + xhr.status + '.');

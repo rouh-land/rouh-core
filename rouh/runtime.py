@@ -7611,7 +7611,7 @@ class Session:
         # sent, so what arrives here is a list of ids; the bytes are already
         # on disk under the conversation they were attached in, which is this
         # one unless the message is the first of a fork (`fork_and_ask`).
-        found, missing = files.resolve(uploaded_in or self.session_id, attached)
+        found, missing = files.resolve(uploaded_in or self.session_id, attached, who=self.me)
         if missing:
             await self.emit({
                 "type": "error",
