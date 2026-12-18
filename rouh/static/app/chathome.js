@@ -36,7 +36,7 @@ import { shared } from 'app/shared.js';
 import { narrow, setPane } from 'app/controls.js';
 import { CHATS, chatShow, hintPut } from 'app/chats.js';
 import { findShow } from 'app/search.js';
-import { addrTitle } from 'app/address.js';
+import { addrTitle, addrTouch } from 'app/address.js';
 
 var CH_WORDS = { working: 'working', needs: 'needs you', done: 'done' };
 
@@ -48,9 +48,9 @@ var CH_PAGE = 50;
     bottom before it was drawn again, so it stays where the person had it (0 opens it at the bottom).
     `stick` holds it at the bottom until it has been drawn on the screen once after being opened.
     `drawn` is what the list last put on the screen, `touching` a finger on it, `owed` a drawing it held back.
-    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null, low: number, stick: boolean, drawn: string, touching: boolean, owed: boolean }} */
+    @type {{ data: any, asked: boolean, again: boolean, timer: any, open: Record<string, boolean>, on: boolean, from: string, want: number, more: boolean, seen: IntersectionObserver | null, low: number, stick: boolean, drawn: string, touching: boolean, owed: boolean, hold: number }} */
 var CH = { data: null, asked: false, again: false, timer: null, open: {}, on: false, from: '', want: CH_PAGE,
-  more: false, seen: null, low: 0, stick: true, drawn: '', touching: false, owed: false };
+  more: false, seen: null, low: 0, stick: true, drawn: '', touching: false, owed: false, hold: 0 };
 
 /** @param {number} secs */
 function chSpan(secs) {
@@ -396,7 +396,9 @@ shared.chCard = chCard;
 
 /** @param {string} id */
 function chOpen(id) {
-  chHide();
+  // Another chat's arrival writes the address once, the list gone and that chat in it; written here as
+  // well, the chat behind the list would be one more entry, which Back would land on for nothing.
+  chHide(!!id && String(id) !== String(CHATS && CHATS.active || ''));
   chatShow(id);
 }
 
@@ -418,6 +420,8 @@ function chShow(boot) {
     document.documentElement.classList.add('chats-list');
     document.title = addrTitle();
     chBox(true);
+    // The list has an address of its own, a step on from where the person was (`addrListShowing`).
+    addrTouch();
   }
   // On a phone the list is the chat side's, so that side is the one shown; a page opening at the front
   // door does it once its panes are set up.
@@ -441,12 +445,22 @@ function chShow(boot) {
   chAsk();
 }
 
-function chHide() {
+/** @param {boolean} [quiet] what comes next writes the address */
+function chHide(quiet) {
   if (!CH.on) return;
   CH.on = false;
+  CH.hold = 0;
   document.documentElement.classList.remove('chats-list');
   document.title = addrTitle();
   chBox(false);
+  if (!quiet) addrTouch();
+}
+
+/* Back or Forward onto an entry with the list over another screen: that screen is opened, and the chat it
+   brings must not put the list away as a chat opened on purpose would. Held until the person presses or
+   types, or for a few seconds, whichever is first. */
+function chHolding() {
+  return !!CH.hold && Date.now() - CH.hold < 6000;
 }
 
 (function () {
@@ -470,13 +484,22 @@ function chHide() {
   document.addEventListener('rouh:chat-opened', function (e) {
     if (!CH.on) return;
     var id = /** @type {CustomEvent} */ (e).detail.id;
-    if (!CH.from) { CH.from = id; return; }
+    if (!CH.from || chHolding()) {
+      CH.from = id;
+      // On a phone the list is the chat side's: a page arriving under it does not take the screen.
+      if (chHolding() && narrow()) setPane('chat');
+      return;
+    }
     if (id !== CH.from) chHide();
   });
   // A chat opened on purpose, from a row, Search or a link, even the one already open behind the list. One
   // the page opens by itself as it starts is not: until it has, or until the person first presses or types,
   // the list stays (a page whose start opened nothing left the first search result behind the list: trial
   // 1681).
+  // The person's own press or key lets go of a list held by Back (`chHolding`).
+  var letGo = function () { CH.hold = 0; };
+  window.addEventListener('pointerdown', letGo, true);
+  window.addEventListener('keydown', letGo, true);
   var pressed = false;
   var press = function () {
     pressed = true;
@@ -487,18 +510,26 @@ function chHide() {
   window.addEventListener('keydown', press, true);
   document.addEventListener('rouh:chat-wanted', function (e) {
     var asked = !!(/** @type {CustomEvent} */ (e).detail || {}).asked;
-    if (CH.on && (asked || CH.from || pressed)) chHide();
+    if (CH.on && !chHolding() && (asked || CH.from || pressed)) chHide();
   });
   // The chat the box started is open, with what was typed in it.
-  document.addEventListener('rouh:chats-list-done', chHide);
+  document.addEventListener('rouh:chats-list-done', function () { chHide(); });
   // A voice conversation is the chat's: it is had in the chat on the screen, so the list shows it.
   var talk = $('micBtn');
   if (talk) talk.addEventListener('click', function () { chHide(); }, true);
   document.addEventListener('rouh:chats', chSoon);
   // Whatever opened General opens Chats now (`openGeneral`, app/runs.js).
-  document.addEventListener('rouh:chats-show', function () { chShow(); });
-  // A page opened at the front door opens on Chats; a chat's or a page's own address opens that.
+  // And Back or Forward onto an entry with the list, or off one (app/address.js, `popstate`).
+  document.addEventListener('rouh:chats-show', function (e) {
+    var d = /** @type {CustomEvent} */ (e).detail || {};
+    chShow();
+    if (d.hold) CH.hold = Date.now();
+  });
+  document.addEventListener('rouh:chats-hide', function () { chHide(); });
+  // A page opened at the front door opens on Chats; a chat's or a page's own address opens that, and with
+  // `chats=1` the list over it, held while what it names opens.
   if (chFrontDoor()) chShow(true);
+  else if (/[?&]chats=1(&|$)/.test(location.search)) { chShow(true); CH.hold = Date.now(); }
   // Kept fresh while it is on the screen: jobs' minutes move.
   setInterval(function () { if (CH.on && !document.hidden) chAsk(); }, 60000);
 }());

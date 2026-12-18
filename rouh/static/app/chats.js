@@ -1254,7 +1254,10 @@ function onChatSwitched(m) {
   // and just going to parent chat", because the parent is the task's own
   // chat and the task's page was on the canvas.
   if (within || same) return;
-  setPane(!asked && tasksViewing() && canvasOn(chat.task) ? 'canvas' : 'chat');
+  // Chats still on the screen after this chat came (Back onto an entry with the list over a task's page,
+  // app/chathome.js `chHolding`) is the chat side's, so that side stays.
+  var list = document.documentElement.classList.contains('chats-list');
+  setPane(!asked && !list && tasksViewing() && canvasOn(chat.task) ? 'canvas' : 'chat');
 }
 
 /* ---------- forks ----------

@@ -766,7 +766,35 @@ function addrWithStrip(addr) {
   return addr + (addr.indexOf('?') === -1 ? '?' : '&') + 'strip=' + encodeURIComponent(tip);
 }
 
+/* Chats, the list of every chat (app/chathome.js), is a screen of its own on the chat side, so it has an
+   address of its own: what is beside it, with `chats=1` after it (`/task/<folder>?chat=<id>&chats=1`), and
+   at the front door `/` alone, which is Chats already. Opening it is a step forward like any other screen,
+   so Back from it is where the person was, and Back to it brings the list back (Petar, 18 December 2026:
+   "Getting to the list of chats doesn't seem to add to the history stack ... Every url change whether
+   content or chat should cause the back button to have extra item"). The chat named beside it is the one
+   behind the list, which a chat opened from the list replaces. */
+function addrListShowing() {
+  return document.documentElement.classList.contains('chats-list');
+}
+
+/** @param {string} search the address's query, with its `?` */
+function addrListNamed(search) {
+  return /[?&]chats=1(&|$)/.test(String(search || ''));
+}
+
+/** @param {string} addr @param {boolean} list */
+function addrWithList(addr, list) {
+  var bare = String(addr || '').replace(/([?&])chats=1(&|$)/, function (all, before, after) { return after ? before : ''; });
+  if (!list || !bare || bare === '/') return bare;
+  return bare + (bare.indexOf('?') === -1 ? '?' : '&') + 'chats=1';
+}
+
 function addrNow() {
+  var at = addrPlaceNow();
+  return at ? addrWithList(at, addrListShowing()) : at;
+}
+
+function addrPlaceNow() {
   var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
   // A canvas put away is not on the screen, so the address does not name
   // what is left loaded on it - not even a task's page beside its own chat,
@@ -1077,9 +1105,10 @@ function navStay(want) {
 function navTitle() {
   var place = '';
   try { place = addrOnCanvas() ? addrName() : ''; } catch (err) { place = ''; }
+  var t = String(document.title || '').replace(/\s+-\s+Rouh$/, '').trim();
+  // Chats is an entry of its own (`addrListShowing`): "Chats | The rail" is the list beside the task.
+  if (addrListShowing()) return place ? 'Chats | ' + place : 'Chats';
   if (place) return place;
-  // "Chats | The rail" is the list of chats beside the task: the screen is the task.
-  var t = String(document.title || '').replace(/\s+-\s+Rouh$/, '').replace(/^Chats \| /, '').trim();
   return t || 'Rouh';
 }
 
@@ -1783,7 +1812,21 @@ window.addEventListener('popstate', function () {
   ADDR.settled = true;
   ADDR.replace = true;
   ADDR.asked = false;
+  // Chats on or off over the same screen is all this entry changes: the list comes or goes, and nothing
+  // is asked of the server, so the chat behind it and the page beside it stay exactly as they are.
+  var bare = addrWithList(location.pathname + (location.search || ''), false);
+  var list = addrListNamed(location.search) || bare === '/';
+  if (bare === addrWithList(addrNow(), false) && (bare !== '/' || ADDR.front)) {
+    ADDR.wanted = null;
+    document.dispatchEvent(new CustomEvent(list ? 'rouh:chats-show' : 'rouh:chats-hide', { detail: { back: true } }));
+    addrTouch();
+    return;
+  }
+  // Somewhere else, with the list over it: it is opened, and the list stays over whatever chat that
+  // brings, until the person presses something (`chHold`, app/chathome.js).
+  document.dispatchEvent(new CustomEvent(list ? 'rouh:chats-show' : 'rouh:chats-hide', { detail: { back: true, hold: list } }));
   ADDR.wanted = addrRead(location.pathname, location.search) || frontDoorShut();
+  if (list && ADDR.wanted) ADDR.paneChat = narrow();
   if (ADDR.wanted) { addrAsk(); return; }
   frontDoorGo();
 });
@@ -1925,6 +1968,9 @@ function addrSocketGone() {
   if (want && /^#./.test(location.hash || '')) want.hash = location.hash;
   ADDR.wanted = want;
   ADDR.front = !want;
+  // Chats over what it names: on a phone the list is the chat side's, so that side is the one shown once
+  // the page has arrived (`addrListShowing`).
+  if (want && addrListNamed(location.search)) ADDR.paneChat = narrow();
 }());
 
 /* The loading screen, for a page opened at an address.
