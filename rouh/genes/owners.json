@@ -7803,6 +7803,162 @@
     "rouh/static/app/chathome.js",
     "rouh/static/chathome.css"
    ]
+  },
+  "n77-words-name": {
+   "name": "A chat no model could name is named from your first words",
+   "what": "While chat is not set up, or when the call that names a chat fails, a new chat is named from the first few words the person wrote, so the Chats list is not a column of New chat.",
+   "switch": "words_name",
+   "signals": {
+    "events": {
+     "named": "You started a chat that no model could name, and it was named from your first words"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/runtime.py"
+   ]
+  },
+  "n77-date-pasted": {
+   "name": "A date pasted into a date box is taken",
+   "what": "A date pasted or dropped as text into any date box, such as 24/12/2026 or Dec 31, 2026, is put in it, where the browser's own box took nothing.",
+   "switch": "date_pasted",
+   "signals": {
+    "events": {
+     "pasted": "You pasted a date as text into a date box and it was taken"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
+  },
+  "n77-key-first": {
+   "name": "The Models page starts with the key, while chat is not set up",
+   "what": "While chat cannot answer yet, the Models page puts the Providers card first, with one line saying one key of any provider is enough to start chatting.",
+   "switch": "key_first",
+   "signals": {
+    "events": {
+     "shown": "You opened the Models page while chat was not set up and it started with where the key goes"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
+  },
+  "n77-cost-rise": {
+   "name": "The cost beside the circle says what was just spent",
+   "what": "When the day's cost goes up, the pill beside the circle says by how much, such as +$0.04 just now, for a few seconds, then the day's total again.",
+   "switch": "cost_rise",
+   "signals": {
+    "events": {
+     "shown": "The cost beside the circle went up while you had Rouh open and said by how much"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
+  },
+  "n77-setup-fold": {
+   "name": "Fold Chat is not set up yet to one line",
+   "what": "Pressing the heading of Chat is not set up yet folds the card to one line, with Set up chat still beside it; pressing again opens it, and this device remembers it.",
+   "switch": "setup_fold",
+   "signals": {
+    "events": {
+     "folded": "You pressed Chat is not set up yet and folded it to one line"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/static/app/socket.js",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n77-ask-setter": {
+   "name": "Ask whoever set up Rouh to set up chat",
+   "what": "Under Chat is not set up yet, Copy a message to send them copies a short message for whoever set up Rouh, with the exact page where chat is set up.",
+   "switch": "ask_setter",
+   "signals": {
+    "events": {
+     "copied": "You copied the message asking whoever set up Rouh to set up chat"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css",
+    "rouh/hold_help.json"
+   ]
+  },
+  "n77-find-everyday": {
+   "name": "Find a screen knows everyday words",
+   "what": "The menu's Find a screen also finds a screen by the everyday words people use for it, such as alarm for Schedule, notices for Notifications or api key for Models, even one that is not a row of the menu, and says which word matched.",
+   "switch": "find_everyday",
+   "signals": {
+    "events": {
+     "opened": "You found a screen in the menu by an everyday word and opened it"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
+  },
+  "n77-chat-arrows": {
+   "name": "Up and down arrows move through the chats",
+   "what": "On a row of the Chats list, the down and up arrow keys move to the next and the previous chat, and Home and End to the first and the last; Enter opens it.",
+   "switch": "chat_arrows",
+   "signals": {
+    "events": {
+     "moved": "You moved through the Chats list with the arrow keys"
+    }
+   },
+   "files": [
+    "rouh/first_ready.py",
+    "rouh/web/first_ready.py",
+    "rouh/web/views.py",
+    "rouh/templates/rouh/index.html",
+    "rouh/project/urls.py",
+    "rouh/static/app/new_here.js",
+    "rouh/static/app.css"
+   ]
   }
  }
 }

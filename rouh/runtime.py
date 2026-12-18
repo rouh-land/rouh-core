@@ -4055,8 +4055,23 @@ class ChatNames:
         named = False
         try:
             began = time.monotonic()
-            title = await chatnames.suggest(chatnames.first_words_text(words), memory_mod.MAX_TITLE,
-                                            session_id=chat_id)
+            try:
+                title = await chatnames.suggest(chatnames.first_words_text(words), memory_mod.MAX_TITLE,
+                                                session_id=chat_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - no model to ask is the case words_name is for
+                log.info("chat %s could not be named by a model: %s", chat_id, exc)
+                title = ""
+            # No model could name it (chat not set up, or the call failed): named from the person's
+            # own first words rather than left as one more "New chat" (words_name, `rouh/first_ready.py`).
+            from_words = False
+            if not title:
+                from . import first_ready
+
+                if await asyncio.to_thread(first_ready.on_here, "words_name"):
+                    title = chatnames.ensure_emoji(first_ready.words_title(words))
+                    from_words = bool(title)
             if not title:
                 return
             # The chat is a draft until its question is written, which is when
@@ -4075,6 +4090,10 @@ class ChatNames:
             if named:
                 log.info("named chat %s %r from its first message in %.1f s", chat_id, title,
                          time.monotonic() - began)
+                if from_words:
+                    from . import first_ready
+
+                    await asyncio.to_thread(first_ready.named, chat_id, title)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - a title is never worth an error

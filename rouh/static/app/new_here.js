@@ -6121,8 +6121,11 @@ function steadyMenuDraw() {
   var q = STEADY_MENU.q.toLowerCase();
   // Its name, its group, and the words of its address, which keep a screen's older name (Tuning).
   var rows = steadyMenuRows().filter(function (r) {
-    return (r.name + ' ' + r.group + ' ' + (r.a.getAttribute('href') || '').replace(/[\/_-]+/g, ' ')).toLowerCase().indexOf(q) >= 0;
+    return (r.name + ' ' + r.group + ' ' + (r.a.getAttribute('href') || '').replace(/[\/_-]+/g, ' ')).toLowerCase().indexOf(q) >= 0
+      || !!readyWordFor(r, q);
   });
+  // And screens inside a row, or behind no row, found by their everyday words (find_everyday).
+  rows = rows.concat(readyMoreRows(rows, q));
   rows.sort(function (a, b) {
     var ai = a.name.toLowerCase().indexOf(q), bi = b.name.toLowerCase().indexOf(q);
     return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
@@ -6139,9 +6142,13 @@ function steadyMenuDraw() {
     a.href = r.a.getAttribute('href') || '';
     a.appendChild(el('span', 'sb-row-name', r.name));
     if (r.group) a.appendChild(el('span', 'steady-menu-group', r.group));
+    // Found by an everyday word rather than its name: which word (find_everyday, `rouh/first_ready.py`).
+    var word = r.name.toLowerCase().indexOf(q) < 0 ? readyWordFor(r, q) : '';
+    if (word) a.appendChild(el('span', 'ready-menu-word', 'for \u201c' + word + '\u201d'));
     a.addEventListener('click', function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
       e.preventDefault();
+      if (word) readyUsed('find_everyday', 'opened', word + ' -> ' + r.name);
       steadyMenuGo(r);
     });
     li.appendChild(a);
@@ -6522,4 +6529,382 @@ function sureTopics(p, layer) {
     list.appendChild(li);
   });
   p.appendChild(list);
+}
+
+
+/* ---------- Night 77: a ready start in the first hours (`rouh/first_ready.py`) ----------
+
+   Told which are on in `#rouhFirstReady`; each use is told to the server (`POST /api/first-ready`).
+   - date_pasted: a date pasted or dropped as text into a date box is put in it.
+   - key_first: while chat is not set up, the Models page starts with the Providers card and one line.
+   - cost_rise: when the day's cost goes up, the pill beside the circle says by how much, for a moment.
+   - setup_fold: "Chat is not set up yet" folds to one line, and opens again, by its heading.
+   - ask_setter: the same card copies the words to send whoever set up Rouh, with the page to open.
+   - find_everyday: the menu's Find a screen also finds a screen by its everyday words (in steadyMenuDraw).
+   - chat_arrows: the arrow keys, Home and End move through the Chats list.
+   (words_name is the server's: a chat no model could name is named from the first words.) */
+
+/** @type {{on: string[], words: Record<string, {name: string, words: string[]}>}} */
+var READY = (function () {
+  try {
+    var node = document.getElementById('rouhFirstReady');
+    var got = node ? JSON.parse(node.textContent || '{}') : {};
+    return { on: Array.isArray(got.on) ? got.on : [], words: got.words && typeof got.words === 'object' ? got.words : {} };
+  } catch (err) { return { on: [], words: {} }; }
+}());
+
+/** @param {string} name */
+function readyOn(name) { return !!READY && READY.on.indexOf(name) >= 0; }
+
+/** @param {string} name @param {string} event @param {string} [detail] */
+function readyUsed(name, event, detail) {
+  gentleFetch('/api/first-ready', { method: 'POST', keepalive: true, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ switch: name, event: event, detail: String(detail || '').slice(0, 120) }) }).catch(function () {});
+}
+
+/* find_everyday */
+
+/** The first of a screen's everyday words that what was typed starts (three letters or more), or one it
+    is inside (four or more), or "". @param {string[]} words @param {string} q */
+function readyWordIn(words, q) {
+  var want = String(q || '').trim().toLowerCase();
+  if (!readyOn('find_everyday') || want.length < 3) return '';
+  for (var i = 0; i < words.length; i++) if (words[i].indexOf(want) === 0) return words[i];
+  for (var j = 0; j < words.length; j++) if (want.length >= 4 && words[j].indexOf(want) > 0) return words[j];
+  return '';
+}
+
+/** The everyday word a row of the menu is found by for what was typed, or "".
+    @param {{a: HTMLAnchorElement}} r @param {string} q */
+function readyWordFor(r, q) {
+  if (!readyOn('find_everyday')) return '';
+  var href = (r.a.getAttribute('href') || '').split(/[?#]/)[0];
+  var got = READY.words[href];
+  return got ? readyWordIn(got.words || [], q) : '';
+}
+
+/** Screens that are not rows of the menu themselves (Models is inside Behaviour, Notifications behind the
+    bell) but whose everyday words match what was typed, as rows of their own, under the row they are
+    inside when there is one. @param {{a: HTMLAnchorElement, name: string, group: string}[]} rows @param {string} q */
+function readyMoreRows(rows, q) {
+  if (!readyOn('find_everyday')) return [];
+  var have = rows.map(function (r) { return (r.a.getAttribute('href') || '').split(/[?#]/)[0]; });
+  var all = steadyMenuRows();
+  /** @type {{a: HTMLAnchorElement, name: string, group: string}[]} */
+  var more = [];
+  Object.keys(READY.words).forEach(function (route) {
+    if (have.indexOf(route) >= 0) return;
+    var got = READY.words[route];
+    if (!got || !got.name || !readyWordIn(got.words || [], q)) return;
+    if (all.some(function (r) { return (r.a.getAttribute('href') || '').split(/[?#]/)[0] === route; })) return;
+    var a = /** @type {HTMLAnchorElement} */ (document.createElement('a'));
+    a.setAttribute('href', route);
+    var inside = all.filter(function (r) {
+      var h = (r.a.getAttribute('href') || '').split(/[?#]/)[0];
+      return h.length > 1 && route.indexOf(h + '/') === 0;
+    }).sort(function (x, y) { return (y.a.getAttribute('href') || '').length - (x.a.getAttribute('href') || '').length; })[0];
+    more.push({ a: a, name: got.name, group: inside ? inside.name : '' });
+  });
+  return more.slice(0, 5);
+}
+
+/* date_pasted */
+
+var READY_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** A date written as text, as YYYY-MM-DD, or "": 18/12/2026, 18.12.26, 18-12-2026, 2026-12-18, 2026/12/18,
+    18 Dec 2026, December 18, 2026, and a day and month alone (this year). Day before month, as in
+    most of the world, unless the first number cannot be a day. @param {string} text */
+function readyDate(text) {
+  var t = String(text || '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/,/g, ' ');
+  var now = new Date();
+  /** @param {number} y @param {number} m @param {number} d */
+  var ok = function (y, m, d) {
+    if (y < 100) y += 2000;
+    var x = new Date(y, m - 1, d);
+    if (x.getFullYear() !== y || x.getMonth() !== m - 1 || x.getDate() !== d) return '';
+    return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2);
+  };
+  var g = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(t);
+  if (g) return ok(+g[1], +g[2], +g[3]);
+  g = /^(\d{1,2})[-\/.](\d{1,2})(?:[-\/.](\d{2}|\d{4}))?\.?$/.exec(t);
+  if (g) {
+    var a = +g[1], b = +g[2], y = g[3] ? +g[3] : now.getFullYear();
+    return a > 12 ? ok(y, b, a) : (b > 12 ? ok(y, a, b) : ok(y, b, a));
+  }
+  /** @param {string} w */
+  var month = function (w) { var i = READY_MONTHS.indexOf(w.slice(0, 3)); return i < 0 ? 0 : i + 1; };
+  g = /^(\d{1,2})\s+([a-z]{3,})\.?(?:\s+(\d{4}))?$/.exec(t);
+  if (g && month(g[2])) return ok(g[3] ? +g[3] : now.getFullYear(), month(g[2]), +g[1]);
+  g = /^([a-z]{3,})\.?\s+(\d{1,2})(?:\s+(\d{4}))?$/.exec(t);
+  if (g && month(g[1])) return ok(g[3] ? +g[3] : now.getFullYear(), month(g[1]), +g[2]);
+  return '';
+}
+
+/** @param {Event} e @param {string} text */
+function readyDateIn(e, text) {
+  var box = e.target;
+  if (!readyOn('date_pasted') || !(box instanceof HTMLInputElement) || box.type !== 'date' || box.disabled || box.readOnly) return;
+  var day = readyDate(text);
+  if (!day) return;
+  if ((box.min && day < box.min) || (box.max && day > box.max)) return;
+  e.preventDefault();
+  box.value = day;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.dispatchEvent(new Event('change', { bubbles: true }));
+  readyUsed('date_pasted', 'pasted', String(text).trim().slice(0, 30) + ' -> ' + day);
+}
+
+document.addEventListener('paste', function (e) {
+  var data = e.clipboardData;
+  if (data) readyDateIn(e, data.getData('text/plain') || data.getData('text'));
+}, true);
+document.addEventListener('drop', function (e) {
+  var data = e.dataTransfer;
+  if (data) readyDateIn(e, data.getData('text/plain') || data.getData('text'));
+}, true);
+
+/* key_first */
+
+/** Whether chat cannot answer yet: its own note is there (`#chatSetup`, hidden by chat_ready once it can). */
+function readyChatUnset() {
+  var box = $('chatSetup');
+  return !!box && !box.hidden;
+}
+
+var READY_KEY_TOLD = false;
+function readyKeyFirst() {
+  var sec = /** @type {HTMLElement | null} */ (document.querySelector('.settings-section[data-section="models"]'));
+  if (!sec) return;
+  var mode = /** @type {HTMLElement | null} */ (sec.querySelector('section[aria-labelledby="modesHead"]'));
+  var prov = /** @type {HTMLElement | null} */ (sec.querySelector('section[aria-labelledby="providersHead"]'));
+  var line = $('readyKeyLine');
+  var want = readyOn('key_first') && readyChatUnset();
+  if (!mode || !prov) return;
+  if (!want) {
+    if (line) line.remove();
+    if (prov.hasAttribute('data-ready-first')) {
+      prov.removeAttribute('data-ready-first');
+      prov.after(mode);
+    }
+    return;
+  }
+  if (!prov.hasAttribute('data-ready-first')) {
+    prov.setAttribute('data-ready-first', '');
+    mode.before(prov);
+  }
+  if (!line) {
+    line = el('p', 'ready-key-line');
+    line.id = 'readyKeyLine';
+    line.append(el('b', null, 'To start chatting, one key is enough.'),
+      document.createTextNode(' Chat is not set up yet: give Rouh the key of any one provider below, and chat works the moment it is saved. Nothing else on this page needs changing to start.'));
+    var head = prov.querySelector('.models-head');
+    if (head) head.after(line); else prov.prepend(line);
+  }
+  if (!sec.hidden && !READY_KEY_TOLD) {
+    READY_KEY_TOLD = true;
+    readyUsed('key_first', 'shown', 'Models, chat not set up');
+  }
+}
+
+/* cost_rise */
+
+var READY_COST = { last: /** @type {number | null} */ (null), timer: 0, busy: false };
+
+/** "$1.70 today" as a number of dollars, or null. @param {string} text */
+function readyDollars(text) {
+  var m = /\$\s*([\d,]+(?:\.\d+)?)/.exec(String(text || ''));
+  return m ? Number(m[1].replace(/,/g, '')) : null;
+}
+
+function readyCostSeen() {
+  var says = $('orbCostSays'), pill = $('orbCost');
+  if (!says || !pill || READY_COST.busy) return;
+  var now = readyDollars(says.textContent || '');
+  if (now == null) return;
+  var was = READY_COST.last;
+  READY_COST.last = now;
+  if (!readyOn('cost_rise') || was == null || now - was < 0.005) return;
+  var up = now - was;
+  var mine = /** @type {HTMLElement | null} */ (pill.querySelector('.ready-cost-rise'));
+  if (!mine) {
+    mine = el('span', 'ready-cost-rise');
+    mine.setAttribute('aria-hidden', 'true');
+    pill.appendChild(mine);
+  }
+  READY_COST.busy = true;
+  mine.textContent = '+$' + (up >= 0.1 ? up.toFixed(2) : up.toFixed(3).replace(/0$/, '')) + ' just now';
+  pill.classList.add('ready-rising');
+  READY_COST.busy = false;
+  var live = $('readyCostLive');
+  if (!live) {
+    live = el('span', 'sr-only');
+    live.id = 'readyCostLive';
+    live.setAttribute('role', 'status');
+    document.body.appendChild(live);
+  }
+  live.textContent = 'What Rouh just did cost ' + mine.textContent.replace(' just now', '') + '; ' + (says.textContent || '') + '.';
+  window.clearTimeout(READY_COST.timer);
+  READY_COST.timer = window.setTimeout(function () {
+    pill.classList.remove('ready-rising');
+  }, 6000);
+  readyUsed('cost_rise', 'shown', mine.textContent);
+}
+
+/* setup_fold */
+
+var READY_FOLD_KEY = 'rouh.setupFolded';
+function readyFolded() { try { return localStorage.getItem(READY_FOLD_KEY) === '1'; } catch (err) { return false; } }
+
+function readySetupFold() {
+  var box = $('chatSetup'), head = $('chatSetupHead');
+  if (!box || !head) return;
+  if (!readyOn('setup_fold')) return;
+  if (!head.querySelector('.ready-fold-btn')) {
+    // The heading's words go into a real button, so Tab and a screen reader find it.
+    var b = el('button', 'ready-fold-btn');
+    b.type = 'button';
+    b.setAttribute('aria-controls', 'chatSetup');
+    var words = el('span', null, head.textContent || 'Chat is not set up yet');
+    words.setAttribute('data-words', '');
+    b.appendChild(words);
+    head.textContent = '';
+    head.appendChild(b);
+    b.addEventListener('click', function () {
+      var folded = !box.classList.contains('ready-folded');
+      try { localStorage.setItem(READY_FOLD_KEY, folded ? '1' : '0'); } catch (err) { /* this visit only */ }
+      readySetupPaint();
+      if (folded) readyUsed('setup_fold', 'folded', 'Chat is not set up yet');
+    });
+  }
+  readySetupPaint();
+}
+
+function readySetupPaint() {
+  var box = $('chatSetup');
+  var b = box ? box.querySelector('.ready-fold-btn') : null;
+  if (!box || !b) return;
+  var folded = readyOn('setup_fold') && readyFolded();
+  box.classList.toggle('ready-folded', folded);
+  b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+  b.title = folded ? 'Show what this means' : 'Fold this to one line';
+}
+
+/* ask_setter */
+
+function readyAskSetter() {
+  var box = $('chatSetup'), cost = $('chatSetupCost'), go = /** @type {HTMLAnchorElement | null} */ ($('chatSetupGo'));
+  if (!box || !cost || !go || !readyOn('ask_setter') || $('readyAskSetter')) return;
+  var wrap = el('div', 'ready-ask-setter');
+  wrap.id = 'readyAskSetter';
+  var b = el('button', 'ready-ask-btn', 'Copy a message to send them');
+  b.type = 'button';
+  var said = el('span', 'ready-ask-said');
+  said.setAttribute('role', 'status');
+  // The words themselves, shown once copied, so the person reads what goes out in their name before they paste it.
+  var shown = el('blockquote', 'ready-ask-words');
+  shown.hidden = true;
+  wrap.append(b, said, shown);
+  cost.after(wrap);
+  var nav = /** @type {Navigator & {share?: (d: {text: string}) => Promise<void>}} */ (navigator);
+  var phone = typeof nav.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  /** @returns {{url: string, words: string}} */
+  var message = function () {
+    var url = new URL(go.getAttribute('href') || '/', location.origin).href;
+    var name = (document.querySelector('.rouh-name') || {}).textContent || 'my Rouh';
+    return { url: url, words: 'Hi, could you set up chat on ' + String(name).trim() + ' for me? It needs one AI key, '
+      + 'on this page: ' + url + ' It says "Chat is not set up yet" and I cannot ask it anything until it is. Thank you!' };
+  };
+  b.addEventListener('click', function () {
+    var m = message();
+    shown.textContent = m.words;
+    shown.hidden = false;
+    var done = function () {
+      said.textContent = 'This is what you paste to them, in any app.';
+      b.textContent = 'Copied';
+      b.classList.add('is-done');
+      setTimeout(function () { b.textContent = 'Copy a message to send them'; b.classList.remove('is-done'); }, 4000);
+      readyUsed('ask_setter', 'copied', m.url);
+    };
+    var fallback = function () {
+      var range = document.createRange();
+      range.selectNodeContents(shown);
+      var sel = window.getSelection();
+      if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      if (ok) done(); else said.textContent = 'Select the words below and copy them.';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.words).then(done, fallback);
+    else fallback();
+  });
+  if (phone && nav.share) {
+    // On a phone, the phone's own Send to: pick the person and the app in one go.
+    var send = el('button', 'ready-ask-btn ready-ask-send', 'Send it with…');
+    send.type = 'button';
+    b.after(send);
+    send.addEventListener('click', function () {
+      var m = message();
+      shown.textContent = m.words;
+      shown.hidden = false;
+      if (!nav.share) return;
+      nav.share({ text: m.words }).then(function () { readyUsed('ask_setter', 'copied', 'shared ' + m.url); }, function () { /* closed */ });
+    });
+  }
+}
+
+/* chat_arrows */
+
+var READY_ARROWS_TOLD = 0;
+document.addEventListener('keydown', function (e) {
+  if (!readyOn('chat_arrows') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  var k = e.key;
+  if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'Home' && k !== 'End') return;
+  var at = document.activeElement;
+  if (!(at instanceof HTMLElement) || !at.closest('#chomeList') || !at.closest('.chm-card')) return;
+  var rows = /** @type {HTMLElement[]} */ (Array.prototype.filter.call(document.querySelectorAll('#chomeList .chm-card > .chm-row'),
+    function (/** @type {HTMLElement} */ r) { return r.getClientRects().length > 0; }));
+  if (!rows.length) return;
+  var card = at.closest('.chm-card');
+  var i = rows.findIndex(function (r) { return r.parentElement === card; });
+  var next = k === 'Home' ? 0 : k === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (k === 'ArrowDown' ? 1 : -1)));
+  if (i >= 0 && next === i) return;
+  e.preventDefault();
+  rows[next].focus();
+  rows[next].scrollIntoView({ block: 'nearest' });
+  if (Date.now() - READY_ARROWS_TOLD > 60000) {
+    READY_ARROWS_TOLD = Date.now();
+    readyUsed('chat_arrows', 'moved', k);
+  }
+}, true);
+
+/* What the page does for them, as it changes. */
+
+if (READY.on.length) {
+  var readyTick = 0;
+  var readySoon = function () {
+    if (readyTick) return;
+    readyTick = window.setTimeout(function () {
+      readyTick = 0;
+      try { readyKeyFirst(); } catch (err) {}
+      try { readySetupFold(); } catch (err) {}
+      try { readyAskSetter(); } catch (err) {}
+    }, 200);
+  };
+  readySoon();
+  var readySetupBox = $('chatSetup');
+  if (readySetupBox && window.MutationObserver) {
+    new MutationObserver(readySoon).observe(readySetupBox, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  var readyModels = document.querySelector('.settings-section[data-section="models"]');
+  if (readyModels && window.MutationObserver) {
+    new MutationObserver(readySoon).observe(readyModels, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  var readyCost = $('orbCostSays');
+  if (readyCost && window.MutationObserver) {
+    readyCostSeen();
+    new MutationObserver(function () { try { readyCostSeen(); } catch (err) {} })
+      .observe(readyCost, { childList: true, characterData: true, subtree: true });
+  }
 }

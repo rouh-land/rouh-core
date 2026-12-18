@@ -28334,6 +28334,51 @@
    },
    "area": "chat",
    "where": "as the right side of the switch in the bar at the foot of a phone"
+  },
+  "n77-setup-fold": {
+   "at": [
+    "#chatSetupHead .ready-fold-btn"
+   ],
+   "name": "Chat is not set up yet",
+   "say": "Folds this card to one line, with Set up chat still beside it, so it stops taking the top of the Chats list; press again to read it all. This device remembers which way you left it.",
+   "guide": [
+    "chat-setup"
+   ],
+   "area": "chat",
+   "where": "on the card above your chats while chat is not set up",
+   "first": {
+    "say": "Folds this card to one line, with Set up chat still beside it. Press again to open it."
+   }
+  },
+  "n77-ask-setter": {
+   "at": [
+    "#readyAskSetter .ready-ask-btn"
+   ],
+   "name": "Copy a message to send them",
+   "say": "Copies a short message for whoever set up Rouh for you, asking them to set up chat, with the exact page where the key goes. Paste it to them in any app; nothing is sent by Rouh.",
+   "guide": [
+    "chat-setup"
+   ],
+   "area": "chat",
+   "where": "on the card above your chats while chat is not set up",
+   "first": {
+    "say": "Copies a message asking whoever set up Rouh to set up chat, with the page where it is done. Paste it to them in any app."
+   }
+  },
+  "n77-ask-setter-send": {
+   "at": [
+    "#readyAskSetter .ready-ask-send"
+   ],
+   "name": "Send it with…",
+   "say": "Opens your phone's own Send to, with a short message asking whoever set up Rouh to set up chat and the page where it is done; you pick the person and the app. Rouh sends nothing itself.",
+   "guide": [
+    "chat-setup"
+   ],
+   "area": "chat",
+   "where": "on the card above your chats while chat is not set up, on a phone",
+   "first": {
+    "say": "Opens your phone's Send to with a message asking whoever set up Rouh to set up chat. You pick who it goes to."
+   }
   }
  },
  "aside": {

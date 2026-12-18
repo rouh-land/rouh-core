@@ -1374,7 +1374,12 @@ function chatSetupShow(said) {
   /** @type {[string, string][]} */
   var parts = [['chatSetupHead', said.head], ['chatSetupSaid', said.said], ['chatSetupCost', said.cost],
     ['chatSetupGo', said.button]];
-  parts.forEach(function (p) { var n = $(p[0]); if (n && p[1]) n.textContent = p[1]; });
+  parts.forEach(function (p) {
+    var n = $(p[0]);
+    // A part may hold a control around its words (setup_fold makes the heading a button): only the words change.
+    var words = n ? /** @type {HTMLElement | null} */ (n.querySelector('[data-words]')) || n : null;
+    if (words && p[1]) words.textContent = p[1];
+  });
   var go = /** @type {HTMLAnchorElement | null} */ ($('chatSetupGo'));
   if (go && said.href) go.href = said.href;
   var was = !box.hidden;

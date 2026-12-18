@@ -1478,6 +1478,17 @@ def _guide_ease(request: HttpRequest) -> dict:
         return {"on": []}
 
 
+def _first_ready(request: HttpRequest) -> dict:
+    """Which of night 77's eight genes for a ready start in the first hours are on here (`rouh/first_ready.py`)."""
+    from rouh import first_ready
+
+    try:
+        return first_ready.for_page(who(request))
+    except Exception:
+        log.warning("first_ready: not read for the page", exc_info=True)
+        return {"on": [], "words": {}}
+
+
 def _first_sure(request: HttpRequest) -> dict:
     """Which of night 76's eight genes for a sure footing in the first hours are on here (`rouh/first_sure.py`)."""
     from rouh import first_sure
@@ -1699,6 +1710,8 @@ def _page_for(request: HttpRequest) -> HttpResponse:
         "GUIDE_EASE": _guide_ease(request),
         # A sure footing in the first hours: the chat and the Guide (`rouh/first_sure.py`).
         "FIRST_SURE": _first_sure(request),
+        # A ready start in the first hours: the chat, its setup and the menu (`rouh/first_ready.py`).
+        "FIRST_READY": _first_ready(request),
         # Say it more simply, under an answer (`rouh/say_plainer.py`).
         "PLAINER": _plainer(request),
         # The open orb's music: Rouh's own, or the Cornfield Chase arrangement where its switch is on.
