@@ -2135,6 +2135,16 @@ function addPart(a, node) {
 // whatever showed before.
 function placeSign(kind) {
   var a = T.assistant;
+  /* The sign already where it goes is left there. A long quiet step - a command running for minutes - has
+     the page ask the server every few seconds whether the turn is still going (`watchTheTurn`), and each
+     "thinking" that answers comes back through `setBusy(true)` to here: the sign was taken down and drawn
+     again every time, its dot starting its pulse over and the chat put back at its end for nothing
+     (Petar, 18 December 2026: "go up and down every few seconds"). */
+  if (kind === 'thinking' && a && !T.typing && T.dots && T.dots.parentNode === a.turn && a.turn.lastElementChild === T.dots &&
+      !(a.caret && a.caret.parentNode)) {
+    scrollDown();
+    return;
+  }
   if (a && a.caret.parentNode) a.caret.remove();
   if (T.dots && T.dots.parentNode) T.dots.remove();
   T.dots = null;

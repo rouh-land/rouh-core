@@ -624,8 +624,37 @@ function paint(box) {
   box.classList.toggle('running', !!(tl && tl.state === 'running' && box.__live));
   tiers(box, q, (r && r.tier) || (tl && tl.tier) || '');
   if (!box.__open) return;
+  fitWide(box);
   body(box, rowsOf(box), now);
 }
+
+/* Opened, the line is as wide as the chat's content box, and laid out for a narrow chat at 560 pixels or
+   less. Measured here and handed to the stylesheet (`--tl-w`, `tl-narrow`) rather than read by it from a
+   size container round the chat: with one there, WebKit worked the chat's scrolling end out 9 pixels short
+   at every tick of a running reply's clock, and a chat following its end went up and down by that much
+   every few seconds (Petar, 18 December 2026, app.css under "how a reply was made"). */
+function fitWide(box) {
+  var chat = box.closest('.transcript');
+  if (!chat || !chat.clientWidth) return;
+  var cs = getComputedStyle(chat);
+  var w = Math.max(0, chat.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+  var px = Math.floor(w) + 'px';
+  if (box.style.getPropertyValue('--tl-w') !== px) box.style.setProperty('--tl-w', px);
+  box.classList.toggle('tl-narrow', w <= 560);
+  if (WIDE_WATCH && !chat.__tlWatched) { chat.__tlWatched = true; WIDE_WATCH.observe(chat); }
+}
+
+/** The chat made wider or narrower without the window changing (its column folding, the canvas beside it
+    opening): its open lines are fitted again. Only a change of width, never the chat growing longer. */
+var WIDE_WATCH = window.ResizeObserver ? new ResizeObserver(function (seen) {
+  seen.forEach(function (e) {
+    var chat = /** @type {HTMLElement & {__tlW?: number}} */ (e.target);
+    var w = Math.round(e.contentRect.width);
+    if (chat.__tlW === w) return;
+    chat.__tlW = w;
+    Array.prototype.forEach.call(chat.querySelectorAll('.tline.open'), function (box) { paint(box); });
+  });
+}) : null;
 
 /** The Guide's tip on this line: what each part of it says. An address in Rouh, opened in Rouh. */
 var GUIDE_TIP = '/guide/lesson/answer-line';

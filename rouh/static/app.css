@@ -6307,7 +6307,13 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
    across the whole width of the chat: a row per step on one time axis, its
    time and cost in a fixed column of one line; a row's details in a popover,
    everything in Details. The same component at every width (V1). */
-.transcript { container-type: inline-size; }
+/* Nothing round the conversation is a size container (`container-type`). Petar, 18 December 2026, an
+   iPhone, a turn running: "the chat go up and down every few seconds without anything visibly changing ...
+   a difference of 5-10px". With the scroller, or the panel round it, a size container, WebKit worked the
+   scrolling end out 9 pixels short each time the running reply's clock (its "133 s") was written again,
+   once a second: a chat put at its real end (`keepEnd`) was pulled back up 9 pixels at the next tick, and
+   put down again at the next `keepEnd`, every few seconds while a long command ran. So an opened line takes
+   the chat's width from app/turnline.js (`--tl-w`, `tl-narrow`), measured, instead of from `100cqw`. */
 .trace-off .tline { display: none; }
 /* Anatomy, Meta, This build and debugging: what the reply line looks like, beside its switch. */
 .trace-sample {
@@ -6329,9 +6335,9 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
   display: grid; min-width: 0; font-size: 11.5px; color: var(--dim);
 }
 .tline.open {
-  /* As wide as the chat (its content box, `.transcript` being the container), whatever the reply's own
+  /* As wide as the chat's content box (`--tl-w`, measured by app/turnline.js), whatever the reply's own
      width; the words of the reply stay where they were. */
-  width: 100cqw; max-width: none;
+  width: var(--tl-w, 100%); max-width: none;
   padding: 6px 8px 8px; margin: 0 0 4px;
   border: 1px solid var(--line-soft); border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--panel) 70%, transparent);
@@ -6496,15 +6502,14 @@ button.rule-tag:focus-visible { outline: 2px solid var(--r-accent); outline-offs
 .tl-dialog-row.c-other { border-left-color: var(--tl-other); }
 .tl-dialog-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 0; }
 .tl-dialog-links a { color: var(--accent); }
-@container (max-width: 560px) {
-  .tline { --tl-name: clamp(84px, 28%, 160px); --tl-gap: 6px; }
-  /* Opened on a narrow screen, the words have the whole width, and the marker sits under them. */
-  .tline.open .tl-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
-  .tline.open .tl-toggle { flex-basis: 100%; }
-  /* The time, the tokens and the total on their own line, the model's words under them at full width. */
-  .tline.open .tl-toggle { flex-wrap: wrap; row-gap: 2px; }
-  .tline.open .tl-sum { flex-basis: 100%; padding-left: 11px; }
-}
+/* A chat 560 pixels wide or less (`tl-narrow`, app/turnline.js). */
+.tline.tl-narrow { --tl-name: clamp(84px, 28%, 160px); --tl-gap: 6px; }
+/* Opened on a narrow screen, the words have the whole width, and the marker sits under them. */
+.tline.tl-narrow.open .tl-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+.tline.tl-narrow.open .tl-toggle { flex-basis: 100%; }
+/* The time, the tokens and the total on their own line, the model's words under them at full width. */
+.tline.tl-narrow.open .tl-toggle { flex-wrap: wrap; row-gap: 2px; }
+.tline.tl-narrow.open .tl-sum { flex-basis: 100%; padding-left: 11px; }
 
 /* ---------- what a message can do ----------
 
