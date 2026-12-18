@@ -185,7 +185,16 @@ function chFiled(c) {
     palette or a hex; '' for none. @param {string} cc */
 function chColour(cc) {
   if (!cc) return '';
-  return /^#[0-9a-f]{6}$/i.test(cc) ? cc : 'var(--cat-' + cc + ')';
+  // Yellow belongs to Needs you here. Keep a project's other colours, and use blue for its yellow.
+  if (/^(amber|yellow|gold)$/i.test(cc)) return 'var(--cat-blue)';
+  if (/^#[0-9a-f]{6}$/i.test(cc)) {
+    var r = parseInt(cc.slice(1, 3), 16), g = parseInt(cc.slice(3, 5), 16), b = parseInt(cc.slice(5, 7), 16);
+    var hi = Math.max(r, g, b), lo = Math.min(r, g, b), delta = hi - lo;
+    var hue = delta ? 60 * (hi === r ? (g - b) / delta : hi === g ? 2 + (b - r) / delta : 4 + (r - g) / delta) : 0;
+    if (hue >= 35 && hue <= 75 && delta > hi * 0.2) return 'var(--cat-blue)';
+    return cc;
+  }
+  return 'var(--cat-' + cc + ')';
 }
 
 /** A chat's name split into the emoji it starts with (`rouh/chats.py`, `ensure_emoji`) and its words, or
@@ -200,8 +209,8 @@ function chLead(title) {
     etc. ... so much neater, because they are all the same"): the bar down its left in the colour of its
     project, with the chevron that folds its sub-chats when it has any and how many under it, level with
     the second line; then the name and date, with its state in the card's top-right badge; and,
-    when it is in a task, a second line with its 📁 task and any job running for it. A chat in no task is
-    one line, with a running job's time after the date (Petar, 17 December 2026). The bar and its chevron fold and
+    when it is in a task, a second line with its 📁 task. A chat in no task is
+    one line. A running job's time is in its badge's label and long-press help. The bar and its chevron fold and
     unfold, as a notice's strip does; the rest of the card opens the chat.
     A sub-chat says a task only when it is not its parent's, which is beside it already.
     @param {any} c @param {number} depth @param {number} subs @param {any} [up] its parent
@@ -249,13 +258,17 @@ function chRow(c, depth, subs, up, open) {
   var b = el('button', 'chm-row');
   b.type = 'button';
   var state = (CHATS && CHATS.answering && CHATS.answering.indexOf(c.id) >= 0 && !c.state) ? 'working' : c.state;
+  var since = c.jobs && c.jobs.n && c.jobs.since && CH.data ? CH.data.now - c.jobs.since : 0;
   if (state) {
     card.classList.add('chm-has-state');
     var badge = el('span', 'chm-badge chm-s-' + state,
       ({ done: '✅', needs: '✋', working: '⏳' })[state] || '');
     badge.setAttribute('role', 'img');
-    badge.setAttribute('aria-label', CH_WORDS[state] || state);
-    badge.title = CH_WORDS[state] || state;
+    var label = CH_WORDS[state] || state;
+    if (c.jobs && c.jobs.n) label += '; ' + c.jobs.n + (c.jobs.n === 1 ? ' job' : ' jobs') +
+      ' running' + (since > 0 ? ' for ' + chSpan(since) : '');
+    badge.setAttribute('aria-label', label);
+    badge.title = label;
     b.appendChild(badge);
   }
   var top = el('span', 'chm-top');
@@ -265,33 +278,21 @@ function chRow(c, depth, subs, up, open) {
   name.appendChild(document.createTextNode(lead ? lead.words : title));
   top.appendChild(name);
   top.appendChild(el('span', 'chm-when', chWhen(c.updated_at)));
-  // Its task (nothing when it is in none) and any job running for it. A chat in no task is one line
-  // (Petar, 17 December 2026: "The ones that are not filed look empty. They should be one-liners"), so a
-  // job running for it says how long, dim, after the time.
+  // Only the filing belongs on a second line; running time is in the badge’s help.
   // A sub-chat is shown under or inside its parent, which already says its task: it says one only when it
   // is filed somewhere else, so the sub-chats of a filed chat are one line too, not its folder again and
   // again (a tester, 17 December 2026: "'19 The shelves' six times in a row").
   var filed = chFiled(c);
   if (up && filed === chFiled(up)) filed = '';
-  var since = c.jobs && c.jobs.n && c.jobs.since && CH.data ? CH.data.now - c.jobs.since : 0;
   if (filed) {
     var line = el('span', 'chm-line');
     var tag = el('span', 'chm-tag', '📁 ' + filed);
     tag.title = 'Filed in task ' + filed;
     line.appendChild(tag);
-    if (c.jobs && c.jobs.n) {
-      line.appendChild(el('span', 'chm-job',
-        c.jobs.n + (c.jobs.n === 1 ? ' job' : ' jobs') + (since > 0 ? ' · ' + chSpan(since) : '')));
-    }
     b.appendChild(top);
     b.appendChild(line);
   } else {
     card.classList.add('chm-one');
-    if (c.jobs && c.jobs.n) {
-      var run = el('span', 'chm-job', since > 0 ? chSpan(since) : (c.jobs.n === 1 ? '1 job' : c.jobs.n + ' jobs'));
-      run.title = c.jobs.n + (c.jobs.n === 1 ? ' job' : ' jobs') + ' running for this chat' + (since > 0 ? ', for ' + chSpan(since) : '');
-      top.appendChild(run);
-    }
     b.appendChild(top);
   }
   b.addEventListener('click', function () { if (open) open(); else chOpen(c.id); });
@@ -365,14 +366,6 @@ function chPaint() {
     none.appendChild(el('p', 'chm-empty-head', 'No chats yet'));
     none.appendChild(el('p', '', 'Type below to start one. Rouh names it, and every chat remembers the others.'));
     fresh.appendChild(none);
-  }
-  if (rows.some(function (c) { return !!c.state; })) {
-    var key = el('div', 'chm-key');
-    key.setAttribute('aria-label', 'Chat status key');
-    ['✅ Done', '✋ Needs you', '⏳ Working'].forEach(function (words) {
-      key.appendChild(el('span', '', words));
-    });
-    fresh.appendChild(key);
   }
   var said = fresh.innerHTML;
   if (said !== CH.drawn || !list.querySelector('.chm-group, .chm-empty')) {

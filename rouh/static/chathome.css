@@ -41,25 +41,26 @@ html.chats-list #chatCol #modeAskCard,
 html.chats-list #chatCol .calm-myq { display: none !important; }
 
 html.chats-list #chatCol .chome-h {
-  display: block; flex: 1 1 auto; min-width: 0; margin: 0; padding-left: 6px;
+  display: block; flex: 1 1 auto; min-width: 0; margin: 0; padding-left: 0;
   font-size: 19px; font-weight: 650; letter-spacing: -0.01em; color: var(--text);
 }
 html.chats-list #chatCol .chome-find { display: grid; }
 /* Incognito is on Chats as it was on General's head. */
 html.chats-list #chatCol #incogBtn { display: grid; }
 
-/* The header is outside the scrolling list, so no cover, blur or negative layer is needed. */
+/* Normal flow also ignores the phone fork header’s more-specific right inset.
+   The header is outside the scrolling list, so no cover, blur or negative layer is needed. */
 html.chats-list #chatCol .panel-transcript { overflow: hidden !important; }
 html.chats-list #chatCol .crumb {
-  position: relative; inset: auto; z-index: auto; background: transparent;
-  padding: var(--top-air) 10px; min-height: var(--top-chip); box-sizing: content-box;
+  position: static; inset: auto; z-index: auto; background: transparent;
+  padding: var(--top-air) 14px; min-height: var(--top-chip); box-sizing: content-box;
 }
 html.chats-list #chatCol .crumb::before { content: none; }
 html.chats-list #chatCol .crumb-acts { position: static; margin-left: auto; }
 html.chats-list #chatHeadLift { background: transparent; border: 0; }
 html.chats-list #chatCol #chomeList {
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto;
-  overscroll-behavior: contain; padding: 6px 10px 96px;
+  overscroll-behavior: contain; padding: 14px 14px 96px;
 }
 html.chats-list #chatCol #chomeList > .chm-group:first-child { margin-top: auto; }
 /* Every chat is one card, all alike (Petar, 17 December 2026: "Every line is different size, look, etc.
@@ -68,7 +69,7 @@ html.chats-list #chatCol #chomeList > .chm-group:first-child { margin-top: auto;
    project (`--cc`, `chColour`), the same padding, type and height for every chat and sub-chat. */
 /* The same card standing for a sub-chat in its parent's conversation (`chCard`, `forkMark` in app/chats.js). */
 .fork-mark > .chm-card { flex: 1 1 auto; }
-.chm-group { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.chm-group { flex: 0 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px; }
 .chm-card {
   --bar: var(--cc, color-mix(in srgb, var(--accent) 55%, var(--line)));
   position: relative; display: flex; align-items: stretch; min-width: 0;
@@ -114,13 +115,12 @@ button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-row:focus-visible, button.chm-side:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chm-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .chm-title { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14.5px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The card's corner carries its state, with a reserved lane beside the date. */
+/* The badge straddles the card corner without taking room from its title or date. */
 .chm-face { display: inline-block; margin-right: 8px; line-height: 20px; }
-.chm-has-state .chm-row { padding-right: 44px; }
 .chm-badge {
-  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px;
-  display: grid; place-items: center; border-radius: 50%; font-size: 17px; line-height: 1;
-  background: var(--panel-2); border: 1px solid currentColor; pointer-events: none;
+  position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; box-sizing: border-box;
+  display: grid; place-items: center; border-radius: 50%; font-size: 16px; line-height: 1;
+  background: var(--panel-2); border: 1px solid currentColor; pointer-events: auto;
 }
 .chm-badge.chm-s-needs { color: var(--warn); background: color-mix(in srgb, var(--warn) 24%, var(--panel)); }
 .chm-badge.chm-s-working { color: var(--user); background: color-mix(in srgb, var(--user) 24%, var(--panel)); animation: chm-beat 1.8s ease-in-out infinite; }
@@ -128,11 +128,9 @@ button.chm-side:hover .chm-count { color: var(--dim); }
 @keyframes chm-beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
 @media (prefers-reduced-motion: reduce) { .chm-badge.chm-s-working { animation: none; } }
 .chm-when { flex: none; font-size: 11.5px; color: var(--dimmer); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* The second line, only for a chat in a task: the task's tag and a running job. */
+/* The second line, only for a chat in a task: its task. */
 .chm-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 18px; color: var(--dim); }
 .chm-tag { flex: 0 1 auto; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chm-job { flex: none; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
-.chm-top .chm-job { font-size: 11px; color: var(--dimmer); }
 /* The end of the list: the next page of chats comes by itself as this scrolls into view, or on a press. */
 .chm-foot { display: flex; justify-content: center; padding: 6px 0 10px; }
 .chm-more {
@@ -162,6 +160,3 @@ html.chats-list #chatCol .chat-self { display: contents; }
 html.chats-list #chatCol .chm-card { scroll-margin-top: 6px; }
 
 @media (prefers-reduced-motion: reduce) { .chm-chev, .chm-more { transition: none; } }
-
-/* A short key makes the requested emoji badges understandable without hover. */
-.chm-key { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 12px; padding: 6px 2px; color: var(--dim); font-size: 11.5px; }

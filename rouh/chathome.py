@@ -79,31 +79,69 @@ def _jobs(chat_ids: set[str]) -> tuple[dict[str, dict], list[dict]]:
     return out, waiting
 
 
-def _decisions(who, chat_of_run: dict[str, str]) -> tuple[list[dict], int]:
-    """The decisions waiting on the person, newest first, each with where it is answered."""
-    from . import decisions as dmod
+def _needs(who, rows: list[dict]) -> set[str]:
+    """Waiting tasks/questions and pending decisions take precedence over a finished run.
+
+    Resolve the displayed chats through ownership and decision sources, never their titles.
+    A decision may outlive its run; actions and chat/task links count too.
+    """
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    from . import answering, decisions, owning, runs
+    from .models.objects import Task
     from .models.rest import Decision
 
-    now = time.time()
-    try:
-        skip = dmod.delegated(who)
-    except Exception:  # noqa: BLE001
-        skip = set()
-    rows = (Decision.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id),
-                                    status__in=dmod.ANSWERABLE)
-            .order_by("-id").values("id", "number", "title", "source", "source_id", "status",
-                                    "snoozed_until", "kind"))
-    out = []
+    by_task: dict[str, set[str]] = {}
     for r in rows:
-        if r["id"] in skip or r["kind"] == "action":
+        if r.get("task"):
+            by_task.setdefault(r["task"], set()).add(r["id"])
+    tasks = list(Task.objects.filter(folder__in=by_task).values("id", "folder", "state", "meta"))
+    asked = {}
+    for task in tasks:
+        question = (task["meta"] or {}).get("question") or {}
+        line = str(question.get("ask") or "").strip() if isinstance(question, dict) else ""
+        if task["state"] == "waiting" or line:
+            if not line and task["folder"]:
+                root = owning._workspace()
+                if root:
+                    _question, _notes, line = answering.asked_of(root, task["folder"])
+            asked[task["id"]] = line
+    answered = answering.answers_to(asked) if asked else {}
+    needs = set()
+    for task in tasks:
+        if task["id"] in asked and task["id"] not in answered:
+            needs.update(by_task[task["folder"]])
+        by_task[task["id"]] = by_task[task["folder"]]
+    if who is None:
+        return needs
+    pending = list(Decision.objects.filter(user_id=str(who.user_id), org_id=str(who.org_id),
+                                           status__in=decisions.ANSWERABLE)
+                   .values("id", "source", "source_id", "link", "status", "snoozed_until"))
+    chat_of_run = runs.chats_of([str(d["source_id"]) for d in pending if d["source"] == "run"])
+    delegated = decisions.delegated(who)
+    now = time.time()
+    for d in pending:
+        if d["id"] in delegated or (d["status"] == decisions.SNOOZED and (d["snoozed_until"] or 0) > now):
             continue
-        if r["status"] == dmod.SNOOZED and (r["snoozed_until"] or 0) > now:
-            continue
-        chat = chat_of_run.get(str(r["source_id"] or ""), "") if r["source"] == "run" else ""
-        out.append({"decision": r["id"], "name": str(r["title"] or "A decision").strip(),
-                    "chat": chat, "href": f"/decisions/{r['number']}" if r["number"] else "/decisions",
-                    "run": str(r["source_id"] or "") if r["source"] == "run" else ""})
-    return out, len(out)
+        source_id = str(d["source_id"] or "")
+        if d["source"] == "run" and chat_of_run.get(source_id):
+            needs.add(chat_of_run[source_id])
+        if d["source"] in ("task", "goal"):
+            needs.update(by_task.get(source_id, ()))
+        if d["source"] == "chat":
+            needs.add(source_id)
+        link = urlsplit(d["link"] or "")
+        path = unquote(link.path)
+        if path.startswith("/chat/"):
+            needs.add(path.removeprefix("/chat/").split("/")[0])
+        needs.update(parse_qs(link.query).get("chat", ()))
+        if path.startswith("/task/"):
+            folder = path.removeprefix("/task/").strip("/")
+            for task in sorted(tasks, key=lambda t: len(t["folder"]), reverse=True):
+                if folder == task["folder"] or folder.startswith(task["folder"] + "/"):
+                    needs.update(by_task[task["folder"]])
+                    break
+    return needs
 
 
 def _hidden() -> set[str]:
@@ -264,25 +302,19 @@ def read(who, *, limit: int = PAGE, after: str | None = None) -> dict:
 
 
 def _stated(who, rows: list[dict]) -> float:
-    """Each row's jobs and state, "needs" (a job or a decision waits on the person), "working", "done" (a
-    job finished in the last `DONE_FOR`) or "". `who` None reads no decisions, only the jobs. The time now."""
+    """Each row's jobs and state, "needs" (a task, question, job or decision waits on the person), "working", "done" (a
+    job finished in the last `DONE_FOR`) or "". `who` None reads no decisions, only the tasks and jobs. The time now."""
     ids = [r["id"] for r in rows]
     try:
         jobs, waiting_runs = _jobs(set(ids))
     except Exception:  # noqa: BLE001
         log.exception("the jobs could not be read for the home")
         jobs, waiting_runs = {}, []
-    chat_of_run = {w["run"]: w["chat"] for w in waiting_runs}
-    decided = []
-    if who is not None:
-        try:
-            decided, _count = _decisions(who, chat_of_run)
-        except Exception:  # noqa: BLE001
-            log.exception("the decisions could not be read for the home")
-    # A job's question is a decision as well (`decision_desk`): it is named once.
-    asked = {d["run"] for d in decided if d.get("run")}
-    waits = {w["chat"] for w in waiting_runs if w["run"] not in asked and w["chat"]}
-    waits |= {d["chat"] for d in decided if d.get("chat")}
+    waits = {w["chat"] for w in waiting_runs if w["chat"]}
+    try:
+        waits |= _needs(who, rows)
+    except Exception:  # noqa: BLE001
+        log.exception("the tasks and decisions waiting on the person could not be read")
     now = time.time()
     for r in rows:
         job = jobs.get(r["id"]) or {}
