@@ -1178,6 +1178,14 @@ function onChatSwitched(m) {
   // (`pageChatShow`): the server picked which, and it is the one the person is taken to.
   if (PAGE_CHAT.at && Date.now() - PAGE_CHAT.at < 20000 && !chat.fork_of) shown = true;
   PAGE_CHAT.at = 0;
+  /* The task the chat belongs to: its own, or for a nested chat (a fork, which has no task of its own) the
+     task of the chat it came off, however deep (`chatHome`). Petar, 18 December 2026: "If a chat is related
+     to a task, the task needs to open in the Content tab when I open the chat, no matter whether the chat is
+     the main chat for the task or a subchat of another chat for that task." Until then a fork opened from
+     the Chats list, a link or Back put nothing beside itself, and the Content tab went blank. Loading the
+     task's page leaves the fork open: the conversation on screen is already that task's
+     (`chatInCanvasTask`). */
+  var home = chat.task ? String(chat.task) : (chat.fork_of && chat.id ? chatHome(chat.id) : '');
   if (within || same) {
     // Moving along the strip of forks, or the chat on screen with its strip
     // changed. Whatever the canvas holds - a card, a task's page, a run - is
@@ -1189,14 +1197,14 @@ function onChatSwitched(m) {
     // A goal's chat, opened from the Goals page, beside it (`clockToChat`).
     CLOCK.keepFor = '';
     chatIsWanted();
-  } else if (chat.task) {
+  } else if (home) {
     // A subtask's chat is beside the subtask's page, which is the canvas
     // already when that is where it was started.
-    if (!tasksViewing() || !canvasOn(chat.task)) {
+    if (!tasksViewing() || !canvasOn(home)) {
       // Put on the canvas behind the conversation, not in front of it, when
       // the conversation is what was pressed (`chatShow`).
       CANVAS.redraw = shown;
-      try { canvasTask(chat.task); } finally { CANVAS.redraw = false; }
+      try { canvasTask(home); } finally { CANVAS.redraw = false; }
       // And the conversation with it, in that order: loading a page folds
       // this column away by itself, and somebody whose conversation has
       // just changed is somebody who wants to see it.

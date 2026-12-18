@@ -15,7 +15,7 @@ import { orbExpand, orbMenu, orbRowHeight, ORBX, setState } from 'app/orb.js';
 import { atBottom, closeAssistant, movedBySelf, drawWaiting, drawWords, fitActs, keepEnd, newTurn, onTranscriptScroll, readerHand,
   emptyWords, scrollDown, setBusy, showStop, stopTheTurn, T, transcriptEl, watchTheTurn } from 'app/transcript.js';
 import { CARDS_UP, cardsSettle, cardsUncover, layerOpen, LAYERS, paintCovered } from 'app/cards.js';
-import { askPageNow, canvasTask, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
+import { askPageNow, canvasTask, chatHome, growToLines, projectsClose, rowsFollowSidebar } from 'app/runs.js';
 import { chatById, CHATS, composerKey, forkBtnPaint, forkComeNow, FORKS, keysPlaceholder, sendTip } from 'app/chats.js';
 import { ADDR, addrChatIsShowing, addrTouch, FRESH, freshChatFirst } from 'app/address.js';
 import { attReady, attUploading, clearAttachments, drawAttachments, drawTurnFiles, PICS, sendPicture, unlockAudio } from 'app/attachments.js';
@@ -1177,8 +1177,10 @@ function panelsPress(which) {
    nothing is: a page left on it while it was away is still there. */
 function canvasRefill() {
   var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
-  if (!chat || !chat.task || layerOpen()) return;
-  try { canvasTask(chat.task); } catch (err) { /* the canvas stays bare */ }
+  // A nested chat's task is the one of the chat it came off (`chatHome`), as it is when it is opened.
+  var home = chat ? (chat.task ? String(chat.task) : chatHome(chat.id)) : '';
+  if (!home || layerOpen()) return;
+  try { canvasTask(home); } catch (err) { /* the canvas stays bare */ }
   // A task's page takes the window by itself as it loads (`tasksHold`), and
   // the conversation it was opened beside is what was on the screen.
   chatIsWanted();
