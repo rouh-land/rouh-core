@@ -10,7 +10,7 @@
  *
  * Each chat is one card, all alike: a bar down its left in its project's colour, then its name with when it
  * was last written in at the right; under them its 📁 task, if it is in one. A chat in no task is one line.
- * Its state is a round emoji badge at the card's top right (needs you yellow, working purple and pulsing,
+ * Its state is a round line-icon badge at the card's top right (needs you yellow, working purple,
  * done green), none when it has none. Nothing of its messages: the line that said how the last one
  * began is gone (Petar, 17 December 2026: "Does not give me any meaningful information"). A chat with
  * sub-chats has a chevron on its bar, a ">" that turns down when they are open, with how many there are
@@ -261,8 +261,14 @@ function chRow(c, depth, subs, up, open) {
   var since = c.jobs && c.jobs.n && c.jobs.since && CH.data ? CH.data.now - c.jobs.since : 0;
   if (state) {
     card.classList.add('chm-has-state');
-    var badge = el('span', 'chm-badge chm-s-' + state,
-      ({ done: '✅', needs: '✋', working: '⏳' })[state] || '');
+    var badge = el('span', 'chm-badge chm-s-' + state);
+    // Fixed SVG paths, not platform emoji; shape and the accessible label both carry state.
+    var mark = ({ done: '<path d="m5 12 4 4L19 6"/>',
+      needs: '<path d="M12 5v9m0 4v.01"/>',
+      working: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>' })[state] || '';
+    badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"' +
+      ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' +
+      ' aria-hidden="true" focusable="false">' + mark + '</svg>';
     badge.setAttribute('role', 'img');
     var label = CH_WORDS[state] || state;
     if (c.jobs && c.jobs.n) label += '; ' + c.jobs.n + (c.jobs.n === 1 ? ' job' : ' jobs') +

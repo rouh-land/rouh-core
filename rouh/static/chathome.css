@@ -132,16 +132,21 @@ button.chm-side:hover .chm-count { color: var(--dim); }
 .chm-title { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14.5px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The badge straddles the card corner without taking room from its title or date. */
 .chm-face { display: inline-block; margin-right: 8px; line-height: 20px; }
+/* Opaque semantic fills; the card-colour ring separates the badge from its border.
+   Dark ink reads on all three fills. Done is smaller and quieter than attention. */
 .chm-badge {
-  position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; box-sizing: border-box;
-  display: grid; place-items: center; border-radius: 50%; font-size: 16px; line-height: 1;
-  background: var(--panel-2); border: 1px solid currentColor; pointer-events: auto;
+  position: absolute; top: -11px; right: -11px; width: 22px; height: 22px; box-sizing: border-box;
+  display: grid; place-items: center; border-radius: 50%; line-height: 1;
+  color: var(--bg); background: var(--panel-2); border: 1.5px solid var(--panel);
+  pointer-events: auto;
 }
-.chm-badge.chm-s-needs { color: var(--warn); background: color-mix(in srgb, var(--warn) 24%, var(--panel)); }
-.chm-badge.chm-s-working { color: var(--user); background: color-mix(in srgb, var(--user) 24%, var(--panel)); animation: chm-beat 1.8s ease-in-out infinite; }
-.chm-badge.chm-s-done { color: var(--good); background: color-mix(in srgb, var(--good) 18%, var(--panel)); }
-@keyframes chm-beat { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
-@media (prefers-reduced-motion: reduce) { .chm-badge.chm-s-working { animation: none; } }
+.chm-badge svg { display: block; width: 14px; height: 14px; }
+.chm-badge.chm-s-needs { background: var(--warn); }
+.chm-badge.chm-s-working { background: var(--user); }
+.chm-badge.chm-s-done {
+  width: 20px; height: 20px; top: -10px; right: -10px;
+  background: color-mix(in srgb, var(--good) 48%, var(--dim));
+}
 .chm-when { flex: none; font-size: 11.5px; color: var(--dimmer); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* The second line, only for a chat in a task: its task. */
 .chm-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 18px; color: var(--dim); }

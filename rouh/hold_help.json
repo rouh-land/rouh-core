@@ -1035,7 +1035,7 @@
   "c1-chats-badge": {
    "at": [".chm-badge"],
    "name": "Chat status",
-   "say": "✋ means a task, question or decision needs you. ⏳ means Rouh is working; its label includes the running time. ✅ means a job finished in the last day. A pending question takes priority over a finished job.",
+   "say": "The amber exclamation mark means a task, question or decision needs you. The purple clock means Rouh is working; its label includes the running time. The smaller green check means a job finished in the last day. A pending question takes priority over a finished job.",
    "guide": ["chat-threads"],
    "area": "chat",
    "where": "over a chat card’s top-right corner",
