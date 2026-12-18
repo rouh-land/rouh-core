@@ -28421,7 +28421,7 @@
    ],
    "name": "A screen you opened",
    "own_name": true,
-   "say": "One of the screens you opened in this tab, by its name, with what kind of screen it is. Press it to go straight back (or forward) to it, scrolled where you left it; the screens in between stay in your history.",
+   "say": "One of the screens you opened in this tab, drawn like a card of the Chats list: its emoji and name, its state at the right (done, needs you, working or in progress), and under them the task or project it is in. Press it to go straight back (or forward) to it, scrolled where you left it; the screens in between stay in your history.",
    "area": "top",
    "where": "in the list a held Back or Forward opens",
    "guide": [

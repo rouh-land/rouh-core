@@ -21,7 +21,7 @@ import { ASK_ROUTE, cardViewClose, clockOf, contentOpen, drawnClose, drawnOpen, 
 import { chatById, chatMenuShow, CHATS, FORKS, isSendKey, keysPlaceholder, openChat, sendKeys, showCrumb, withSendKeys } from 'app/chats.js';
 import { detachAsk } from 'app/search.js';
 import { ADDR, ADDR_BROWSER, addrAsk, addrBack, addrIsTasksOwn, addrOf, addrOfFolder, addrPlaceLink, addrRead,
-  addrTouch } from 'app/address.js';
+  addrTouch, navRename } from 'app/address.js';
 import { tryThis } from 'app/welcome.js';
 import { traceLoad, traceOn, traceSet, traceShowAll } from 'app/turnline.js';
 import { accountMenu, canvasAwayIfBare, canvasIsWanted, chatIsWanted, chatOnScreen, chatPutAway, growInput, input, narrow,
@@ -4724,6 +4724,7 @@ function applyWorkspace(list) {
   if (!Array.isArray(list)) return;
   WS.tasks = list;
   renderThreads();
+  navRename();   // the step on the screen is named by its task's emoji, project and status
 }
 
 // The workspace task at that address, or null. The list is asked for before
@@ -8227,6 +8228,7 @@ function crumbFill() {
     if (!got || got.error || CANVAS.task !== want) return;
     CANVAS.taskData = got;
     if (tasksViewing()) drawCrumb();
+    navRename();
   });
 }
 
@@ -20867,7 +20869,7 @@ window.RouhBeatsHost = {
 
 oneConnect();
 
-export { WS, APPS, chatHome, appsAddress, appsClose, appsOpen, appsViewing, applyObjects, applyWorkspace, ASK, askDelete, askFromPage, askPageNow, BRIEF, briefClose, briefOpen,
+export { WS, crumbStepRow, APPS, chatHome, appsAddress, appsClose, appsOpen, appsViewing, applyObjects, applyWorkspace, ASK, askDelete, askFromPage, askPageNow, BRIEF, briefClose, briefOpen,
   WORK, workClose, workOpen, workViewing,
   DECIDE, decisionsClose, decisionsHeard, decisionsOpen, decisionsViewing, ACTS, actionsClose, actionsOpen, actionsViewing,
   HOLD, handholdingAddress, handholdingClose, handholdingOpen, handholdingViewing,

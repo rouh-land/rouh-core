@@ -29,7 +29,7 @@
  */
 import { $ } from 'app/helpers.js';
 import { narrow, SB, setPane, typingHere } from 'app/controls.js';
-import { addrFolder, addrName, navCan, navGo, navList } from 'app/address.js';
+import { addrFolder, addrName, FACE_STATE, navCan, navGo, navList } from 'app/address.js';
 import { CANVAS, tasksOpen, tasksViewing } from 'app/runs.js';
 import { chShow } from 'app/chathome.js';
 import { pageChatShow } from 'app/chats.js';
@@ -167,23 +167,7 @@ function navListOpen(way, from) {
   rows.textContent = '';
   list.forEach(function (it) {
     var li = document.createElement('li');
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'nav-list-row';
-    var name = document.createElement('span');
-    name.className = 'nav-list-name';
-    name.textContent = it.n;
-    var kind = document.createElement('span');
-    kind.className = 'nav-list-kind';
-    var said = navKind(it.p);
-    kind.textContent = said;
-    b.appendChild(name);
-    // "Guide" beside "Guide" says nothing twice.
-    if (said.toLowerCase() !== String(it.n).toLowerCase()) b.appendChild(kind);
-    b.setAttribute('aria-label', (way < 0 ? 'Back to ' : 'Forward to ') + it.n
-      + (said.toLowerCase() !== String(it.n).toLowerCase() ? ', ' + said.toLowerCase() : ''));
-    b.addEventListener('click', function () { navListClose(false); navGo(it.delta); });
-    li.appendChild(b);
+    li.appendChild(navRow(it, way));
     rows.appendChild(li);
   });
   box.hidden = false;
@@ -200,6 +184,65 @@ function navListOpen(way, from) {
   else { box.style.bottom = ''; box.style.top = Math.round(r.bottom + 6) + 'px'; }
   var first = /** @type {HTMLElement | null} */ (rows.querySelector('button'));
   if (first) first.focus({ preventScroll: true });
+}
+
+/* One step of the list, drawn as a card of the Chats list is (app/chathome.js; Petar, 18 December 2026:
+   "should have the icons/emojis and maybe project and status. A little bit like the list of chats, just
+   no toggle for subs"): the bar down its left in its project's colour, its emoji and name, its state at
+   the right, and under them where it is filed, or what was open beside it. No chevron: a step has no
+   sub-chats to fold. */
+/** The state's mark, the Chats list's own (`chRow`): a tick, a "!" or a clock. */
+var NAV_MARK = /** @type {Record<string, string>} */ ({ done: '<path d="m5 12 4 4L19 6"/>', needs: '<path d="M12 5v9m0 4v.01"/>',
+  working: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>' });
+/** A task's status drawn as the chat state it means. */
+var NAV_AS = /** @type {Record<string, string>} */ ({ waiting: 'needs', 'in-progress': 'working' });
+
+/** @param {{delta: number, n: string, p: string, e: string, w: string, st: string, cc: string, o: string}} it @param {number} way */
+function navRow(it, way) {
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'nav-list-row';
+  if (it.cc) b.style.setProperty('--cc', it.cc);
+  var top = document.createElement('span');
+  top.className = 'nav-list-top';
+  var name = document.createElement('span');
+  name.className = 'nav-list-name';
+  if (it.e) {
+    var face = document.createElement('span');
+    face.className = 'nav-list-face';
+    face.setAttribute('aria-hidden', 'true');
+    face.textContent = it.e;
+    name.appendChild(face);
+  }
+  name.appendChild(document.createTextNode(it.n));
+  top.appendChild(name);
+  var said = navKind(it.p);
+  var state = FACE_STATE[it.st] || '';
+  if (state) {
+    var look = NAV_AS[it.st] || it.st;
+    var chip = document.createElement('span');
+    chip.className = 'nav-list-state nav-s-' + (NAV_MARK[look] ? look : 'other');
+    if (NAV_MARK[look]) {
+      chip.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"'
+        + ' stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        + NAV_MARK[look] + '</svg>');
+    }
+    chip.appendChild(document.createTextNode(state));
+    top.appendChild(chip);
+  }
+  b.appendChild(top);
+  var where = it.w ? '📁 ' + it.w : it.o ? 'beside ' + it.o : '';
+  if (where) {
+    var line = document.createElement('span');
+    line.className = 'nav-list-where';
+    line.textContent = where;
+    b.appendChild(line);
+  }
+  b.setAttribute('aria-label', (way < 0 ? 'Back to ' : 'Forward to ') + it.n
+    + (said.toLowerCase() !== String(it.n).toLowerCase() ? ', ' + said.toLowerCase() : '')
+    + (it.w ? ', in ' + it.w : it.o ? ', beside ' + it.o : '') + (state ? ', ' + state.toLowerCase() : ''));
+  b.addEventListener('click', function () { navListClose(false); navGo(it.delta); });
+  return b;
 }
 
 /** @param {boolean} refocus */

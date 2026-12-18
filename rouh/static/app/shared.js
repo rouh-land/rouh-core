@@ -32,4 +32,11 @@ export const shared = {
       for a sub-chat's mark in a conversation; app/chathome.js sets it (it imports app/chats.js, which draws
       the marks, so the two cannot import each other). */
   chCard: null, // chathome.js
+  /** @type {null | ((id: string) => {state: string, color: string} | null)} What the Chats list last said of a
+      chat, for Back's list (`navFace`, app/address.js); app/chathome.js sets it, as it imports app/address.js. */
+  chSays: null, // chathome.js
+  /** @type {null | ((rel: string) => string)} The colour of a task's project, as the Chats list draws it. */
+  chTaskColour: null, // chathome.js
+  /** @type {null | ((cc: string) => string)} A project's colour as a card's bar draws it (`chColour`). */
+  chColour: null, // chathome.js
 };

@@ -635,9 +635,25 @@ async def workspace_task(request: HttpRequest):
     root = _workspace_root()
     if not root or not os.path.isdir(root):
         return _no_workspace()
+    def read() -> dict:
+        got = steps.task_detail(root, request.GET.get("rel", ""))
+        # Its emoji, project and colour, and each step's emoji, which Back's list and the tab name it by
+        # (`objectindex.task_face_at`). Never a reason the task cannot be read.
+        try:
+            face = objectindex.task_face_at(objectindex._store(), got.get("rel") or "")
+        except Exception:
+            log.debug("could not read the face of task %s", got.get("rel"), exc_info=True)
+            face = {}
+        got["icon"] = face.get("icon", "")
+        got["project"] = face.get("project", "")
+        got["color"] = face.get("color", "")
+        icons = face.get("steps") or {}
+        for step in got.get("steps") or []:
+            step["icon"] = icons.get(step.get("rel") or "", "")
+        return got
+
     try:
-        return answer(await asyncio.to_thread(steps.task_detail, root,
-                                              request.GET.get("rel", "")))
+        return answer(await asyncio.to_thread(read))
     except steps.Refused as exc:
         return refuse(str(exc), 400)
 

@@ -207,8 +207,9 @@ function chatSave() {
   if (!chat) return;
   // Through the server, so the whole chat is in it and not only what this page has scrolled to.
   var a = /** @type {HTMLAnchorElement} */ (el('a'));
-  // Named as the screen names it (the tab's title starts with the chat's name): General's own row is "New chat".
-  var shown = String(document.title || '').split(' | ')[0].trim();
+  // Named as the screen names it (the tab's title starts with the chat's name, before its task and state,
+  // "🔙 Its name · 197 The launch · Done"): General's own row is "New chat".
+  var shown = String(document.title || '').split(' | ')[0].split(' · ')[0].replace(/\s+-\s+Rouh$/, '').trim();
   a.href = '/api/easy-start/chat-file?chat=' + encodeURIComponent(chat) + (shown && shown !== 'Rouh' ? '&name=' + encodeURIComponent(shown) : '');
   a.setAttribute('download', '');
   a.hidden = true;

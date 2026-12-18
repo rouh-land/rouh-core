@@ -36,7 +36,7 @@ import { shared } from 'app/shared.js';
 import { narrow, setPane } from 'app/controls.js';
 import { CHATS, chatShow, hintPut } from 'app/chats.js';
 import { findShow } from 'app/search.js';
-import { addrTitle, addrTouch } from 'app/address.js';
+import { addrTouch, navRename } from 'app/address.js';
 
 var CH_WORDS = { working: 'working', needs: 'needs you', done: 'done' };
 
@@ -95,7 +95,7 @@ function chAsk() {
   CH.asked = true;
   fetch('/api/chathome?limit=' + CH.want, { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) { if (d) { CH.data = d; chPaint(); } })
+    .then(function (d) { if (d) { CH.data = d; chPaint(); navRename(); } })
     .catch(function () {})
     .then(function () {
       CH.asked = false;
@@ -394,6 +394,29 @@ function chCard(c, up, open) {
 }
 shared.chCard = chCard;
 
+/** What the list last said of a chat: its state (`working`, `needs`, `done` or '') and the colour of its
+    bar, for Back's list (`navFace`, app/address.js); null for a chat it has not listed. @param {string} id */
+function chSays(id) {
+  var rows = CH.data && CH.data.chats || [];
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].id === id) return { state: String(rows[i].state || ''), color: chColour(String(rows[i].color || '')) };
+  }
+  return null;
+}
+shared.chSays = chSays;
+
+/** The colour of a task's project, as the list draws a chat filed in it; '' when it lists none.
+    @param {string} rel */
+function chTaskColour(rel) {
+  var rows = CH.data && CH.data.chats || [];
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].task === rel && rows[i].color) return chColour(String(rows[i].color));
+  }
+  return '';
+}
+shared.chTaskColour = chTaskColour;
+shared.chColour = chColour;
+
 /** @param {string} id */
 function chOpen(id) {
   // Another chat's arrival writes the address once, the list gone and that chat in it; written here as
@@ -418,7 +441,8 @@ function chShow(boot) {
     CH.stick = true;   // it opens at its bottom, on the newest
     if (CH.data) chPaint();
     document.documentElement.classList.add('chats-list');
-    document.title = addrTitle();
+    // The tab is named by `addrShow` once the list's own entry is written: named here, the entry the
+    // person was on would be called Chats in Back's list.
     chBox(true);
     // The list has an address of its own, a step on from where the person was (`addrListShowing`).
     addrTouch();
@@ -451,7 +475,6 @@ function chHide(quiet) {
   CH.on = false;
   CH.hold = 0;
   document.documentElement.classList.remove('chats-list');
-  document.title = addrTitle();
   chBox(false);
   if (!quiet) addrTouch();
 }

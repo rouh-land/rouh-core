@@ -14790,16 +14790,32 @@ body.hl-explaining, body.hl-explaining * { cursor: help !important; }
 }
 .nav-list[hidden] { display: none; }
 .nav-list-head { margin: 4px 10px 6px; font-size: 12px; font-weight: 600; color: var(--dim); }
-.nav-list-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav-list-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.nav-list-rows > li { min-width: 0; }
+/* Each step a card as the Chats list draws a chat (chathome.css, `.chm-card`): the bar down its left in the
+   colour of its project, its emoji and name, its state at the right, and where it is filed under them. */
 .nav-list-row {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px;
-  border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px;
-  text-align: left; cursor: pointer;
+  --bar: var(--cc, color-mix(in srgb, var(--accent) 55%, var(--line)));
+  box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%;
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--bar); border-radius: 10px;
+  background: color-mix(in srgb, var(--cc, transparent) 5%, transparent); color: var(--text); font: inherit;
+  font-size: 14px; text-align: left; cursor: pointer;
 }
-.nav-list-row:hover, .nav-list-row:focus-visible { background: var(--panel); outline: none; }
+.nav-list-row:hover, .nav-list-row:focus-visible { background: var(--panel); outline: none; border-left-color: var(--bar); }
 .nav-list-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.nav-list-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-list-kind { flex: 0 0 auto; font-size: 12px; color: var(--dim); }
+.nav-list-top { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.nav-list-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 20px; }
+.nav-list-face { margin-right: 7px; font-weight: 400; }
+.nav-list-state {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 5px; border-radius: 999px;
+  font-size: 11.5px; line-height: 16px; font-weight: 600; color: var(--dim); background: var(--panel);
+}
+.nav-list-state svg { display: block; flex: none; }
+.nav-list-state.nav-s-needs { color: var(--bg); background: var(--warn); }
+.nav-list-state.nav-s-working { color: var(--bg); background: var(--user); }
+.nav-list-state.nav-s-done { color: var(--bg); background: color-mix(in srgb, var(--good) 48%, var(--dim)); }
+.nav-list-state.nav-s-other { padding-left: 7px; }
+.nav-list-where { min-width: 0; font-size: 12px; line-height: 16px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The corner glyph's room goes to the title. Petar, 16 December 2026: "now that we don't have the switch
    button top-right, can you shift everything on mobile to the right, to make more space for title." The
    title row ran to the glyph and stopped a circle and a gap short of the edge; it runs to the same air

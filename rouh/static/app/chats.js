@@ -18,7 +18,7 @@ import { drawTranscriptInto, drawWords, editTurn, hideTyping, endTurnOnScreen, p
 import { CARDS, cardsAdriftSay, cardWaysSay, frameLoad, projectSaidIt, resetCanvas,
   resetStreamCards, taskSaidIt, WORKSPACE_ROUTE } from 'app/cards.js';
 import { detachAsk, FIND, findAsk, findShow } from 'app/search.js';
-import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatOpened } from 'app/address.js';
+import { ADDR, addrIsTasksOwn, addrLeftSaid, addrOf, addrTouch, FRESH, freshChatOpened, navRename } from 'app/address.js';
 import { boxBack, CANVAS_MIN, CHAT_W, chatIsWanted, chatRoom, panelsForChat, panelsHold, drawTyped, growInput, input, narrow,
   sendTyped, setPane, sidebarDone } from 'app/controls.js';
 import { attUploading, drawAttachments } from 'app/attachments.js';
@@ -893,7 +893,7 @@ function draftMade(was) {
 function applyChats(m) {
   if (!m) return;
   var was = CHATS.draft;
-  if (Array.isArray(m.chats)) { CHATS.list = m.chats; CHATS.listed = true; }
+  if (Array.isArray(m.chats)) { CHATS.list = m.chats; CHATS.listed = true; navRename(); }
   if ('draft' in m) CHATS.draft = m.draft || null;
   draftMade(was);
   if (Array.isArray(m.folders)) CHATS.folders = m.folders;

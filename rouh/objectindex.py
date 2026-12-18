@@ -435,6 +435,31 @@ def task_faces(store: objects.ObjectStore, ids) -> dict[str, dict]:
     return out
 
 
+def task_face_at(store: objects.ObjectStore, rel: str) -> dict:
+    """How the task at a folder is named in Back's list and the tab (`navFaces`, app/address.js): its
+    emoji `icon` ("" for a picture, which words cannot show), the `project` it is filed in, by name, its
+    `color` (`project_colors`), and `steps`, each step's emoji by its folder. {} when no row is there."""
+    rel = (rel or "").strip().strip("/")
+    tree = _Tree(store)
+    row = next((r for r in tree.rows.values() if r.get("type") == "task" and (r.get("folder") or "") == rel), None)
+    if row is None:
+        return {}
+    colours = project_colors(tree, store.colors())
+    project, colour, up, depth = "", "", tree.owner.get(row["id"]), 0
+    while up and depth < 24:
+        above = tree.rows.get(up) or {}
+        if not project and above.get("type") == "project":
+            project = str(above.get("title") or "")
+        if not colour and up in colours:
+            colour = colours[up]
+        if project and colour:
+            break
+        up, depth = tree.owner.get(up), depth + 1
+    steps = {str(tree.rows[k].get("folder") or ""): _icon_of(tree.icons, tree.rows[k])["icon"]
+             for k in tree.under.get(row["id"], []) if tree.rows.get(k, {}).get("type") == "task"}
+    return {"icon": _icon_of(tree.icons, row)["icon"], "project": project, "color": colour, "steps": steps}
+
+
 class _Tree:
     """The rows and the `owns` links, read once and asked many times."""
 

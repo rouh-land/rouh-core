@@ -27,7 +27,7 @@ import { goToAddress } from 'app/cards.js';
 import { chatIsWanted, chatOnScreen, growInput, narrow, SB, sbSet, sendTyped, setPane } from 'app/controls.js';
 import { $, el, holdHelpLive } from 'app/helpers.js';
 import { firstStepOn } from 'app/first_steps.js';
-import { addrWhenShown, navEntry, navGo } from 'app/address.js';
+import { addrWhenShown, NAV, navEntry, navGo } from 'app/address.js';
 import { FIND_MORE } from 'app/search.js';
 import { notify, ON_ERROR, ON_HOLD, ON_WORDS } from 'app/notices.js';
 import { threadName, WS } from 'app/runs.js';
@@ -5196,7 +5196,7 @@ function clearBackBtn() {
   var before = navEntry(-1);
   if (!before || Date.now() - before.at > 30 * 60 * 1000) return;
   // Two addresses of one screen (the Guide's front and its path) are not a screen before.
-  if (before.n && (before.n === CLEAR_AT.name || before.n === document.title.replace(/\s+-\s+Rouh$/, ''))) return;
+  if (before.n && (before.n === CLEAR_AT.name || before.n === ((NAV.list[NAV.cur] || {}).n || ''))) return;
   // A screen with a Back of its own (Settings' way back to Anatomy) keeps only its own.
   var own = head.querySelector('.settings-back, [aria-label^="Back"]:not(.nav-btn)');
   if (own && /** @type {HTMLElement} */ (own).getClientRects().length) return;

@@ -1229,7 +1229,20 @@ def tasks(*, reconcile_first: bool = True) -> list[dict]:
         "state": t.state,
         "chat": mine.get(t.id, ""),
         "folder_id": filed.get(t.id),
+        # Its emoji (`rouh/taskicons.py`), which the page names it by in Back's list and the tab
+        # (`navFaces`, app/address.js); "" for a picture, which words cannot show.
+        "icon": _icon_of(t),
     } for t in rows]
+
+
+def _icon_of(t) -> str:
+    """A task's emoji, as the pages are sent it, or "" (a picture, or none to be had)."""
+    try:
+        from . import taskicons
+
+        return str(taskicons.shown(str(getattr(t, "icon", "") or ""), str(t.title or ""))["icon"] or "")
+    except Exception:
+        return ""
 
 
 def slug_of(title: str) -> str:

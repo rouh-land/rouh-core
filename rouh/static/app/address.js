@@ -23,7 +23,8 @@ import { BRIEF, briefOpen, briefViewing, CANVAS, canvasDoc, controlOpen, control
   crumbLevels, goalsOpen, goalsViewing, goNow, MEMORY, memoryAddress, memoryOpen, memoryViewing, ONE, remindersOpen,
   remindersViewing, renderThreads, runsOpen, RUNSVIEW, runsViewing, SETTINGS, settingsAddress, settingsGroupName, anatomyOnly,
   settingsOpen, settingsRead, settingsViewing, SYNAPSE, synapseOpen, synapseViewing, TASK_PREFIX, tasksOpen,
-  TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects } from 'app/runs.js';
+  TASKS_VIEW, tasksViewing, TC, tcAddAsked, tcPerson, threadName, wsProjects,
+  WS, crumbStepRow, projectById, railName } from 'app/runs.js';
 import { chatById, CHATS, chatShow, chatWanted, forkTip, showCrumb } from 'app/chats.js';
 import { offlineOpen, offlineViewing } from 'app/offlineview.js';
 import { canvasShown, chatIsWanted, panelsChoseCanvas, cols, drawerEntryTaken, drawerPopped, drawerUnwinding, narrow, setPane, TASKS_FULL,
@@ -930,28 +931,148 @@ function addrName() {
   return '';
 }
 
-/* What the tab is called: the chat and what is open beside it, because both are there, one press or
-   one tap apart (Petar, 23 November 2026, review 52 of the Guide, problem 343: "for rouh chat + content
-   should be Rouh Chat | [Content title]. for other task chats should be just the task, because they
-   are related"). Rouh's own chat with something open is "Rouh Chat | Guide"; a task's own chat is the
-   task; any other chat with something open is "Its name | Guide"; nothing open is the chat's name. */
+/* What the tab is called, which is also what the browser's own held Back lists each step as: the same
+   row Rouh's held Back draws (`navFaces`, below), in words, "🔙 Chat history navigation · 📁 197 The
+   launch · Done". The chat and what is open beside it go together when a desk shows both, the chat first
+   (Petar, 23 November 2026, review 52 of the Guide, problem 343: "for rouh chat + content should be Rouh
+   Chat | [Content title]. for other task chats should be just the task, because they are related"), and
+   Chats on the screen is what the tab names, not the chat behind it (trial 1687). */
 function addrTitle() {
-  var place = addrName();
-  // Chats on the screen is what the tab names, not the chat behind it (trial 1687: "I'm on the chat list,
-  // but the tab says '🚆 Second sub-chat'").
-  if (document.documentElement.classList.contains('chats-list')) return place ? 'Chats | ' + place : 'Chats - Rouh';
+  var f = navFaces();
+  var main = faceWords(f.main, true);
+  return f.other ? main + ' | ' + faceWords(f.other, false) : main;
+}
+
+/* ---------------------------------------------------------------- What a step is called
+
+   Petar, 18 December 2026, of the list a held Back opens: "The history steps when I hold the back button
+   should have the icons/emojis and maybe project and status. A little bit like the list of chats, just no
+   toggle for subs". So every step is a face, the same parts a card of the Chats list has (app/chathome.js):
+   its emoji `e`, its name `n`, where it is filed `w` (a chat's task, a task's project, a step's task), its
+   state `st` (a chat's working, needs or done, a task's or a step's status) and the colour of its
+   project's bar `cc`. Rouh's own list draws it as a card (app/bottombar.js); the tab, and the browser's
+   own held Back, which can only show words, say it in words (`faceWords`). */
+
+/** @typedef {{e: string, n: string, w: string, st: string, cc: string}} NavFace */
+
+/** A state in words: a chat's, as the Chats list says it, and a task's or a step's status. */
+var FACE_STATE = /** @type {Record<string, string>} */ ({ working: 'Working', needs: 'Needs you', done: 'Done',
+  'in-progress': 'In progress', 'not-started': 'Not started', waiting: 'Needs you', stopped: 'Stopped' });
+
+/** The emoji of each kind of screen, by the first part of its address: a browser shows no picture of ours. */
+var FACE_ICON = /** @type {Record<string, string>} */ ({ chat: '💬', task: '📋', step: '📄', project: '📁',
+  tasks: '🗂️', run: '⚙️', artifact: '🗒️', browser: '🌐', clockwork: '⏰', goals: '🎯', control: '🕘',
+  synapse: '🧠', metabolism: '🏃', brief: '☀️', quests: '🗺️', decisions: '⚖️', actions: '🙋', guide: '🧭',
+  receipts: '🧾', apps: '🧩', home: '🏠', music: '🎵', rules: '📜', 'agent-instructions': '📜', mail: '✉️',
+  sources: '📚', evolution: '🧬', live: '📡', link: '📡', thoughts: '💭', notifications: '🔔', box: '🔐',
+  watch: '👀', offline: '📴', settings: '⚙️', anatomy: '⚙️' });
+
+/** Words cut to `max`, at a word where one is near. @param {string} s @param {number} max */
+function faceCut(s, max) {
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  var cut = s.slice(0, max - 1), sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,.;:-]+$/, '') + '…';
+}
+
+/** A name split into the emoji it starts with and its words, as the Chats list splits a chat's
+    (`chLead`, app/chathome.js). @param {string} title */
+function faceLead(title) {
+  var m = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(\S[\s\S]*)$/u.exec(String(title || '').trim());
+  return m ? { emoji: m[1], words: m[2] } : { emoji: '', words: String(title || '').trim() };
+}
+
+/** A face said in words: the whole of it, or (`whole` false) its emoji and name only, for the second of two.
+    @param {NavFace} f @param {boolean} whole */
+function faceWords(f, whole) {
+  var head = (f.e ? f.e + ' ' : '') + faceCut(f.n, whole ? 48 : 32);
+  if (!whole) return head;
+  return [head, faceCut(f.w, 28), FACE_STATE[f.st] || ''].filter(Boolean).join(' · ');
+}
+
+/** The project a task is filed in: its name and the colour of its bar. @param {string} rel @param {any} [t] */
+function faceProject(rel, t) {
+  var p = t && t.folder_id ? projectById(t.folder_id) : null;
+  if (!p) {
+    var up = String(rel || '').split('/').slice(0, -1).join('/');
+    var all = wsProjects();
+    for (var i = 0; i < all.length && up; i++) if (all[i].folder === up) { p = all[i]; break; }
+  }
+  return p ? String(p.name || '') : '';
+}
+
+/** A task by its number and name, in its project, with its status. @param {string} rel */
+function faceTask(rel) {
+  var t = null, all = (WS && WS.tasks) || [];
+  for (var i = 0; i < all.length; i++) if (all[i].rel === rel) { t = all[i]; break; }
+  var d = CANVAS.taskData && CANVAS.taskData.rel === rel ? CANVAS.taskData : null;
+  var m = /^(\d+)\./.exec(String(rel || '').split('/').pop() || '');
+  var num = t && t.number != null ? String(t.number) : d && d.number != null ? String(d.number) : m ? m[1] : '';
+  var name = (t && t.name) || (d && d.name) || (CANVAS.task === rel && !CANVAS.step ? addrName() : '')
+    || String(rel || '').split('/').pop().replace(/^[\d-]+\./, '').replace(/[-_]/g, ' ');
+  if (num && name.indexOf(num + ' ') !== 0) name = num + ' ' + name;
+  var said = (d && d.color && shared.chColour ? shared.chColour(String(d.color)) : '')
+    || (shared.chTaskColour ? shared.chTaskColour(rel) : '');
+  return { e: (t && t.icon) || (d && d.icon) || FACE_ICON.task, n: name, w: faceProject(rel, t) || (d && d.project) || '', st: String((t && t.status) || (d && d.status) || ''), cc: said };
+}
+
+/** What is open on the canvas, as a face. */
+function facePlace() {
+  var on = addrOnCanvas(), kind = on.split('?')[0].split('/')[1] || '';
+  var name = addrName() || '';
+  if (kind === 'task' && CANVAS.task) {
+    var task = faceTask(CANVAS.task);
+    if (!CANVAS.step) return task;
+    var row = crumbStepRow();
+    var num = row ? String(row.number || '') : CANVAS.step.split('/').pop().split('.')[0];
+    var title = (row && row.title) || name;
+    return { e: (row && row.icon) || FACE_ICON.step, n: (num && title.indexOf(num) !== 0 ? num + ' ' : '') + title,
+      w: task.n, st: String((row && (row.status || row.state)) || ''), cc: task.cc };
+  }
+  if (kind === 'run') {
+    var id = ONE && ONE.viewing && ONE.selected ? ONE.selected : JOBVIEW.id;
+    var run = ONE && ONE.runs ? ONE.runs[id] : null, st = String((run && run.state) || '');
+    return { e: FACE_ICON.run, n: name, w: '', st: /^(running|working|started)$/.test(st) ? 'working' : st === 'done' ? 'done' : '', cc: '' };
+  }
+  return { e: FACE_ICON[kind] || '📄', n: name || 'Rouh', w: '', st: '', cc: '' };
+}
+
+/** A chat as the Chats list shows it: its own emoji and name, the task it is filed in or its project, and
+    its state. A task's own conversation is the task. @param {any} chat */
+function faceChat(chat) {
+  if (chat.id !== CHATS.general && addrIsTasksOwn(chat) && !(chat.titled && chat.title)) return faceTask(chat.task);
+  var lead = faceLead(railName(chat));
+  var said = shared.chSays ? shared.chSays(chat.id) : null;
+  var st = CHATS.answering && CHATS.answering.indexOf(chat.id) >= 0 ? 'working' : said ? said.state : '';
+  var where = '';
+  if (chat.task) {
+    var t = faceTask(chat.task);
+    where = chat.number != null && chat.task_title ? chat.number + ' ' + chat.task_title : t.n;
+  } else if (chat.folder_id) {
+    var p = projectById(chat.folder_id);
+    where = p ? String(p.name || '') : '';
+  }
+  return { e: lead.emoji || FACE_ICON.chat, n: lead.words || 'New chat', w: where, st: st || '',
+    cc: (said && said.color) || (chat.task && shared.chTaskColour ? shared.chTaskColour(chat.task) : '') };
+}
+
+/** What the screen is, as one face and, at a desk with a chat beside something else, the other beside it.
+    On a phone it is the side being looked at. @returns {{main: NavFace, other: NavFace | null}} */
+function navFaces() {
   var chat = CHATS && CHATS.active ? chatById(CHATS.active) : null;
-  if (!chat) return place ? place + ' - Rouh' : 'Rouh';
-  // A chat folded away beside a page is not in the address (`addrNow`), so
-  // the tab does not name it either: a title saying "Its name | Page" over an
-  // address that brings back the page's own chat is how Back's list offered
-  // the lost chat and then opened another (29 November 2026).
-  if (place && !addrChatIsShowing() && addrOnCanvas()) return place + ' - Rouh';
-  var general = chat.id === CHATS.general;
-  var talk = general ? 'General Chat' : threadName(chat);   // Rouh Chat until 26 November 2026
-  if (chat.task && !general) return talk + ' - Rouh';
-  if (!place || place === talk) return general ? talk : talk + ' - Rouh';
-  return talk + ' | ' + place;
+  var place = null;
+  try {
+    if (addrOnCanvas() && (narrow() || canvasShown())) place = facePlace();
+  } catch (err) { place = null; }
+  if (addrListShowing()) {
+    return { main: { e: FACE_ICON.chat, n: 'Chats', w: '', st: '', cc: '' }, other: narrow() ? null : place };
+  }
+  var talk = chat ? faceChat(chat) : null;
+  if (!place) return { main: talk || { e: '', n: 'Rouh', w: '', st: '', cc: '' }, other: null };
+  if (!talk || !addrChatIsShowing() || addrIsTheChats(addrFolder(), chat)) return { main: place, other: null };
+  if (narrow()) return { main: navPaneNow() === 'chat' ? talk : place, other: null };
+  if (talk.n === place.n) return { main: talk, other: null };
+  return { main: talk, other: place };
 }
 
 /* What a run is called: what the one program says about it where that has
@@ -1051,7 +1172,7 @@ var NAV_KEY = 'rouh.navTrail';
 /** How many entries behind the one on the screen are kept, and how many the held Back lists. */
 var NAV_KEEP = 60;
 var NAV_SHOWN = 15;
-/** @typedef {{p: string, n: string, at: number, s: Record<string, number>, pane?: string}} NavEntry */
+/** @typedef {{p: string, n: string, at: number, s: Record<string, number>, pane?: string, e?: string, w?: string, st?: string, cc?: string, o?: string}} NavEntry */
 /** @type {{cur: number, top: number, list: Record<string, NavEntry>}} */
 var NAV = navLoad();
 
@@ -1099,17 +1220,17 @@ function navStay(want) {
   return Object.assign({}, st && typeof st === 'object' && !st.rouhDrawer ? st : {}, { rn: i });
 }
 
-/** An entry's name: what is open on the canvas ("The rail", "Morning brief", "Guide"), else what the tab
-    is called ("Rouh launch positioning"). The tab names a task's chat beside any page by the task, so
-    the canvas goes first. */
-function navTitle() {
-  var place = '';
-  try { place = addrOnCanvas() ? addrName() : ''; } catch (err) { place = ''; }
-  var t = String(document.title || '').replace(/\s+-\s+Rouh$/, '').trim();
-  // Chats is an entry of its own (`addrListShowing`): "Chats | The rail" is the list beside the task.
-  if (addrListShowing()) return place ? 'Chats | ' + place : 'Chats';
-  if (place) return place;
-  return t || 'Rouh';
+/** An entry takes the face of the screen on it (`navFaces`): its name and the rest, and `o`, what was
+    beside it, in words. @param {NavEntry} e */
+function navFaceTo(e) {
+  var f;
+  try { f = navFaces(); } catch (err) { f = { main: { e: '', n: 'Rouh', w: '', st: '', cc: '' }, other: null }; }
+  e.n = f.main.n || 'Rouh';
+  e.e = f.main.e;
+  e.w = f.main.w;
+  e.st = f.main.st;
+  e.cc = f.main.cc;
+  e.o = f.other ? faceWords(f.other, false) : '';
 }
 
 /** The address is settled and the tab named: the entry on the screen takes both.
@@ -1124,10 +1245,33 @@ function navNamed(want) {
   }
   var e = NAV.list[NAV.cur] || (NAV.list[NAV.cur] = { p: want, n: '', at: 0, s: {} });
   e.p = want;
-  e.n = navTitle();
+  navFaceTo(e);
   e.at = Date.now();
   navSave();
   navTell();
+}
+
+/* What names a step often arrives after the step is written: the task list, a task's steps, the chats and
+   what the Chats list says of them. When it does, the step on the screen and the tab are named again, the
+   address left as it is, so a step is never left called by its bare folder. Only while the address is
+   settled on the entry it names: written over any other, the name would go to the wrong step. */
+var navRenameSoon = 0;
+function navRename() {
+  if (navRenameSoon) return;
+  navRenameSoon = window.setTimeout(function () {
+    navRenameSoon = 0;
+    var e = NAV.list[NAV.cur];
+    if (!e || !ADDR.settled || ADDR.wanted || location.pathname + location.search !== e.p) return;
+    var was = (e.e || '') + e.n + (e.w || '') + (e.st || '') + (e.cc || '') + (e.o || '');
+    navFaceTo(e);
+    var title = addrTitle();
+    if (document.title !== title) {
+      document.title = title;
+      // The bar at the foot of a phone names what is open the same way, so it is told too.
+      document.dispatchEvent(new CustomEvent('rouh:bbar'));
+    }
+    if ((e.e || '') + e.n + (e.w || '') + (e.st || '') + (e.cc || '') + (e.o || '') !== was) { navSave(); navTell(); }
+  }, 120);
 }
 
 /* Back or Forward happened, from anywhere: the tab is now at that entry, and its parts scroll back to
@@ -1156,7 +1300,15 @@ if (window.MutationObserver && $('app')) {
     // While a screen reached by Back is settling, the side is the entry's, not a new choice.
     if (navTraveling()) return;
     var e = NAV.list[NAV.cur];
-    if (e && navPaneNow()) { e.pane = navPaneNow(); navSaveSoon(); }
+    if (e && navPaneNow()) {
+      e.pane = navPaneNow();
+      // On a phone the side being looked at is what the step is (`navFaces`), so the step and the tab are
+      // named again: the address does not change when only the side does. A moment later, not now: a side
+      // turned by a press that also opens something is followed by that thing's own step, and named now,
+      // the step being left would take the new thing's name (a chat's step called All tasks).
+      if (narrow()) window.setTimeout(navRename, 300);
+      navSaveSoon();
+    }
   }).observe(/** @type {HTMLElement} */ ($('app')), { attributes: true, attributeFilter: ['data-pane'] });
 }
 
@@ -1205,16 +1357,16 @@ function navGo(delta) {
 /** The screens behind the one on the screen, nearest first (`way` -1), or ahead of it (1), named.
     @param {number} way */
 function navList(way) {
-  /** @type {{delta: number, n: string, p: string, at: number}[]} */
+  /** @type {{delta: number, n: string, p: string, at: number, e: string, w: string, st: string, cc: string, o: string}[]} */
   var out = [];
-  var here = NAV.list[NAV.cur], last = here ? here.n : '';
+  var here = NAV.list[NAV.cur], last = here ? (here.e || '') + (here.n || here.p) : '';
   for (var d = way; Math.abs(d) <= NAV_KEEP && out.length < NAV_SHOWN; d += way) {
     var e = NAV.list[NAV.cur + d];
     if (!e) break;
     var n = e.n || e.p;
-    if (n === last) continue;
-    last = n;
-    out.push({ delta: d, n: n, p: e.p, at: e.at });
+    if ((e.e || '') + n === last) continue;
+    last = (e.e || '') + n;
+    out.push({ delta: d, n: n, p: e.p, at: e.at, e: e.e || '', w: e.w || '', st: e.st || '', cc: e.cc || '', o: e.o || '' });
   }
   return out;
 }
@@ -2162,6 +2314,6 @@ function frontDoorGo() {
   addrShow();
 }
 
-export { navCan, navEntry, navGo, navList, NAV,
+export { navCan, navEntry, navGo, navList, navRename, NAV, FACE_STATE,
   addrFolder, addrTitle, ADDR, ADDR_BROWSER, addrAsk, addrBack, addrEarly, addrChatIsShowing, addrFound, addrOffline, addrIsTasksOwn, addrLeftSaid, addrSocketGone,
   addrName, addrOf, addrOfFolder, addrOnCanvas, addrPlaceLink, addrWhenShown, addrRead, addrTouch, bootWaiting, FRESH, freshChatFirst, freshChatOpened };
